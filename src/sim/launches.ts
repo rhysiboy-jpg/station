@@ -3,6 +3,9 @@
 import {
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
+  MODULE_COSTS,
+  MODULE_TYPES,
+  type ModuleTypeId,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_VEHICLES,
   LAUNCH_WINDOW_ORBITS,
@@ -19,6 +22,8 @@ export interface Manifest {
   equipment: Partial<Record<EquipmentTypeId, number>>;
   food: number;
   water: number;
+  /** One whole module, on a vehicle that can carry one. */
+  module?: ModuleTypeId;
 }
 
 /** A launch the player has ordered and paid for. */
@@ -52,7 +57,9 @@ export function launchWindowsAfter(tick: number, count: number): number[] {
 const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTypeId, number][];
 
 export function manifestMass(m: Manifest): number {
-  return equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].mass * n, 0) + m.food + m.water;
+  return (
+    equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].mass * n, 0) + m.food + m.water + (m.module ? MODULE_COSTS[m.module].mass : 0)
+  );
 }
 
 /** What a launch costs: the vehicle and everything on it, in $M. */
@@ -61,7 +68,8 @@ export function launchPrice(vehicle: LaunchVehicleId, m: Manifest): number {
     LAUNCH_VEHICLES[vehicle].price +
     equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].price * n, 0) +
     m.food * SUPPLY_COSTS.food.pricePerKg +
-    m.water * SUPPLY_COSTS.water.pricePerKg
+    m.water * SUPPLY_COSTS.water.pricePerKg +
+    (m.module ? MODULE_COSTS[m.module].price : 0)
   );
 }
 
@@ -74,7 +82,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
+export type LaunchRejection = "sandbox" | "no-module-room" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -90,7 +98,8 @@ function checkManifest(m: Manifest): Manifest | string {
     equipment[id as EquipmentTypeId] = n;
   }
   if (!Number.isFinite(m.food) || !Number.isFinite(m.water) || m.food < 0 || m.water < 0) return "Supplies come in kg, zero or more.";
-  return { equipment, food: m.food, water: m.water };
+  if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
+  return { equipment, food: m.food, water: m.water, ...(m.module ? { module: m.module } : {}) };
 }
 
 /**
@@ -111,6 +120,9 @@ export function bookLaunch(
   if (typeof manifest === "string") return refuse("bad-manifest", manifest);
   if (manifestMass(manifest) === 0) return refuse("empty-launch", "Put something on the launch first.");
   const type = LAUNCH_VEHICLES[vehicle];
+  if (manifest.module && !type.carriesModule) {
+    return refuse("no-module-room", `A ${type.name.toLowerCase()} can't carry a module. Choose a vehicle that can.`);
+  }
   const mass = manifestMass(manifest);
   if (mass > type.massLimit) {
     return refuse("too-heavy", `That's ${Math.round(mass)} kg: a ${type.name.toLowerCase()} carries ${type.massLimit} kg at most.`);

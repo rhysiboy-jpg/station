@@ -10,12 +10,15 @@ import {
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_VEHICLES,
   manifestMass,
+  MODULE_COSTS,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   type Command,
   type EquipmentTypeId,
+  type JobReport,
   type LaunchVehicleId,
   type Manifest,
+  type ModuleTypeId,
   type Station,
 } from "../sim";
 import { patch } from "./patch";
@@ -25,6 +28,8 @@ export interface CampaignActions {
   run(command: Command): boolean;
   current(): Station;
   changed(): void;
+  /** Pick a port for an arrived module: the placement preview, then a click docks it. */
+  dock(arrivalId: number, module: ModuleTypeId): void;
 }
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
@@ -43,6 +48,13 @@ interface Draft {
   vehicle: LaunchVehicleId;
   window: number;
   manifest: Manifest;
+}
+
+/** A job in player terms: "Install antenna", "Hook up lab". */
+export function describeJob(job: JobReport, moduleName: string): string {
+  if (job.kind === "hook-up") return `Hook up ${moduleName}`;
+  const equipment = job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment";
+  return `${job.kind === "install" ? "Install" : "Remove"} ${equipment}`;
 }
 
 export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
@@ -84,6 +96,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       openPlanner({ launchId: id, vehicle: launch.vehicle, window: launch.window, manifest: structuredClone(launch.manifest) });
     }
     if (button.dataset.cancel !== undefined && launch) actions.run({ type: "cancel-launch", launchId: id });
+    const arrival = c.arrivals.find((a) => a.id === Number(button.dataset.dock));
+    if (arrival) actions.dock(arrival.id, arrival.module);
   });
 
   body.addEventListener("click", (e) => {
@@ -103,6 +117,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (!draft) return;
     if (select.dataset.field === "vehicle") draft.vehicle = select.value as LaunchVehicleId;
     if (select.dataset.field === "window") draft.window = Number(select.value);
+    if (select.dataset.field === "module") {
+      if (select.value) draft.manifest.module = select.value as ModuleTypeId;
+      else delete draft.manifest.module;
+    }
     actions.changed();
   });
   confirm.addEventListener("click", () => {
@@ -149,6 +167,12 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       `<label class="setting">Window <select data-field="window">` +
         c.windows.map((w) => `<option value="${w}"${w === draft?.window ? " selected" : ""}>Orbit ${orbitOfTick(w)}</option>`).join("") +
         `</select></label>`,
+      `<label class="setting">Module <select data-field="module"${vehicle.carriesModule ? "" : " disabled title=\"This vehicle can't carry a module\""}>` +
+        `<option value="">None</option>` +
+        (Object.keys(MODULE_TYPES) as ModuleTypeId[])
+          .map((id) => `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}>${MODULE_TYPES[id].name} · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}</option>`)
+          .join("") +
+        `</select></label>`,
       `<ul class="manifest">`,
       ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
         row(id, EQUIPMENT_TYPES[id].name, String(draft?.manifest.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`),
@@ -183,6 +207,12 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             `</div>`,
         );
       }
+      for (const a of c.arrivals) {
+        launches.push(
+          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>arrived · waiting for a port</small></span>` +
+            `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
+        );
+      }
       if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);
       launches.push(`<button type="button" data-plan>Plan a launch…</button>`);
       render(launchesEl, launches.join(""));
@@ -193,14 +223,15 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
       };
       c.jobs.forEach((j, i) => {
-        const what = `${j.kind === "install" ? "Install" : "Remove"} ${EQUIPMENT_TYPES[j.equipment].name.toLowerCase()}`;
+        const what = describeJob(j, name(j.moduleId));
         const state = j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : "waiting for crew";
         jobs.push(
           `<div class="job ${j.state}"><span>${what}<br /><small>${j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
             `<span class="job-actions">` +
             `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
             `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
-            `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button></span>` +
+            (j.kind === "hook-up" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button>`) +
+            `</span>` +
             `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
         );
       });

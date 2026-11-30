@@ -525,7 +525,7 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
 // exist, rounded: launch prices are what a cargo service charges per flight;
 // part prices are the hardware, not the ride.
 
-export type LaunchVehicleId = "light-cargo" | "medium-cargo";
+export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier";
 
 export interface LaunchVehicle {
   name: string;
@@ -544,7 +544,12 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   "light-cargo": { name: "Light cargo vehicle", massLimit: 3000, price: 40, seats: 0, carriesModule: false },
   /** Like a cargo Dragon: about 6 tonnes up. */
   "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false },
+  /** A heavy rocket that delivers one module, which then docks itself. */
+  "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true },
 };
+
+/** A module flies itself in and docks over about a quarter orbit. */
+export const DOCKING_TICKS = 300;
 
 /** Orbits between launch windows in low Earth orbit. */
 export const LAUNCH_WINDOW_ORBITS = 5;

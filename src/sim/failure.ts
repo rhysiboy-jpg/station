@@ -13,7 +13,7 @@ import {
   WATER_LOW_FRACTION,
 } from "./content";
 import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
-import { connectionsOf } from "./placement";
+import { linksFor } from "./placement";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY } from "./time";
@@ -71,6 +71,8 @@ interface Readings {
  */
 function warningsOf(station: Station, module: PlacedModule, readings: Readings, crewed: boolean): Warning[] {
   const warnings: Warning[] = [];
+  // A module still docking is in nobody's care yet.
+  if (module.attachment?.stage === "docking") return warnings;
   const add = (condition: Condition, level: Level, value: number) => {
     if (level !== "ok") warnings.push({ moduleId: module.id, condition, level, value });
   };
@@ -99,7 +101,8 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
   }
 
   const power = readings.power.modules[module.id];
-  if (power && !power.offline && power.demand > 0) {
+  // Waiting for its hook-up, a module has no power by design.
+  if (power && !power.offline && power.demand > 0 && !module.attachment) {
     add("power", !power.powered ? "red" : power.draw < power.demand ? "yellow" : "ok", 0);
   }
   return warnings;
@@ -214,7 +217,7 @@ function fitRefuges(station: Station, from: ModuleId, readings: Readings): Modul
     return m !== undefined && MODULE_TYPES[m.type].pressurised;
   };
   const neighbours = new Map<ModuleId, ModuleId[]>();
-  for (const { a, b } of connectionsOf(station)) {
+  for (const { a, b } of linksFor(station, "air")) {
     if (!pressurised(a.moduleId) || !pressurised(b.moduleId)) continue;
     neighbours.set(a.moduleId, [...(neighbours.get(a.moduleId) ?? []), b.moduleId]);
     neighbours.set(b.moduleId, [...(neighbours.get(b.moduleId) ?? []), a.moduleId]);

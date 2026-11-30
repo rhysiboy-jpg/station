@@ -54,6 +54,8 @@ import { palette } from "./view/palette";
 
 type Tool =
   | { kind: "place"; module: ModuleTypeId }
+  /** Campaign: choosing a port for a module that has arrived. */
+  | { kind: "dock"; module: ModuleTypeId; arrivalId: number }
   | { kind: "equip"; equipment: EquipmentTypeId }
   | { kind: "remove" }
   | null;
@@ -210,7 +212,7 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
 
 function setTool(next: Tool): void {
   // Nothing is placed by hand in the campaign: parts are launched, and crew install equipment from the hold.
-  if (next && station.campaign && next.kind !== "equip") {
+  if (next && station.campaign && next.kind !== "equip" && next.kind !== "dock") {
     const why = "In the campaign, parts arrive by launch and crew install them.";
     say(why, true);
     showHint(lastPress, why);
@@ -264,7 +266,14 @@ function toggleOverlay(kind: OverlayKind): void {
 
 function click(): void {
   if (!hover) return;
-  if (tool?.kind === "place") {
+  if (tool?.kind === "dock") {
+    const placement = hoveredPlacement(tool.module);
+    if (placement && run({ type: "dock", arrivalId: tool.arrivalId, position: placement.position, rotation })) {
+      const name = MODULE_TYPES[tool.module].name.toLowerCase();
+      setTool(null);
+      say(`The ${name} is docking. It will take about a quarter orbit.`);
+    }
+  } else if (tool?.kind === "place") {
     const placement = hoveredPlacement(tool.module);
     if (placement) run({ type: "place", module: placement.type, position: placement.position, rotation });
   } else if (tool?.kind === "remove") {
@@ -288,7 +297,7 @@ function click(): void {
       const slot = target.slots.indexOf(null);
       if (station.campaign) {
         // A free slot that no job is already waiting to fill.
-        const waiting = station.campaign.jobs.filter((j) => j.moduleId === target.id).map((j) => j.mount.index);
+        const waiting = station.campaign.jobs.filter((j) => j.moduleId === target.id && j.mount?.kind === "slot").map((j) => j.mount?.index);
         const free = target.slots.findIndex((e, i) => e === null && !waiting.includes(i));
         if (free === -1) say(target.slots.length === 0 ? "This module has no slots." : "This module has no free slot.", true);
         else if (run({ type: "queue-install", moduleId: target.id, mount: { kind: "slot", index: free }, equipment })) {
@@ -349,13 +358,13 @@ async function start(): Promise<void> {
       }),
     );
 
-    if (tool?.kind === "place") {
+    if (tool?.kind === "place" || tool?.kind === "dock") {
       const placement = hoveredPlacement(tool.module);
       if (placement) {
         const check = checkPlacement(station, placement);
         world.addChild(drawGhost(placement, check.ok));
         if (!check.ok) hint(check.message, true);
-        else hint(`${MODULE_TYPES[tool.module].name}: click to place, R to rotate.`);
+        else hint(`${MODULE_TYPES[tool.module].name}: click to ${tool.kind === "dock" ? "dock it at this port" : "place"}, R to rotate.`);
       }
     } else if (tool?.kind === "equip") {
       if (external) {
@@ -377,7 +386,13 @@ async function start(): Promise<void> {
     for (const job of campaignOf(station)?.jobs ?? []) {
       if (!job.spacewalk || job.state !== "working") continue;
       const module = moduleById(job.moduleId);
-      const hardpoint = module && hardpointsOf(station, module)[job.mount.index];
+      if (!module) continue;
+      // A hook-up is worked on the module's hull.
+      if (job.kind === "hook-up" || !job.mount) {
+        world.addChild(drawSpacewalker(module.position));
+        continue;
+      }
+      const hardpoint = hardpointsOf(station, module)[job.mount.index];
       if (!hardpoint) continue;
       const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[hardpoint.side];
       world.addChild(drawSpacewalker({ x: hardpoint.x + (step[0] ?? 0), y: hardpoint.y + (step[1] ?? 0) }));
@@ -490,7 +505,12 @@ async function start(): Promise<void> {
   });
 }
 
-const campaignPanels = bindCampaignPanels({ run, current: () => station, changed: () => (dirty = true) });
+const campaignPanels = bindCampaignPanels({
+  run,
+  current: () => station,
+  changed: () => (dirty = true),
+  dock: (arrivalId, module) => setTool({ kind: "dock", arrivalId, module }),
+});
 document.getElementById("economy")?.addEventListener("click", (e) => {
   const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;
   if (!id) return;

@@ -8,6 +8,8 @@ export { launchPrice, launchWindowsAfter, manifestMass } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { contractById } from "./contracts";
 export { spacewalkTicks } from "./jobs";
+export type { Arrival } from "./docking";
+export { linksFor } from "./placement";
 export type { ContractProgress, ContractRun, Offer } from "./contracts";
 export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
 export { powerOf } from "./power";
@@ -30,7 +32,7 @@ export { orbitOf, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECON
 export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
-export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun } from "./station";
+export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun, Attachment } from "./station";
 export { applyCommand, crewSourceFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsOf } from "./placement";
@@ -64,6 +66,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CONTRACTS,
   BOARD,
   SPACEWALK,
+  DOCKING_TICKS,
   PUBLIC_INTEREST_EVENTS,
 } from "./content";
 export type {

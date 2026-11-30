@@ -229,6 +229,12 @@ describe("costs and launches (rule L1)", () => {
     }
   });
 
+  it("every module fits on a vehicle that can carry one", () => {
+    const carriers = Object.values(LAUNCH_VEHICLES).filter((v) => v.carriesModule);
+    expect(carriers.length).toBeGreaterThan(0);
+    for (const cost of Object.values(MODULE_COSTS)) expect(cost.mass).toBeLessThanOrEqual(Math.max(...carriers.map((v) => v.massLimit)));
+  });
+
   it("launches arrive before the next window opens", () => {
     expect(LAUNCH_TRANSIT_ORBITS).toBeGreaterThan(0);
     expect(LAUNCH_TRANSIT_ORBITS).toBeLessThan(LAUNCH_WINDOW_ORBITS);
