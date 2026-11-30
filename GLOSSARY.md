@@ -52,8 +52,12 @@ The state of a **Hardpoint** covered by an attached **Module**, making it unusab
 ### Simulation
 
 **Resource**:
-Something that is produced, stored and consumed: power, heat, air, water and data in the prototype.
+Something that is produced, stored and consumed: power, heat, air, water and data in the prototype, with food added in the **Campaign**.
 _Avoid_: Material, commodity
+
+**Supplies**:
+The consumables crew live on that must be **Launched** from Earth until the station can make them: water and food.
+_Avoid_: Provisions, consumables (in player-facing text)
 
 **Network**:
 The set of **Modules** sharing one **Resource** through their **Connections**. A **Station** has one network per resource per connected group.
@@ -104,7 +108,19 @@ The whole **Station** evacuated, which is the only game over.
 A free-building mode with no economy pressure. The prototype is a sandbox.
 
 **Campaign**:
-The long mode that grows one **Station** from a seed **Module** in a chosen starting **Orbit** type.
+The long mode that grows one **Station** in a chosen starting **Orbit** type, through **Chapters** ending in self-sufficiency. It shares the **Sandbox**'s simulation and adds money, **Launches**, **Contracts** and **Installing**.
+
+**Chapter**:
+A stage of the **Campaign**, completed by reaching its **Milestones**, such as "first crew" or "a working science station". The last is a self-sufficient station; play can continue after it.
+_Avoid_: Level, act, era
+
+**Milestone**:
+A target that completes part of a **Chapter**, such as "keep 4 crew aboard" or "send 100 GB to Earth".
+_Avoid_: Goal (that's a **Challenge**'s), objective
+
+**Money**:
+The **Campaign**'s one currency, spent on parts, **Supplies** and **Launches** and earned from **Contracts**.
+_Avoid_: Credits, cash, budget (for the balance)
 
 **Challenge**:
 A goal set in the **Sandbox**, such as "keep 6 crew alive and 2 labs running through 10 orbits".
@@ -123,5 +139,17 @@ A campaign job that asks for specific capabilities and pays money and tech unloc
 _Avoid_: Mission, order, job
 
 **Launch**:
-Delivery of **Modules** and **Equipment** from Earth, limited by cost, cargo and launch windows.
+Delivery of **Modules**, **Equipment** and **Supplies** from Earth, limited by cost, cargo and launch windows.
 _Avoid_: Resupply (for parts), shipment
+
+**Cargo hold**:
+Where launched **Equipment** and **Supplies** wait on the **Station** until they're **Installed** or used.
+_Avoid_: Inventory, storage (storage is data storage or batteries)
+
+**Install**:
+To put a launched part into service on the **Station**, which takes time and crew: working inside for internal **Equipment**, a **Spacewalk** for external **Equipment**.
+_Avoid_: Build, construct (in the **Campaign**; the **Sandbox** places instantly)
+
+**Spacewalk**:
+Crew working outside the **Station** to **Install** external **Equipment**. Slower and riskier than work inside; a robotic arm, once unlocked, can take some of it on.
+_Avoid_: EVA (fine in UI text)
