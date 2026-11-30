@@ -1,6 +1,9 @@
 // Public interface of the simulation core. The view only imports from here.
 export { createStation } from "./station";
 export { advance } from "./simulation";
+export { campaignOf, createCampaign } from "./campaign";
+export type { CampaignReport, CampaignState } from "./campaign";
+export { nextRandom } from "./random";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";
 export { lifeSupportOf } from "./lifeSupport";
@@ -41,6 +44,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   SCORE,
   WATER_LOW_FRACTION,
   DIFFICULTIES,
+  CAMPAIGN_START,
 } from "./content";
 export type {
   ModuleType,

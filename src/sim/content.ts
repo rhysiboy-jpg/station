@@ -445,3 +445,13 @@ export const CHALLENGE_LAPSE_TICKS = OFFLINE_AFTER_TICKS;
  * (modules plus equipment) score higher; a goal challenge also rewards speed.
  */
 export const SCORE = { base: 1000, perPart: 20, perOrbitForGoals: 50, minimum: 100 };
+
+/**
+ * How a campaign starts. Money is in millions of dollars ($M). The starting
+ * station just holds 2 crew through eclipse: a core node (a basic airlock),
+ * a habitat, a life support module, and truss with power, storage and cooling.
+ */
+export const CAMPAIGN_START = {
+  money: 100,
+  crew: 2,
+} as const;

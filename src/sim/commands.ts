@@ -43,6 +43,7 @@ export type RejectionReason =
   | "challenge-running"
   | "no-crew"
   | "abandoned"
+  | "campaign"
   | MountRejection;
 
 export type CommandResult =
@@ -58,7 +59,24 @@ export type CommandResult =
 /** Commands that change the design, locked while a challenge runs. Crew and the challenge itself stay free. */
 const BUILD_COMMANDS: ReadonlySet<Command["type"]> = new Set(["place", "remove", "fit", "unfit", "undo", "difficulty"]);
 
+/**
+ * Commands the campaign doesn't allow, and why: parts are bought, launched and
+ * installed there, money and time can't be taken back, and it's played on Standard.
+ */
+const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
+  place: "In the campaign, modules arrive by launch and dock at a port you choose.",
+  remove: "Modules can't be removed in the campaign.",
+  fit: "In the campaign, equipment arrives by launch and crew install it.",
+  unfit: "In the campaign, crew take equipment off as a job.",
+  undo: "There's no undo in the campaign: money and time, once spent, are spent.",
+  crew: "In the campaign, new crew arrive by launch. You can move crew between modules with +.",
+  difficulty: "The campaign is played on Standard.",
+  challenge: "Challenges are for the sandbox.",
+};
+
 export function applyCommand(station: Station, command: Command): CommandResult {
+  const notInCampaign = station.campaign ? NOT_IN_CAMPAIGN[command.type] : undefined;
+  if (notInCampaign) return { ok: false, reason: "campaign", message: notInCampaign };
   if (station.challenge?.outcome === "running" && BUILD_COMMANDS.has(command.type)) {
     return {
       ok: false,

@@ -1,4 +1,5 @@
 import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId } from "./content";
+import type { CampaignState } from "./campaign";
 import type { Placement } from "./geometry";
 
 /** Only low Earth orbit exists in the prototype; GEO and sun-synchronous come with the campaign. */
@@ -76,6 +77,8 @@ export interface Station {
   /** What drove the crew out of the last module they had to leave, once abandoned. */
   abandonedBecause: "temperature" | "o2" | "co2" | "water" | "room" | null;
   difficulty: Difficulty;
+  /** Campaign state, or null in the sandbox. */
+  campaign: CampaignState | null;
   /** Earlier module layouts, most recent last, for undo. */
   history: PlacedModule[][];
 }
@@ -100,6 +103,7 @@ export function createStation(): Station {
     abandoned: false,
     abandonedBecause: null,
     difficulty: "standard",
+    campaign: null,
     history: [],
   };
 }

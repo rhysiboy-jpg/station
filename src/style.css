@@ -342,3 +342,19 @@ html, body {
 
 .message:empty { display: none; }
 .message.bad { color: var(--bad); border-color: var(--bad); }
+
+/* Campaign or sandbox: each hides the other's controls. */
+body:not(.campaign) .campaign-only,
+.campaign .sandbox-only,
+.campaign .inspector [data-unfit] { display: none; }
+
+.start { width: min(440px, calc(100vw - 32px)); border-color: var(--line); }
+.start h2 { color: inherit; }
+.start-choices { display: grid; gap: 8px; margin-bottom: 12px; }
+.start-choices button { display: grid; gap: 4px; padding: 12px; text-align: left; }
+.start-choices strong { font-size: 13px; }
+.start-choices span { font-size: 11px; color: var(--muted); line-height: 1.4; }
+.start [hidden] { display: none; }
+/* The tour waits until a game has been chosen. */
+.starting .tour { display: none; }
+.start .banner-actions:has(> [hidden]:only-child) { display: none; }

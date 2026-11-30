@@ -51,7 +51,7 @@ Notes:
 
 ## 3. Free build (15 minutes): the layout puzzle itself
 
-Start a **New station** in free play and build something ambitious: 6 or more crew, 2 labs, and a full life support loop.
+Start a new **Sandbox** game (**New game…**) and build something ambitious: 6 or more crew, 2 labs, and a full life support loop.
 
 - [ ] **Packing against surface.** Did tight packing ever cost a hardpoint (shown **Blocked**) that you wanted? Did you change a layout because of it?
 - [ ] **Truss.** Did hanging panels and radiators on truss away from living space feel like a real choice?

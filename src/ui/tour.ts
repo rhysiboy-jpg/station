@@ -142,6 +142,13 @@ export function createTour(): Tour {
   render();
   return {
     update(context) {
+      // The tour teaches the sandbox; the campaign will have its own guidance.
+      if (context.station.campaign !== null) {
+        card.hidden = true;
+        shown = undefined;
+        return;
+      }
+      if (shown === undefined) render();
       while (step !== "done" && (STEPS[step] as Step).done?.(context)) next();
     },
     restart() {

@@ -31,6 +31,7 @@ One set of units everywhere. Rates are per real time unit, never per tick, so th
 | Crew needs | per person per day | 0.84 kg O2, 1 kg CO2, 3 kg water, 0.1 kW heat. |
 | Data | GB; rates in GB per hour | |
 | Durations in rules | ticks, or orbits | Grace periods are a quarter orbit (300 ticks). |
+| Money | $M (millions of dollars) | Campaign only. Below zero is debt. |
 
 ## Resources
 
@@ -162,5 +163,6 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
+| How a campaign starts | `CAMPAIGN_START`; the starting layout in `campaign.ts` |
 | Game clock | `TICKS_PER_ORBIT`, `SECONDS_PER_TICK`, `DAY_FRACTION` in `time.ts` |
 | Why the numbers differ from reality | balance changes list in [design.md](design.md) |

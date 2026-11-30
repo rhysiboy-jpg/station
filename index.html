@@ -11,27 +11,27 @@
 
     <aside class="panel build" id="panel">
       <h1>Orbitwright</h1>
-      <p class="subtitle">Prototype sandbox</p>
-      <h2>Modules</h2>
-      <div id="modules" class="list"></div>
-      <h2>Equipment</h2>
-      <div id="equipment" class="list two"></div>
-      <h2>Tools</h2>
-      <div class="list">
+      <p class="subtitle" id="mode-label">Sandbox</p>
+      <h2 class="sandbox-only">Modules</h2>
+      <div id="modules" class="list sandbox-only"></div>
+      <h2 class="sandbox-only">Equipment</h2>
+      <div id="equipment" class="list two sandbox-only"></div>
+      <h2 class="sandbox-only">Tools</h2>
+      <div class="list sandbox-only">
         <button type="button" id="rotate">Rotate <kbd>R</kbd></button>
         <button type="button" id="remove">Remove module <kbd>X</kbd></button>
         <button type="button" id="undo">Undo <kbd>Ctrl Z</kbd></button>
       </div>
       <h2>Station</h2>
       <div class="list">
-        <label class="setting" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
+        <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
           Difficulty
           <select id="difficulty">
             <option value="standard">Standard</option>
             <option value="hard">Hard</option>
           </select>
         </label>
-        <button type="button" id="new-station">New station</button>
+        <button type="button" id="new-station">New game…</button>
         <div class="list two">
           <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
           <button type="button" id="import-station" title="Load a station file">Import</button>
@@ -44,11 +44,11 @@
         <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
           <input type="checkbox" id="show-hints" checked /> Show hints
         </label>
-        <button type="button" id="restart-tour">Restart the tour</button>
+        <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
       </div>
-      <h2>Challenge</h2>
-      <div class="list challenge" id="challenge"></div>
-      <p class="help">
+      <h2 class="sandbox-only">Challenge</h2>
+      <div class="list challenge sandbox-only" id="challenge"></div>
+      <p class="help sandbox-only">
         Click to place; R rotates. Equipment: internal goes in a module's slots; external goes on a free hardpoint,
         so point at the empty cell beside one. Click a module with nothing selected to inspect it and set its crew.
         Overlays: P power, H heat, O air, U water, T data, B limits (bottlenecks). Space pauses. Right-drag or arrow keys to pan. Esc stops
@@ -69,6 +69,9 @@
           <div class="orbit-bar"><div class="day"></div><div class="marker" id="orbit-marker"></div></div>
           <div class="orbit-line muted"><span id="phase-countdown"></span></div>
         </div>
+        <dl class="totals campaign-only">
+          <dt>Money</dt><dd id="money">–</dd>
+        </dl>
         <dl class="totals">
           <dt class="net power">Power</dt><dd id="power-balance">–</dd>
           <dt class="net power">Makes / uses</dt><dd id="power-flow">–</dd>
@@ -108,8 +111,19 @@
       <h2 id="abandoned-title">Station abandoned</h2>
       <p id="abandoned-text">The crew had nowhere left to go and have returned to Earth.</p>
       <div class="banner-actions">
-        <button type="button" id="abandoned-new">New station</button>
+        <button type="button" id="abandoned-new">New game…</button>
         <button type="button" id="abandoned-close">Keep looking</button>
+      </div>
+    </div>
+    <div class="panel banner start" id="start" hidden role="dialog" aria-labelledby="start-title">
+      <h2 id="start-title">New game</h2>
+      <div class="start-choices">
+        <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
+        <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
+      </div>
+      <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
+      <div class="banner-actions">
+        <button type="button" id="start-cancel">Cancel</button>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

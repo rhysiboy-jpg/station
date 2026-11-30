@@ -108,7 +108,7 @@ Exact milestone numbers and the unlock table are set in the spec.
 
 ### Starting station
 
-A small working station that just holds 2 crew through eclipse: core node (a basic **Airlock**), habitat, life support module (oxygen generator / CO2 scrubber, water recycler), truss with 2 solar panels, a battery and a radiator, and one docked **Escape vehicle**. Plus some **Money**, first **Supplies**, and a first contract offered. Exact contents may vary by orbit.
+A small working station that just holds 2 crew through eclipse: core node (a basic **Airlock**), habitat, life support module (oxygen generator / CO2 scrubber, water recycler), truss with 2 solar panels, a battery, 2 radiators (one on the truss, one on the life support module: with only one, the life support module warns every eclipse), and one docked **Escape vehicle**. Plus some **Money**, first **Supplies**, and a first contract offered. Exact contents may vary by orbit.
 
 ### Economy
 

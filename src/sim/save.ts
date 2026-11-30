@@ -11,6 +11,7 @@ import {
   type EquipmentTypeId,
   type ModuleTypeId,
 } from "./content";
+import type { CampaignState } from "./campaign";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
@@ -22,8 +23,9 @@ import { bedsOf, crewOf, type Air, type ChallengeRun, type PlacedModule, type St
  * 3: power shedding goes item by item: `powerRunningUpTo` (a tier per module)
  *    becomes `powerLoadsRunning` (a count of loads). Older files start with
  *    nothing recorded as shed, which settles within a tick.
+ * 4: adds `campaign` (older files load as sandbox stations).
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const GAME = "orbitwright";
 
 type SavedStation = Omit<Station, "history">;
@@ -98,6 +100,8 @@ function readFile(file: unknown): Station {
     dataLost: amount(s.dataLost, "dataLost"),
     // Version 1 files predate challenges.
     challenge: version < 2 ? null : readChallenge(s.challenge),
+    // Files before version 4 predate the campaign.
+    campaign: version < 4 ? null : readCampaign(s.campaign),
     history: [],
   };
   checkLayout(station);
@@ -230,6 +234,17 @@ function readChallenge(value: unknown): ChallengeRun | null {
         ? c.failedBecause
         : fail("Part of the save is broken: challenge.failedBecause isn't text."),
   };
+}
+
+function readCampaign(value: unknown): CampaignState | null {
+  if (value === null) return null;
+  const c = object(value, "campaign");
+  const uint32 = (v: unknown, field: string) => {
+    const n = wholeNumber(v, field);
+    if (n > 0xffffffff) fail(`Part of the save is broken: ${field} is too large.`);
+    return n;
+  };
+  return { seed: uint32(c.seed, "campaign.seed"), random: uint32(c.random, "campaign.random"), money: finite(c.money, "campaign.money") };
 }
 
 function readAir(value: unknown, field: string): Air {
