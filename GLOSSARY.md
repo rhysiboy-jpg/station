@@ -96,7 +96,7 @@ A **Module** that has failed past red: it stops working and its crew move to an 
 _Avoid_: Broken, destroyed, dead
 
 **Difficulty**:
-A station setting. On Standard an **Offline** module still carries resources through to the modules beyond it; on Hard it cuts every **Network** it sits on.
+A setting with three levels, Easy, Standard and Hard. In the **Campaign** it scales **Money**, **Launch windows**, **Wear** and **Debris strikes**, warning grace, and saving (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
 _Avoid_: Mode (the **Sandbox** and **Campaign** are modes)
 
 **Abandoned**:
@@ -161,6 +161,38 @@ _Avoid_: Research (for a single experiment), study
 **Public interest**:
 How much the public cares about the **Station**. It rises with **Research contract** results, fades slowly without them, falls with failures, sets the **Funding**, and unlocks some upgrades.
 _Avoid_: Reputation, fame, prestige
+
+**Operating cost**:
+The **Money** a **Station** costs to run each **Orbit**, set by its crew and **Modules** and paid from **Funding**. Debt blocks new purchases but never ends the game.
+_Avoid_: Upkeep, running cost, expenses
+
+**Job**:
+A piece of work waiting for crew time, such as an **Install**, a **Hook-up** or a **Spacewalk**. Crew take jobs in turn, and a crew member on a job isn't tending lab racks.
+_Avoid_: Task, order
+
+**Briefing**:
+Mission control's message at the start of a **Chapter**, saying what it's for, why it matters and its **Milestones**.
+_Avoid_: Cutscene, mission text
+
+**News**:
+Reports of what the **Station** has done and how the world reacted, which explain every change in **Public interest**.
+_Avoid_: Log, feed (fine in UI text)
+
+**Greenhouse**:
+An unlockable **Module** that grows part of the crew's food, using water and power and making a little oxygen.
+_Avoid_: Farm, garden
+
+**Harvester**:
+An unlockable craft that brings ice and ore from a nearby body to the **Station** on a schedule. It isn't flown by the player.
+_Avoid_: Miner, mining ship
+
+**Workshop**:
+An unlockable **Module** that makes **Spare parts** from the **Harvester**'s ore.
+_Avoid_: Factory, fabricator
+
+**Self-sufficient**:
+A **Station** that runs for a set number of **Orbits** without any **Supplies** **Launch**: food from **Greenhouses**, water from recycling and the **Harvester**, **Spare parts** from the **Workshop**. Reaching it completes the last **Chapter**.
+_Avoid_: Independent, autonomous
 
 **Unlock**:
 A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by a **Contract**, **Chapter** or **Public interest**. It must then be developed for **Money** before it can be bought.
