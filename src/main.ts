@@ -29,7 +29,9 @@ import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
+import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
+import { createTour } from "./ui/tour";
 import { bindSaveControls, readAutosave } from "./ui/saves";
 import {
   CELL,
@@ -60,6 +62,8 @@ let hover: GridCell | null = null;
 let selectedId: number | null = null;
 let speed = 1;
 let overlay: OverlayKind | null = null;
+/** Whether any overlay has been shown this visit (the tour asks for one). */
+let usedOverlay = false;
 /** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */
 const camera = { x: -CELL / 2, y: -CELL / 2 };
 let dirty = true;
@@ -96,10 +100,24 @@ function run(command: Command): boolean {
     say(lost.length > 0 ? `Removed the ${lost.join(", the ")}: its hardpoint is now blocked.` : "", lost.length > 0);
   } else {
     say(result.message, true);
+    // A hint beside whatever was just clicked: the reason, and what to try instead.
+    const next = NEXT_STEP[result.reason];
+    showHint(lastPress, next ? `${result.message} ${next}` : result.message);
   }
   dirty = true;
   return result.ok;
 }
+
+/** Where the player last pressed: a control in a panel, or a point on the map. Hints point there. */
+let lastPress: HintAnchor = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    const control = (e.target as Element | null)?.closest?.("button, select, .panel");
+    lastPress = control && control.tagName !== "DIV" && !control.classList.contains("panel") ? control : { x: e.clientX, y: e.clientY };
+  },
+  true,
+);
 
 /** Starts again from a single core node, keeping the chosen difficulty. */
 function newStation(askFirst: boolean): void {
@@ -152,7 +170,7 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
         east: { x: hardpoint.x + 1, y: hardpoint.y },
         west: { x: hardpoint.x - 1, y: hardpoint.y },
       }[hardpoint.side];
-      if (facing.x === hover.x && facing.y === hover.y && !hardpoint.equipment && !hardpoint.blocked) {
+      if (facing.x === hover.x && facing.y === hover.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken) {
         return { module, hardpoint };
       }
     }
@@ -163,10 +181,13 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
 function setTool(next: Tool): void {
   // Building is locked while a challenge runs, whether by button or shortcut.
   if (next && station.challenge?.outcome === "running") {
-    say("Building is locked while a challenge runs. You can still move crew, or give up the challenge to build.", true);
+    const why = "Building is locked while a challenge runs. You can still move crew, or give up the challenge to build.";
+    say(why, true);
+    showHint(lastPress, why);
     return;
   }
   tool = next;
+  hideHint();
   for (const button of modulesEl.querySelectorAll<HTMLButtonElement>("button")) {
     button.setAttribute("aria-pressed", String(tool?.kind === "place" && tool.module === button.dataset.id));
   }
@@ -197,6 +218,7 @@ function setSpeed(next: number): void {
 /** Shows an overlay, or hides it if it is already showing. */
 function toggleOverlay(kind: OverlayKind): void {
   overlay = overlay === kind ? null : kind;
+  if (overlay) usedOverlay = true;
   for (const button of overlaysEl.querySelectorAll<HTMLButtonElement>("button")) {
     button.setAttribute("aria-pressed", String(button.dataset.overlay === overlay));
   }
@@ -313,6 +335,7 @@ async function start(): Promise<void> {
       quit: () => run({ type: "challenge", challenge: null }),
     });
     banners.update(station);
+    tour.update({ station, usedOverlay });
     // Building is locked while a challenge runs: grey out the controls and drop any build tool.
     const locked = station.challenge?.outcome === "running";
     if (document.body.classList.contains("challenge-locked") !== locked) {
@@ -321,6 +344,10 @@ async function start(): Promise<void> {
     }
     renderInspector(station, moduleById(selectedId), {
       unfit: (moduleId, mount) => run({ type: "unfit", moduleId, mount }),
+      moveCrew: (from, to) => run({ type: "move-crew", from, to }),
+      explain: (near, text) => {
+        if (!showHint(near, text)) say(text, true);
+      },
       changeCrew: (moduleId, delta) =>
         run({ type: "crew", moduleId, headcount: (moduleById(moduleId)?.crew ?? 0) + delta }),
       close: () => {
@@ -423,6 +450,19 @@ bindKeyboard({
     camera.y -= dy * PAN_STEP;
   },
   changed: () => (dirty = true),
+});
+
+const tour = createTour();
+document.getElementById("restart-tour")?.addEventListener("click", () => {
+  tour.restart();
+  dirty = true;
+});
+
+const showHints = document.getElementById("show-hints") as HTMLInputElement;
+showHints.checked = hintsEnabled();
+showHints.addEventListener("change", () => {
+  setHintsEnabled(showHints.checked);
+  if (!showHints.checked) hideHint();
 });
 
 setSpeed(1);

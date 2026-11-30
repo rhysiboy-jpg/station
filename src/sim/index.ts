@@ -10,7 +10,7 @@ export type { DataReport, ModuleData, DataNetwork } from "./data";
 export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
 export { challengeOf, challengeById } from "./challenge";
-export type { ChallengeProgress, HoldProgress, GoalProgress } from "./challenge";
+export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
 export { failureOf, levelAbove, levelBelow, worseLevel } from "./failure";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
 export { heatOf } from "./heat";
@@ -22,7 +22,7 @@ export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun } from "./station";
-export { applyCommand } from "./commands";
+export { applyCommand, crewSourceFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsOf } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
@@ -38,6 +38,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   RACKS_PER_CREW,
   CHALLENGES,
   CHALLENGE_LAPSE_TICKS,
+  SCORE,
   WATER_LOW_FRACTION,
   DIFFICULTIES,
 } from "./content";

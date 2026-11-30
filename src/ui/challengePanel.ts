@@ -1,5 +1,6 @@
 // The challenge panel: pick a challenge (or free play), then follow its progress.
 import { CHALLENGES, CHALLENGE_LAPSE_TICKS, challengeOf, TICKS_PER_SECOND_AT_1X, type ChallengeId, type Station } from "../sim";
+import { bestFor, scoreBreakdown } from "./bests";
 import { patch } from "./patch";
 
 export interface ChallengeActions {
@@ -27,6 +28,8 @@ export function renderChallenge(station: Station, actions: ChallengeActions): vo
       ).join("")}</select></label>`,
     );
     html.push(`<p>${chosen.brief}</p>`);
+    const best = bestFor(chosen.id);
+    html.push(`<p class="muted">${best !== undefined ? `Your best: ${best} points.` : "Not won yet."} Fewer parts score higher.</p>`);
     html.push(`<p class="muted">It starts from your station as it is now, and building is locked until it ends (you can still move crew). A condition that must hold can slip for up to ${seconds(CHALLENGE_LAPSE_TICKS)} at 1× before it fails.</p>`);
     html.push(`<button type="button" data-start${station.abandoned ? " disabled" : ""}>Start challenge</button>`);
   } else {
@@ -45,7 +48,10 @@ export function renderChallenge(station: Station, actions: ChallengeActions): vo
       html.push(`<li><span>${g.label}</span><span class="${g.met ? "good" : ""}">${g.value.toFixed(1)} / ${g.target} GB</span></li>`);
     }
     html.push("</ul>");
-    if (outcome === "won") html.push(`<p class="good">Complete.</p>`);
+    if (outcome === "won") {
+      html.push(`<p class="good">Complete.</p>`);
+      if (progress.score) html.push(`<p>Score ${scoreBreakdown(progress.score, challenge.goals.length > 0)}.</p>`);
+    }
     if (outcome === "failed") html.push(`<p class="bad">Failed: ${progress.failedBecause ?? ""}</p>`);
     html.push(`<button type="button" data-quit>${outcome === "running" ? "Give up (free play)" : "Back to free play"}</button>`);
   }

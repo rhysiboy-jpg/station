@@ -129,6 +129,16 @@ Settled on 2026-11-27, before the first playtest:
 - **Balance numbers** (tank sizes, heat speed, connection capacities, data rates) are tuned after the playtest, not before; [the checklist](playtest.md) asks about each.
 - **Next:** playtest, then update this document before designing the campaign or revisiting Godot.
 
+## First playtest (2026-11-30)
+
+The prototype played well end to end. Findings and what was done:
+
+- **External equipment overlapped** when two modules' hardpoints faced the same empty cell. Fixed: external equipment now takes up the cell it faces ([content rule E2a](content-rules.md)).
+- **Moving crew wasn't possible once every bed was taken**, and it wasn't clear why. Fixed: + moves a crew member in from the fullest other module when beds are full, and the inspector has a "Move here" picker.
+- **Refusals didn't explain themselves.** Fixed: hint popups beside the control say why and what to try, on by default with a "Show hints" setting; and a skippable first-play tour (power, battery, habitat, crew, air, cooling, a full orbit, overlays, a challenge), restartable from Settings.
+- **A reward would make it more engaging.** For now, won challenges score points (fewer parts score higher; the goal challenge rewards speed) with personal bests. In the campaign, rewards become what the design already plans for **contracts**: money for parts and supplies, and more **launch** windows.
+- **Standard felt easy, mostly because resources are unlimited** (building is free and instant). Once the campaign has finite money, supplies and launches, difficulty should become three levels, **Easy, Standard and Hard**, scaling those resources (and keeping Hard's "offline modules cut their networks", [ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)).
+
 ## Deferred
 
 Revisit after the prototype has been played:

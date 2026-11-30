@@ -1,6 +1,7 @@
 // The two full-screen announcements: the station abandoned (the only game
 // over) and a challenge won or failed. Each shows once and pauses the game.
 import { challengeOf, orbitOf, type Station } from "../sim";
+import { recordScore, scoreBreakdown } from "./bests";
 
 const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string> = {
   temperature: "the modules they could reach had overheated",
@@ -59,9 +60,13 @@ export function createBanners(actions: { pause(): void; changed(): void }): Bann
         const text = document.getElementById("challenge-result-text");
         if (title) title.textContent = won ? "Challenge complete" : "Challenge failed";
         if (text) {
-          text.textContent = won
-            ? `${progress?.challenge.name}: done, on orbit ${orbitOf(station).orbit}. Pick another in the Challenge panel, or keep building.`
-            : `${progress?.challenge.name}: ${progress?.failedBecause ?? ""} Fix the station and try again from the Challenge panel.`;
+          if (won && progress?.score && station.challenge) {
+            const best = recordScore(station.challenge.id, progress.score);
+            const timed = progress.challenge.goals.length > 0;
+            text.textContent = `${progress.challenge.name}: done, on orbit ${orbitOf(station).orbit}. Score ${scoreBreakdown(progress.score, timed)}.${best ? " A new personal best!" : ""} Fewer parts score higher: try it leaner.`;
+          } else {
+            text.textContent = `${progress?.challenge.name}: ${progress?.failedBecause ?? ""} Fix the station and try again from the Challenge panel.`;
+          }
         }
         result.hidden = false;
         actions.pause();

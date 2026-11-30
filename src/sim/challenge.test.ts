@@ -215,3 +215,43 @@ describe("winnable", () => {
     expect(challengeOf(done)?.outcome).toBe("won");
   });
 });
+
+describe("scoring a win", () => {
+  it("is 1,000 less 20 per part used, so leaner stations score higher", () => {
+    // Core node and habitat: two parts, no equipment.
+    const won = advance(run(twoCrew(), start("shakedown")), TICKS_PER_ORBIT * 3 + 1);
+
+    expect(challengeOf(won)?.score).toEqual({ parts: 2, orbits: 3, points: 960 });
+  });
+
+  it("for a goal, also costs 50 per orbit taken", () => {
+    const station = run(createStation(), start("science-return"));
+    const sent = { ...advance(station, TICKS_PER_ORBIT * 2), downlinked: 30 };
+    const won = advance(sent, 1);
+
+    expect(challengeOf(won)?.outcome).toBe("won");
+    expect(challengeOf(won)?.score?.parts).toBe(1);
+    expect(challengeOf(won)?.score?.points).toBe(1000 - 20 - Math.round(50 * (2 + 1 / TICKS_PER_ORBIT)));
+  });
+
+  it("only exists once a challenge is won", () => {
+    const running = run(twoCrew(), start("shakedown"));
+    const failed = advance(run(twoCrew(), start("shakedown"), crew(2, 0)), CHALLENGE_LAPSE_TICKS + 1);
+
+    expect(challengeOf(running)?.score).toBeNull();
+    expect(challengeOf(failed)?.score).toBeNull();
+  });
+
+  it("never drops below 100", () => {
+    // A won challenge on a station stuffed with 120 batteries: no need to play it out.
+    const started = run(twoCrew(), start("shakedown"));
+    const stuffed = started.modules.map((m) => ({ ...m, slots: [...m.slots, ...Array.from({ length: 60 }, () => "battery" as const)] }));
+    const won = {
+      ...started,
+      modules: stuffed,
+      challenge: { ...(started.challenge as NonNullable<Station["challenge"]>), outcome: "won" as const, endedTick: TICKS_PER_ORBIT * 3 },
+    };
+
+    expect(challengeOf(won)?.score?.points).toBe(100);
+  });
+});

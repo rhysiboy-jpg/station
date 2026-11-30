@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   advance,
   AIR_LIMITS,
+  crewSourceFor,
   applyCommand,
   createStation,
   lifeSupportOf,
@@ -83,6 +84,49 @@ describe("crew headcount", () => {
     const station = run(createStation(), habitat, crew(2, 3), { type: "undo" });
 
     expect(lifeSupportOf(station).crew).toBe(0);
+  });
+});
+
+describe("moving crew", () => {
+  const move = (from: number, to: number): Command => ({ type: "move-crew", from, to });
+  // Habitat (2) south of the core (1), with every bed taken.
+  const fullHabitat = () => run(createStation(), habitat, crew(2, 4));
+
+  it("moves one crew member, even when every bed is taken", () => {
+    const station = run(fullHabitat(), move(2, 1));
+
+    expect(lifeSupportOf(station).modules[2]?.crew).toBe(3);
+    expect(lifeSupportOf(station).modules[1]?.crew).toBe(1);
+    expect(lifeSupportOf(station).crew).toBe(4);
+  });
+
+  it("is refused from an empty module, into a full one, or into an unpressurised one", () => {
+    expect(applyCommand(fullHabitat(), move(1, 2))).toMatchObject({ ok: false, reason: "no-crew" });
+    const coreFull = run(fullHabitat(), move(2, 1), move(2, 1));
+    expect(applyCommand(coreFull, move(2, 1))).toMatchObject({ ok: false, reason: "no-room" });
+    expect(applyCommand(run(fullHabitat(), truss), move(2, 3))).toMatchObject({ ok: false, reason: "unpressurised" });
+    expect(applyCommand(fullHabitat(), move(2, 2))).toMatchObject({ ok: false, reason: "bad-headcount" });
+  });
+
+  it("is refused into an offline module", () => {
+    const station = { ...fullHabitat(), offline: [1] };
+
+    expect(applyCommand(station, move(2, 1))).toMatchObject({ ok: false, reason: "offline" });
+  });
+
+  it("is allowed while a challenge runs, and undoable otherwise", () => {
+    const running = run(fullHabitat(), { type: "challenge", challenge: "shakedown" });
+    expect(applyCommand(running, move(2, 1)).ok).toBe(true);
+
+    const undone = run(fullHabitat(), move(2, 1), { type: "undo" });
+    expect(lifeSupportOf(undone).modules[1]?.crew).toBe(0);
+  });
+
+  it("knows where a crew member would come from: the module with the most crew", () => {
+    const station = run(fullHabitat(), move(2, 1));
+
+    expect(crewSourceFor(station, 1)).toBe(2);
+    expect(crewSourceFor(run(createStation(), habitat), 1)).toBeUndefined();
   });
 });
 

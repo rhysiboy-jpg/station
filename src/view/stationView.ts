@@ -81,7 +81,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     }
     for (const hardpoint of hardpointsOf(station, module)) {
       if (hardpoint.equipment) layer.addChild(drawExternal(hardpoint, hardpoint.equipment));
-      else if (hardpoint.blocked) layer.addChild(drawBlocked(hardpoint));
+      else if (hardpoint.blocked || hardpoint.taken) layer.addChild(drawBlocked(hardpoint));
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
     layer.addChild(drawSlots(module));

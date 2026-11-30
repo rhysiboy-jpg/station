@@ -39,6 +39,13 @@
         <input type="file" id="import-file" accept=".json,application/json" hidden />
         <p class="muted" id="save-state">Autosaves in this browser.</p>
       </div>
+      <h2>Settings</h2>
+      <div class="list">
+        <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
+          <input type="checkbox" id="show-hints" checked /> Show hints
+        </label>
+        <button type="button" id="restart-tour">Restart the tour</button>
+      </div>
       <h2>Challenge</h2>
       <div class="list challenge" id="challenge"></div>
       <p class="help">
