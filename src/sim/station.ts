@@ -75,7 +75,7 @@ export interface Station {
   /** Everyone has left. The only game over. */
   abandoned: boolean;
   /** What drove the crew out of the last module they had to leave, once abandoned. */
-  abandonedBecause: "temperature" | "o2" | "co2" | "water" | "room" | null;
+  abandonedBecause: "temperature" | "o2" | "co2" | "water" | "food" | "room" | null;
   difficulty: Difficulty;
   /** Campaign state, or null in the sandbox. */
   campaign: CampaignState | null;

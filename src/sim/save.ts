@@ -3,6 +3,7 @@
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import {
   CAMPAIGN_ECONOMY,
+  CAMPAIGN_START,
   CHALLENGES,
   DIFFICULTIES,
   EQUIPMENT_TYPES,
@@ -89,6 +90,7 @@ function readFile(file: unknown): Station {
       s.abandonedBecause === "o2" ||
       s.abandonedBecause === "co2" ||
       s.abandonedBecause === "water" ||
+      s.abandonedBecause === "food" ||
       s.abandonedBecause === "room"
         ? s.abandonedBecause
         : fail("Part of the save is broken: abandonedBecause isn't valid."),
@@ -265,12 +267,26 @@ function readCampaign(value: unknown): CampaignState | null {
         publicInterestChange: finite(e.publicInterestChange, `campaign.ledger.${i}.publicInterestChange`),
       };
     }),
+    // Campaigns saved before the cargo hold get the starting supplies, and measure water from their next orbit.
+    waterAtOrbitStart: c.cargo === undefined ? 0 : amount(c.waterAtOrbitStart, "campaign.waterAtOrbitStart"),
+    waterUsedLastOrbit:
+      c.cargo === undefined || c.waterUsedLastOrbit === null ? null : finite(c.waterUsedLastOrbit, "campaign.waterUsedLastOrbit"),
+    cargo: c.cargo === undefined ? { ...CAMPAIGN_START.cargo, equipment: {} } : readCargo(c.cargo),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
       if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
       return { tick: wholeNumber(n.tick, `campaign.news.${i}.tick`), text: n.text, change: finite(n.change, `campaign.news.${i}.change`) };
     }),
   };
+}
+
+function readCargo(value: unknown): CampaignState["cargo"] {
+  const c = object(value, "campaign.cargo");
+  const equipment = record(c.equipment, "campaign.cargo.equipment", (v, k) => {
+    if (!(k in EQUIPMENT_TYPES)) fail("The cargo hold holds equipment the game doesn't know.");
+    return wholeNumber(v, `campaign.cargo.equipment.${k}`);
+  });
+  return { food: amount(c.food, "campaign.cargo.food"), water: amount(c.water, "campaign.cargo.water"), equipment };
 }
 
 function readAir(value: unknown, field: string): Air {

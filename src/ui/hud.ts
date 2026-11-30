@@ -151,6 +151,8 @@ export function warningText(w: Warning): string {
       return `High CO₂: ${w.value.toFixed(2)} kPa`;
     case "water":
       return w.value <= 0 ? "No water" : `Water low: ${w.value.toFixed(1)} kg`;
+    case "food":
+      return w.value <= 0 ? "No food" : `Food low: ${w.value.toFixed(1)} kg`;
     case "power":
       return w.level === "red" ? "No power" : "Shedding equipment";
   }

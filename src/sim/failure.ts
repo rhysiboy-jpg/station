@@ -4,6 +4,8 @@
 // and nowhere fit is reachable, the station is abandoned.
 import {
   AIR_LIMITS,
+  CREW,
+  FOOD_LOW_ORBITS,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
   OFFLINE_AFTER_TICKS,
@@ -14,17 +16,18 @@ import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
 import { connectionsOf } from "./placement";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
+import { ORBITS_PER_DAY } from "./time";
 
 export type Level = "ok" | "yellow" | "red";
 
 /** What a warning is about. Power warns but never takes a module offline on its own. */
-export type Condition = "temperature" | "o2" | "co2" | "water" | "power";
+export type Condition = "temperature" | "o2" | "co2" | "water" | "food" | "power";
 
 export interface Warning {
   moduleId: ModuleId;
   condition: Condition;
   level: Exclude<Level, "ok">;
-  /** The reading: °C, kPa, kg of water on its network, or 0 for power. */
+  /** The reading: °C, kPa, kg of water on its network or of food in the hold, or 0 for power. */
   value: number;
 }
 
@@ -86,6 +89,13 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
     const stored = network?.stored ?? 0;
     const capacity = network?.capacity ?? 0;
     add("water", stored <= 0 ? "red" : stored < capacity * WATER_LOW_FRACTION ? "yellow" : "ok", stored);
+  }
+
+  // Food is the station's, in the cargo hold: every crewed module feels a shortage.
+  const food = station.campaign?.cargo.food;
+  if (crewed && food !== undefined && MODULE_TYPES[module.type].pressurised) {
+    const perOrbit = (readings.life.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
+    add("food", food <= 0 ? "red" : food < perOrbit * FOOD_LOW_ORBITS ? "yellow" : "ok", food);
   }
 
   const power = readings.power.modules[module.id];

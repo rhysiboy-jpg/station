@@ -40,3 +40,6 @@ export function orbitOf(station: Station): OrbitState {
     progress: inOrbit / TICKS_PER_ORBIT,
   };
 }
+
+/** Orbits in a 24-hour day: about 15.65. */
+export const ORBITS_PER_DAY = 86_400 / (SECONDS_PER_TICK * TICKS_PER_ORBIT);

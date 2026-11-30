@@ -13,6 +13,9 @@ import {
   type ModuleType,
   type PortDefinition,
   PUBLIC_INTEREST_EVENTS,
+  CAMPAIGN_START,
+  FOOD_LOW_ORBITS,
+  ORBITS_PER_DAY,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -175,5 +178,17 @@ describe("news (rule S1)", () => {
     expect(Math.abs(event.change)).toBeLessThanOrEqual(25);
     expect(event.text).toMatch(/^[A-Z].*[.!]$/);
     expect(event.text.length).toBeLessThanOrEqual(160);
+  });
+});
+
+describe("supplies (rule R5)", () => {
+  it("food is the ISS figure, including packaging", () => {
+    expect(CREW.foodPerDay).toBe(1.8);
+  });
+
+  it("the low-food warning comes well before it runs out, but not from the start", () => {
+    const perOrbit = (CAMPAIGN_START.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
+    expect(FOOD_LOW_ORBITS).toBeGreaterThanOrEqual(5);
+    expect(CAMPAIGN_START.cargo.food / perOrbit).toBeGreaterThan(FOOD_LOW_ORBITS * 3);
   });
 });

@@ -292,7 +292,11 @@ export function carries(type: ModuleType, resource: Resource): boolean {
 }
 
 /** Per person per day (design doc reference figures). Crew heat is metabolic, about 100 W. */
-export const CREW = { oxygenPerDay: 0.84, co2PerDay: 1, waterPerDay: 3, heatKw: 0.1 };
+/** Food is the ISS figure including packaging, kept in the cargo hold (campaign only). */
+export const CREW = { oxygenPerDay: 0.84, co2PerDay: 1, waterPerDay: 3, foodPerDay: 1.8, heatKw: 0.1 };
+
+/** Food for fewer orbits than this, at the current rate, is a yellow warning; none is red. */
+export const FOOD_LOW_ORBITS = 10;
 
 /** Electrolysis: kg of water split for each kg of oxygen made. */
 export const WATER_PER_KG_OXYGEN = 1.125;
@@ -454,6 +458,12 @@ export const SCORE = { base: 1000, perPart: 20, perOrbitForGoals: 50, minimum: 1
 export const CAMPAIGN_START = {
   money: 100,
   crew: 2,
+  /**
+   * First supplies, in kg. 15 kg of food lasts 2 crew about 65 orbits; 20 kg of
+   * water tops up the tanks for a long while. Enough to learn the game before
+   * the first resupply has to arrive.
+   */
+  cargo: { food: 15, water: 20 },
 } as const;
 
 /**
