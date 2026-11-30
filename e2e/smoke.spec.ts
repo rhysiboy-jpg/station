@@ -14,12 +14,15 @@ test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   // Start each test from a clean station.
-  await page.addInitScript(() => {
+  // A first visit unless the test says otherwise; the tour is skipped except in its own test.
+  const firstPlay = test.info().title.includes("first visit");
+  await page.addInitScript((tourDone) => {
     if (!sessionStorage.getItem("e2e-started")) {
       localStorage.clear();
+      if (tourDone) localStorage.setItem("orbitwright.tour", "done");
       sessionStorage.setItem("e2e-started", "1");
     }
-  });
+  }, !firstPlay);
   await page.goto("/");
   await expect(page.locator("#view canvas")).toBeVisible();
   (page as unknown as { errors: string[] }).errors = errors;
@@ -67,4 +70,48 @@ test("keeps the station across a reload", async ({ page }) => {
   await page.reload();
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
   await expect(page.locator("#message")).toContainText("restored");
+});
+
+test("first visit shows the tour; skipping it sticks across a reload", async ({ page }) => {
+  const tour = page.getByRole("region", { name: "Tour" });
+  await expect(tour).toBeVisible();
+  await expect(tour).toContainText("Welcome to Orbitwright");
+  await tour.getByRole("button", { name: "Start" }).click();
+  await expect(tour).toContainText("Power first");
+
+  await tour.getByRole("button", { name: "Skip tour" }).click();
+  await expect(tour).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#view canvas")).toBeVisible();
+  await expect(tour).toBeHidden();
+});
+
+test("a refused action explains itself in a hint, until hints are turned off", async ({ page }) => {
+  // No habitat yet, so the core node's + can't add crew.
+  await clickCell(page, 0, 0);
+  const plus = page.getByRole("button", { name: "One more crew" });
+  await plus.click();
+  await expect(page.locator(".hint")).toContainText("build a habitat");
+
+  await page.locator(".hint-close").click();
+  await page.getByLabel("Show hints").uncheck();
+  await plus.click();
+  await expect(page.locator(".hint")).toHaveCount(0);
+  await expect(page.locator("#message")).toContainText("build a habitat");
+});
+
+test("+ moves crew in from elsewhere when every bed is taken", async ({ page }) => {
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await clickCell(page, 0, 2);
+  await page.keyboard.press("Escape");
+  await clickCell(page, 0, 2);
+  const plus = page.getByRole("button", { name: "One more crew" });
+  for (let i = 0; i < 4; i++) await plus.click();
+  await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
+
+  // Select the core node: + now moves someone in from the habitat.
+  await clickCell(page, 0, 0);
+  await page.getByRole("button", { name: "One more crew" }).click();
+  await expect(page.locator(".crew-control")).toContainText("1 / 2");
+  await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
 });
