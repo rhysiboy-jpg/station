@@ -22,7 +22,7 @@ export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun } from "./station";
-export { applyCommand } from "./commands";
+export { applyCommand, crewSourceFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsOf } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";

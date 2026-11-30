@@ -19,6 +19,8 @@ export type Command =
   | { type: "unfit"; moduleId: ModuleId; mount: MountRef }
   /** Assign this many crew to a module. */
   | { type: "crew"; moduleId: ModuleId; headcount: number }
+  /** Move one crew member from one module to another; the total stays the same, so beds never block it. */
+  | { type: "move-crew"; from: ModuleId; to: ModuleId }
   /** A station setting, not a build change: it isn't undone by undo. */
   | { type: "difficulty"; difficulty: Difficulty }
   /** Start a challenge on the station as it stands, or null to return to free play. Not undone by undo. */
@@ -39,6 +41,7 @@ export type RejectionReason =
   | "offline"
   | "no-room"
   | "challenge-running"
+  | "no-crew"
   | "abandoned"
   | MountRejection;
 
@@ -73,6 +76,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return changeEquipment(station, command);
     case "crew":
       return assignCrew(station, command);
+    case "move-crew":
+      return moveCrew(station, command);
     case "challenge":
       if (command.challenge !== null && station.abandoned) {
         return { ok: false, reason: "abandoned", message: "This station has been abandoned. Start a new one first." };
@@ -200,6 +205,38 @@ function assignCrew(station: Station, command: Extract<Command, { type: "crew" }
     };
   }
   return { ok: true, station: withBuildChange(station, modules, station.nextModuleId), displaced: [] };
+}
+
+function moveCrew(station: Station, command: Extract<Command, { type: "move-crew" }>): CommandResult {
+  const from = station.modules.find((m) => m.id === command.from);
+  const to = station.modules.find((m) => m.id === command.to);
+  if (!from || !to) return { ok: false, reason: "no-such-module", message: "There is no module there." };
+  if (from.id === to.id) return { ok: false, reason: "bad-headcount", message: "They're already there." };
+  if (from.crew === 0) return { ok: false, reason: "no-crew", message: `There's no one in the ${MODULE_TYPES[from.type].name.toLowerCase()} to move.` };
+  const type = MODULE_TYPES[to.type];
+  if (!type.pressurised) return { ok: false, reason: "unpressurised", message: "Crew can only work in pressurised modules." };
+  if (isOffline(station, to.id)) {
+    return { ok: false, reason: "offline", message: "It's offline. Crew can't go back in until it recovers." };
+  }
+  if (to.crew + 1 > type.maxCrew) {
+    return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
+  }
+  const modules = station.modules.map((m) =>
+    m.id === from.id ? { ...m, crew: m.crew - 1 } : m.id === to.id ? { ...m, crew: m.crew + 1 } : m,
+  );
+  return { ok: true, station: withBuildChange(station, modules, station.nextModuleId), displaced: [] };
+}
+
+/**
+ * Where a crew member moving into `to` would come from: the other module with
+ * the most crew (earliest built on a tie), or undefined if there is no one.
+ */
+export function crewSourceFor(station: Station, to: ModuleId): ModuleId | undefined {
+  let best: PlacedModule | undefined;
+  for (const m of station.modules) {
+    if (m.id !== to && m.crew > 0 && (!best || m.crew > best.crew)) best = m;
+  }
+  return best?.id;
 }
 
 function withBuildChange(station: Station, modules: PlacedModule[], nextModuleId: ModuleId): Station {
