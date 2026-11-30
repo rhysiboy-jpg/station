@@ -2,6 +2,7 @@
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import {
+  CAMPAIGN_ECONOMY,
   CHALLENGES,
   DIFFICULTIES,
   EQUIPMENT_TYPES,
@@ -11,6 +12,7 @@ import {
   type EquipmentTypeId,
   type ModuleTypeId,
 } from "./content";
+import type { CampaignState } from "./campaign";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
@@ -22,8 +24,9 @@ import { bedsOf, crewOf, type Air, type ChallengeRun, type PlacedModule, type St
  * 3: power shedding goes item by item: `powerRunningUpTo` (a tier per module)
  *    becomes `powerLoadsRunning` (a count of loads). Older files start with
  *    nothing recorded as shed, which settles within a tick.
+ * 4: adds `campaign` (older files load as sandbox stations).
  */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 const GAME = "orbitwright";
 
 type SavedStation = Omit<Station, "history">;
@@ -98,6 +101,8 @@ function readFile(file: unknown): Station {
     dataLost: amount(s.dataLost, "dataLost"),
     // Version 1 files predate challenges.
     challenge: version < 2 ? null : readChallenge(s.challenge),
+    // Files before version 4 predate the campaign.
+    campaign: version < 4 ? null : readCampaign(s.campaign),
     history: [],
   };
   checkLayout(station);
@@ -229,6 +234,42 @@ function readChallenge(value: unknown): ChallengeRun | null {
       c.failedBecause === null || typeof c.failedBecause === "string"
         ? c.failedBecause
         : fail("Part of the save is broken: challenge.failedBecause isn't text."),
+  };
+}
+
+function readCampaign(value: unknown): CampaignState | null {
+  if (value === null) return null;
+  const c = object(value, "campaign");
+  const uint32 = (v: unknown, field: string) => {
+    const n = wholeNumber(v, field);
+    if (n > 0xffffffff) fail(`Part of the save is broken: ${field} is too large.`);
+    return n;
+  };
+  const points = (v: unknown, field: string) => {
+    const n = amount(v, field);
+    if (n > CAMPAIGN_ECONOMY.publicInterest.max) fail(`Part of the save is broken: ${field} is above ${CAMPAIGN_ECONOMY.publicInterest.max}.`);
+    return n;
+  };
+  return {
+    seed: uint32(c.seed, "campaign.seed"),
+    random: uint32(c.random, "campaign.random"),
+    money: finite(c.money, "campaign.money"),
+    publicInterest: points(c.publicInterest, "campaign.publicInterest"),
+    publicInterestAtOrbitStart: points(c.publicInterestAtOrbitStart, "campaign.publicInterestAtOrbitStart"),
+    ledger: array(c.ledger, "campaign.ledger").map((v, i) => {
+      const e = object(v, `campaign.ledger.${i}`);
+      return {
+        orbit: wholeNumber(e.orbit, `campaign.ledger.${i}.orbit`),
+        funding: amount(e.funding, `campaign.ledger.${i}.funding`),
+        operatingCost: amount(e.operatingCost, `campaign.ledger.${i}.operatingCost`),
+        publicInterestChange: finite(e.publicInterestChange, `campaign.ledger.${i}.publicInterestChange`),
+      };
+    }),
+    news: array(c.news, "campaign.news").map((v, i) => {
+      const n = object(v, `campaign.news.${i}`);
+      if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
+      return { tick: wholeNumber(n.tick, `campaign.news.${i}.tick`), text: n.text, change: finite(n.change, `campaign.news.${i}.change`) };
+    }),
   };
 }
 

@@ -174,6 +174,10 @@ _Avoid_: Reputation, fame, prestige
 The **Money** a **Station** costs to run each **Orbit**, set by its crew and **Modules** and paid from **Funding**. Debt blocks new purchases but never ends the game.
 _Avoid_: Upkeep, running cost, expenses
 
+**Ledger**:
+The record of the last few **Orbits**: **Funding** in, **Operating cost** out, and how far **Public interest** moved.
+_Avoid_: Accounts, balance sheet
+
 **Job**:
 A piece of work waiting for crew time, such as an **Install**, a **Hook-up** or a **Spacewalk**. Crew take jobs in turn, and a crew member on a job isn't tending lab racks.
 _Avoid_: Task, order

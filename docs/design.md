@@ -108,12 +108,12 @@ Exact milestone numbers and the unlock table are set in the spec.
 
 ### Starting station
 
-A small working station that just holds 2 crew through eclipse: core node (a basic **Airlock**), habitat, life support module (oxygen generator / CO2 scrubber, water recycler), truss with 2 solar panels, a battery and a radiator, and one docked **Escape vehicle**. Plus some **Money**, first **Supplies**, and a first contract offered. Exact contents may vary by orbit.
+A small working station that just holds 2 crew through eclipse: core node (a basic **Airlock**), habitat, life support module (oxygen generator / CO2 scrubber, water recycler), truss with 2 solar panels, a battery, 2 radiators (one on the truss, one on the life support module: with only one, the life support module warns every eclipse), and one docked **Escape vehicle**. Plus some **Money**, first **Supplies**, and a first contract offered. Exact contents may vary by orbit.
 
 ### Economy
 
 - **Money** is the one currency. **Commercial contracts** pay lump sums on delivery. **Research contracts** pay little but earn **Public interest**.
-- **Public interest** (0 to 100, starting near 30) sets **Funding**, paid every orbit as a base plus an amount per point. It rises with research results (more for higher quality), **Breakthroughs** that help people on Earth (medicine, technology), finished chapters and milestones; it fades slowly on its own and drops sharply with failures (modules offline, evacuations, failed research contracts) and **Controversial contracts**.
+- **Public interest** (0 to 100, starting near 30) sets **Funding**, paid every orbit as a base plus an amount per point. It rises with research results (more for higher quality), **Breakthroughs** that help people on Earth (medicine, technology), finished chapters and milestones; it fades slowly on its own and drops sharply with failures (modules offline, evacuations, failed research contracts) and **Controversial contracts**. **News** explains every event that moves it; the slow fade shows in the **Ledger** instead, so it doesn't fill the news every orbit.
 - **Operating cost** each orbit, set by crew and modules, is paid from funding. Debt blocks purchases but never ends the game. It's one setting to switch off if playtests find it adds nothing.
 - **Contracts** come from a board of 3 to 5 offers that refreshes every few orbits and at each chapter, some tied to the chapter. Several can run at once, each with a deadline; missing one costs a fee (commercial) or public interest (research). **Controversial contracts** are rare, clearly flagged with their money and public-interest cost before accepting, never required, and covered by the news.
 - **Unlocks** are made available by contracts, chapters and public interest, then developed for money before they can be bought: new modules (airlock, greenhouse, workshop), better equipment tiers, launch vehicles, the robotic arm, shielding.

@@ -25,6 +25,10 @@ test.beforeEach(async ({ page }) => {
   }, !firstPlay);
   await page.goto("/");
   await expect(page.locator("#view canvas")).toBeVisible();
+  // A first visit opens the start screen; most tests play the sandbox.
+  const start = page.getByRole("dialog", { name: "New game" });
+  await expect(start).toBeVisible();
+  if (!test.info().title.includes("campaign")) await start.getByRole("button", { name: /^Sandbox/ }).click();
   (page as unknown as { errors: string[] }).errors = errors;
 });
 
@@ -114,4 +118,25 @@ test("+ moves crew in from elsewhere when every bed is taken", async ({ page }) 
   await page.getByRole("button", { name: "One more crew" }).click();
   await expect(page.locator(".crew-control")).toContainText("1 / 2");
   await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
+});
+
+test("starts a campaign from the start screen, with money and no build tools", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+
+  await expect(page.locator("#mode-label")).toHaveText(/Campaign/);
+  await expect(page.locator("#money")).toHaveText("$100.0M");
+  await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
+  await expect(page.locator("#public-interest")).toHaveText("30.0 / 100");
+  await expect(page.getByRole("region", { name: "Ledger and news" })).toContainText("settle at the end of each orbit");
+  await expect(page.getByRole("button", { name: /^Habitat/ })).toBeHidden();
+  await expect(page.getByRole("region", { name: "Tour" })).toBeHidden();
+
+  // Building by key is refused, and says why.
+  await page.keyboard.press("3");
+  await expect(page.locator("#message")).toContainText("arrive by launch");
+
+  // It survives a reload as a campaign.
+  await page.reload();
+  await expect(page.locator("#money")).toHaveText("$100.0M");
+  await expect(page.getByRole("dialog", { name: "New game" })).toBeHidden();
 });

@@ -6,6 +6,7 @@ import {
   advance,
   applyCommand,
   checkPlacement,
+  createCampaign,
   createStation,
   EQUIPMENT_TYPES,
   failureOf,
@@ -29,6 +30,7 @@ import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
+import { renderEconomy } from "./ui/economyPanel";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -119,18 +121,40 @@ document.addEventListener(
   true,
 );
 
-/** Starts again from a single core node, keeping the chosen difficulty. */
-function newStation(askFirst: boolean): void {
-  if (askFirst && station.modules.length > 1 && !window.confirm("Start a new station? This one will be replaced. Export it first if you want to keep it.")) {
-    return;
-  }
-  replaceStation({ ...createStation(), difficulty: station.difficulty });
-  say("");
+const startScreen = document.getElementById("start") as HTMLElement;
+
+/**
+ * Shows the start screen: a new sandbox station or a new campaign. On a first
+ * visit there's nothing to go back to, so it can't be cancelled.
+ */
+function showStart(firstVisit: boolean): void {
+  (document.getElementById("start-cancel") as HTMLElement).hidden = firstVisit;
+  (document.getElementById("start-warning") as HTMLElement).hidden = firstVisit;
+  startScreen.hidden = false;
+  document.body.classList.add("starting");
+  (document.getElementById("start-sandbox") as HTMLElement).focus();
+}
+
+function closeStart(): void {
+  startScreen.hidden = true;
+  document.body.classList.remove("starting");
+}
+
+/** A new sandbox station keeps the chosen difficulty; a campaign gets a fresh seed. */
+function startGame(mode: "sandbox" | "campaign"): void {
+  closeStart();
+  const difficulty = station.campaign ? "standard" : station.difficulty;
+  replaceStation(
+    mode === "campaign" ? createCampaign(Math.floor(Math.random() * 2 ** 32)) : { ...createStation(), difficulty },
+  );
+  say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
 /** Swaps in a different station (new, loaded or imported) and resets the view around it. */
 function replaceStation(next: Station): void {
   station = next;
+  document.body.classList.toggle("campaign", next.campaign !== null);
+  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
   banners.reset(next);
   selectedId = null;
   setTool(null);
@@ -179,6 +203,13 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
 }
 
 function setTool(next: Tool): void {
+  // Nothing is placed by hand in the campaign: parts are launched and installed.
+  if (next && station.campaign) {
+    const why = "In the campaign, parts arrive by launch and crew install them.";
+    say(why, true);
+    showHint(lastPress, why);
+    return;
+  }
   // Building is locked while a challenge runs, whether by button or shortcut.
   if (next && station.challenge?.outcome === "running") {
     const why = "Building is locked while a challenge runs. You can still move crew, or give up the challenge to build.";
@@ -321,6 +352,7 @@ async function start(): Promise<void> {
     scene.addChild(world);
 
     renderStatus(station);
+    renderEconomy(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -399,8 +431,11 @@ async function start(): Promise<void> {
 
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
-  document.getElementById("new-station")?.addEventListener("click", () => newStation(true));
-  document.getElementById("abandoned-new")?.addEventListener("click", () => newStation(false));
+  document.getElementById("new-station")?.addEventListener("click", () => showStart(false));
+  document.getElementById("abandoned-new")?.addEventListener("click", () => showStart(false));
+  document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
+  document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
+  document.getElementById("start-cancel")?.addEventListener("click", closeStart);
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second.
   let pending = 0;
   app.ticker.add((ticker) => {
@@ -469,6 +504,7 @@ setSpeed(1);
 {
   const restored = readAutosave();
   if (restored.station) replaceStation(restored.station);
+  else showStart(true);
   if (restored.message) say(restored.message, !restored.station);
 }
 start().catch((error: unknown) => {

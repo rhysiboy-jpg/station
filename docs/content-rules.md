@@ -31,6 +31,7 @@ One set of units everywhere. Rates are per real time unit, never per tick, so th
 | Crew needs | per person per day | 0.84 kg O2, 1 kg CO2, 3 kg water, 0.1 kW heat. |
 | Data | GB; rates in GB per hour | |
 | Durations in rules | ticks, or orbits | Grace periods are a quarter orbit (300 ticks). |
+| Money | $M (millions of dollars) | Campaign only. Below zero is debt. |
 
 ## Resources
 
@@ -110,6 +111,12 @@ There are five resources. Each moves through its own **Network** of connected mo
 - Prove a new challenge winnable: add a test to `src/sim/winnable.test.ts` that builds a station and wins it. Where the challenge is meant to need something (Night shift needs batteries), add a test that it's lost without it.
 - Keep the hold grace (`CHALLENGE_LAPSE_TICKS`) shorter than eclipse, or holds can lapse all night.
 
+## Story (S1) **[tested]**
+
+- Text lives in data, like parts: news, and later briefings and contracts.
+- News that moves **Public interest** says why in a sentence or two (160 characters at most), starting with a capital and ending with a full stop. `{module}` becomes the module's name.
+- No single event moves public interest by more than 25 points.
+
 ## Checklists
 
 ### Adding a module
@@ -162,5 +169,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
+| Campaign economy and news | `CAMPAIGN_ECONOMY`, `PUBLIC_INTEREST_EVENTS` |
+| How a campaign starts | `CAMPAIGN_START`; the starting layout in `campaign.ts` |
 | Game clock | `TICKS_PER_ORBIT`, `SECONDS_PER_TICK`, `DAY_FRACTION` in `time.ts` |
 | Why the numbers differ from reality | balance changes list in [design.md](design.md) |

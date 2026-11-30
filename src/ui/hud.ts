@@ -45,6 +45,7 @@ const sideName = { north: "N", east: "E", south: "S", west: "W" } as const;
 
 export function renderStatus(station: Station): void {
   const orbit = orbitOf(station);
+
   const power = powerOf(station);
 
   text("orbit-label", `Orbit ${orbit.orbit}`);
@@ -279,14 +280,21 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       plus = attrs({ why: `No room: a ${name} holds ${type.maxCrew} crew. Use another module, or move someone out first.` });
     } else if (life.beds === 0) {
       plus = attrs({ why: "Crew need somewhere to sleep: build a habitat first. Each habitat sleeps 4." });
-    } else if (bedsFree > 0) {
+    } else if (bedsFree > 0 && station.campaign === null) {
       plus = attrs({ crew: "1", title: `${bedsFree} bed${bedsFree === 1 ? "" : "s"} free on the station` });
     } else if (source !== undefined) {
       plus = attrs({ moveFrom: String(source), title: `All beds are taken: + moves one crew member here from the ${nameOf(source)}.` });
+    } else if (station.campaign !== null) {
+      plus = attrs({ why: "Everyone aboard is here already. In the campaign, new crew arrive by launch." });
     } else {
       plus = attrs({ why: "All beds are taken. Build another habitat to add crew." });
     }
-    const minus = module.crew === 0 ? attrs({ why: "There's no one here to remove." }) : attrs({ crew: "-1" });
+    const minus =
+      module.crew === 0
+        ? attrs({ why: "There's no one here to remove." })
+        : station.campaign !== null
+          ? attrs({ why: "Crew can't leave the station in the campaign. Use + on another module to move someone there." })
+          : attrs({ crew: "-1" });
     html.push(`<h3 class="net air">Crew and air</h3><dl class="totals">`);
     html.push(
       `<dt>Crew</dt><dd><span class="crew-control">` +
