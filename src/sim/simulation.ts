@@ -29,5 +29,5 @@ function step(station: Station): Station {
     tick: station.tick + 1,
   };
   // The campaign settles last: it reacts to what this tick changed.
-  return settleCampaign(station, next);
+  return settleCampaign(station, next, power);
 }

@@ -113,6 +113,13 @@ There are five resources. Each moves through its own **Network** of connected mo
 - Prove a new challenge winnable: add a test to `src/sim/winnable.test.ts` that builds a station and wins it. Where the challenge is meant to need something (Night shift needs batteries), add a test that it's lost without it.
 - Keep the hold grace (`CHALLENGE_LAPSE_TICKS`) shorter than eclipse, or holds can lapse all night.
 
+## Contracts (C2) **[tested]**
+
+- A contract names a fictional sponsor and says what's needed and why in one sentence (120 characters at most).
+- It uses the challenges' holds and goals, timed from acceptance, with a length in orbits.
+- It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
+- There are more contracts than a full board holds, and at least one starter for the first board.
+
 ## Costs and launches (L1) **[tested]**
 
 - Every module and piece of equipment has a mass (kg) and a price ($M) in `MODULE_COSTS` and `EQUIPMENT_COSTS`. Start from the real part's mass; prices are the hardware, not the ride.
@@ -179,6 +186,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
 | Masses, prices, vehicles and windows | `MODULE_COSTS`, `EQUIPMENT_COSTS`, `SUPPLY_COSTS`, `LAUNCH_VEHICLES`, `LAUNCH_WINDOW_ORBITS`, `LAUNCH_TRANSIT_ORBITS` |
+| Contracts and the board | `CONTRACTS`, `BOARD` |
 | Campaign economy and news | `CAMPAIGN_ECONOMY`, `PUBLIC_INTEREST_EVENTS` |
 | How a campaign starts | `CAMPAIGN_START`; the starting layout in `campaign.ts` |
 | Game clock | `TICKS_PER_ORBIT`, `SECONDS_PER_TICK`, `DAY_FRACTION` in `time.ts` |

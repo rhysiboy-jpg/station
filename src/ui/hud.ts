@@ -317,9 +317,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     }
     const campaign = campaignOf(station);
     if (campaign && module.crew > 0) {
-      const working = campaign.jobs.filter((j) => j.workerFrom === module.id);
+      const working = campaign.jobs.filter((j) => j.workersFrom.includes(module.id));
       const tending = module.crew - working.length;
-      const doing = working.map((j) => `${j.kind === "install" ? "installing" : "removing"} ${EQUIPMENT_TYPES[j.equipment].name.toLowerCase()}`);
+      const doing = working.map(
+        (j) => `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "install" ? "installing" : "removing"} ${EQUIPMENT_TYPES[j.equipment].name.toLowerCase()}`,
+      );
       html.push(`<dt>Doing</dt><dd>${[...doing, ...(tending > 0 ? [`${tending} free to tend racks`] : [])].join("; ")}</dd>`);
     }
     if (type.beds > 0) html.push(`<dt>Beds</dt><dd>${type.beds}</dd>`);

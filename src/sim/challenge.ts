@@ -98,15 +98,17 @@ const HOLD_KINDS: {
   },
 };
 
-const holdLabel = (hold: Hold): string => (HOLD_KINDS[hold.kind].label as (h: Hold) => string)(hold);
-const holdReading = (station: Station, hold: Hold, power: PowerReport) =>
+// Shared with contracts, which use the same holds and goals.
+export const holdLabel = (hold: Hold): string => (HOLD_KINDS[hold.kind].label as (h: Hold) => string)(hold);
+export const holdReading = (station: Station, hold: Hold, power: PowerReport) =>
   (HOLD_KINDS[hold.kind].reading as (s: Station, h: Hold, p: PowerReport) => { value: number; met: boolean })(
     station,
     hold,
     power,
   );
 
-function goalReading(station: Station, run: ChallengeRun, goal: Goal): GoalProgress {
+/** A goal's progress, counting only what has happened since `run` began. */
+export function goalReading(station: Station, run: { downlinkedAtStart: number }, goal: Goal): GoalProgress {
   const value = station.downlinked - run.downlinkedAtStart;
   return { kind: goal.kind, label: `Send ${goal.atLeast} GB to Earth`, value, target: goal.atLeast, met: value >= goal.atLeast };
 }

@@ -22,6 +22,8 @@ import {
   SUPPLY_COSTS,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
+  CONTRACTS,
+  BOARD,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -230,5 +232,23 @@ describe("costs and launches (rule L1)", () => {
   it("launches arrive before the next window opens", () => {
     expect(LAUNCH_TRANSIT_ORBITS).toBeGreaterThan(0);
     expect(LAUNCH_TRANSIT_ORBITS).toBeLessThan(LAUNCH_WINDOW_ORBITS);
+  });
+});
+
+describe("contracts (rule C2)", () => {
+  it.each(CONTRACTS.map((c) => [c.id, c] as const))("%s names its sponsor, says what and why, and has terms", (_id, c) => {
+    expect(c.sponsor.length).toBeGreaterThan(0);
+    expect(c.title.length).toBeGreaterThan(0);
+    expect(c.brief).toMatch(/^[A-Z].*\.$/);
+    expect(c.brief.length).toBeLessThanOrEqual(120);
+    expect(c.orbits).toBeGreaterThan(0);
+    expect(c.holds.length + c.goals.length).toBeGreaterThan(0);
+    expect(c.penalty.money + c.penalty.publicInterest).toBeGreaterThan(0);
+    if (c.kind === "commercial") expect(c.reward.money).toBeGreaterThan(c.penalty.money);
+  });
+
+  it("there are enough for a full board, and a starter for the first one", () => {
+    expect(CONTRACTS.length).toBeGreaterThan(BOARD.max);
+    expect(CONTRACTS.some((c) => "starter" in c && c.starter)).toBe(true);
   });
 });

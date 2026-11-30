@@ -2,6 +2,9 @@
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import {
+  CONTRACTS,
+  type Contract,
+  type ContractId,
   JOB_TICKS,
   LAUNCH_VEHICLES,
   type LaunchVehicleId,
@@ -17,6 +20,7 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
+import type { ContractRun, Offer } from "./contracts";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { hardpointsOf } from "./equipment";
@@ -283,6 +287,12 @@ function readCampaign(value: unknown): CampaignState | null {
     // Campaigns saved before the job queue have none.
     jobs: c.jobs === undefined ? [] : array(c.jobs, "campaign.jobs").map((v, i) => readJob(v, `campaign.jobs.${i}`)),
     nextJobId: c.nextJobId === undefined ? 1 : wholeNumber(c.nextJobId, "campaign.nextJobId"),
+    // Campaigns saved before contracts start with an empty board, redrawn at the next refresh.
+    board: c.board === undefined ? [] : array(c.board, "campaign.board").map((v, i) => readOffer(v, `campaign.board.${i}`)),
+    nextOfferId: c.nextOfferId === undefined ? 1 : wholeNumber(c.nextOfferId, "campaign.nextOfferId"),
+    contracts: c.contracts === undefined ? [] : array(c.contracts, "campaign.contracts").map((v, i) => readContractRun(v, `campaign.contracts.${i}`)),
+    nextContractId: c.nextContractId === undefined ? 1 : wholeNumber(c.nextContractId, "campaign.nextContractId"),
+    completed: c.completed === undefined ? [] : array(c.completed, "campaign.completed").map((v, i) => contractIdOf(v, `campaign.completed.${i}`)),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
       if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
@@ -304,6 +314,30 @@ function readCargo(value: unknown): CampaignState["cargo"] {
   return { food: amount(c.food, "campaign.cargo.food"), water: amount(c.water, "campaign.cargo.water"), equipment };
 }
 
+function contractIdOf(value: unknown, field: string): ContractId {
+  if (typeof value !== "string" || !CONTRACTS.some((c) => c.id === value)) fail(`Part of the save is broken: ${field} isn't a contract the game knows.`);
+  return value as ContractId;
+}
+
+function readOffer(value: unknown, field: string): Offer {
+  const o = object(value, field);
+  return { offerId: wholeNumber(o.offerId, `${field}.offerId`), contract: contractIdOf(o.contract, `${field}.contract`) };
+}
+
+function readContractRun(value: unknown, field: string): ContractRun {
+  const r = object(value, field);
+  const contract = contractIdOf(r.contract, `${field}.contract`);
+  const lapses = array(r.lapses, `${field}.lapses`).map((v, i) => wholeNumber(v, `${field}.lapses.${i}`));
+  if (lapses.length !== (CONTRACTS.find((c) => c.id === contract) as Contract).holds.length) fail(`Part of the save is broken: ${field}.lapses doesn't match the contract.`);
+  return {
+    id: wholeNumber(r.id, `${field}.id`),
+    contract,
+    acceptedTick: wholeNumber(r.acceptedTick, `${field}.acceptedTick`),
+    downlinkedAtStart: amount(r.downlinkedAtStart, `${field}.downlinkedAtStart`),
+    lapses,
+  };
+}
+
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   if (typeof j.kind !== "string" || !(j.kind in JOB_TICKS)) fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
@@ -317,6 +351,8 @@ function readJob(value: unknown, field: string): Job {
     mount: { kind: mount.kind, index: wholeNumber(mount.index, `${field}.mount.index`) },
     equipment: j.equipment as EquipmentTypeId,
     progress: wholeNumber(j.progress, `${field}.progress`),
+    // Jobs saved before durations were stored are inside work.
+    duration: j.duration === undefined ? JOB_TICKS[j.kind as Job["kind"]] : wholeNumber(j.duration, `${field}.duration`),
   };
 }
 

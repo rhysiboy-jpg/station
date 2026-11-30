@@ -9,6 +9,7 @@ import {
   type MountRejection,
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
+import { abandonContract, acceptContract, type ContractRejection } from "./contracts";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
@@ -40,6 +41,10 @@ export type Command =
   | { type: "cancel-job"; jobId: number }
   /** Move a job to this place in the queue (0 is first). */
   | { type: "move-job"; jobId: number; to: number }
+  /** Campaign: take an offer from the contract board. */
+  | { type: "accept-contract"; offerId: number }
+  /** Campaign: give up a running contract, on the same terms as missing it. */
+  | { type: "abandon-contract"; contractId: number }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -61,6 +66,7 @@ export type RejectionReason =
   | "campaign"
   | LaunchRejection
   | JobRejection
+  | ContractRejection
   | MountRejection;
 
 export type CommandResult =
@@ -127,6 +133,10 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(cancelJob(station, command.jobId));
     case "move-job":
       return withNothingDisplaced(moveJob(station, command.jobId, command.to));
+    case "accept-contract":
+      return withNothingDisplaced(acceptContract(station, command.offerId));
+    case "abandon-contract":
+      return withNothingDisplaced(abandonContract(station, command.contractId));
     case "challenge":
       if (command.challenge !== null && station.abandoned) {
         return { ok: false, reason: "abandoned", message: "This station has been abandoned. Start a new one first." };

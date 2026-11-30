@@ -5,6 +5,7 @@ import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   advance,
   applyCommand,
+  campaignOf,
   checkPlacement,
   createCampaign,
   createStation,
@@ -13,7 +14,10 @@ import {
   footprintOf,
   hardpointsOf,
   MODULE_TYPES,
+  SECONDS_PER_TICK,
   sizeOf,
+  spacewalkTicks,
+  TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
   type Command,
   type Difficulty,
@@ -42,6 +46,7 @@ import {
   drawGhost,
   drawGrid,
   drawModuleOutline,
+  drawSpacewalker,
   drawStation,
 } from "./view/stationView";
 import { overlayFor, type OverlayKind } from "./view/overlays";
@@ -205,12 +210,8 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
 
 function setTool(next: Tool): void {
   // Nothing is placed by hand in the campaign: parts are launched, and crew install equipment from the hold.
-  const installing = next?.kind === "equip" && EQUIPMENT_TYPES[next.equipment].mount === "internal";
-  if (next && station.campaign && !installing) {
-    const why =
-      next.kind === "equip"
-        ? "External equipment is fitted on a spacewalk, which comes with the next part of the campaign."
-        : "In the campaign, parts arrive by launch and crew install them.";
+  if (next && station.campaign && next.kind !== "equip") {
+    const why = "In the campaign, parts arrive by launch and crew install them.";
     say(why, true);
     showHint(lastPress, why);
     return;
@@ -275,9 +276,12 @@ function click(): void {
     const equipment = tool.equipment;
     if (EQUIPMENT_TYPES[equipment].mount === "external") {
       const target = hoveredHardpoint();
-      if (target) {
-        run({ type: "fit", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment });
-      } else say("Point at the empty cell beside a free hardpoint.", true);
+      if (!target) say("Point at the empty cell beside a free hardpoint.", true);
+      else if (!station.campaign) run({ type: "fit", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment });
+      else if (run({ type: "queue-install", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment })) {
+        setTool(null);
+        say(`Queued: two crew will fit the ${EQUIPMENT_TYPES[equipment].name.toLowerCase()} on a spacewalk.`);
+      }
     } else {
       const target = moduleAt(hover);
       if (!target) return;
@@ -356,12 +360,27 @@ async function start(): Promise<void> {
     } else if (tool?.kind === "equip") {
       if (external) {
         const target = hoveredHardpoint();
-        if (target) world.addChild(drawEquipmentGhost(target.hardpoint, tool.equipment));
+        if (target) {
+          world.addChild(drawEquipmentGhost(target.hardpoint, tool.equipment));
+          const ticks = station.campaign ? spacewalkTicks(station, target.module.id, target.hardpoint.index) : null;
+          if (ticks !== null) {
+            hint(`Spacewalk: about ${Math.round((ticks * SECONDS_PER_TICK) / 60)} minutes for two crew (${(ticks / TICKS_PER_ORBIT).toFixed(2)} of an orbit). Click to queue.`);
+          }
+        }
       } else if (hovered) {
         world.addChild(drawModuleOutline(hovered, hovered.slots.includes(null) ? palette.valid : palette.invalid));
       }
     } else if (!tool) {
       hint("");
+    }
+    // Crew outside on spacewalks.
+    for (const job of campaignOf(station)?.jobs ?? []) {
+      if (!job.spacewalk || job.state !== "working") continue;
+      const module = moduleById(job.moduleId);
+      const hardpoint = module && hardpointsOf(station, module)[job.mount.index];
+      if (!hardpoint) continue;
+      const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[hardpoint.side];
+      world.addChild(drawSpacewalker({ x: hardpoint.x + (step[0] ?? 0), y: hardpoint.y + (step[1] ?? 0) }));
     }
     scene.addChild(world);
 

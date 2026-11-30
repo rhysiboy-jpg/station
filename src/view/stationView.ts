@@ -311,3 +311,20 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
 function portKey(port: PlacedPort): string {
   return `${port.x},${port.y},${port.side}`;
 }
+
+/**
+ * A crew member outside on a spacewalk, at the cell the hardpoint faces: a
+ * small suited figure, drawn in the label colour (crew aren't a network).
+ */
+export function drawSpacewalker(cell: { x: number; y: number }): Graphics {
+  const cx = cell.x * CELL + CELL / 2;
+  const cy = cell.y * CELL + CELL / 2;
+  return new Graphics()
+    .circle(cx, cy - 7, 4)
+    .fill(palette.label)
+    .roundRect(cx - 5, cy - 2, 10, 12, 3)
+    .fill(palette.label)
+    .moveTo(cx, cy + 10)
+    .lineTo(cx - 6, cy + 18)
+    .stroke({ width: 1, color: palette.label, alpha: 0.6 });
+}
