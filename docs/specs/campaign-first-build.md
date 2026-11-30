@@ -153,6 +153,12 @@ A **Campaign** mode alongside the **Sandbox**, covering the first two **Chapters
 - **Unlocks** are data: what makes each one available (a chapter or contract), its development price and time. This build has the lab (made available by chapter 2, no development), the airlock module, and the robotic arm (a new kind of job: external fitting without a spacewalk, slower, needing no crew).
 - **Saves**: the save version goes up. Sandbox saves from older versions load with no campaign state. Campaign autosaves keep a save from each chapter start. Hard's single save is out of this build.
 - **Difficulty**: Standard only. Values sit in the difficulty table so Easy and Hard can be added as data later.
+- **Ready for damage** (designed for chapter 3, see [design.md](../design.md#damage)), so it can be added without reworking this build:
+  - the air **Network** is built from **Connections** that can each be cut, so **Hatches** only add an open or closed state to each one;
+  - the campaign's seeded generator is the one **Leaks**, **Fires** and **Bursts** will draw from, so the generator's state is saved from the start;
+  - **Jobs** are data (what they need, where crew must be, how long, what they use from the cargo hold), so finding and patching a leak, fighting a fire, and repairing a burnt-out module are new job types, not a new system;
+  - **Offline** keeps one place for its reason, so "burnt out until repaired" is a new reason, not a new state machine;
+  - the station's front edge (the direction of travel) is part of the campaign's orbit data from the start, though nothing uses it until **Debris strikes**.
 - **UI**: a start screen (Sandbox or Campaign), and campaign panels for money and public interest, the board, launches with a manifest builder, the cargo hold, the job queue, the briefing and milestones, and news. Port picking for arrivals reuses the placement preview. Guided first steps reuse the tour and hints.
 
 ## Testing Decisions
@@ -173,4 +179,5 @@ Chapters 3 to 5. **Wear**, **Debris strikes**, **Spare parts** and **Shielding**
 - The aim of this build is a judgement, as with the sandbox: **is the economy loop fun?** After playtesting, update the design doc and the balance changes list before designing chapter 3.
 - Every number here (prices, masses, funding rates, fade, deadlines, durations) is a starting point to tune. Real-world figures come first where they exist (food per person, launch prices per kg), and every bend goes in the balance changes list.
 - Operating cost is one setting to turn off if the playtest finds it adds nothing ([ADR 0007](../adr/0007-campaign-economy-money-and-public-interest.md)).
+- Damage (**Leaks**, **Fires**, **Hatches**, **Bursts**) was designed after this spec was first written. It stays in chapter 3; this build only keeps the door open for it (see Ready for damage above). No one dies to damage: crew leave through an open hatch, or the station is **Abandoned**.
 - Decisions made here that the design session didn't settle, for review: spacewalks take two crew; escape vehicles seat about 3; undo is off in the campaign; whole modules can't be removed in this build; contract requirements reuse challenge conditions.
