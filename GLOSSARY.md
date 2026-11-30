@@ -100,7 +100,7 @@ A station setting. On Standard an **Offline** module still carries resources thr
 _Avoid_: Mode (the **Sandbox** and **Campaign** are modes)
 
 **Abandoned**:
-The whole **Station** evacuated, which is the only game over.
+The whole **Station** evacuated, which is the only game over. In the **Campaign** the crew leave in the **Escape vehicles**.
 
 ### Game structure
 
@@ -146,6 +146,14 @@ _Avoid_: Private contract
 A **Contract** for open science that pays little or no **Money** but earns **Public interest**.
 _Avoid_: Science contract (both kinds can involve science)
 
+**Breakthrough**:
+A prestigious result that helps people on Earth, such as a new medicine or technology, from a **Research contract** or a **Milestone**. It earns a large rise in **Public interest**.
+_Avoid_: Discovery, achievement
+
+**Controversial contract**:
+A **Commercial contract** for work many people object to, such as weapons manufacture. It pays a great deal of **Money** but costs a great deal of **Public interest**, and is always optional.
+_Avoid_: Evil contract, black-market job
+
 **Experiment**:
 A piece of science a **Contract** asks for: so many hours of lab work under conditions such as steady power and a set temperature. Its quality, from 0 to 100%, is how well those conditions held while it ran, and scales its reward. Its results still have to be sent to Earth.
 _Avoid_: Research (for a single experiment), study
@@ -153,6 +161,10 @@ _Avoid_: Research (for a single experiment), study
 **Public interest**:
 How much the public cares about the **Station**. It rises with **Research contract** results, fades slowly without them, falls with failures, sets the **Funding**, and unlocks some upgrades.
 _Avoid_: Reputation, fame, prestige
+
+**Unlock**:
+A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by a **Contract**, **Chapter** or **Public interest**. It must then be developed for **Money** before it can be bought.
+_Avoid_: Tech, research (as a verb for this)
 
 **Funding**:
 The **Money** paid to the **Station** every **Orbit**, set by **Public interest**, on top of what **Contracts** pay.
@@ -167,7 +179,7 @@ A time when a **Launch** can lift off: every few **Orbits** in low Earth orbit, 
 _Avoid_: Slot (slots hold equipment)
 
 **Escape vehicle**:
-A crew spacecraft docked to the **Station**, ready to take its crew home. The **Campaign** starts with one.
+A crew spacecraft docked to the **Station**, ready to take its crew home. Crew arrive in one on a crew **Launch**, and it stays docked, taking up a **Port**. Crew aboard can never outnumber the escape vehicles' seats. The **Campaign** starts with one.
 _Avoid_: Lifeboat (fine in UI text), capsule
 
 **Dock**:
