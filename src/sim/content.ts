@@ -705,6 +705,8 @@ export interface Contract {
   experiment?: Experiment;
   /** Always on the first board, so there's something to do straight away. */
   starter?: boolean;
+  /** Offered only from this chapter on. */
+  fromChapter?: number;
 }
 
 /**
@@ -791,6 +793,7 @@ export const CONTRACTS = [
   {
     id: "protein-crystals",
     kind: "research",
+    fromChapter: 2,
     sponsor: "Aurelian Space Agency",
     title: "Protein crystals",
     brief: "Grow protein crystals for a new drug: a steady 19 to 23 °C, and a rack that never loses power.",
@@ -804,6 +807,7 @@ export const CONTRACTS = [
   {
     id: "cool-flames",
     kind: "research",
+    fromChapter: 2,
     sponsor: "Kestrel University",
     title: "Cool flames",
     brief: "Burn fuel droplets to study cleaner engines, with the lab between 18 and 24 °C.",
@@ -817,6 +821,7 @@ export const CONTRACTS = [
   {
     id: "bone-cells",
     kind: "research",
+    fromChapter: 2,
     sponsor: "Aurelian Space Agency",
     title: "Bone cell culture",
     brief: "Culture bone cells to study osteoporosis, held between 20 and 22 °C.",
@@ -891,3 +896,78 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
 export const ROBOTIC_ARM = { slowdown: 2 } as const;
+
+/** Something a chapter asks for. Once met, a milestone stays met. */
+export type Milestone =
+  /** At least this many crew aboard, this many orbits into the chapter. */
+  | { kind: "crewSafe"; crew: number; orbits: number; label: string }
+  /** At least this many launches have arrived. */
+  | { kind: "launchesArrived"; atLeast: number; label: string }
+  /** At least this many installs finished. */
+  | { kind: "installs"; atLeast: number; label: string }
+  /** At least this many contracts of a kind completed. */
+  | { kind: "contracts"; contractKind: "commercial" | "research"; atLeast: number; label: string }
+  /** A module of this type, fully joined (docked and hooked up). */
+  | { kind: "moduleJoined"; module: ModuleTypeId; label: string }
+  /** At least this many crew aboard. */
+  | { kind: "crew"; atLeast: number; label: string };
+
+/** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
+export interface GuideStep {
+  title: string;
+  text: string;
+}
+
+export interface Chapter {
+  title: string;
+  /** Mission control's briefing: a few short paragraphs saying the goal and why it matters. */
+  briefing: string[];
+  milestones: Milestone[];
+  /** Points of public interest for finishing it. */
+  publicInterest: number;
+  /** Guided first steps (see the campaign guide in the UI). */
+  guide: GuideStep[];
+}
+
+/** The campaign's chapters, in order. Play carries on after the last. */
+export const CHAPTERS: Chapter[] = [
+  {
+    title: "Seed",
+    briefing: [
+      "Welcome aboard. Your station is small but working: a core node, a habitat, life support, power and cooling, and an escape vehicle for your crew of two.",
+      "From here on, everything you add is paid for, launched and installed by your crew. Funding comes every orbit, and how much depends on public interest.",
+      "Your first job is to prove the station can earn its keep. Keep the crew safe, get a first launch up and its cargo installed, and finish a first contract.",
+    ],
+    milestones: [
+      { kind: "crewSafe", crew: 2, orbits: 3, label: "Keep the 2 crew safe for 3 orbits" },
+      { kind: "launchesArrived", atLeast: 1, label: "Get a first launch to the station" },
+      { kind: "installs", atLeast: 1, label: "Install something from the cargo hold" },
+      { kind: "contracts", contractKind: "commercial", atLeast: 1, label: "Finish a commercial contract" },
+    ],
+    publicInterest: 10,
+    guide: [
+      { title: "Take a contract", text: "The Contracts list holds work for the station. Accept Sleep study: your crew already meet it." },
+      { title: "Plan a launch", text: "Open Plan a launch…, pick some equipment or supplies, and order it for the next window. It arrives 2 orbits later." },
+      { title: "Install it", text: "When it arrives, press Install beside it in the cargo hold, then click a module. Your crew will fit it as a job." },
+    ],
+  },
+  {
+    title: "Science station",
+    briefing: [
+      "Good work: the station pays its way. Now it's time to do science, and that means a lab.",
+      "The lab is available to order. Dock it, hook it up, fit lab racks, and run research contracts. A quiet, cool, well-powered lab gets better results, and better results raise public interest.",
+      "You'll need more hands, too. Grow the crew to 4: each crew launch brings an escape vehicle with it.",
+    ],
+    milestones: [
+      { kind: "moduleJoined", module: "lab", label: "Dock a lab and hook it up" },
+      { kind: "contracts", contractKind: "research", atLeast: 2, label: "Deliver two experiments at 60% or better" },
+      { kind: "crew", atLeast: 4, label: "Grow the crew to 4" },
+    ],
+    publicInterest: 15,
+    guide: [
+      { title: "Order a lab", text: "Plan a launch on a module carrier and choose the lab. Mind the mass and the price." },
+      { title: "Dock it", text: "When it arrives, press Dock… and pick a free port. A hook-up spacewalk follows." },
+      { title: "Run an experiment", text: "Accept a research contract, fit a lab rack, and choose the rack in the contract. Keep the lab in its temperature band." },
+    ],
+  },
+];

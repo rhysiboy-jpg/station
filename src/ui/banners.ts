@@ -2,7 +2,7 @@
 // over) and a challenge won or failed. Each shows once and pauses the game.
 import { challengeOf, orbitOf, type Station } from "../sim";
 import { recordScore, scoreBreakdown } from "./bests";
-import { readBackups } from "./saves";
+import { readBackups, readChapterSaves } from "./saves";
 
 const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string> = {
   temperature: "the modules they could reach had overheated",
@@ -57,6 +57,13 @@ export function createBanners(actions: { pause(): void; changed(): void; restore
         if (backups) {
           backups.replaceChildren();
           if (station.campaign) {
+            for (const start of readChapterSaves(station.campaign.seed)) {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = `Start of chapter ${start.chapter}`;
+              button.addEventListener("click", () => actions.restore(start.save, 0));
+              backups.append(button);
+            }
             for (const backup of readBackups().filter((b) => b.orbit < orbit).reverse()) {
               const button = document.createElement("button");
               button.type = "button";

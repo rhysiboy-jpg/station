@@ -98,13 +98,13 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 
 | Chapter | Milestones | New |
 |---|---|---|
-| 1. Seed | Keep the 2 starting crew safe for a few orbits; order a first launch, then install and fit what arrives; finish a first commercial contract | Money, launches, installing, contracts |
+| 1. Seed | Keep the 2 starting crew safe for 3 orbits; get a first launch to the station, then install something from it; finish a first commercial contract | Money, launches, installing, contracts |
 | 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
 | 3. Open for business | Reach a level of funding; host a commercial payload | **Wear**, **Debris strikes**, **Spare parts**, **Shielding**; damage (**Leaks**, **Fires**, **Hatches**); **Controversial contracts** start |
 | 4. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
 | 5. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
 
-Exact milestone numbers and the unlock table are set in the spec.
+Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest, makes the news, redraws the contract board and opens the next briefing. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
 
 ### Starting station
 

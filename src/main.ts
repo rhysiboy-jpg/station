@@ -15,6 +15,7 @@ import {
   hardpointsOf,
   loadStation,
   MODULE_TYPES,
+  orbitOf,
   ROBOTIC_ARM,
   SECONDS_PER_TICK,
   sizeOf,
@@ -38,6 +39,7 @@ import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
 import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
+import { bindChapterPanel } from "./ui/chapterPanel";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -410,6 +412,7 @@ async function start(): Promise<void> {
     renderStatus(station);
     renderEconomy(station);
     campaignPanels.render(station);
+    chapterPanel.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -515,6 +518,7 @@ async function start(): Promise<void> {
   });
 }
 
+const chapterPanel = bindChapterPanel({ pause: () => setSpeed(0), resume: () => setSpeed(1) });
 const campaignPanels = bindCampaignPanels({
   run,
   current: () => station,
@@ -531,11 +535,11 @@ document.getElementById("economy")?.addEventListener("click", (e) => {
 const banners = createBanners({
   pause: () => setSpeed(0),
   changed: () => (dirty = true),
-  restore: (save, orbit) => {
+  restore: (save) => {
     const loaded = loadStation(save);
     if (!loaded.ok) return say(`That backup couldn't be loaded: ${loaded.message}`, true);
     replaceStation(loaded.station);
-    say(`Back to orbit ${orbit}. Good luck.`);
+    say(`Back to orbit ${orbitOf(loaded.station).orbit}. Good luck.`);
   },
 });
 const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });

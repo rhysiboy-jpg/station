@@ -10,6 +10,7 @@ export { contractById } from "./contracts";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival } from "./docking";
 export { moduleUnlocked } from "./unlocks";
+export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export { linksFor } from "./placement";
 export type { ContractProgress, ContractRun, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
@@ -70,6 +71,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   EXPERIMENT_PASS,
   UNLOCKS,
   ROBOTIC_ARM,
+  CHAPTERS,
   SPACEWALK,
   DOCKING_TICKS,
   PUBLIC_INTEREST_EVENTS,
@@ -99,4 +101,7 @@ export type {
   Experiment,
   Unlock,
   UnlockId,
+  Chapter,
+  Milestone,
+  GuideStep,
 } from "./content";

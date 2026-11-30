@@ -317,6 +317,16 @@ function readCampaign(value: unknown): CampaignState | null {
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
     // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
     chapter: c.chapter === undefined ? 1 : wholeNumber(c.chapter, "campaign.chapter"),
+    chapterStartTick: c.chapterStartTick === undefined ? 0 : wholeNumber(c.chapterStartTick, "campaign.chapterStartTick"),
+    milestonesMet:
+      c.milestonesMet === undefined ? [] : array(c.milestonesMet, "campaign.milestonesMet").map((v, i) => wholeNumber(v, `campaign.milestonesMet.${i}`)),
+    record:
+      c.record === undefined
+        ? { launchesArrived: 0, installs: 0 }
+        : (() => {
+            const r = object(c.record, "campaign.record");
+            return { launchesArrived: wholeNumber(r.launchesArrived, "campaign.record.launchesArrived"), installs: wholeNumber(r.installs, "campaign.record.installs") };
+          })(),
     developing:
       c.developing === undefined
         ? []

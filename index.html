@@ -22,6 +22,8 @@
         <button type="button" id="remove">Remove module <kbd>X</kbd></button>
         <button type="button" id="undo">Undo <kbd>Ctrl Z</kbd></button>
       </div>
+      <h2 class="campaign-only">Chapter</h2>
+      <div class="list campaign-only" id="chapter"></div>
       <h2 class="campaign-only">Launches</h2>
       <div class="list campaign-only" id="launches"></div>
       <h2 class="campaign-only">Contracts</h2>
@@ -137,6 +139,14 @@
       <div class="banner-actions">
         <button type="button" id="planner-confirm">Order</button>
         <button type="button" id="planner-cancel">Close</button>
+      </div>
+    </div>
+    <div class="panel banner briefing" id="briefing" hidden role="dialog" aria-labelledby="briefing-title">
+      <p class="tour-count">Briefing from mission control</p>
+      <h2 id="briefing-title">Chapter</h2>
+      <div id="briefing-body"></div>
+      <div class="banner-actions">
+        <button type="button" id="briefing-close">Begin</button>
       </div>
     </div>
     <div class="panel banner start" id="start" hidden role="dialog" aria-labelledby="start-title">
