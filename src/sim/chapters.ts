@@ -55,7 +55,8 @@ export function stepChapters(station: Station): Station {
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, c.publicInterest + chapter.publicInterest);
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
-  const fresh = drawBoard(c.random, c.nextOfferId, c.contracts.map((r) => r.contract), c.chapter + 1);
+  const away = [...c.contracts.map((r) => r.contract), ...c.resting.map((r) => r.contract)];
+  const fresh = drawBoard(c.random, c.nextOfferId, away, c.chapter + 1);
   return {
     ...station,
     campaign: {

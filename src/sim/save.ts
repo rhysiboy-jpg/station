@@ -335,6 +335,14 @@ function readCampaign(value: unknown): CampaignState | null {
             return { id: unlockIdOf(d.id, `campaign.developing.${i}.id`), readyAt: wholeNumber(d.readyAt, `campaign.developing.${i}.readyAt`) };
           }),
     developed: c.developed === undefined ? [] : array(c.developed, "campaign.developed").map((v, i) => unlockIdOf(v, `campaign.developed.${i}`)),
+    // Campaigns saved before contracts rested have none resting.
+    resting:
+      c.resting === undefined
+        ? []
+        : array(c.resting, "campaign.resting").map((v, i) => {
+            const r = object(v, `campaign.resting.${i}`);
+            return { contract: contractIdOf(r.contract, `campaign.resting.${i}.contract`), until: wholeNumber(r.until, `campaign.resting.${i}.until`) };
+          }),
     completed: c.completed === undefined ? [] : array(c.completed, "campaign.completed").map((v, i) => contractIdOf(v, `campaign.completed.${i}`)),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);

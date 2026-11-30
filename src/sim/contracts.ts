@@ -150,6 +150,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
 export function drawBoard(
   random: number,
   nextOfferId: number,
+  /** Contracts running or resting: left off the board. */
   running: ContractId[],
   chapter: number,
   first = false,
@@ -176,7 +177,7 @@ export function drawBoard(
   return { board, random: state, nextOfferId: nextOfferId + picked.length };
 }
 
-export type ContractRejection = "sandbox" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "rack-busy";
+export type ContractRejection = "sandbox" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
 type Result = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
 const refuse = (reason: ContractRejection, message: string): Result => ({ ok: false, reason, message });
 
@@ -214,6 +215,7 @@ export function assignExperiment(station: Station, contractId: number, rack: Rac
   if (rack) {
     const module = station.modules.find((m) => m.id === rack.moduleId);
     if (!module || module.slots[rack.slot] !== "lab-rack") return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
+    if (module.type !== "lab") return refuse("not-in-lab", "Experiments run in lab racks fitted in a lab.");
     const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
     if (busy) return refuse("rack-busy", "That rack is already running another experiment.");
   }

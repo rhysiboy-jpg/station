@@ -1,0 +1,215 @@
+// The first campaign build is winnable: chapters 1 and 2 played through on
+// Standard from a fresh campaign, using only commands and ticks, the way each
+// challenge has a winnable test. A small autopilot makes the decisions a
+// player would: take contracts it can meet, order what it needs as money
+// allows, dock arrivals, install what arrives, and run experiments (pausing
+// them through eclipse, when lab racks are shed to save the batteries).
+import { describe, expect, it } from "vitest";
+import {
+  advance,
+  applyCommand,
+  campaignOf,
+  checkPlacement,
+  contractById,
+  createCampaign,
+  crewSourceFor,
+  dataOf,
+  hardpointsOf,
+  LAUNCH_VEHICLES,
+  MODULE_COSTS,
+  MODULE_TYPES,
+  NOMINAL_TEMPERATURE,
+  orbitOf,
+  TICKS_PER_ORBIT,
+  type Command,
+  type EquipmentTypeId,
+  type ModuleTypeId,
+  type Rotation,
+  type Station,
+} from "./index";
+
+const report = (station: Station) => {
+  const c = campaignOf(station);
+  if (!c) throw new Error("not a campaign");
+  return c;
+};
+const crewAboard = (s: Station) => s.modules.reduce((sum, m) => sum + m.crew, 0);
+const has = (s: Station, type: ModuleTypeId) => s.modules.some((m) => m.type === type);
+
+/** Applies a command if the game accepts it; a refused one changes nothing. */
+function tryRun(station: Station, command: Command): Station {
+  const result = applyCommand(station, command);
+  return result.ok ? result.station : station;
+}
+
+/** The first free port a module fits, scanning outward from the core node. */
+function findPort(station: Station, module: ModuleTypeId): { position: { x: number; y: number }; rotation: Rotation } | null {
+  for (let r = 1; r <= 8; r++) {
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        for (const rotation of [0, 90, 180, 270] as Rotation[]) {
+          if (checkPlacement(station, { type: module, position: { x, y }, rotation }).ok) return { position: { x, y }, rotation };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+/** Whether a contract's holds are met right now, and its goals reachable. */
+function canMeet(station: Station, id: Parameters<typeof contractById>[0]): boolean {
+  const k = contractById(id);
+  if (k.kind === "research") {
+    // Experiments run in lab racks fitted in a lab.
+    const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
+    return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research").length < 2;
+  }
+  const racksWorking = Object.values(dataOf(station).modules).reduce((sum, m) => sum + m.racksWorking, 0);
+  const hottest = Math.max(...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE));
+  const antenna = station.modules.some((m) => m.hardpoints.includes("antenna"));
+  return (
+    k.holds.every((h) =>
+      h.kind === "crew" ? crewAboard(station) >= h.atLeast : h.kind === "racks" ? racksWorking >= h.atLeast : hottest < h.celsius - 0.5,
+    ) && k.goals.every(() => antenna)
+  );
+}
+
+/** What the autopilot does this step. */
+function decide(station: Station, options = { launches: true }): Station {
+  let s = station;
+  const c = report(s);
+
+  // Contracts it can meet.
+  for (const offer of c.board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
+
+  // One launch at a time, for the soonest window.
+  const window = report(s).windows[0] ?? 0;
+  const money = report(s).money;
+  const lab = has(s, "lab") || c.arrivals.some((a) => a.module === "lab") || c.launches.some((l) => l.manifest.module === "lab");
+  const racks = s.modules.flatMap((m) => m.slots).filter((e) => e === "lab-rack").length + (c.cargo.equipment["lab-rack"] ?? 0);
+  const coming = c.launches.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0);
+  if (options.launches && c.launches.length === 0) {
+    const order = (vehicle: keyof typeof LAUNCH_VEHICLES, manifest: Parameters<typeof launch>[1]) => launch(vehicle, manifest);
+    const launch = (vehicle: keyof typeof LAUNCH_VEHICLES, manifest: { equipment: Partial<Record<EquipmentTypeId, number>>; food: number; water: number; module?: ModuleTypeId; crew?: number }) =>
+      tryRun(s, { type: "order-launch", vehicle, window, manifest });
+    if (c.chapter === 1 && c.cargo.equipment["data-storage"] === undefined && !s.modules.some((m) => m.slots.includes("data-storage"))) {
+      s = order("light-cargo", { equipment: { "data-storage": 1 }, food: 30, water: 0 });
+    } else if (c.chapter >= 2 && !lab) {
+      // Save up for the lab first: experiments need one.
+      if (money > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
+    } else if (c.chapter >= 2 && racks === 0 && money > 60) {
+      // Lab racks for experiments, an antenna to send results, a radiator for their heat, batteries for the night.
+      s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, battery: 2 }, food: 60, water: 20 });
+    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > LAUNCH_VEHICLES["crew-capsule"].price + 5) {
+      s = order("crew-capsule", { equipment: {}, food: 0, water: 0, crew: 2 });
+    } else if ((report(s).foodOrbitsLeft ?? Infinity) < 30 && money > 45) {
+      s = order("light-cargo", { equipment: {}, food: 150, water: 50 });
+    }
+  }
+
+  // Dock arrivals at the first port that fits.
+  for (const arrival of report(s).arrivals) {
+    const port = findPort(s, arrival.module);
+    if (port) s = tryRun(s, { type: "dock", arrivalId: arrival.id, ...port });
+  }
+
+  // Install what's in the hold: racks and storage in the habitat, external equipment on free hardpoints.
+  for (const [id, n] of Object.entries(report(s).cargo.equipment) as [EquipmentTypeId, number][]) {
+    for (let i = 0; i < n; i++) {
+      const queued = (moduleId: number, kind: "slot" | "hardpoint", index: number) =>
+        report(s).jobs.some((j) => j.moduleId === moduleId && j.mount?.kind === kind && j.mount.index === index);
+      let placed = false;
+      // Lab racks go in the lab; everything else in the habitat first.
+      const home = id === "lab-rack" ? "lab" : "habitat";
+      for (const m of [...s.modules].filter((x) => id !== "lab-rack" || x.type === "lab").sort((a, b) => (a.type === home ? -1 : b.type === home ? 1 : 0))) {
+        if (placed || m.attachment) continue;
+        if (MODULE_TYPES[m.type].slots > 0) {
+          const slot = m.slots.findIndex((e, index) => e === null && !queued(m.id, "slot", index));
+          if (slot !== -1) {
+            const next = tryRun(s, { type: "queue-install", moduleId: m.id, mount: { kind: "slot", index: slot }, equipment: id });
+            if (next !== s) {
+              s = next;
+              placed = true;
+              continue;
+            }
+          }
+        }
+        const free = hardpointsOf(s, m).find((h) => !h.equipment && !h.blocked && !h.taken && !queued(m.id, "hardpoint", h.index));
+        if (free) {
+          const next = tryRun(s, { type: "queue-install", moduleId: m.id, mount: { kind: "hardpoint", index: free.index }, equipment: id });
+          if (next !== s) {
+            s = next;
+            placed = true;
+          }
+        }
+      }
+    }
+  }
+
+  // Crew to the lab to tend its racks: one from the habitat, and any newly arrived.
+  const labModule = s.modules.find((m) => m.type === "lab" && !m.attachment);
+  if (labModule && labModule.crew === 0) {
+    const from = s.modules.find((m) => m.type === "habitat" && m.crew > 0);
+    if (from) s = tryRun(s, { type: "move-crew", from: from.id, to: labModule.id });
+  }
+
+  // Experiments: run them by day in the lab's racks; pause them through eclipse.
+  const night = orbitOf(s).phase === "eclipse";
+  const racksIn = s.modules.filter((m) => m.type === "lab").flatMap((m) => m.slots.flatMap((e, slot) => (e === "lab-rack" ? [{ moduleId: m.id, slot }] : [])));
+  for (const k of report(s).contracts) {
+    if (!k.experiment || k.experiment.stage === "sending") continue;
+    if (night && k.experiment.rack) s = tryRun(s, { type: "assign-experiment", contractId: k.id, rack: null });
+    if (!night && !k.experiment.rack) {
+      for (const rack of racksIn) {
+        const next = tryRun(s, { type: "assign-experiment", contractId: k.id, rack });
+        if (next !== s) {
+          s = next;
+          break;
+        }
+      }
+    }
+  }
+
+  // New crew wait in their escape vehicle: bring them aboard properly, into the lab or habitat.
+  for (const ev of s.modules.filter((m) => m.type === "crew-vehicle" && m.crew > 0 && !m.attachment)) {
+    const to = s.modules.find((m) => m.type === "lab" && !m.attachment && m.crew < MODULE_TYPES.lab.maxCrew);
+    if (to && crewSourceFor(s, to.id) !== undefined) s = tryRun(s, { type: "move-crew", from: ev.id, to: to.id });
+  }
+  return s;
+}
+
+/**
+ * Plays from a fresh campaign, deciding every tenth of an orbit, until `done`
+ * or the orbit budget runs out. Yields every orbit: a long synchronous run
+ * starves the test worker, which then can't report back to the runner.
+ */
+async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide): Promise<Station> {
+  let s = createCampaign(seed);
+  const step = TICKS_PER_ORBIT / 10;
+  for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) {
+    s = advance(autopilot(s), step);
+    if (i % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
+  return s;
+}
+
+describe("the first campaign build", { timeout: 300_000 }, () => {
+  it("is winnable: chapters 1 and 2 played through on Standard", async () => {
+    const end = await play(1, (s) => report(s).chapter > 2, 400);
+
+    expect(end.abandoned).toBe(false);
+    expect(report(end).chapter).toBe(3);
+    // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
+    // Orbit 103 with $53M to spare on 2026-11-30, after contract rewards were rebalanced.
+    console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
+  });
+
+  it("chapter 1 can't be finished without ordering a launch", async () => {
+    // The same player, who never orders a launch.
+    const end = await play(1, () => false, 20, (s) => decide(s, { launches: false }));
+
+    expect(report(end).chapter).toBe(1);
+    expect(report(end).milestones.find((m) => /launch/.test(m.label))?.met).toBe(false);
+    expect(report(end).milestones.filter((m) => m.met).length).toBeGreaterThanOrEqual(2);
+  });
+});

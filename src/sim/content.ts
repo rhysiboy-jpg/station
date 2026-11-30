@@ -723,8 +723,8 @@ export const CONTRACTS = [
     orbits: 6,
     holds: [{ kind: "crew", atLeast: 2 }],
     goals: [],
-    reward: { money: 12, publicInterest: 0 },
-    penalty: { money: 4, publicInterest: 0 },
+    reward: { money: 4, publicInterest: 0 },
+    penalty: { money: 1, publicInterest: 0 },
     starter: true,
   },
   {
@@ -736,8 +736,8 @@ export const CONTRACTS = [
     orbits: 8,
     holds: [{ kind: "coolerThan", celsius: 23 }],
     goals: [],
-    reward: { money: 15, publicInterest: 0 },
-    penalty: { money: 5, publicInterest: 0 },
+    reward: { money: 5, publicInterest: 0 },
+    penalty: { money: 2, publicInterest: 0 },
   },
   {
     id: "relay-test",
@@ -772,8 +772,8 @@ export const CONTRACTS = [
     orbits: 15,
     holds: [{ kind: "crew", atLeast: 2 }],
     goals: [],
-    reward: { money: 25, publicInterest: 0 },
-    penalty: { money: 8, publicInterest: 0 },
+    reward: { money: 5, publicInterest: 0 },
+    penalty: { money: 2, publicInterest: 0 },
   },
   {
     id: "detector-calibration",
@@ -837,7 +837,11 @@ export const CONTRACTS = [
 export type ContractId = (typeof CONTRACTS)[number]["id"];
 
 /** The contract board: how many offers it shows, and how often it's redrawn. */
-export const BOARD = { min: 3, max: 5, refreshOrbits: 4 } as const;
+/**
+ * The contract board: how many offers it shows, how often it's redrawn, and
+ * how long a contract rests after it's met before it can be offered again.
+ */
+export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12 } as const;
 
 /**
  * Spacewalks (campaign): two crew, as on the ISS, out of an airlock. About a

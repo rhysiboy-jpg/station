@@ -101,6 +101,29 @@ Notes:
 
 Notes:
 
+## 7. Campaign: is the economy loop fun? (45 to 60 minutes)
+
+The first campaign build is chapters 1 and 2 in low Earth orbit on Standard ([spec](specs/campaign-first-build.md)). The question this time is whether the economy loop is fun, the way the sandbox tested the layout puzzle. Start a **New game…** and choose **Campaign**, then play until chapter 2 is finished or 45 minutes have passed.
+
+- [ ] **The briefing and guide.** Did the briefing say what to do and why? Did the guided first steps help, or get in the way?
+- [ ] **Money.** Did you ever have to choose between two things you wanted? Was money ever tight, or always plentiful? _(balance: the automated run finishes both chapters by orbit 103 with $53M to spare)_
+- [ ] **Contracts.** Did you read the board, or just accept everything? Did any contract change how you built the station? Were any free money for doing nothing?
+- [ ] **Launches.** Did waiting for a window and for transit feel like planning ahead, or just waiting? Did the mass limit ever matter?
+- [ ] **Crew time.** Did installs and spacewalks competing with lab racks for crew ever matter? Did you reorder the job queue?
+- [ ] **Docking.** Did choosing a port feel like a layout choice? Did the hook-up wait make sense?
+- [ ] **Experiments.** Did quality depend on your layout (power at night, temperature, tending)? Did you pause experiments through eclipse?
+- [ ] **Supplies.** Did food or water ever run low? Did you notice before it warned?
+- [ ] **Public interest and news.** Did you watch public interest? Did the news explain why it moved?
+- [ ] **Pace.** How long did each chapter take, in minutes and orbits? The design aims at 30 to 60 minutes a chapter.
+- [ ] **The judgement:** is the economy loop fun? Yes, no, or "yes if...".
+
+| Chapter | Minutes | Orbits | Money at the end | Notes |
+|---|---|---|---|---|
+| 1. Seed | | | | |
+| 2. Science station | | | | |
+
+Notes:
+
 ## Bugs and rough edges
 
 | What happened | Steps to reproduce | Severity (blocker, annoying, cosmetic) |

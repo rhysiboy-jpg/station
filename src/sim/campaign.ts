@@ -98,6 +98,8 @@ export interface CampaignState {
   nextContractId: number;
   /** Contracts met so far, in order. */
   completed: ContractId[];
+  /** Contracts met recently, kept off the board until a tick. */
+  resting: { contract: ContractId; until: number }[];
   /** Modules that have arrived and wait for a port, in order of arrival. */
   arrivals: Arrival[];
   nextArrivalId: number;
@@ -145,6 +147,7 @@ export interface CampaignReport {
   board: Offer[];
   contracts: ContractProgress[];
   completed: ContractId[];
+  resting: { contract: ContractId; until: number }[];
   /** The tick the board is next redrawn. */
   boardRefreshesAt: number;
   arrivals: Arrival[];
@@ -197,6 +200,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     board: c.board,
     contracts: c.contracts.map((run) => contractProgress(station, run, power ?? powerReport(station, false))),
     completed: c.completed,
+    resting: c.resting,
     boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
     arrivals: c.arrivals,
     chapter: c.chapter,
@@ -277,6 +281,7 @@ export function createCampaign(seed: number): Station {
       contracts: [],
       nextContractId: 1,
       completed: [],
+      resting: [],
       arrivals: [],
       nextArrivalId: 1,
       chapter: 1,
@@ -330,17 +335,22 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const judged = judgeContracts(before, power);
   const contracts = judged.running;
   const completed = [...c.completed];
+  const resting = c.resting.filter((r) => r.until > after.tick);
   for (const end of judged.ended) {
     money += end.money;
     const moved = clampInterest(publicInterest + end.publicInterest) - publicInterest;
     publicInterest += moved;
     news.push({ tick: after.tick, text: end.text, change: moved });
-    if (end.met) completed.push(end.contract);
+    if (end.met) {
+      completed.push(end.contract);
+      resting.push({ contract: end.contract, until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
+    }
   }
   // The board is redrawn every few orbits, leaving out contracts already running.
   let { board, random, nextOfferId } = c;
   if (after.tick % BOARD_TICKS === 0) {
-    ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, contracts.map((r) => r.contract), c.chapter));
+    const away = [...contracts.map((r) => r.contract), ...resting.map((r) => r.contract)];
+    ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, away, c.chapter));
   }
 
   let delivered = c.cargo;
@@ -412,6 +422,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       launches,
       contracts,
       completed,
+      resting,
       board,
       random,
       nextOfferId,

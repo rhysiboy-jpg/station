@@ -1,6 +1,6 @@
 # Spec: first campaign build
 
-_Status: specced ([issue #26](https://github.com/rhysiboy-jpg/station/issues/26)). Chapters 1 and 2 in low Earth orbit, on Standard. Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md); the design is in [design.md](../design.md#campaign), with the economy in [ADR 0007](../adr/0007-campaign-economy-money-and-public-interest.md), crew time in [ADR 0008](../adr/0008-crew-time-is-a-job-queue.md) and difficulty in [ADR 0006](../adr/0006-difficulty-decides-what-offline-modules-cut.md)._
+_Status: built (tickets #28 to #40, sub-issues of [#26](https://github.com/rhysiboy-jpg/station/issues/26)). Next: playtest ([checklist](../playtest.md#7-campaign-is-the-economy-loop-fun-45-to-60-minutes)). Chapters 1 and 2 in low Earth orbit, on Standard. Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md); the design is in [design.md](../design.md#campaign), with the economy in [ADR 0007](../adr/0007-campaign-economy-money-and-public-interest.md), crew time in [ADR 0008](../adr/0008-crew-time-is-a-job-queue.md) and difficulty in [ADR 0006](../adr/0006-difficulty-decides-what-offline-modules-cut.md)._
 
 ## Problem Statement
 
