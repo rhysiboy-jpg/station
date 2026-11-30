@@ -47,8 +47,40 @@ export function readBackups(): Backup[] {
   }
 }
 
+const CHAPTER_SAVES_KEY = "orbitwright.campaign.chapters";
+
+export interface ChapterSave {
+  seed: number;
+  chapter: number;
+  save: string;
+}
+
+/** Saves from the start of each chapter of the current campaign, earliest first. */
+export function readChapterSaves(seed: number): ChapterSave[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(CHAPTER_SAVES_KEY) ?? "[]") as unknown;
+    return Array.isArray(parsed) ? (parsed as ChapterSave[]).filter((s) => s?.seed === seed && typeof s.save === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Keeps a save from the first moment of each chapter of this campaign; a new campaign replaces them. */
+function writeChapterSave(station: Station): void {
+  const c = station.campaign;
+  if (!c || station.abandoned) return;
+  const saves = readChapterSaves(c.seed);
+  if (saves.some((s) => s.chapter === c.chapter)) return;
+  try {
+    localStorage.setItem(CHAPTER_SAVES_KEY, JSON.stringify([...saves, { seed: c.seed, chapter: c.chapter, save: saveStation(station) }]));
+  } catch {
+    // Storage full or blocked.
+  }
+}
+
 /** Keeps a backup of a running campaign once per orbit; a new campaign clears them. */
 function writeBackup(station: Station): void {
+  writeChapterSave(station);
   if (!station.campaign || station.abandoned) return;
   const orbit = orbitOf(station).orbit;
   const backups = readBackups();

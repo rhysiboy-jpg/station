@@ -144,6 +144,11 @@ There are five resources. Each moves through its own **Network** of connected mo
 - News that moves **Public interest** says why in a sentence or two (160 characters at most), starting with a capital and ending with a full stop. `{module}` becomes the module's name.
 - No single event moves public interest by more than 25 points.
 
+## Chapters (S2) **[tested]**
+
+- A chapter has a title, a briefing of 1 to 4 short paragraphs (260 characters at most each), milestones with a label each, a public interest reward for finishing it, and guided first steps.
+- A milestone that needs a module only comes once that module's unlock is available.
+
 ## Checklists
 
 ### Adding a module
@@ -197,6 +202,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
 | Masses, prices, vehicles and windows | `MODULE_COSTS`, `EQUIPMENT_COSTS`, `SUPPLY_COSTS`, `LAUNCH_VEHICLES`, `LAUNCH_WINDOW_ORBITS`, `LAUNCH_TRANSIT_ORBITS` |
+| Chapters, briefings, milestones and guided steps | `CHAPTERS` |
 | Unlocks and the robotic arm | `UNLOCKS`, `ROBOTIC_ARM` |
 | Contracts and the board | `CONTRACTS`, `BOARD`, `EXPERIMENT_PASS` |
 | Campaign economy and news | `CAMPAIGN_ECONOMY`, `PUBLIC_INTEREST_EVENTS` |

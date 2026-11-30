@@ -26,6 +26,7 @@ import {
   BOARD,
   EXPERIMENT_PASS,
   UNLOCKS,
+  CHAPTERS,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -310,5 +311,32 @@ describe("unlocks (rule U2)", () => {
     const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle"];
     const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
+  });
+});
+
+describe("chapters (rule S2)", () => {
+  it.each(CHAPTERS.map((c, i) => [i + 1, c] as const))("chapter %i has a briefing, milestones, a reward and guided first steps", (_n, c) => {
+    expect(c.title.length).toBeGreaterThan(0);
+    expect(c.briefing.length).toBeGreaterThanOrEqual(1);
+    expect(c.briefing.length).toBeLessThanOrEqual(4);
+    for (const p of c.briefing) {
+      expect(p).toMatch(/^[A-Z].*[.!]$/);
+      expect(p.length).toBeLessThanOrEqual(260);
+    }
+    expect(c.milestones.length).toBeGreaterThan(0);
+    for (const m of c.milestones) expect(m.label).toMatch(/^[A-Z]/);
+    expect(c.publicInterest).toBeGreaterThan(0);
+    expect(c.guide.length).toBeGreaterThan(0);
+    for (const step of c.guide) expect(step.text).toMatch(/\.$/);
+  });
+
+  it("a milestone that needs a module only comes once that module can be ordered", () => {
+    CHAPTERS.forEach((c, i) => {
+      for (const m of c.milestones) {
+        if (m.kind !== "moduleJoined") continue;
+        const gate = Object.values(UNLOCKS).find((u) => u.module === m.module);
+        expect(gate?.chapter ?? 1).toBeLessThanOrEqual(i + 1);
+      }
+    });
   });
 });

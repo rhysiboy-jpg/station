@@ -1,0 +1,130 @@
+// The campaign's chapter: its milestones in the build panel, mission
+// control's briefing (shown once when a chapter opens, and reopenable), and
+// the chapter's guided first steps, which reuse the tour's card and follow the
+// Show hints setting. Which briefings and steps have been seen is a
+// per-browser convenience, keyed by campaign seed and chapter.
+import { campaignOf, CHAPTERS, type Station } from "../sim";
+import { hintsEnabled } from "./hints";
+import { patch } from "./patch";
+
+const SEEN_KEY = "orbitwright.briefings";
+const GUIDE_KEY = "orbitwright.guide";
+
+function read(key: string): Record<string, number | string> {
+  try {
+    return JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, number | string>;
+  } catch {
+    return {};
+  }
+}
+function write(key: string, value: Record<string, number | string>): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Storage blocked: the briefing may show again, and the guide restart.
+  }
+}
+
+/** When each guided step counts as done, by chapter and step. */
+const GUIDE_DONE: ((s: Station) => boolean)[][] = [
+  [
+    (s) => (s.campaign?.contracts.length ?? 0) > 0 || (s.campaign?.completed.length ?? 0) > 0,
+    (s) => (s.campaign?.launches.length ?? 0) > 0 || (s.campaign?.record.launchesArrived ?? 0) > 0,
+    (s) => (s.campaign?.record.installs ?? 0) > 0 || (s.campaign?.jobs.some((j) => j.kind === "install") ?? false),
+  ],
+  [
+    (s) =>
+      (s.campaign?.launches.some((l) => l.manifest.module === "lab") ?? false) ||
+      (s.campaign?.arrivals.some((a) => a.module === "lab") ?? false) ||
+      s.modules.some((m) => m.type === "lab"),
+    (s) => s.modules.some((m) => m.type === "lab"),
+    (s) => s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false,
+  ],
+];
+
+export interface ChapterPanel {
+  render(station: Station): void;
+}
+
+export function bindChapterPanel(actions: { pause(): void; resume(): void }): ChapterPanel {
+  const panel = document.getElementById("chapter") as HTMLElement;
+  const dialog = document.getElementById("briefing") as HTMLElement;
+  const card = document.createElement("section");
+  card.className = "panel tour";
+  card.setAttribute("aria-label", "Chapter guide");
+  card.hidden = true;
+  document.body.append(card);
+  let current: Station | undefined;
+
+  const key = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
+  const showBriefing = (s: Station) => {
+    const c = campaignOf(s);
+    if (!c?.chapterTitle) return;
+    (document.getElementById("briefing-title") as HTMLElement).textContent = `Chapter ${c.chapter}: ${c.chapterTitle}`;
+    const body = document.getElementById("briefing-body") as HTMLElement;
+    body.replaceChildren(
+      ...c.briefing.map((text) => Object.assign(document.createElement("p"), { textContent: text })),
+      Object.assign(document.createElement("ul"), {
+        className: "milestones",
+        innerHTML: c.milestones.map((m) => `<li>${m.met ? "✓" : "○"} ${m.label}</li>`).join(""),
+      }),
+    );
+    dialog.hidden = false;
+    actions.pause();
+  };
+  document.getElementById("briefing-close")?.addEventListener("click", () => {
+    dialog.hidden = true;
+    if (current) write(SEEN_KEY, { ...read(SEEN_KEY), [key(current)]: 1 });
+    actions.resume();
+  });
+  panel.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("[data-briefing]") && current) showBriefing(current);
+  });
+  card.addEventListener("click", (e) => {
+    if (!(e.target as Element).closest("[data-skip]") || !current) return;
+    write(GUIDE_KEY, { ...read(GUIDE_KEY), [key(current)]: "done" });
+    card.hidden = true;
+  });
+
+  return {
+    render(station) {
+      current = station;
+      const c = campaignOf(station);
+      if (!c) {
+        card.hidden = true;
+        dialog.hidden = true;
+        return;
+      }
+      // The chapter and its milestones.
+      const html = c.chapterTitle
+        ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
+          c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}</li>`).join("") +
+          `</ul><button type="button" data-briefing>Briefing</button>`
+        : `<p class="muted">Every chapter in this build is complete. The station carries on: keep it running, and take contracts.</p>`;
+      const next = document.createElement("div");
+      next.innerHTML = html;
+      if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
+
+      // A new chapter's briefing, once.
+      if (c.chapterTitle && dialog.hidden && !read(SEEN_KEY)[key(station)]) showBriefing(station);
+
+      // Guided first steps, while hints are on.
+      const steps = CHAPTERS[c.chapter - 1]?.guide ?? [];
+      const done = GUIDE_DONE[c.chapter - 1] ?? [];
+      const skipped = read(GUIDE_KEY)[key(station)] === "done";
+      const step = steps.findIndex((_, i) => !done[i]?.(station));
+      const show = hintsEnabled() && !skipped && step !== -1 && dialog.hidden && !document.body.classList.contains("starting");
+      card.hidden = !show;
+      if (show) {
+        const s = steps[step] as (typeof steps)[number];
+        const inner =
+          `<p class="tour-count">Chapter ${c.chapter} · step ${step + 1} of ${steps.length}</p>` +
+          `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
+          `<div class="tour-actions"><span class="muted">Do this to carry on</span><button type="button" data-skip>Skip guide</button></div>`;
+        const next = document.createElement("div");
+        next.innerHTML = inner;
+        if (!patch(card, next)) card.replaceChildren(...next.childNodes);
+      }
+    },
+  };
+}

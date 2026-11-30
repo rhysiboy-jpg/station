@@ -33,6 +33,11 @@ test.beforeEach(async ({ page }) => {
   (page as unknown as { errors: string[] }).errors = errors;
 });
 
+/** A campaign opens with mission control's briefing over the middle of the screen: read it and begin. */
+async function closeBriefing(page: Page): Promise<void> {
+  await page.getByRole("dialog", { name: /^Chapter 1/ }).getByRole("button", { name: "Begin" }).click();
+}
+
 test.afterEach(async ({ page }) => {
   expect((page as unknown as { errors: string[] }).errors).toEqual([]);
 });
@@ -123,6 +128,7 @@ test("+ moves crew in from elsewhere when every bed is taken", async ({ page }) 
 
 test("starts a campaign from the start screen, with money and no build tools", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
 
   await expect(page.locator("#mode-label")).toHaveText(/Campaign/);
   await expect(page.locator("#money")).toHaveText("$100.0M");
@@ -147,6 +153,7 @@ test("starts a campaign from the start screen, with money and no build tools", a
 
 test("in a campaign, orders a launch, cancels it, and queues a removal job", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
   await page.locator("[data-speed=\"0\"]").click();
 
   // Plan a launch with a lab rack and some food, and order it.
@@ -176,10 +183,11 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const stocked = { ...base, campaign: { ...campaign, cargo: { ...campaign.cargo, equipment: { antenna: 1 } } } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "stocked.json", mimeType: "application/json", buffer: Buffer.from(saveStation(stocked)) });
-  await expect(page.locator("#message")).toContainText("Imported");
-
+  await closeBriefing(page);
+  
   // The starter contract is on the board: take it.
   const contracts = page.locator("#contracts");
   await contracts.locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
@@ -202,8 +210,10 @@ test("in a campaign, docks a module that has arrived at the port the player pick
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const waiting = { ...base, campaign: { ...campaign, arrivals: [{ id: 1, module: "lab" as const }], nextArrivalId: 2 } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "waiting.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
+  await closeBriefing(page);
   await expect(page.locator("#launches")).toContainText("waiting for a port");
 
   // Dock it north of the core node.
@@ -215,6 +225,7 @@ test("in a campaign, docks a module that has arrived at the port the player pick
 
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await expect(page.locator("#seats")).toHaveText("3 (crew cap 3)");
 
@@ -235,8 +246,10 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   const modules = base.modules.map((m) => (m.type === "habitat" ? { ...m, slots: ["lab-rack", "lab-rack", null, null] as typeof m.slots } : m));
   const ready = { ...base, modules, campaign: { ...campaign, board: [{ offerId: 50, contract: "cool-flames" as const }] } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "ready.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
+  await closeBriefing(page);
 
   const contracts = page.locator("#contracts");
   await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
@@ -248,10 +261,33 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
 
 test("in a campaign, develops the airlock module", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   const development = page.locator("#development");
   await expect(development).toContainText("Robotic arm");
   await development.locator(".contract", { hasText: "Airlock module" }).getByRole("button", { name: "Develop" }).click();
   await expect(page.locator("#money")).toHaveText("$85.0M");
   await expect(development).toContainText("ready at orbit 6");
+});
+
+test("a campaign opens with chapter 1's briefing, milestones and guided first steps", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  const briefing = page.getByRole("dialog", { name: "Chapter 1: Seed" });
+  await expect(briefing).toContainText("Welcome aboard");
+  await briefing.getByRole("button", { name: "Begin" }).click();
+  await expect(briefing).toBeHidden();
+
+  await expect(page.locator("#chapter")).toContainText("Keep the 2 crew safe for 3 orbits");
+  const guide = page.getByRole("region", { name: "Chapter guide" });
+  await expect(guide).toContainText("Take a contract");
+  await page.locator("#contracts .offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await expect(guide).toContainText("Plan a launch");
+
+  // The briefing can be read again, and stays read across a reload.
+  await page.locator("#chapter").getByRole("button", { name: "Briefing" }).click();
+  await expect(briefing).toBeVisible();
+  await briefing.getByRole("button", { name: "Begin" }).click();
+  await page.reload();
+  await expect(page.locator("#chapter")).toContainText("Chapter 1: Seed");
+  await expect(briefing).toBeHidden();
 });

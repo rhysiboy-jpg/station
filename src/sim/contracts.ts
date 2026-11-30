@@ -151,6 +151,7 @@ export function drawBoard(
   random: number,
   nextOfferId: number,
   running: ContractId[],
+  chapter: number,
   first = false,
 ): { board: Offer[]; random: number; nextOfferId: number } {
   let state = random;
@@ -159,7 +160,8 @@ export function drawBoard(
     state = r.state;
     return r.value;
   };
-  const pool: ContractId[] = CONTRACTS.map((c) => c.id).filter((id) => !running.includes(id));
+  const offered = (c: (typeof CONTRACTS)[number]) => !("fromChapter" in c) || c.fromChapter <= chapter;
+  const pool: ContractId[] = CONTRACTS.filter(offered).map((c) => c.id).filter((id) => !running.includes(id));
   const picked: ContractId[] = [];
   if (first) {
     for (const c of CONTRACTS) if ("starter" in c && c.starter && pool.includes(c.id)) picked.push(c.id);

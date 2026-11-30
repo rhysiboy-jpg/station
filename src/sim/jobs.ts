@@ -332,12 +332,14 @@ export function stepJobs(before: Station, after: Station): Station {
   let modules = after.modules;
   const equipment = { ...c.cargo.equipment };
   const jobs: Job[] = [];
+  let installs = c.record.installs;
   for (const job of c.jobs) {
     const progress = job.progress + (workers.has(job.id) ? 1 : 0);
     if (progress < job.duration) {
       jobs.push({ ...job, progress });
       continue;
     }
+    if (job.kind === "install") installs += 1;
     const fitted = job.kind === "install" ? (job.equipment ?? null) : null;
     const mount = job.mount;
     modules = modules.map((m) => {
@@ -351,5 +353,5 @@ export function stepJobs(before: Station, after: Station): Station {
     });
     if (job.kind === "removal" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
   }
-  return { ...after, modules, campaign: { ...c, jobs, cargo: { ...c.cargo, equipment } } };
+  return { ...after, modules, campaign: { ...c, jobs, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs } } };
 }

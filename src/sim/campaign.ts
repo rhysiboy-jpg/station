@@ -25,6 +25,7 @@ import {
   type Offer,
 } from "./contracts";
 import { finishDocking, type Arrival } from "./docking";
+import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
@@ -100,8 +101,14 @@ export interface CampaignState {
   /** Modules that have arrived and wait for a port, in order of arrival. */
   arrivals: Arrival[];
   nextArrivalId: number;
-  /** The chapter being played, from 1. */
+  /** The chapter being played, from 1. Past the last chapter, play carries on. */
   chapter: number;
+  /** When the current chapter began. */
+  chapterStartTick: number;
+  /** The current chapter's milestones met so far, by index. */
+  milestonesMet: number[];
+  /** Counts the milestones read. */
+  record: { launchesArrived: number; installs: number };
   /** Unlocks being developed, and those finished. */
   developing: Development[];
   developed: UnlockId[];
@@ -142,6 +149,11 @@ export interface CampaignReport {
   boardRefreshesAt: number;
   arrivals: Arrival[];
   chapter: number;
+  /** The current chapter's title, or null past the last chapter. */
+  chapterTitle: string | null;
+  /** Mission control's briefing for the current chapter. */
+  briefing: string[];
+  milestones: MilestoneProgress[];
   unlocks: UnlockReport[];
 }
 
@@ -188,6 +200,9 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
     arrivals: c.arrivals,
     chapter: c.chapter,
+    chapterTitle: chapterOf(c.chapter)?.title ?? null,
+    briefing: chapterOf(c.chapter)?.briefing ?? [],
+    milestones: milestoneProgress(station),
     unlocks: unlockReports(station),
   };
 }
@@ -265,6 +280,9 @@ export function createCampaign(seed: number): Station {
       arrivals: [],
       nextArrivalId: 1,
       chapter: 1,
+      chapterStartTick: 0,
+      milestonesMet: [],
+      record: { launchesArrived: 0, installs: 0 },
       developing: [],
       developed: [],
     },
@@ -275,7 +293,7 @@ export function createCampaign(seed: number): Station {
 const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
 
 function firstBoard(seed: number): Pick<CampaignState, "board" | "nextOfferId" | "random"> {
-  const { board, random, nextOfferId } = drawBoard(seed, 1, [], true);
+  const { board, random, nextOfferId } = drawBoard(seed, 1, [], 1, true);
   return { board, random, nextOfferId };
 }
 
@@ -322,12 +340,13 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   // The board is redrawn every few orbits, leaving out contracts already running.
   let { board, random, nextOfferId } = c;
   if (after.tick % BOARD_TICKS === 0) {
-    ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, contracts.map((r) => r.contract)));
+    ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, contracts.map((r) => r.contract), c.chapter));
   }
 
   let delivered = c.cargo;
   let { arrivals, nextArrivalId } = c;
   const arriving = arrivingAt(c.launches, after.tick);
+  const record = { ...c.record, launchesArrived: c.record.launchesArrived + arriving.length };
   for (const launch of arriving) {
     if (launch.manifest.crew) {
       arrivals = [...arrivals, { id: nextArrivalId, module: "crew-vehicle", crew: launch.manifest.crew }];
@@ -378,7 +397,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
   const dockedCampaign = docked.station.campaign as CampaignState;
 
-  return stepJobs(before, {
+  return stepChapters(stepJobs(before, {
     ...docked.station,
     campaign: {
       ...c,
@@ -402,6 +421,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       nextJobId: dockedCampaign.nextJobId,
       developing: development.developing,
       developed: development.developed,
+      record,
     },
-  });
+  }));
 }
