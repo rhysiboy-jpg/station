@@ -92,11 +92,11 @@ A **Module** crossing a threshold (temperature, air, power), shown as yellow the
 _Avoid_: Alert (the alerts list shows warnings)
 
 **Offline**:
-A **Module** that has failed past red: it stops working and its crew move to an attached **Pressurised** module until conditions recover.
+A **Module** that has failed past red: it stops working and its crew move to an attached **Pressurised** module until conditions recover. A module burnt out by a **Fire** stays offline until repaired.
 _Avoid_: Broken, destroyed, dead
 
 **Difficulty**:
-A setting with three levels, Easy, Standard and Hard. In the **Campaign** it scales **Money**, **Launch windows**, **Wear** and **Debris strikes**, warning grace, and saving (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
+A setting with three levels, Easy, Standard and Hard. In the **Campaign** it scales **Money**, **Launch windows**, **Wear**, **Debris strikes** and damage (**Leaks**, **Fires**), warning grace, and saving (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
 _Avoid_: Mode (the **Sandbox** and **Campaign** are modes)
 
 **Abandoned**:
@@ -232,7 +232,7 @@ _Avoid_: Outfitting, plumbing
 
 **Airlock**:
 A small **Pressurised Module** that **Spacewalks** start from. Work takes longer the further it is from an airlock. The core node serves as a basic one.
-_Avoid_: Hatch
+_Avoid_: Hatch (a **Hatch** is the door on a **Connection**)
 
 **Cargo hold**:
 Where launched **Equipment** and **Supplies** wait on the **Station** until they're **Installed** or used.
@@ -251,8 +251,28 @@ The ageing of **Equipment** with use, making failures more likely until it's rep
 _Avoid_: Degradation, decay
 
 **Debris strike**:
-Space debris hitting a **Module** and damaging it or its **Equipment**. Shielding reduces the risk.
+Space debris hitting a **Module**, damaging its **Equipment** or making a **Leak**. Most comes from the **Station**'s front, the direction of travel. **Shielding** reduces the risk.
 _Avoid_: Impact, meteor
+
+**Shielding**:
+Protection fitted to a **Module** that makes **Debris strikes** less likely to do damage. It matters most on the front of the **Station**.
+_Avoid_: Armour, whipple (fine in flavour text)
+
+**Hatch**:
+The door on a **Connection** between two **Pressurised Modules**. Closing it cuts the **Connection** out of the air **Network**, sealing off a **Leak** or a **Fire**.
+_Avoid_: Door, bulkhead
+
+**Leak**:
+A hole in a **Module** that lets its air out, faster the bigger it is. Crew must find it, then patch it with **Spare parts**; until then its **Hatches** can be closed.
+_Avoid_: Breach, puncture, depressurisation
+
+**Fire**:
+A **Module** burning: it uses oxygen, makes heat and smoke, and spreads through open **Hatches**. Crew put it out with extinguishers; sealing it off starves it, but leaves the module **Offline** until repaired.
+_Avoid_: Blaze
+
+**Burst**:
+The rare, sudden failure of a battery or pressure tank, which damages its **Module** and starts a **Fire** or a **Leak**.
+_Avoid_: Explosion, rupture, blast
 
 **Spacewalk**:
 Crew working outside the **Station** to **Install** external **Equipment**. Slower and riskier than work inside; a robotic arm, once unlocked, can take some of it on.
