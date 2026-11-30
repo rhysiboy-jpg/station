@@ -1,6 +1,6 @@
 // Smoke tests: the game loads, builds, runs and shows an overlay in a real browser.
 import { expect, test, type Page } from "@playwright/test";
-import { createCampaign, hardpointsOf, saveStation } from "../src/sim";
+import { advance, createCampaign, hardpointsOf, saveStation } from "../src/sim";
 
 const CELL = 48;
 
@@ -290,4 +290,36 @@ test("a campaign opens with chapter 1's briefing, milestones and guided first st
   await page.reload();
   await expect(page.locator("#chapter")).toContainText("Chapter 1: Seed");
   await expect(briefing).toBeHidden();
+});
+
+test("in a campaign, accepts a contract, orders a launch, waits for it to arrive, and docks it", async ({ page }) => {
+  test.setTimeout(120_000);
+  // A campaign just before its first launch window, with money for a module carrier.
+  const base = advance(createCampaign(3), 5950);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const ready = { ...base, campaign: { ...campaign, money: 300 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "ready.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+
+  // Take the starter contract, then order a corridor on a module carrier for the coming window.
+  await page.locator("#contracts .offer").first().getByRole("button", { name: "Accept" }).click();
+  await expect(page.locator("#contracts .running")).toHaveCount(1);
+  await page.getByRole("button", { name: "Plan a launch…" }).click();
+  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  await planner.locator('select[data-field="vehicle"]').selectOption("module-carrier");
+  await planner.locator('select[data-field="module"]').selectOption("corridor");
+  await planner.getByRole("button", { name: /^Order for/ }).click();
+  await expect(page.locator("#launches")).toContainText("Module carrier");
+
+  // Run at 10x until it arrives (2 orbits of transit), then dock it beside the life support module.
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator("#launches")).toContainText("waiting for a port", { timeout: 60_000 });
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#launches").getByRole("button", { name: "Dock…" }).click();
+  await clickCell(page, 1, 7);
+  await expect(page.locator("#message")).toContainText("is docking");
 });
