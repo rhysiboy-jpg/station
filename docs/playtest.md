@@ -1,5 +1,7 @@
 # Playtest checklist: prototype sandbox
 
+_First run on 2026-11-30: findings and fixes are in [design.md](design.md#first-playtest-2026-11-30). Use this checklist again for the next session._
+
 _The prototype exists to answer one question: **is the layout puzzle fun?** This checklist is for a 60 to 90 minute session. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md). Spec: [prototype-sandbox.md](specs/prototype-sandbox.md)._
 
 Write down what you **did**, what you **expected**, and what **happened**. Surprise is the most useful thing to record, whether it's good or bad. Don't fix anything mid-session: note it and keep playing.
