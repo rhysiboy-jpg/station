@@ -11,18 +11,40 @@ import {
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_VEHICLES,
   manifestMass,
+  moduleUnlocked,
   MODULE_COSTS,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   type Command,
   type EquipmentTypeId,
   type JobReport,
+  type UnlockId,
   type LaunchVehicleId,
   type Manifest,
   type ModuleTypeId,
   type Station,
 } from "../sim";
 import { patch } from "./patch";
+
+const METHOD_KEY = "orbitwright.externalMethod";
+
+/** How external work is done, once the robotic arm is developed: a per-browser choice. */
+export function externalMethod(station: Station): "arm" | undefined {
+  if (!station.campaign?.developed.includes("robotic-arm")) return undefined;
+  try {
+    return localStorage.getItem(METHOD_KEY) === "arm" ? "arm" : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function setExternalMethod(method: "arm" | "spacewalk"): void {
+  try {
+    localStorage.setItem(METHOD_KEY, method);
+  } catch {
+    // Storage blocked: the choice just won't be remembered.
+  }
+}
 
 export interface CampaignActions {
   /** Runs a command; returns whether it was accepted. */
@@ -61,6 +83,17 @@ export function describeJob(job: JobReport, moduleName: string): string {
 export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
   const launchesEl = document.getElementById("launches") as HTMLElement;
   const jobsEl = document.getElementById("jobs") as HTMLElement;
+  const developmentEl = document.getElementById("development") as HTMLElement;
+  developmentEl.addEventListener("click", (e) => {
+    const id = (e.target as Element).closest<HTMLButtonElement>("[data-develop]")?.dataset.develop;
+    if (id) actions.run({ type: "develop", unlock: id as UnlockId });
+  });
+  jobsEl.addEventListener("change", (e) => {
+    const select = e.target as HTMLSelectElement;
+    if (select.dataset.method === undefined) return;
+    setExternalMethod(select.value === "arm" ? "arm" : "spacewalk");
+    actions.changed();
+  });
   const contractsEl = document.getElementById("contracts") as HTMLElement;
   contractsEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
@@ -187,7 +220,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         `<option value="">None</option>` +
         (Object.keys(MODULE_TYPES) as ModuleTypeId[])
           .filter((id) => MODULE_TYPES[id].seats === 0)
-          .map((id) => `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}>${MODULE_TYPES[id].name} · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}</option>`)
+          .map((id) => {
+            const open = moduleUnlocked(station, id);
+            return `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}${open ? "" : " disabled"}>${MODULE_TYPES[id].name}${open ? ` · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}` : " (not unlocked)"}</option>`;
+          })
           .join("") +
         `</select></label>`,
       `<ul class="manifest">`,
@@ -242,9 +278,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       };
       c.jobs.forEach((j, i) => {
         const what = describeJob(j, name(j.moduleId));
-        const state = j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : "waiting for crew";
+        const state =
+          j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : "waiting for crew";
         jobs.push(
-          `<div class="job ${j.state}"><span>${what}<br /><small>${j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
+          `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
             `<span class="job-actions">` +
             `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
             `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
@@ -254,7 +291,31 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         );
       });
       if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
+      if (station.campaign?.developed.includes("robotic-arm")) {
+        const arm = externalMethod(station) === "arm";
+        jobs.push(
+          `<label class="setting">External work <select data-method>` +
+            `<option value="spacewalk"${arm ? "" : " selected"}>Spacewalk (2 crew)</option>` +
+            `<option value="arm"${arm ? " selected" : ""}>Robotic arm (no crew, slower)</option></select></label>`,
+        );
+      }
       render(jobsEl, jobs.join(""));
+
+      const development = c.unlocks
+        .filter((u) => u.status !== "locked" || u.chapter === c.chapter + 1)
+        .map((u) => {
+          const state =
+            u.status === "developed"
+              ? `<span class="good">Ready</span>`
+              : u.status === "developing"
+                ? `<small>ready at orbit ${orbitOfTick(u.readyAt ?? 0)}</small>`
+                : u.status === "locked"
+                  ? `<small>chapter ${u.chapter}</small>`
+                  : `<button type="button" data-develop="${u.id}">Develop</button>`;
+          const cost = u.price > 0 ? ` · ${money(u.price)}, ${u.orbits} orbits` : "";
+          return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
+        });
+      render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
 
       const contracts: string[] = [];
       for (const k of c.contracts) {

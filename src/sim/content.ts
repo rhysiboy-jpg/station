@@ -209,6 +209,30 @@ export const MODULE_TYPES = {
     maxCrew: 0,
     heatCapacity: 900,
   },
+  // A small module crew go outside from (campaign: developed as an unlock).
+  // Spacewalks start from the nearest airlock, so where it goes matters.
+  airlock: {
+    name: "Airlock module",
+    short: "AIR",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: true,
+    seats: 0,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 0, side: "south" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.1,
+    capacity: { power: 6, heat: 4, air: 0.07 },
+    volume: 15,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 300,
+  },
   // A crew spacecraft that stays docked as the crew's ride home (campaign).
   // Never built: it arrives with its crew and docks itself.
   "crew-vehicle": {
@@ -618,6 +642,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   "life-support": { mass: 8000, price: 50 },
   lab: { mass: 14000, price: 80 },
   truss: { mass: 6000, price: 25 },
+  // Like the ISS's Quest airlock, about 6 tonnes.
+  airlock: { mass: 6000, price: 30 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
 };
@@ -815,3 +841,53 @@ export const BOARD = { min: 3, max: 5, refreshOrbits: 4 } as const;
  * are charged from the station's own supplies.
  */
 export const SPACEWALK = { crew: 2, baseTicks: 400, perCellTicks: 30 } as const;
+
+/**
+ * Unlocks (campaign): made available by a chapter (or from the start), then
+ * developed for money over some orbits before they can be ordered or used.
+ * One with nothing to develop is ready as soon as it's available.
+ */
+export interface Unlock {
+  name: string;
+  /** What it gives, in a sentence. */
+  description: string;
+  /** The chapter that makes it available; 1 is from the start. */
+  chapter: number;
+  /** $M to develop it. */
+  price: number;
+  /** Orbits of development. */
+  orbits: number;
+  /** The module it lets you order, if any. */
+  module?: ModuleTypeId;
+}
+
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab";
+
+export const UNLOCKS: Record<UnlockId, Unlock> = {
+  "airlock-module": {
+    name: "Airlock module",
+    description: "A dedicated airlock: spacewalks start from the nearest one, so put it near your external equipment.",
+    chapter: 1,
+    price: 15,
+    orbits: 5,
+    module: "airlock",
+  },
+  "robotic-arm": {
+    name: "Robotic arm",
+    description: "Fits and removes external equipment with no crew, more slowly than a spacewalk.",
+    chapter: 2,
+    price: 40,
+    orbits: 8,
+  },
+  lab: {
+    name: "Lab",
+    description: "A laboratory module with slots for lab racks.",
+    chapter: 2,
+    price: 0,
+    orbits: 0,
+    module: "lab",
+  },
+};
+
+/** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
+export const ROBOTIC_ARM = { slowdown: 2 } as const;

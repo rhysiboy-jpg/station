@@ -126,6 +126,11 @@ There are five resources. Each moves through its own **Network** of connected mo
 - Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at `EXPERIMENT_PASS` (60%).
 - Its rack-hours fit in under half its deadline, leaving time to set up and send the data.
 
+## Unlocks (U2) **[tested]**
+
+- An unlock says what it gives in a sentence, which chapter makes it available, and what developing it costs in money and orbits. Either both are zero (ready as soon as it's available) or both are positive.
+- Every module the campaign doesn't start with is behind an unlock (the escape vehicle arrives with its crew instead).
+
 ## Costs and launches (L1) **[tested]**
 
 - Every module and piece of equipment has a mass (kg) and a price ($M) in `MODULE_COSTS` and `EQUIPMENT_COSTS`. Start from the real part's mass; prices are the hardware, not the ride.
@@ -192,6 +197,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
 | Masses, prices, vehicles and windows | `MODULE_COSTS`, `EQUIPMENT_COSTS`, `SUPPLY_COSTS`, `LAUNCH_VEHICLES`, `LAUNCH_WINDOW_ORBITS`, `LAUNCH_TRANSIT_ORBITS` |
+| Unlocks and the robotic arm | `UNLOCKS`, `ROBOTIC_ARM` |
 | Contracts and the board | `CONTRACTS`, `BOARD`, `EXPERIMENT_PASS` |
 | Campaign economy and news | `CAMPAIGN_ECONOMY`, `PUBLIC_INTEREST_EVENTS` |
 | How a campaign starts | `CAMPAIGN_START`; the starting layout in `campaign.ts` |

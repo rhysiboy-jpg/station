@@ -49,7 +49,7 @@ const sharesNetwork = (station: Station, resource: "power" | "air" | "data", a: 
 
 describe("ordering a module", () => {
   it("needs a vehicle that can carry one", () => {
-    const manifest = { equipment: {}, food: 0, water: 0, module: "lab" as const };
+    const manifest = { equipment: {}, food: 0, water: 0, module: "corridor" as const };
     const carrier = Object.entries(LAUNCH_VEHICLES).find(([, v]) => v.carriesModule)?.[0] as keyof typeof LAUNCH_VEHICLES;
     const rich = arrived();
 
@@ -58,7 +58,7 @@ describe("ordering a module", () => {
       reason: "no-module-room",
     });
     const ordered = run(rich, { type: "order-launch", vehicle: carrier, window: WINDOW, manifest });
-    expect(report(ordered).money).toBeCloseTo(1000 - LAUNCH_VEHICLES[carrier].price - MODULE_COSTS.lab.price, 6);
+    expect(report(ordered).money).toBeCloseTo(1000 - LAUNCH_VEHICLES[carrier].price - MODULE_COSTS.corridor.price, 6);
   });
 
   it("arrives waiting for a port, in the dock queue", () => {
