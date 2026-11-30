@@ -1,5 +1,5 @@
 import { startChallenge } from "./challenge";
-import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId } from "./content";
+import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
 import {
   clearBlockedHardpoints,
   fitEquipment,
@@ -10,6 +10,7 @@ import {
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
 import { dockModule, type DockRejection } from "./docking";
+import { developUnlock, type UnlockRejection } from "./unlocks";
 import { abandonContract, acceptContract, assignExperiment, type ContractRejection, type RackRef } from "./contracts";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
@@ -36,9 +37,11 @@ export type Command =
   /** Campaign: cancel an order before its window, for a full refund. */
   | { type: "cancel-launch"; launchId: number }
   /** Campaign: queue a job to install equipment from the cargo hold. */
-  | { type: "queue-install"; moduleId: ModuleId; mount: MountRef; equipment: EquipmentTypeId }
+  | { type: "queue-install"; moduleId: ModuleId; mount: MountRef; equipment: EquipmentTypeId; method?: "arm" }
   /** Campaign: queue a job to take equipment out, back to the cargo hold. */
-  | { type: "queue-removal"; moduleId: ModuleId; mount: MountRef }
+  | { type: "queue-removal"; moduleId: ModuleId; mount: MountRef; method?: "arm" }
+  /** Campaign: start developing an available unlock, paying for it now. */
+  | { type: "develop"; unlock: UnlockId }
   | { type: "cancel-job"; jobId: number }
   /** Move a job to this place in the queue (0 is first). */
   | { type: "move-job"; jobId: number; to: number }
@@ -73,6 +76,7 @@ export type RejectionReason =
   | JobRejection
   | ContractRejection
   | DockRejection
+  | UnlockRejection
   | "docking"
   | MountRejection;
 
@@ -136,9 +140,11 @@ export function applyCommand(station: Station, command: Command): CommandResult 
     case "cancel-launch":
       return withNothingDisplaced(cancelLaunch(station, command.launchId));
     case "queue-install":
-      return withNothingDisplaced(queueInstall(station, command.moduleId, command.mount, command.equipment));
+      return withNothingDisplaced(queueInstall(station, command.moduleId, command.mount, command.equipment, command.method));
     case "queue-removal":
-      return withNothingDisplaced(queueRemoval(station, command.moduleId, command.mount));
+      return withNothingDisplaced(queueRemoval(station, command.moduleId, command.mount, command.method));
+    case "develop":
+      return withNothingDisplaced(developUnlock(station, command.unlock));
     case "cancel-job":
       return withNothingDisplaced(cancelJob(station, command.jobId));
     case "move-job":

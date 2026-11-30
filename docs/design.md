@@ -116,7 +116,13 @@ A small working station that just holds 2 crew through eclipse: core node (a bas
 - **Public interest** (0 to 100, starting near 30) sets **Funding**, paid every orbit as a base plus an amount per point. It rises with research results (more for higher quality), **Breakthroughs** that help people on Earth (medicine, technology), finished chapters and milestones; it fades slowly on its own and drops sharply with failures (modules offline, evacuations, failed research contracts) and **Controversial contracts**. **News** explains every event that moves it; the slow fade shows in the **Ledger** instead, so it doesn't fill the news every orbit.
 - **Operating cost** each orbit, set by crew and modules, is paid from funding. Debt blocks purchases but never ends the game. It's one setting to switch off if playtests find it adds nothing.
 - **Contracts** come from a board of 3 to 5 offers that refreshes every few orbits (4 to start) and at each chapter, some tied to the chapter. A contract asks for the challenges' own holds and goals, timed from when it's accepted. Several can run at once, each with a deadline; missing one costs a fee (commercial) or public interest (research). **Controversial contracts** are rare, clearly flagged with their money and public-interest cost before accepting, never required, and covered by the news.
-- **Unlocks** are made available by contracts, chapters and public interest, then developed for money before they can be bought: new modules (airlock, greenhouse, workshop), better equipment tiers, launch vehicles, the robotic arm, shielding.
+- **Unlocks** are made available by contracts, chapters and public interest, then developed for money before they can be bought: new modules (airlock, greenhouse, workshop), better equipment tiers, launch vehicles, the robotic arm, shielding. In the first build:
+
+  | Unlock | Available | Develop |
+  |---|---|---|
+  | Airlock module | chapter 1 | $15M, 5 orbits |
+  | Lab | chapter 2 | nothing: ready at once |
+  | Robotic arm | chapter 2 | $40M, 8 orbits: fits external equipment with no crew, one job at a time, taking twice as long as a spacewalk |
 
 ### Science
 

@@ -25,6 +25,7 @@ import {
   CONTRACTS,
   BOARD,
   EXPERIMENT_PASS,
+  UNLOCKS,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -292,5 +293,22 @@ describe("experiments (rule C3)", () => {
 
   it("passes at 60%", () => {
     expect(EXPERIMENT_PASS).toBe(0.6);
+  });
+});
+
+describe("unlocks (rule U2)", () => {
+  it.each(Object.entries(UNLOCKS))("%s says what it gives, and when", (_id, u) => {
+    expect(u.description).toMatch(/^[A-Z].*\.$/);
+    expect(u.chapter).toBeGreaterThanOrEqual(1);
+    expect(u.price).toBeGreaterThanOrEqual(0);
+    expect(u.orbits).toBeGreaterThanOrEqual(0);
+    // Something to develop costs money and takes time; nothing to develop is free and instant.
+    expect(u.price > 0).toBe(u.orbits > 0);
+  });
+
+  it("every module the campaign can't start with is behind an unlock, except the escape vehicle", () => {
+    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle"];
+    const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
+    for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });
 });

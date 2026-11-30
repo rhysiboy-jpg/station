@@ -15,6 +15,7 @@ import {
   type LaunchVehicleId,
 } from "./content";
 import { bedsOf, crewOf, type Station } from "./station";
+import { moduleUnlocked } from "./unlocks";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** What a launch carries. Supplies in kg. */
@@ -86,7 +87,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -125,6 +126,9 @@ export function bookLaunch(
   if (typeof manifest === "string") return refuse("bad-manifest", manifest);
   if (manifestMass(manifest) === 0 && !manifest.crew) return refuse("empty-launch", "Put something on the launch first.");
   const type = LAUNCH_VEHICLES[vehicle];
+  if (manifest.module && !moduleUnlocked(station, manifest.module)) {
+    return refuse("not-unlocked", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} isn't unlocked yet. Develop it first.`);
+  }
   if (manifest.module && !type.carriesModule) {
     return refuse("no-module-room", `A ${type.name.toLowerCase()} can't carry a module. Choose a vehicle that can.`);
   }

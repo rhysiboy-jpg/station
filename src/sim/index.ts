@@ -9,6 +9,8 @@ export type { Job, JobKind, JobReport } from "./jobs";
 export { contractById } from "./contracts";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival } from "./docking";
+export { moduleUnlocked } from "./unlocks";
+export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export { linksFor } from "./placement";
 export type { ContractProgress, ContractRun, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
 export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
@@ -66,6 +68,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CONTRACTS,
   BOARD,
   EXPERIMENT_PASS,
+  UNLOCKS,
+  ROBOTIC_ARM,
   SPACEWALK,
   DOCKING_TICKS,
   PUBLIC_INTEREST_EVENTS,
@@ -93,4 +97,6 @@ export type {
   ContractId,
   ContractTerms,
   Experiment,
+  Unlock,
+  UnlockId,
 } from "./content";

@@ -15,6 +15,7 @@ import {
   hardpointsOf,
   loadStation,
   MODULE_TYPES,
+  ROBOTIC_ARM,
   SECONDS_PER_TICK,
   sizeOf,
   spacewalkTicks,
@@ -36,7 +37,7 @@ import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
 import { renderEconomy } from "./ui/economyPanel";
-import { bindCampaignPanels } from "./ui/campaignPanels";
+import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -288,9 +289,13 @@ function click(): void {
       const target = hoveredHardpoint();
       if (!target) say("Point at the empty cell beside a free hardpoint.", true);
       else if (!station.campaign) run({ type: "fit", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment });
-      else if (run({ type: "queue-install", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment })) {
-        setTool(null);
-        say(`Queued: two crew will fit the ${EQUIPMENT_TYPES[equipment].name.toLowerCase()} on a spacewalk.`);
+      else {
+        const method = externalMethod(station);
+        if (run({ type: "queue-install", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment, method })) {
+          setTool(null);
+          const name = EQUIPMENT_TYPES[equipment].name.toLowerCase();
+          say(method === "arm" ? `Queued: the robotic arm will fit the ${name}.` : `Queued: two crew will fit the ${name} on a spacewalk.`);
+        }
       }
     } else {
       const target = moduleAt(hover);
@@ -373,7 +378,9 @@ async function start(): Promise<void> {
         if (target) {
           world.addChild(drawEquipmentGhost(target.hardpoint, tool.equipment));
           const ticks = station.campaign ? spacewalkTicks(station, target.module.id, target.hardpoint.index) : null;
-          if (ticks !== null) {
+          if (ticks !== null && externalMethod(station) === "arm") {
+            hint(`Robotic arm: about ${Math.round((ticks * ROBOTIC_ARM.slowdown * SECONDS_PER_TICK) / 60)} minutes, no crew. Click to queue.`);
+          } else if (ticks !== null) {
             hint(`Spacewalk: about ${Math.round((ticks * SECONDS_PER_TICK) / 60)} minutes for two crew (${(ticks / TICKS_PER_ORBIT).toFixed(2)} of an orbit). Click to queue.`);
           }
         }
@@ -427,7 +434,9 @@ async function start(): Promise<void> {
     renderInspector(station, moduleById(selectedId), {
       unfit: (moduleId, mount) => {
         if (!station.campaign) run({ type: "unfit", moduleId, mount });
-        else if (run({ type: "queue-removal", moduleId, mount })) say("Queued: crew will take it out and put it in the cargo hold.");
+        else if (run({ type: "queue-removal", moduleId, mount, method: mount.kind === "hardpoint" ? externalMethod(station) : undefined })) {
+          say("Queued: it will be taken off and put in the cargo hold.");
+        }
       },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
       explain: (near, text) => {

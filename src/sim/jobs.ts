@@ -4,7 +4,7 @@
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, SPACEWALK, type EquipmentTypeId } from "./content";
+import { EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, ROBOTIC_ARM, SPACEWALK, type EquipmentTypeId } from "./content";
 import { hardpointsOf, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
@@ -24,6 +24,8 @@ export interface Job {
   progress: number;
   /** Ticks of work it needs in all, fixed when it's queued. */
   duration: number;
+  /** External work by the robotic arm rather than a spacewalk: no crew, one job at a time. */
+  method?: "arm";
 }
 
 export interface JobReport extends Job {
@@ -49,12 +51,14 @@ export type JobRejection =
   | "blocked"
   | "no-airlock"
   | "hook-up-needed"
+  | "no-arm"
   | "no-such-job";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
 
-const isSpacewalk = (job: Pick<Job, "kind" | "mount">) => job.kind === "hook-up" || job.mount?.kind === "hardpoint";
+const isSpacewalk = (job: Pick<Job, "kind" | "mount" | "method">) =>
+  job.method !== "arm" && (job.kind === "hook-up" || job.mount?.kind === "hardpoint");
 
 /** Where a spacewalk works: the cell a hardpoint faces, or the outside of a module being hooked up. */
 function worksiteOf(station: Station, moduleId: ModuleId, hardpoint?: number): GridCell[] {
@@ -127,8 +131,15 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
     return taken;
   };
 
+  let armFree = true;
   for (const job of jobs) {
     if (!station.modules.some((m) => m.id === job.moduleId) || isOffline(station, job.moduleId)) continue;
+    // The robotic arm takes one job at a time, with no crew.
+    if (job.method === "arm") {
+      if (armFree) workers.set(job.id, []);
+      armFree = false;
+      continue;
+    }
     let crew: ModuleId[] | undefined;
     if (isSpacewalk(job)) {
       for (const airlock of airlocksFor(station, job)) {
@@ -235,8 +246,22 @@ function addJob(station: Station, job: Omit<Job, "id" | "progress">, cargo: NonN
   };
 }
 
+/** External work by the robotic arm: no crew, and slower than a spacewalk to the same place. */
+function armJob(station: Station, moduleId: ModuleId, mount: MountRef, spacewalk: number): { duration: number } | Result {
+  if (mount.kind !== "hardpoint") return refuse("wrong-mount", "The robotic arm works outside, on hardpoints.");
+  if (!station.campaign?.developed.includes("robotic-arm")) return refuse("no-arm", "The robotic arm hasn't been developed yet.");
+  void moduleId;
+  return { duration: spacewalk * ROBOTIC_ARM.slowdown };
+}
+
 /** Queues installing a piece of equipment from the hold, reserving it. */
-export function queueInstall(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId): Result {
+export function queueInstall(
+  station: Station,
+  moduleId: ModuleId,
+  mount: MountRef,
+  equipment: EquipmentTypeId,
+  method?: "arm",
+): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign. In the sandbox, fit equipment straight away.");
   if (!(equipment in EQUIPMENT_TYPES)) return refuse("not-in-hold", "That isn't equipment the game knows.");
@@ -249,21 +274,29 @@ export function queueInstall(station: Station, moduleId: ModuleId, mount: MountR
   if (target.current) return refuse("slot-full", `That ${mount.kind} is in use. Queue a removal first.`);
   const held = c.cargo.equipment[equipment] ?? 0;
   if (held < 1) return refuse("not-in-hold", `There's no ${type.name.toLowerCase()} in the cargo hold. Order one on a launch.`);
+  const arm = method === "arm" ? armJob(station, moduleId, mount, target.duration) : undefined;
+  if (arm && "ok" in arm) return arm;
   return addJob(
     station,
-    { kind: "install", moduleId, mount, equipment, duration: target.duration },
+    { kind: "install", moduleId, mount, equipment, duration: arm?.duration ?? target.duration, ...(arm ? { method: "arm" as const } : {}) },
     { ...c.cargo, equipment: { ...c.cargo.equipment, [equipment]: held - 1 } },
   );
 }
 
 /** Queues taking a piece of equipment out, back to the hold. */
-export function queueRemoval(station: Station, moduleId: ModuleId, mount: MountRef): Result {
+export function queueRemoval(station: Station, moduleId: ModuleId, mount: MountRef, method?: "arm"): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign. In the sandbox, remove equipment straight away.");
   const target = mountOf(station, moduleId, mount, "removal");
   if ("ok" in target) return target;
   if (!target.current) return refuse("slot-empty", `That ${mount.kind} is empty.`);
-  return addJob(station, { kind: "removal", moduleId, mount, equipment: target.current, duration: target.duration }, c.cargo);
+  const arm = method === "arm" ? armJob(station, moduleId, mount, target.duration) : undefined;
+  if (arm && "ok" in arm) return arm;
+  return addJob(
+    station,
+    { kind: "removal", moduleId, mount, equipment: target.current, duration: arm?.duration ?? target.duration, ...(arm ? { method: "arm" as const } : {}) },
+    c.cargo,
+  );
 }
 
 export function cancelJob(station: Station, jobId: number): Result {

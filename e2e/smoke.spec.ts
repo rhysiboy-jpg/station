@@ -245,3 +245,13 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   await page.locator('[data-speed="10"]').click();
   await expect(contracts).toContainText(/Quality 100%/);
 });
+
+test("in a campaign, develops the airlock module", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await page.locator('[data-speed="0"]').click();
+  const development = page.locator("#development");
+  await expect(development).toContainText("Robotic arm");
+  await development.locator(".contract", { hasText: "Airlock module" }).getByRole("button", { name: "Develop" }).click();
+  await expect(page.locator("#money")).toHaveText("$85.0M");
+  await expect(development).toContainText("ready at orbit 6");
+});

@@ -2,6 +2,8 @@
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import {
+  UNLOCKS,
+  type UnlockId,
   CONTRACTS,
   type Contract,
   type ContractId,
@@ -313,6 +315,16 @@ function readCampaign(value: unknown): CampaignState | null {
             };
           }),
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
+    // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
+    chapter: c.chapter === undefined ? 1 : wholeNumber(c.chapter, "campaign.chapter"),
+    developing:
+      c.developing === undefined
+        ? []
+        : array(c.developing, "campaign.developing").map((v, i) => {
+            const d = object(v, `campaign.developing.${i}`);
+            return { id: unlockIdOf(d.id, `campaign.developing.${i}.id`), readyAt: wholeNumber(d.readyAt, `campaign.developing.${i}.readyAt`) };
+          }),
+    developed: c.developed === undefined ? [] : array(c.developed, "campaign.developed").map((v, i) => unlockIdOf(v, `campaign.developed.${i}`)),
     completed: c.completed === undefined ? [] : array(c.completed, "campaign.completed").map((v, i) => contractIdOf(v, `campaign.completed.${i}`)),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
@@ -381,6 +393,7 @@ function readJob(value: unknown, field: string): Job {
     kind: kind as Job["kind"],
     moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
     progress: wholeNumber(j.progress, `${field}.progress`),
+    ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
   if (kind === "hook-up") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
@@ -393,6 +406,11 @@ function readJob(value: unknown, field: string): Job {
     // Jobs saved before durations were stored are inside work.
     duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
   };
+}
+
+function unlockIdOf(value: unknown, field: string): UnlockId {
+  if (typeof value !== "string" || !(value in UNLOCKS)) fail(`Part of the save is broken: ${field} isn't an unlock the game knows.`);
+  return value as UnlockId;
 }
 
 function moduleTypeOf(value: unknown, field: string): ModuleTypeId {

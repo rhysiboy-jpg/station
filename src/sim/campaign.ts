@@ -8,6 +8,7 @@ import {
   CREW,
   LAUNCH_VEHICLES,
   type ContractId,
+  type UnlockId,
   LAUNCH_WINDOWS_AHEAD,
   MODULE_TYPES,
   PUBLIC_INTEREST_EVENTS,
@@ -24,6 +25,7 @@ import {
   type Offer,
 } from "./contracts";
 import { finishDocking, type Arrival } from "./docking";
+import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
@@ -98,6 +100,11 @@ export interface CampaignState {
   /** Modules that have arrived and wait for a port, in order of arrival. */
   arrivals: Arrival[];
   nextArrivalId: number;
+  /** The chapter being played, from 1. */
+  chapter: number;
+  /** Unlocks being developed, and those finished. */
+  developing: Development[];
+  developed: UnlockId[];
 }
 
 export interface CampaignReport {
@@ -134,6 +141,8 @@ export interface CampaignReport {
   /** The tick the board is next redrawn. */
   boardRefreshesAt: number;
   arrivals: Arrival[];
+  chapter: number;
+  unlocks: UnlockReport[];
 }
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
@@ -178,6 +187,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     completed: c.completed,
     boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
     arrivals: c.arrivals,
+    chapter: c.chapter,
+    unlocks: unlockReports(station),
   };
 }
 
@@ -253,6 +264,9 @@ export function createCampaign(seed: number): Station {
       completed: [],
       arrivals: [],
       nextArrivalId: 1,
+      chapter: 1,
+      developing: [],
+      developed: [],
     },
   };
   return { ...station, campaign: { ...(station.campaign as CampaignState), waterAtOrbitStart: waterAboard(station) } };
@@ -355,6 +369,10 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     publicInterestAtOrbitStart = publicInterest;
   }
 
+  // Unlocks that have finished development.
+  const development = finishDevelopment(after);
+  for (const text of development.news) news.push({ tick: after.tick, text, change: 0 });
+
   // Modules that have finished docking.
   const docked = finishDocking({ ...settled, campaign: { ...c, jobs: c.jobs, nextJobId: c.nextJobId } });
   for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
@@ -382,6 +400,8 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       nextArrivalId,
       jobs: dockedCampaign.jobs,
       nextJobId: dockedCampaign.nextJobId,
+      developing: development.developing,
+      developed: development.developed,
     },
   });
 }
