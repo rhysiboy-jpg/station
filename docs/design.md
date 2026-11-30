@@ -163,6 +163,8 @@ Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly
 
 ### First campaign build
 
+Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
+
 Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking, hook-up, spacewalks from the core node, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
 ## The prototype
