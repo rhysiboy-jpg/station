@@ -439,3 +439,9 @@ export type ChallengeId = (typeof CHALLENGES)[number]["id"];
  * like Night shift would no longer need batteries.
  */
 export const CHALLENGE_LAPSE_TICKS = OFFLINE_AFTER_TICKS;
+
+/**
+ * Scoring a won challenge: the game is about elegant layouts, so fewer parts
+ * (modules plus equipment) score higher; a goal challenge also rewards speed.
+ */
+export const SCORE = { base: 1000, perPart: 20, perOrbitForGoals: 50, minimum: 100 };

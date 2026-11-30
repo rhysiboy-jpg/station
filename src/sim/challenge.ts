@@ -5,6 +5,7 @@ import {
   CHALLENGE_LAPSE_TICKS,
   CHALLENGES,
   NOMINAL_TEMPERATURE,
+  SCORE,
   type Challenge,
   type ChallengeId,
   type Goal,
@@ -40,6 +41,26 @@ export interface ChallengeProgress {
   orbitsDone: number;
   holds: HoldProgress[];
   goals: GoalProgress[];
+  /** Once won: what it cost and the points it earned. Null until then. */
+  score: ChallengeScore | null;
+}
+
+export interface ChallengeScore {
+  /** Modules plus every piece of equipment fitted. */
+  parts: number;
+  /** Orbits from start to finish. */
+  orbits: number;
+  points: number;
+}
+
+/** Points for a won challenge: fewer parts score higher, and goals reward speed (SCORE in content). */
+export function scoreOf(station: Station, challenge: Challenge, run: ChallengeRun): ChallengeScore {
+  const parts =
+    station.modules.length + station.modules.reduce((sum, m) => sum + [...m.slots, ...m.hardpoints].filter(Boolean).length, 0);
+  const orbits = ((run.endedTick ?? station.tick) - run.startTick) / TICKS_PER_ORBIT;
+  const timePenalty = challenge.goals.length > 0 ? Math.round(SCORE.perOrbitForGoals * orbits) : 0;
+  const points = Math.max(SCORE.minimum, SCORE.base - SCORE.perPart * parts - timePenalty);
+  return { parts, orbits, points };
 }
 
 export function challengeById(id: ChallengeId): Challenge {
@@ -113,6 +134,7 @@ export function challengeOf(station: Station, power?: PowerReport): ChallengePro
       };
     }),
     goals: challenge.goals.map((goal) => goalReading(station, run, goal)),
+    score: run.outcome === "won" ? scoreOf(station, challenge, run) : null,
   };
 }
 
