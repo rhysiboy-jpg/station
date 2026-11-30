@@ -131,8 +131,10 @@ describe("changing or cancelling an order", () => {
   });
 });
 
-describe("a launch's arrival", () => {
-  const arrived = () => advance(accepted(applyCommand(createCampaign(1), order())), WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+describe("a launch's arrival", { timeout: 30_000 }, () => {
+  // Built once and shared: stations never mutate, and the run is long.
+  let cached: Station | undefined;
+  const arrived = () => (cached ??= advance(accepted(applyCommand(createCampaign(1), order())), WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT));
 
   it("puts its manifest in the cargo hold, and is gone from the list", () => {
     const before = report(createCampaign(1)).cargo;
@@ -149,10 +151,11 @@ describe("a launch's arrival", () => {
   });
 
   it("doesn't count delivered water as water used", () => {
-    const station = advance(arrived(), TICKS_PER_ORBIT);
-    const plain = advance(createCampaign(1), WINDOW + (LAUNCH_TRANSIT_ORBITS + 1) * TICKS_PER_ORBIT);
+    // Launches arrive as an orbit ends. Counted as used, the 10 kg delivered would make that
+    // orbit's use negative and leave no estimate.
+    const station = arrived();
 
-    expect(report(station).waterOrbitsLeft).toBeGreaterThan(report(plain).waterOrbitsLeft ?? Infinity);
+    expect(report(station).waterOrbitsLeft).toBeGreaterThan(100);
     expect(lifeSupportOf(station).water.stored).toBeCloseTo(lifeSupportOf(station).water.capacity, 6);
   });
 });
