@@ -178,17 +178,24 @@ function decide(station: Station, options = { launches: true }): Station {
   return s;
 }
 
-/** Plays from a fresh campaign, deciding every tenth of an orbit, until `done` or the orbit budget runs out. */
-function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide): Station {
+/**
+ * Plays from a fresh campaign, deciding every tenth of an orbit, until `done`
+ * or the orbit budget runs out. Yields every orbit: a long synchronous run
+ * starves the test worker, which then can't report back to the runner.
+ */
+async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide): Promise<Station> {
   let s = createCampaign(seed);
   const step = TICKS_PER_ORBIT / 10;
-  for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) s = advance(autopilot(s), step);
+  for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) {
+    s = advance(autopilot(s), step);
+    if (i % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 0));
+  }
   return s;
 }
 
 describe("the first campaign build", { timeout: 300_000 }, () => {
-  it("is winnable: chapters 1 and 2 played through on Standard", () => {
-    const end = play(1, (s) => report(s).chapter > 2, 400);
+  it("is winnable: chapters 1 and 2 played through on Standard", async () => {
+    const end = await play(1, (s) => report(s).chapter > 2, 400);
 
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(3);
@@ -197,9 +204,9 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
   });
 
-  it("chapter 1 can't be finished without ordering a launch", () => {
+  it("chapter 1 can't be finished without ordering a launch", async () => {
     // The same player, who never orders a launch.
-    const end = play(1, () => false, 20, (s) => decide(s, { launches: false }));
+    const end = await play(1, () => false, 20, (s) => decide(s, { launches: false }));
 
     expect(report(end).chapter).toBe(1);
     expect(report(end).milestones.find((m) => /launch/.test(m.label))?.met).toBe(false);
