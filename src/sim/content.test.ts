@@ -16,6 +16,12 @@ import {
   CAMPAIGN_START,
   FOOD_LOW_ORBITS,
   ORBITS_PER_DAY,
+  EQUIPMENT_COSTS,
+  MODULE_COSTS,
+  LAUNCH_VEHICLES,
+  SUPPLY_COSTS,
+  LAUNCH_WINDOW_ORBITS,
+  LAUNCH_TRANSIT_ORBITS,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -190,5 +196,39 @@ describe("supplies (rule R5)", () => {
     const perOrbit = (CAMPAIGN_START.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
     expect(FOOD_LOW_ORBITS).toBeGreaterThanOrEqual(5);
     expect(CAMPAIGN_START.cargo.food / perOrbit).toBeGreaterThan(FOOD_LOW_ORBITS * 3);
+  });
+});
+
+describe("costs and launches (rule L1)", () => {
+  it.each(Object.keys(MODULE_TYPES))("module %s has a mass and a price", (id) => {
+    const cost = MODULE_COSTS[id as keyof typeof MODULE_COSTS];
+    expect(cost.mass).toBeGreaterThan(0);
+    expect(cost.price).toBeGreaterThan(0);
+  });
+
+  it.each(Object.keys(EQUIPMENT_TYPES))("equipment %s has a mass and a price, and fits on the smallest cargo vehicle", (id) => {
+    const cost = EQUIPMENT_COSTS[id as keyof typeof EQUIPMENT_COSTS];
+    const smallest = Math.min(...Object.values(LAUNCH_VEHICLES).map((v) => v.massLimit));
+    expect(cost.mass).toBeGreaterThan(0);
+    expect(cost.price).toBeGreaterThan(0);
+    expect(cost.mass).toBeLessThanOrEqual(smallest);
+  });
+
+  it("supplies have a price per kg", () => {
+    expect(SUPPLY_COSTS.food.pricePerKg).toBeGreaterThan(0);
+    expect(SUPPLY_COSTS.water.pricePerKg).toBeGreaterThan(0);
+  });
+
+  it.each(Object.entries(LAUNCH_VEHICLES))("vehicle %s has a mass limit and a price, and costs more the more it carries", (_id, v) => {
+    expect(v.massLimit).toBeGreaterThan(0);
+    expect(v.price).toBeGreaterThan(0);
+    for (const other of Object.values(LAUNCH_VEHICLES)) {
+      if (other.massLimit > v.massLimit) expect(other.price).toBeGreaterThan(v.price);
+    }
+  });
+
+  it("launches arrive before the next window opens", () => {
+    expect(LAUNCH_TRANSIT_ORBITS).toBeGreaterThan(0);
+    expect(LAUNCH_TRANSIT_ORBITS).toBeLessThan(LAUNCH_WINDOW_ORBITS);
   });
 });

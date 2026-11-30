@@ -113,6 +113,13 @@ There are five resources. Each moves through its own **Network** of connected mo
 - Prove a new challenge winnable: add a test to `src/sim/winnable.test.ts` that builds a station and wins it. Where the challenge is meant to need something (Night shift needs batteries), add a test that it's lost without it.
 - Keep the hold grace (`CHALLENGE_LAPSE_TICKS`) shorter than eclipse, or holds can lapse all night.
 
+## Costs and launches (L1) **[tested]**
+
+- Every module and piece of equipment has a mass (kg) and a price ($M) in `MODULE_COSTS` and `EQUIPMENT_COSTS`. Start from the real part's mass; prices are the hardware, not the ride.
+- Every piece of equipment fits on the smallest cargo vehicle. Modules need a vehicle that can carry one.
+- Supplies cost by the kg (`SUPPLY_COSTS`); the launch price covers the ride.
+- A bigger launch vehicle costs more. A launch arrives before the next window opens.
+
 ## Story (S1) **[tested]**
 
 - Text lives in data, like parts: news, and later briefings and contracts.
@@ -171,6 +178,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
+| Masses, prices, vehicles and windows | `MODULE_COSTS`, `EQUIPMENT_COSTS`, `SUPPLY_COSTS`, `LAUNCH_VEHICLES`, `LAUNCH_WINDOW_ORBITS`, `LAUNCH_TRANSIT_ORBITS` |
 | Campaign economy and news | `CAMPAIGN_ECONOMY`, `PUBLIC_INTEREST_EVENTS` |
 | How a campaign starts | `CAMPAIGN_START`; the starting layout in `campaign.ts` |
 | Game clock | `TICKS_PER_ORBIT`, `SECONDS_PER_TICK`, `DAY_FRACTION` in `time.ts` |

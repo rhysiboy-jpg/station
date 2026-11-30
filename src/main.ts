@@ -31,6 +31,7 @@ import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
 import { renderEconomy } from "./ui/economyPanel";
+import { bindCampaignPanels } from "./ui/campaignPanels";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -203,9 +204,13 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
 }
 
 function setTool(next: Tool): void {
-  // Nothing is placed by hand in the campaign: parts are launched and installed.
-  if (next && station.campaign) {
-    const why = "In the campaign, parts arrive by launch and crew install them.";
+  // Nothing is placed by hand in the campaign: parts are launched, and crew install equipment from the hold.
+  const installing = next?.kind === "equip" && EQUIPMENT_TYPES[next.equipment].mount === "internal";
+  if (next && station.campaign && !installing) {
+    const why =
+      next.kind === "equip"
+        ? "External equipment is fitted on a spacewalk, which comes with the next part of the campaign."
+        : "In the campaign, parts arrive by launch and crew install them.";
     say(why, true);
     showHint(lastPress, why);
     return;
@@ -277,7 +282,16 @@ function click(): void {
       const target = moduleAt(hover);
       if (!target) return;
       const slot = target.slots.indexOf(null);
-      if (slot === -1) say(target.slots.length === 0 ? "This module has no slots." : "This module's slots are full.", true);
+      if (station.campaign) {
+        // A free slot that no job is already waiting to fill.
+        const waiting = station.campaign.jobs.filter((j) => j.moduleId === target.id).map((j) => j.mount.index);
+        const free = target.slots.findIndex((e, i) => e === null && !waiting.includes(i));
+        if (free === -1) say(target.slots.length === 0 ? "This module has no slots." : "This module has no free slot.", true);
+        else if (run({ type: "queue-install", moduleId: target.id, mount: { kind: "slot", index: free }, equipment })) {
+          setTool(null);
+          say(`Queued: crew will install the ${EQUIPMENT_TYPES[equipment].name.toLowerCase()}.`);
+        }
+      } else if (slot === -1) say(target.slots.length === 0 ? "This module has no slots." : "This module's slots are full.", true);
       else run({ type: "fit", moduleId: target.id, mount: { kind: "slot", index: slot }, equipment });
     }
   } else {
@@ -353,6 +367,7 @@ async function start(): Promise<void> {
 
     renderStatus(station);
     renderEconomy(station);
+    campaignPanels.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -375,7 +390,10 @@ async function start(): Promise<void> {
       if (locked && tool) setTool(null);
     }
     renderInspector(station, moduleById(selectedId), {
-      unfit: (moduleId, mount) => run({ type: "unfit", moduleId, mount }),
+      unfit: (moduleId, mount) => {
+        if (!station.campaign) run({ type: "unfit", moduleId, mount });
+        else if (run({ type: "queue-removal", moduleId, mount })) say("Queued: crew will take it out and put it in the cargo hold.");
+      },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
       explain: (near, text) => {
         if (!showHint(near, text)) say(text, true);
@@ -452,6 +470,14 @@ async function start(): Promise<void> {
     dirty = true;
   });
 }
+
+const campaignPanels = bindCampaignPanels({ run, current: () => station, changed: () => (dirty = true) });
+document.getElementById("economy")?.addEventListener("click", (e) => {
+  const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;
+  if (!id) return;
+  setTool({ kind: "equip", equipment: id as EquipmentTypeId });
+  if (tool) hint("Click a module with a free slot: crew will install it there.");
+});
 
 const banners = createBanners({ pause: () => setSpeed(0), changed: () => (dirty = true) });
 const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });

@@ -222,6 +222,10 @@ _Avoid_: Resupply (for parts), shipment
 A time when a **Launch** can lift off: every few **Orbits** in low Earth orbit, rarer in higher orbits.
 _Avoid_: Slot (slots hold equipment)
 
+**Manifest**:
+What a **Launch** carries: **Equipment** and **Supplies**, each with a mass. A launch vehicle has a mass limit.
+_Avoid_: Payload (later, a commercial payload is hosted on the station), load
+
 **Escape vehicle**:
 A crew spacecraft docked to the **Station**, ready to take its crew home. Crew arrive in one on a crew **Launch**, and it stays docked, taking up a **Port**. Crew aboard can never outnumber the escape vehicles' seats. The **Campaign** starts with one.
 _Avoid_: Lifeboat (fine in UI text), capsule

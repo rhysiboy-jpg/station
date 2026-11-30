@@ -3,6 +3,7 @@
 // at connections (like water: real data lines carry far more than a few racks make).
 // Ground contact is constant in the prototype; contact windows come later.
 import { EQUIPMENT_TYPES, RACKS_PER_CREW, type EquipmentType } from "./content";
+import { crewTending } from "./jobs";
 import { networksOf } from "./networks";
 import { powerOf, type PowerReport } from "./power";
 import { moduleById, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -79,7 +80,7 @@ function moduleFigures(station: Station, module: PlacedModule, power: PowerRepor
       stores.push({ key, capacity: type.dataStorage, held: Math.min(station.data[key] ?? 0, type.dataStorage) });
     }
   });
-  const tended = Math.min(racks, module.crew * RACKS_PER_CREW);
+  const tended = Math.min(racks, crewTending(station, module) * RACKS_PER_CREW);
   const downlink = [...module.slots, ...module.hardpoints].reduce((sum, e, i) => {
     const on = i < module.slots.length ? running.slots[i] : running.hardpoints[i - module.slots.length];
     return sum + (on ? (typeOf(e)?.downlinkPerHour ?? 0) : 0);
