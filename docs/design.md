@@ -129,7 +129,7 @@ Science is **Experiments** with a quality, not raw data. A contract's experiment
 - Launched equipment and supplies wait in the **Cargo hold**. A launch is paid for when it's ordered, and can be changed or cancelled for a full refund until its window opens.
 - Modules **Dock** themselves at a free port the player picks, over about a quarter orbit. Modules with equipment slots (habitat, lab, life support module) then need a **Hook-up** spacewalk: until then air passes through the hatch but nothing else.
 - **Installing** internal equipment needs crew time inside; external equipment needs a **Spacewalk** from an airlock, taking longer the further the hardpoint is from it. The robotic arm, once developed, does external fitting without spacewalks, slowly, and later moves modules.
-- All this work is **Jobs** in a visible queue that crew take in turn; crew on a job aren't tending lab racks ([ADR 0008](adr/0008-crew-time-is-a-job-queue.md)). Each job takes one crew member who can reach its module, from that module first; installed equipment is reserved from the hold when the job is queued, and returned if it's cancelled.
+- All this work is **Jobs** in a visible queue that crew take in turn; crew on a job aren't tending lab racks ([ADR 0008](adr/0008-crew-time-is-a-job-queue.md)). Each job is taken by whoever can reach it first: the nearest free crew member through the station's pressurised modules; installed equipment is reserved from the hold when the job is queued, and returned if it's cancelled.
 
 ### Supplies and self-sufficiency
 

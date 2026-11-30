@@ -5,6 +5,7 @@
 import { EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, type EquipmentTypeId } from "./content";
 import type { MountRef } from "./equipment";
 import { networksOf } from "./networks";
+import { connectionsOf } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export type JobKind = keyof typeof JOB_TICKS;
@@ -45,9 +46,8 @@ const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, 
 
 /**
  * Who works on what this tick, from the tick's starting state: jobs in queue
- * order, each taking one free crew member who can reach its module through the
- * air network, from the job's own module first, otherwise from the module with
- * the most crew free (lowest id on a tie).
+ * order, each taking the free crew member who can reach its module first, the
+ * fewest connections away through the air network (lowest module id on a tie).
  */
 export function jobAssignments(station: Station): { workers: Map<number, ModuleId>; busy: Record<ModuleId, number> } {
   const workers = new Map<number, ModuleId>();
@@ -56,20 +56,51 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
   if (jobs.length === 0) return { workers, busy };
 
   const free = new Map(station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id)).map((m) => [m.id, m.crew]));
-  const air = networksOf(station, "air");
+  const neighbours = airNeighbours(station);
   for (const job of jobs) {
     if (!station.modules.some((m) => m.id === job.moduleId) || isOffline(station, job.moduleId)) continue;
-    const reachable = air.find((n) => n.moduleIds.includes(job.moduleId))?.moduleIds ?? [];
-    const candidates = reachable.filter((id) => (free.get(id) ?? 0) > 0);
-    if (candidates.length === 0) continue;
-    const from = candidates.includes(job.moduleId)
-      ? job.moduleId
-      : candidates.reduce((best, id) => ((free.get(id) ?? 0) > (free.get(best) ?? 0) ? id : best), candidates[0] as ModuleId);
+    const from = nearest(job.moduleId, neighbours, (id) => (free.get(id) ?? 0) > 0);
+    if (from === undefined) continue;
     free.set(from, (free.get(from) ?? 0) - 1);
     busy[from] = (busy[from] ?? 0) + 1;
     workers.set(job.id, from);
   }
   return { workers, busy };
+}
+
+/** Each module's neighbours across the air network's connections. */
+function airNeighbours(station: Station): Map<ModuleId, ModuleId[]> {
+  const neighbours = new Map<ModuleId, ModuleId[]>();
+  for (const network of networksOf(station, "air")) {
+    const members = new Set(network.moduleIds);
+    for (const id of members) neighbours.set(id, []);
+    for (const { a, b } of connectionsOf(station)) {
+      if (!members.has(a.moduleId) || !members.has(b.moduleId)) continue;
+      neighbours.get(a.moduleId)?.push(b.moduleId);
+      neighbours.get(b.moduleId)?.push(a.moduleId);
+    }
+  }
+  return neighbours;
+}
+
+/** The nearest module to `start` (itself first) that passes `test`, by breadth-first search; lowest id among equals. */
+function nearest(start: ModuleId, neighbours: Map<ModuleId, ModuleId[]>, test: (id: ModuleId) => boolean): ModuleId | undefined {
+  const seen = new Set([start]);
+  let ring = [start];
+  while (ring.length > 0) {
+    const found = ring.filter(test).sort((x, y) => x - y)[0];
+    if (found !== undefined) return found;
+    const next: ModuleId[] = [];
+    for (const id of ring) {
+      for (const n of neighbours.get(id) ?? []) {
+        if (seen.has(n)) continue;
+        seen.add(n);
+        next.push(n);
+      }
+    }
+    ring = next;
+  }
+  return undefined;
 }
 
 /** Crew in each module free to tend lab racks: those not on a job. */

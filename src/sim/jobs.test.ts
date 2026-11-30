@@ -136,6 +136,16 @@ describe("the job queue", () => {
   });
 });
 
+describe("who takes a job", () => {
+  it("is whoever can reach it first: the nearest crew member through the air network", () => {
+    // One crew member in the core node (two connections from the life support module, 4) and one in the
+    // habitat (3, next to it). The habitat's is nearer, though the core node has as many crew and a lower id.
+    const station = run(stocked({ "lab-rack": 1 }), { type: "move-crew", from: 3, to: 1 }, install(4, 2, "lab-rack"));
+
+    expect(report(station).jobs[0]?.workerFrom).toBe(3);
+  });
+});
+
 describe("crew on a job", () => {
   it("don't tend lab racks meanwhile", () => {
     // Two racks in the habitat, tended by its 2 crew (2 racks each), until both crew are on jobs.
