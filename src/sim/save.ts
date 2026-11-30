@@ -3,6 +3,7 @@
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import {
   CAMPAIGN_ECONOMY,
+  CAMPAIGN_START,
   CHALLENGES,
   DIFFICULTIES,
   EQUIPMENT_TYPES,
@@ -266,9 +267,11 @@ function readCampaign(value: unknown): CampaignState | null {
         publicInterestChange: finite(e.publicInterestChange, `campaign.ledger.${i}.publicInterestChange`),
       };
     }),
-    waterAtOrbitStart: amount(c.waterAtOrbitStart, "campaign.waterAtOrbitStart"),
-    waterUsedLastOrbit: c.waterUsedLastOrbit === null ? null : finite(c.waterUsedLastOrbit, "campaign.waterUsedLastOrbit"),
-    cargo: readCargo(c.cargo),
+    // Campaigns saved before the cargo hold get the starting supplies, and measure water from their next orbit.
+    waterAtOrbitStart: c.cargo === undefined ? 0 : amount(c.waterAtOrbitStart, "campaign.waterAtOrbitStart"),
+    waterUsedLastOrbit:
+      c.cargo === undefined || c.waterUsedLastOrbit === null ? null : finite(c.waterUsedLastOrbit, "campaign.waterUsedLastOrbit"),
+    cargo: c.cargo === undefined ? { ...CAMPAIGN_START.cargo, equipment: {} } : readCargo(c.cargo),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
       if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);

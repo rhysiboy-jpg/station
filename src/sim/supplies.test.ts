@@ -45,6 +45,14 @@ describe("the cargo hold", () => {
     expect(loaded.ok && report(loaded.station).cargo.equipment).toEqual({ "lab-rack": 2, antenna: 1 });
   });
 
+  it("is filled with the starting supplies in a campaign saved before the hold existed", () => {
+    const file = JSON.parse(saveStation(createCampaign(1))) as { station: { campaign: Record<string, unknown> } };
+    for (const key of ["cargo", "waterAtOrbitStart", "waterUsedLastOrbit"]) delete file.station.campaign[key];
+    const loaded = loadStation(JSON.stringify(file));
+
+    expect(loaded.ok && report(loaded.station).cargo).toEqual({ ...CAMPAIGN_START.cargo, equipment: {} });
+  });
+
   it("rejects a save holding equipment the game doesn't know", () => {
     const text = saveStation(withCargo(createCampaign(1), { equipment: { "lab-rack": 1 } })).replace('"lab-rack"', '"warp-core"');
 
