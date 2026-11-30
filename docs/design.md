@@ -88,18 +88,82 @@ The first version uses an abstract **headcount** per module: modules need N crew
 - **Difficulty** ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)) decides what an offline module does to the networks it sits on. On **Standard** its hull still carries power, heat, air and water through to the modules beyond. On **Hard** it cuts them, splitting the station.
 - The station is **abandoned**, the only game over, when crew must leave a module and nowhere fit is reachable. The banner says what drove them out.
 
-## Campaign (direction only, detail deferred)
+## Campaign
 
-These set direction; the detail is designed after the prototype shows the core puzzle is fun.
+_Designed in a design session on 2026-11-30, after the prototype proved the layout puzzle fun. Terms in **bold** are in the glossary; the economy is [ADR 0007](adr/0007-campaign-economy-money-and-public-interest.md), crew time [ADR 0008](adr/0008-crew-time-is-a-job-queue.md), difficulty [ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)._
 
-- **Starting orbit**, chosen once per campaign:
-  - **Low Earth orbit**: cheapest launches and frequent windows, about 40% of each orbit in darkness, drag means regular fuel for reboosts.
-  - **Dawn-dusk sun-synchronous**: almost constant sunlight (few batteries), but one side always in sun makes cooling harder, and launches cost more.
-  - **Geostationary**: very expensive launches and rare windows, near-constant sun, more radiation, but lucrative communications contracts.
-  - Lunar orbit and Lagrange points later, as advanced options.
-- **Supply:** early on, every module and piece of equipment is launched from Earth, with a money cost, a cargo limit per launch and launch windows. Manufacturing on the station from mined material is a later unlock; the move from "everything shipped up" to "self-sufficient" is the campaign's backbone.
-- **Income:** **contracts** (host an experiment, refuel a passing ship, house tourists, test a new part) that ask for specific capabilities and pay money and tech unlocks.
-- Building takes time and spacewalks; launches deliver parts.
+The **Campaign** grows one station in a chosen starting **Orbit**, through **Chapters** that end in a **Self-sufficient** station; play can continue after. It runs on the same continuous, deterministic clock as the sandbox (pause, 1x, 3x, 10x), and shares its simulation: campaign systems are simulation features that the **Sandbox** leaves switched off.
+
+### Arc
+
+| Chapter | Milestones | New |
+|---|---|---|
+| 1. Seed | Keep the 2 starting crew safe for a few orbits; order a first launch, then install and fit what arrives; finish a first commercial contract | Money, launches, installing, contracts |
+| 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
+| 3. Open for business | Reach a level of funding; host a commercial payload | **Wear**, **Debris strikes**, **Spare parts**, shielding; **Controversial contracts** start |
+| 4. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
+| 5. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
+
+Exact milestone numbers and the unlock table are set in the spec.
+
+### Starting station
+
+A small working station that just holds 2 crew through eclipse: core node (a basic **Airlock**), habitat, life support module (oxygen generator / CO2 scrubber, water recycler), truss with 2 solar panels, a battery and a radiator, and one docked **Escape vehicle**. Plus some **Money**, first **Supplies**, and a first contract offered. Exact contents may vary by orbit.
+
+### Economy
+
+- **Money** is the one currency. **Commercial contracts** pay lump sums on delivery. **Research contracts** pay little but earn **Public interest**.
+- **Public interest** (0 to 100, starting near 30) sets **Funding**, paid every orbit as a base plus an amount per point. It rises with research results (more for higher quality), **Breakthroughs** that help people on Earth (medicine, technology), finished chapters and milestones; it fades slowly on its own and drops sharply with failures (modules offline, evacuations, failed research contracts) and **Controversial contracts**.
+- **Operating cost** each orbit, set by crew and modules, is paid from funding. Debt blocks purchases but never ends the game. It's one setting to switch off if playtests find it adds nothing.
+- **Contracts** come from a board of 3 to 5 offers that refreshes every few orbits and at each chapter, some tied to the chapter. Several can run at once, each with a deadline; missing one costs a fee (commercial) or public interest (research). **Controversial contracts** are rare, clearly flagged with their money and public-interest cost before accepting, never required, and covered by the news.
+- **Unlocks** are made available by contracts, chapters and public interest, then developed for money before they can be bought: new modules (airlock, greenhouse, workshop), better equipment tiers, launch vehicles, the robotic arm, shielding.
+
+### Science
+
+Science is **Experiments** with a quality, not raw data. A contract's experiment needs rack-hours in a chosen lab under conditions (power never shed, temperature in a band, crew tending); quality is the share of run time every condition held; it passes above a mark (such as 60%) and is delivered when its data reaches Earth. Quality scales the reward. A quiet, well-cooled, well-powered lab earns more: the layout puzzle applied to science. Vibration conditions and experiments needing particular lab equipment come later.
+
+### Getting parts and people up
+
+- **Launches** are vehicles with a mass limit and a price, flying in **Launch windows** (every few orbits in LEO, rarer elsewhere), arriving after a transit. Parts and supplies have mass; vehicle types unlock over time, up to heavy lifters that carry whole modules.
+- **Crew** arrive on crew launches; their spacecraft stays docked as an **Escape vehicle**, taking a port. Crew aboard can never outnumber escape seats (nor beds). Abandonment means the crew leave in them, ending the campaign; earlier saves can be loaded (except on Hard). Crew rotation comes later.
+- Launched equipment and supplies wait in the **Cargo hold**.
+- Modules **Dock** themselves at a free port the player picks, over about a quarter orbit. Modules with equipment slots (habitat, lab, life support module) then need a **Hook-up** spacewalk: until then air passes through the hatch but nothing else.
+- **Installing** internal equipment needs crew time inside; external equipment needs a **Spacewalk** from an airlock, taking longer the further the hardpoint is from it. The robotic arm, once developed, does external fitting without spacewalks, slowly, and later moves modules.
+- All this work is **Jobs** in a visible queue that crew take in turn; crew on a job aren't tending lab racks ([ADR 0008](adr/0008-crew-time-is-a-job-queue.md)).
+
+### Supplies and self-sufficiency
+
+- **Supplies** are water and food. **Food** is about 1.8 kg per person per day (the ISS figure including packaging), kept in the cargo hold; running short warns and then fails like water does.
+- Self-sufficiency means a set number of orbits with no supplies launch: food from **Greenhouses** (water and power in, a little oxygen out), water from better recyclers and the **Harvester**'s ice, **Spare parts** from the **Workshop** using the harvester's ore.
+
+### Story and guidance
+
+Text lives in data, like parts. **Briefings** from mission control open each chapter: its goal, why it matters, its milestones. **News** reacts to what happens and explains every change in public interest ("Your crystal-growth results feed a new cancer drug trial: public interest +12"; "Weapons-testing contract draws protests: −20"). Contract text says who is asking and why. Each chapter's first steps are guided like the first-play tour, with hints switchable off.
+
+### Difficulty
+
+Three levels ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)): Easy has more funding, cheaper and more frequent launches, no wear or debris, longer grace; Standard is as designed; Hard has less funding, pricier and rarer launches, more debris, shorter grace, offline modules that cut their networks, and a single overwritten save (ironman).
+
+### Orbits
+
+All three starting orbits are part of the design, each varying the economy (launch cost and windows, sunlight, cooling, radiation, contracts); only low Earth orbit is in the first builds. The others need new simulation (constant-sunlight heat rules, radiation) and will be detailed later:
+
+- **Low Earth orbit**: cheapest launches and frequent windows, about 40% of each orbit in darkness, drag means regular fuel for reboosts.
+- **Dawn-dusk sun-synchronous**: almost constant sunlight (few batteries), but one side always in sun makes cooling harder, and launches cost more.
+- **Geostationary**: very expensive launches and rare windows, near-constant sun, more radiation, but lucrative communications contracts.
+- Lunar orbit and Lagrange points later, as advanced options.
+
+### Partners (later)
+
+Contracts carry a fictional sponsor's name from the start. Later, sponsors become **Partners** (fictional agencies, companies and blocs) with a **Standing** each, deciding what they offer: contracts, launch vehicles, unlocks. Some contracts please one partner and annoy a rival; controversial contracts anger most. Public interest stays the single public measure. Fuller geopolitics (diplomacy, treaties, sanctions) is a candidate for expansions.
+
+### Pace
+
+Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly at 3x and 10x), the campaign in about 4 to 6 hours; LEO launch windows about every 5 orbits; transit about 2 orbits; a spacewalk about a third of an orbit.
+
+### First campaign build
+
+Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking, hook-up, spacewalks from the core node, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
 ## The prototype
 

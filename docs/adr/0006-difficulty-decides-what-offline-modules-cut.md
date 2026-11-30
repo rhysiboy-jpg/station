@@ -7,3 +7,7 @@ When a **Module** goes **Offline**, its own equipment and crew are out, but what
 - Network formation depends on station state (`offline` plus `difficulty`), not only the layout, so networks are recomputed every tick rather than cached on layout changes.
 - Batteries and water tanks in a module that is cut out keep what they hold until it recovers.
 - Further difficulty levers (failure grace period, recovery rules) can join this setting later rather than becoming separate options.
+
+## Three levels in the campaign (decided in the campaign design session)
+
+The campaign widens this setting to **Easy, Standard and Hard**. Easy gives more funding, cheaper and more frequent launches, no wear or debris and longer warning grace. Hard gives less funding, pricier and rarer launches, more frequent debris, shorter grace, offline modules that cut their networks, and a single save slot that is overwritten (ironman). Standard sits between, as designed. The sandbox keeps Standard and Hard as they are.

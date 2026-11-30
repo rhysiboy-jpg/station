@@ -52,8 +52,12 @@ The state of a **Hardpoint** covered by an attached **Module**, making it unusab
 ### Simulation
 
 **Resource**:
-Something that is produced, stored and consumed: power, heat, air, water and data in the prototype.
+Something that is produced, stored and consumed: power, heat, air, water and data in the prototype, with food added in the **Campaign**.
 _Avoid_: Material, commodity
+
+**Supplies**:
+The consumables crew live on that must be **Launched** from Earth until the station can make them: water and food.
+_Avoid_: Provisions, consumables (in player-facing text)
 
 **Network**:
 The set of **Modules** sharing one **Resource** through their **Connections**. A **Station** has one network per resource per connected group.
@@ -92,11 +96,11 @@ A **Module** that has failed past red: it stops working and its crew move to an 
 _Avoid_: Broken, destroyed, dead
 
 **Difficulty**:
-A station setting. On Standard an **Offline** module still carries resources through to the modules beyond it; on Hard it cuts every **Network** it sits on.
+A setting with three levels, Easy, Standard and Hard. In the **Campaign** it scales **Money**, **Launch windows**, **Wear** and **Debris strikes**, warning grace, and saving (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
 _Avoid_: Mode (the **Sandbox** and **Campaign** are modes)
 
 **Abandoned**:
-The whole **Station** evacuated, which is the only game over.
+The whole **Station** evacuated, which is the only game over. In the **Campaign** the crew leave in the **Escape vehicles**.
 
 ### Game structure
 
@@ -104,7 +108,19 @@ The whole **Station** evacuated, which is the only game over.
 A free-building mode with no economy pressure. The prototype is a sandbox.
 
 **Campaign**:
-The long mode that grows one **Station** from a seed **Module** in a chosen starting **Orbit** type.
+The long mode that grows one **Station** in a chosen starting **Orbit** type, through **Chapters** ending in self-sufficiency. It shares the **Sandbox**'s simulation and adds money, **Launches**, **Contracts** and **Installing**.
+
+**Chapter**:
+A stage of the **Campaign**, completed by reaching its **Milestones**, such as "first crew" or "a working science station". The last is a self-sufficient station; play can continue after it.
+_Avoid_: Level, act, era
+
+**Milestone**:
+A target that completes part of a **Chapter**, such as "keep 4 crew aboard" or "send 100 GB to Earth".
+_Avoid_: Goal (that's a **Challenge**'s), objective
+
+**Money**:
+The **Campaign**'s one currency, spent on parts, **Supplies** and **Launches** and earned from **Contracts**.
+_Avoid_: Credits, cash, budget (for the balance)
 
 **Challenge**:
 A goal set in the **Sandbox**, such as "keep 6 crew alive and 2 labs running through 10 orbits".
@@ -119,9 +135,125 @@ Something a **Challenge** needs reached before its time runs out, such as "send 
 _Avoid_: Objective, target
 
 **Contract**:
-A campaign job that asks for specific capabilities and pays money and tech unlocks.
+A **Campaign** job that asks for specific capabilities or results. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
+**Partner**:
+A fictional agency, company or bloc that offers **Contracts**, launch vehicles and **Unlocks**. Every contract names one; in later **Chapters** each partner has a **Standing** with the **Station**.
+_Avoid_: Faction, sponsor (fine in contract text), nation
+
+**Standing**:
+How a **Partner** regards the **Station**, deciding what it offers. Some **Contracts** raise one partner's standing and lower a rival's. A later addition.
+_Avoid_: Reputation, relations
+
+**Commercial contract**:
+A **Contract** from private industry that pays **Money** on delivery: experiments for companies, testing new parts, hosting payloads.
+_Avoid_: Private contract
+
+**Research contract**:
+A **Contract** for open science that pays little or no **Money** but earns **Public interest**.
+_Avoid_: Science contract (both kinds can involve science)
+
+**Breakthrough**:
+A prestigious result that helps people on Earth, such as a new medicine or technology, from a **Research contract** or a **Milestone**. It earns a large rise in **Public interest**.
+_Avoid_: Discovery, achievement
+
+**Controversial contract**:
+A **Commercial contract** for work many people object to, such as weapons manufacture. It pays a great deal of **Money** but costs a great deal of **Public interest**, and is always optional.
+_Avoid_: Evil contract, black-market job
+
+**Experiment**:
+A piece of science a **Contract** asks for: so many hours of lab work under conditions such as steady power and a set temperature. Its quality, from 0 to 100%, is how well those conditions held while it ran, and scales its reward. Its results still have to be sent to Earth.
+_Avoid_: Research (for a single experiment), study
+
+**Public interest**:
+How much the public cares about the **Station**. It rises with **Research contract** results, fades slowly without them, falls with failures, sets the **Funding**, and unlocks some upgrades.
+_Avoid_: Reputation, fame, prestige
+
+**Operating cost**:
+The **Money** a **Station** costs to run each **Orbit**, set by its crew and **Modules** and paid from **Funding**. Debt blocks new purchases but never ends the game.
+_Avoid_: Upkeep, running cost, expenses
+
+**Job**:
+A piece of work waiting for crew time, such as an **Install**, a **Hook-up** or a **Spacewalk**. Crew take jobs in turn, and a crew member on a job isn't tending lab racks.
+_Avoid_: Task, order
+
+**Briefing**:
+Mission control's message at the start of a **Chapter**, saying what it's for, why it matters and its **Milestones**.
+_Avoid_: Cutscene, mission text
+
+**News**:
+Reports of what the **Station** has done and how the world reacted, which explain every change in **Public interest**.
+_Avoid_: Log, feed (fine in UI text)
+
+**Greenhouse**:
+An unlockable **Module** that grows part of the crew's food, using water and power and making a little oxygen.
+_Avoid_: Farm, garden
+
+**Harvester**:
+An unlockable craft that brings ice and ore from a nearby body to the **Station** on a schedule. It isn't flown by the player.
+_Avoid_: Miner, mining ship
+
+**Workshop**:
+An unlockable **Module** that makes **Spare parts** from the **Harvester**'s ore.
+_Avoid_: Factory, fabricator
+
+**Self-sufficient**:
+A **Station** that runs for a set number of **Orbits** without any **Supplies** **Launch**: food from **Greenhouses**, water from recycling and the **Harvester**, **Spare parts** from the **Workshop**. Reaching it completes the last **Chapter**.
+_Avoid_: Independent, autonomous
+
+**Unlock**:
+A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by a **Contract**, **Chapter** or **Public interest**. It must then be developed for **Money** before it can be bought.
+_Avoid_: Tech, research (as a verb for this)
+
+**Funding**:
+The **Money** paid to the **Station** every **Orbit**, set by **Public interest**, on top of what **Contracts** pay.
+_Avoid_: Income, budget, salary
+
 **Launch**:
-Delivery of **Modules** and **Equipment** from Earth, limited by cost, cargo and launch windows.
+Delivery of **Modules**, **Equipment** and **Supplies** from Earth, limited by cost, cargo and launch windows.
 _Avoid_: Resupply (for parts), shipment
+
+**Launch window**:
+A time when a **Launch** can lift off: every few **Orbits** in low Earth orbit, rarer in higher orbits.
+_Avoid_: Slot (slots hold equipment)
+
+**Escape vehicle**:
+A crew spacecraft docked to the **Station**, ready to take its crew home. Crew arrive in one on a crew **Launch**, and it stays docked, taking up a **Port**. Crew aboard can never outnumber the escape vehicles' seats. The **Campaign** starts with one.
+_Avoid_: Lifeboat (fine in UI text), capsule
+
+**Dock**:
+How a launched **Module** joins the **Station**: it flies itself to a free **Port** the player picks and attaches over a short time.
+_Avoid_: Berth (that's done by a robotic arm), attach
+
+**Hook-up**:
+The **Spacewalk** that connects a newly docked complex **Module**'s power, heat, water and data lines to the **Station**, before they work.
+_Avoid_: Outfitting, plumbing
+
+**Airlock**:
+A small **Pressurised Module** that **Spacewalks** start from. Work takes longer the further it is from an airlock. The core node serves as a basic one.
+_Avoid_: Hatch
+
+**Cargo hold**:
+Where launched **Equipment** and **Supplies** wait on the **Station** until they're **Installed** or used.
+_Avoid_: Inventory, storage (storage is data storage or batteries)
+
+**Install**:
+To put a launched part into service on the **Station**, which takes time and crew: working inside for internal **Equipment**, a **Spacewalk** for external **Equipment**.
+_Avoid_: Build, construct (in the **Campaign**; the **Sandbox** places instantly)
+
+**Spare parts**:
+**Supplies** used to repair **Equipment** worn out by **Wear** or damaged by a **Debris strike**. They arrive partway through the **Campaign**.
+_Avoid_: Spares, components
+
+**Wear**:
+The ageing of **Equipment** with use, making failures more likely until it's repaired.
+_Avoid_: Degradation, decay
+
+**Debris strike**:
+Space debris hitting a **Module** and damaging it or its **Equipment**. Shielding reduces the risk.
+_Avoid_: Impact, meteor
+
+**Spacewalk**:
+Crew working outside the **Station** to **Install** external **Equipment**. Slower and riskier than work inside; a robotic arm, once unlocked, can take some of it on.
+_Avoid_: EVA (fine in UI text)
