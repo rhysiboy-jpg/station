@@ -275,6 +275,48 @@ html, body {
 .banner-actions { display: flex; gap: 8px; justify-content: center; }
 .banner-actions button { width: auto; }
 
+/* The first-play tour: a card at the top, out of the way of building. */
+.tour {
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, calc(100vw - 32px));
+  z-index: 2;
+  border-color: var(--accent);
+}
+.tour[hidden] { display: none; }
+.tour-count { margin: 0 0 4px; font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+.tour-title { margin: 0 0 6px; font-size: 13px; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.tour-text { margin: 0 0 10px; line-height: 1.5; }
+.tour-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.tour-actions button { width: auto; }
+
+/* Hint popups: why something can't be done, beside the control tried. */
+.hint {
+  position: fixed;
+  z-index: 4;
+  max-width: 280px;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  background: #0d1f36;
+  border: 1px solid var(--warning);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.hint-close { flex: none; padding: 0 4px; background: none; border: none; color: var(--muted); cursor: pointer; font: inherit; }
+
+/* Controls that can't act right now stay clickable so they can say why. */
+.panel button.unavailable { opacity: 0.4; cursor: help; }
+
+.crew-move { display: inline-flex; gap: 4px; align-items: center; }
+.crew-move select { font: inherit; font-size: 11px; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 4px; }
+.crew-move button { width: auto; padding: 2px 8px; }
+
 .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 
 .inspector ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }

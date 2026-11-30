@@ -18,6 +18,7 @@ import {
   RACKS_PER_CREW,
   hardpointsOf,
   MODULE_TYPES,
+  crewSourceFor,
   orbitOf,
   powerOf,
   TICKS_PER_SECOND_AT_1X,
@@ -210,6 +211,9 @@ export interface InspectorActions {
   unfit(moduleId: number, mount: MountRef): void;
   /** Add (positive) or remove (negative) crew, from the current headcount. */
   changeCrew(moduleId: number, delta: number): void;
+  moveCrew(from: number, to: number): void;
+  /** Say why something can't be done, next to the control the player tried. */
+  explain(near: Element, text: string): void;
   close(): void;
 }
 
@@ -263,15 +267,43 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   if (air) {
     const bedsFree = life.beds - life.crew;
     const roomFree = type.maxCrew - module.crew;
-    const blocked = life.beds === 0 ? "Build a habitat first" : bedsFree <= 0 ? "All beds taken" : roomFree <= 0 ? "No room left in this module" : "";
+    const name = type.name.toLowerCase();
+    const nameOf = (id: number) => {
+      const m = station.modules.find((x) => x.id === id);
+      return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
+    };
+    // What + does here: add a new crew member, move one in from elsewhere, or explain why not.
+    const source = crewSourceFor(station, module.id);
+    let plus: string;
+    if (roomFree <= 0) {
+      plus = attrs({ why: `No room: a ${name} holds ${type.maxCrew} crew. Use another module, or move someone out first.` });
+    } else if (life.beds === 0) {
+      plus = attrs({ why: "Crew need somewhere to sleep: build a habitat first. Each habitat sleeps 4." });
+    } else if (bedsFree > 0) {
+      plus = attrs({ crew: "1", title: `${bedsFree} bed${bedsFree === 1 ? "" : "s"} free on the station` });
+    } else if (source !== undefined) {
+      plus = attrs({ moveFrom: String(source), title: `All beds are taken: + moves one crew member here from the ${nameOf(source)}.` });
+    } else {
+      plus = attrs({ why: "All beds are taken. Build another habitat to add crew." });
+    }
+    const minus = module.crew === 0 ? attrs({ why: "There's no one here to remove." }) : attrs({ crew: "-1" });
     html.push(`<h3 class="net air">Crew and air</h3><dl class="totals">`);
     html.push(
       `<dt>Crew</dt><dd><span class="crew-control">` +
-        `<button type="button" data-crew="-1" ${module.crew === 0 ? "disabled" : ""} aria-label="One fewer crew">−</button>` +
+        `<button type="button" ${minus} aria-label="One fewer crew">−</button>` +
         `${module.crew} / ${type.maxCrew}` +
-        `<button type="button" data-crew="1" ${blocked ? "disabled" : ""} aria-label="One more crew" title="${blocked || `${bedsFree} bed${bedsFree === 1 ? "" : "s"} free on the station`}">+</button>` +
+        `<button type="button" ${plus} aria-label="One more crew">+</button>` +
         `</span></dd>`,
     );
+    // Move a crew member here from a particular module.
+    const others = station.modules.filter((m) => m.id !== module.id && m.crew > 0);
+    if (others.length > 0 && roomFree > 0) {
+      html.push(
+        `<dt>Move here</dt><dd><span class="crew-move"><select data-move-select aria-label="Move a crew member here from">` +
+          others.map((m) => `<option value="${m.id}">${MODULE_TYPES[m.type].short} (${m.crew})</option>`).join("") +
+          `</select><button type="button" data-move>Move</button></span></dd>`,
+      );
+    }
     if (type.beds > 0) html.push(`<dt>Beds</dt><dd>${type.beds}</dd>`);
     html.push(`<dt>O₂</dt><dd class="${LEVEL_CLASS[levelBelow(air.o2, AIR_LIMITS.o2)]}">${air.o2.toFixed(2)} kPa</dd>`);
     html.push(`<dt>CO₂</dt><dd class="${LEVEL_CLASS[levelAbove(air.co2, AIR_LIMITS.co2)]}">${air.co2.toFixed(2)} kPa</dd>`);
@@ -389,6 +421,17 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   panel.dataset.module = String(module.id);
   panel.replaceChildren(next.content);
   panel.querySelector(".close")?.addEventListener("click", actions.close);
+  // Buttons that can't act say why when clicked (data-why), rather than being disabled.
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-why]")) {
+    button.addEventListener("click", () => actions.explain(button, button.dataset.why ?? ""));
+  }
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-move-from]")) {
+    button.addEventListener("click", () => actions.moveCrew(Number(button.dataset.moveFrom), module.id));
+  }
+  panel.querySelector("[data-move]")?.addEventListener("click", () => {
+    const from = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.value;
+    if (from) actions.moveCrew(Number(from), module.id);
+  });
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-crew]")) {
     // The station moves on after this panel is built, so the action reads the live headcount.
     button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
@@ -426,6 +469,19 @@ function shedText(reason: ShedReason | undefined): string {
       return "no power";
   }
 }
+
+/** Data attributes for a button: what it does, or why it can't (shown greyed, still clickable). */
+function attrs(a: { crew?: string; moveFrom?: string; why?: string; title?: string }): string {
+  const out: string[] = [];
+  if (a.crew) out.push(`data-crew="${a.crew}"`);
+  if (a.moveFrom) out.push(`data-move-from="${a.moveFrom}"`);
+  // Not aria-disabled: clicking it does something (it explains why), and the title carries the reason.
+  if (a.why) out.push(`data-why="${escapeAttr(a.why)}" class="unavailable" title="${escapeAttr(a.why)}"`);
+  else if (a.title) out.push(`title="${escapeAttr(a.title)}"`);
+  return out.join(" ");
+}
+
+const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 function text(id: string, value: string): void {
   const el = document.getElementById(id);
