@@ -1,5 +1,5 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
-import { EQUIPMENT_TYPES, type EquipmentTypeId } from "./content";
+import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentTypeId } from "./content";
 import { facingCell, footprintOf, hardpointPositionsOf, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
@@ -10,6 +10,33 @@ export interface HardpointState extends PlacedPort {
   equipment: EquipmentTypeId | null;
   /** Another module is attached on this face, so nothing can be fitted here. */
   blocked: boolean;
+  /**
+   * The cell this hardpoint faces is already used by equipment on another
+   * module's hardpoint: external equipment takes up the cell it faces, so
+   * nothing can be fitted here until that is removed.
+   */
+  taken: boolean;
+}
+
+/** Who is using a cell: external equipment fitted on some module's hardpoint. */
+interface CellUser {
+  moduleId: ModuleId;
+  index: number;
+  equipment: EquipmentTypeId;
+}
+
+/** The cells external equipment is using, by the hardpoint it hangs from. */
+function cellsInUse(modules: PlacedModule[]): Map<string, CellUser> {
+  const used = new Map<string, CellUser>();
+  for (const m of modules) {
+    hardpointPositionsOf(m).forEach((position, index) => {
+      const equipment = m.hardpoints[index];
+      if (!equipment) return;
+      const f = facingCell(position);
+      used.set(`${f.x},${f.y}`, { moduleId: m.id, index, equipment });
+    });
+  }
+  return used;
 }
 
 /** Equipment lost because a module was placed over its hardpoint. */
@@ -22,21 +49,32 @@ function occupiedCells(modules: PlacedModule[]): Set<string> {
   return new Set(modules.flatMap((m) => footprintOf(m).map((c) => `${c.x},${c.y}`)));
 }
 
-function hardpointStates(module: PlacedModule, occupied: Set<string>): HardpointState[] {
+function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = new Map<string, CellUser>()): HardpointState[] {
   return hardpointPositionsOf(module).map((position, index) => {
     const facing = facingCell(position);
+    const user = inUse.get(`${facing.x},${facing.y}`);
     return {
       ...position,
       index,
       equipment: module.hardpoints[index] ?? null,
       blocked: occupied.has(`${facing.x},${facing.y}`),
+      taken: user !== undefined && !(user.moduleId === module.id && user.index === index),
     };
   });
 }
 
-/** A module's hardpoints with their equipment and whether each is blocked. */
+/** A module's hardpoints with their equipment and whether each is blocked or its cell taken. */
 export function hardpointsOf(station: Station, module: PlacedModule): HardpointState[] {
-  return hardpointStates(module, occupiedCells(station.modules));
+  return hardpointStates(module, occupiedCells(station.modules), cellsInUse(station.modules));
+}
+
+/** The equipment, if any, using the cell a hardpoint faces, other than its own. */
+function cellUserFacing(station: Station, module: PlacedModule, index: number): CellUser | undefined {
+  const position = hardpointPositionsOf(module)[index];
+  if (!position) return undefined;
+  const f = facingCell(position);
+  const user = cellsInUse(station.modules).get(`${f.x},${f.y}`);
+  return user && !(user.moduleId === module.id && user.index === index) ? user : undefined;
 }
 
 /** Clears equipment from hardpoints that the current layout blocks. */
@@ -60,7 +98,7 @@ export function clearBlockedHardpoints(modules: PlacedModule[]): { modules: Plac
   return { modules: cleared, displaced };
 }
 
-export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "empty";
+export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "space-taken" | "empty";
 
 export function fitEquipment(
   station: Station,
@@ -89,6 +127,16 @@ export function fitEquipment(
   }
   if (mount.kind === "hardpoint" && hardpointsOf(station, module)[mount.index]?.blocked) {
     return { ok: false, reason: "blocked", message: "That hardpoint is blocked by an attached module." };
+  }
+  const user = mount.kind === "hardpoint" ? cellUserFacing(station, module, mount.index) : undefined;
+  if (user) {
+    const owner = station.modules.find((m) => m.id === user.moduleId);
+    const ownerName = owner ? MODULE_TYPES[owner.type].name.toLowerCase() : "next module";
+    return {
+      ok: false,
+      reason: "space-taken",
+      message: `That space is taken by the ${EQUIPMENT_TYPES[user.equipment].name.toLowerCase()} on the ${ownerName}. External equipment needs the cell it faces to itself.`,
+    };
   }
   return { ok: true, module: withMount(module, mount, equipment) };
 }

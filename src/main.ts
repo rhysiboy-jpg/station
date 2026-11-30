@@ -152,7 +152,7 @@ function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState }
         east: { x: hardpoint.x + 1, y: hardpoint.y },
         west: { x: hardpoint.x - 1, y: hardpoint.y },
       }[hardpoint.side];
-      if (facing.x === hover.x && facing.y === hover.y && !hardpoint.equipment && !hardpoint.blocked) {
+      if (facing.x === hover.x && facing.y === hover.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken) {
         return { module, hardpoint };
       }
     }

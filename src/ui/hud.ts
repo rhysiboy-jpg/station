@@ -368,6 +368,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         );
       } else if (h.blocked) {
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
+      } else if (h.taken) {
+        html.push(`<li class="muted" title="Equipment on a neighbouring module already uses the cell this faces."><span>Space taken <small>${where}</small></span></li>`);
       } else {
         html.push(`<li class="muted"><span>Empty <small>${where}</small></span></li>`);
       }

@@ -88,6 +88,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | Rule | |
 |---|---|
 | **E2** **[tested]** | It mounts where its role needs: **external** (a hardpoint) for anything that needs sunlight, open space to shed heat, or a view of Earth; **internal** (a slot) otherwise. |
+| E2a | External equipment takes up the grid cell it faces: no two pieces can share one cell, and placing a module in that cell knocks the equipment off. Draw external equipment within that cell. |
 | **E3** **[tested]** | It sheds at its role's priority tier ([ADR 0004](adr/0004-power-shortages-shed-by-priority.md)): 1 keeps the crew breathing, 2 is life support that can wait, 3 is cooling, 4 is science and comms. A module's own systems are tier 1. |
 | **E4** **[tested]** | It draws power unless it is a source or a store. Anything active (pumps, electronics, electrolysis) draws. |
 | **E5** **[tested]** | Life support is sized for one habitat's beds (4 crew), with at most 15% headroom. This keeps "one habitat, one life support set" as the unit players reason in. |

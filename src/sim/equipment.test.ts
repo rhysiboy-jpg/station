@@ -182,3 +182,42 @@ describe("module data", () => {
     expect(clashes).toEqual([]);
   });
 });
+
+describe("external equipment takes up the cell it faces", () => {
+  // Core (1); truss (2) east of it; life support module (3) south of the core.
+  // Truss hardpoint 2 and the life support module's hardpoint 0 face the same empty cell, (1, 1).
+  const shared = () =>
+    run(
+      createStation(),
+      { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 },
+      { type: "place", module: "life-support", position: { x: 0, y: 1 }, rotation: 0 },
+    );
+  const onTruss: Command = { type: "fit", moduleId: 2, mount: { kind: "hardpoint", index: 2 }, equipment: "solar-panel" };
+  const onLifeSupport: Command = { type: "fit", moduleId: 3, mount: { kind: "hardpoint", index: 0 }, equipment: "radiator" };
+
+  it("so two pieces can't share one cell, whichever is fitted first", () => {
+    expect(applyCommand(run(shared(), onTruss), onLifeSupport)).toMatchObject({ ok: false, reason: "space-taken" });
+    expect(applyCommand(run(shared(), onLifeSupport), onTruss)).toMatchObject({ ok: false, reason: "space-taken" });
+  });
+
+  it("names what is in the way", () => {
+    const result = applyCommand(run(shared(), onTruss), onLifeSupport);
+
+    expect(!result.ok && result.message).toMatch(/solar panel.*truss/i);
+  });
+
+  it("marks the other hardpoint as taken while the cell is in use", () => {
+    const station = run(shared(), onTruss);
+    const lifeSupport = station.modules.find((m) => m.id === 3);
+    if (!lifeSupport) throw new Error("no life support module");
+
+    expect(hardpointsOf(station, lifeSupport)[0]).toMatchObject({ taken: true, blocked: false });
+    expect(hardpointsOf(shared(), lifeSupport)[0]).toMatchObject({ taken: false });
+  });
+
+  it("frees the cell when the equipment is removed", () => {
+    const station = run(shared(), onTruss, { type: "unfit", moduleId: 2, mount: { kind: "hardpoint", index: 2 } });
+
+    expect(applyCommand(station, onLifeSupport).ok).toBe(true);
+  });
+});

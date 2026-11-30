@@ -156,6 +156,7 @@ function checkLayout(station: Station): void {
 
   for (const m of modules) {
     if (hardpointsOf(station, m).some((h) => h.blocked && h.equipment)) fail("Equipment sits on a blocked hardpoint.");
+    if (hardpointsOf(station, m).some((h) => h.taken && h.equipment)) fail("Two pieces of external equipment share one cell.");
     if (m.crew > 0 && !MODULE_TYPES[m.type].pressurised) fail("Crew are aboard an unpressurised module.");
   }
   if (crewOf(modules) > bedsOf(modules)) fail("There are more crew than beds.");
