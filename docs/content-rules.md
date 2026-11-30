@@ -118,11 +118,13 @@ There are five resources. Each moves through its own **Network** of connected mo
 - A contract names a fictional sponsor and says what's needed and why in one sentence (120 characters at most).
 - It uses the challenges' holds and goals, timed from acceptance, with a length in orbits.
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
+- A contract the starting station already meets pays at most $5M. **[tested]**
+- Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
 - There are more contracts than a full board holds, and at least one starter for the first board.
 
 ## Experiments (C3) **[tested]**
 
-- A research contract carries an experiment instead of holds or goals: rack-hours, a temperature band around the 21 °C set point, and GB of results to send.
+- A research contract carries an experiment instead of holds or goals: rack-hours, a temperature band around the 21 °C set point, and GB of results to send. It runs only in a lab rack fitted in a lab.
 - Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at `EXPERIMENT_PASS` (60%).
 - Its rack-hours fit in under half its deadline, leaving time to set up and send the data.
 

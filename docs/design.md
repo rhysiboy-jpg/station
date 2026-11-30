@@ -185,7 +185,13 @@ Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
 
 Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking, hook-up, spacewalks from the core node, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
-Built on 2026-11-30. An automated run (`campaignWinnable.test.ts`) finishes both chapters by orbit 33 with $99M to spare, about 7 minutes at 10×, against a target of 30 to 60 minutes a chapter. Nearly all the money comes from commercial contracts the starting station already meets (Sleep study, Thermal soak) and that keep reappearing on the board. Balance to settle after the campaign playtest: contract rewards and repeats, prices, and funding.
+Built on 2026-11-30. The first automated run (`campaignWinnable.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
+
+- A contract the starting station already meets pays at most $5M: a first step, not a living.
+- A contract that's been met rests off the board for 12 orbits.
+- Experiments run only in lab racks fitted in a lab.
+
+The same run now finishes by orbit 103 with $53M to spare: about 20 minutes at 10×, for a player who never hesitates. The campaign playtest settles the rest.
 
 ## The prototype
 

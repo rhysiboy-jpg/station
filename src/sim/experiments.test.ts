@@ -29,22 +29,34 @@ const report = (station: Station) => {
 const campaign = (station: Station) => station.campaign as NonNullable<Station["campaign"]>;
 const TICKS_PER_HOUR = 3600 / SECONDS_PER_TICK;
 
+/** The lab: docked north of the core node, as if it had been launched, docked and hooked up. */
+const LAB = 6;
+
 /**
- * The starting campaign with two lab racks in the habitat (3), where both crew
- * are, and this research contract accepted. Racks fitted directly, as if crew
- * had installed them.
+ * The starting campaign with a lab holding two lab racks, both crew working
+ * there, and this research contract accepted. Racks fitted directly, as if
+ * crew had installed them.
  */
 function withExperiment(id: ContractId = "cool-flames"): Station {
   const base = createCampaign(1);
-  const modules = base.modules.map((m) => (m.id === 3 ? { ...m, slots: ["lab-rack", "lab-rack", null, null] as (EquipmentTypeId | null)[] } : m));
-  const offered = { ...base, modules, campaign: { ...campaign(base), board: [{ offerId: 99, contract: id }] } };
+  const lab = {
+    id: LAB,
+    type: "lab" as const,
+    position: { x: -1, y: -2 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (EquipmentTypeId | null)[],
+    hardpoints: [null, null] as (EquipmentTypeId | null)[],
+    crew: 2,
+  };
+  const modules = [...base.modules.map((m) => (m.id === 3 ? { ...m, crew: 0 } : m)), lab];
+  const offered = { ...base, modules, nextModuleId: LAB + 1, campaign: { ...campaign(base), board: [{ offerId: 99, contract: id }] } };
   return run(offered, { type: "accept-contract", offerId: 99 });
 }
 const contractId = (station: Station) => report(station).contracts[0]?.id ?? 0;
 const assign = (station: Station, slot: number | null): Command => ({
   type: "assign-experiment",
   contractId: contractId(station),
-  rack: slot === null ? null : { moduleId: 3, slot },
+  rack: slot === null ? null : { moduleId: LAB, slot },
 });
 const experiment = (station: Station) => report(station).contracts[0]?.experiment;
 
@@ -59,9 +71,19 @@ describe("an experiment", () => {
   it("is refused on something that isn't a lab rack, or a rack already busy with another", () => {
     const station = withExperiment();
 
-    expect(applyCommand(station, { type: "assign-experiment", contractId: contractId(station), rack: { moduleId: 3, slot: 2 } })).toMatchObject({
+    expect(applyCommand(station, { type: "assign-experiment", contractId: contractId(station), rack: { moduleId: LAB, slot: 2 } })).toMatchObject({
       ok: false,
       reason: "not-a-rack",
+    });
+  });
+
+  it("runs only in a lab: a lab rack fitted anywhere else won't do", () => {
+    const station = withExperiment();
+    const habitatRack = { ...station, modules: station.modules.map((m) => (m.id === 3 ? { ...m, slots: ["lab-rack", null, null, null] as (EquipmentTypeId | null)[] } : m)) };
+
+    expect(applyCommand(habitatRack, { type: "assign-experiment", contractId: contractId(station), rack: { moduleId: 3, slot: 0 } })).toMatchObject({
+      ok: false,
+      reason: "not-in-lab",
     });
   });
 
@@ -75,7 +97,7 @@ describe("an experiment", () => {
   it("loses quality for every tick the lab is outside its temperature band", () => {
     const station = run(withExperiment(), assign(withExperiment(), 0));
     // Hot for 50 ticks (heat takes a while to come back down, so check the share directly after).
-    const hot = advance({ ...station, temperature: { ...station.temperature, 3: 30 } }, 50);
+    const hot = advance({ ...station, temperature: { ...station.temperature, [LAB]: 30 } }, 50);
 
     expect(experiment(hot)?.quality).toBeLessThan(1);
     expect(experiment(hot)?.conditions.temperature.met).toBe(false);
@@ -83,8 +105,8 @@ describe("an experiment", () => {
 
   it("loses quality while its rack isn't tended, and makes no progress", () => {
     const station = run(withExperiment(), assign(withExperiment(), 0));
-    // Both crew move out of the habitat into the core node.
-    const away = run(station, { type: "move-crew", from: 3, to: 1 }, { type: "move-crew", from: 3, to: 1 });
+    // Both crew move out of the lab into the core node.
+    const away = run(station, { type: "move-crew", from: LAB, to: 1 }, { type: "move-crew", from: LAB, to: 1 });
     const later = advance(away, 100);
 
     expect(experiment(later)?.hoursDone).toBe(0);
@@ -99,7 +121,7 @@ describe("an experiment", () => {
 
     expect(experiment(paused)?.hoursDone).toBeCloseTo(100 / TICKS_PER_HOUR, 6);
     expect(experiment(moved)?.hoursDone).toBeCloseTo(150 / TICKS_PER_HOUR, 6);
-    expect(experiment(moved)?.rack).toEqual({ moduleId: 3, slot: 1 });
+    expect(experiment(moved)?.rack).toEqual({ moduleId: LAB, slot: 1 });
   });
 
   it("is saved, progress and all", () => {

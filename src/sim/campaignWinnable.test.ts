@@ -60,7 +60,8 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
 function canMeet(station: Station, id: Parameters<typeof contractById>[0]): boolean {
   const k = contractById(id);
   if (k.kind === "research") {
-    const racks = station.modules.flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
+    // Experiments run in lab racks fitted in a lab.
+    const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
     return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research").length < 2;
   }
   const racksWorking = Object.values(dataOf(station).modules).reduce((sum, m) => sum + m.racksWorking, 0);
@@ -93,11 +94,12 @@ function decide(station: Station, options = { launches: true }): Station {
       tryRun(s, { type: "order-launch", vehicle, window, manifest });
     if (c.chapter === 1 && c.cargo.equipment["data-storage"] === undefined && !s.modules.some((m) => m.slots.includes("data-storage"))) {
       s = order("light-cargo", { equipment: { "data-storage": 1 }, food: 30, water: 0 });
+    } else if (c.chapter >= 2 && !lab) {
+      // Save up for the lab first: experiments need one.
+      if (money > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
     } else if (c.chapter >= 2 && racks === 0 && money > 60) {
       // Lab racks for experiments, an antenna to send results, a radiator for their heat, batteries for the night.
       s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, battery: 2 }, food: 60, water: 20 });
-    } else if (c.chapter >= 2 && !lab && money > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) {
-      s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
     } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > LAUNCH_VEHICLES["crew-capsule"].price + 5) {
       s = order("crew-capsule", { equipment: {}, food: 0, water: 0, crew: 2 });
     } else if ((report(s).foodOrbitsLeft ?? Infinity) < 30 && money > 45) {
@@ -117,7 +119,9 @@ function decide(station: Station, options = { launches: true }): Station {
       const queued = (moduleId: number, kind: "slot" | "hardpoint", index: number) =>
         report(s).jobs.some((j) => j.moduleId === moduleId && j.mount?.kind === kind && j.mount.index === index);
       let placed = false;
-      for (const m of [...s.modules].sort((a, b) => (a.type === "habitat" ? -1 : b.type === "habitat" ? 1 : 0))) {
+      // Lab racks go in the lab; everything else in the habitat first.
+      const home = id === "lab-rack" ? "lab" : "habitat";
+      for (const m of [...s.modules].filter((x) => id !== "lab-rack" || x.type === "lab").sort((a, b) => (a.type === home ? -1 : b.type === home ? 1 : 0))) {
         if (placed || m.attachment) continue;
         if (MODULE_TYPES[m.type].slots > 0) {
           const slot = m.slots.findIndex((e, index) => e === null && !queued(m.id, "slot", index));
@@ -142,9 +146,16 @@ function decide(station: Station, options = { launches: true }): Station {
     }
   }
 
-  // Experiments: run them by day in racks the habitat's crew tend; pause them through eclipse.
+  // Crew to the lab to tend its racks: one from the habitat, and any newly arrived.
+  const labModule = s.modules.find((m) => m.type === "lab" && !m.attachment);
+  if (labModule && labModule.crew === 0) {
+    const from = s.modules.find((m) => m.type === "habitat" && m.crew > 0);
+    if (from) s = tryRun(s, { type: "move-crew", from: from.id, to: labModule.id });
+  }
+
+  // Experiments: run them by day in the lab's racks; pause them through eclipse.
   const night = orbitOf(s).phase === "eclipse";
-  const racksIn = s.modules.flatMap((m) => m.slots.flatMap((e, slot) => (e === "lab-rack" ? [{ moduleId: m.id, slot }] : [])));
+  const racksIn = s.modules.filter((m) => m.type === "lab").flatMap((m) => m.slots.flatMap((e, slot) => (e === "lab-rack" ? [{ moduleId: m.id, slot }] : [])));
   for (const k of report(s).contracts) {
     if (!k.experiment || k.experiment.stage === "sending") continue;
     if (night && k.experiment.rack) s = tryRun(s, { type: "assign-experiment", contractId: k.id, rack: null });
@@ -182,6 +193,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(3);
     // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
+    // Orbit 103 with $53M to spare on 2026-11-30, after contract rewards were rebalanced.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
   });
 

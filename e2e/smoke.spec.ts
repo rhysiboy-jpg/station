@@ -35,7 +35,7 @@ test.beforeEach(async ({ page }) => {
 
 /** A campaign opens with mission control's briefing over the middle of the screen: read it and begin. */
 async function closeBriefing(page: Page): Promise<void> {
-  await page.getByRole("dialog", { name: /^Chapter 1/ }).getByRole("button", { name: "Begin" }).click();
+  await page.getByRole("dialog", { name: /^Chapter \d/ }).getByRole("button", { name: "Begin" }).click();
 }
 
 test.afterEach(async ({ page }) => {
@@ -240,11 +240,20 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
 });
 
 test("in a campaign, runs a research contract's experiment in a lab rack", async ({ page }) => {
-  // Two lab racks in the habitat, and a research contract on the board.
+  // A lab north of the core node with two lab racks and both crew, and a research contract on the board.
   const base = createCampaign(7);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
-  const modules = base.modules.map((m) => (m.type === "habitat" ? { ...m, slots: ["lab-rack", "lab-rack", null, null] as typeof m.slots } : m));
-  const ready = { ...base, modules, campaign: { ...campaign, board: [{ offerId: 50, contract: "cool-flames" as const }] } };
+  const lab = {
+    id: base.nextModuleId,
+    type: "lab" as const,
+    position: { x: -1, y: -2 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
+    hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
+    crew: 2,
+  };
+  const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
+  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract: "cool-flames" as const }] } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();

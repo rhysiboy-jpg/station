@@ -165,3 +165,32 @@ describe("contracts as data", () => {
     for (const c of CONTRACTS) expect(contractById(c.id)).toBe(c);
   });
 });
+
+describe("contract rewards", () => {
+  it("are small for contracts the starting station already meets: they're a first step, not a living", () => {
+    for (const c of CONTRACTS) {
+      if (c.kind !== "commercial" || c.goals.length > 0) continue;
+      const progress = report(accept(offering(c.id))).contracts[0];
+      if (progress?.holds.every((h) => h.met)) expect(c.reward.money).toBeLessThanOrEqual(5);
+    }
+  });
+});
+
+describe("a completed contract", () => {
+  it("stays off the board for a while, then can come back", () => {
+    const contract = contractById("sleep-study");
+    const done = advance(accept(offering("sleep-study")), contract.orbits * TICKS_PER_ORBIT + 1);
+    const rest = report(done).resting.find((r) => r.contract === "sleep-study");
+    expect(rest?.until).toBeGreaterThan(done.tick);
+    // Redraw the board with many different draws, while it rests and after.
+    const boards = (tick: number) =>
+      Array.from({ length: 12 }, (_, seed) => {
+        const redraw = Math.ceil(tick / (BOARD.refreshOrbits * TICKS_PER_ORBIT)) * BOARD.refreshOrbits * TICKS_PER_ORBIT;
+        const station = { ...done, tick: redraw - 1, campaign: { ...campaign(done), random: seed + 1 } };
+        return report(advance(station, 1)).board.map((o) => o.contract);
+      }).flat();
+
+    expect(boards(done.tick + 1)).not.toContain("sleep-study");
+    expect(boards((rest?.until ?? 0) + 1)).toContain("sleep-study");
+  });
+});
