@@ -2,6 +2,7 @@
 // over) and a challenge won or failed. Each shows once and pauses the game.
 import { challengeOf, orbitOf, type Station } from "../sim";
 import { recordScore, scoreBreakdown } from "./bests";
+import { readBackups } from "./saves";
 
 const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string> = {
   temperature: "the modules they could reach had overheated",
@@ -24,7 +25,7 @@ const resultKey = (station: Station) => {
   return run && run.outcome !== "running" ? `${run.id}@${run.startTick}` : null;
 };
 
-export function createBanners(actions: { pause(): void; changed(): void }): Banners {
+export function createBanners(actions: { pause(): void; changed(): void; restore(save: string, orbit: number): void }): Banners {
   const abandoned = document.getElementById("abandoned") as HTMLElement;
   const result = document.getElementById("challenge-result") as HTMLElement;
   let abandonedSeen = false;
@@ -45,8 +46,26 @@ export function createBanners(actions: { pause(): void; changed(): void }): Bann
         actions.pause();
         const why = station.abandonedBecause ? ABANDONED_BECAUSE[station.abandonedBecause] : "nowhere fit was left";
         const text = document.getElementById("abandoned-text");
+        const orbit = orbitOf(station).orbit;
         if (text) {
-          text.textContent = `On orbit ${orbitOf(station).orbit} the crew returned to Earth: ${why}. You can keep looking at what went wrong, or start again.`;
+          text.textContent = station.campaign
+            ? `On orbit ${orbit} the crew left in their escape vehicles: ${why}. This campaign is over. Go back to a recent save, or start again.`
+            : `On orbit ${orbit} the crew returned to Earth: ${why}. You can keep looking at what went wrong, or start again.`;
+        }
+        // In a campaign, offer the backups from the last few orbits.
+        const backups = document.getElementById("abandoned-backups");
+        if (backups) {
+          backups.replaceChildren();
+          if (station.campaign) {
+            for (const backup of readBackups().filter((b) => b.orbit < orbit).reverse()) {
+              const button = document.createElement("button");
+              button.type = "button";
+              button.textContent = `Back to orbit ${backup.orbit}`;
+              button.addEventListener("click", () => actions.restore(backup.save, backup.orbit));
+              backups.append(button);
+            }
+          }
+          backups.hidden = backups.childElementCount === 0;
         }
       }
       abandoned.hidden = !showAbandoned;

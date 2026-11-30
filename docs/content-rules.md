@@ -120,12 +120,18 @@ There are five resources. Each moves through its own **Network** of connected mo
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
 - There are more contracts than a full board holds, and at least one starter for the first board.
 
+## Experiments (C3) **[tested]**
+
+- A research contract carries an experiment instead of holds or goals: rack-hours, a temperature band around the 21 °C set point, and GB of results to send.
+- Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at `EXPERIMENT_PASS` (60%).
+- Its rack-hours fit in under half its deadline, leaving time to set up and send the data.
+
 ## Costs and launches (L1) **[tested]**
 
 - Every module and piece of equipment has a mass (kg) and a price ($M) in `MODULE_COSTS` and `EQUIPMENT_COSTS`. Start from the real part's mass; prices are the hardware, not the ride.
-- Every piece of equipment fits on the smallest cargo vehicle. Modules need a vehicle that can carry one.
+- Every piece of equipment fits on the smallest cargo vehicle. Modules need a vehicle that can carry one. A crew vehicle's seats match the escape vehicle it docks as.
 - Supplies cost by the kg (`SUPPLY_COSTS`); the launch price covers the ride.
-- A bigger launch vehicle costs more. A launch arrives before the next window opens.
+- A bigger cargo vehicle costs more. A launch arrives before the next window opens.
 
 ## Story (S1) **[tested]**
 
@@ -186,7 +192,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |
 | Masses, prices, vehicles and windows | `MODULE_COSTS`, `EQUIPMENT_COSTS`, `SUPPLY_COSTS`, `LAUNCH_VEHICLES`, `LAUNCH_WINDOW_ORBITS`, `LAUNCH_TRANSIT_ORBITS` |
-| Contracts and the board | `CONTRACTS`, `BOARD` |
+| Contracts and the board | `CONTRACTS`, `BOARD`, `EXPERIMENT_PASS` |
 | Campaign economy and news | `CAMPAIGN_ECONOMY`, `PUBLIC_INTEREST_EVENTS` |
 | How a campaign starts | `CAMPAIGN_START`; the starting layout in `campaign.ts` |
 | Game clock | `TICKS_PER_ORBIT`, `SECONDS_PER_TICK`, `DAY_FRACTION` in `time.ts` |

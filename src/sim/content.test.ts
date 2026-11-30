@@ -24,6 +24,7 @@ import {
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
   BOARD,
+  EXPERIMENT_PASS,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -210,7 +211,8 @@ describe("costs and launches (rule L1)", () => {
 
   it.each(Object.keys(EQUIPMENT_TYPES))("equipment %s has a mass and a price, and fits on the smallest cargo vehicle", (id) => {
     const cost = EQUIPMENT_COSTS[id as keyof typeof EQUIPMENT_COSTS];
-    const smallest = Math.min(...Object.values(LAUNCH_VEHICLES).map((v) => v.massLimit));
+    // Cargo vehicles, that is: a crew capsule carries crew and a little besides.
+    const smallest = Math.min(...Object.values(LAUNCH_VEHICLES).filter((v) => v.seats === 0).map((v) => v.massLimit));
     expect(cost.mass).toBeGreaterThan(0);
     expect(cost.price).toBeGreaterThan(0);
     expect(cost.mass).toBeLessThanOrEqual(smallest);
@@ -221,12 +223,18 @@ describe("costs and launches (rule L1)", () => {
     expect(SUPPLY_COSTS.water.pricePerKg).toBeGreaterThan(0);
   });
 
-  it.each(Object.entries(LAUNCH_VEHICLES))("vehicle %s has a mass limit and a price, and costs more the more it carries", (_id, v) => {
+  it.each(Object.entries(LAUNCH_VEHICLES))("vehicle %s has a mass limit and a price; a bigger cargo vehicle costs more", (_id, v) => {
     expect(v.massLimit).toBeGreaterThan(0);
     expect(v.price).toBeGreaterThan(0);
+    if (v.seats > 0) return;
     for (const other of Object.values(LAUNCH_VEHICLES)) {
-      if (other.massLimit > v.massLimit) expect(other.price).toBeGreaterThan(v.price);
+      if (other.seats === 0 && other.massLimit > v.massLimit) expect(other.price).toBeGreaterThan(v.price);
     }
+  });
+
+  it("crew vehicles have seats, and dock as an escape vehicle with as many", () => {
+    for (const v of Object.values(LAUNCH_VEHICLES)) if (v.seats > 0) expect(v.seats).toBe(MODULE_TYPES["crew-vehicle"].seats);
+    expect(MODULE_TYPES["crew-vehicle"].maxCrew).toBeGreaterThanOrEqual(MODULE_TYPES["crew-vehicle"].seats);
   });
 
   it("every module fits on a vehicle that can carry one", () => {
@@ -248,7 +256,7 @@ describe("contracts (rule C2)", () => {
     expect(c.brief).toMatch(/^[A-Z].*\.$/);
     expect(c.brief.length).toBeLessThanOrEqual(120);
     expect(c.orbits).toBeGreaterThan(0);
-    expect(c.holds.length + c.goals.length).toBeGreaterThan(0);
+    expect(c.holds.length + c.goals.length + ("experiment" in c ? 1 : 0)).toBeGreaterThan(0);
     expect(c.penalty.money + c.penalty.publicInterest).toBeGreaterThan(0);
     if (c.kind === "commercial") expect(c.reward.money).toBeGreaterThan(c.penalty.money);
   });
@@ -256,5 +264,33 @@ describe("contracts (rule C2)", () => {
   it("there are enough for a full board, and a starter for the first one", () => {
     expect(CONTRACTS.length).toBeGreaterThan(BOARD.max);
     expect(CONTRACTS.some((c) => "starter" in c && c.starter)).toBe(true);
+  });
+});
+
+describe("experiments (rule C3)", () => {
+  const research = CONTRACTS.filter((c) => c.kind === "research");
+
+  it("there are research contracts, each with an experiment and a public interest reward", () => {
+    expect(research.length).toBeGreaterThan(0);
+    for (const c of research) {
+      expect("experiment" in c).toBe(true);
+      expect(c.reward.publicInterest).toBeGreaterThan(0);
+      expect(c.reward.publicInterest).toBeGreaterThan(c.reward.money);
+    }
+  });
+
+  it.each(research.map((c) => [c.id, c] as const))("%s has a band around the set point and fits its deadline", (_id, c) => {
+    if (!("experiment" in c)) throw new Error("no experiment");
+    const e = c.experiment;
+    expect(e.minC).toBeLessThan(21);
+    expect(e.maxC).toBeGreaterThan(21);
+    expect(e.dataGB).toBeGreaterThan(0);
+    // Its rack-hours fit in under half its deadline, leaving time to set up and send the data.
+    const orbitHours = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
+    expect(e.rackHours).toBeLessThan((c.orbits * orbitHours) / 2);
+  });
+
+  it("passes at 60%", () => {
+    expect(EXPERIMENT_PASS).toBe(0.6);
   });
 });

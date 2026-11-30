@@ -28,8 +28,42 @@ export function readAutosave(): Restored {
   return { station: undefined, message: `Your autosave couldn't be loaded (${result.message}) Starting a new station.` };
 }
 
+const BACKUPS_KEY = "orbitwright.campaign.backups";
+/** Orbits of campaign backups kept. */
+const BACKUPS_KEPT = 3;
+
+export interface Backup {
+  orbit: number;
+  save: string;
+}
+
+/** Campaign backups, oldest first: one per orbit, from before anything went wrong for good. */
+export function readBackups(): Backup[] {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(BACKUPS_KEY) ?? "[]") as unknown;
+    return Array.isArray(parsed) ? (parsed as Backup[]).filter((b) => typeof b?.orbit === "number" && typeof b?.save === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Keeps a backup of a running campaign once per orbit; a new campaign clears them. */
+function writeBackup(station: Station): void {
+  if (!station.campaign || station.abandoned) return;
+  const orbit = orbitOf(station).orbit;
+  const backups = readBackups();
+  if (station.tick === 0) backups.length = 0;
+  if (backups.at(-1)?.orbit === orbit) return;
+  try {
+    localStorage.setItem(BACKUPS_KEY, JSON.stringify([...backups, { orbit, save: saveStation(station) }].slice(-BACKUPS_KEPT)));
+  } catch {
+    // Storage full or blocked: no backups, as with autosave.
+  }
+}
+
 /** Returns false if storage is unavailable or full. */
 export function writeAutosave(station: Station): boolean {
+  writeBackup(station);
   try {
     localStorage.setItem(AUTOSAVE_KEY, saveStation(station));
     return true;

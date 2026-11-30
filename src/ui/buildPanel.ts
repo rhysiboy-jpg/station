@@ -9,6 +9,9 @@ export interface BuildPanelActions {
   toggleOverlay(kind: OverlayKind): void;
 }
 
+/** Modules the player can build in the sandbox: not the campaign's escape vehicle, which arrives with its crew. */
+export const BUILDABLE_MODULES = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].seats === 0);
+
 export function buildPanel(actions: BuildPanelActions): void {
   const modules = document.getElementById("modules") as HTMLElement;
   const equipment = document.getElementById("equipment") as HTMLElement;
@@ -24,7 +27,7 @@ export function buildPanel(actions: BuildPanelActions): void {
     button.addEventListener("click", () => actions.toggleOverlay(kind));
     overlays.appendChild(button);
   }
-  (Object.keys(MODULE_TYPES) as ModuleTypeId[]).forEach((id, index) => {
+  BUILDABLE_MODULES.forEach((id, index) => {
     const type = MODULE_TYPES[id];
     const button = document.createElement("button");
     button.type = "button";

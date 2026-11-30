@@ -21,6 +21,8 @@ export interface ModuleType {
   pressurised: boolean;
   /** Spacewalks start here (campaign). The core node serves as a basic one. */
   airlock: boolean;
+  /** Seats home, if it's a docked spacecraft (campaign). Crew aboard can never outnumber seats. */
+  seats: number;
   ports: PortDefinition[];
   /** Number of internal slots for equipment. */
   slots: number;
@@ -61,6 +63,7 @@ export const MODULE_TYPES = {
     height: 1,
     pressurised: true,
     airlock: true,
+    seats: 0,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "east" },
@@ -84,6 +87,7 @@ export const MODULE_TYPES = {
     height: 3,
     pressurised: true,
     airlock: false,
+    seats: 0,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 2, side: "south" },
@@ -108,6 +112,7 @@ export const MODULE_TYPES = {
     height: 3,
     pressurised: true,
     airlock: false,
+    seats: 0,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 2, side: "south" },
@@ -132,6 +137,7 @@ export const MODULE_TYPES = {
     height: 2,
     pressurised: true,
     airlock: false,
+    seats: 0,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "south" },
@@ -156,6 +162,7 @@ export const MODULE_TYPES = {
     height: 2,
     pressurised: true,
     airlock: false,
+    seats: 0,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
@@ -180,6 +187,7 @@ export const MODULE_TYPES = {
     height: 3,
     pressurised: false,
     airlock: false,
+    seats: 0,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "east" },
@@ -200,6 +208,27 @@ export const MODULE_TYPES = {
     beds: 0,
     maxCrew: 0,
     heatCapacity: 900,
+  },
+  // A crew spacecraft that stays docked as the crew's ride home (campaign).
+  // Never built: it arrives with its crew and docks itself.
+  "crew-vehicle": {
+    name: "Escape vehicle",
+    short: "EV",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 3,
+    ports: [{ x: 0, y: 0, side: "east" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 0,
+    capacity: { power: 1, heat: 1, air: 0.07 },
+    volume: 10,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 3,
+    heatCapacity: 300,
   },
 } as const satisfies Record<string, ModuleType>;
 
@@ -525,7 +554,7 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
 // exist, rounded: launch prices are what a cargo service charges per flight;
 // part prices are the hardware, not the ride.
 
-export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier";
+export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier" | "crew-capsule";
 
 export interface LaunchVehicle {
   name: string;
@@ -546,6 +575,8 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false },
   /** A heavy rocket that delivers one module, which then docks itself. */
   "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true },
+  /** Like a Soyuz: up to 3 crew and a little cargo. It stays docked as their escape vehicle. */
+  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 3, carriesModule: false },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */
@@ -587,6 +618,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   "life-support": { mass: 8000, price: 50 },
   lab: { mass: 14000, price: 80 },
   truss: { mass: 6000, price: 25 },
+  // Arrives on a crew launch; its price is the launch's.
+  "crew-vehicle": { mass: 7000, price: 70 },
 };
 
 /** Supplies by the kg: the goods themselves; the launch price covers the ride. */
@@ -609,6 +642,25 @@ export interface ContractTerms {
   publicInterest: number;
 }
 
+/**
+ * A research contract's experiment: rack-hours of work in a lab rack under
+ * conditions. Quality is the share of its run in which the rack was powered,
+ * tended and inside the temperature band; it passes at `EXPERIMENT_PASS` and
+ * is delivered once its data has reached Earth.
+ */
+export interface Experiment {
+  /** Hours of a working rack it needs. */
+  rackHours: number;
+  /** The lab's temperature band, in °C. */
+  minC: number;
+  maxC: number;
+  /** GB of results to send to Earth once it's done. */
+  dataGB: number;
+}
+
+/** The quality an experiment needs to pass. */
+export const EXPERIMENT_PASS = 0.6;
+
 export interface Contract {
   id: string;
   kind: "commercial" | "research";
@@ -623,6 +675,8 @@ export interface Contract {
   goals: Goal[];
   reward: ContractTerms;
   penalty: ContractTerms;
+  /** A research contract's experiment, met by passing it rather than by holds or goals. */
+  experiment?: Experiment;
   /** Always on the first board, so there's something to do straight away. */
   starter?: boolean;
 }
@@ -707,6 +761,45 @@ export const CONTRACTS = [
     goals: [],
     reward: { money: 18, publicInterest: 0 },
     penalty: { money: 5, publicInterest: 0 },
+  },
+  {
+    id: "protein-crystals",
+    kind: "research",
+    sponsor: "Aurelian Space Agency",
+    title: "Protein crystals",
+    brief: "Grow protein crystals for a new drug: a steady 19 to 23 °C, and a rack that never loses power.",
+    orbits: 20,
+    holds: [],
+    goals: [],
+    experiment: { rackHours: 6, minC: 19, maxC: 23, dataGB: 2 },
+    reward: { money: 3, publicInterest: 8 },
+    penalty: { money: 0, publicInterest: 4 },
+  },
+  {
+    id: "cool-flames",
+    kind: "research",
+    sponsor: "Kestrel University",
+    title: "Cool flames",
+    brief: "Burn fuel droplets to study cleaner engines, with the lab between 18 and 24 °C.",
+    orbits: 18,
+    holds: [],
+    goals: [],
+    experiment: { rackHours: 4, minC: 18, maxC: 24, dataGB: 3 },
+    reward: { money: 2, publicInterest: 6 },
+    penalty: { money: 0, publicInterest: 3 },
+  },
+  {
+    id: "bone-cells",
+    kind: "research",
+    sponsor: "Aurelian Space Agency",
+    title: "Bone cell culture",
+    brief: "Culture bone cells to study osteoporosis, held between 20 and 22 °C.",
+    orbits: 25,
+    holds: [],
+    goals: [],
+    experiment: { rackHours: 8, minC: 20, maxC: 22, dataGB: 2 },
+    reward: { money: 4, publicInterest: 10 },
+    penalty: { money: 0, publicInterest: 5 },
   },
 ] as const satisfies readonly Contract[];
 

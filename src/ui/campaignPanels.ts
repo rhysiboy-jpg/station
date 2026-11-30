@@ -4,6 +4,7 @@
 import {
   campaignOf,
   contractById,
+  EXPERIMENT_PASS,
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
   launchPrice,
@@ -67,6 +68,17 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (button.dataset.accept !== undefined) actions.run({ type: "accept-contract", offerId: Number(button.dataset.accept) });
     if (button.dataset.abandon !== undefined) actions.run({ type: "abandon-contract", contractId: Number(button.dataset.abandon) });
   });
+  // Choosing the rack an experiment runs in ("" pauses it).
+  contractsEl.addEventListener("change", (e) => {
+    const select = e.target as HTMLSelectElement;
+    if (select.dataset.experiment === undefined) return;
+    const [moduleId, slot] = select.value.split(":").map(Number);
+    actions.run({
+      type: "assign-experiment",
+      contractId: Number(select.dataset.experiment),
+      rack: select.value && moduleId !== undefined && slot !== undefined ? { moduleId, slot } : null,
+    });
+  });
   const planner = document.getElementById("planner") as HTMLElement;
   const body = document.getElementById("planner-body") as HTMLElement;
   const confirm = document.getElementById("planner-confirm") as HTMLButtonElement;
@@ -105,7 +117,11 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (!button || !draft) return;
     const step = Number(button.dataset.step);
     const item = button.dataset.item;
-    if (item === "food" || item === "water") draft.manifest[item] = Math.max(0, draft.manifest[item] + step * SUPPLY_STEP);
+    if (item === "crew") {
+      const crew = Math.max(0, (draft.manifest.crew ?? 0) + step);
+      if (crew > 0) draft.manifest.crew = crew;
+      else delete draft.manifest.crew;
+    } else if (item === "food" || item === "water") draft.manifest[item] = Math.max(0, draft.manifest[item] + step * SUPPLY_STEP);
     else if (item) {
       const id = item as EquipmentTypeId;
       draft.manifest.equipment[id] = Math.max(0, (draft.manifest.equipment[id] ?? 0) + step);
@@ -170,6 +186,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       `<label class="setting">Module <select data-field="module"${vehicle.carriesModule ? "" : " disabled title=\"This vehicle can't carry a module\""}>` +
         `<option value="">None</option>` +
         (Object.keys(MODULE_TYPES) as ModuleTypeId[])
+          .filter((id) => MODULE_TYPES[id].seats === 0)
           .map((id) => `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}>${MODULE_TYPES[id].name} · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}</option>`)
           .join("") +
         `</select></label>`,
@@ -177,6 +194,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
         row(id, EQUIPMENT_TYPES[id].name, String(draft?.manifest.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`),
       ),
+      ...(vehicle.seats > 0 ? [row("crew", "Crew", String(draft.manifest.crew ?? 0), `up to ${vehicle.seats}; their capsule stays as an escape vehicle`)] : []),
       row("food", "Food", `${draft.manifest.food} kg`, `±${SUPPLY_STEP} kg`),
       row("water", "Water", `${draft.manifest.water} kg`, `±${SUPPLY_STEP} kg`),
       `</ul>`,
@@ -209,7 +227,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       }
       for (const a of c.arrivals) {
         launches.push(
-          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>arrived · waiting for a port</small></span>` +
+          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}arrived · waiting for a port</small></span>` +
             `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
         );
       }
@@ -240,14 +258,47 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
 
       const contracts: string[] = [];
       for (const k of c.contracts) {
+        const check = (met: boolean, label: string) => `<li class="${met ? "good" : "warn"}">${met ? "✓" : "✗"} ${label}</li>`;
         const lines = [
-          ...k.holds.map((h) => `<li class="${h.met ? "good" : "warn"}">${h.met ? "✓" : "✗"} ${h.label}</li>`),
+          ...k.holds.map((h) => check(h.met, h.label)),
           ...k.goals.map((g) => `<li class="${g.met ? "good" : ""}">${g.label}: ${g.value.toFixed(1)} / ${g.target}</li>`),
         ];
+        const e = k.experiment;
+        if (e) {
+          const quality = e.quality === null ? "–" : `${Math.round(e.quality * 100)}%`;
+          const passing = e.quality === null || e.quality >= EXPERIMENT_PASS;
+          if (e.stage === "sending") {
+            lines.push(`<li class="good">✓ Passed at ${quality}. Sending results: ${e.dataSent.toFixed(1)} / ${e.dataGB} GB</li>`);
+          } else {
+            const racks = station.modules.flatMap((m) =>
+              m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: `${m.id}:${i}`, label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])),
+            );
+            const current = e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "";
+            lines.push(
+              `<li><select data-experiment="${k.id}" aria-label="Rack for ${k.contract.title}">` +
+                `<option value=""${current ? "" : " selected"}>${racks.length === 0 ? "No lab rack yet" : "Not running"}</option>` +
+                racks.map((r) => `<option value="${r.value}"${r.value === current ? " selected" : ""}>${r.label}</option>`).join("") +
+                `</select></li>`,
+              `<li class="${passing ? "" : "warn"}">Quality ${quality} (needs ${Math.round(EXPERIMENT_PASS * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours</li>`,
+            );
+            if (e.rack) {
+              const t = e.conditions.temperature;
+              lines.push(
+                check(e.conditions.powered, "Rack powered"),
+                check(e.conditions.tended, "Rack tended by crew"),
+                check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
+              );
+            }
+          }
+        }
+        const pays =
+          k.contract.kind === "research"
+            ? `pays up to ${money(k.contract.reward.money)} and +${k.contract.reward.publicInterest} interest`
+            : `pays ${money(k.contract.reward.money)}`;
         contracts.push(
           `<div class="contract running"><span><strong>${k.contract.title}</strong> <small>${k.contract.sponsor}</small><br />` +
-            `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · pays ${money(k.contract.reward.money)}</small></span>` +
-            `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it: ${money(k.contract.penalty.money)}">Abandon</button>` +
+            `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · ${pays}</small></span>` +
+            `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it">Abandon</button>` +
             `<ul class="conditions">${lines.join("")}</ul></div>`,
         );
       }
@@ -255,7 +306,11 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         const k = contractById(offer.contract);
         contracts.push(
           `<div class="contract offer"><span><strong>${k.title}</strong> <small>${k.sponsor}</small><br /><small>${k.brief}</small><br />` +
-            `<small>${k.orbits} orbits · pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}</small></span>` +
+            `<small>${k.orbits} orbits · ${
+              k.kind === "research"
+                ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
+                : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
+            }</small></span>` +
             `<button type="button" data-accept="${offer.offerId}">Accept</button></div>`,
         );
       }

@@ -29,7 +29,7 @@ import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type La
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
-import { crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { bedsOf, crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** One orbit's income and spending, settled at its end. */
@@ -112,6 +112,12 @@ export interface CampaignReport {
   ledger: LedgerEntry[];
   news: NewsItem[];
   cargo: CargoHold;
+  /** Seats in the docked escape vehicles. */
+  seats: number;
+  /** Most crew the station can hold: the lower of beds and seats. */
+  crewCap: number;
+  /** Abandoned: the crew have left in their escape vehicles, and the campaign is over. */
+  over: boolean;
   /** Orbits the food in the hold lasts at the current crew, or null with no one aboard. */
   foodOrbitsLeft: number | null;
   /** Orbits the water aboard lasts at the last orbit's rate, or null before an orbit has passed or when none was used. */
@@ -133,8 +139,16 @@ export interface CampaignReport {
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
 
 const fundingFor = (campaign: CampaignState) => funding.base + funding.perPoint * campaign.publicInterest;
+// A docked escape vehicle costs nothing to run.
 const operatingCostFor = (station: Station) =>
-  operatingCost.enabled ? crewOf(station.modules) * operatingCost.perCrew + station.modules.length * operatingCost.perModule : 0;
+  operatingCost.enabled
+    ? crewOf(station.modules) * operatingCost.perCrew + station.modules.filter((m) => MODULE_TYPES[m.type].seats === 0).length * operatingCost.perModule
+    : 0;
+
+/** Seats in the escape vehicles among these modules. */
+export const seatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+/** In the campaign, crew can never outnumber beds, nor escape seats. */
+export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules), seatsOf(modules));
 
 /** What the campaign looks like now, or null in the sandbox. */
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
@@ -144,6 +158,9 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     seed: c.seed,
     money: c.money,
     canSpend: c.money >= 0,
+    seats: seatsOf(station.modules),
+    crewCap: crewCapOf(station.modules),
+    over: station.abandoned,
     publicInterest: c.publicInterest,
     fundingPerOrbit: fundingFor(c),
     operatingCostPerOrbit: operatingCostFor(station),
@@ -198,6 +215,8 @@ const STARTING_LAYOUT: Fitted[] = [
   { type: "truss", position: { x: 1, y: 0 }, rotation: 90, hardpoints: ["solar-panel", "solar-panel", null, "radiator"] },
   { type: "habitat", position: { x: 0, y: 1 }, rotation: 0, crew: CAMPAIGN_START.crew },
   { type: "life-support", position: { x: 1, y: 4 }, rotation: 0, slots: ["oxygen-generator", "water-recycler"], hardpoints: [null, "radiator"] },
+  // The crew's ride home, docked at the core node's west port.
+  { type: "crew-vehicle", position: { x: -1, y: 0 }, rotation: 0 },
 ];
 
 /** A new campaign in low Earth orbit on Standard. The same seed always gives the same campaign. */
@@ -296,6 +315,12 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   let { arrivals, nextArrivalId } = c;
   const arriving = arrivingAt(c.launches, after.tick);
   for (const launch of arriving) {
+    if (launch.manifest.crew) {
+      arrivals = [...arrivals, { id: nextArrivalId, module: "crew-vehicle", crew: launch.manifest.crew }];
+      nextArrivalId += 1;
+      const n = launch.manifest.crew;
+      news.push({ tick: after.tick, text: `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a port for their capsule to dock at.`, change: 0 });
+    }
     if (launch.manifest.module) {
       arrivals = [...arrivals, { id: nextArrivalId, module: launch.manifest.module }];
       nextArrivalId += 1;

@@ -14,7 +14,7 @@ import {
   type EquipmentTypeId,
   type LaunchVehicleId,
 } from "./content";
-import type { Station } from "./station";
+import { bedsOf, crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** What a launch carries. Supplies in kg. */
@@ -24,6 +24,8 @@ export interface Manifest {
   water: number;
   /** One whole module, on a vehicle that can carry one. */
   module?: ModuleTypeId;
+  /** New crew, on a crew vehicle: they keep it docked as their escape vehicle. */
+  crew?: number;
 }
 
 /** A launch the player has ordered and paid for. */
@@ -54,6 +56,8 @@ export function launchWindowsAfter(tick: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => (first + i) * WINDOW_TICKS);
 }
 
+const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+
 const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTypeId, number][];
 
 export function manifestMass(m: Manifest): number {
@@ -82,7 +86,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "no-module-room" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
+export type LaunchRejection = "sandbox" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -99,7 +103,8 @@ function checkManifest(m: Manifest): Manifest | string {
   }
   if (!Number.isFinite(m.food) || !Number.isFinite(m.water) || m.food < 0 || m.water < 0) return "Supplies come in kg, zero or more.";
   if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
-  return { equipment, food: m.food, water: m.water, ...(m.module ? { module: m.module } : {}) };
+  if (m.crew !== undefined && (!Number.isInteger(m.crew) || m.crew < 1)) return "A crew launch carries at least one crew member.";
+  return { equipment, food: m.food, water: m.water, ...(m.module ? { module: m.module } : {}), ...(m.crew ? { crew: m.crew } : {}) };
 }
 
 /**
@@ -118,10 +123,31 @@ export function bookLaunch(
   if (!(vehicle in LAUNCH_VEHICLES)) return refuse("bad-manifest", "That isn't a launch vehicle the game knows.");
   const manifest = checkManifest(requested);
   if (typeof manifest === "string") return refuse("bad-manifest", manifest);
-  if (manifestMass(manifest) === 0) return refuse("empty-launch", "Put something on the launch first.");
+  if (manifestMass(manifest) === 0 && !manifest.crew) return refuse("empty-launch", "Put something on the launch first.");
   const type = LAUNCH_VEHICLES[vehicle];
   if (manifest.module && !type.carriesModule) {
     return refuse("no-module-room", `A ${type.name.toLowerCase()} can't carry a module. Choose a vehicle that can.`);
+  }
+  if (manifest.crew && manifest.crew > type.seats) {
+    return refuse("no-seats", type.seats === 0 ? `A ${type.name.toLowerCase()} carries no crew.` : `A ${type.name.toLowerCase()} seats ${type.seats}.`);
+  }
+  if (type.seats > 0 && !manifest.crew) return refuse("bad-manifest", `A ${type.name.toLowerCase()} flies with crew aboard.`);
+  if (manifest.crew) {
+    // Crew aboard and on the way, against beds and the seats of every escape vehicle there will be.
+    const others = c.launches.filter((l) => l.id !== replacing);
+    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0);
+    const seatsComing =
+      others.reduce((sum, l) => sum + (l.manifest.crew ? LAUNCH_VEHICLES[l.vehicle].seats : 0), 0) +
+      c.arrivals.reduce((sum, a) => sum + MODULE_TYPES[a.module].seats, 0);
+    const crew = crewOf(station.modules) + coming + manifest.crew;
+    const seats = seatsOf(station.modules) + seatsComing + type.seats;
+    const beds = bedsOf(station.modules);
+    if (crew > Math.min(beds, seats)) {
+      return refuse(
+        "no-room-for-crew",
+        `That would make ${crew} crew, but the station has ${beds} beds and there would be ${seats} escape seats. Build a habitat first.`,
+      );
+    }
   }
   const mass = manifestMass(manifest);
   if (mass > type.massLimit) {
