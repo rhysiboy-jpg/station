@@ -64,11 +64,8 @@ describe("an install", () => {
     expect(applyCommand(once, install(3, 0, "battery"))).toMatchObject({ ok: false, reason: "slot-taken" });
   });
 
-  it("is for internal equipment: external equipment needs a spacewalk", () => {
+  it("into a slot is for internal equipment: external equipment goes on a hardpoint, by spacewalk", () => {
     expect(applyCommand(stocked({ radiator: 1 }), install(3, 0, "radiator"))).toMatchObject({ ok: false, reason: "wrong-mount" });
-    expect(
-      applyCommand(stocked({ radiator: 1 }), { type: "queue-install", moduleId: 3, mount: { kind: "hardpoint", index: 0 }, equipment: "radiator" }),
-    ).toMatchObject({ ok: false, reason: "needs-spacewalk" });
   });
 
   it("is only in the campaign", () => {
@@ -142,7 +139,7 @@ describe("who takes a job", () => {
     // habitat (3, next to it). The habitat's is nearer, though the core node has as many crew and a lower id.
     const station = run(stocked({ "lab-rack": 1 }), { type: "move-crew", from: 3, to: 1 }, install(4, 2, "lab-rack"));
 
-    expect(report(station).jobs[0]?.workerFrom).toBe(3);
+    expect(report(station).jobs[0]?.workersFrom).toEqual([3]);
   });
 });
 

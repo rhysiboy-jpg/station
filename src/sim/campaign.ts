@@ -4,8 +4,10 @@
 import {
   CAMPAIGN_ECONOMY,
   CAMPAIGN_START,
+  BOARD,
   CREW,
   LAUNCH_VEHICLES,
+  type ContractId,
   LAUNCH_WINDOWS_AHEAD,
   MODULE_TYPES,
   PUBLIC_INTEREST_EVENTS,
@@ -13,9 +15,18 @@ import {
   type PublicInterestEvent,
 } from "./content";
 import type { Placement } from "./geometry";
+import {
+  contractProgress,
+  drawBoard,
+  judgeContracts,
+  type ContractProgress,
+  type ContractRun,
+  type Offer,
+} from "./contracts";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
+import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
 import { crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
@@ -75,6 +86,14 @@ export interface CampaignState {
   /** The job queue, in the order crew take jobs. */
   jobs: Job[];
   nextJobId: number;
+  /** Offers on the contract board. */
+  board: Offer[];
+  nextOfferId: number;
+  /** Contracts accepted and still running. */
+  contracts: ContractRun[];
+  nextContractId: number;
+  /** Contracts met so far, in order. */
+  completed: ContractId[];
 }
 
 export interface CampaignReport {
@@ -99,6 +118,11 @@ export interface CampaignReport {
   jobs: JobReport[];
   /** Crew in each module who are on a job this tick, and so not tending racks. */
   crewOnJobs: Record<ModuleId, number>;
+  board: Offer[];
+  contracts: ContractProgress[];
+  completed: ContractId[];
+  /** The tick the board is next redrawn. */
+  boardRefreshesAt: number;
 }
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
@@ -108,7 +132,7 @@ const operatingCostFor = (station: Station) =>
   operatingCost.enabled ? crewOf(station.modules) * operatingCost.perCrew + station.modules.length * operatingCost.perModule : 0;
 
 /** What the campaign looks like now, or null in the sandbox. */
-export function campaignOf(station: Station): CampaignReport | null {
+export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
   const c = station.campaign;
   if (!c) return null;
   return {
@@ -127,6 +151,10 @@ export function campaignOf(station: Station): CampaignReport | null {
     launches: c.launches.map((l) => launchReport(station, l)),
     jobs: jobReports(station),
     crewOnJobs: jobAssignments(station).busy,
+    board: c.board,
+    contracts: c.contracts.map((run) => contractProgress(station, run, power ?? powerReport(station, false))),
+    completed: c.completed,
+    boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
   };
 }
 
@@ -182,7 +210,6 @@ export function createCampaign(seed: number): Station {
     nextModuleId: modules.length + 1,
     campaign: {
       seed: random,
-      random,
       money: CAMPAIGN_START.money,
       publicInterest: interest.start,
       publicInterestAtOrbitStart: interest.start,
@@ -195,9 +222,20 @@ export function createCampaign(seed: number): Station {
       nextLaunchId: 1,
       jobs: [],
       nextJobId: 1,
+      ...firstBoard(random),
+      contracts: [],
+      nextContractId: 1,
+      completed: [],
     },
   };
   return { ...station, campaign: { ...(station.campaign as CampaignState), waterAtOrbitStart: waterAboard(station) } };
+}
+
+const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
+
+function firstBoard(seed: number): Pick<CampaignState, "board" | "nextOfferId" | "random"> {
+  const { board, random, nextOfferId } = drawBoard(seed, 1, [], true);
+  return { board, random, nextOfferId };
 }
 
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
@@ -207,7 +245,7 @@ const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, poi
  * what changed: events that move public interest, and at each orbit's end,
  * funding, operating cost and fade.
  */
-export function settleCampaign(before: Station, after: Station): Station {
+export function settleCampaign(before: Station, after: Station, power: PowerReport): Station {
   const c = after.campaign;
   if (!c) return after;
   let publicInterest = c.publicInterest;
@@ -228,6 +266,24 @@ export function settleCampaign(before: Station, after: Station): Station {
 
   // Launches arriving unload into the hold. Water delivered isn't water used.
   let { money, ledger, publicInterestAtOrbitStart, waterAtOrbitStart, waterUsedLastOrbit } = c;
+
+  // Contracts: those that ended pay or cost, with news.
+  const judged = judgeContracts(before, power);
+  const contracts = judged.running;
+  const completed = [...c.completed];
+  for (const end of judged.ended) {
+    money += end.money;
+    const moved = clampInterest(publicInterest + end.publicInterest) - publicInterest;
+    publicInterest += moved;
+    news.push({ tick: after.tick, text: end.text, change: moved });
+    if (end.met) completed.push(end.contract);
+  }
+  // The board is redrawn every few orbits, leaving out contracts already running.
+  let { board, random, nextOfferId } = c;
+  if (after.tick % BOARD_TICKS === 0) {
+    ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, contracts.map((r) => r.contract)));
+  }
+
   let delivered = c.cargo;
   const arriving = arrivingAt(c.launches, after.tick);
   for (const launch of arriving) {
@@ -273,6 +329,11 @@ export function settleCampaign(before: Station, after: Station): Station {
       waterAtOrbitStart,
       waterUsedLastOrbit,
       launches,
+      contracts,
+      completed,
+      board,
+      random,
+      nextOfferId,
     },
   });
 }

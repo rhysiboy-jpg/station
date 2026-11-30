@@ -6,6 +6,9 @@ export type { CampaignReport, CampaignState, CargoHold, LedgerEntry, NewsItem } 
 export { nextRandom } from "./random";
 export { launchPrice, launchWindowsAfter, manifestMass } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
+export { contractById } from "./contracts";
+export { spacewalkTicks } from "./jobs";
+export type { ContractProgress, ContractRun, Offer } from "./contracts";
 export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";
@@ -58,6 +61,9 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   MODULE_COSTS,
   SUPPLY_COSTS,
   JOB_TICKS,
+  CONTRACTS,
+  BOARD,
+  SPACEWALK,
   PUBLIC_INTEREST_EVENTS,
 } from "./content";
 export type {
@@ -79,4 +85,7 @@ export type {
   LaunchVehicleId,
   LaunchVehicle,
   PartCost,
+  Contract,
+  ContractId,
+  ContractTerms,
 } from "./content";

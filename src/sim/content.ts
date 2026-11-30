@@ -19,6 +19,8 @@ export interface ModuleType {
   height: number;
   /** Holds air and crew. Only pressurised modules join the air network. */
   pressurised: boolean;
+  /** Spacewalks start here (campaign). The core node serves as a basic one. */
+  airlock: boolean;
   ports: PortDefinition[];
   /** Number of internal slots for equipment. */
   slots: number;
@@ -58,6 +60,7 @@ export const MODULE_TYPES = {
     width: 1,
     height: 1,
     pressurised: true,
+    airlock: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "east" },
@@ -80,6 +83,7 @@ export const MODULE_TYPES = {
     width: 1,
     height: 3,
     pressurised: true,
+    airlock: false,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 2, side: "south" },
@@ -103,6 +107,7 @@ export const MODULE_TYPES = {
     width: 2,
     height: 3,
     pressurised: true,
+    airlock: false,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 2, side: "south" },
@@ -126,6 +131,7 @@ export const MODULE_TYPES = {
     width: 1,
     height: 2,
     pressurised: true,
+    airlock: false,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "south" },
@@ -149,6 +155,7 @@ export const MODULE_TYPES = {
     width: 2,
     height: 2,
     pressurised: true,
+    airlock: false,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
@@ -172,6 +179,7 @@ export const MODULE_TYPES = {
     width: 1,
     height: 3,
     pressurised: false,
+    airlock: false,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "east" },
@@ -587,3 +595,125 @@ export const SUPPLY_COSTS = {
  * An install is about 20 minutes of game time; a removal half that.
  */
 export const JOB_TICKS = { install: 240, removal: 120 } as const;
+
+/** What a contract pays when it's met, or costs when it's missed or abandoned. */
+export interface ContractTerms {
+  /** $M. */
+  money: number;
+  /** Points of public interest. */
+  publicInterest: number;
+}
+
+export interface Contract {
+  id: string;
+  kind: "commercial" | "research";
+  /** Who is asking: a fictional company or agency. */
+  sponsor: string;
+  title: string;
+  /** What's needed and why, in a sentence or two. */
+  brief: string;
+  /** How long it runs from acceptance, in orbits: holds must last it; goals must be met within it. */
+  orbits: number;
+  holds: Hold[];
+  goals: Goal[];
+  reward: ContractTerms;
+  penalty: ContractTerms;
+  /** Always on the first board, so there's something to do straight away. */
+  starter?: boolean;
+}
+
+/**
+ * Contracts as data. Commercial contracts pay money; missing one costs a fee.
+ * Holds and goals are the challenges' own, timed from acceptance.
+ */
+export const CONTRACTS = [
+  {
+    id: "sleep-study",
+    kind: "commercial",
+    sponsor: "Halden Biomedical",
+    title: "Sleep study",
+    brief: "Keep 2 crew aboard for 6 orbits while a wearable tracks how they sleep.",
+    orbits: 6,
+    holds: [{ kind: "crew", atLeast: 2 }],
+    goals: [],
+    reward: { money: 12, publicInterest: 0 },
+    penalty: { money: 4, publicInterest: 0 },
+    starter: true,
+  },
+  {
+    id: "thermal-soak",
+    kind: "commercial",
+    sponsor: "Corvid Optics",
+    title: "Thermal soak",
+    brief: "Keep every module below 23 °C for 8 orbits: their mirror coatings are sensitive to heat.",
+    orbits: 8,
+    holds: [{ kind: "coolerThan", celsius: 23 }],
+    goals: [],
+    reward: { money: 15, publicInterest: 0 },
+    penalty: { money: 5, publicInterest: 0 },
+  },
+  {
+    id: "relay-test",
+    kind: "commercial",
+    sponsor: "Meridian Telecom",
+    title: "Relay test",
+    brief: "Send 5 GB to Earth within 20 orbits to prove a new ground relay.",
+    orbits: 20,
+    holds: [],
+    goals: [{ kind: "downlinked", atLeast: 5 }],
+    reward: { money: 25, publicInterest: 0 },
+    penalty: { money: 6, publicInterest: 0 },
+  },
+  {
+    id: "furnace-time",
+    kind: "commercial",
+    sponsor: "Pell Materials",
+    title: "Furnace time",
+    brief: "Keep 2 lab racks working for 5 orbits for an alloy furnace run.",
+    orbits: 5,
+    holds: [{ kind: "racks", atLeast: 2 }],
+    goals: [],
+    reward: { money: 20, publicInterest: 0 },
+    penalty: { money: 5, publicInterest: 0 },
+  },
+  {
+    id: "long-stay",
+    kind: "commercial",
+    sponsor: "Halden Biomedical",
+    title: "Long-stay study",
+    brief: "Keep 2 crew aboard for 15 orbits while bone density is measured.",
+    orbits: 15,
+    holds: [{ kind: "crew", atLeast: 2 }],
+    goals: [],
+    reward: { money: 25, publicInterest: 0 },
+    penalty: { money: 8, publicInterest: 0 },
+  },
+  {
+    id: "detector-calibration",
+    kind: "commercial",
+    sponsor: "Corvid Optics",
+    title: "Detector calibration",
+    brief: "Keep a lab rack working and every module below 23 °C for 6 orbits.",
+    orbits: 6,
+    holds: [
+      { kind: "racks", atLeast: 1 },
+      { kind: "coolerThan", celsius: 23 },
+    ],
+    goals: [],
+    reward: { money: 18, publicInterest: 0 },
+    penalty: { money: 5, publicInterest: 0 },
+  },
+] as const satisfies readonly Contract[];
+
+export type ContractId = (typeof CONTRACTS)[number]["id"];
+
+/** The contract board: how many offers it shows, and how often it's redrawn. */
+export const BOARD = { min: 3, max: 5, refreshOrbits: 4 } as const;
+
+/**
+ * Spacewalks (campaign): two crew, as on the ISS, out of an airlock. About a
+ * third of an orbit, plus time for each grid cell between the airlock and the
+ * hardpoint. Crew outside still count as aboard their module for air: suits
+ * are charged from the station's own supplies.
+ */
+export const SPACEWALK = { crew: 2, baseTicks: 400, perCellTicks: 30 } as const;

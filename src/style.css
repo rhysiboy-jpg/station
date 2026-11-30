@@ -388,3 +388,9 @@ body:not(.campaign) .campaign-only,
 .stepper { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .stepper button { width: 22px; padding: 0; }
 button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px; }
+
+/* Contracts (campaign). */
+.contract { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; font-size: 11px; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.contract small { color: var(--muted); }
+.contract button { width: auto; padding: 2px 8px; }
+.contract .conditions { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }

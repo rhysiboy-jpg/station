@@ -1,5 +1,6 @@
 // Smoke tests: the game loads, builds, runs and shows an overlay in a real browser.
 import { expect, test, type Page } from "@playwright/test";
+import { createCampaign, hardpointsOf, saveStation } from "../src/sim";
 
 const CELL = 48;
 
@@ -167,4 +168,30 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await clickCell(page, 0, 0);
   await page.locator("#inspector").getByRole("button", { name: "Remove" }).first().click();
   await expect(page.locator("#jobs")).toContainText("Remove battery");
+});
+
+test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenna from the hold", async ({ page }) => {
+  // A campaign with an antenna waiting in the cargo hold, as if a launch had arrived.
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const stocked = { ...base, campaign: { ...campaign, cargo: { ...campaign.cargo, equipment: { antenna: 1 } } } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "stocked.json", mimeType: "application/json", buffer: Buffer.from(saveStation(stocked)) });
+  await expect(page.locator("#message")).toContainText("Imported");
+
+  // The starter contract is on the board: take it.
+  const contracts = page.locator("#contracts");
+  await contracts.locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await expect(contracts.locator(".running")).toContainText("Sleep study");
+
+  // Install the antenna on the habitat's first hardpoint: a spacewalk for two crew.
+  await page.getByRole("region", { name: "Ledger, cargo and news" }).getByRole("button", { name: "Install" }).click();
+  const habitat = stocked.modules.find((m) => m.type === "habitat");
+  const hardpoint = habitat && hardpointsOf(stocked, habitat).find((h) => !h.blocked && !h.taken);
+  if (!hardpoint) throw new Error("no free hardpoint on the habitat");
+  const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[hardpoint.side];
+  await clickCell(page, hardpoint.x + (step[0] ?? 0), hardpoint.y + (step[1] ?? 0));
+  await expect(page.locator("#jobs")).toContainText("Install antenna");
+  await expect(page.locator("#message")).toContainText("spacewalk");
 });

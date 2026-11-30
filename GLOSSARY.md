@@ -135,7 +135,7 @@ Something a **Challenge** needs reached before its time runs out, such as "send 
 _Avoid_: Objective, target
 
 **Contract**:
-A **Campaign** job that asks for specific capabilities or results. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Either can grant tech unlocks.
+A request from a sponsor in the **Campaign**, offered on the contract board, that asks for specific capabilities or results within a number of **Orbits**. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Missing or abandoning one costs a penalty. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
 **Partner**:
@@ -283,5 +283,5 @@ The rare, sudden failure of a battery or pressure tank, which damages its **Modu
 _Avoid_: Explosion, rupture, blast
 
 **Spacewalk**:
-Crew working outside the **Station** to **Install** external **Equipment**. Slower and riskier than work inside; a robotic arm, once unlocked, can take some of it on.
+Two crew working outside the **Station**, out of an **Airlock**, to **Install** or take off external **Equipment**. Slower and riskier than work inside; a robotic arm, once unlocked, can take some of it on.
 _Avoid_: EVA (fine in UI text)

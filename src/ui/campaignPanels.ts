@@ -3,6 +3,7 @@
 // can be patched in place every frame without losing clicks.
 import {
   campaignOf,
+  contractById,
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
   launchPrice,
@@ -47,6 +48,13 @@ interface Draft {
 export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
   const launchesEl = document.getElementById("launches") as HTMLElement;
   const jobsEl = document.getElementById("jobs") as HTMLElement;
+  const contractsEl = document.getElementById("contracts") as HTMLElement;
+  contractsEl.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    if (!button) return;
+    if (button.dataset.accept !== undefined) actions.run({ type: "accept-contract", offerId: Number(button.dataset.accept) });
+    if (button.dataset.abandon !== undefined) actions.run({ type: "abandon-contract", contractId: Number(button.dataset.abandon) });
+  });
   const planner = document.getElementById("planner") as HTMLElement;
   const body = document.getElementById("planner-body") as HTMLElement;
   const confirm = document.getElementById("planner-confirm") as HTMLButtonElement;
@@ -188,7 +196,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         const what = `${j.kind === "install" ? "Install" : "Remove"} ${EQUIPMENT_TYPES[j.equipment].name.toLowerCase()}`;
         const state = j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : "waiting for crew";
         jobs.push(
-          `<div class="job ${j.state}"><span>${what}<br /><small>${name(j.moduleId)} · ${state}</small></span>` +
+          `<div class="job ${j.state}"><span>${what}<br /><small>${j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
             `<span class="job-actions">` +
             `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
             `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
@@ -198,6 +206,31 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       });
       if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
       render(jobsEl, jobs.join(""));
+
+      const contracts: string[] = [];
+      for (const k of c.contracts) {
+        const lines = [
+          ...k.holds.map((h) => `<li class="${h.met ? "good" : "warn"}">${h.met ? "✓" : "✗"} ${h.label}</li>`),
+          ...k.goals.map((g) => `<li class="${g.met ? "good" : ""}">${g.label}: ${g.value.toFixed(1)} / ${g.target}</li>`),
+        ];
+        contracts.push(
+          `<div class="contract running"><span><strong>${k.contract.title}</strong> <small>${k.contract.sponsor}</small><br />` +
+            `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · pays ${money(k.contract.reward.money)}</small></span>` +
+            `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it: ${money(k.contract.penalty.money)}">Abandon</button>` +
+            `<ul class="conditions">${lines.join("")}</ul></div>`,
+        );
+      }
+      for (const offer of c.board) {
+        const k = contractById(offer.contract);
+        contracts.push(
+          `<div class="contract offer"><span><strong>${k.title}</strong> <small>${k.sponsor}</small><br /><small>${k.brief}</small><br />` +
+            `<small>${k.orbits} orbits · pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}</small></span>` +
+            `<button type="button" data-accept="${offer.offerId}">Accept</button></div>`,
+        );
+      }
+      if (c.board.length === 0) contracts.push(`<p class="muted">No offers right now.</p>`);
+      contracts.push(`<p class="muted">New offers at orbit ${orbitOfTick(c.boardRefreshesAt)}.</p>`);
+      render(contractsEl, contracts.join(""));
       renderPlanner(station);
     },
   };
