@@ -98,7 +98,7 @@ describe("docking", () => {
   it("is one module at a time", () => {
     const one = run(arrived("lab", "corridor"), labNorth());
 
-    expect(applyCommand(one, { type: "dock", arrivalId: 2, position: { x: -3, y: 0 }, rotation: 90 })).toMatchObject({ ok: false, reason: "docking-busy" });
+    expect(applyCommand(one, { type: "dock", arrivalId: 2, position: { x: 1, y: 6 }, rotation: 0 })).toMatchObject({ ok: false, reason: "docking-busy" });
   });
 
   it("makes the news when it's done", () => {
@@ -131,7 +131,7 @@ describe("hook-up", () => {
   });
 
   it("isn't needed for modules without slots", () => {
-    const docked = advance(run(arrived("corridor"), { type: "dock", arrivalId: 1, position: { x: -3, y: 0 }, rotation: 90 }), DOCKING_TICKS);
+    const docked = advance(run(arrived("corridor"), { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 0 }), DOCKING_TICKS);
     const corridor = docked.modules.find((m) => m.type === "corridor");
 
     expect(corridor?.attachment).toBeUndefined();

@@ -13,6 +13,7 @@ import {
   failureOf,
   footprintOf,
   hardpointsOf,
+  loadStation,
   MODULE_TYPES,
   SECONDS_PER_TICK,
   sizeOf,
@@ -518,7 +519,16 @@ document.getElementById("economy")?.addEventListener("click", (e) => {
   if (tool) hint("Click a module with a free slot: crew will install it there.");
 });
 
-const banners = createBanners({ pause: () => setSpeed(0), changed: () => (dirty = true) });
+const banners = createBanners({
+  pause: () => setSpeed(0),
+  changed: () => (dirty = true),
+  restore: (save, orbit) => {
+    const loaded = loadStation(save);
+    if (!loaded.ok) return say(`That backup couldn't be loaded: ${loaded.message}`, true);
+    replaceStation(loaded.station);
+    say(`Back to orbit ${orbit}. Good luck.`);
+  },
+});
 const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });
 
 buildPanel({

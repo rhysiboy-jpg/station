@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MODULE_TYPES } from "./index";
 
 describe("module types", () => {
-  it("include the six prototype modules", () => {
+  it("include the six prototype modules, and the campaign's escape vehicle", () => {
     expect(Object.keys(MODULE_TYPES).sort()).toEqual(
-      ["core-node", "corridor", "habitat", "lab", "life-support", "truss"].sort(),
+      ["core-node", "corridor", "crew-vehicle", "habitat", "lab", "life-support", "truss"].sort(),
     );
   });
 

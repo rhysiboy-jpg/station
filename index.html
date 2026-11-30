@@ -81,6 +81,7 @@
           <dt title="Sets funding. Fades slowly; rises with results, falls with failures">Public interest</dt><dd id="public-interest">–</dd>
           <dt title="How long the food in the cargo hold lasts the crew aboard">Food lasts</dt><dd id="food">–</dd>
           <dt class="net water" title="Water in the tanks and the cargo hold, at the last orbit's rate of use">Water lasts</dt><dd id="water-left">–</dd>
+          <dt title="Crew can never outnumber beds, nor the seats in the docked escape vehicles">Escape seats</dt><dd id="seats">–</dd>
         </dl>
         <p class="campaign-only bad small" id="debt-note" hidden>In debt: no purchases until money is back above zero.</p>
         <dl class="totals">
@@ -122,6 +123,7 @@
     <div class="panel banner" id="abandoned" hidden role="alertdialog" aria-labelledby="abandoned-title">
       <h2 id="abandoned-title">Station abandoned</h2>
       <p id="abandoned-text">The crew had nowhere left to go and have returned to Earth.</p>
+      <div class="banner-actions" id="abandoned-backups"></div>
       <div class="banner-actions">
         <button type="button" id="abandoned-new">New game…</button>
         <button type="button" id="abandoned-close">Keep looking</button>

@@ -17,7 +17,7 @@ export interface KeyboardActions {
 }
 
 export function bindKeyboard(actions: KeyboardActions): void {
-  const modules = Object.keys(MODULE_TYPES) as ModuleTypeId[];
+  const modules = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].seats === 0);
   const keys: Record<string, () => void> = {
     " ": actions.togglePause,
     r: actions.rotate,

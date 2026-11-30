@@ -10,7 +10,7 @@ import {
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
 import { dockModule, type DockRejection } from "./docking";
-import { abandonContract, acceptContract, type ContractRejection } from "./contracts";
+import { abandonContract, acceptContract, assignExperiment, type ContractRejection, type RackRef } from "./contracts";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
@@ -46,6 +46,8 @@ export type Command =
   | { type: "dock"; arrivalId: number; position: GridCell; rotation: Rotation }
   /** Campaign: take an offer from the contract board. */
   | { type: "accept-contract"; offerId: number }
+  /** Campaign: run a research contract's experiment in a lab rack, move it, or pause it (null). */
+  | { type: "assign-experiment"; contractId: number; rack: RackRef | null }
   /** Campaign: give up a running contract, on the same terms as missing it. */
   | { type: "abandon-contract"; contractId: number }
   | { type: "undo" };
@@ -105,6 +107,9 @@ const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
 export function applyCommand(station: Station, command: Command): CommandResult {
   const notInCampaign = station.campaign ? NOT_IN_CAMPAIGN[command.type] : undefined;
   if (notInCampaign) return { ok: false, reason: "campaign", message: notInCampaign };
+  if (station.campaign && station.abandoned) {
+    return { ok: false, reason: "campaign-over", message: "The crew have left in their escape vehicles: this campaign is over. Load an earlier save, or start a new game." };
+  }
   if (station.challenge?.outcome === "running" && BUILD_COMMANDS.has(command.type)) {
     return {
       ok: false,
@@ -142,6 +147,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(dockModule(station, command.arrivalId, command.position, command.rotation));
     case "accept-contract":
       return withNothingDisplaced(acceptContract(station, command.offerId));
+    case "assign-experiment":
+      return withNothingDisplaced(assignExperiment(station, command.contractId, command.rack));
     case "abandon-contract":
       return withNothingDisplaced(abandonContract(station, command.contractId));
     case "challenge":

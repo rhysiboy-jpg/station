@@ -20,7 +20,7 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
-import type { ContractRun, Offer } from "./contracts";
+import type { ContractRun, ExperimentRun, Offer } from "./contracts";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { hardpointsOf } from "./equipment";
@@ -306,7 +306,11 @@ function readCampaign(value: unknown): CampaignState | null {
         ? []
         : array(c.arrivals, "campaign.arrivals").map((v, i) => {
             const a = object(v, `campaign.arrivals.${i}`);
-            return { id: wholeNumber(a.id, `campaign.arrivals.${i}.id`), module: moduleTypeOf(a.module, `campaign.arrivals.${i}.module`) };
+            return {
+              id: wholeNumber(a.id, `campaign.arrivals.${i}.id`),
+              module: moduleTypeOf(a.module, `campaign.arrivals.${i}.module`),
+              ...(a.crew === undefined ? {} : { crew: wholeNumber(a.crew, `campaign.arrivals.${i}.crew`) }),
+            };
           }),
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
     completed: c.completed === undefined ? [] : array(c.completed, "campaign.completed").map((v, i) => contractIdOf(v, `campaign.completed.${i}`)),
@@ -352,6 +356,19 @@ function readContractRun(value: unknown, field: string): ContractRun {
     acceptedTick: wholeNumber(r.acceptedTick, `${field}.acceptedTick`),
     downlinkedAtStart: amount(r.downlinkedAtStart, `${field}.downlinkedAtStart`),
     lapses,
+    ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
+  };
+}
+
+function readExperimentRun(value: unknown, field: string): ExperimentRun {
+  const e = object(value, field);
+  const rack = e.rack === null ? null : object(e.rack, `${field}.rack`);
+  return {
+    rack: rack === null ? null : { moduleId: wholeNumber(rack.moduleId, `${field}.rack.moduleId`), slot: wholeNumber(rack.slot, `${field}.rack.slot`) },
+    runTicks: wholeNumber(e.runTicks, `${field}.runTicks`),
+    goodTicks: wholeNumber(e.goodTicks, `${field}.goodTicks`),
+    progressTicks: wholeNumber(e.progressTicks, `${field}.progressTicks`),
+    downlinkedAtFinish: e.downlinkedAtFinish === null ? null : amount(e.downlinkedAtFinish, `${field}.downlinkedAtFinish`),
   };
 }
 
@@ -396,6 +413,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       food: amount(m.food, `${field}.manifest.food`),
       water: amount(m.water, `${field}.manifest.water`),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
+      ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
     },
     paid: amount(l.paid, `${field}.paid`),
   };

@@ -22,7 +22,7 @@ describe("a new campaign", () => {
   it("starts from the starting station", () => {
     const station = createCampaign(1);
 
-    expect(station.modules.map((m) => m.type).sort()).toEqual(["core-node", "habitat", "life-support", "truss"]);
+    expect(station.modules.map((m) => m.type).sort()).toEqual(["core-node", "crew-vehicle", "habitat", "life-support", "truss"]);
     expect(equipmentOf(station).sort()).toEqual(
       ["battery", "oxygen-generator", "radiator", "radiator", "solar-panel", "solar-panel", "water-recycler"].sort(),
     );

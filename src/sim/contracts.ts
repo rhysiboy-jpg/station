@@ -8,18 +8,46 @@ import {
   CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
+  EQUIPMENT_TYPES,
+  EXPERIMENT_PASS,
+  NOMINAL_TEMPERATURE,
+  RACKS_PER_CREW,
+  type Experiment,
   type Contract,
   type ContractId,
   type ContractTerms,
 } from "./content";
+import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
 import { nextRandom } from "./random";
-import type { Station } from "./station";
-import { TICKS_PER_ORBIT } from "./time";
+import type { ModuleId, Station } from "./station";
+import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
+
+const TICKS_PER_HOUR = 3600 / SECONDS_PER_TICK;
 
 export interface Offer {
   offerId: number;
   contract: ContractId;
+}
+
+/** Where an experiment runs: a lab rack's slot. */
+export interface RackRef {
+  moduleId: ModuleId;
+  slot: number;
+}
+
+/** A research contract's experiment, as it runs. */
+export interface ExperimentRun {
+  /** The rack it's assigned to, or null while unassigned or paused. */
+  rack: RackRef | null;
+  /** Ticks assigned to a rack: the quality's denominator. */
+  runTicks: number;
+  /** Ticks in which every condition held. */
+  goodTicks: number;
+  /** Ticks the rack was working on it (powered and tended). */
+  progressTicks: number;
+  /** Once passed: GB sent when it finished, so delivery counts only what comes after. */
+  downlinkedAtFinish: number | null;
 }
 
 /** An accepted contract in progress. */
@@ -31,6 +59,21 @@ export interface ContractRun {
   downlinkedAtStart: number;
   /** Ticks each hold has currently been unmet in a row. */
   lapses: number[];
+  /** Research contracts only. */
+  experiment?: ExperimentRun;
+}
+
+export interface ExperimentProgress {
+  rack: RackRef | null;
+  rackHours: number;
+  hoursDone: number;
+  /** Share of run time with every condition held, or null before it has run. */
+  quality: number | null;
+  /** Unassigned; running; waiting (assigned, but the rack isn't working); sending (passed, data on its way). */
+  stage: "unassigned" | "running" | "waiting" | "sending";
+  conditions: { powered: boolean; tended: boolean; temperature: { value: number; min: number; max: number; met: boolean } };
+  dataSent: number;
+  dataGB: number;
 }
 
 export interface ContractProgress {
@@ -40,6 +83,36 @@ export interface ContractProgress {
   orbitsLeft: number;
   holds: HoldProgress[];
   goals: GoalProgress[];
+  experiment: ExperimentProgress | null;
+}
+
+/** Whether a rack is powered and tended now, and its lab's temperature against a band. */
+function rackConditions(station: Station, power: PowerReport, rack: RackRef | null, e: Experiment) {
+  const module = rack && station.modules.find((m) => m.id === rack.moduleId);
+  const value = module ? (station.temperature[module.id] ?? NOMINAL_TEMPERATURE) : NOMINAL_TEMPERATURE;
+  const temperature = { value, min: e.minC, max: e.maxC, met: value >= e.minC && value <= e.maxC };
+  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, temperature };
+  const running = power.modules[module.id]?.running.slots ?? [];
+  const powered = running[rack.slot] === true;
+  // Crew tend a module's working racks in slot order (as data does).
+  const before = module.slots.filter((s, i) => i < rack.slot && s === "lab-rack" && running[i]).length;
+  const tended = powered && before < crewTending(station, module) * RACKS_PER_CREW;
+  return { powered, tended, temperature };
+}
+
+function experimentProgress(station: Station, power: PowerReport, run: ExperimentRun, e: Experiment): ExperimentProgress {
+  const conditions = rackConditions(station, power, run.rack, e);
+  const sending = run.downlinkedAtFinish !== null;
+  return {
+    rack: run.rack,
+    rackHours: e.rackHours,
+    hoursDone: run.progressTicks / TICKS_PER_HOUR,
+    quality: run.runTicks > 0 ? run.goodTicks / run.runTicks : null,
+    stage: sending ? "sending" : !run.rack ? "unassigned" : conditions.powered && conditions.tended ? "running" : "waiting",
+    conditions,
+    dataSent: sending ? Math.max(0, station.downlinked - (run.downlinkedAtFinish ?? 0)) : 0,
+    dataGB: e.dataGB,
+  };
 }
 
 export function contractById(id: ContractId): Contract {
@@ -69,6 +142,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
       };
     }),
     goals: contract.goals.map((goal) => goalReading(station, run, goal)),
+    experiment: run.experiment && contract.experiment ? experimentProgress(station, power, run.experiment, contract.experiment) : null,
   };
 }
 
@@ -100,7 +174,7 @@ export function drawBoard(
   return { board, random: state, nextOfferId: nextOfferId + picked.length };
 }
 
-export type ContractRejection = "sandbox" | "no-such-offer" | "no-such-contract";
+export type ContractRejection = "sandbox" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "rack-busy";
 type Result = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
 const refuse = (reason: ContractRejection, message: string): Result => ({ ok: false, reason, message });
 
@@ -115,6 +189,9 @@ export function acceptContract(station: Station, offerId: number): Result {
     acceptedTick: station.tick,
     downlinkedAtStart: station.downlinked,
     lapses: contractById(offer.contract).holds.map(() => 0),
+    ...(contractById(offer.contract).experiment
+      ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
+      : {}),
   };
   return {
     ok: true,
@@ -123,6 +200,23 @@ export function acceptContract(station: Station, offerId: number): Result {
       campaign: { ...c, board: c.board.filter((o) => o !== offer), contracts: [...c.contracts, run], nextContractId: c.nextContractId + 1 },
     },
   };
+}
+
+/** Puts a research contract's experiment in a lab rack, moves it, or pauses it (null), keeping its progress. */
+export function assignExperiment(station: Station, contractId: number, rack: RackRef | null): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Experiments are part of the campaign.");
+  const run = c.contracts.find((r) => r.id === contractId);
+  if (!run) return refuse("no-such-contract", "There's no such contract running.");
+  if (!run.experiment || run.experiment.downlinkedAtFinish !== null) return refuse("no-experiment", "That contract has no experiment left to run.");
+  if (rack) {
+    const module = station.modules.find((m) => m.id === rack.moduleId);
+    if (!module || module.slots[rack.slot] !== "lab-rack") return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
+    const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
+    if (busy) return refuse("rack-busy", "That rack is already running another experiment.");
+  }
+  const experiment = { ...run.experiment, rack };
+  return { ok: true, station: { ...station, campaign: { ...c, contracts: c.contracts.map((r) => (r === run ? { ...r, experiment } : r)) } } };
 }
 
 /** Abandoning costs the same as missing it. */
@@ -158,6 +252,23 @@ function met(contract: Contract): ContractEnding {
   };
 }
 
+/** A passed experiment's reward scales with its quality. */
+function delivered(contract: Contract, quality: number): ContractEnding {
+  const money = contract.reward.money * quality;
+  return {
+    text: `${contract.sponsor}: “${contract.title}” is delivered at ${Math.round(quality * 100)}% quality. $${money.toFixed(1)}M paid.`,
+    money,
+    publicInterest: contract.reward.publicInterest * quality,
+  };
+}
+
+function failedQuality(contract: Contract, quality: number): ContractEnding {
+  return {
+    text: `${contract.sponsor}: “${contract.title}” failed at ${Math.round(quality * 100)}% quality, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed.`,
+    ...terms(contract.penalty, -1),
+  };
+}
+
 function missed(contract: Contract, how: "missed" | "abandoned"): ContractEnding {
   return {
     text: `${contract.sponsor}: “${contract.title}” was ${how}. A $${contract.penalty.money.toFixed(1)}M fee is due.`,
@@ -184,13 +295,48 @@ export function judgeContracts(
       finish(false);
       continue;
     }
+    const timeUp = tick - run.acceptedTick >= contract.orbits * TICKS_PER_ORBIT;
+    if (contract.experiment && run.experiment) {
+      const e = run.experiment;
+      const quality = e.runTicks > 0 ? e.goodTicks / e.runTicks : 0;
+      if (e.downlinkedAtFinish !== null) {
+        if (before.downlinked - e.downlinkedAtFinish >= contract.experiment.dataGB) {
+          ended.push({ ...delivered(contract, quality), contract: run.contract, met: true });
+        } else if (timeUp) finish(false);
+        else running.push(run);
+        continue;
+      }
+      let next = e;
+      if (e.rack) {
+        const at = rackConditions(before, power, e.rack, contract.experiment);
+        const working = at.powered && at.tended;
+        next = {
+          ...e,
+          runTicks: e.runTicks + 1,
+          progressTicks: e.progressTicks + (working ? 1 : 0),
+          goodTicks: e.goodTicks + (working && at.temperature.met ? 1 : 0),
+        };
+      }
+      if (next.progressTicks >= contract.experiment.rackHours * TICKS_PER_HOUR) {
+        const q = next.goodTicks / next.runTicks;
+        if (q < EXPERIMENT_PASS) {
+          ended.push({ ...failedQuality(contract, q), contract: run.contract, met: false });
+          continue;
+        }
+        next = { ...next, rack: null, downlinkedAtFinish: before.downlinked };
+      } else if (timeUp) {
+        finish(false);
+        continue;
+      }
+      running.push({ ...run, experiment: next });
+      continue;
+    }
     const lapses = contract.holds.map((hold, i) => (holdReading(before, hold, power).met ? 0 : (run.lapses[i] ?? 0) + 1));
     if (lapses.some((lapse) => lapse > CHALLENGE_LAPSE_TICKS)) {
       finish(false);
       continue;
     }
     const goalsMet = contract.goals.every((goal) => goalReading(before, run, goal).met);
-    const timeUp = tick - run.acceptedTick >= contract.orbits * TICKS_PER_ORBIT;
     if (contract.goals.length > 0 && goalsMet) finish(true);
     else if (timeUp) finish(goalsMet);
     else running.push({ ...run, lapses });

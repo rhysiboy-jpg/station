@@ -12,6 +12,8 @@ import { newModule, type Station } from "./station";
 export interface Arrival {
   id: number;
   module: ModuleTypeId;
+  /** Crew aboard, for a crew capsule: they come aboard with it. */
+  crew?: number;
 }
 
 export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | Extract<PlacementCheck, { ok: false }>["reason"];
@@ -28,7 +30,11 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const placement = { type: arrival.module, position, rotation };
   const check = checkPlacement(station, placement);
   if (!check.ok) return check;
-  const module = { ...newModule(station.nextModuleId, placement), attachment: { stage: "docking" as const, until: station.tick + DOCKING_TICKS } };
+  const module = {
+    ...newModule(station.nextModuleId, placement),
+    crew: arrival.crew ?? 0,
+    attachment: { stage: "docking" as const, until: station.tick + DOCKING_TICKS },
+  };
   return {
     ok: true,
     station: {

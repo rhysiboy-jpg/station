@@ -212,3 +212,36 @@ test("in a campaign, docks a module that has arrived at the port the player pick
   await expect(page.locator("#message")).toContainText("is docking");
   await expect(page.locator("#launches")).not.toContainText("waiting for a port");
 });
+
+test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await page.locator('[data-speed="0"]').click();
+  await expect(page.locator("#seats")).toHaveText("3 (crew cap 3)");
+
+  await page.getByRole("button", { name: "Plan a launch…" }).click();
+  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  await planner.locator('select[data-field="vehicle"]').selectOption("crew-capsule");
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await planner.getByRole("button", { name: /^Order for/ }).click();
+  await expect(planner).toBeHidden();
+  await expect(page.locator("#launches")).toContainText("Crew capsule");
+});
+
+test("in a campaign, runs a research contract's experiment in a lab rack", async ({ page }) => {
+  // Two lab racks in the habitat, and a research contract on the board.
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const modules = base.modules.map((m) => (m.type === "habitat" ? { ...m, slots: ["lab-rack", "lab-rack", null, null] as typeof m.slots } : m));
+  const ready = { ...base, modules, campaign: { ...campaign, board: [{ offerId: 50, contract: "cool-flames" as const }] } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "ready.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
+
+  const contracts = page.locator("#contracts");
+  await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
+  await contracts.getByLabel("Rack for Cool flames").selectOption({ index: 1 });
+  await expect(contracts).toContainText("Rack tended by crew");
+  await page.locator('[data-speed="10"]').click();
+  await expect(contracts).toContainText(/Quality 100%/);
+});
