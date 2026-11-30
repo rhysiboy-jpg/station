@@ -22,16 +22,6 @@
         <button type="button" id="remove">Remove module <kbd>X</kbd></button>
         <button type="button" id="undo">Undo <kbd>Ctrl Z</kbd></button>
       </div>
-      <h2 class="campaign-only">Chapter</h2>
-      <div class="list campaign-only" id="chapter"></div>
-      <h2 class="campaign-only">Launches</h2>
-      <div class="list campaign-only" id="launches"></div>
-      <h2 class="campaign-only">Contracts</h2>
-      <div class="list campaign-only" id="contracts"></div>
-      <h2 class="campaign-only">Jobs</h2>
-      <div class="list campaign-only" id="jobs"></div>
-      <h2 class="campaign-only">Development</h2>
-      <div class="list campaign-only" id="development"></div>
       <h2>Station</h2>
       <div class="list">
         <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
@@ -113,9 +103,30 @@
 
       <section class="panel alerts" id="alerts" hidden aria-label="Alerts"></section>
       <section class="panel inspector" id="inspector" hidden aria-label="Module inspector"></section>
-      <section class="panel economy campaign-only" id="economy" aria-label="Ledger, cargo and news"></section>
     </div>
 
+    <!-- The campaign's bar of buttons and news ticker, and the window each button opens. -->
+    <section class="panel window campaign-only" id="window" hidden role="dialog" aria-label="Campaign">
+      <header class="window-header">
+        <h2 id="window-title">Campaign</h2>
+        <button type="button" id="window-close" aria-label="Close">✕</button>
+      </header>
+      <div class="window-body">
+        <div class="list" data-page="chapter" id="chapter"></div>
+        <div class="list" data-page="contracts" id="contracts"></div>
+        <div class="list" data-page="launches" id="launches"></div>
+        <div class="list" data-page="jobs" id="jobs"></div>
+        <div class="list" data-page="development" id="development"></div>
+        <div class="economy" data-page="ledger" id="economy"></div>
+      </div>
+    </section>
+    <div class="bottom-bar campaign-only">
+      <nav class="toolbar" id="toolbar" aria-label="Campaign"></nav>
+      <button type="button" class="ticker" id="ticker" title="Open the ledger and the news" aria-label="News">
+        <span class="ticker-label">News</span><span class="ticker-window"><span id="ticker-text"></span></span>
+      </button>
+    </div>
+    <div class="notices" id="notices" aria-live="polite"></div>
     <p id="message" class="message" role="status" aria-live="polite"></p>
     <div class="panel banner" id="challenge-result" hidden role="alertdialog" aria-labelledby="challenge-result-title">
       <h2 id="challenge-result-title">Challenge complete</h2>

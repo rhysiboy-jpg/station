@@ -1,0 +1,114 @@
+// Things that happen while the player looks elsewhere: a notice when a launch
+// arrives (with a Dock button for a module) and when a module finishes docking,
+// and the news ticker along the bottom bar, showing each new story in turn.
+import { campaignOf, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
+
+/** How long a notice stays, in ms, unless it's waiting for the player. */
+const NOTICE_MS = 7000;
+
+export interface NoticeActions {
+  dock(arrivalId: number, module: ModuleTypeId): void;
+  openLedger(): void;
+}
+
+export interface Notices {
+  render(station: Station): void;
+  /** Forget what's been seen: a different station is loaded, so nothing in it is news. */
+  reset(station: Station): void;
+}
+
+export function bindNotices(actions: NoticeActions): Notices {
+  const stack = document.getElementById("notices") as HTMLElement;
+  const ticker = document.getElementById("ticker") as HTMLElement;
+  const tickerText = document.getElementById("ticker-text") as HTMLElement;
+  let seenArrivals = new Set<number>();
+  let docking = new Set<number>();
+  let newsSeen = 0;
+
+  ticker.addEventListener("click", () => actions.openLedger());
+
+  const notice = (text: string, button?: { label: string; act: () => void }) => {
+    const el = document.createElement("div");
+    el.className = "notice";
+    el.setAttribute("role", "status");
+    const p = document.createElement("span");
+    p.textContent = text;
+    el.append(p);
+    const remove = () => el.remove();
+    if (button) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = button.label;
+      b.addEventListener("click", () => {
+        button.act();
+        remove();
+      });
+      el.append(b);
+    }
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "notice-close";
+    close.setAttribute("aria-label", "Dismiss");
+    close.textContent = "✕";
+    close.addEventListener("click", remove);
+    el.append(close);
+    stack.append(el);
+    // A notice that offers an action waits for the player; others fade.
+    if (!button) setTimeout(remove, NOTICE_MS);
+  };
+
+  const snapshot = (station: Station) => {
+    const c = campaignOf(station);
+    seenArrivals = new Set(c?.arrivals.map((a) => a.id) ?? []);
+    docking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));
+    newsSeen = c?.news.at(-1)?.tick ?? -1;
+  };
+
+  return {
+    reset(station) {
+      stack.replaceChildren();
+      snapshot(station);
+      tickerText.textContent = "";
+    },
+    render(station) {
+      const c = campaignOf(station);
+      ticker.hidden = !c;
+      if (!c) return;
+
+      for (const a of c.arrivals) {
+        if (seenArrivals.has(a.id)) continue;
+        const name = MODULE_TYPES[a.module].name;
+        const text = a.crew ? `${a.crew} new crew arrived in their ${name.toLowerCase()}. Choose a port for it.` : `${name} arrived. Choose a port for it to dock at.`;
+        notice(text, { label: "Dock…", act: () => actions.dock(a.id, a.module) });
+      }
+      const nowDocking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));
+      for (const id of docking) {
+        const m = station.modules.find((x) => x.id === id);
+        if (!nowDocking.has(id) && m) {
+          notice(
+            m.attachment?.stage === "hook-up"
+              ? `The ${MODULE_TYPES[m.type].name.toLowerCase()} has docked. Its hook-up spacewalk is in the job queue.`
+              : `The ${MODULE_TYPES[m.type].name.toLowerCase()} has docked and is connected.`,
+          );
+        }
+      }
+      seenArrivals = new Set(c.arrivals.map((a) => a.id));
+      docking = nowDocking;
+
+      // The ticker shows the newest story, sliding in when it changes.
+      const latest = c.news.at(-1);
+      if (latest && latest.tick !== newsSeen) {
+        newsSeen = latest.tick;
+        const change = latest.change === 0 ? "" : ` (${latest.change > 0 ? "+" : "−"}${Math.abs(latest.change).toFixed(0)} interest)`;
+        tickerText.textContent = `${latest.text}${change}`;
+        ticker.title = `${latest.text}${change} (click for the ledger and all the news)`;
+        tickerText.className = latest.change < 0 ? "bad" : latest.change > 0 ? "good" : "";
+        tickerText.classList.remove("fresh");
+        void tickerText.offsetWidth; // restart the slide-in
+        tickerText.classList.add("fresh");
+      } else if (!latest && tickerText.textContent === "") {
+        tickerText.textContent = "No news yet. What happens on the station makes the news.";
+      }
+    },
+  };
+}

@@ -22,7 +22,13 @@ export function renderEconomy(station: Station): void {
   if (!c) return;
   const net = c.fundingPerOrbit - c.operatingCostPerOrbit;
   text("money", money(c.money), c.money < 0 ? "bad" : "");
-  text("money-flow", `${money(c.fundingPerOrbit)} / ${money(c.operatingCostPerOrbit)}`, net < 0 ? "warn" : "");
+  // Money in and out, each with its sign: out is always a red negative.
+  const flow = document.getElementById("money-flow");
+  if (flow) {
+    const html = `<span class="good">+${money(c.fundingPerOrbit)}</span> / <span class="bad">−${money(c.operatingCostPerOrbit)}</span>`;
+    if (flow.innerHTML !== html) flow.innerHTML = html;
+    flow.title = `Net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))} per orbit`;
+  }
   text("public-interest", `${c.publicInterest.toFixed(1)} / 100`, c.publicInterest < 15 ? "warn" : "");
   const orbits = (n: number | null) => (n === null ? "–" : n > 999 ? "999+ orbits" : `${Math.floor(n)} orbit${Math.floor(n) === 1 ? "" : "s"}`);
   text(
@@ -44,7 +50,7 @@ export function renderEconomy(station: Station): void {
     html.push(`<table class="ledger"><thead><tr><th>Orbit</th><th>In</th><th>Out</th><th>Interest</th></tr></thead><tbody>`);
     for (const e of [...c.ledger].reverse()) {
       html.push(
-        `<tr><td>${e.orbit}</td><td class="good">${money(e.funding)}</td><td>${money(e.operatingCost)}</td>` +
+        `<tr><td>${e.orbit}</td><td class="good">+${money(e.funding)}</td><td class="bad">−${money(e.operatingCost)}</td>` +
           `<td class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : ""}">${signed(e.publicInterestChange)}</td></tr>`,
       );
     }

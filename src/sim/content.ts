@@ -606,8 +606,12 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
 /** A module flies itself in and docks over about a quarter orbit. */
 export const DOCKING_TICKS = 300;
 
-/** Orbits between launch windows in low Earth orbit. */
-export const LAUNCH_WINDOW_ORBITS = 5;
+/**
+ * Orbits between launch windows in low Earth orbit: frequent, as low Earth
+ * orbit's advantage (higher orbits will have rarer windows). 5 felt like a
+ * needless penalty in the first campaign playtest.
+ */
+export const LAUNCH_WINDOW_ORBITS = 2;
 /** Orbits from launch to arrival at the station. */
 export const LAUNCH_TRANSIT_ORBITS = 2;
 /** How many windows ahead a launch can be ordered. */
@@ -950,9 +954,9 @@ export const CHAPTERS: Chapter[] = [
     ],
     publicInterest: 10,
     guide: [
-      { title: "Take a contract", text: "The Contracts list holds work for the station. Accept Sleep study: your crew already meet it." },
-      { title: "Plan a launch", text: "Open Plan a launch…, pick some equipment or supplies, and order it for the next window. It arrives 2 orbits later." },
-      { title: "Install it", text: "When it arrives, press Install beside it in the cargo hold, then click a module. Your crew will fit it as a job." },
+      { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Accept Sleep study: your crew already meet it." },
+      { title: "Plan a launch", text: "Open Launches, then Plan a launch…: pick some equipment or supplies and order it for the next window. It arrives 2 orbits later." },
+      { title: "Install it", text: "When it arrives, open Ledger, press Install beside it in the cargo hold, then click a module. Your crew will fit it as a job." },
     ],
   },
   {
@@ -969,9 +973,9 @@ export const CHAPTERS: Chapter[] = [
     ],
     publicInterest: 15,
     guide: [
-      { title: "Order a lab", text: "Plan a launch on a module carrier and choose the lab. Mind the mass and the price." },
-      { title: "Dock it", text: "When it arrives, press Dock… and pick a free port. A hook-up spacewalk follows." },
-      { title: "Run an experiment", text: "Accept a research contract, fit a lab rack, and choose the rack in the contract. Keep the lab in its temperature band." },
+      { title: "Order a lab", text: "In Launches, plan a launch on a module carrier and choose the lab. Mind the mass and the price." },
+      { title: "Dock it", text: "When it arrives, press Dock… on the notice (or in Launches) and pick a free port. A hook-up spacewalk follows." },
+      { title: "Run an experiment", text: "Accept a research contract, fit a lab rack in the lab, and choose the rack in the contract. Keep the lab in its temperature band." },
     ],
   },
 ];

@@ -200,7 +200,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(3);
     // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
-    // Orbit 103 with $53M to spare on 2026-11-30, after contract rewards were rebalanced.
+    // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
   });
 
