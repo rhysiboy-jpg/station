@@ -100,7 +100,7 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 |---|---|---|
 | 1. Seed | Keep the 2 starting crew safe for a few orbits; order a first launch, then install and fit what arrives; finish a first commercial contract | Money, launches, installing, contracts |
 | 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
-| 3. Open for business | Reach a level of funding; host a commercial payload | **Wear**, **Debris strikes**, **Spare parts**, shielding; **Controversial contracts** start |
+| 3. Open for business | Reach a level of funding; host a commercial payload | **Wear**, **Debris strikes**, **Spare parts**, **Shielding**; damage (**Leaks**, **Fires**, **Hatches**); **Controversial contracts** start |
 | 4. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
 | 5. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
 
@@ -136,13 +136,25 @@ Science is **Experiments** with a quality, not raw data. A contract's experiment
 - **Supplies** are water and food. **Food** is about 1.8 kg per person per day (the ISS figure including packaging), kept in the cargo hold; running short warns and then fails like water does.
 - Self-sufficiency means a set number of orbits with no supplies launch: food from **Greenhouses** (water and power in, a little oxygen out), water from better recyclers and the **Harvester**'s ice, **Spare parts** from the **Workshop** using the harvester's ore.
 
+### Damage
+
+_From chapter 3, with **Wear** and **Debris strikes**. Real precedents: the Mir fire and the Spektr collision (1997), the slow leak in the ISS's Zvezda module, and a patched hole in a Soyuz (2018)._
+
+- **Leaks** bleed air out of one module, faster for bigger holes. Crew find them (a **Job**, longer for small holes) and patch them (a Job using **Spare parts**).
+- **Fires** burn oxygen and make heat and smoke, a new air warning with its own limits like CO2. They spread to attached modules through open **Hatches**. Crew put them out with extinguishers, a supply. Closing the hatches instead starves the fire, but the module burns out: **Offline** until repaired.
+- **Hatches** on any **Connection** between pressurised modules can be closed, cutting it out of the air network. That's the main emergency response, and a layout puzzle: a module at the end of a branch is easy to seal off, a leaking hub cuts the station in two.
+- **Causes**: **Wear** (worn equipment can catch fire), **Debris strikes** (leaks and damaged equipment), docking mishaps, and rare **Bursts** of a battery or pressure tank, which start a fire or a leak. Causes come from the campaign's seed, so a campaign stays deterministic.
+- **The front matters**: most debris comes from the direction of travel, so the station has a front edge. What faces forward and where **Shielding** goes are layout choices.
+- **No one dies.** Crew always leave a damaged module through an open hatch, as in evacuation today. If they can't get out, the station is **Abandoned**.
+- Easy has no damage; Hard has more. A sandbox switch for damage, and a damage challenge, can come later.
+
 ### Story and guidance
 
 Text lives in data, like parts. **Briefings** from mission control open each chapter: its goal, why it matters, its milestones. **News** reacts to what happens and explains every change in public interest ("Your crystal-growth results feed a new cancer drug trial: public interest +12"; "Weapons-testing contract draws protests: −20"). Contract text says who is asking and why. Each chapter's first steps are guided like the first-play tour, with hints switchable off.
 
 ### Difficulty
 
-Three levels ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)): Easy has more funding, cheaper and more frequent launches, no wear or debris, longer grace; Standard is as designed; Hard has less funding, pricier and rarer launches, more debris, shorter grace, offline modules that cut their networks, and a single overwritten save (ironman).
+Three levels ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)): Easy has more funding, cheaper and more frequent launches, no wear, debris or damage, longer grace; Standard is as designed; Hard has less funding, pricier and rarer launches, more debris and damage, shorter grace, offline modules that cut their networks, and a single overwritten save (ironman).
 
 ### Orbits
 
@@ -165,7 +177,7 @@ Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly
 
 Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
 
-Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking, hook-up, spacewalks from the core node, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
+Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking, hook-up, spacewalks from the core node, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
 ## The prototype
 

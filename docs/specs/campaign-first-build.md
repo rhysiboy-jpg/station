@@ -166,7 +166,7 @@ A **Campaign** mode alongside the **Sandbox**, covering the first two **Chapters
 
 ## Out of Scope
 
-Chapters 3 to 5. **Wear**, **Debris strikes**, **Spare parts** and shielding. **Controversial contracts** and **Breakthroughs**. The **Greenhouse**, **Harvester** and **Workshop**, and self-sufficiency. Orbits other than LEO, reboosts and fuel. **Partners** and **Standing** (sponsors are names only). Easy, Hard and ironman saves. Crew rotation. Removing or moving whole modules, and the arm moving modules. Experiments with vibration conditions or special lab equipment. Heavy lifters beyond what chapter 2 needs. Sound, mobile layout, multiplayer.
+Chapters 3 to 5. **Wear**, **Debris strikes**, **Spare parts** and **Shielding**. Damage: **Leaks**, **Fires**, **Bursts** and closing **Hatches** (chapter 3). **Controversial contracts** and **Breakthroughs**. The **Greenhouse**, **Harvester** and **Workshop**, and self-sufficiency. Orbits other than LEO, reboosts and fuel. **Partners** and **Standing** (sponsors are names only). Easy, Hard and ironman saves. Crew rotation. Removing or moving whole modules, and the arm moving modules. Experiments with vibration conditions or special lab equipment. Heavy lifters beyond what chapter 2 needs. Sound, mobile layout, multiplayer.
 
 ## Further Notes
 
