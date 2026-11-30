@@ -62,9 +62,10 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  overflow-y: auto;
   pointer-events: none;
 }
-.right-column .panel { position: relative; pointer-events: auto; }
+.right-column .panel { position: relative; pointer-events: auto; flex-shrink: 0; }
 .right-column .panel[hidden] { display: none; }
 
 .inspector {
@@ -345,8 +346,7 @@ html, body {
 
 /* Campaign or sandbox: each hides the other's controls. */
 body:not(.campaign) .campaign-only,
-.campaign .sandbox-only,
-.campaign .inspector [data-unfit] { display: none; }
+.campaign .sandbox-only { display: none; }
 
 .start { width: min(440px, calc(100vw - 32px)); border-color: var(--line); }
 .start h2 { color: inherit; }
@@ -369,3 +369,22 @@ body:not(.campaign) .campaign-only,
 .ledger th:first-child, .ledger td:first-child { text-align: left; }
 .news { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 11px; line-height: 1.4; }
 .small { margin: 4px 0 0; font-size: 11px; }
+
+/* Launches, the launch planner and the job queue (campaign). */
+.launch, .job { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: 11px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.launch small, .job small { color: var(--muted); }
+.launch-actions, .job-actions { display: flex; gap: 4px; }
+.launch-actions button, .job-actions button { width: auto; padding: 2px 6px; }
+.job-bar { grid-column: 1 / -1; height: 4px; background: #050d18; border-radius: 2px; overflow: hidden; }
+.job-bar span { display: block; height: 100%; background: var(--accent); }
+.job.waiting .job-bar span { background: var(--muted); }
+.job.paused .job-bar span { background: var(--warning); }
+.planner { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow-y: auto; border-color: var(--line); text-align: left; }
+.planner h2 { color: inherit; text-align: center; }
+.planner .setting { margin-bottom: 6px; }
+.manifest { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; font-size: 11px; }
+.manifest li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.manifest small { color: var(--muted); }
+.stepper { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.stepper button { width: 22px; padding: 0; }
+button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px; }

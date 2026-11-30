@@ -52,7 +52,9 @@ export function renderEconomy(station: Station): void {
   html.push(`<h2>Cargo hold</h2><dl class="totals cargo">`);
   html.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
   const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
-  for (const [id, n] of equipment) html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}</dd>`);
+  for (const [id, n] of equipment) {
+    html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n} <button type="button" class="inline" data-install="${id}">Install</button></dd>`);
+  }
   html.push(`</dl>`);
   if (equipment.length === 0) html.push(`<p class="muted">No equipment waiting to be installed.</p>`);
   html.push(`<h2>News</h2>`);

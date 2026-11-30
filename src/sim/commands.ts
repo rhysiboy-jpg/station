@@ -1,5 +1,5 @@
 import { startChallenge } from "./challenge";
-import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type ModuleTypeId } from "./content";
+import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId } from "./content";
 import {
   clearBlockedHardpoints,
   fitEquipment,
@@ -9,6 +9,8 @@ import {
   type MountRejection,
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
+import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
+import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 
@@ -25,6 +27,19 @@ export type Command =
   | { type: "difficulty"; difficulty: Difficulty }
   /** Start a challenge on the station as it stands, or null to return to free play. Not undone by undo. */
   | { type: "challenge"; challenge: ChallengeId | null }
+  /** Campaign: book a launch for a window, paying now. */
+  | { type: "order-launch"; vehicle: LaunchVehicleId; window: number; manifest: Manifest }
+  /** Campaign: change an order before its window; only the difference is paid. */
+  | { type: "change-launch"; launchId: number; vehicle: LaunchVehicleId; window: number; manifest: Manifest }
+  /** Campaign: cancel an order before its window, for a full refund. */
+  | { type: "cancel-launch"; launchId: number }
+  /** Campaign: queue a job to install equipment from the cargo hold. */
+  | { type: "queue-install"; moduleId: ModuleId; mount: MountRef; equipment: EquipmentTypeId }
+  /** Campaign: queue a job to take equipment out, back to the cargo hold. */
+  | { type: "queue-removal"; moduleId: ModuleId; mount: MountRef }
+  | { type: "cancel-job"; jobId: number }
+  /** Move a job to this place in the queue (0 is first). */
+  | { type: "move-job"; jobId: number; to: number }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -44,6 +59,8 @@ export type RejectionReason =
   | "no-crew"
   | "abandoned"
   | "campaign"
+  | LaunchRejection
+  | JobRejection
   | MountRejection;
 
 export type CommandResult =
@@ -96,6 +113,20 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return assignCrew(station, command);
     case "move-crew":
       return moveCrew(station, command);
+    case "order-launch":
+      return withNothingDisplaced(bookLaunch(station, command.vehicle, command.window, command.manifest));
+    case "change-launch":
+      return withNothingDisplaced(bookLaunch(station, command.vehicle, command.window, command.manifest, command.launchId));
+    case "cancel-launch":
+      return withNothingDisplaced(cancelLaunch(station, command.launchId));
+    case "queue-install":
+      return withNothingDisplaced(queueInstall(station, command.moduleId, command.mount, command.equipment));
+    case "queue-removal":
+      return withNothingDisplaced(queueRemoval(station, command.moduleId, command.mount));
+    case "cancel-job":
+      return withNothingDisplaced(cancelJob(station, command.jobId));
+    case "move-job":
+      return withNothingDisplaced(moveJob(station, command.jobId, command.to));
     case "challenge":
       if (command.challenge !== null && station.abandoned) {
         return { ok: false, reason: "abandoned", message: "This station has been abandoned. Start a new one first." };
@@ -259,4 +290,9 @@ export function crewSourceFor(station: Station, to: ModuleId): ModuleId | undefi
 
 function withBuildChange(station: Station, modules: PlacedModule[], nextModuleId: ModuleId): Station {
   return { ...station, modules, nextModuleId, history: [...station.history, station.modules] };
+}
+
+/** Campaign commands never knock equipment off. */
+function withNothingDisplaced(result: { ok: true; station: Station } | { ok: false; reason: RejectionReason; message: string }): CommandResult {
+  return result.ok ? { ...result, displaced: [] } : result;
 }

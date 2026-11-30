@@ -4,6 +4,9 @@ export { advance } from "./simulation";
 export { campaignOf, createCampaign } from "./campaign";
 export type { CampaignReport, CampaignState, CargoHold, LedgerEntry, NewsItem } from "./campaign";
 export { nextRandom } from "./random";
+export { launchPrice, launchWindowsAfter, manifestMass } from "./launches";
+export type { Job, JobKind, JobReport } from "./jobs";
+export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";
 export { lifeSupportOf } from "./lifeSupport";
@@ -47,6 +50,14 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CAMPAIGN_START,
   CAMPAIGN_ECONOMY,
   FOOD_LOW_ORBITS,
+  LAUNCH_VEHICLES,
+  LAUNCH_WINDOW_ORBITS,
+  LAUNCH_TRANSIT_ORBITS,
+  LAUNCH_WINDOWS_AHEAD,
+  EQUIPMENT_COSTS,
+  MODULE_COSTS,
+  SUPPLY_COSTS,
+  JOB_TICKS,
   PUBLIC_INTEREST_EVENTS,
 } from "./content";
 export type {
@@ -65,4 +76,7 @@ export type {
   Hold,
   Goal,
   PublicInterestEvent,
+  LaunchVehicleId,
+  LaunchVehicle,
+  PartCost,
 } from "./content";

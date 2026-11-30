@@ -143,3 +143,28 @@ test("starts a campaign from the start screen, with money and no build tools", a
   await expect(page.locator("#money")).toHaveText("$100.0M");
   await expect(page.getByRole("dialog", { name: "New game" })).toBeHidden();
 });
+
+test("in a campaign, orders a launch, cancels it, and queues a removal job", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await page.locator("[data-speed=\"0\"]").click();
+
+  // Plan a launch with a lab rack and some food, and order it.
+  await page.getByRole("button", { name: "Plan a launch…" }).click();
+  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  await planner.getByRole("button", { name: "More: Lab rack" }).click();
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner).toContainText("510 / 3000 kg");
+  await planner.getByRole("button", { name: /^Order for/ }).click();
+  await expect(planner).toBeHidden();
+  await expect(page.locator("#money")).toHaveText("$55.0M");
+  await expect(page.locator("#launches")).toContainText("lifts off orbit 6");
+
+  // Cancel it for a full refund.
+  await page.locator("#launches").getByRole("button", { name: "Cancel" }).click();
+  await expect(page.locator("#money")).toHaveText("$100.0M");
+
+  // Take the battery out of the core node: a job for the crew.
+  await clickCell(page, 0, 0);
+  await page.locator("#inspector").getByRole("button", { name: "Remove" }).first().click();
+  await expect(page.locator("#jobs")).toContainText("Remove battery");
+});

@@ -512,3 +512,78 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
     text: "Crew were forced out of the {module} as it failed. Footage of the evacuation leads the evening news.",
   },
 };
+
+// Launches (campaign only). Masses in kg, prices in $M. Real figures where they
+// exist, rounded: launch prices are what a cargo service charges per flight;
+// part prices are the hardware, not the ride.
+
+export type LaunchVehicleId = "light-cargo" | "medium-cargo";
+
+export interface LaunchVehicle {
+  name: string;
+  /** Most it can carry, in kg. */
+  massLimit: number;
+  /** Price per flight, in $M. */
+  price: number;
+  /** Crew it can carry up, who then keep it docked as an escape vehicle (later). */
+  seats: number;
+  /** Whether it can carry a whole module (later). */
+  carriesModule: boolean;
+}
+
+export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
+  /** Like a Cygnus: about 3.5 tonnes up. */
+  "light-cargo": { name: "Light cargo vehicle", massLimit: 3000, price: 40, seats: 0, carriesModule: false },
+  /** Like a cargo Dragon: about 6 tonnes up. */
+  "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false },
+};
+
+/** Orbits between launch windows in low Earth orbit. */
+export const LAUNCH_WINDOW_ORBITS = 5;
+/** Orbits from launch to arrival at the station. */
+export const LAUNCH_TRANSIT_ORBITS = 2;
+/** How many windows ahead a launch can be ordered. */
+export const LAUNCH_WINDOWS_AHEAD = 3;
+
+export interface PartCost {
+  /** kg. */
+  mass: number;
+  /** $M. */
+  price: number;
+}
+
+export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
+  "solar-panel": { mass: 350, price: 4 },
+  radiator: { mass: 250, price: 2 },
+  antenna: { mass: 100, price: 1.5 },
+  // About one ISS lithium-ion battery unit.
+  battery: { mass: 200, price: 2 },
+  // The ISS oxygen generation assembly is about 680 kg.
+  "oxygen-generator": { mass: 700, price: 10 },
+  "water-recycler": { mass: 800, price: 10 },
+  // An ISS standard payload rack, outfitted.
+  "lab-rack": { mass: 500, price: 5 },
+  "data-storage": { mass: 30, price: 0.5 },
+};
+
+/** Modules arrive on vehicles that can carry them (later). */
+export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
+  "core-node": { mass: 9000, price: 40 },
+  corridor: { mass: 4000, price: 20 },
+  habitat: { mass: 15000, price: 90 },
+  "life-support": { mass: 8000, price: 50 },
+  lab: { mass: 14000, price: 80 },
+  truss: { mass: 6000, price: 25 },
+};
+
+/** Supplies by the kg: the goods themselves; the launch price covers the ride. */
+export const SUPPLY_COSTS = {
+  food: { pricePerKg: 0.002 },
+  water: { pricePerKg: 0.001 },
+} as const;
+
+/**
+ * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
+ * An install is about 20 minutes of game time; a removal half that.
+ */
+export const JOB_TICKS = { install: 240, removal: 120 } as const;

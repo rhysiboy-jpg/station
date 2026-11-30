@@ -1,0 +1,204 @@
+// The campaign's launches and jobs: the launch list and planner, and the job
+// queue. Buttons are handled by delegation on each container, so the panels
+// can be patched in place every frame without losing clicks.
+import {
+  campaignOf,
+  EQUIPMENT_COSTS,
+  EQUIPMENT_TYPES,
+  launchPrice,
+  LAUNCH_TRANSIT_ORBITS,
+  LAUNCH_VEHICLES,
+  manifestMass,
+  MODULE_TYPES,
+  TICKS_PER_ORBIT,
+  type Command,
+  type EquipmentTypeId,
+  type LaunchVehicleId,
+  type Manifest,
+  type Station,
+} from "../sim";
+import { patch } from "./patch";
+
+export interface CampaignActions {
+  /** Runs a command; returns whether it was accepted. */
+  run(command: Command): boolean;
+  current(): Station;
+  changed(): void;
+}
+
+const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
+const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
+const SUPPLY_STEP = 10;
+
+function render(el: HTMLElement, html: string): void {
+  const next = document.createElement("div");
+  next.innerHTML = html;
+  if (!patch(el, next)) el.replaceChildren(...next.childNodes);
+}
+
+/** The planner's draft: a new order, or changes to an existing one. */
+interface Draft {
+  launchId: number | null;
+  vehicle: LaunchVehicleId;
+  window: number;
+  manifest: Manifest;
+}
+
+export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
+  const launchesEl = document.getElementById("launches") as HTMLElement;
+  const jobsEl = document.getElementById("jobs") as HTMLElement;
+  const planner = document.getElementById("planner") as HTMLElement;
+  const body = document.getElementById("planner-body") as HTMLElement;
+  const confirm = document.getElementById("planner-confirm") as HTMLButtonElement;
+  let draft: Draft | null = null;
+
+  const openPlanner = (next: Draft) => {
+    draft = next;
+    planner.hidden = false;
+    actions.changed();
+  };
+  const closePlanner = () => {
+    draft = null;
+    planner.hidden = true;
+    actions.changed();
+  };
+
+  launchesEl.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    const c = campaignOf(actions.current());
+    if (!button || !c) return;
+    if (button.dataset.plan !== undefined) {
+      openPlanner({ launchId: null, vehicle: "light-cargo", window: c.windows[0] ?? 0, manifest: { equipment: {}, food: 0, water: 0 } });
+    }
+    const id = Number(button.dataset.launch);
+    const launch = c.launches.find((l) => l.id === id);
+    if (button.dataset.change !== undefined && launch) {
+      openPlanner({ launchId: id, vehicle: launch.vehicle, window: launch.window, manifest: structuredClone(launch.manifest) });
+    }
+    if (button.dataset.cancel !== undefined && launch) actions.run({ type: "cancel-launch", launchId: id });
+  });
+
+  body.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    if (!button || !draft) return;
+    const step = Number(button.dataset.step);
+    const item = button.dataset.item;
+    if (item === "food" || item === "water") draft.manifest[item] = Math.max(0, draft.manifest[item] + step * SUPPLY_STEP);
+    else if (item) {
+      const id = item as EquipmentTypeId;
+      draft.manifest.equipment[id] = Math.max(0, (draft.manifest.equipment[id] ?? 0) + step);
+    }
+    actions.changed();
+  });
+  body.addEventListener("change", (e) => {
+    const select = e.target as HTMLSelectElement;
+    if (!draft) return;
+    if (select.dataset.field === "vehicle") draft.vehicle = select.value as LaunchVehicleId;
+    if (select.dataset.field === "window") draft.window = Number(select.value);
+    actions.changed();
+  });
+  confirm.addEventListener("click", () => {
+    if (!draft) return;
+    const command: Command =
+      draft.launchId === null
+        ? { type: "order-launch", vehicle: draft.vehicle, window: draft.window, manifest: draft.manifest }
+        : { type: "change-launch", launchId: draft.launchId, vehicle: draft.vehicle, window: draft.window, manifest: draft.manifest };
+    if (actions.run(command)) closePlanner();
+  });
+  document.getElementById("planner-cancel")?.addEventListener("click", closePlanner);
+
+  jobsEl.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    if (!button) return;
+    const jobId = Number(button.dataset.job);
+    if (button.dataset.cancelJob !== undefined) actions.run({ type: "cancel-job", jobId });
+    if (button.dataset.to !== undefined) actions.run({ type: "move-job", jobId, to: Number(button.dataset.to) });
+  });
+
+  function renderPlanner(station: Station): void {
+    const c = campaignOf(station);
+    if (!draft || !c) {
+      if (!planner.hidden) closePlanner();
+      return;
+    }
+    // A window that has passed while planning moves to the soonest one.
+    if (!c.windows.includes(draft.window)) draft.window = c.windows[0] ?? draft.window;
+    const vehicle = LAUNCH_VEHICLES[draft.vehicle];
+    const mass = manifestMass(draft.manifest);
+    const price = launchPrice(draft.vehicle, draft.manifest);
+    const paid = draft.launchId === null ? 0 : (c.launches.find((l) => l.id === draft?.launchId)?.paid ?? 0);
+    const after = c.money + paid - price;
+    const row = (item: string, name: string, count: string, note: string) =>
+      `<li><span>${name} <small>${note}</small></span><span class="stepper">` +
+      `<button type="button" data-item="${item}" data-step="-1" aria-label="Fewer: ${name}">−</button>${count}` +
+      `<button type="button" data-item="${item}" data-step="1" aria-label="More: ${name}">+</button></span></li>`;
+    const html: string[] = [
+      `<label class="setting">Vehicle <select data-field="vehicle">` +
+        (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[])
+          .map((id) => `<option value="${id}"${id === draft?.vehicle ? " selected" : ""}>${LAUNCH_VEHICLES[id].name} · ${LAUNCH_VEHICLES[id].massLimit} kg · ${money(LAUNCH_VEHICLES[id].price)}</option>`)
+          .join("") +
+        `</select></label>`,
+      `<label class="setting">Window <select data-field="window">` +
+        c.windows.map((w) => `<option value="${w}"${w === draft?.window ? " selected" : ""}>Orbit ${orbitOfTick(w)}</option>`).join("") +
+        `</select></label>`,
+      `<ul class="manifest">`,
+      ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
+        row(id, EQUIPMENT_TYPES[id].name, String(draft?.manifest.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`),
+      ),
+      row("food", "Food", `${draft.manifest.food} kg`, `±${SUPPLY_STEP} kg`),
+      row("water", "Water", `${draft.manifest.water} kg`, `±${SUPPLY_STEP} kg`),
+      `</ul>`,
+      `<dl class="totals">`,
+      `<dt>Mass</dt><dd class="${mass > vehicle.massLimit ? "bad" : ""}">${Math.round(mass)} / ${vehicle.massLimit} kg</dd>`,
+      `<dt>Price</dt><dd>${money(price)}${paid > 0 ? ` <small>(${money(paid)} already paid)</small>` : ""}</dd>`,
+      `<dt>Money after</dt><dd class="${after < 0 ? "bad" : ""}">${money(after)}</dd>`,
+      `<dt>Arrives</dt><dd>orbit ${orbitOfTick(draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT)}</dd>`,
+      `</dl>`,
+    ];
+    (document.getElementById("planner-title") as HTMLElement).textContent = draft.launchId === null ? "Plan a launch" : "Change a launch";
+    confirm.textContent = draft.launchId === null ? `Order for ${money(price)}` : "Save changes";
+    render(body, html.join(""));
+  }
+
+  return {
+    render(station) {
+      const c = campaignOf(station);
+      if (!c) return;
+      const launches: string[] = [];
+      for (const l of c.launches) {
+        const when = l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`;
+        launches.push(
+          `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
+            (l.status === "ordered"
+              ? `<span class="launch-actions"><button type="button" data-change data-launch="${l.id}">Change</button><button type="button" data-cancel data-launch="${l.id}">Cancel</button></span>`
+              : "") +
+            `</div>`,
+        );
+      }
+      if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);
+      launches.push(`<button type="button" data-plan>Plan a launch…</button>`);
+      render(launchesEl, launches.join(""));
+
+      const jobs: string[] = [];
+      const name = (id: number) => {
+        const m = station.modules.find((x) => x.id === id);
+        return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
+      };
+      c.jobs.forEach((j, i) => {
+        const what = `${j.kind === "install" ? "Install" : "Remove"} ${EQUIPMENT_TYPES[j.equipment].name.toLowerCase()}`;
+        const state = j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : "waiting for crew";
+        jobs.push(
+          `<div class="job ${j.state}"><span>${what}<br /><small>${name(j.moduleId)} · ${state}</small></span>` +
+            `<span class="job-actions">` +
+            `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
+            `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
+            `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button></span>` +
+            `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
+        );
+      });
+      if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
+      render(jobsEl, jobs.join(""));
+      renderPlanner(station);
+    },
+  };
+}

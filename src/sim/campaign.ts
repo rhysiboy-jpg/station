@@ -5,12 +5,16 @@ import {
   CAMPAIGN_ECONOMY,
   CAMPAIGN_START,
   CREW,
+  LAUNCH_VEHICLES,
+  LAUNCH_WINDOWS_AHEAD,
   MODULE_TYPES,
   PUBLIC_INTEREST_EVENTS,
   type EquipmentTypeId,
   type PublicInterestEvent,
 } from "./content";
 import type { Placement } from "./geometry";
+import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
+import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { networksOf } from "./networks";
 import { crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -65,6 +69,12 @@ export interface CampaignState {
   waterUsedLastOrbit: number | null;
   /** Recent news, oldest first. */
   news: NewsItem[];
+  /** Launches ordered and in flight, in the order they were booked. */
+  launches: LaunchOrder[];
+  nextLaunchId: number;
+  /** The job queue, in the order crew take jobs. */
+  jobs: Job[];
+  nextJobId: number;
 }
 
 export interface CampaignReport {
@@ -83,6 +93,12 @@ export interface CampaignReport {
   foodOrbitsLeft: number | null;
   /** Orbits the water aboard lasts at the last orbit's rate, or null before an orbit has passed or when none was used. */
   waterOrbitsLeft: number | null;
+  /** The launch windows that can be booked now, soonest first (ticks). */
+  windows: number[];
+  launches: LaunchReport[];
+  jobs: JobReport[];
+  /** Crew in each module who are on a job this tick, and so not tending racks. */
+  crewOnJobs: Record<ModuleId, number>;
 }
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
@@ -107,6 +123,10 @@ export function campaignOf(station: Station): CampaignReport | null {
     cargo: c.cargo,
     foodOrbitsLeft: foodPerOrbit(station) > 0 ? c.cargo.food / foodPerOrbit(station) : null,
     waterOrbitsLeft: c.waterUsedLastOrbit && c.waterUsedLastOrbit > 0 ? waterAboard(station) / c.waterUsedLastOrbit : null,
+    windows: launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD),
+    launches: c.launches.map((l) => launchReport(station, l)),
+    jobs: jobReports(station),
+    crewOnJobs: jobAssignments(station).busy,
   };
 }
 
@@ -171,6 +191,10 @@ export function createCampaign(seed: number): Station {
       cargo: { ...CAMPAIGN_START.cargo, equipment: {} },
       waterAtOrbitStart: 0,
       waterUsedLastOrbit: null,
+      launches: [],
+      nextLaunchId: 1,
+      jobs: [],
+      nextJobId: 1,
     },
   };
   return { ...station, campaign: { ...(station.campaign as CampaignState), waterAtOrbitStart: waterAboard(station) } };
@@ -202,13 +226,25 @@ export function settleCampaign(before: Station, after: Station): Station {
     if ((before.modules.find((m) => m.id === id)?.crew ?? 0) > 0) happen("crew-evacuated", id);
   }
 
+  // Launches arriving unload into the hold. Water delivered isn't water used.
+  let { money, ledger, publicInterestAtOrbitStart, waterAtOrbitStart, waterUsedLastOrbit } = c;
+  let delivered = c.cargo;
+  const arriving = arrivingAt(c.launches, after.tick);
+  for (const launch of arriving) {
+    const equipment = { ...delivered.equipment };
+    for (const [id, n] of Object.entries(launch.manifest.equipment) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
+    delivered = { food: delivered.food + launch.manifest.food, water: delivered.water + launch.manifest.water, equipment };
+    waterAtOrbitStart += launch.manifest.water;
+    news.push({ tick: after.tick, text: `The ${LAUNCH_VEHICLES[launch.vehicle].name.toLowerCase()} has arrived: its cargo is in the hold.`, change: 0 });
+  }
+  const launches = arriving.length > 0 ? c.launches.filter((l) => !arriving.includes(l)) : c.launches;
+
   // Crew eat from the hold, and the hold tops up the tanks.
-  const eaten = Math.min(c.cargo.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
-  const poured = topUpTanks(after, c.cargo.water);
-  const cargo: CargoHold = { ...c.cargo, food: c.cargo.food - eaten, water: poured.hold };
+  const eaten = Math.min(delivered.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
+  const poured = topUpTanks(after, delivered.water);
+  const cargo: CargoHold = { ...delivered, food: delivered.food - eaten, water: poured.hold };
   const settled: Station = { ...after, water: poured.water, campaign: { ...c, cargo } };
 
-  let { money, ledger, publicInterestAtOrbitStart, waterAtOrbitStart, waterUsedLastOrbit } = c;
   if (after.tick % TICKS_PER_ORBIT === 0) {
     const aboard = waterAboard(settled);
     waterUsedLastOrbit = waterAtOrbitStart - aboard;
@@ -224,7 +260,7 @@ export function settleCampaign(before: Station, after: Station): Station {
     publicInterestAtOrbitStart = publicInterest;
   }
 
-  return {
+  return stepJobs(before, {
     ...settled,
     campaign: {
       ...c,
@@ -236,6 +272,7 @@ export function settleCampaign(before: Station, after: Station): Station {
       news: news.slice(-CAMPAIGN_ECONOMY.newsKept),
       waterAtOrbitStart,
       waterUsedLastOrbit,
+      launches,
     },
-  };
+  });
 }

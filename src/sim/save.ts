@@ -2,6 +2,9 @@
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import {
+  JOB_TICKS,
+  LAUNCH_VEHICLES,
+  type LaunchVehicleId,
   CAMPAIGN_ECONOMY,
   CAMPAIGN_START,
   CHALLENGES,
@@ -14,6 +17,8 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
+import type { Job } from "./jobs";
+import type { LaunchOrder } from "./launches";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
@@ -272,6 +277,12 @@ function readCampaign(value: unknown): CampaignState | null {
     waterUsedLastOrbit:
       c.cargo === undefined || c.waterUsedLastOrbit === null ? null : finite(c.waterUsedLastOrbit, "campaign.waterUsedLastOrbit"),
     cargo: c.cargo === undefined ? { ...CAMPAIGN_START.cargo, equipment: {} } : readCargo(c.cargo),
+    // Campaigns saved before launches have none booked.
+    launches: c.launches === undefined ? [] : array(c.launches, "campaign.launches").map((v, i) => readLaunch(v, `campaign.launches.${i}`)),
+    nextLaunchId: c.nextLaunchId === undefined ? 1 : wholeNumber(c.nextLaunchId, "campaign.nextLaunchId"),
+    // Campaigns saved before the job queue have none.
+    jobs: c.jobs === undefined ? [] : array(c.jobs, "campaign.jobs").map((v, i) => readJob(v, `campaign.jobs.${i}`)),
+    nextJobId: c.nextJobId === undefined ? 1 : wholeNumber(c.nextJobId, "campaign.nextJobId"),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
       if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
@@ -280,13 +291,50 @@ function readCampaign(value: unknown): CampaignState | null {
   };
 }
 
+function readEquipmentCounts(value: unknown, field: string): Partial<Record<EquipmentTypeId, number>> {
+  return record(value, field, (v, k) => {
+    if (!(k in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
+    return wholeNumber(v, `${field}.${k}`);
+  });
+}
+
 function readCargo(value: unknown): CampaignState["cargo"] {
   const c = object(value, "campaign.cargo");
-  const equipment = record(c.equipment, "campaign.cargo.equipment", (v, k) => {
-    if (!(k in EQUIPMENT_TYPES)) fail("The cargo hold holds equipment the game doesn't know.");
-    return wholeNumber(v, `campaign.cargo.equipment.${k}`);
-  });
+  const equipment = readEquipmentCounts(c.equipment, "campaign.cargo.equipment");
   return { food: amount(c.food, "campaign.cargo.food"), water: amount(c.water, "campaign.cargo.water"), equipment };
+}
+
+function readJob(value: unknown, field: string): Job {
+  const j = object(value, field);
+  if (typeof j.kind !== "string" || !(j.kind in JOB_TICKS)) fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+  const mount = object(j.mount, `${field}.mount`);
+  if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
+  return {
+    id: wholeNumber(j.id, `${field}.id`),
+    kind: j.kind as Job["kind"],
+    moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
+    mount: { kind: mount.kind, index: wholeNumber(mount.index, `${field}.mount.index`) },
+    equipment: j.equipment as EquipmentTypeId,
+    progress: wholeNumber(j.progress, `${field}.progress`),
+  };
+}
+
+function readLaunch(value: unknown, field: string): LaunchOrder {
+  const l = object(value, field);
+  if (typeof l.vehicle !== "string" || !(l.vehicle in LAUNCH_VEHICLES)) fail(`Part of the save is broken: ${field}.vehicle isn't a launch vehicle.`);
+  const m = object(l.manifest, `${field}.manifest`);
+  return {
+    id: wholeNumber(l.id, `${field}.id`),
+    vehicle: l.vehicle as LaunchVehicleId,
+    window: wholeNumber(l.window, `${field}.window`),
+    manifest: {
+      equipment: readEquipmentCounts(m.equipment, `${field}.manifest.equipment`),
+      food: amount(m.food, `${field}.manifest.food`),
+      water: amount(m.water, `${field}.manifest.water`),
+    },
+    paid: amount(l.paid, `${field}.paid`),
+  };
 }
 
 function readAir(value: unknown, field: string): Air {
