@@ -1,4 +1,5 @@
 // Advancing the simulation tick by tick.
+import { settleCampaign } from "./campaign";
 import { stepChallenge } from "./challenge";
 import { stepData } from "./data";
 import { stepFailure } from "./failure";
@@ -14,10 +15,10 @@ export function advance(station: Station, ticks: number): Station {
   return current;
 }
 
-/** Every system reads the same starting state and power verdict, so their order doesn't matter. */
+/** Every system reads the same starting state and power verdict, so their order doesn't matter. The campaign then settles. */
 function step(station: Station): Station {
   const power = powerReport(station, false);
-  return {
+  const next: Station = {
     ...station,
     ...stepPower(station),
     ...stepLifeSupport(station, power),
@@ -27,4 +28,6 @@ function step(station: Station): Station {
     ...stepChallenge(station, power),
     tick: station.tick + 1,
   };
+  // The campaign settles last: it reacts to what this tick changed.
+  return settleCampaign(station, next);
 }

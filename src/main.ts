@@ -30,6 +30,7 @@ import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
+import { renderEconomy } from "./ui/economyPanel";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -351,6 +352,7 @@ async function start(): Promise<void> {
     scene.addChild(world);
 
     renderStatus(station);
+    renderEconomy(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);

@@ -358,3 +358,14 @@ body:not(.campaign) .campaign-only,
 /* The tour waits until a game has been chosen. */
 .starting .tour { display: none; }
 .start .banner-actions:has(> [hidden]:only-child) { display: none; }
+
+/* The campaign's ledger and news. */
+.economy h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.economy h2 + * { margin-bottom: 12px; }
+.economy p { margin: 0 0 12px; font-size: 11px; line-height: 1.4; }
+.ledger { width: 100%; border-collapse: collapse; font-size: 11px; }
+.ledger th { text-align: right; font-weight: normal; color: var(--muted); padding: 0 0 4px; }
+.ledger td { text-align: right; padding: 1px 0; }
+.ledger th:first-child, .ledger td:first-child { text-align: left; }
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 11px; line-height: 1.4; }
+.small { margin: 4px 0 0; font-size: 11px; }

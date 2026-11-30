@@ -105,7 +105,9 @@ describe("a campaign save", () => {
   });
 
   it("round-trips, generator state included", () => {
-    const station = advance({ ...createCampaign(9), campaign: { seed: 9, random: 123456, money: -12.5 } }, 50);
+    const start = createCampaign(9);
+    const campaign = start.campaign as NonNullable<Station["campaign"]>;
+    const station = advance({ ...start, campaign: { ...campaign, random: 123456, money: -12.5 } }, 50);
     const loaded = loadStation(saveStation(station));
 
     expect(loaded.ok && loaded.station).toEqual({ ...station, history: [] });

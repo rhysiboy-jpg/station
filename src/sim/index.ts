@@ -2,7 +2,7 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, createCampaign } from "./campaign";
-export type { CampaignReport, CampaignState } from "./campaign";
+export type { CampaignReport, CampaignState, LedgerEntry, NewsItem } from "./campaign";
 export { nextRandom } from "./random";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";
@@ -45,6 +45,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   WATER_LOW_FRACTION,
   DIFFICULTIES,
   CAMPAIGN_START,
+  CAMPAIGN_ECONOMY,
+  PUBLIC_INTEREST_EVENTS,
 } from "./content";
 export type {
   ModuleType,
@@ -61,4 +63,5 @@ export type {
   ChallengeId,
   Hold,
   Goal,
+  PublicInterestEvent,
 } from "./content";

@@ -71,7 +71,10 @@
         </div>
         <dl class="totals campaign-only">
           <dt>Money</dt><dd id="money">–</dd>
+          <dt title="Funding paid, and operating cost taken, at the end of each orbit">In / out per orbit</dt><dd id="money-flow">–</dd>
+          <dt title="Sets funding. Fades slowly; rises with results, falls with failures">Public interest</dt><dd id="public-interest">–</dd>
         </dl>
+        <p class="campaign-only bad small" id="debt-note" hidden>In debt: no purchases until money is back above zero.</p>
         <dl class="totals">
           <dt class="net power">Power</dt><dd id="power-balance">–</dd>
           <dt class="net power">Makes / uses</dt><dd id="power-flow">–</dd>
@@ -95,6 +98,7 @@
         <div class="overlays" id="overlays" role="group" aria-label="Overlay"></div>
       </section>
 
+      <section class="panel economy campaign-only" id="economy" aria-label="Ledger and news"></section>
       <section class="panel alerts" id="alerts" hidden aria-label="Alerts"></section>
       <section class="panel inspector" id="inspector" hidden aria-label="Module inspector"></section>
     </div>

@@ -18,7 +18,6 @@ import {
   RACKS_PER_CREW,
   hardpointsOf,
   MODULE_TYPES,
-  campaignOf,
   crewSourceFor,
   orbitOf,
   powerOf,
@@ -46,14 +45,7 @@ const sideName = { north: "N", east: "E", south: "S", west: "W" } as const;
 
 export function renderStatus(station: Station): void {
   const orbit = orbitOf(station);
-  const campaign = campaignOf(station);
-  if (campaign) {
-    const money = document.getElementById("money");
-    if (money) {
-      money.textContent = `${campaign.money < 0 ? "−" : ""}$${Math.abs(campaign.money).toFixed(1)}M`;
-      money.className = campaign.money < 0 ? "bad" : "";
-    }
-  }
+
   const power = powerOf(station);
 
   text("orbit-label", `Orbit ${orbit.orbit}`);

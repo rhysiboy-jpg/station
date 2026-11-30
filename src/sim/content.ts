@@ -455,3 +455,50 @@ export const CAMPAIGN_START = {
   money: 100,
   crew: 2,
 } as const;
+
+/**
+ * The campaign's money ([ADR 0007](../../docs/adr/0007-campaign-economy-money-and-public-interest.md)),
+ * in $M per orbit. Starting points to tune by playtest: the starting station
+ * clears about $2M an orbit, so a launch is a real saving-up decision.
+ */
+export const CAMPAIGN_ECONOMY = {
+  funding: {
+    /** Paid every orbit whatever the public thinks. */
+    base: 1.5,
+    /** Added for each point of public interest. */
+    perPoint: 0.05,
+  },
+  operatingCost: {
+    /** One setting to switch operating cost off if playtests find it adds nothing (ADR 0007). */
+    enabled: true,
+    perCrew: 0.25,
+    perModule: 0.1,
+  },
+  publicInterest: {
+    start: 30,
+    max: 100,
+    /** Points lost each orbit without fresh results. */
+    fadePerOrbit: 0.2,
+  },
+  /** Orbits of income and spending the ledger keeps. */
+  ledgerOrbits: 5,
+  /** News items kept, newest last. */
+  newsKept: 30,
+} as const;
+
+export type PublicInterestEvent = "module-offline" | "crew-evacuated";
+
+/**
+ * What moves public interest, by how much, and the news that explains it.
+ * `{module}` in the text becomes the module's name in lower case.
+ */
+export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: number; text: string }> = {
+  "module-offline": {
+    change: -5,
+    text: "The station's {module} has failed and gone offline. Commentators ask whether the station is safe.",
+  },
+  "crew-evacuated": {
+    change: -5,
+    text: "Crew were forced out of the {module} as it failed. Footage of the evacuation leads the evening news.",
+  },
+};

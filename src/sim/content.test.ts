@@ -12,6 +12,7 @@ import {
   type EquipmentType,
   type ModuleType,
   type PortDefinition,
+  PUBLIC_INTEREST_EVENTS,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -165,5 +166,14 @@ describe("challenges (rule C1)", () => {
     expect(c.holds.length + c.goals.length).toBeGreaterThan(0);
     expect(c.brief).toMatch(/\.$/);
     expect(c.brief.length).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("news (rule S1)", () => {
+  it.each(Object.entries(PUBLIC_INTEREST_EVENTS))("%s moves public interest and says so in a sentence or two", (_id, event) => {
+    expect(event.change).not.toBe(0);
+    expect(Math.abs(event.change)).toBeLessThanOrEqual(25);
+    expect(event.text).toMatch(/^[A-Z].*[.!]$/);
+    expect(event.text.length).toBeLessThanOrEqual(160);
   });
 });
