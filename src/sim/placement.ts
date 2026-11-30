@@ -1,6 +1,7 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
 import { footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
+import type { Resource } from "./content";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type PlacementCheck =
@@ -65,6 +66,19 @@ export interface ConnectionEnd {
 export interface Connection {
   a: ConnectionEnd;
   b: ConnectionEnd;
+}
+
+/**
+ * The connections a resource passes through: none to a module still docking,
+ * and only air to one waiting for its hook-up spacewalk.
+ */
+export function linksFor(station: Station, resource: Resource): Connection[] {
+  const stage = new Map(station.modules.map((m) => [m.id, m.attachment?.stage]));
+  const passes = (id: ModuleId) => {
+    const s = stage.get(id);
+    return s === undefined || (s === "hook-up" && resource === "air");
+  };
+  return connectionsOf(station).filter(({ a, b }) => passes(a.moduleId) && passes(b.moduleId));
 }
 
 /** Every Connection on the station, each listed once. */

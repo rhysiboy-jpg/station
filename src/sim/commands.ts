@@ -9,6 +9,7 @@ import {
   type MountRejection,
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
+import { dockModule, type DockRejection } from "./docking";
 import { abandonContract, acceptContract, type ContractRejection } from "./contracts";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
@@ -41,6 +42,8 @@ export type Command =
   | { type: "cancel-job"; jobId: number }
   /** Move a job to this place in the queue (0 is first). */
   | { type: "move-job"; jobId: number; to: number }
+  /** Campaign: dock a module that has arrived at a free port. */
+  | { type: "dock"; arrivalId: number; position: GridCell; rotation: Rotation }
   /** Campaign: take an offer from the contract board. */
   | { type: "accept-contract"; offerId: number }
   /** Campaign: give up a running contract, on the same terms as missing it. */
@@ -67,6 +70,8 @@ export type RejectionReason =
   | LaunchRejection
   | JobRejection
   | ContractRejection
+  | DockRejection
+  | "docking"
   | MountRejection;
 
 export type CommandResult =
@@ -133,6 +138,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(cancelJob(station, command.jobId));
     case "move-job":
       return withNothingDisplaced(moveJob(station, command.jobId, command.to));
+    case "dock":
+      return withNothingDisplaced(dockModule(station, command.arrivalId, command.position, command.rotation));
     case "accept-contract":
       return withNothingDisplaced(acceptContract(station, command.offerId));
     case "abandon-contract":
@@ -276,6 +283,9 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (!type.pressurised) return { ok: false, reason: "unpressurised", message: "Crew can only work in pressurised modules." };
   if (isOffline(station, to.id)) {
     return { ok: false, reason: "offline", message: "It's offline. Crew can't go back in until it recovers." };
+  }
+  if (to.attachment?.stage === "docking") {
+    return { ok: false, reason: "docking", message: "It's still docking. Crew can go aboard once it has docked." };
   }
   if (to.crew + 1 > type.maxCrew) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };

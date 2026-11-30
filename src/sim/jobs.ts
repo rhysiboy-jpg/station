@@ -1,24 +1,25 @@
 // Jobs: crew time as one ordered queue (ADR 0008). Installing equipment from
-// the cargo hold and taking it out again are jobs; crew take the next job they
-// can reach, and a crew member on a job isn't tending lab racks. Inside work
-// takes one crew member; external equipment is fitted on a spacewalk, by two
-// crew out of an airlock. Campaign only.
+// the cargo hold, taking it out again, and hooking up a newly docked module
+// are jobs; crew take the next job they can reach, and a crew member on a job
+// isn't tending lab racks. Inside work takes one crew member; external
+// equipment and hook-ups are spacewalks, by two crew out of an airlock.
+// Campaign only.
 import { EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, SPACEWALK, type EquipmentTypeId } from "./content";
 import { hardpointsOf, type MountRef } from "./equipment";
-import { facingCell, footprintOf } from "./geometry";
+import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
-import { connectionsOf } from "./placement";
+import { linksFor } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
-export type JobKind = keyof typeof JOB_TICKS;
+export type JobKind = "install" | "removal" | "hook-up";
 
 export interface Job {
   id: number;
   kind: JobKind;
   moduleId: ModuleId;
-  /** A slot is inside work; a hardpoint is a spacewalk. */
-  mount: MountRef;
-  equipment: EquipmentTypeId;
+  /** Install and removal: a slot is inside work, a hardpoint a spacewalk. None for a hook-up. */
+  mount?: MountRef;
+  equipment?: EquipmentTypeId;
   /** Ticks of work spent on it so far. */
   progress: number;
   /** Ticks of work it needs in all, fixed when it's queued. */
@@ -47,24 +48,38 @@ export type JobRejection =
   | "wrong-mount"
   | "blocked"
   | "no-airlock"
+  | "hook-up-needed"
   | "no-such-job";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
 
-const isSpacewalk = (job: { mount: MountRef }) => job.mount.kind === "hardpoint";
+const isSpacewalk = (job: Pick<Job, "kind" | "mount">) => job.kind === "hook-up" || job.mount?.kind === "hardpoint";
 
-/** Online airlocks, nearest first to the cell a hardpoint faces, with their grid distance. */
-function airlocksFor(station: Station, moduleId: ModuleId, hardpoint: number): { id: ModuleId; cells: number }[] {
+/** Where a spacewalk works: the cell a hardpoint faces, or the outside of a module being hooked up. */
+function worksiteOf(station: Station, moduleId: ModuleId, hardpoint?: number): GridCell[] {
   const module = station.modules.find((m) => m.id === moduleId);
-  const position = module && hardpointsOf(station, module)[hardpoint];
-  if (!position) return [];
-  const target = facingCell(position);
+  if (!module) return [];
+  if (hardpoint === undefined) return footprintOf(module);
+  const position = hardpointsOf(station, module)[hardpoint];
+  return position ? [facingCell(position)] : [];
+}
+
+/** Online, fully joined airlocks, nearest first to a worksite, with their grid distance. */
+function airlocksNear(station: Station, worksite: GridCell[]): { id: ModuleId; cells: number }[] {
+  if (worksite.length === 0) return [];
+  const distance = (a: GridCell, b: GridCell) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
   return station.modules
-    .filter((m) => MODULE_TYPES[m.type].airlock && !isOffline(station, m.id))
-    .map((m) => ({ id: m.id, cells: Math.min(...footprintOf(m).map((c) => Math.abs(c.x - target.x) + Math.abs(c.y - target.y))) }))
+    .filter((m) => MODULE_TYPES[m.type].airlock && !isOffline(station, m.id) && !m.attachment)
+    .map((m) => ({ id: m.id, cells: Math.min(...footprintOf(m).flatMap((c) => worksite.map((w) => distance(c, w)))) }))
     .sort((a, b) => a.cells - b.cells || a.id - b.id);
 }
+
+const airlocksFor = (station: Station, job: Pick<Job, "moduleId" | "mount">) =>
+  airlocksNear(station, worksiteOf(station, job.moduleId, job.mount?.kind === "hardpoint" ? job.mount.index : undefined));
+
+const ticksFrom = (nearest: { cells: number } | undefined) =>
+  nearest ? SPACEWALK.baseTicks + SPACEWALK.perCellTicks * nearest.cells : null;
 
 /**
  * How long a spacewalk to this hardpoint takes, in ticks: a base time, plus
@@ -72,8 +87,16 @@ function airlocksFor(station: Station, moduleId: ModuleId, hardpoint: number): {
  * Null if there's no airlock online.
  */
 export function spacewalkTicks(station: Station, moduleId: ModuleId, hardpoint: number): number | null {
-  const nearestAirlock = airlocksFor(station, moduleId, hardpoint)[0];
-  return nearestAirlock ? SPACEWALK.baseTicks + SPACEWALK.perCellTicks * nearestAirlock.cells : null;
+  return ticksFrom(airlocksNear(station, worksiteOf(station, moduleId, hardpoint))[0]);
+}
+
+/** Queues the hook-up spacewalk for a newly docked module (campaign settling does this). */
+export function withHookUp(station: Station, moduleId: ModuleId): Station {
+  const c = station.campaign;
+  if (!c) return station;
+  const duration = ticksFrom(airlocksNear(station, worksiteOf(station, moduleId))[0]) ?? SPACEWALK.baseTicks;
+  const job: Job = { id: c.nextJobId, kind: "hook-up", moduleId, progress: 0, duration };
+  return { ...station, campaign: { ...c, jobs: [...c.jobs, job], nextJobId: c.nextJobId + 1 } };
 }
 
 /**
@@ -108,7 +131,7 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
     if (!station.modules.some((m) => m.id === job.moduleId) || isOffline(station, job.moduleId)) continue;
     let crew: ModuleId[] | undefined;
     if (isSpacewalk(job)) {
-      for (const airlock of airlocksFor(station, job.moduleId, job.mount.index)) {
+      for (const airlock of airlocksFor(station, job)) {
         crew = take(airlock.id, SPACEWALK.crew);
         if (crew) break;
       }
@@ -128,7 +151,7 @@ function airNeighbours(station: Station): Map<ModuleId, ModuleId[]> {
   for (const network of networksOf(station, "air")) {
     const members = new Set(network.moduleIds);
     for (const id of members) neighbours.set(id, []);
-    for (const { a, b } of connectionsOf(station)) {
+    for (const { a, b } of linksFor(station, "air")) {
       if (!members.has(a.moduleId) || !members.has(b.moduleId)) continue;
       neighbours.get(a.moduleId)?.push(b.moduleId);
       neighbours.get(b.moduleId)?.push(a.moduleId);
@@ -167,20 +190,19 @@ export function jobReports(station: Station): JobReport[] {
   const { workers } = jobAssignments(station);
   return (station.campaign?.jobs ?? []).map((job) => {
     const crew = workers.get(job.id);
-    const stopped =
-      isOffline(station, job.moduleId) || (isSpacewalk(job) && airlocksFor(station, job.moduleId, job.mount.index).length === 0);
+    const stopped = isOffline(station, job.moduleId) || (isSpacewalk(job) && airlocksFor(station, job).length === 0);
     return { ...job, spacewalk: isSpacewalk(job), state: crew ? "working" : stopped ? "paused" : "waiting", workersFrom: crew ?? [] };
   });
 }
 
-const sameMount = (a: MountRef, b: MountRef) => a.kind === b.kind && a.index === b.index;
+const sameMount = (a: MountRef | undefined, b: MountRef | undefined) => a !== undefined && b !== undefined && a.kind === b.kind && a.index === b.index;
 
 /** The mount a job targets, what's on it now, and how long the work takes. */
 function mountOf(
   station: Station,
   moduleId: ModuleId,
   mount: MountRef,
-  kind: JobKind,
+  kind: "install" | "removal",
 ): { module: PlacedModule; current: EquipmentTypeId | null; duration: number } | Result {
   const module = station.modules.find((m) => m.id === moduleId);
   if (!module) return refuse("no-such-module", "There's no such module.");
@@ -205,7 +227,7 @@ function mountOf(
 function addJob(station: Station, job: Omit<Job, "id" | "progress">, cargo: NonNullable<Station["campaign"]>["cargo"]): Result {
   const c = station.campaign as NonNullable<Station["campaign"]>;
   if (c.jobs.some((j) => j.moduleId === job.moduleId && sameMount(j.mount, job.mount))) {
-    return refuse("slot-taken", `There's already a job queued for that ${job.mount.kind}.`);
+    return refuse("slot-taken", `There's already a job queued for that ${job.mount?.kind ?? "module"}.`);
   }
   return {
     ok: true,
@@ -249,8 +271,9 @@ export function cancelJob(station: Station, jobId: number): Result {
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
   const job = c.jobs.find((j) => j.id === jobId);
   if (!job) return refuse("no-such-job", "There's no such job.");
+  if (job.kind === "hook-up") return refuse("hook-up-needed", "A docked module needs its hook-up to work. Move the job later in the queue instead.");
   const equipment = { ...c.cargo.equipment };
-  if (job.kind === "install") equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+  if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
   return { ok: true, station: { ...station, campaign: { ...c, cargo: { ...c.cargo, equipment }, jobs: c.jobs.filter((j) => j !== job) } } };
 }
 
@@ -282,13 +305,18 @@ export function stepJobs(before: Station, after: Station): Station {
       jobs.push({ ...job, progress });
       continue;
     }
-    const fitted = job.kind === "install" ? job.equipment : null;
+    const fitted = job.kind === "install" ? (job.equipment ?? null) : null;
+    const mount = job.mount;
     modules = modules.map((m) => {
       if (m.id !== job.moduleId) return m;
-      if (job.mount.kind === "slot") return { ...m, slots: m.slots.map((e, i) => (i === job.mount.index ? fitted : e)) };
-      return { ...m, hardpoints: m.hardpoints.map((e, i) => (i === job.mount.index ? fitted : e)) };
+      if (job.kind === "hook-up" || !mount) {
+        const { attachment: _done, ...joined } = m;
+        return joined;
+      }
+      if (mount.kind === "slot") return { ...m, slots: m.slots.map((e, i) => (i === mount.index ? fitted : e)) };
+      return { ...m, hardpoints: m.hardpoints.map((e, i) => (i === mount.index ? fitted : e)) };
     });
-    if (job.kind === "removal") equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+    if (job.kind === "removal" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
   }
   return { ...after, modules, campaign: { ...c, jobs, cargo: { ...c.cargo, equipment } } };
 }

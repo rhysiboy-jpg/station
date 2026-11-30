@@ -195,3 +195,20 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await expect(page.locator("#jobs")).toContainText("Install antenna");
   await expect(page.locator("#message")).toContainText("spacewalk");
 });
+
+test("in a campaign, docks a module that has arrived at the port the player picks", async ({ page }) => {
+  // A campaign with a lab waiting in the dock queue, as if its launch had arrived.
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const waiting = { ...base, campaign: { ...campaign, arrivals: [{ id: 1, module: "lab" as const }], nextArrivalId: 2 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "waiting.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
+  await expect(page.locator("#launches")).toContainText("waiting for a port");
+
+  // Dock it north of the core node.
+  await page.locator("#launches").getByRole("button", { name: "Dock…" }).click();
+  await clickCell(page, -1, -2);
+  await expect(page.locator("#message")).toContainText("is docking");
+  await expect(page.locator("#launches")).not.toContainText("waiting for a port");
+});

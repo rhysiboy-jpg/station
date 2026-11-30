@@ -7,6 +7,12 @@ export type OrbitType = "LEO";
 
 export type ModuleId = number;
 
+/**
+ * A module still joining the station (campaign): docking, it joins nothing;
+ * docked but waiting for its hook-up spacewalk, only air passes its hatch.
+ */
+export type Attachment = { stage: "docking"; until: number } | { stage: "hook-up" };
+
 export interface PlacedModule extends Placement {
   id: ModuleId;
   /** Equipment in each internal slot, in the module type's slot order. */
@@ -15,6 +21,8 @@ export interface PlacedModule extends Placement {
   hardpoints: (EquipmentTypeId | null)[];
   /** Crew assigned here. A build choice, so it lives with the layout and undoes with it. */
   crew: number;
+  /** Absent once fully joined. */
+  attachment?: Attachment;
 }
 
 /** A challenge in progress or finished on this station. */

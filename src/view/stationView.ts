@@ -71,6 +71,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const body = drawModuleBody(module, tint, options.overlay !== undefined && tint !== undefined && tint !== palette.invalid);
     const status = options.status?.[module.id];
     if ((options.overlay && !options.overlay.modules[module.id]) || status?.offline) body.alpha = 0.35;
+    if (module.attachment) body.alpha = module.attachment.stage === "docking" ? 0.3 : 0.6;
     if (status && (status.offline || status.level !== "ok")) {
       layer.addChild(drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning)));
     }
@@ -85,7 +86,10 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
     layer.addChild(drawSlots(module));
-    layer.addChild(drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : options.overlay?.modules[module.id]));
+    const joining = module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label };
+    layer.addChild(
+      drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : joining || options.overlay?.modules[module.id]),
+    );
   }
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   return layer;

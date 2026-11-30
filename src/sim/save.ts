@@ -26,7 +26,7 @@ import type { LaunchOrder } from "./launches";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
-import { bedsOf, crewOf, type Air, type ChallengeRun, type PlacedModule, type Station } from "./station";
+import { bedsOf, crewOf, type Air, type Attachment, type ChallengeRun, type PlacedModule, type Station } from "./station";
 
 /**
  * Bump when the format changes, and teach `loadStation` to upgrade older files.
@@ -149,7 +149,15 @@ function readModule(value: unknown, index: number): PlacedModule {
     slots: mounts("slots", moduleType.slots, "internal"),
     hardpoints: mounts("hardpoints", moduleType.hardpoints.length, "external"),
     crew: wholeNumber(m.crew, `modules.${index}.crew`),
+    ...(m.attachment === undefined ? {} : { attachment: readAttachment(m.attachment, `modules.${index}.attachment`) }),
   };
+}
+
+function readAttachment(value: unknown, field: string): Attachment {
+  const a = object(value, field);
+  if (a.stage === "docking") return { stage: "docking", until: wholeNumber(a.until, `${field}.until`) };
+  if (a.stage === "hook-up") return { stage: "hook-up" };
+  return fail(`Part of the save is broken: ${field}.stage isn't valid.`);
 }
 
 /** The layout must be one the game itself would have let you build. */
@@ -292,6 +300,15 @@ function readCampaign(value: unknown): CampaignState | null {
     nextOfferId: c.nextOfferId === undefined ? 1 : wholeNumber(c.nextOfferId, "campaign.nextOfferId"),
     contracts: c.contracts === undefined ? [] : array(c.contracts, "campaign.contracts").map((v, i) => readContractRun(v, `campaign.contracts.${i}`)),
     nextContractId: c.nextContractId === undefined ? 1 : wholeNumber(c.nextContractId, "campaign.nextContractId"),
+    // Campaigns saved before docking have no arrivals waiting.
+    arrivals:
+      c.arrivals === undefined
+        ? []
+        : array(c.arrivals, "campaign.arrivals").map((v, i) => {
+            const a = object(v, `campaign.arrivals.${i}`);
+            return { id: wholeNumber(a.id, `campaign.arrivals.${i}.id`), module: moduleTypeOf(a.module, `campaign.arrivals.${i}.module`) };
+          }),
+    nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
     completed: c.completed === undefined ? [] : array(c.completed, "campaign.completed").map((v, i) => contractIdOf(v, `campaign.completed.${i}`)),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
@@ -340,20 +357,30 @@ function readContractRun(value: unknown, field: string): ContractRun {
 
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
-  if (typeof j.kind !== "string" || !(j.kind in JOB_TICKS)) fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  const kind = j.kind;
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  const base = {
+    id: wholeNumber(j.id, `${field}.id`),
+    kind: kind as Job["kind"],
+    moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
+    progress: wholeNumber(j.progress, `${field}.progress`),
+  };
+  if (kind === "hook-up") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
   return {
-    id: wholeNumber(j.id, `${field}.id`),
-    kind: j.kind as Job["kind"],
-    moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
+    ...base,
     mount: { kind: mount.kind, index: wholeNumber(mount.index, `${field}.mount.index`) },
     equipment: j.equipment as EquipmentTypeId,
-    progress: wholeNumber(j.progress, `${field}.progress`),
     // Jobs saved before durations were stored are inside work.
-    duration: j.duration === undefined ? JOB_TICKS[j.kind as Job["kind"]] : wholeNumber(j.duration, `${field}.duration`),
+    duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
   };
+}
+
+function moduleTypeOf(value: unknown, field: string): ModuleTypeId {
+  if (typeof value !== "string" || !(value in MODULE_TYPES)) fail(`Part of the save is broken: ${field} isn't a module the game knows.`);
+  return value as ModuleTypeId;
 }
 
 function readLaunch(value: unknown, field: string): LaunchOrder {
@@ -368,6 +395,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       equipment: readEquipmentCounts(m.equipment, `${field}.manifest.equipment`),
       food: amount(m.food, `${field}.manifest.food`),
       water: amount(m.water, `${field}.manifest.water`),
+      ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
     },
     paid: amount(l.paid, `${field}.paid`),
   };

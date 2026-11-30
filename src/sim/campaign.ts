@@ -23,6 +23,7 @@ import {
   type ContractRun,
   type Offer,
 } from "./contracts";
+import { finishDocking, type Arrival } from "./docking";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
@@ -94,6 +95,9 @@ export interface CampaignState {
   nextContractId: number;
   /** Contracts met so far, in order. */
   completed: ContractId[];
+  /** Modules that have arrived and wait for a port, in order of arrival. */
+  arrivals: Arrival[];
+  nextArrivalId: number;
 }
 
 export interface CampaignReport {
@@ -123,6 +127,7 @@ export interface CampaignReport {
   completed: ContractId[];
   /** The tick the board is next redrawn. */
   boardRefreshesAt: number;
+  arrivals: Arrival[];
 }
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
@@ -155,6 +160,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     contracts: c.contracts.map((run) => contractProgress(station, run, power ?? powerReport(station, false))),
     completed: c.completed,
     boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
+    arrivals: c.arrivals,
   };
 }
 
@@ -226,6 +232,8 @@ export function createCampaign(seed: number): Station {
       contracts: [],
       nextContractId: 1,
       completed: [],
+      arrivals: [],
+      nextArrivalId: 1,
     },
   };
   return { ...station, campaign: { ...(station.campaign as CampaignState), waterAtOrbitStart: waterAboard(station) } };
@@ -285,8 +293,14 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   }
 
   let delivered = c.cargo;
+  let { arrivals, nextArrivalId } = c;
   const arriving = arrivingAt(c.launches, after.tick);
   for (const launch of arriving) {
+    if (launch.manifest.module) {
+      arrivals = [...arrivals, { id: nextArrivalId, module: launch.manifest.module }];
+      nextArrivalId += 1;
+      news.push({ tick: after.tick, text: `A ${MODULE_TYPES[launch.manifest.module].name.toLowerCase()} has arrived. Choose a port for it to dock at.`, change: 0 });
+    }
     const equipment = { ...delivered.equipment };
     for (const [id, n] of Object.entries(launch.manifest.equipment) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
     delivered = { food: delivered.food + launch.manifest.food, water: delivered.water + launch.manifest.water, equipment };
@@ -316,8 +330,13 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     publicInterestAtOrbitStart = publicInterest;
   }
 
+  // Modules that have finished docking.
+  const docked = finishDocking({ ...settled, campaign: { ...c, jobs: c.jobs, nextJobId: c.nextJobId } });
+  for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
+  const dockedCampaign = docked.station.campaign as CampaignState;
+
   return stepJobs(before, {
-    ...settled,
+    ...docked.station,
     campaign: {
       ...c,
       cargo,
@@ -334,6 +353,10 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       board,
       random,
       nextOfferId,
+      arrivals,
+      nextArrivalId,
+      jobs: dockedCampaign.jobs,
+      nextJobId: dockedCampaign.nextJobId,
     },
   });
 }
