@@ -4,14 +4,17 @@
 import {
   CAMPAIGN_ECONOMY,
   CAMPAIGN_START,
+  CREW,
   MODULE_TYPES,
   PUBLIC_INTEREST_EVENTS,
   type EquipmentTypeId,
   type PublicInterestEvent,
 } from "./content";
 import type { Placement } from "./geometry";
-import { crewOf, createStation, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
-import { TICKS_PER_ORBIT } from "./time";
+import { lifeSupportOf } from "./lifeSupport";
+import { networksOf } from "./networks";
+import { crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** One orbit's income and spending, settled at its end. */
 export interface LedgerEntry {
@@ -33,6 +36,15 @@ export interface NewsItem {
   change: number;
 }
 
+/** What waits on the station to be installed or used. Supplies are in kg. */
+export interface CargoHold {
+  food: number;
+  /** Water not yet in a tank: it tops the tanks up as they empty. */
+  water: number;
+  /** Pieces of each type of equipment. */
+  equipment: Partial<Record<EquipmentTypeId, number>>;
+}
+
 export interface CampaignState {
   /** The seed the campaign was started from. */
   seed: number;
@@ -46,6 +58,11 @@ export interface CampaignState {
   publicInterestAtOrbitStart: number;
   /** The last few orbits, oldest first. */
   ledger: LedgerEntry[];
+  cargo: CargoHold;
+  /** kg of water aboard (tanks and hold) when the current orbit began. */
+  waterAtOrbitStart: number;
+  /** kg of water used over the last whole orbit, or null before one has passed. */
+  waterUsedLastOrbit: number | null;
   /** Recent news, oldest first. */
   news: NewsItem[];
 }
@@ -61,6 +78,11 @@ export interface CampaignReport {
   operatingCostPerOrbit: number;
   ledger: LedgerEntry[];
   news: NewsItem[];
+  cargo: CargoHold;
+  /** Orbits the food in the hold lasts at the current crew, or null with no one aboard. */
+  foodOrbitsLeft: number | null;
+  /** Orbits the water aboard lasts at the last orbit's rate, or null before an orbit has passed or when none was used. */
+  waterOrbitsLeft: number | null;
 }
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
@@ -82,7 +104,30 @@ export function campaignOf(station: Station): CampaignReport | null {
     operatingCostPerOrbit: operatingCostFor(station),
     ledger: c.ledger,
     news: c.news,
+    cargo: c.cargo,
+    foodOrbitsLeft: foodPerOrbit(station) > 0 ? c.cargo.food / foodPerOrbit(station) : null,
+    waterOrbitsLeft: c.waterUsedLastOrbit && c.waterUsedLastOrbit > 0 ? waterAboard(station) / c.waterUsedLastOrbit : null,
   };
+}
+
+const foodPerOrbit = (station: Station) => (crewOf(station.modules) * CREW.foodPerDay) / ORBITS_PER_DAY;
+
+/** kg of water in the tanks and the hold. */
+const waterAboard = (station: Station) => lifeSupportOf(station).water.stored + (station.campaign?.cargo.water ?? 0);
+
+/** Pours water from the hold into each water network's tanks, as far as they have room. */
+function topUpTanks(station: Station, hold: number): { water: Station["water"]; hold: number } {
+  const water = { ...station.water };
+  for (const network of networksOf(station, "water")) {
+    const members = network.moduleIds.map((id) => moduleById(station, id)).filter((m) => MODULE_TYPES[m.type].waterTank > 0);
+    const capacity = members.reduce((sum, m) => sum + MODULE_TYPES[m.type].waterTank, 0);
+    const stored = members.reduce((sum, m) => sum + Math.min(water[m.id] ?? MODULE_TYPES[m.type].waterTank, MODULE_TYPES[m.type].waterTank), 0);
+    const poured = Math.min(hold, capacity - stored);
+    if (poured <= 0) continue;
+    hold -= poured;
+    for (const m of members) water[m.id] = ((stored + poured) * MODULE_TYPES[m.type].waterTank) / capacity;
+  }
+  return { water, hold };
 }
 
 type Fitted = Placement & { slots?: EquipmentTypeId[]; hardpoints?: (EquipmentTypeId | null)[]; crew?: number };
@@ -111,7 +156,7 @@ export function createCampaign(seed: number): Station {
     return module;
   });
   const random = seed >>> 0;
-  return {
+  const station: Station = {
     ...createStation(),
     modules,
     nextModuleId: modules.length + 1,
@@ -123,8 +168,12 @@ export function createCampaign(seed: number): Station {
       publicInterestAtOrbitStart: interest.start,
       ledger: [],
       news: [],
+      cargo: { ...CAMPAIGN_START.cargo, equipment: {} },
+      waterAtOrbitStart: 0,
+      waterUsedLastOrbit: null,
     },
   };
+  return { ...station, campaign: { ...(station.campaign as CampaignState), waterAtOrbitStart: waterAboard(station) } };
 }
 
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
@@ -153,8 +202,17 @@ export function settleCampaign(before: Station, after: Station): Station {
     if ((before.modules.find((m) => m.id === id)?.crew ?? 0) > 0) happen("crew-evacuated", id);
   }
 
-  let { money, ledger, publicInterestAtOrbitStart } = c;
+  // Crew eat from the hold, and the hold tops up the tanks.
+  const eaten = Math.min(c.cargo.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
+  const poured = topUpTanks(after, c.cargo.water);
+  const cargo: CargoHold = { ...c.cargo, food: c.cargo.food - eaten, water: poured.hold };
+  const settled: Station = { ...after, water: poured.water, campaign: { ...c, cargo } };
+
+  let { money, ledger, publicInterestAtOrbitStart, waterAtOrbitStart, waterUsedLastOrbit } = c;
   if (after.tick % TICKS_PER_ORBIT === 0) {
+    const aboard = waterAboard(settled);
+    waterUsedLastOrbit = waterAtOrbitStart - aboard;
+    waterAtOrbitStart = aboard;
     const paid = fundingFor({ ...c, publicInterest });
     const cost = operatingCostFor(after);
     publicInterest = clampInterest(publicInterest - interest.fadePerOrbit);
@@ -167,7 +225,17 @@ export function settleCampaign(before: Station, after: Station): Station {
   }
 
   return {
-    ...after,
-    campaign: { ...c, money, publicInterest, publicInterestAtOrbitStart, ledger, news: news.slice(-CAMPAIGN_ECONOMY.newsKept) },
+    ...settled,
+    campaign: {
+      ...c,
+      cargo,
+      money,
+      publicInterest,
+      publicInterestAtOrbitStart,
+      ledger,
+      news: news.slice(-CAMPAIGN_ECONOMY.newsKept),
+      waterAtOrbitStart,
+      waterUsedLastOrbit,
+    },
   };
 }

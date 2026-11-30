@@ -127,7 +127,10 @@ test("starts a campaign from the start screen, with money and no build tools", a
   await expect(page.locator("#money")).toHaveText("$100.0M");
   await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
   await expect(page.locator("#public-interest")).toHaveText("30.0 / 100");
-  await expect(page.getByRole("region", { name: "Ledger and news" })).toContainText("settle at the end of each orbit");
+  await expect(page.locator("#food")).toHaveText(/^6\d orbits$/);
+  const panel = page.getByRole("region", { name: "Ledger, cargo and news" });
+  await expect(panel).toContainText("settle at the end of each orbit");
+  await expect(panel).toContainText("Cargo hold");
   await expect(page.getByRole("button", { name: /^Habitat/ })).toBeHidden();
   await expect(page.getByRole("region", { name: "Tour" })).toBeHidden();
 

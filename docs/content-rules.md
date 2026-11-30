@@ -28,7 +28,7 @@ One set of units everywhere. Rates are per real time unit, never per tick, so th
 | Fan exchange | m³ per second | Air swapped across a **Connection**. |
 | Volume | m³ | Pressurised volume. |
 | Water | kg; rates in kg per day | |
-| Crew needs | per person per day | 0.84 kg O2, 1 kg CO2, 3 kg water, 0.1 kW heat. |
+| Crew needs | per person per day | 0.84 kg O2, 1 kg CO2, 3 kg water, 1.8 kg food (campaign), 0.1 kW heat. |
 | Data | GB; rates in GB per hour | |
 | Durations in rules | ticks, or orbits | Grace periods are a quarter orbit (300 ticks). |
 | Money | $M (millions of dollars) | Campaign only. Below zero is debt. |
@@ -52,6 +52,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 **R3. Warnings.** Every resource that can hurt the station has yellow and red limits in data (`TEMPERATURE_LIMITS`, `AIR_LIMITS`, `WATER_LOW_FRACTION`). Red for a quarter orbit takes a module offline. Power warns but never takes a module offline by itself.
 
 **R4. One colour per network.** Power cyan, heat orange, air mint, water blue, data violet, set in `src/view/palette.ts` and `src/style.css`. Yellow and red are for warnings only.
+
+**R5. Supplies.** Food and water bought in the campaign wait in the **Cargo hold**. Food isn't a networked resource: every crewed module shares the hold, so a shortage warns everywhere at once (yellow under `FOOD_LOW_ORBITS` orbits left, red at none) and fails like water. Water in the hold tops up the tanks as they empty. **[tested]**
 
 ## Modules
 
@@ -165,7 +167,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Module and equipment figures | `MODULE_TYPES`, `EQUIPMENT_TYPES` in `content.ts` |
 | Crew needs | `CREW` |
 | Priorities and battery floors | `BATTERY_FLOORS`, `MODULE_SYSTEMS_PRIORITY`, `LOWEST_PRIORITY` |
-| Warning limits and grace | `TEMPERATURE_LIMITS`, `AIR_LIMITS`, `WATER_LOW_FRACTION`, `OFFLINE_AFTER_TICKS` |
+| Warning limits and grace | `TEMPERATURE_LIMITS`, `AIR_LIMITS`, `WATER_LOW_FRACTION`, `FOOD_LOW_ORBITS`, `OFFLINE_AFTER_TICKS` |
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |
 | Challenges | `CHALLENGES`, `CHALLENGE_LAPSE_TICKS` |

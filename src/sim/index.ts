@@ -2,7 +2,7 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, createCampaign } from "./campaign";
-export type { CampaignReport, CampaignState, LedgerEntry, NewsItem } from "./campaign";
+export type { CampaignReport, CampaignState, CargoHold, LedgerEntry, NewsItem } from "./campaign";
 export { nextRandom } from "./random";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";
@@ -20,7 +20,7 @@ export { heatOf } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
 export { networksOf } from "./networks";
 export type { Network } from "./networks";
-export { orbitOf, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
+export { orbitOf, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
 export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
@@ -46,6 +46,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   DIFFICULTIES,
   CAMPAIGN_START,
   CAMPAIGN_ECONOMY,
+  FOOD_LOW_ORBITS,
   PUBLIC_INTEREST_EVENTS,
 } from "./content";
 export type {

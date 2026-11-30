@@ -89,6 +89,7 @@ function readFile(file: unknown): Station {
       s.abandonedBecause === "o2" ||
       s.abandonedBecause === "co2" ||
       s.abandonedBecause === "water" ||
+      s.abandonedBecause === "food" ||
       s.abandonedBecause === "room"
         ? s.abandonedBecause
         : fail("Part of the save is broken: abandonedBecause isn't valid."),
@@ -265,12 +266,24 @@ function readCampaign(value: unknown): CampaignState | null {
         publicInterestChange: finite(e.publicInterestChange, `campaign.ledger.${i}.publicInterestChange`),
       };
     }),
+    waterAtOrbitStart: amount(c.waterAtOrbitStart, "campaign.waterAtOrbitStart"),
+    waterUsedLastOrbit: c.waterUsedLastOrbit === null ? null : finite(c.waterUsedLastOrbit, "campaign.waterUsedLastOrbit"),
+    cargo: readCargo(c.cargo),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
       if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
       return { tick: wholeNumber(n.tick, `campaign.news.${i}.tick`), text: n.text, change: finite(n.change, `campaign.news.${i}.change`) };
     }),
   };
+}
+
+function readCargo(value: unknown): CampaignState["cargo"] {
+  const c = object(value, "campaign.cargo");
+  const equipment = record(c.equipment, "campaign.cargo.equipment", (v, k) => {
+    if (!(k in EQUIPMENT_TYPES)) fail("The cargo hold holds equipment the game doesn't know.");
+    return wholeNumber(v, `campaign.cargo.equipment.${k}`);
+  });
+  return { food: amount(c.food, "campaign.cargo.food"), water: amount(c.water, "campaign.cargo.water"), equipment };
 }
 
 function readAir(value: unknown, field: string): Air {

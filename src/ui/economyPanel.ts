@@ -1,6 +1,6 @@
-// The campaign's money and public interest: the figures in the status panel,
-// and a panel with the last few orbits' ledger and the news.
-import { campaignOf, TICKS_PER_ORBIT, type Station } from "../sim";
+// The campaign's money, public interest and supplies: the figures in the status
+// panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
+import { campaignOf, EQUIPMENT_TYPES, FOOD_LOW_ORBITS, TICKS_PER_ORBIT, type EquipmentTypeId, type Station } from "../sim";
 import { patch } from "./patch";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
@@ -24,6 +24,13 @@ export function renderEconomy(station: Station): void {
   text("money", money(c.money), c.money < 0 ? "bad" : "");
   text("money-flow", `${money(c.fundingPerOrbit)} / ${money(c.operatingCostPerOrbit)}`, net < 0 ? "warn" : "");
   text("public-interest", `${c.publicInterest.toFixed(1)} / 100`, c.publicInterest < 15 ? "warn" : "");
+  const orbits = (n: number | null) => (n === null ? "–" : n > 999 ? "999+ orbits" : `${Math.floor(n)} orbit${Math.floor(n) === 1 ? "" : "s"}`);
+  text(
+    "food",
+    c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft),
+    c.cargo.food <= 0 ? "bad" : c.foodOrbitsLeft !== null && c.foodOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
+  );
+  text("water-left", orbits(c.waterOrbitsLeft), c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "");
   const debt = document.getElementById("debt-note");
   if (debt) debt.hidden = c.canSpend;
 
@@ -42,6 +49,12 @@ export function renderEconomy(station: Station): void {
     }
     html.push(`</tbody></table>`);
   }
+  html.push(`<h2>Cargo hold</h2><dl class="totals cargo">`);
+  html.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
+  const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
+  for (const [id, n] of equipment) html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}</dd>`);
+  html.push(`</dl>`);
+  if (equipment.length === 0) html.push(`<p class="muted">No equipment waiting to be installed.</p>`);
   html.push(`<h2>News</h2>`);
   if (c.news.length === 0) {
     html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);

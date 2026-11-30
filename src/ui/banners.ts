@@ -8,6 +8,7 @@ const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string
   o2: "the modules they could reach were short of oxygen",
   co2: "the air in the modules they could reach had too much CO₂",
   water: "the water had run out",
+  food: "the food had run out",
   room: "the modules fit to hold them had no room left",
 };
 
