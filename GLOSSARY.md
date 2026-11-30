@@ -138,6 +138,14 @@ _Avoid_: Objective, target
 A **Campaign** job that asks for specific capabilities or results. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
+**Partner**:
+A fictional agency, company or bloc that offers **Contracts**, launch vehicles and **Unlocks**. Every contract names one; in later **Chapters** each partner has a **Standing** with the **Station**.
+_Avoid_: Faction, sponsor (fine in contract text), nation
+
+**Standing**:
+How a **Partner** regards the **Station**, deciding what it offers. Some **Contracts** raise one partner's standing and lower a rival's. A later addition.
+_Avoid_: Reputation, relations
+
 **Commercial contract**:
 A **Contract** from private industry that pays **Money** on delivery: experiments for companies, testing new parts, hosting payloads.
 _Avoid_: Private contract
