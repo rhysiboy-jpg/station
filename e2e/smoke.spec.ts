@@ -664,3 +664,11 @@ test("in a campaign, once the first steps are done the guide lists what's left o
   await expect(guide).toContainText("Keep the 2 crew safe for 3 orbits");
   await expect(guide).not.toContainText("Get a first launch to the station");
 });
+
+test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page }) => {
+  await load(page, withNewCrew(), "crew.json");
+  await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeVisible();
+  await page.getByRole("button", { name: "New game…" }).click();
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
+});
