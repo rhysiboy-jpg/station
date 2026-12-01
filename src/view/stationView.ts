@@ -289,7 +289,7 @@ function drawConnection(connection: ConnectionOverlay): Container {
 type Joint = "hatch" | "truss";
 
 /**
- * A docking port, kept for spacecraft, is an amber ring (filled faintly once
+ * A docking port, kept for spacecraft, is a pink ring (filled faintly once
  * something has docked). A free module port is a bar; joined, a hatch is two
  * thin lines either side of the gap and a truss joint one solid bar across it.
  */

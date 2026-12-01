@@ -677,7 +677,7 @@ test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page
 
 // Clearer ports (#66): checked by sampling pixels at the starting camera.
 
-test("in a campaign, docking ports are amber rings, and a hatch is drawn apart from a truss joint", async ({ page }) => {
+test("in a campaign, docking ports are pink rings, and a hatch is drawn apart from a truss joint", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
@@ -686,7 +686,7 @@ test("in a campaign, docking ports are amber rings, and a hatch is drawn apart f
   // The hub's free east docking port: the top of its ring, 24 px east of the hub's centre.
   const ring = await pixelAt(page, 0, 0, 24, -6);
   expect(near(ring, palette.dockingPort), `docking ring ${hex(ring)}`).toBe(true);
-  // The hub's west docking port, joined to the escape vehicle: amber too.
+  // The hub's west docking port, joined to the escape vehicle: pink too.
   const joinedRing = await pixelAt(page, 0, 0, -25, -6);
   expect(near(joinedRing, palette.dockingPort), `joined docking ring ${hex(joinedRing)}`).toBe(true);
 

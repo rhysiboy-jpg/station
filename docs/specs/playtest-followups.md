@@ -31,7 +31,7 @@ The docking playtest (2026-12-01) found the campaign mostly working, but hard to
 **A fuller board.** The board offers only contracts the station could meet with what it has or can order. It is topped up every orbit to at least 3, and shows at most one greyed "needs a lab" teaser.
 
 **Ports and parts:**
-- Docking ports are amber rings.
+- Docking ports are pink rings.
 - A hatch between pressurised modules is drawn as a double line; a truss joint as a plain bar.
 - Airlocks carry a mark.
 - Free docking ports pulse while a spacecraft waits.
@@ -94,7 +94,7 @@ Contract variety (procedurally generated contracts) is a separate spec.
 
 ### Ports and parts
 
-32. As a player, I want docking ports drawn as amber rings, so that I can tell them from module ports by colour as well as shape.
+32. As a player, I want docking ports drawn as pink rings, so that I can tell them from module ports by colour as well as shape.
 33. As a player, I want a hatch between two pressurised modules drawn as a double line, so that I can see where crew and air pass.
 34. As a player, I want a truss joint drawn as a plain bar, so that I can see it carries no crew or air.
 35. As a player, I want an airlock mark on modules crew can go outside from (the docking hub, the core node, the airlock module), so that I can plan spacewalks.
@@ -164,7 +164,7 @@ Contract variety (procedurally generated contracts) is a separate spec.
   - rotation not offered in the planner;
   - placing a docking node and an escape vehicle in the sandbox.
 - **Canvas pixel tests** (as asked): at a fixed viewport, 100% zoom and a known camera, sample a few known pixels from page screenshots, with a colour tolerance:
-  - a docking port's ring is amber;
+  - a docking port's ring is pink;
   - a hatch and a truss joint differ;
   - a docking module's filled part has the fill colour, and its unfilled part doesn't, at about 50% progress;
   - the Power chip's fill reaches the charge.
