@@ -7,7 +7,6 @@ import {
   loadStation,
   saveStation,
   TICKS_PER_ORBIT,
-  type ContractId,
   type Station,
 } from "./index";
 
@@ -73,16 +72,15 @@ describe("chapter 2", () => {
   });
 
   it("offers research contracts, which chapter 1 never does", () => {
-    const research: ContractId[] = ["protein-crystals", "cool-flames", "bone-cells"];
     const boards = (chapter: number) =>
       // Jump to the tick before the board's redraw rather than simulating up to it.
       Array.from({ length: 12 }, (_, i) => {
         const station = { ...withCampaign(createCampaign(i + 1), { chapter }), tick: 4 * TICKS_PER_ORBIT - 1 };
-        return report(advance(station, 1)).board.map((o) => o.contract.id as ContractId);
+        return report(advance(station, 1)).board.map((o) => o.contract);
       }).flat();
 
-    expect(boards(1).some((id) => research.includes(id))).toBe(false);
-    expect(boards(2).some((id) => research.includes(id))).toBe(true);
+    expect(boards(1).some((k) => k.kind === "research")).toBe(false);
+    expect(boards(2).some((k) => k.kind === "research")).toBe(true);
   });
 
   it("ticks off a docked and hooked-up lab, two experiments delivered, and 4 crew, then is finished", () => {

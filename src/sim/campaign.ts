@@ -18,7 +18,6 @@ import {
 import type { Placement } from "./geometry";
 import {
   contractProgress,
-  canMeet,
   drawBoard,
   topUpBoard,
   judgeContracts,
@@ -27,6 +26,7 @@ import {
   type ContractRun,
   type Offer,
 } from "./contracts";
+import { templateOf } from "./generator";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -335,7 +335,10 @@ export function createCampaign(seed: number): Station {
       nextLaunchId: 1,
       jobs: [],
       nextJobId: 1,
-      ...firstBoard(random),
+      // The first board is drawn below, once the station is there to size it.
+      board: [],
+      nextOfferId: 1,
+      random,
       contracts: [],
       nextContractId: 1,
       completed: [],
@@ -355,18 +358,13 @@ export function createCampaign(seed: number): Station {
       developed: [],
     },
   };
-  return { ...station, campaign: { ...(station.campaign as CampaignState), waterAtOrbitStart: waterAboard(station) } };
+  const drawn = drawBoard(station, random, 1, [], 1, true);
+  return { ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } };
 }
 
 const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
 /** Outcomes kept for notices: enough for several orbits of endings. */
 const OUTCOMES_KEPT = 10;
-
-function firstBoard(seed: number): Pick<CampaignState, "board" | "nextOfferId" | "random"> {
-  // The starting station has no lab: experiments are teasers.
-  const { board, random, nextOfferId } = drawBoard(seed, 1, [], 1, true, (k) => !k.experiment);
-  return { board, random, nextOfferId };
-}
 
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
 
@@ -416,15 +414,16 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     nextOutcomeId += 1;
     if (end.met) {
       completed.push({ id: end.contract.id, kind: end.contract.kind });
-      resting.push({ contract: end.contract.id, until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
+      // A met contract's template rests, so the same kind of work doesn't come straight back.
+      resting.push({ contract: templateOf(end.contract), until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
     }
   }
   // The board is redrawn every few orbits, leaving out contracts already running,
   // and topped up every orbit with contracts the station could meet.
   let { board, random, nextOfferId } = c;
-  const away = [...contracts.map((r) => r.contract.id), ...resting.map((r) => r.contract)];
+  const away = [...contracts.map((r) => templateOf(r.contract)), ...resting.map((r) => r.contract)];
   if (after.tick % BOARD_TICKS === 0) {
-    ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, away, c.chapter, false, (id) => canMeet(after, id)));
+    ({ board, random, nextOfferId } = drawBoard(after, random, nextOfferId, away, c.chapter));
   } else if (after.tick % TICKS_PER_ORBIT === 0) {
     ({ board, random, nextOfferId } = topUpBoard({ ...after, campaign: { ...c, board, random, nextOfferId } }, away));
   }

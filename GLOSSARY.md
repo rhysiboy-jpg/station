@@ -162,6 +162,14 @@ _Avoid_: Objective, target
 A request from a sponsor in the **Campaign**, offered on the contract board, that asks for specific capabilities or results within a number of **Orbits**. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Missing or abandoning one costs a penalty. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
+**Contract template**:
+One kind of real station work, as data: the sponsor who would ask, what it can demand as ranges, its length, titles, a few shapes of brief, and how its reward grows with difficulty. **Contracts** after the first board are generated from templates, sized to the station.
+_Avoid_: Contract type, mission template
+
+**Sponsor**:
+The fictional agency, company or university a **Contract** is for. A campaign has its own small cast, drawn once from its seed, so the same names keep coming back.
+_Avoid_: Client, customer
+
 **Outcome notice**:
 A card that says how a **Contract** ended: what it paid, or what it cost and why it failed. A failure's card stays until dismissed.
 _Avoid_: Result popup, toast

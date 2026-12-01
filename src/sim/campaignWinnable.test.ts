@@ -10,7 +10,6 @@ import {
   applyCommand,
   campaignOf,
   checkPlacement,
-  contractById,
   createCampaign,
   crewSourceFor,
   dataOf,
@@ -26,6 +25,7 @@ import {
   portsOf,
   TICKS_PER_ORBIT,
   type Command,
+  type Contract,
   type EquipmentTypeId,
   type ModuleTypeId,
   type Placement,
@@ -78,8 +78,7 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
 }
 
 /** Whether a contract's holds are met right now, and its goals reachable. */
-function canMeet(station: Station, id: string): boolean {
-  const k = contractById(id as Parameters<typeof contractById>[0]);
+function canMeet(station: Station, k: Contract): boolean {
   if (k.kind === "research") {
     // Experiments run in lab racks fitted in a lab.
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
@@ -104,7 +103,7 @@ function decide(station: Station, options = { launches: true }): Station {
   const c = report(s);
 
   // Contracts it can meet.
-  for (const offer of c.board) if (canMeet(s, offer.contract.id)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
+  for (const offer of c.board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
 
   // One launch at a time, for the soonest window.
   const window = report(s).windows[0] ?? 0;
@@ -236,7 +235,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
     // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits; orbit 115 with
     // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded; orbit
-    // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit.
+    // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit;
+    // orbit 131 with $47.6M once contracts were generated from templates.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 

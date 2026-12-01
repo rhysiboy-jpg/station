@@ -844,6 +844,8 @@ export interface Contract {
   penalty: ContractTerms;
   /** A research contract's experiment, met by passing it rather than by holds or goals. */
   experiment?: Experiment;
+  /** The template it was generated from, if it was; hand-written contracts have none. */
+  template?: string;
   /** Always on the first board, so there's something to do straight away. */
   starter?: boolean;
   /** Offered only from this chapter on. */

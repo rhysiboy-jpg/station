@@ -111,3 +111,7 @@ export type {
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";
+export { CONTRACT_TEMPLATES, SPONSOR_WORDS } from "./templates";
+export type { ContractTemplate, Demand, SponsorKind } from "./templates";
+export { capabilityOf, generateContract, sponsorsFor } from "./generator";
+export type { Capability } from "./generator";
