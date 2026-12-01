@@ -8,7 +8,7 @@ const NOTICE_MS = 7000;
 
 export interface NoticeActions {
   dock(arrivalId: number, module: ModuleTypeId): void;
-  openLedger(): void;
+  openMoney(): void;
 }
 
 export interface Notices {
@@ -25,7 +25,7 @@ export function bindNotices(actions: NoticeActions): Notices {
   let docking = new Set<number>();
   let newsSeen = 0;
 
-  ticker.addEventListener("click", () => actions.openLedger());
+  ticker.addEventListener("click", () => actions.openMoney());
 
   const notice = (text: string, button?: { label: string; act: () => void }) => {
     const el = document.createElement("div");
@@ -101,7 +101,7 @@ export function bindNotices(actions: NoticeActions): Notices {
         newsSeen = latest.tick;
         const change = latest.change === 0 ? "" : ` (${latest.change > 0 ? "+" : "−"}${Math.abs(latest.change).toFixed(0)} interest)`;
         tickerText.textContent = `${latest.text}${change}`;
-        ticker.title = `${latest.text}${change} (click for the ledger and all the news)`;
+        ticker.title = `${latest.text}${change} (click for money and all the news)`;
         tickerText.className = latest.change < 0 ? "bad" : latest.change > 0 ? "good" : "";
         tickerText.classList.remove("fresh");
         void tickerText.offsetWidth; // restart the slide-in

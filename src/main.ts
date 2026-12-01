@@ -242,6 +242,20 @@ function setTool(next: Tool): void {
     button.setAttribute("aria-pressed", String(tool?.kind === "equip" && tool.equipment === button.dataset.id));
   }
   removeButton.setAttribute("aria-pressed", String(tool?.kind === "remove"));
+  // While something is being placed, say what, and how to stop.
+  const chip = document.getElementById("tool-chip") as HTMLElement;
+  chip.hidden = tool === null;
+  if (tool) {
+    const what =
+      tool.kind === "place"
+        ? `Placing a ${MODULE_TYPES[tool.module].name.toLowerCase()} · R rotates`
+        : tool.kind === "dock"
+          ? `Docking the ${MODULE_TYPES[tool.module].name.toLowerCase()}: choose a port · R rotates`
+          : tool.kind === "equip"
+            ? `Fitting a ${EQUIPMENT_TYPES[tool.equipment].name.toLowerCase()}`
+            : "Removing modules";
+    (document.getElementById("tool-chip-text") as HTMLElement).textContent = `${what} · Esc or right-click to cancel`;
+  }
   say("");
   hint(
     tool?.kind === "remove"
@@ -484,6 +498,15 @@ async function start(): Promise<void> {
     }
     if (e.button === 0) click();
   });
+  // A right-click that doesn't drag cancels whatever is being placed; a right-drag pans.
+  let rightDownAt: { x: number; y: number } | null = null;
+  app.stage.on("rightdown", (e: FederatedPointerEvent) => {
+    rightDownAt = { x: e.global.x, y: e.global.y };
+  });
+  app.stage.on("rightup", (e: FederatedPointerEvent) => {
+    if (rightDownAt && Math.hypot(e.global.x - rightDownAt.x, e.global.y - rightDownAt.y) < 4 && tool) setTool(null);
+    rightDownAt = null;
+  });
   const stopPanning = () => {
     panning = null;
   };
@@ -495,6 +518,7 @@ async function start(): Promise<void> {
     dirty = true;
   });
   removeButton.addEventListener("click", () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }));
+  document.getElementById("tool-chip-cancel")?.addEventListener("click", () => setTool(null));
   document.getElementById("undo")?.addEventListener("click", () => run({ type: "undo" }));
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
@@ -525,20 +549,22 @@ async function start(): Promise<void> {
 }
 
 const chapterPanel = bindChapterPanel({ pause: () => setSpeed(0), resume: () => setSpeed(1) });
-const toolbar = bindToolbar();
+const toolbar = bindToolbar(() => {
+  if (tool) setTool(null);
+});
 /** Choosing a port for an arrival: the window closes so the station is clear to click. */
 const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   toolbar.close();
   setTool({ kind: "dock", arrivalId, module });
 };
-const notices = bindNotices({ dock: startDocking, openLedger: () => toolbar.open("ledger") });
+const notices = bindNotices({ dock: startDocking, openMoney: () => toolbar.open("money") });
 const campaignPanels = bindCampaignPanels({
   run,
   current: () => station,
   changed: () => (dirty = true),
   dock: startDocking,
 });
-document.getElementById("economy")?.addEventListener("click", (e) => {
+document.getElementById("cargo")?.addEventListener("click", (e) => {
   const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;
   if (!id) return;
   setTool({ kind: "equip", equipment: id as EquipmentTypeId });

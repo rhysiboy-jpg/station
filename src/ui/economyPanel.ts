@@ -56,14 +56,25 @@ export function renderEconomy(station: Station): void {
     }
     html.push(`</tbody></table>`);
   }
-  html.push(`<h2>Cargo hold</h2><dl class="totals cargo">`);
-  html.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
+  const cargo: string[] = [`<h2>Equipment</h2>`];
   const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
-  for (const [id, n] of equipment) {
-    html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n} <button type="button" class="inline" data-install="${id}">Install</button></dd>`);
+  if (equipment.length === 0) cargo.push(`<p class="muted">No equipment waiting to be installed. Order some in Launches.</p>`);
+  else {
+    cargo.push(`<dl class="totals cargo">`);
+    for (const [id, n] of equipment) {
+      cargo.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n} <button type="button" class="inline" data-install="${id}">Install</button></dd>`);
+    }
+    cargo.push(`</dl>`);
   }
-  html.push(`</dl>`);
-  if (equipment.length === 0) html.push(`<p class="muted">No equipment waiting to be installed.</p>`);
+  cargo.push(`<h2>Supplies</h2><dl class="totals cargo">`);
+  cargo.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
+  cargo.push(`</dl>`);
+  const hold = document.getElementById("cargo");
+  if (hold) {
+    const next = document.createElement("div");
+    next.innerHTML = cargo.join("");
+    if (!patch(hold, next)) hold.replaceChildren(...next.childNodes);
+  }
   html.push(`<h2>News</h2>`);
   if (c.news.length === 0) {
     html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
