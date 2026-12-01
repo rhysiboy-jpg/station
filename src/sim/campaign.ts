@@ -144,6 +144,8 @@ export interface CampaignReport {
   foodOrbitsLeft: number | null;
   /** Orbits the water aboard lasts at the last orbit's rate, or null before an orbit has passed or when none was used. */
   waterOrbitsLeft: number | null;
+  /** kg of water aboard: in the tanks and the cargo hold. */
+  waterAboard: number;
   /** The launch windows that can be booked now, soonest first (ticks). */
   windows: number[];
   launches: LaunchReport[];
@@ -216,6 +218,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     cargo: c.cargo,
     foodOrbitsLeft: foodPerOrbit(station) > 0 ? c.cargo.food / foodPerOrbit(station) : null,
     waterOrbitsLeft: c.waterUsedLastOrbit && c.waterUsedLastOrbit > 0 ? waterAboard(station) / c.waterUsedLastOrbit : null,
+    waterAboard: waterAboard(station),
     windows: launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD),
     launches: c.launches.map((l) => launchReport(station, l)),
     jobs: jobReports(station),

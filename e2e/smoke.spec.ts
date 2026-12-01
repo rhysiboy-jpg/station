@@ -635,3 +635,32 @@ test("in a campaign, a docking node joins at a module port and offers two more d
   await popup.getByRole("button", { name: "Docking node · west docking port" }).click();
   await expect(page.locator("#message")).toContainText("cargo ship is docking");
 });
+
+// Playtest fixes (2026-12-01): water in the hold, and the guide following the chapter.
+
+test("in a campaign, water in the cargo hold counts: the Water chip says how much is aboard, and the detail shows the hold", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  await load(page, { ...base, campaign: { ...c, cargo: { ...c.cargo, water: 120 } } }, "water.json");
+
+  const chip = page.locator('[data-system="water"]');
+  await expect(chip.locator(".chip-value")).toHaveText("135 kg aboard");
+  await chip.click();
+  await expect(page.locator("#water-total")).toHaveText("15.0 / 15 kg");
+  await expect(page.locator("#water-hold")).toHaveText("120.0 kg");
+});
+
+test("in a campaign, once the first steps are done the guide lists what's left of the chapter", async ({ page }) => {
+  // The first steps done: a contract taken, a launch arrived, something installed.
+  const base = createCampaign(7);
+  const offer = base.campaign?.board.find((o) => o.contract === "sleep-study")?.offerId ?? 0;
+  const taken = play(base, { type: "accept-contract", offerId: offer });
+  const c = taken.campaign as NonNullable<Station["campaign"]>;
+  await load(page, advance({ ...taken, campaign: { ...c, record: { launchesArrived: 1, installs: 1 } } }, 1), "steps.json");
+
+  const guide = page.getByRole("region", { name: "Chapter guide" });
+  await expect(guide).toContainText("Still to do");
+  await expect(guide).toContainText("2 of 4 milestones done");
+  await expect(guide).toContainText("Keep the 2 crew safe for 3 orbits");
+  await expect(guide).not.toContainText("Get a first launch to the station");
+});
