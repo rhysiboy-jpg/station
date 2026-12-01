@@ -9,7 +9,7 @@ export type { Job, JobKind, JobReport } from "./jobs";
 export { contractById } from "./contracts";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
-export { dockingSpots, equipmentCount, unloadTicks } from "./docking";
+export { dockingPortsFreeAt, dockingSpots, equipmentCount, needsDockingPort, unloadTicks } from "./docking";
 export { moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";

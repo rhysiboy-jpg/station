@@ -25,7 +25,7 @@ import {
   type ContractRun,
   type Offer,
 } from "./contracts";
-import { departShips, finishDocking, type Arrival, type Cargo, type Delivery } from "./docking";
+import { departShips, finishDocking, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
@@ -106,6 +106,9 @@ export interface CampaignState {
   nextArrivalId: number;
   /** Cargo aboard what is docking, and equipment aboard docked cargo ships until they're unloaded and leave. */
   deliveries: Delivery[];
+  /** Crew capsules docked beside an older escape vehicle, waiting for the player: keep it, or send it home. */
+  decisions: CrewDecision[];
+  nextDecisionId: number;
   /** The chapter being played, from 1. Past the last chapter, play carries on. */
   chapter: number;
   /** When the current chapter began. */
@@ -156,6 +159,8 @@ export interface CampaignReport {
   arrivals: Arrival[];
   /** Docked and docking cargo ships: what's aboard, how unloading is going, and when they leave. */
   cargoShips: CargoShipReport[];
+  /** Crew decisions waiting for the player, each with the old escape vehicles that could go home. */
+  decisions: { id: number; capsuleId: ModuleId; oldVehicles: ModuleId[] }[];
   chapter: number;
   /** The current chapter's title, or null past the last chapter. */
   chapterTitle: string | null;
@@ -234,6 +239,10 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
           leavesAt: delivery?.leavesAt ?? null,
         };
       }),
+    decisions: c.decisions.map((d) => ({
+      ...d,
+      oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment).map((m) => m.id),
+    })),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
     briefing: chapterOf(c.chapter)?.briefing ?? [],
@@ -317,6 +326,8 @@ export function createCampaign(seed: number): Station {
       arrivals: [],
       nextArrivalId: 1,
       deliveries: [],
+      decisions: [],
+      nextDecisionId: 1,
       chapter: 1,
       chapterStartTick: 0,
       milestonesMet: [],
@@ -466,6 +477,8 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       arrivals,
       nextArrivalId,
       deliveries: dockedCampaign.deliveries,
+      decisions: dockedCampaign.decisions,
+      nextDecisionId: dockedCampaign.nextDecisionId,
       jobs: dockedCampaign.jobs,
       nextJobId: dockedCampaign.nextJobId,
       developing: development.developing,

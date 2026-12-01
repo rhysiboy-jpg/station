@@ -51,9 +51,9 @@ function badges(station: Station): Partial<Record<WindowId, { text: string; aler
   return {
     ...(c.milestones.length > 0 ? { chapter: { text: `${met}/${c.milestones.length}`, alert: false } } : {}),
     ...(c.contracts.length > 0 ? { contracts: { text: String(c.contracts.length), alert: false } } : {}),
-    // A module waiting for a port needs the player; otherwise count launches on their way.
-    ...(c.arrivals.length > 0
-      ? { launches: { text: String(c.arrivals.length), alert: true } }
+    // Something waiting in orbit for a port, or a crew decision, needs the player; otherwise count launches on their way.
+    ...(c.arrivals.length + c.decisions.length > 0
+      ? { launches: { text: String(c.arrivals.length + c.decisions.length), alert: true } }
       : c.launches.length > 0
         ? { launches: { text: String(c.launches.length), alert: false } }
         : {}),
