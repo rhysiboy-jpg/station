@@ -97,7 +97,9 @@ html, body {
 .list { display: grid; gap: 4px; }
 .list.two { grid-template-columns: 1fr 1fr; }
 
-.panel button {
+.panel button,
+.toolbar button,
+.notice button {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -114,7 +116,10 @@ html, body {
   text-align: left;
 }
 
-.panel button:hover { border-color: var(--accent); }
+.panel button:hover,
+.toolbar button:hover,
+.notice button:hover,
+.ticker:hover { border-color: var(--accent); }
 .panel button[aria-pressed="true"] { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
 
 .panel small, kbd { font-size: 10px; color: var(--muted); font-family: inherit; }
@@ -403,3 +408,126 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .briefing { width: min(460px, calc(100vw - 32px)); border-color: var(--line); text-align: left; }
 .briefing h2 { color: inherit; text-align: left; }
 .briefing p { line-height: 1.5; }
+
+/* The launch planner's timeline: waiting for the window, then in transit. */
+.timeline { margin: 10px 0 4px; font-size: 10px; }
+.timeline-bar { position: relative; height: 8px; background: #050d18; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.timeline-bar .wait { position: absolute; left: 0; top: 0; bottom: 0; background: var(--line); }
+.timeline-bar .transit { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: 0.7; }
+.timeline-labels { position: relative; height: 28px; margin-top: 3px; color: var(--muted); }
+.timeline-labels span { position: absolute; white-space: nowrap; }
+.timeline-labels span:first-child { left: 0; }
+.timeline-labels span:nth-child(2) { top: 14px; transform: translateX(-50%); color: var(--ink); }
+.timeline-labels span:last-child { right: 0; }
+
+/* The campaign's bottom bar: icon buttons, each opening one window, and the news ticker. */
+.bottom-bar {
+  position: fixed;
+  z-index: 2;
+  left: 292px;
+  right: 322px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.toolbar { display: flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.toolbar .tool {
+  position: relative;
+  width: 76px;
+  display: grid;
+  place-items: center;
+  justify-content: center;
+  justify-items: center;
+  gap: 2px;
+  padding: 6px 2px 4px;
+  font-size: 10px;
+  text-align: center;
+}
+.tool svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.toolbar .tool[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
+.tool-badge {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  min-width: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--line);
+  color: var(--ink);
+  font-size: 9px;
+  line-height: 16px;
+}
+.tool-badge.alert { background: var(--danger); color: #fff; }
+.tool-badge[hidden] { display: none; }
+.ticker {
+  font: inherit;
+  color: var(--ink);
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  text-align: left;
+  font-size: 11px;
+  cursor: pointer;
+}
+.ticker[hidden] { display: none; }
+.ticker-label { color: var(--muted); letter-spacing: 2px; text-transform: uppercase; font-size: 10px; }
+.ticker-window { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+#ticker-text { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+#ticker-text.fresh { animation: ticker-in 0.6s ease-out; }
+@keyframes ticker-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* One campaign window at a time, above the bar. */
+.window {
+  left: 292px;
+  bottom: 92px;
+  width: min(380px, calc(100vw - 640px));
+  min-width: 300px;
+  max-height: calc(100vh - 124px);
+  display: flex;
+  flex-direction: column;
+  z-index: 2;
+}
+.window[hidden] { display: none; }
+.window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.window-header h2 { margin: 0; }
+.window-header button { width: auto; padding: 2px 8px; }
+.window-body { overflow-y: auto; }
+.window-body > [hidden] { display: none; }
+
+/* Notices: arrivals and docking, near the top, out of the way of building. */
+.notices {
+  position: fixed;
+  z-index: 3;
+  bottom: 92px;
+  right: 322px;
+  width: 300px;
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+.notice {
+  pointer-events: auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  background: var(--panel);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  font-size: 11px;
+  line-height: 1.4;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+}
+.notice span { flex: 1; }
+.notice button { width: auto; padding: 2px 8px; }
+.notice .notice-close { border: none; background: none; color: var(--muted); }
+
+/* In the campaign the message sits above the bottom bar. */
+.campaign .message { bottom: 80px; }

@@ -166,7 +166,7 @@ Three levels ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md
 
 All three starting orbits are part of the design, each varying the economy (launch cost and windows, sunlight, cooling, radiation, contracts); only low Earth orbit is in the first builds. The others need new simulation (constant-sunlight heat rules, radiation) and will be detailed later:
 
-- **Low Earth orbit**: cheapest launches and frequent windows, about 40% of each orbit in darkness, drag means regular fuel for reboosts.
+- **Low Earth orbit**: cheapest launches and frequent windows (every 2 orbits: low Earth orbit's main advantage over higher orbits, whose rarer windows are a real cost of choosing them), about 40% of each orbit in darkness, drag means regular fuel for reboosts.
 - **Dawn-dusk sun-synchronous**: almost constant sunlight (few batteries), but one side always in sun makes cooling harder, and launches cost more.
 - **Geostationary**: very expensive launches and rare windows, near-constant sun, more radiation, but lucrative communications contracts.
 - Lunar orbit and Lagrange points later, as advanced options.
@@ -177,7 +177,7 @@ Contracts carry a fictional sponsor's name from the start. Later, sponsors becom
 
 ### Pace
 
-Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly at 3x and 10x), the campaign in about 4 to 6 hours; LEO launch windows about every 5 orbits; transit about 2 orbits; a spacewalk about a third of an orbit.
+Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly at 3x and 10x), the campaign in about 4 to 6 hours; LEO launch windows every 2 orbits (5 felt like a needless penalty in the first campaign playtest); transit about 2 orbits; a spacewalk about a third of an orbit.
 
 ### First campaign build
 
@@ -191,7 +191,7 @@ Built on 2026-11-30. The first automated run (`campaignWinnable.test.ts`) finish
 - A contract that's been met rests off the board for 12 orbits.
 - Experiments run only in lab racks fitted in a lab.
 
-The same run now finishes by orbit 103 with $53M to spare: about 20 minutes at 10×, for a player who never hesitates. The campaign playtest settles the rest.
+The same run then finished by orbit 103 with $53M to spare: about 20 minutes at 10×, for a player who never hesitates. The campaign playtest then took about 35 to 40 minutes for both chapters (below). With launch windows every 2 orbits the run finishes by orbit 99 with $42M to spare.
 
 ## The prototype
 
@@ -230,6 +230,16 @@ The prototype played well end to end. Findings and what was done:
 - **Refusals didn't explain themselves.** Fixed: hint popups beside the control say why and what to try, on by default with a "Show hints" setting; and a skippable first-play tour (power, battery, habitat, crew, air, cooling, a full orbit, overlays, a challenge), restartable from Settings.
 - **A reward would make it more engaging.** For now, won challenges score points (fewer parts score higher; the goal challenge rewards speed) with personal bests. In the campaign, rewards become what the design already plans for **contracts**: money for parts and supplies, and more **launch** windows.
 - **Standard felt easy, mostly because resources are unlimited** (building is free and instant). Once the campaign has finite money, supplies and launches, difficulty should become three levels, **Easy, Standard and Hard**, scaling those resources (and keeping Hard's "offline modules cut their networks", [ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)).
+
+## Campaign playtest (2026-11-30)
+
+The first campaign build (chapters 1 and 2) played in about 35 to 40 minutes, near the target, counting time lost to a wrong choice of launch cargo. The briefing, the guide and the contracts worked. Money was reasonably plentiful: left as it is for now. Findings and what was decided:
+
+- **The campaign's panels are one long scrolling list.** Games normally put them behind buttons. Decided: a bar of icon buttons along the bottom (Chapter, Contracts, Launches, Jobs, Development, Ledger and cargo), each opening one window at a time, with a badge when something needs attention.
+- **It wasn't clear when a launch had arrived or a module had docked.** Decided: a notice when a launch arrives (with a Dock button for a module) and when docking finishes, and a badge on Launches while something waits.
+- **Launch windows every 5 orbits felt like an unnecessary penalty.** Decided: every 2 orbits in low Earth orbit, as its advantage over higher orbits, with a timeline in the launch planner showing when it lifts off and arrives.
+- **Money going out didn't read as negative.** Decided: shown as −$, in red.
+- **The news wasn't clear.** Decided, for now: a ticker along the bottom for each new story, with the full history in the Ledger and news window. Revisit if it doesn't work.
 
 ## Deferred
 

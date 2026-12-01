@@ -73,6 +73,21 @@ interface Draft {
   manifest: Manifest;
 }
 
+/**
+ * When a launch happens, drawn as a line from now: waiting for its window, then
+ * in transit, then arrival. Low Earth orbit's frequent windows keep the wait short.
+ */
+function timeline(now: number, liftoff: number, arrival: number): string {
+  const span = Math.max(1, arrival - now);
+  const at = (tick: number) => `${(((tick - now) / span) * 100).toFixed(1)}%`;
+  return (
+    `<div class="timeline" aria-label="Launch timeline">` +
+    `<div class="timeline-bar"><span class="wait" style="width:${at(liftoff)}"></span><span class="transit" style="left:${at(liftoff)};width:calc(100% - ${at(liftoff)})"></span></div>` +
+    `<div class="timeline-labels"><span>Now · orbit ${orbitOfTick(now)}</span><span style="left:${at(liftoff)}">Lifts off · ${orbitOfTick(liftoff)}</span><span>Arrives · ${orbitOfTick(arrival)}</span></div>` +
+    `</div>`
+  );
+}
+
 /** A job in player terms: "Install antenna", "Hook up lab". */
 export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "hook-up") return `Hook up ${moduleName}`;
@@ -240,6 +255,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       `<dt>Money after</dt><dd class="${after < 0 ? "bad" : ""}">${money(after)}</dd>`,
       `<dt>Arrives</dt><dd>orbit ${orbitOfTick(draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT)}</dd>`,
       `</dl>`,
+      timeline(station.tick, draft.window, draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT),
     ];
     (document.getElementById("planner-title") as HTMLElement).textContent = draft.launchId === null ? "Plan a launch" : "Change a launch";
     confirm.textContent = draft.launchId === null ? `Order for ${money(price)}` : "Save changes";

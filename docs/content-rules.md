@@ -138,7 +138,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 - Every module and piece of equipment has a mass (kg) and a price ($M) in `MODULE_COSTS` and `EQUIPMENT_COSTS`. Start from the real part's mass; prices are the hardware, not the ride.
 - Every piece of equipment fits on the smallest cargo vehicle. Modules need a vehicle that can carry one. A crew vehicle's seats match the escape vehicle it docks as.
 - Supplies cost by the kg (`SUPPLY_COSTS`); the launch price covers the ride.
-- A bigger cargo vehicle costs more. A launch arrives before the next window opens.
+- A bigger cargo vehicle costs more. A launch arrives by the time the next window opens.
 
 ## Story (S1) **[tested]**
 

@@ -40,6 +40,8 @@ import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
 import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
+import { bindNotices } from "./ui/notices";
+import { bindToolbar } from "./ui/toolbar";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -168,6 +170,8 @@ function replaceStation(next: Station): void {
   document.body.classList.toggle("campaign", next.campaign !== null);
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
   banners.reset(next);
+  notices.reset(next);
+  if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement | null;
@@ -413,6 +417,8 @@ async function start(): Promise<void> {
     renderEconomy(station);
     campaignPanels.render(station);
     chapterPanel.render(station);
+    toolbar.render(station);
+    notices.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -519,17 +525,27 @@ async function start(): Promise<void> {
 }
 
 const chapterPanel = bindChapterPanel({ pause: () => setSpeed(0), resume: () => setSpeed(1) });
+const toolbar = bindToolbar();
+/** Choosing a port for an arrival: the window closes so the station is clear to click. */
+const startDocking = (arrivalId: number, module: ModuleTypeId) => {
+  toolbar.close();
+  setTool({ kind: "dock", arrivalId, module });
+};
+const notices = bindNotices({ dock: startDocking, openLedger: () => toolbar.open("ledger") });
 const campaignPanels = bindCampaignPanels({
   run,
   current: () => station,
   changed: () => (dirty = true),
-  dock: (arrivalId, module) => setTool({ kind: "dock", arrivalId, module }),
+  dock: startDocking,
 });
 document.getElementById("economy")?.addEventListener("click", (e) => {
   const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;
   if (!id) return;
   setTool({ kind: "equip", equipment: id as EquipmentTypeId });
-  if (tool) hint("Click a module with a free slot: crew will install it there.");
+  if (tool) {
+    toolbar.close();
+    hint(EQUIPMENT_TYPES[id as EquipmentTypeId].mount === "external" ? "Point at the empty cell beside a free hardpoint." : "Click a module with a free slot: crew will install it there.");
+  }
 });
 
 const banners = createBanners({
@@ -564,6 +580,8 @@ bindKeyboard({
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),
   cancel: () => {
+    // Esc closes an open window first, then stops building.
+    if (toolbar.isOpen()) return toolbar.close();
     setTool(null);
     selectedId = null;
   },

@@ -245,9 +245,9 @@ describe("costs and launches (rule L1)", () => {
     for (const cost of Object.values(MODULE_COSTS)) expect(cost.mass).toBeLessThanOrEqual(Math.max(...carriers.map((v) => v.massLimit)));
   });
 
-  it("launches arrive before the next window opens", () => {
+  it("launches arrive by the time the next window opens", () => {
     expect(LAUNCH_TRANSIT_ORBITS).toBeGreaterThan(0);
-    expect(LAUNCH_TRANSIT_ORBITS).toBeLessThan(LAUNCH_WINDOW_ORBITS);
+    expect(LAUNCH_TRANSIT_ORBITS).toBeLessThanOrEqual(LAUNCH_WINDOW_ORBITS);
   });
 });
 

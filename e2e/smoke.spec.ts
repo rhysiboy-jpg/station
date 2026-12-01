@@ -38,6 +38,13 @@ async function closeBriefing(page: Page): Promise<void> {
   await page.getByRole("dialog", { name: /^Chapter \d/ }).getByRole("button", { name: "Begin" }).click();
 }
 
+/** Opens a campaign window from the bottom bar (if it isn't open already) and returns its contents. */
+async function win(page: Page, id: "chapter" | "contracts" | "launches" | "jobs" | "development" | "ledger") {
+  const button = page.locator(`#toolbar [data-window="${id}"]`);
+  if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+  return page.locator(id === "ledger" ? "#economy" : `#${id}`);
+}
+
 test.afterEach(async ({ page }) => {
   expect((page as unknown as { errors: string[] }).errors).toEqual([]);
 });
@@ -135,7 +142,7 @@ test("starts a campaign from the start screen, with money and no build tools", a
   await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
   await expect(page.locator("#public-interest")).toHaveText("30.0 / 100");
   await expect(page.locator("#food")).toHaveText(/^6\d orbits$/);
-  const panel = page.getByRole("region", { name: "Ledger, cargo and news" });
+  const panel = (await win(page, "ledger"));
   await expect(panel).toContainText("settle at the end of each orbit");
   await expect(panel).toContainText("Cargo hold");
   await expect(page.getByRole("button", { name: /^Habitat/ })).toBeHidden();
@@ -157,7 +164,7 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await page.locator("[data-speed=\"0\"]").click();
 
   // Plan a launch with a lab rack and some food, and order it.
-  await page.getByRole("button", { name: "Plan a launch…" }).click();
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
   const planner = page.getByRole("dialog", { name: "Plan a launch" });
   await planner.getByRole("button", { name: "More: Lab rack" }).click();
   await planner.getByRole("button", { name: "More: Food" }).click();
@@ -165,16 +172,16 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect(planner).toBeHidden();
   await expect(page.locator("#money")).toHaveText("$55.0M");
-  await expect(page.locator("#launches")).toContainText("lifts off orbit 6");
+  await expect((await win(page, "launches"))).toContainText("lifts off orbit 3");
 
   // Cancel it for a full refund.
-  await page.locator("#launches").getByRole("button", { name: "Cancel" }).click();
+  await (await win(page, "launches")).getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("#money")).toHaveText("$100.0M");
 
   // Take the battery out of the core node: a job for the crew.
   await clickCell(page, 0, 0);
   await page.locator("#inspector").getByRole("button", { name: "Remove" }).first().click();
-  await expect(page.locator("#jobs")).toContainText("Remove battery");
+  await expect((await win(page, "jobs"))).toContainText("Remove battery");
 });
 
 test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenna from the hold", async ({ page }) => {
@@ -189,18 +196,17 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await closeBriefing(page);
   
   // The starter contract is on the board: take it.
-  const contracts = page.locator("#contracts");
-  await contracts.locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
-  await expect(contracts.locator(".running")).toContainText("Sleep study");
+  await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await expect((await win(page, "contracts")).locator(".running")).toContainText("Sleep study");
 
   // Install the antenna on the habitat's first hardpoint: a spacewalk for two crew.
-  await page.getByRole("region", { name: "Ledger, cargo and news" }).getByRole("button", { name: "Install" }).click();
+  await (await win(page, "ledger")).getByRole("button", { name: "Install" }).click();
   const habitat = stocked.modules.find((m) => m.type === "habitat");
   const hardpoint = habitat && hardpointsOf(stocked, habitat).find((h) => !h.blocked && !h.taken);
   if (!hardpoint) throw new Error("no free hardpoint on the habitat");
   const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[hardpoint.side];
   await clickCell(page, hardpoint.x + (step[0] ?? 0), hardpoint.y + (step[1] ?? 0));
-  await expect(page.locator("#jobs")).toContainText("Install antenna");
+  await expect((await win(page, "jobs"))).toContainText("Install antenna");
   await expect(page.locator("#message")).toContainText("spacewalk");
 });
 
@@ -214,13 +220,13 @@ test("in a campaign, docks a module that has arrived at the port the player pick
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "waiting.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
   await closeBriefing(page);
-  await expect(page.locator("#launches")).toContainText("waiting for a port");
+  await expect((await win(page, "launches"))).toContainText("waiting for a port");
 
   // Dock it north of the core node.
-  await page.locator("#launches").getByRole("button", { name: "Dock…" }).click();
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
   await clickCell(page, -1, -2);
   await expect(page.locator("#message")).toContainText("is docking");
-  await expect(page.locator("#launches")).not.toContainText("waiting for a port");
+  await expect((await win(page, "launches"))).not.toContainText("waiting for a port");
 });
 
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
@@ -229,14 +235,14 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await page.locator('[data-speed="0"]').click();
   await expect(page.locator("#seats")).toHaveText("3 (crew cap 3)");
 
-  await page.getByRole("button", { name: "Plan a launch…" }).click();
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
   const planner = page.getByRole("dialog", { name: "Plan a launch" });
   await planner.locator('select[data-field="vehicle"]').selectOption("crew-capsule");
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect(planner).toBeHidden();
-  await expect(page.locator("#launches")).toContainText("Crew capsule");
+  await expect((await win(page, "launches"))).toContainText("Crew capsule");
 });
 
 test("in a campaign, runs a research contract's experiment in a lab rack", async ({ page }) => {
@@ -260,7 +266,7 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   await page.locator("#import-file").setInputFiles({ name: "ready.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
   await closeBriefing(page);
 
-  const contracts = page.locator("#contracts");
+  const contracts = (await win(page, "contracts"));
   await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
   await contracts.getByLabel("Rack for Cool flames").selectOption({ index: 1 });
   await expect(contracts).toContainText("Rack tended by crew");
@@ -272,7 +278,7 @@ test("in a campaign, develops the airlock module", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
-  const development = page.locator("#development");
+  const development = (await win(page, "development"));
   await expect(development).toContainText("Robotic arm");
   await development.locator(".contract", { hasText: "Airlock module" }).getByRole("button", { name: "Develop" }).click();
   await expect(page.locator("#money")).toHaveText("$85.0M");
@@ -286,25 +292,25 @@ test("a campaign opens with chapter 1's briefing, milestones and guided first st
   await briefing.getByRole("button", { name: "Begin" }).click();
   await expect(briefing).toBeHidden();
 
-  await expect(page.locator("#chapter")).toContainText("Keep the 2 crew safe for 3 orbits");
+  await expect((await win(page, "chapter"))).toContainText("Keep the 2 crew safe for 3 orbits");
   const guide = page.getByRole("region", { name: "Chapter guide" });
   await expect(guide).toContainText("Take a contract");
-  await page.locator("#contracts .offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
   await expect(guide).toContainText("Plan a launch");
 
   // The briefing can be read again, and stays read across a reload.
-  await page.locator("#chapter").getByRole("button", { name: "Briefing" }).click();
+  await (await win(page, "chapter")).getByRole("button", { name: "Briefing" }).click();
   await expect(briefing).toBeVisible();
   await briefing.getByRole("button", { name: "Begin" }).click();
   await page.reload();
-  await expect(page.locator("#chapter")).toContainText("Chapter 1: Seed");
+  await expect((await win(page, "chapter"))).toContainText("Chapter 1: Seed");
   await expect(briefing).toBeHidden();
 });
 
 test("in a campaign, accepts a contract, orders a launch, waits for it to arrive, and docks it", async ({ page }) => {
   test.setTimeout(120_000);
   // A campaign just before its first launch window, with money for a module carrier.
-  const base = advance(createCampaign(3), 5950);
+  const base = advance(createCampaign(3), 7150);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const ready = { ...base, campaign: { ...campaign, money: 300 } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
@@ -315,20 +321,23 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
   await page.locator('[data-speed="0"]').click();
 
   // Take the starter contract, then order a corridor on a module carrier for the coming window.
-  await page.locator("#contracts .offer").first().getByRole("button", { name: "Accept" }).click();
-  await expect(page.locator("#contracts .running")).toHaveCount(1);
-  await page.getByRole("button", { name: "Plan a launch…" }).click();
+  await (await win(page, "contracts")).locator(".offer").first().getByRole("button", { name: "Accept" }).click();
+  await expect((await win(page, "contracts")).locator(".running")).toHaveCount(1);
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
   const planner = page.getByRole("dialog", { name: "Plan a launch" });
   await planner.locator('select[data-field="vehicle"]').selectOption("module-carrier");
   await planner.locator('select[data-field="module"]').selectOption("corridor");
   await planner.getByRole("button", { name: /^Order for/ }).click();
-  await expect(page.locator("#launches")).toContainText("Module carrier");
+  await expect((await win(page, "launches"))).toContainText("Module carrier");
 
   // Run at 10x until it arrives (2 orbits of transit), then dock it beside the life support module.
   await page.locator('[data-speed="10"]').click();
-  await expect(page.locator("#launches")).toContainText("waiting for a port", { timeout: 60_000 });
+  // A notice says it has arrived, with a Dock button; the Launches button shows it's waiting.
+  await expect(page.locator("#notices")).toContainText("Corridor arrived", { timeout: 60_000 });
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#launches").getByRole("button", { name: "Dock…" }).click();
+  await expect(page.locator('#toolbar [data-window="launches"] .tool-badge')).toHaveClass(/alert/);
+  await expect(page.locator("#ticker-text")).toContainText("arrived");
+  await page.locator("#notices").getByRole("button", { name: "Dock…" }).click();
   await clickCell(page, 1, 7);
   await expect(page.locator("#message")).toContainText("is docking");
 });
