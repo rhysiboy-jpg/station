@@ -1,7 +1,7 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
 import { facingCell, footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
-import type { Resource } from "./content";
+import { MODULE_TYPES, type Resource } from "./content";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type PlacementCheck =
@@ -63,6 +63,17 @@ export function checkPlacement(station: Station, placement: Placement): Placemen
 }
 
 const portKey = (p: PlacedPort): string => `${p.x},${p.y},${p.side}`;
+
+/**
+ * Whether a pressurised module placed here would be cut off from the station's
+ * air: it joins only unpressurised modules (truss), which carry no air. Not a
+ * refusal, a warning: truss carries power, heat and data, so it may be wanted.
+ */
+export function cutOffFromAir(station: Station, placement: Placement): boolean {
+  if (!MODULE_TYPES[placement.type].pressurised) return false;
+  const joined = station.modules.filter((m) => portsOf(m).some((q) => portsOf(placement).some((p) => portsAlign(p, q))));
+  return joined.length > 0 && joined.every((m) => !MODULE_TYPES[m.type].pressurised);
+}
 
 /** Every port on the station already joined to another. */
 function connectedPortKeys(station: Station): string[] {

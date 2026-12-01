@@ -187,7 +187,7 @@ The record of the last few **Orbits**: **Funding** in, **Operating cost** out, a
 _Avoid_: Accounts, balance sheet
 
 **Job**:
-A piece of work waiting for crew time, such as an **Install**, a **Hook-up** or a **Spacewalk**. Crew take jobs in turn, and a crew member on a job isn't tending lab racks.
+A piece of work waiting for crew time, such as an **Install**, a **Hook-up**, an **Unload** or a **Spacewalk**. Crew take jobs in turn, and a crew member on a job isn't tending lab racks.
 _Avoid_: Task, order
 
 **Briefing**:
@@ -235,8 +235,16 @@ What a **Launch** carries: **Equipment** and **Supplies**, each with a mass. A l
 _Avoid_: Payload (later, a commercial payload is hosted on the station), load
 
 **Escape vehicle**:
-A crew spacecraft docked to the **Station**, ready to take its crew home. Crew arrive in one on a crew **Launch**, and it stays docked, taking up a **Port**. Crew aboard can never outnumber the escape vehicles' seats. The **Campaign** starts with one.
+A crew spacecraft docked to the **Station**, ready to take its crew home. Crew arrive in one on a crew **Launch**, and it stays docked, taking up a **Docking port**. Crew aboard can never outnumber the escape vehicles' seats. The **Campaign** starts with one.
 _Avoid_: Lifeboat (fine in UI text), capsule
+
+**Cargo ship**:
+An uncrewed spacecraft that brings a cargo **Launch**'s **Supplies** and **Equipment**. It **Docks** at a **Docking port**: its food and water go to the cargo hold at once, crew **Unload** its equipment, and then it leaves, freeing the port.
+_Avoid_: Supply ship, freighter, resupply vehicle
+
+**Unload**:
+The **Job** of moving a docked **Cargo ship**'s **Equipment** into the cargo hold: inside work for one crew member who can reach it, taking longer the heavier the equipment.
+_Avoid_: Unpack, offload
 
 **Dock**:
 How a launched **Module** or spacecraft joins the **Station**: it flies itself to a free **Port** of its kind the player picks (a **Docking port** for a spacecraft) and attaches over a short time.

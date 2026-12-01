@@ -5,6 +5,7 @@ import {
   EQUIPMENT_TYPES,
   footprintOf,
   hardpointsOf,
+  isSpacecraft,
   MODULE_TYPES,
   portsOf,
   type EquipmentTypeId,
@@ -150,7 +151,21 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
   const g = new Graphics();
   const stroke = tint ?? palette.moduleOutline;
 
-  if (type.pressurised) {
+  if (isSpacecraft(placement.type)) {
+    // A spacecraft: a capsule, broad at its docking port and tapering away from it.
+    const fill = outlineOnly || tint === undefined ? palette.moduleFill : tint;
+    const side = portsOf(placement)[0]?.side ?? "east";
+    const narrow = 0.22;
+    const corners: Record<typeof side, number[]> = {
+      east: [left + width, top, left + width, top + height, left, top + height * (1 - narrow), left, top + height * narrow],
+      west: [left, top, left, top + height, left + width, top + height * (1 - narrow), left + width, top + height * narrow],
+      north: [left, top, left + width, top, left + width * (1 - narrow), top + height, left + width * narrow, top + height],
+      south: [left, top + height, left + width, top + height, left + width * (1 - narrow), top, left + width * narrow, top],
+    };
+    g.poly(corners[side])
+      .fill({ color: fill, alpha: outlineOnly || tint === undefined ? 1 : 0.25 })
+      .stroke({ width: 2, color: stroke, join: "round" });
+  } else if (type.pressurised) {
     const fill = outlineOnly || tint === undefined ? palette.moduleFill : tint;
     g.roundRect(left, top, width, height, 6)
       .fill({ color: fill, alpha: outlineOnly || tint === undefined ? 1 : 0.25 })

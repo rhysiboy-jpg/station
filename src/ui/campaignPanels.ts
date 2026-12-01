@@ -13,6 +13,7 @@ import {
   manifestMass,
   moduleUnlocked,
   MODULE_COSTS,
+  isSpacecraft,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   type Command,
@@ -91,6 +92,7 @@ function timeline(now: number, liftoff: number, arrival: number): string {
 /** A job in player terms: "Install antenna", "Hook up lab". */
 export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "hook-up") return `Hook up ${moduleName}`;
+  if (job.kind === "unload") return `Unload ${moduleName}`;
   const equipment = job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment";
   return `${job.kind === "install" ? "Install" : "Remove"} ${equipment}`;
 }
@@ -279,7 +281,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       }
       for (const a of c.arrivals) {
         launches.push(
-          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}arrived · waiting for a port</small></span>` +
+          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
             `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
         );
       }
@@ -301,7 +303,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             `<span class="job-actions">` +
             `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
             `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
-            (j.kind === "hook-up" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button>`) +
+            (j.kind === "hook-up" || j.kind === "unload" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button>`) +
             `</span>` +
             `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
         );

@@ -2,6 +2,7 @@
 import { patch } from "./patch";
 import {
   AIR_LIMITS,
+  cutOffFromAirOf,
   levelAbove,
   levelBelow,
   worseLevel,
@@ -248,6 +249,25 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     for (const w of failure.warnings) {
       html.push(`<dt>${w.level === "red" ? "Red" : "Yellow"}</dt><dd class="${w.level === "red" ? "bad" : "warn"}">${warningText(w)}</dd>`);
     }
+    html.push(`</dl>`);
+  }
+  if (cutOffFromAirOf(station).includes(module.id)) {
+    html.push(
+      `<p class="warn small">Cut off from the station's air: it's joined only through truss, which carries no air. Join it to a pressurised module.</p>`,
+    );
+  }
+  const ship = campaignOf(station)?.cargoShips.find((x) => x.moduleId === module.id);
+  if (ship) {
+    const items = (Object.entries(ship.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
+    html.push(`<h3>Cargo</h3><dl class="totals">`);
+    if (ship.docking) html.push(`<dt>Food / water</dt><dd>${ship.cargo.food.toFixed(0)} / ${ship.cargo.water.toFixed(0)} kg, to the hold on docking</dd>`);
+    for (const [id, n] of items) html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}</dd>`);
+    if (items.length === 0 && !ship.docking) html.push(`<dt>Aboard</dt><dd class="muted">Nothing: it's unloaded</dd>`);
+    if (ship.unloading) {
+      const pct = Math.floor((ship.unloading.progress / ship.unloading.duration) * 100);
+      html.push(`<dt>Unloading</dt><dd>${pct}% · ${seconds(ship.unloading.duration - ship.unloading.progress)} of crew work left</dd>`);
+    }
+    if (ship.leavesAt !== null) html.push(`<dt>Leaves</dt><dd>in ${seconds(Math.max(0, ship.leavesAt - station.tick))} at 1×</dd>`);
     html.push(`</dl>`);
   }
   if (power) {

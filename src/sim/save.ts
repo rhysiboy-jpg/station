@@ -313,9 +313,22 @@ function readCampaign(value: unknown): CampaignState | null {
               id: wholeNumber(a.id, `campaign.arrivals.${i}.id`),
               module: moduleTypeOf(a.module, `campaign.arrivals.${i}.module`),
               ...(a.crew === undefined ? {} : { crew: wholeNumber(a.crew, `campaign.arrivals.${i}.crew`) }),
+              ...(a.cargo === undefined ? {} : { cargo: readCargoAt(a.cargo, `campaign.arrivals.${i}.cargo`) }),
             };
           }),
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
+    // Campaigns saved before cargo ships have nothing aboard what's docked.
+    deliveries:
+      c.deliveries === undefined
+        ? []
+        : array(c.deliveries, "campaign.deliveries").map((v, i) => {
+            const d = object(v, `campaign.deliveries.${i}`);
+            return {
+              moduleId: wholeNumber(d.moduleId, `campaign.deliveries.${i}.moduleId`),
+              cargo: readCargoAt(d.cargo, `campaign.deliveries.${i}.cargo`),
+              ...(d.leavesAt === undefined ? {} : { leavesAt: wholeNumber(d.leavesAt, `campaign.deliveries.${i}.leavesAt`) }),
+            };
+          }),
     // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
     chapter: c.chapter === undefined ? 1 : wholeNumber(c.chapter, "campaign.chapter"),
     chapterStartTick: c.chapterStartTick === undefined ? 0 : wholeNumber(c.chapterStartTick, "campaign.chapterStartTick"),
@@ -361,9 +374,13 @@ function readEquipmentCounts(value: unknown, field: string): Partial<Record<Equi
 }
 
 function readCargo(value: unknown): CampaignState["cargo"] {
-  const c = object(value, "campaign.cargo");
-  const equipment = readEquipmentCounts(c.equipment, "campaign.cargo.equipment");
-  return { food: amount(c.food, "campaign.cargo.food"), water: amount(c.water, "campaign.cargo.water"), equipment };
+  return readCargoAt(value, "campaign.cargo");
+}
+
+function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
+  const c = object(value, field);
+  const equipment = readEquipmentCounts(c.equipment, `${field}.equipment`);
+  return { food: amount(c.food, `${field}.food`), water: amount(c.water, `${field}.water`), equipment };
 }
 
 function contractIdOf(value: unknown, field: string): ContractId {
@@ -406,7 +423,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -414,7 +431,7 @@ function readJob(value: unknown, field: string): Job {
     progress: wholeNumber(j.progress, `${field}.progress`),
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
-  if (kind === "hook-up") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
+  if (kind === "hook-up" || kind === "unload") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);

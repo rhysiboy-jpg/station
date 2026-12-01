@@ -322,7 +322,7 @@ describe("unlocks (rule U2)", () => {
   });
 
   it("every module the campaign can't start with is behind an unlock, except spacecraft and the docking hub", () => {
-    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "docking-hub"];
+    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "docking-hub"];
     const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });

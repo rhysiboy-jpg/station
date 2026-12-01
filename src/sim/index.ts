@@ -2,13 +2,14 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, createCampaign } from "./campaign";
-export type { CampaignReport, CampaignState, CargoHold, LedgerEntry, NewsItem } from "./campaign";
+export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, LedgerEntry, NewsItem } from "./campaign";
 export { nextRandom } from "./random";
 export { launchPrice, launchWindowsAfter, manifestMass } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { contractById } from "./contracts";
 export { spacewalkTicks } from "./jobs";
-export type { Arrival } from "./docking";
+export type { Arrival, Cargo, DockingSpot } from "./docking";
+export { dockingSpots, equipmentCount, unloadTicks } from "./docking";
 export { moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
@@ -29,7 +30,7 @@ export { failureOf, levelAbove, levelBelow, worseLevel } from "./failure";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
 export { heatOf } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
-export { networksOf } from "./networks";
+export { cutOffFromAirOf, networksOf } from "./networks";
 export type { Network } from "./networks";
 export { orbitOf, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
 export type { OrbitState, OrbitPhase } from "./time";
@@ -38,7 +39,7 @@ export type { HardpointState, MountRef, Displaced } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun, Attachment } from "./station";
 export { applyCommand, crewSourceFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
-export { checkPlacement, connectionsOf } from "./placement";
+export { checkPlacement, connectionsOf, cutOffFromAir } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
 export { footprintOf, portsOf, sizeOf } from "./geometry";
 export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
@@ -73,7 +74,9 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   ROBOTIC_ARM,
   CHAPTERS,
   SPACEWALK,
+  CARGO_SHIP,
   DOCKING_TICKS,
+  isSpacecraft,
   PUBLIC_INTEREST_EVENTS,
 } from "./content";
 export type {

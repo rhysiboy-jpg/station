@@ -9,10 +9,12 @@ import {
   checkPlacement,
   createCampaign,
   createStation,
+  cutOffFromAir,
   EQUIPMENT_TYPES,
   failureOf,
   footprintOf,
   hardpointsOf,
+  isSpacecraft,
   loadStation,
   MODULE_TYPES,
   orbitOf,
@@ -41,6 +43,7 @@ import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
+import { bindDockPopup } from "./ui/dockPopup";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -74,6 +77,8 @@ const MAX_TICKS_PER_FRAME = 50;
 
 let station: Station = createStation();
 let tool: Tool = null;
+/** Where the docking pop-up's pointed-at port would put a spacecraft. */
+let dockPreview: Placement | null = null;
 let rotation: Rotation = 0;
 let hover: GridCell | null = null;
 let selectedId: number | null = null;
@@ -391,7 +396,9 @@ async function start(): Promise<void> {
         const check = checkPlacement(station, placement);
         world.addChild(drawGhost(placement, check.ok));
         if (!check.ok) hint(check.message, true);
-        else hint(`${MODULE_TYPES[tool.module].name}: click to ${tool.kind === "dock" ? "dock it at this port" : "place"}, R to rotate.`);
+        else if (cutOffFromAir(station, placement)) {
+          hint(`It would join only through truss, which carries no air: no air would reach it. Join it to a pressurised module instead.`, true);
+        } else hint(`${MODULE_TYPES[tool.module].name}: click to ${tool.kind === "dock" ? "dock it at this port" : "place"}, R to rotate.`);
       }
     } else if (tool?.kind === "equip") {
       if (external) {
@@ -411,6 +418,7 @@ async function start(): Promise<void> {
     } else if (!tool) {
       hint("");
     }
+    if (dockPreview) world.addChild(drawGhost(dockPreview, true));
     // Crew outside on spacewalks.
     for (const job of campaignOf(station)?.jobs ?? []) {
       if (!job.spacewalk || job.state !== "working") continue;
@@ -435,6 +443,7 @@ async function start(): Promise<void> {
     chapterPanel.render(station);
     toolbar.render(station);
     notices.render(station);
+    dockPopup.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -555,12 +564,43 @@ const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: ()
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
 });
-/** Choosing a port for an arrival: the window closes so the station is clear to click. */
+/**
+ * Choosing a port for an arrival: the window closes so the station is clear.
+ * A spacecraft gets the docking pop-up, listing free docking ports; a module
+ * is placed by pointing at a port.
+ */
 const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   toolbar.close();
-  setTool({ kind: "dock", arrivalId, module });
+  if (isSpacecraft(module)) {
+    if (tool) setTool(null);
+    dockPopup.open(arrivalId);
+    dirty = true;
+  } else {
+    setTool({ kind: "dock", arrivalId, module });
+  }
 };
-const notices = bindNotices({ dock: startDocking, openMoney: () => toolbar.open("money") });
+const dockPopup = bindDockPopup({
+  current: () => station,
+  dock: (arrivalId, spot) => {
+    const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
+    if (!run({ type: "dock", arrivalId, position: spot.position, rotation: spot.rotation })) return false;
+    dockPreview = null;
+    say(`The ${arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
+    return true;
+  },
+  preview: (arrivalId, spot) => {
+    const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
+    dockPreview = arrival && spot ? { type: arrival.module, position: spot.position, rotation: spot.rotation } : null;
+    dirty = true;
+  },
+});
+const notices = bindNotices({
+  dock: startDocking,
+  spacecraftArrived: (arrivalId) => {
+    if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
+  },
+  openMoney: () => toolbar.open("money"),
+});
 const campaignPanels = bindCampaignPanels({
   run,
   current: () => station,

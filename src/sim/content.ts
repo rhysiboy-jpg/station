@@ -284,6 +284,30 @@ export const MODULE_TYPES = {
     maxCrew: 2,
     heatCapacity: 300,
   },
+  // An uncrewed cargo spacecraft, like Cargo Dragon or Cygnus (campaign). It
+  // docks at a docking port; its food and water go to the hold at once, crew
+  // unload its equipment as a job, and then it leaves. Pressurised so crew can
+  // go in to unload it. Never built: it arrives on a cargo launch.
+  "cargo-ship": {
+    name: "Cargo ship",
+    short: "SHIP",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 0,
+    capacity: { power: 1, heat: 1, air: 0.07 },
+    volume: 10,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 300,
+  },
   // A crew spacecraft that stays docked as the crew's ride home (campaign).
   // Never built: it arrives with its crew and docks itself.
   "crew-vehicle": {
@@ -659,6 +683,18 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
 export const DOCKING_TICKS = 300;
 
 /**
+ * A docked cargo ship: crew unload its equipment at this many ticks per kg
+ * (6 t takes about half an orbit), but never quicker than the minimum. Once
+ * it's unloaded it leaves after a short delay, freeing its docking port.
+ */
+export const CARGO_SHIP = { unloadTicksPerKg: 0.1, minUnloadTicks: 60, leaveTicks: 60 } as const;
+
+/** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
+export function isSpacecraft(type: ModuleTypeId): boolean {
+  return MODULE_TYPES[type].ports.every((p: Port) => p.kind === "docking");
+}
+
+/**
  * Orbits between launch windows in low Earth orbit: frequent, as low Earth
  * orbit's advantage (higher orbits will have rarer windows). 5 felt like a
  * needless penalty in the first campaign playtest.
@@ -704,6 +740,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   airlock: { mass: 6000, price: 30 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
+  // Carries a cargo launch's cargo; its price is the launch's.
+  "cargo-ship": { mass: 3000, price: 40 },
 };
 
 /** Supplies by the kg: the goods themselves; the launch price covers the ride. */
@@ -1010,7 +1048,7 @@ export const CHAPTERS: Chapter[] = [
     guide: [
       { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Accept Sleep study: your crew already meet it." },
       { title: "Plan a launch", text: "Open Launches, then Plan a launch…: pick some equipment or supplies and order it for the next window. It arrives 2 orbits later." },
-      { title: "Install it", text: "When it arrives, open Cargo, press Install beside it, then click a module. Your crew will fit it as a job." },
+      { title: "Install it", text: "It arrives as a cargo ship: pick the free docking port in the pop-up. Once crew have unloaded it, open Cargo, press Install, then click a module." },
     ],
   },
   {

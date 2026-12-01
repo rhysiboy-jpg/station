@@ -1,13 +1,15 @@
 // Things that happen while the player looks elsewhere: a notice when a launch
 // arrives (with a Dock button for a module) and when a module finishes docking,
 // and the news ticker along the bottom bar, showing each new story in turn.
-import { campaignOf, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
+import { campaignOf, isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
 
 /** How long a notice stays, in ms, unless it's waiting for the player. */
 const NOTICE_MS = 7000;
 
 export interface NoticeActions {
   dock(arrivalId: number, module: ModuleTypeId): void;
+  /** A spacecraft has arrived: it gets the docking pop-up rather than a notice. */
+  spacecraftArrived(arrivalId: number): void;
   openMoney(): void;
 }
 
@@ -77,8 +79,12 @@ export function bindNotices(actions: NoticeActions): Notices {
 
       for (const a of c.arrivals) {
         if (seenArrivals.has(a.id)) continue;
+        if (isSpacecraft(a.module)) {
+          actions.spacecraftArrived(a.id);
+          continue;
+        }
         const name = MODULE_TYPES[a.module].name;
-        const text = a.crew ? `${a.crew} new crew arrived in their ${name.toLowerCase()}. Choose a port for it.` : `${name} arrived. Choose a port for it to dock at.`;
+        const text = `${name} arrived. Choose a port for it to dock at.`;
         notice(text, { label: "Dock…", act: () => actions.dock(a.id, a.module) });
       }
       const nowDocking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));

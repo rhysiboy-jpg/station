@@ -3,8 +3,14 @@ import {
   advance,
   applyCommand,
   campaignOf,
+  CARGO_SHIP,
+  checkPlacement,
+  cutOffFromAir,
+  cutOffFromAirOf,
   createCampaign,
   DOCKING_TICKS,
+  dockingSpots,
+  EQUIPMENT_COSTS,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_VEHICLES,
   LAUNCH_WINDOW_ORBITS,
@@ -14,6 +20,8 @@ import {
   portsOf,
   saveStation,
   TICKS_PER_ORBIT,
+  unloadTicks,
+  type Cargo,
   type Command,
   type CommandResult,
   type ModuleTypeId,
@@ -258,5 +266,121 @@ describe("ports of two kinds", () => {
 
     expect(loaded).toMatchObject({ ok: true });
     if (loaded.ok) expect(sharesNetwork(loaded.station, "air", 1, ev(loaded.station)?.id ?? 0)).toBe(true);
+  });
+});
+
+describe("a cargo ship", () => {
+  const load: Cargo = { food: 40, water: 20, equipment: { "lab-rack": 2, battery: 1 } };
+  /** The starting campaign with a cargo ship waiting, carrying this cargo. */
+  const shipWaiting = (cargo = load): Station => {
+    const station = createCampaign(1);
+    return { ...station, campaign: { ...campaign(station), arrivals: [{ id: 1, module: "cargo-ship", cargo }], nextArrivalId: 2 } };
+  };
+  const ship = (station: Station) => station.modules.find((m) => m.type === "cargo-ship");
+  const dockAtSpot = (station: Station) => {
+    const spot = dockingSpots(station, 1)[0];
+    if (!spot) throw new Error("no free docking port");
+    return run(station, { type: "dock", arrivalId: 1, position: spot.position, rotation: spot.rotation });
+  };
+
+  it("can dock only at the free docking port: the hub's east one", () => {
+    expect(dockingSpots(shipWaiting(), 1)).toEqual([{ moduleId: 1, side: "east", position: { x: 1, y: 0 }, rotation: 180 }]);
+    expect(dockingSpots(arrived("lab"), 1)).toEqual([]);
+  });
+
+  it("puts its food and water in the hold as soon as it has docked, and queues unloading its equipment", () => {
+    const before = report(shipWaiting());
+    const docking = dockAtSpot(shipWaiting());
+    expect(report(docking).cargo.food).toBe(before.cargo.food); // nothing until it has docked
+
+    const docked = advance(docking, DOCKING_TICKS);
+    const c = report(docked);
+    expect(c.cargo.food).toBeGreaterThan(before.cargo.food + 39);
+    expect(c.cargo.equipment).toEqual({});
+    expect(c.jobs).toEqual([expect.objectContaining({ kind: "unload", moduleId: ship(docked)?.id, spacewalk: false, state: "working" })]);
+    expect(c.cargoShips).toEqual([expect.objectContaining({ cargo: { food: 0, water: 0, equipment: load.equipment }, leavesAt: null })]);
+    expect(c.news.at(-1)?.text).toMatch(/cargo ship has docked/i);
+  });
+
+  it("takes crew time to unload, by the mass of its equipment", () => {
+    const light = unloadTicks({ battery: 1 });
+    const heavy = unloadTicks({ "lab-rack": 2, battery: 1 });
+
+    expect(heavy).toBeGreaterThan(light);
+    expect(heavy).toBe(Math.round((2 * EQUIPMENT_COSTS["lab-rack"].mass + EQUIPMENT_COSTS.battery.mass) * CARGO_SHIP.unloadTicksPerKg));
+  });
+
+  it("moves its equipment to the hold when unloaded, then leaves, freeing the docking port", () => {
+    const docked = advance(dockAtSpot(shipWaiting()), DOCKING_TICKS);
+    const job = report(docked).jobs[0];
+    const unloaded = advance(docked, job?.duration ?? 0);
+
+    expect(report(unloaded).cargo.equipment).toEqual(load.equipment);
+    expect(report(unloaded).news.at(-1)?.text).toMatch(/unloaded/i);
+    expect(ship(unloaded)).toBeDefined();
+
+    const gone = advance(unloaded, CARGO_SHIP.leaveTicks);
+    expect(ship(gone)).toBeUndefined();
+    expect(report(gone).cargoShips).toEqual([]);
+    expect(report(gone).news.at(-1)?.text).toMatch(/has left/i);
+    const another = { ...gone, campaign: { ...campaign(gone), arrivals: [{ id: 1, module: "cargo-ship" as const }] } };
+    expect(dockingSpots(another, 1)).toHaveLength(1);
+  });
+
+  it("with no equipment aboard, leaves soon after docking, with no unloading", () => {
+    const docked = advance(dockAtSpot(shipWaiting({ food: 40, water: 0, equipment: {} })), DOCKING_TICKS);
+
+    expect(report(docked).jobs).toEqual([]);
+    expect(ship(advance(docked, CARGO_SHIP.leaveTicks))).toBeUndefined();
+  });
+
+  it("can't have its unloading cancelled", () => {
+    const docked = advance(dockAtSpot(shipWaiting()), DOCKING_TICKS);
+
+    expect(applyCommand(docked, { type: "cancel-job", jobId: report(docked).jobs[0]?.id ?? 0 })).toMatchObject({ ok: false, reason: "unload-needed" });
+  });
+
+  it("is saved, cargo, unloading and all", () => {
+    const station = advance(dockAtSpot(shipWaiting()), DOCKING_TICKS + 10);
+    const loaded = loadStation(saveStation(station));
+
+    expect(loaded.ok && loaded.station).toEqual({ ...station, history: [] });
+  });
+});
+
+describe("a crew capsule's cargo", () => {
+  it("goes to the hold, equipment and all, when it has docked", () => {
+    const base = createCampaign(1);
+    const station: Station = {
+      ...base,
+      campaign: { ...campaign(base), arrivals: [{ id: 1, module: "crew-vehicle", crew: 1, cargo: { food: 30, water: 0, equipment: { antenna: 1 } } }], nextArrivalId: 2 },
+    };
+    const spot = dockingSpots(station, 1)[0];
+    if (!spot) throw new Error("no free docking port");
+    const docked = advance(run(station, { type: "dock", arrivalId: 1, ...spot }), DOCKING_TICKS);
+
+    expect(report(docked).cargo.equipment).toEqual({ antenna: 1 });
+    expect(report(docked).jobs).toEqual([]);
+  });
+});
+
+describe("a pressurised module joined only through truss", () => {
+  // A lab at the truss's middle west port: truss carries no air.
+  const offTruss = { type: "lab" as const, position: { x: -2, y: -2 }, rotation: 90 as const };
+
+  it("is a placement the game allows, but warns of: no air reaches it", () => {
+    const station = arrived("lab");
+
+    expect(checkPlacement(station, offTruss)).toEqual({ ok: true });
+    expect(cutOffFromAir(station, offTruss)).toBe(true);
+    expect(cutOffFromAir(station, { type: "lab", position: { x: 1, y: 6 }, rotation: 0 })).toBe(false);
+    expect(cutOffFromAir(station, { type: "truss", position: { x: 0, y: -6 }, rotation: 0 })).toBe(false);
+  });
+
+  it("is named as cut off from the station's air once it has docked", () => {
+    const docked = advance(run(arrived("lab"), { type: "dock", arrivalId: 1, position: offTruss.position, rotation: offTruss.rotation }), DOCKING_TICKS);
+
+    expect(cutOffFromAirOf(docked)).toEqual([lab(docked)?.id]);
+    expect(cutOffFromAirOf(createCampaign(1))).toEqual([]);
   });
 });

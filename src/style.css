@@ -580,3 +580,16 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .panel .chip[aria-pressed="true"] { background: rgba(127, 212, 255, 0.12); }
 .system-detail { margin-bottom: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
 .system-detail[hidden], .system-detail [hidden] { display: none; }
+
+/* The docking pop-up: free docking ports for an arriving spacecraft. */
+.dock-popup {
+  position: fixed;
+  z-index: 4;
+  bottom: 92px;
+  right: 322px;
+  width: 320px;
+}
+.dock-popup h2 { margin-top: 0; }
+.dock-ports { display: grid; gap: 6px; margin: 8px 0; }
+.dock-popup-actions { display: flex; justify-content: flex-end; }
+.dock-popup[hidden] { display: none; }

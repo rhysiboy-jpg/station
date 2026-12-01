@@ -1,23 +1,23 @@
 // Jobs: crew time as one ordered queue (ADR 0008). Installing equipment from
-// the cargo hold, taking it out again, and hooking up a newly docked module
-// are jobs; crew take the next job they can reach, and a crew member on a job
+// the cargo hold, taking it out again, hooking up a newly docked module, and
+// unloading a docked cargo ship are jobs; crew take the next job they can reach, and a crew member on a job
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, ROBOTIC_ARM, SPACEWALK, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, ROBOTIC_ARM, SPACEWALK, type EquipmentTypeId } from "./content";
 import { hardpointsOf, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { linksFor } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
-export type JobKind = "install" | "removal" | "hook-up";
+export type JobKind = "install" | "removal" | "hook-up" | "unload";
 
 export interface Job {
   id: number;
   kind: JobKind;
   moduleId: ModuleId;
-  /** Install and removal: a slot is inside work, a hardpoint a spacewalk. None for a hook-up. */
+  /** Install and removal: a slot is inside work, a hardpoint a spacewalk. None for a hook-up or an unload. */
   mount?: MountRef;
   equipment?: EquipmentTypeId;
   /** Ticks of work spent on it so far. */
@@ -51,6 +51,7 @@ export type JobRejection =
   | "blocked"
   | "no-airlock"
   | "hook-up-needed"
+  | "unload-needed"
   | "no-arm"
   | "no-such-job";
 
@@ -100,6 +101,14 @@ export function withHookUp(station: Station, moduleId: ModuleId): Station {
   if (!c) return station;
   const duration = ticksFrom(airlocksNear(station, worksiteOf(station, moduleId))[0]) ?? SPACEWALK.baseTicks;
   const job: Job = { id: c.nextJobId, kind: "hook-up", moduleId, progress: 0, duration };
+  return { ...station, campaign: { ...c, jobs: [...c.jobs, job], nextJobId: c.nextJobId + 1 } };
+}
+
+/** Queues unloading a newly docked cargo ship: inside work for one crew member who can reach it (campaign settling does this). */
+export function withUnload(station: Station, moduleId: ModuleId, duration: number): Station {
+  const c = station.campaign;
+  if (!c) return station;
+  const job: Job = { id: c.nextJobId, kind: "unload", moduleId, progress: 0, duration };
   return { ...station, campaign: { ...c, jobs: [...c.jobs, job], nextJobId: c.nextJobId + 1 } };
 }
 
@@ -305,6 +314,7 @@ export function cancelJob(station: Station, jobId: number): Result {
   const job = c.jobs.find((j) => j.id === jobId);
   if (!job) return refuse("no-such-job", "There's no such job.");
   if (job.kind === "hook-up") return refuse("hook-up-needed", "A docked module needs its hook-up to work. Move the job later in the queue instead.");
+  if (job.kind === "unload") return refuse("unload-needed", "The cargo ship can't leave until it's unloaded. Move the job later in the queue instead.");
   const equipment = { ...c.cargo.equipment };
   if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
   return { ok: true, station: { ...station, campaign: { ...c, cargo: { ...c.cargo, equipment }, jobs: c.jobs.filter((j) => j !== job) } } };
@@ -323,7 +333,8 @@ export function moveJob(station: Station, jobId: number, to: number): Result {
 /**
  * One tick of work, assigned from the tick's starting state (`before`) and
  * applied to the station after its systems have run. Finished installs fit
- * their equipment; finished removals return it to the hold.
+ * their equipment; finished removals return it to the hold; a finished unload
+ * moves a cargo ship's equipment to the hold, and the ship leaves shortly.
  */
 export function stepJobs(before: Station, after: Station): Station {
   const c = after.campaign;
@@ -333,10 +344,21 @@ export function stepJobs(before: Station, after: Station): Station {
   const equipment = { ...c.cargo.equipment };
   const jobs: Job[] = [];
   let installs = c.record.installs;
+  let deliveries = c.deliveries;
+  const news = [...c.news];
   for (const job of c.jobs) {
     const progress = job.progress + (workers.has(job.id) ? 1 : 0);
     if (progress < job.duration) {
       jobs.push({ ...job, progress });
+      continue;
+    }
+    if (job.kind === "unload") {
+      const delivery = deliveries.find((d) => d.moduleId === job.moduleId);
+      for (const [id, n] of Object.entries(delivery?.cargo.equipment ?? {}) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
+      deliveries = deliveries.map((d) =>
+        d === delivery ? { ...d, cargo: { ...d.cargo, equipment: {} }, leavesAt: after.tick + CARGO_SHIP.leaveTicks } : d,
+      );
+      news.push({ tick: after.tick, text: "The cargo ship is unloaded: its equipment is in the hold. It will leave shortly.", change: 0 });
       continue;
     }
     if (job.kind === "install") installs += 1;
@@ -353,5 +375,5 @@ export function stepJobs(before: Station, after: Station): Station {
     });
     if (job.kind === "removal" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
   }
-  return { ...after, modules, campaign: { ...c, jobs, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs } } };
+  return { ...after, modules, campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs } } };
 }

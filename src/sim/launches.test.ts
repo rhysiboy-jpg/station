@@ -20,6 +20,7 @@ import {
   type LaunchVehicleId,
   type Manifest,
   type Station,
+  dockingSpots,
 } from "./index";
 
 function accepted(result: CommandResult): Station {
@@ -136,27 +137,31 @@ describe("a launch's arrival", { timeout: 30_000 }, () => {
   let cached: Station | undefined;
   const arrived = () => (cached ??= advance(accepted(applyCommand(createCampaign(1), order())), WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT));
 
-  it("puts its manifest in the cargo hold, and is gone from the list", () => {
-    const before = report(createCampaign(1)).cargo;
+  it("arrives as a cargo ship waiting for a docking port, its manifest aboard, and is gone from the list", () => {
     const station = arrived();
-    const cargo = report(station).cargo;
 
-    expect(cargo.equipment).toEqual({ "lab-rack": 2, battery: 1 });
-    expect(cargo.food).toBeGreaterThan(before.food); // 20 kg arrived, minus what was eaten
+    expect(report(station).arrivals).toEqual([
+      expect.objectContaining({ module: "cargo-ship", cargo: { food: 20, water: 10, equipment: { "lab-rack": 2, battery: 1 } } }),
+    ]);
+    expect(report(station).cargo.equipment).toEqual({});
     expect(report(station).launches).toEqual([]);
   });
 
   it("makes the news", () => {
-    expect(report(arrived()).news.at(-1)?.text).toMatch(/arrived/i);
+    expect(report(arrived()).news.at(-1)?.text).toMatch(/cargo ship has arrived/i);
   });
 
   it("doesn't count delivered water as water used", () => {
-    // Launches arrive as an orbit ends. Counted as used, the 10 kg delivered would make that
+    // Docked, its 10 kg of water reach the hold mid-orbit. Counted as used, they would make that
     // orbit's use negative and leave no estimate.
     const station = arrived();
+    const id = report(station).arrivals[0]?.id ?? 0;
+    const spot = dockingSpots(station, id)[0];
+    if (!spot) throw new Error("no free docking port");
+    const docked = advance(accepted(applyCommand(station, { type: "dock", arrivalId: id, position: spot.position, rotation: spot.rotation })), TICKS_PER_ORBIT);
 
-    expect(report(station).waterOrbitsLeft).toBeGreaterThan(100);
-    expect(lifeSupportOf(station).water.stored).toBeCloseTo(lifeSupportOf(station).water.capacity, 6);
+    expect(report(docked).waterOrbitsLeft).toBeGreaterThan(100);
+    expect(lifeSupportOf(docked).water.stored).toBeCloseTo(lifeSupportOf(docked).water.capacity, 6);
   });
 });
 
