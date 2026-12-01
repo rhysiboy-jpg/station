@@ -317,6 +317,15 @@ function readCampaign(value: unknown): CampaignState | null {
             };
           }),
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
+    // Campaigns saved before crew decisions have none waiting.
+    decisions:
+      c.decisions === undefined
+        ? []
+        : array(c.decisions, "campaign.decisions").map((v, i) => {
+            const d = object(v, `campaign.decisions.${i}`);
+            return { id: wholeNumber(d.id, `campaign.decisions.${i}.id`), capsuleId: wholeNumber(d.capsuleId, `campaign.decisions.${i}.capsuleId`) };
+          }),
+    nextDecisionId: c.nextDecisionId === undefined ? 1 : wholeNumber(c.nextDecisionId, "campaign.nextDecisionId"),
     // Campaigns saved before cargo ships have nothing aboard what's docked.
     deliveries:
       c.deliveries === undefined

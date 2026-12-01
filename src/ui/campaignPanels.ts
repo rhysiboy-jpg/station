@@ -13,7 +13,9 @@ import {
   manifestMass,
   moduleUnlocked,
   MODULE_COSTS,
+  dockingPortsFreeAt,
   isSpacecraft,
+  needsDockingPort,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   type Command,
@@ -54,6 +56,8 @@ export interface CampaignActions {
   changed(): void;
   /** Pick a port for an arrived module: the placement preview, then a click docks it. */
   dock(arrivalId: number, module: ModuleTypeId): void;
+  /** Reopens a crew decision's pop-up. */
+  decide(decisionId: number): void;
 }
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
@@ -160,6 +164,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (button.dataset.cancel !== undefined && launch) actions.run({ type: "cancel-launch", launchId: id });
     const arrival = c.arrivals.find((a) => a.id === Number(button.dataset.dock));
     if (arrival) actions.dock(arrival.id, arrival.module);
+    if (button.dataset.decide !== undefined) actions.decide(Number(button.dataset.decide));
   });
 
   body.addEventListener("click", (e) => {
@@ -256,6 +261,17 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       `<dt>Price</dt><dd>${money(price)}${paid > 0 ? ` <small>(${money(paid)} already paid)</small>` : ""}</dd>`,
       `<dt>Money after</dt><dd class="${after < 0 ? "bad" : ""}">${money(after)}</dd>`,
       `<dt>Arrives</dt><dd>orbit ${orbitOfTick(draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT)}</dd>`,
+      ...(needsDockingPort(draft.manifest)
+        ? (() => {
+            const free = dockingPortsFreeAt(station, draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT, draft.launchId ?? undefined);
+            return [
+              `<dt>Docking ports free then</dt><dd class="${free === 0 ? "warn" : ""}" id="planner-ports">${free}</dd>`,
+              ...(free === 0
+                ? [`<dt></dt><dd class="warn small">None will be free: it will wait in orbit, cargo safe, until one is. Send a cargo ship home, or keep fewer escape vehicles, to free one.</dd>`]
+                : []),
+            ];
+          })()
+        : []),
       `</dl>`,
       timeline(station.tick, draft.window, draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT),
     ];
@@ -283,6 +299,12 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         launches.push(
           `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
             `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
+        );
+      }
+      for (const d of c.decisions) {
+        launches.push(
+          `<div class="launch arrived"><span>New crew aboard<br /><small>keep the old escape vehicle, or send it home</small></span>` +
+            `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
         );
       }
       if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);

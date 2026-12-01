@@ -9,6 +9,7 @@ import {
   cutOffFromAirOf,
   createCampaign,
   DOCKING_TICKS,
+  dockingPortsFreeAt,
   dockingSpots,
   EQUIPMENT_COSTS,
   LAUNCH_TRANSIT_ORBITS,
@@ -382,5 +383,67 @@ describe("a pressurised module joined only through truss", () => {
 
     expect(cutOffFromAirOf(docked)).toEqual([lab(docked)?.id]);
     expect(cutOffFromAirOf(createCampaign(1))).toEqual([]);
+  });
+});
+
+describe("when docking ports run out", () => {
+  const load: Cargo = { food: 40, water: 0, equipment: { "lab-rack": 2 } };
+  /** A cargo ship docked at the hub's east port and being unloaded, and a second one waiting in orbit. */
+  let cached: Station | undefined;
+  const busy = () => {
+    if (cached) return cached;
+    const base = createCampaign(1);
+    const two: Station = {
+      ...base,
+      campaign: { ...campaign(base), arrivals: [{ id: 1, module: "cargo-ship", cargo: load }, { id: 2, module: "cargo-ship", cargo: load }], nextArrivalId: 3 },
+    };
+    const spot = dockingSpots(two, 1)[0];
+    if (!spot) throw new Error("no free docking port");
+    cached = advance(run(two, { type: "dock", arrivalId: 1, ...spot }), DOCKING_TICKS);
+    return cached;
+  };
+  const ship = (station: Station) => station.modules.find((m) => m.type === "cargo-ship");
+
+  it("a spacecraft waits in orbit, cargo and all, for as long as it takes", () => {
+    const later = advance(busy(), 1);
+
+    expect(dockingSpots(later, 2)).toEqual([]);
+    expect(report(later).arrivals).toEqual([expect.objectContaining({ id: 2, cargo: load })]);
+  });
+
+  it("a docked cargo ship can be sent home early, losing what isn't unloaded, freeing its port", () => {
+    const station = busy();
+    const sent = run(station, { type: "send-home", moduleId: ship(station)?.id ?? 0 });
+
+    expect(ship(sent)).toBeUndefined();
+    expect(report(sent).jobs).toEqual([]);
+    expect(report(sent).cargo.equipment).toEqual({});
+    expect(report(sent).news.at(-1)?.text).toMatch(/sent home early, with 2 pieces/);
+    expect(dockingSpots(sent, 2)).toHaveLength(1);
+  });
+
+  it("only a docked cargo ship, with no crew aboard, can be sent home", () => {
+    const station = busy();
+    const id = ship(station)?.id ?? 0;
+    const ev = station.modules.find((m) => m.type === "crew-vehicle")?.id ?? 0;
+
+    expect(applyCommand(station, { type: "send-home", moduleId: ev })).toMatchObject({ ok: false, reason: "not-a-cargo-ship" });
+    const crewed = { ...station, modules: station.modules.map((m) => (m.id === id ? { ...m, crew: 1 } : m)) };
+    expect(applyCommand(crewed, { type: "send-home", moduleId: id })).toMatchObject({ ok: false, reason: "crew-aboard" });
+  });
+
+  it("the planner can tell how many docking ports will be free when a launch arrives", () => {
+    const station = busy();
+    const job = report(station).jobs[0];
+    const leaves = station.tick + (job ? job.duration - job.progress : 0) + CARGO_SHIP.leaveTicks;
+
+    // One ship docked, one waiting: none free now, nor once the docked one leaves (the waiting one takes it).
+    expect(dockingPortsFreeAt(station, station.tick)).toBe(0);
+    expect(dockingPortsFreeAt(station, leaves)).toBe(0);
+    // With nothing waiting, the port comes free when the docked ship is due to leave.
+    const alone = { ...station, campaign: { ...campaign(station), arrivals: [] } };
+    expect(dockingPortsFreeAt(alone, leaves - 1)).toBe(0);
+    expect(dockingPortsFreeAt(alone, leaves)).toBe(1);
+    expect(dockingPortsFreeAt(createCampaign(1), 0)).toBe(1);
   });
 });

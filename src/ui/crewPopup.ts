@@ -1,0 +1,95 @@
+// The crew pop-up (campaign): once a crew capsule has docked beside an older
+// escape vehicle, keep the old one (more seats, its docking port stays taken)
+// or send it home empty (its docking port is freed). Both stay until the
+// player chooses; "Later" leaves the choice in Launches.
+import { campaignOf, connectionsOf, MODULE_TYPES, type Station } from "../sim";
+
+export interface CrewPopupActions {
+  current(): Station;
+  /** Keep every vehicle (null) or send one home; false if the game refused (it says why). */
+  decide(decisionId: number, sendHome: number | null): boolean;
+}
+
+export interface CrewPopup {
+  open(decisionId: number): void;
+  isOpen(): boolean;
+  render(station: Station): void;
+}
+
+export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
+  const popup = document.getElementById("crew-popup") as HTMLElement;
+  const text = document.getElementById("crew-popup-text") as HTMLElement;
+  const choices = document.getElementById("crew-choices") as HTMLElement;
+  let decisionId: number | null = null;
+  /** Decisions put off with Later: not opened again by themselves. */
+  const later = new Set<number>();
+  let shown = "";
+
+  const close = () => {
+    decisionId = null;
+    shown = "";
+    popup.hidden = true;
+  };
+  choices.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("[data-choice]");
+    if (!button || button.disabled || decisionId === null) return;
+    const choice = button.dataset.choice === "keep" ? null : Number(button.dataset.choice);
+    if (actions.decide(decisionId, choice)) close();
+  });
+  document.getElementById("crew-popup-later")?.addEventListener("click", () => {
+    if (decisionId !== null) later.add(decisionId);
+    close();
+  });
+
+  /** Where an escape vehicle is docked, in words. */
+  const whereIs = (station: Station, id: number) => {
+    const link = connectionsOf(station).find((c) => c.a.moduleId === id || c.b.moduleId === id);
+    if (!link) return "";
+    const host = link.a.moduleId === id ? link.b : link.a;
+    const module = station.modules.find((m) => m.id === host.moduleId);
+    return module ? ` at the ${MODULE_TYPES[module.type].name.toLowerCase()}'s ${host.port.side} docking port` : "";
+  };
+
+  const render = (station: Station) => {
+    const c = campaignOf(station);
+    if (!c) return;
+    if (decisionId === null) {
+      const next = c.decisions.find((d) => !later.has(d.id));
+      if (!next) return;
+      decisionId = next.id;
+      popup.hidden = false;
+    }
+    const decision = c.decisions.find((d) => d.id === decisionId);
+    if (!decision) return close();
+    const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
+    const key = `${decision.id}:${c.seats}:${crew}:${decision.oldVehicles.map((id) => `${id}-${station.modules.find((m) => m.id === id)?.crew}`).join(",")}`;
+    if (key === shown) return;
+    shown = key;
+    const seats = MODULE_TYPES["crew-vehicle"].seats;
+    text.textContent =
+      `The new crew's capsule has docked, so there are ${c.seats} escape seats for ${crew} crew. ` +
+      `Keep the old escape vehicle for the extra seats (its docking port stays taken), or send it home empty to free its docking port.`;
+    choices.innerHTML =
+      `<button type="button" data-choice="keep">Keep it · ${c.seats} seats</button>` +
+      decision.oldVehicles
+        .map((id) => {
+          const vehicle = station.modules.find((m) => m.id === id);
+          const left = c.seats - seats;
+          const why = vehicle && vehicle.crew > 0 ? "Crew are aboard it: move them out first." : crew > left ? `Its seats are needed: ${left} seats would be left for ${crew} crew.` : "";
+          return `<button type="button" data-choice="${id}"${why ? ` disabled title="${why}"` : ""}>Send it home empty · ${left} seats${whereIs(station, id) ? `, frees the port${whereIs(station, id).replace(" at the", " on the")}` : ""}</button>`;
+        })
+        .join("");
+  };
+
+  return {
+    open(id) {
+      later.delete(id);
+      decisionId = id;
+      shown = "";
+      popup.hidden = false;
+      render(actions.current());
+    },
+    isOpen: () => decisionId !== null,
+    render,
+  };
+}

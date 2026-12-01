@@ -217,6 +217,8 @@ export interface InspectorActions {
   /** Add (positive) or remove (negative) crew, from the current headcount. */
   changeCrew(moduleId: number, delta: number): void;
   moveCrew(from: number, to: number): void;
+  /** Send a docked cargo ship home early. */
+  sendHome(moduleId: number): void;
   /** Say why something can't be done, next to the control the player tried. */
   explain(near: Element, text: string): void;
   close(): void;
@@ -269,6 +271,12 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     }
     if (ship.leavesAt !== null) html.push(`<dt>Leaves</dt><dd>in ${seconds(Math.max(0, ship.leavesAt - station.tick))} at 1×</dd>`);
     html.push(`</dl>`);
+    if (!ship.docking) {
+      const lost = items.reduce((sum, [, n]) => sum + n, 0);
+      html.push(
+        `<button type="button" data-send-home title="Frees its docking port now.${lost > 0 ? " Equipment not yet unloaded goes with it and is lost." : ""}">Send home${lost > 0 ? ` (${lost} not unloaded)` : ""}</button>`,
+      );
+    }
   }
   if (power) {
     html.push(`<h3 class="net power">Power</h3><dl class="totals">`);
@@ -478,6 +486,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     // The station moves on after this panel is built, so the action reads the live headcount.
     button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
   }
+  panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
     const [kind, index] = (button.dataset.unfit ?? "").split(":");
     button.addEventListener("click", () =>

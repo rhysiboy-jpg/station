@@ -317,7 +317,7 @@ export const MODULE_TYPES = {
     height: 1,
     pressurised: true,
     airlock: false,
-    seats: 3,
+    seats: 4,
     buildable: false,
     ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
     slots: 0,
@@ -327,7 +327,7 @@ export const MODULE_TYPES = {
     volume: 10,
     waterTank: 0,
     beds: 0,
-    maxCrew: 3,
+    maxCrew: 4,
     heatCapacity: 300,
   },
 } as const satisfies Record<string, ModuleType>;
@@ -675,8 +675,8 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false },
   /** A heavy rocket that delivers one module, which then docks itself. */
   "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true },
-  /** Like a Soyuz: up to 3 crew and a little cargo. It stays docked as their escape vehicle. */
-  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 3, carriesModule: false },
+  /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
+  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 4, carriesModule: false },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */

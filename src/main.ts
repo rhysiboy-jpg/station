@@ -44,6 +44,7 @@ import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
 import { bindDockPopup } from "./ui/dockPopup";
+import { bindCrewPopup } from "./ui/crewPopup";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -444,6 +445,7 @@ async function start(): Promise<void> {
     toolbar.render(station);
     notices.render(station);
     dockPopup.render(station);
+    crewPopup.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -473,6 +475,12 @@ async function start(): Promise<void> {
         }
       },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
+      sendHome: (moduleId) => {
+        if (run({ type: "send-home", moduleId })) {
+          selectedId = null;
+          say("The cargo ship is on its way home. Its docking port is free.");
+        }
+      },
       explain: (near, text) => {
         if (!showHint(near, text)) say(text, true);
       },
@@ -594,6 +602,14 @@ const dockPopup = bindDockPopup({
     dirty = true;
   },
 });
+const crewPopup = bindCrewPopup({
+  current: () => station,
+  decide: (decisionId, sendHome) => {
+    if (!run({ type: "decide-crew", decisionId, sendHome })) return false;
+    say(sendHome === null ? "Both escape vehicles stay docked." : "The old escape vehicle is going home empty. Its docking port is free.");
+    return true;
+  },
+});
 const notices = bindNotices({
   dock: startDocking,
   spacecraftArrived: (arrivalId) => {
@@ -606,6 +622,10 @@ const campaignPanels = bindCampaignPanels({
   current: () => station,
   changed: () => (dirty = true),
   dock: startDocking,
+  decide: (decisionId) => {
+    toolbar.close();
+    crewPopup.open(decisionId);
+  },
 });
 document.getElementById("cargo")?.addEventListener("click", (e) => {
   const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;

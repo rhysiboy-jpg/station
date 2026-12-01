@@ -1,6 +1,19 @@
 // Smoke tests: the game loads, builds, runs and shows an overlay in a real browser.
 import { expect, test, type Page } from "@playwright/test";
-import { advance, applyCommand, createCampaign, hardpointsOf, LAUNCH_TRANSIT_ORBITS, LAUNCH_WINDOW_ORBITS, saveStation, TICKS_PER_ORBIT } from "../src/sim";
+import {
+  advance,
+  applyCommand,
+  createCampaign,
+  DOCKING_TICKS,
+  dockingSpots,
+  hardpointsOf,
+  LAUNCH_TRANSIT_ORBITS,
+  LAUNCH_WINDOW_ORBITS,
+  saveStation,
+  TICKS_PER_ORBIT,
+  type Command,
+  type Station,
+} from "../src/sim";
 
 const CELL = 48;
 
@@ -329,7 +342,7 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
-  await expect(page.locator("#seats")).toHaveText("3 (crew cap 3)");
+  await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
 
   await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
   const planner = page.getByRole("dialog", { name: "Plan a launch" });
@@ -455,4 +468,93 @@ test("placing something can be cancelled: the Cancel button, Esc, or a right-cli
   if (!box) throw new Error("no canvas");
   await page.mouse.click(box.x + box.width / 2 + 200, box.y + box.height / 2 + 150, { button: "right" });
   await expect(chip).toBeHidden();
+});
+
+// Docking ports running out (#55): stations prepared in the core, then loaded.
+
+/** Applies commands, failing the test if the game refuses one. */
+function play(station: Station, ...commands: Command[]): Station {
+  return commands.reduce((s, c) => {
+    const result = applyCommand(s, c);
+    if (!result.ok) throw new Error(result.message);
+    return result.station;
+  }, station);
+}
+
+/** A campaign whose 2 new crew have just docked their capsule beside the old escape vehicle, the decision waiting. */
+let crewDocked: Station | undefined;
+function withNewCrew(): Station {
+  if (crewDocked) return crewDocked;
+  const base = createCampaign(7);
+  const rich = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), money: 1000 } };
+  const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
+  const here = advance(play(rich, { type: "order-launch", vehicle: "crew-capsule", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2 } }), window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+  const arrival = here.campaign?.arrivals[0]?.id ?? 0;
+  crewDocked = advance(play(here, { type: "dock", arrivalId: arrival, position: { x: 1, y: 0 }, rotation: 180 }), DOCKING_TICKS);
+  return crewDocked;
+}
+
+async function load(page: Page, station: Station, name: string): Promise<void> {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await closeBriefing(page);
+}
+
+test("in a campaign, new crew's pop-up: keep the old escape vehicle", async ({ page }) => {
+  await load(page, withNewCrew(), "crew.json");
+  const popup = page.getByRole("dialog", { name: "New crew aboard" });
+  await expect(popup).toBeVisible();
+  await expect(popup).toContainText("8 escape seats for 4 crew");
+  await popup.getByRole("button", { name: /^Keep it/ }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator("#message")).toContainText("Both escape vehicles stay docked");
+  await expect(page.locator("#seats")).toHaveText("8 (crew cap 4)");
+});
+
+test("in a campaign, new crew's pop-up: Later, then send the old escape vehicle home from Launches", async ({ page }) => {
+  await load(page, withNewCrew(), "crew.json");
+  const popup = page.getByRole("dialog", { name: "New crew aboard" });
+  await popup.getByRole("button", { name: "Later" }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator('#toolbar [data-window="launches"] .tool-badge')).toHaveClass(/alert/);
+  await (await win(page, "launches")).getByRole("button", { name: "Decide…" }).click();
+  await popup.getByRole("button", { name: /^Send it home empty/ }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator("#message")).toContainText("going home empty");
+  await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
+});
+
+test("in a campaign, with every docking port taken: the planner warns, and a cargo ship waits in orbit", async ({ page }) => {
+  // Both escape vehicles kept, so both of the hub's docking ports are taken; a cargo ship is waiting.
+  const kept = play(withNewCrew(), { type: "decide-crew", decisionId: withNewCrew().campaign?.decisions[0]?.id ?? 0, sendHome: null });
+  const c = kept.campaign as NonNullable<Station["campaign"]>;
+  const full = { ...kept, campaign: { ...c, arrivals: [{ id: 50, module: "cargo-ship" as const, cargo: { food: 20, water: 0, equipment: {} } }], nextArrivalId: 51 } };
+  await load(page, full, "full.json");
+
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  const popup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(popup).toContainText("No docking port is free");
+  await popup.getByRole("button", { name: "Later" }).click();
+
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
+  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-ports")).toHaveText("0");
+  await expect(planner).toContainText("None will be free");
+});
+
+test("in a campaign, a docked cargo ship can be sent home from its inspector", async ({ page }) => {
+  const base = createCampaign(7);
+  const waiting = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "cargo-ship" as const, cargo: { food: 10, water: 0, equipment: { "lab-rack": 4 } } }], nextArrivalId: 2 } };
+  const spot = dockingSpots(waiting, 1)[0];
+  if (!spot) throw new Error("no free docking port");
+  await load(page, advance(play(waiting, { type: "dock", arrivalId: 1, ...spot }), DOCKING_TICKS), "ship.json");
+
+  await clickCell(page, 1, 0);
+  await page.locator("#inspector").getByRole("button", { name: /^Send home/ }).click();
+  await expect(page.locator("#message")).toContainText("on its way home");
+  await expect(page.locator("#inspector")).toBeHidden();
+  await expect(page.locator("#ticker-text")).toContainText("sent home early, with 4 pieces");
 });

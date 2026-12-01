@@ -9,7 +9,7 @@ import {
   type MountRejection,
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
-import { dockModule, type DockRejection } from "./docking";
+import { decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
 import { developUnlock, type UnlockRejection } from "./unlocks";
 import { abandonContract, acceptContract, assignExperiment, type ContractRejection, type RackRef } from "./contracts";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
@@ -47,6 +47,10 @@ export type Command =
   | { type: "move-job"; jobId: number; to: number }
   /** Campaign: dock a module that has arrived at a free port. */
   | { type: "dock"; arrivalId: number; position: GridCell; rotation: Rotation }
+  /** Campaign: sends a docked cargo ship home early; what isn't unloaded goes with it. */
+  | { type: "send-home"; moduleId: ModuleId }
+  /** Campaign: after a crew capsule docks, keep the old escape vehicles (null) or send one home empty. */
+  | { type: "decide-crew"; decisionId: number; sendHome: ModuleId | null }
   /** Campaign: take an offer from the contract board. */
   | { type: "accept-contract"; offerId: number }
   /** Campaign: run a research contract's experiment in a lab rack, move it, or pause it (null). */
@@ -76,6 +80,7 @@ export type RejectionReason =
   | JobRejection
   | ContractRejection
   | DockRejection
+  | SendHomeRejection
   | UnlockRejection
   | "docking"
   | MountRejection;
@@ -151,6 +156,10 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(moveJob(station, command.jobId, command.to));
     case "dock":
       return withNothingDisplaced(dockModule(station, command.arrivalId, command.position, command.rotation));
+    case "send-home":
+      return withNothingDisplaced(sendShipHome(station, command.moduleId));
+    case "decide-crew":
+      return withNothingDisplaced(decideCrew(station, command.decisionId, command.sendHome));
     case "accept-contract":
       return withNothingDisplaced(acceptContract(station, command.offerId));
     case "assign-experiment":

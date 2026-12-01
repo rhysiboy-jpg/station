@@ -8,11 +8,12 @@
 // the hold; so does a module's or crew capsule's equipment. A cargo ship's
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
-import { CARGO_SHIP, DOCKING_TICKS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { CARGO_SHIP, DOCKING_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
 import { facingCell, opposite, portsOf, type GridCell, type Rotation } from "./geometry";
 import { withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { newModule, type ModuleId, type Station } from "./station";
+import { TICKS_PER_ORBIT } from "./time";
 
 /** Supplies and equipment travelling on a launch. Supplies are in kg. */
 export interface Cargo {
@@ -29,6 +30,17 @@ export interface Arrival {
   crew?: number;
   /** What it carries. */
   cargo?: Cargo;
+}
+
+/**
+ * A crew capsule has docked beside an escape vehicle already there: keep the
+ * old one (more seats, its docking port stays taken) or send it home empty
+ * (port freed). Until the player chooses, both stay.
+ */
+export interface CrewDecision {
+  id: number;
+  /** The capsule that has just docked. */
+  capsuleId: ModuleId;
 }
 
 /** Cargo still aboard something docking or docked: a cargo ship until it's unloaded and leaves. */
@@ -97,8 +109,13 @@ const SIDES: Side[] = ["north", "east", "south", "west"];
 /** The free docking ports a waiting spacecraft could dock at now, in module order. Empty for a module, or if none is free. */
 export function dockingSpots(station: Station, arrivalId: number): DockingSpot[] {
   const arrival = station.campaign?.arrivals.find((a) => a.id === arrivalId);
-  if (!arrival || !isSpacecraft(arrival.module)) return [];
-  const own = MODULE_TYPES[arrival.module].ports[0];
+  return arrival ? spotsFor(station, arrival.module) : [];
+}
+
+/** Where a spacecraft of this type could dock now. */
+function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
+  if (!isSpacecraft(type)) return [];
+  const own = MODULE_TYPES[type].ports[0];
   if (!own) return [];
   const joined = new Set(connectionsOf(station).flatMap(({ a, b }) => [a, b].map((e) => `${e.port.x},${e.port.y},${e.port.side}`)));
   const spots: DockingSpot[] = [];
@@ -108,7 +125,7 @@ export function dockingSpots(station: Station, arrivalId: number): DockingSpot[]
       // Turn the spacecraft so its own port faces this one.
       const turns = (SIDES.indexOf(opposite(port.side)) - SIDES.indexOf(own.side) + 4) % 4;
       const spot = { moduleId: m.id, side: port.side, position: facingCell(port), rotation: (turns * 90) as Rotation };
-      if (checkPlacement(station, { type: arrival.module, position: spot.position, rotation: spot.rotation }).ok) spots.push(spot);
+      if (checkPlacement(station, { type, position: spot.position, rotation: spot.rotation }).ok) spots.push(spot);
     }
   }
   return spots;
@@ -164,9 +181,13 @@ export function finishDocking(station: Station): { station: Station; news: strin
       );
       continue;
     }
-    if (c && delivery) {
+    if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment)) {
+      next = { ...next, campaign: { ...c, decisions: [...c.decisions, { id: c.nextDecisionId, capsuleId: m.id }], nextDecisionId: c.nextDecisionId + 1 } };
+    }
+    const after = next.campaign;
+    if (after && delivery) {
       water += delivery.cargo.water;
-      next = { ...next, campaign: { ...c, cargo: addTo(c.cargo, delivery.cargo), deliveries: c.deliveries.filter((d) => d !== delivery) } };
+      next = { ...next, campaign: { ...after, cargo: addTo(after.cargo, delivery.cargo), deliveries: after.deliveries.filter((d) => d !== delivery) } };
     }
     news.push(
       needsHookUp
@@ -194,4 +215,103 @@ export function departShips(station: Station): { station: Station; news: string[
     },
     news: leaving.map(() => "The cargo ship has left, freeing its docking port."),
   };
+}
+
+/** Takes a spacecraft away: its module, anything aboard, and its jobs. */
+function withoutSpacecraft(station: Station, moduleId: ModuleId): Station {
+  const c = station.campaign;
+  return {
+    ...station,
+    modules: station.modules.filter((m) => m.id !== moduleId),
+    campaign: c && {
+      ...c,
+      deliveries: c.deliveries.filter((d) => d.moduleId !== moduleId),
+      jobs: c.jobs.filter((j) => j.moduleId !== moduleId),
+    },
+  };
+}
+
+export type SendHomeRejection = "sandbox" | "no-such-module" | "not-a-cargo-ship" | "still-docking" | "crew-aboard" | "no-such-decision" | "not-an-old-vehicle" | "too-few-seats";
+type SendHomeResult = { ok: true; station: Station } | { ok: false; reason: SendHomeRejection; message: string };
+const refuseHome = (reason: SendHomeRejection, message: string): SendHomeResult => ({ ok: false, reason, message });
+
+const withNews = (station: Station, text: string): Station => {
+  const c = station.campaign;
+  return c ? { ...station, campaign: { ...c, news: [...c.news, { tick: station.tick, text, change: 0 }] } } : station;
+};
+
+/** Sends a docked cargo ship home early, freeing its docking port. Equipment not yet unloaded goes with it, lost. */
+export function sendShipHome(station: Station, moduleId: ModuleId): SendHomeResult {
+  const c = station.campaign;
+  if (!c) return refuseHome("sandbox", "Spacecraft are part of the campaign.");
+  const ship = station.modules.find((m) => m.id === moduleId);
+  if (!ship) return refuseHome("no-such-module", "There's no such module.");
+  if (ship.type !== "cargo-ship") return refuseHome("not-a-cargo-ship", "Only a cargo ship can be sent home.");
+  if (ship.attachment) return refuseHome("still-docking", "It's still docking. Send it home once it has docked.");
+  if (ship.crew > 0) return refuseHome("crew-aboard", "Move the crew out of the cargo ship first.");
+  const left = equipmentCount(c.deliveries.find((d) => d.moduleId === moduleId)?.cargo.equipment ?? {});
+  return {
+    ok: true,
+    station: withNews(
+      withoutSpacecraft(station, moduleId),
+      left > 0
+        ? `The cargo ship was sent home early, with ${left} piece${left === 1 ? "" : "s"} of equipment still aboard. Its docking port is free.`
+        : "The cargo ship was sent home, freeing its docking port.",
+    ),
+  };
+}
+
+/**
+ * Settles a crew decision: keep every escape vehicle (sendHome null), or send
+ * an old one home empty, freeing its docking port. Crew aboard can never
+ * outnumber the seats left.
+ */
+export function decideCrew(station: Station, decisionId: number, sendHome: ModuleId | null): SendHomeResult {
+  const c = station.campaign;
+  if (!c) return refuseHome("sandbox", "Spacecraft are part of the campaign.");
+  const decision = c.decisions.find((d) => d.id === decisionId);
+  if (!decision) return refuseHome("no-such-decision", "That has already been decided.");
+  const settled = { ...station, campaign: { ...c, decisions: c.decisions.filter((d) => d !== decision) } };
+  if (sendHome === null) return { ok: true, station: settled };
+  const vehicle = station.modules.find((m) => m.id === sendHome);
+  if (!vehicle || vehicle.type !== "crew-vehicle" || vehicle.id === decision.capsuleId || vehicle.attachment) {
+    return refuseHome("not-an-old-vehicle", "Pick one of the escape vehicles that were already docked.");
+  }
+  if (vehicle.crew > 0) return refuseHome("crew-aboard", "Move the crew out of that escape vehicle first.");
+  const seatsLeft = station.modules.filter((m) => m.id !== sendHome).reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+  const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
+  if (crew > seatsLeft) return refuseHome("too-few-seats", `There would be ${seatsLeft} escape seats for ${crew} crew. Keep it.`);
+  return { ok: true, station: withNews(withoutSpacecraft(settled, sendHome), "The old escape vehicle has gone home empty, freeing its docking port.") };
+}
+
+/** When a docked or docking cargo ship should leave, if crew keep unloading it. */
+function expectedDeparture(station: Station, moduleId: ModuleId): number | null {
+  const c = station.campaign;
+  const delivery = c?.deliveries.find((d) => d.moduleId === moduleId);
+  const ship = station.modules.find((m) => m.id === moduleId);
+  if (!c || !ship) return null;
+  if (delivery?.leavesAt !== undefined) return delivery.leavesAt;
+  const job = c.jobs.find((j) => j.kind === "unload" && j.moduleId === moduleId);
+  const equipment = delivery?.cargo.equipment ?? {};
+  const docked = ship.attachment?.stage === "docking" ? ship.attachment.until : station.tick;
+  const unload = job ? job.duration - job.progress : equipmentMass(equipment) > 0 ? unloadTicks(equipment) : 0;
+  return docked + unload + CARGO_SHIP.leaveTicks;
+}
+
+/** Whether a launch with this manifest arrives as a spacecraft, needing a docking port. */
+export const needsDockingPort = (manifest: { module?: ModuleTypeId; crew?: number }) => Boolean(manifest.crew) || !manifest.module;
+
+/**
+ * Docking ports free at a tick, as best the station can tell now: those free
+ * now, plus those cargo ships will have left by then, less what's already
+ * waiting in orbit and the spacecraft on launches arriving before it.
+ */
+export function dockingPortsFreeAt(station: Station, tick: number, exceptLaunch?: number): number {
+  const c = station.campaign;
+  if (!c) return 0;
+  const now = spotsFor(station, "cargo-ship").length;
+  const leaving = station.modules.filter((m) => m.type === "cargo-ship" && (expectedDeparture(station, m.id) ?? Infinity) <= tick).length;
+  const waiting = c.arrivals.filter((a) => isSpacecraft(a.module)).length;
+  const earlier = c.launches.filter((l) => l.id !== exceptLaunch && l.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT <= tick && needsDockingPort(l.manifest)).length;
+  return Math.max(0, now + leaving - waiting - earlier);
 }
