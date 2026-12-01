@@ -234,18 +234,19 @@ function topUpTanks(station: Station, hold: number): { water: Station["water"]; 
 type Fitted = Placement & { slots?: EquipmentTypeId[]; hardpoints?: (EquipmentTypeId | null)[]; crew?: number };
 
 /**
- * The starting station: core node (1), truss (2) east with two solar panels and
- * a radiator, habitat (3) south with the crew, life support module (4) south of
- * that with an oxygen generator / CO2 scrubber, a water recycler and a second
- * radiator, and a battery in the core node. One radiator leaves the life
- * support module in yellow every eclipse; two keep everything at 21 °C.
+ * The starting station: the docking hub (1), a truss (2) north with two solar
+ * panels and a radiator, a habitat (3) south with the crew, a life support
+ * module (4) below that with an oxygen generator / CO2 scrubber, a water
+ * recycler and a second radiator, a battery in the hub, and the escape vehicle
+ * (5) at the hub's west docking port. The east docking port is left free for
+ * the first visiting spacecraft. One radiator leaves the life support module in
+ * yellow every eclipse; two keep everything at 21 °C.
  */
 const STARTING_LAYOUT: Fitted[] = [
-  { type: "core-node", position: { x: 0, y: 0 }, rotation: 0, slots: ["battery"] },
-  { type: "truss", position: { x: 1, y: 0 }, rotation: 90, hardpoints: ["solar-panel", "solar-panel", null, "radiator"] },
+  { type: "docking-hub", position: { x: 0, y: 0 }, rotation: 0, slots: ["battery"] },
+  { type: "truss", position: { x: 0, y: -3 }, rotation: 0, hardpoints: ["solar-panel", "solar-panel", null, "radiator"] },
   { type: "habitat", position: { x: 0, y: 1 }, rotation: 0, crew: CAMPAIGN_START.crew },
   { type: "life-support", position: { x: 1, y: 4 }, rotation: 0, slots: ["oxygen-generator", "water-recycler"], hardpoints: [null, "radiator"] },
-  // The crew's ride home, docked at the core node's west port.
   { type: "crew-vehicle", position: { x: -1, y: 0 }, rotation: 0 },
 ];
 

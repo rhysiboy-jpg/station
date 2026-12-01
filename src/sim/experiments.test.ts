@@ -42,7 +42,8 @@ function withExperiment(id: ContractId = "cool-flames"): Station {
   const lab = {
     id: LAB,
     type: "lab" as const,
-    position: { x: -1, y: -2 },
+    // Below the life support module, at its south port.
+    position: { x: 1, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (EquipmentTypeId | null)[],
     hardpoints: [null, null] as (EquipmentTypeId | null)[],

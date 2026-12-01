@@ -165,7 +165,8 @@ function readAttachment(value: unknown, field: string): Attachment {
 /** The layout must be one the game itself would have let you build. */
 function checkLayout(station: Station): void {
   const { modules } = station;
-  if (modules[0]?.type !== "core-node") fail("The station doesn't start from a core node.");
+  const seed = modules[0]?.type;
+  if (seed !== "core-node" && !(seed === "docking-hub" && station.campaign)) fail("The station doesn't start from a core node.");
   const ids = new Set(modules.map((m) => m.id));
   if (ids.size !== modules.length) fail("Two modules share an id.");
   if (modules.some((m) => m.id >= station.nextModuleId)) fail("Part of the save is broken: nextModuleId is too low.");

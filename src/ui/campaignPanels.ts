@@ -234,7 +234,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       `<label class="setting">Module <select data-field="module"${vehicle.carriesModule ? "" : " disabled title=\"This vehicle can't carry a module\""}>` +
         `<option value="">None</option>` +
         (Object.keys(MODULE_TYPES) as ModuleTypeId[])
-          .filter((id) => MODULE_TYPES[id].seats === 0)
+          .filter((id) => MODULE_TYPES[id].buildable)
           .map((id) => {
             const open = moduleUnlocked(station, id);
             return `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}${open ? "" : " disabled"}>${MODULE_TYPES[id].name}${open ? ` · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}` : " (not unlocked)"}</option>`;

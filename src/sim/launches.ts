@@ -126,6 +126,9 @@ export function bookLaunch(
   if (typeof manifest === "string") return refuse("bad-manifest", manifest);
   if (manifestMass(manifest) === 0 && !manifest.crew) return refuse("empty-launch", "Put something on the launch first.");
   const type = LAUNCH_VEHICLES[vehicle];
+  if (manifest.module && !MODULE_TYPES[manifest.module].buildable) {
+    return refuse("bad-manifest", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} can't be ordered.`);
+  }
   if (manifest.module && !moduleUnlocked(station, manifest.module)) {
     return refuse("not-unlocked", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} isn't unlocked yet. Develop it first.`);
   }

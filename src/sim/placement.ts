@@ -1,27 +1,46 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
-import { footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
+import { facingCell, footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
 import type { Resource } from "./content";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type PlacementCheck =
   | { ok: true }
-  | { ok: false; reason: "overlaps" | "not-connected"; message: string };
+  | { ok: false; reason: "overlaps" | "not-connected" | "wrong-port" | "blocks-docking-port"; message: string };
 
 const cellKey = (x: number, y: number): string => `${x},${y}`;
 
-/** Whether a module could be placed here, and if not, why. Never changes the station. */
+/**
+ * Whether a module could be placed here, and if not, why. Never changes the
+ * station. New parts join only at ports of their own kind (spacecraft at
+ * docking ports, modules at module ports), and nothing may sit in front of a
+ * free docking port unless it docks there. Joins already made stay joined
+ * whatever their kinds, so older stations stay whole.
+ */
 export function checkPlacement(station: Station, placement: Placement): PlacementCheck {
   const occupied = new Set(
     station.modules.flatMap((m) => footprintOf(m).map((c) => cellKey(c.x, c.y))),
   );
-  if (footprintOf(placement).some((c) => occupied.has(cellKey(c.x, c.y)))) {
+  const footprint = new Set(footprintOf(placement).map((c) => cellKey(c.x, c.y)));
+  if ([...footprint].some((c) => occupied.has(c))) {
     return { ok: false, reason: "overlaps", message: "It overlaps another module." };
   }
 
   const stationPorts = station.modules.flatMap(portsOf);
-  const joins = portsOf(placement).some((port) => stationPorts.some((other) => portsAlign(port, other)));
-  if (!joins) {
+  const ports = portsOf(placement);
+  const pairs = ports.flatMap((port) => stationPorts.filter((other) => portsAlign(port, other)).map((other) => ({ port, other })));
+  const mismatch = pairs.find(({ port, other }) => port.kind !== other.kind);
+  if (mismatch) {
+    return {
+      ok: false,
+      reason: "wrong-port",
+      message:
+        mismatch.port.kind === "docking"
+          ? "Spacecraft dock only at docking ports (the ringed ones)."
+          : "Modules join only at module ports: docking ports (the ringed ones) are kept for spacecraft.",
+    };
+  }
+  if (pairs.length === 0) {
     return {
       ok: false,
       reason: "not-connected",
@@ -29,7 +48,25 @@ export function checkPlacement(station: Station, placement: Placement): Placemen
     };
   }
 
+  const joinedPorts = new Set(pairs.map(({ other }) => portKey(other)));
+  const taken = new Set(connectedPortKeys(station));
+  const blocked = stationPorts.find((p) => {
+    if (p.kind !== "docking" || taken.has(portKey(p)) || joinedPorts.has(portKey(p))) return false;
+    const facing = facingCell(p);
+    return footprint.has(cellKey(facing.x, facing.y));
+  });
+  if (blocked) {
+    return { ok: false, reason: "blocks-docking-port", message: "It would block a docking port: keep the space in front of it clear for spacecraft." };
+  }
+
   return { ok: true };
+}
+
+const portKey = (p: PlacedPort): string => `${p.x},${p.y},${p.side}`;
+
+/** Every port on the station already joined to another. */
+function connectedPortKeys(station: Station): string[] {
+  return connectionsOf(station).flatMap(({ a, b }) => [portKey(a.port), portKey(b.port)]);
 }
 
 /** True when two placed modules are joined by a pair of aligned ports. */
@@ -38,7 +75,7 @@ export function areJoined(a: PlacedModule, b: PlacedModule): boolean {
   return portsOf(a).some((port) => bPorts.some((other) => portsAlign(port, other)));
 }
 
-/** Modules reachable from the first module (the core node) through joined ports. */
+/** Modules reachable from the first module (the core node, or the campaign's docking hub) through joined ports. */
 export function connectedToCore(modules: PlacedModule[]): Set<ModuleId> {
   const [core] = modules;
   const reached = new Set<ModuleId>();

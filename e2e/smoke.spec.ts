@@ -209,7 +209,7 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await (await win(page, "launches")).getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("#money")).toHaveText("$100.0M");
 
-  // Take the battery out of the core node: a job for the crew.
+  // Take the battery out of the docking hub: a job for the crew.
   await clickCell(page, 0, 0);
   await page.locator("#inspector").getByRole("button", { name: "Remove" }).first().click();
   await expect((await win(page, "jobs"))).toContainText("Remove battery");
@@ -253,11 +253,34 @@ test("in a campaign, docks a module that has arrived at the port the player pick
   await closeBriefing(page);
   await expect((await win(page, "launches"))).toContainText("waiting for a port");
 
-  // Dock it north of the core node.
+  // Dock it below the life support module, at its south port.
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
-  await clickCell(page, -1, -2);
+  await clickCell(page, 1, 6);
   await expect(page.locator("#message")).toContainText("is docking");
   await expect((await win(page, "launches"))).not.toContainText("waiting for a port");
+});
+
+test("in a campaign, a spacecraft docks only at a docking port", async ({ page }) => {
+  // A crew capsule waiting in the dock queue, as if its launch had arrived.
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const waiting = { ...base, campaign: { ...campaign, arrivals: [{ id: 1, module: "crew-vehicle" as const, crew: 1 }], nextArrivalId: 2 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "capsule.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
+  await closeBriefing(page);
+
+  // Turned to face up at the life support module's south port, a module port: refused, and why.
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("r");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#message")).toContainText("only at docking ports");
+
+  // Turned to face west, at the docking hub's free east docking port: it docks.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("r");
+  await clickCell(page, 1, 0);
+  await expect(page.locator("#message")).toContainText("is docking");
 });
 
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
@@ -277,13 +300,13 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
 });
 
 test("in a campaign, runs a research contract's experiment in a lab rack", async ({ page }) => {
-  // A lab north of the core node with two lab racks and both crew, and a research contract on the board.
+  // A lab below the life support module with two lab racks and both crew, and a research contract on the board.
   const base = createCampaign(7);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const lab = {
     id: base.nextModuleId,
     type: "lab" as const,
-    position: { x: -1, y: -2 },
+    position: { x: 1, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
     hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],

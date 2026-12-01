@@ -9,6 +9,7 @@ import {
   portsOf,
   type EquipmentTypeId,
   type PlacedModule,
+  type PlacedModulePort,
   type PlacedPort,
   type Placement,
   type Station,
@@ -21,6 +22,8 @@ export const CELL = 48;
 
 const PORT_LENGTH = 16;
 const PORT_DEPTH = 5;
+/** Radius of a docking port's ring, which stands just out from the edge. */
+const DOCKING_RING = 5;
 const MODULE_INSET = 6;
 const MAJOR_EVERY = 4;
 const FONT = "ui-monospace, Menlo, Consolas, monospace";
@@ -257,7 +260,14 @@ function drawConnection(connection: ConnectionOverlay): Container {
   return layer;
 }
 
-function drawPort(port: PlacedPort, colour: number): Graphics {
+/** A module port is a bar on the edge; a docking port, kept for spacecraft, is a ring. */
+function drawPort(port: PlacedModulePort, colour: number): Graphics {
+  if (port.kind === "docking") {
+    const f = edgeFrame(port);
+    return new Graphics()
+      .circle(f.x + f.out[0] * DOCKING_RING, f.y + f.out[1] * DOCKING_RING, DOCKING_RING)
+      .stroke({ width: 2, color: colour });
+  }
   return new Graphics().poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });
 }
 

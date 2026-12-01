@@ -25,13 +25,13 @@ describe("the core node", () => {
     expect(footprintOf(coreNode())).toEqual([{ x: 0, y: 0 }]);
   });
 
-  it("has a port on each of its four sides", () => {
+  it("has a module port on each of its four sides", () => {
     expect(portsOf(coreNode())).toEqual(
       expect.arrayContaining([
-        { x: 0, y: 0, side: "north" },
-        { x: 0, y: 0, side: "east" },
-        { x: 0, y: 0, side: "south" },
-        { x: 0, y: 0, side: "west" },
+        { x: 0, y: 0, side: "north", kind: "module" },
+        { x: 0, y: 0, side: "east", kind: "module" },
+        { x: 0, y: 0, side: "south", kind: "module" },
+        { x: 0, y: 0, side: "west", kind: "module" },
       ]),
     );
     expect(portsOf(coreNode())).toHaveLength(4);
