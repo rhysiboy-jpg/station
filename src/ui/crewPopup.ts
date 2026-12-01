@@ -1,8 +1,10 @@
 // The crew pop-up (campaign): once a crew capsule has docked beside an older
 // escape vehicle, keep the old one (more seats, its docking port stays taken)
 // or send it home empty (its docking port is freed). Both stay until the
-// player chooses; "Later" leaves the choice in Launches.
-import { campaignOf, connectionsOf, MODULE_TYPES, type Station } from "../sim";
+// player chooses; "Later" leaves the choice in Launches. For a crew rotation,
+// it says who leaves, when, and which port frees, and asks which vehicle the
+// old crew go home in.
+import { campaignOf, connectionsOf, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station } from "../sim";
 
 export interface CrewPopupActions {
   current(): Station;
@@ -25,6 +27,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
   const later = new Set<number>();
   let shown = "";
 
+  const title = document.getElementById("crew-popup-title") as HTMLElement;
   const close = () => {
     decisionId = null;
     shown = "";
@@ -34,7 +37,11 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
     const button = (e.target as Element).closest<HTMLButtonElement>("[data-choice]");
     if (!button || button.disabled || decisionId === null) return;
     const choice = button.dataset.choice === "keep" ? null : Number(button.dataset.choice);
-    if (actions.decide(decisionId, choice)) close();
+    // Picking a rotation's vehicle settles it; it isn't asked again.
+    if (actions.decide(decisionId, choice)) {
+      later.add(decisionId);
+      close();
+    }
   });
   document.getElementById("crew-popup-later")?.addEventListener("click", () => {
     if (decisionId !== null) later.add(decisionId);
@@ -62,6 +69,28 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
     const decision = c.decisions.find((d) => d.id === decisionId);
     if (!decision) return close();
     const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
+    if (decision.rotation) {
+      const r = decision.rotation;
+      const leaving = r.leaving ?? decision.oldVehicles[0] ?? null;
+      const seconds = Math.max(0, Math.ceil((r.handoverUntil - station.tick) / TICKS_PER_SECOND_AT_1X));
+      const key = `r${decision.id}:${leaving}:${decision.oldVehicles.join(",")}`;
+      // The countdown changes every second; the buttons only when the choice does.
+      const port = leaving === null ? "" : whereIs(station, leaving).replace(" at the", " the");
+      text.textContent =
+        `Crew rotation: ${r.crew} new crew have arrived to replace ${r.crew} of the old. After the handover (${seconds}s at 1×), ` +
+        `${r.crew} old crew go home in the escape vehicle picked below${port ? `, freeing${port}` : ""}.`;
+      if (key === shown) return;
+      shown = key;
+      title.textContent = "Crew rotation";
+      choices.innerHTML = decision.oldVehicles
+        .map(
+          (id) =>
+            `<button type="button" data-choice="${id}" aria-pressed="${id === leaving}">They go home in the escape vehicle${whereIs(station, id)}</button>`,
+        )
+        .join("");
+      return;
+    }
+    title.textContent = "New crew aboard";
     const key = `${decision.id}:${c.seats}:${crew}:${decision.oldVehicles.map((id) => `${id}-${station.modules.find((m) => m.id === id)?.crew}`).join(",")}`;
     if (key === shown) return;
     shown = key;

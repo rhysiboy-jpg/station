@@ -186,7 +186,14 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   body.addEventListener("change", (e) => {
     const select = e.target as HTMLSelectElement;
     if (!draft) return;
-    if (select.dataset.field === "vehicle") draft.vehicle = select.value as LaunchVehicleId;
+    if (select.dataset.field === "vehicle") {
+      draft.vehicle = select.value as LaunchVehicleId;
+      if (LAUNCH_VEHICLES[draft.vehicle].seats === 0) delete draft.manifest.rotation;
+    }
+    if (select.dataset.field === "rotation") {
+      if ((select as unknown as HTMLInputElement).checked) draft.manifest.rotation = true;
+      else delete draft.manifest.rotation;
+    }
     if (select.dataset.field === "window") draft.window = Number(select.value);
     if (select.dataset.field === "module") {
       if (select.value) draft.manifest.module = select.value as ModuleTypeId;
@@ -248,6 +255,12 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
           })
           .join("") +
         `</select></label>`,
+      ...(vehicle.seats > 0
+        ? [
+            `<label class="setting rotation" title="The new crew replace as many old crew, who go home in an old escape vehicle after a quarter-orbit handover, freeing its docking port.">` +
+              `<input type="checkbox" data-field="rotation"${draft.manifest.rotation ? " checked" : ""} /> Crew rotation: as many old crew go home</label>`,
+          ]
+        : []),
       `<ul class="manifest">`,
       ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
         row(id, EQUIPMENT_TYPES[id].name, String(draft?.manifest.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`),
@@ -303,7 +316,9 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       }
       for (const d of c.decisions) {
         launches.push(
-          `<div class="launch arrived"><span>New crew aboard<br /><small>keep the old escape vehicle, or send it home</small></span>` +
+          `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
+            d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle` : "keep the old escape vehicle, or send it home"
+          }</small></span>` +
             `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
         );
       }

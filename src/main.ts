@@ -605,8 +605,15 @@ const dockPopup = bindDockPopup({
 const crewPopup = bindCrewPopup({
   current: () => station,
   decide: (decisionId, sendHome) => {
+    const rotation = campaignOf(station)?.decisions.find((d) => d.id === decisionId)?.rotation;
     if (!run({ type: "decide-crew", decisionId, sendHome })) return false;
-    say(sendHome === null ? "Both escape vehicles stay docked." : "The old escape vehicle is going home empty. Its docking port is free.");
+    say(
+      rotation
+        ? "After the handover, the old crew will go home in that escape vehicle."
+        : sendHome === null
+          ? "Both escape vehicles stay docked."
+          : "The old escape vehicle is going home empty. Its docking port is free.",
+    );
     return true;
   },
 });

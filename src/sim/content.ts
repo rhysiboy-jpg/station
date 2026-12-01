@@ -34,6 +34,8 @@ export interface ModuleType {
   airlock: boolean;
   /** Seats home, if it's a docked spacecraft (campaign). Crew aboard can never outnumber seats. */
   seats: number;
+  /** Only in the campaign: not in the sandbox's build palette. */
+  campaignOnly?: boolean;
   /**
    * Whether it can be built in the sandbox and ordered in the campaign.
    * Spacecraft arrive by themselves; the docking hub is only ever the campaign's start.
@@ -258,6 +260,34 @@ export const MODULE_TYPES = {
     beds: 0,
     maxCrew: 0,
     heatCapacity: 900,
+  },
+  // More docking ports (campaign: developed as an unlock in chapter 2): two
+  // docking ports for spacecraft and two module ports, one to join it by.
+  "docking-node": {
+    name: "Docking node",
+    short: "DOCK",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    campaignOnly: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 0, side: "east", kind: "docking" },
+      { x: 0, y: 0, side: "south" },
+      { x: 0, y: 0, side: "west", kind: "docking" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.1,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 20,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 300,
   },
   // A small module crew go outside from (campaign: developed as an unlock).
   // Spacewalks start from the nearest airlock, so where it goes matters.
@@ -687,6 +717,9 @@ export const DOCKING_TICKS = 300;
  * (6 t takes about half an orbit), but never quicker than the minimum. Once
  * it's unloaded it leaves after a short delay, freeing its docking port.
  */
+/** A crew rotation's handover: about a quarter orbit before the old crew leave. */
+export const HANDOVER_TICKS = 300;
+
 export const CARGO_SHIP = { unloadTicksPerKg: 0.1, minUnloadTicks: 60, leaveTicks: 60 } as const;
 
 /** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
@@ -738,6 +771,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   truss: { mass: 6000, price: 25 },
   // Like the ISS's Quest airlock, about 6 tonnes.
   airlock: { mass: 6000, price: 30 },
+  // Like the ISS's Harmony docking adapters on a small node.
+  "docking-node": { mass: 7000, price: 35 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
   // Carries a cargo launch's cargo; its price is the launch's.
@@ -966,7 +1001,7 @@ export interface Unlock {
   module?: ModuleTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -983,6 +1018,14 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     chapter: 2,
     price: 40,
     orbits: 8,
+  },
+  "docking-node": {
+    name: "Docking node",
+    description: "A small node with two more docking ports for visiting spacecraft, joining the station at a module port.",
+    chapter: 2,
+    price: 20,
+    orbits: 4,
+    module: "docking-node",
   },
   lab: {
     name: "Lab",

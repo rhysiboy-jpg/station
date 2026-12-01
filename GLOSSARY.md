@@ -26,6 +26,10 @@ _Avoid_: Docking point, berth
 The campaign's first **Module**: a node with **Docking ports** east and west and module **Ports** north and south. It can't be ordered or removed; the ordinary core node can be ordered, as a junction.
 _Avoid_: Docking node (that's the unlock with extra docking ports), starting node
 
+**Docking node**:
+A small **Module**, developed as an **Unlock** in chapter 2, with two **Docking ports** and two module **Ports**. It joins the **Station** at a module port and gives visiting spacecraft more places to **Dock**.
+_Avoid_: Docking adapter, docking hub (that's the campaign's first module)
+
 **Connection**:
 Two aligned **Ports** joined together. Each has a capacity limit per **Network**.
 _Avoid_: Link, joint, edge
@@ -241,6 +245,14 @@ _Avoid_: Lifeboat (fine in UI text), capsule
 **Cargo ship**:
 An uncrewed spacecraft that brings a cargo **Launch**'s **Supplies** and **Equipment**. It **Docks** at a **Docking port**: its food and water go to the cargo hold at once, crew **Unload** its equipment, and then it leaves, freeing the port.
 _Avoid_: Supply ship, freighter, resupply vehicle
+
+**Crew rotation**:
+A crew **Launch** whose new crew replace as many of the old: once their capsule has docked and the **Handover** is done, the old crew go home in an old **Escape vehicle** the player picks, freeing its **Docking port**.
+_Avoid_: Crew swap, crew change
+
+**Handover**:
+The quarter orbit after a **Crew rotation**'s capsule docks, while old and new crew are both aboard.
+_Avoid_: Overlap, transition
 
 **Unload**:
 The **Job** of moving a docked **Cargo ship**'s **Equipment** into the cargo hold: inside work for one crew member who can reach it, taking longer the heavier the equipment.

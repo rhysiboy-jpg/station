@@ -27,6 +27,11 @@ export interface Manifest {
   module?: ModuleTypeId;
   /** New crew, on a crew vehicle: they keep it docked as their escape vehicle. */
   crew?: number;
+  /**
+   * A crew rotation: the new crew replace as many old crew, who go home in an
+   * old escape vehicle after a handover, freeing its docking port.
+   */
+  rotation?: boolean;
 }
 
 /** A launch the player has ordered and paid for. */
@@ -105,7 +110,15 @@ function checkManifest(m: Manifest): Manifest | string {
   if (!Number.isFinite(m.food) || !Number.isFinite(m.water) || m.food < 0 || m.water < 0) return "Supplies come in kg, zero or more.";
   if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
   if (m.crew !== undefined && (!Number.isInteger(m.crew) || m.crew < 1)) return "A crew launch carries at least one crew member.";
-  return { equipment, food: m.food, water: m.water, ...(m.module ? { module: m.module } : {}), ...(m.crew ? { crew: m.crew } : {}) };
+  if (m.rotation && !m.crew) return "A crew rotation brings new crew to replace the old.";
+  return {
+    equipment,
+    food: m.food,
+    water: m.water,
+    ...(m.module ? { module: m.module } : {}),
+    ...(m.crew ? { crew: m.crew } : {}),
+    ...(m.rotation ? { rotation: true } : {}),
+  };
 }
 
 /**
@@ -141,13 +154,25 @@ export function bookLaunch(
   if (type.seats > 0 && !manifest.crew) return refuse("bad-manifest", `A ${type.name.toLowerCase()} flies with crew aboard.`);
   if (manifest.crew) {
     // Crew aboard and on the way, against beds and the seats of every escape vehicle there will be.
+    // A rotation brings as many as go home, and one old escape vehicle leaves with them.
     const others = c.launches.filter((l) => l.id !== replacing);
+    const rotations = [
+      ...others.filter((l) => l.manifest.rotation).map((l) => l.manifest.crew ?? 0),
+      ...c.arrivals.filter((a) => a.rotation).map((a) => a.crew ?? 0),
+      ...c.decisions.filter((d) => d.rotation).map((d) => d.rotation?.crew ?? 0),
+      ...(manifest.rotation ? [manifest.crew] : []),
+    ];
+    const leaving = rotations.reduce((sum, n) => sum + n, 0);
+    const vehiclesLeaving = rotations.length * MODULE_TYPES["crew-vehicle"].seats;
+    if (manifest.rotation && leaving > crewOf(station.modules)) {
+      return refuse("no-room-for-crew", `A rotation replaces old crew: there ${crewOf(station.modules) === 1 ? "is" : "are"} only ${crewOf(station.modules)} aboard to go home.`);
+    }
     const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0);
     const seatsComing =
       others.reduce((sum, l) => sum + (l.manifest.crew ? LAUNCH_VEHICLES[l.vehicle].seats : 0), 0) +
       c.arrivals.reduce((sum, a) => sum + MODULE_TYPES[a.module].seats, 0);
-    const crew = crewOf(station.modules) + coming + manifest.crew;
-    const seats = seatsOf(station.modules) + seatsComing + type.seats;
+    const crew = crewOf(station.modules) + coming + manifest.crew - leaving;
+    const seats = seatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
     const beds = bedsOf(station.modules);
     if (crew > Math.min(beds, seats)) {
       return refuse(
