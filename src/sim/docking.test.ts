@@ -21,6 +21,7 @@ import {
   portsOf,
   saveStation,
   TICKS_PER_ORBIT,
+  UNLOCKS,
   unloadTicks,
   type Cargo,
   type Command,
@@ -445,5 +446,37 @@ describe("when docking ports run out", () => {
     expect(dockingPortsFreeAt(alone, leaves - 1)).toBe(0);
     expect(dockingPortsFreeAt(alone, leaves)).toBe(1);
     expect(dockingPortsFreeAt(createCampaign(1), 0)).toBe(1);
+  });
+});
+
+describe("the docking node", () => {
+  it("is developed as an unlock from chapter 2, and only then can be ordered", () => {
+    const carrier = Object.entries(LAUNCH_VEHICLES).find(([, v]) => v.carriesModule)?.[0] as keyof typeof LAUNCH_VEHICLES;
+    const order: Command = { type: "order-launch", vehicle: carrier, window: WINDOW, manifest: { equipment: {}, food: 0, water: 0, module: "docking-node" } };
+    expect(applyCommand(arrived(), { type: "develop", unlock: "docking-node" })).toMatchObject({ ok: false, reason: "locked" });
+
+    const two = { ...arrived(), campaign: { ...campaign(arrived()), chapter: 2 } };
+    expect(applyCommand(two, order)).toMatchObject({ ok: false, reason: "not-unlocked" });
+    const developed = advance(run(two, { type: "develop", unlock: "docking-node" }), UNLOCKS["docking-node"].orbits * TICKS_PER_ORBIT);
+    expect(applyCommand(developed, { ...order, window: report(developed).windows[0] ?? 0 })).toMatchObject({ ok: true });
+  });
+
+  it("joins at a module port and offers two more docking ports", () => {
+    const docked = advance(run(arrived("docking-node"), { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 0 }), DOCKING_TICKS);
+    const node = docked.modules.find((m) => m.type === "docking-node");
+    const waiting = { ...docked, campaign: { ...campaign(docked), arrivals: [{ id: 9, module: "cargo-ship" as const }] } };
+
+    expect(node?.attachment).toBeUndefined();
+    expect(dockingSpots(waiting, 9).map((s) => [s.moduleId, s.side])).toEqual([
+      [1, "east"],
+      [node?.id, "east"],
+      [node?.id, "west"],
+    ]);
+    // A docking port can't take a module: not a corridor at the node's east port.
+    const corridor = { ...docked, campaign: { ...campaign(docked), arrivals: [{ id: 8, module: "corridor" as const }] } };
+    expect(applyCommand(corridor, { type: "dock", arrivalId: 8, position: { x: 2, y: 6 }, rotation: 90 })).toMatchObject({
+      ok: false,
+      reason: "wrong-port",
+    });
   });
 });

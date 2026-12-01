@@ -314,6 +314,7 @@ function readCampaign(value: unknown): CampaignState | null {
               module: moduleTypeOf(a.module, `campaign.arrivals.${i}.module`),
               ...(a.crew === undefined ? {} : { crew: wholeNumber(a.crew, `campaign.arrivals.${i}.crew`) }),
               ...(a.cargo === undefined ? {} : { cargo: readCargoAt(a.cargo, `campaign.arrivals.${i}.cargo`) }),
+              ...(a.rotation === true ? { rotation: true } : {}),
             };
           }),
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
@@ -323,7 +324,20 @@ function readCampaign(value: unknown): CampaignState | null {
         ? []
         : array(c.decisions, "campaign.decisions").map((v, i) => {
             const d = object(v, `campaign.decisions.${i}`);
-            return { id: wholeNumber(d.id, `campaign.decisions.${i}.id`), capsuleId: wholeNumber(d.capsuleId, `campaign.decisions.${i}.capsuleId`) };
+            const r = d.rotation === undefined ? undefined : object(d.rotation, `campaign.decisions.${i}.rotation`);
+            return {
+              id: wholeNumber(d.id, `campaign.decisions.${i}.id`),
+              capsuleId: wholeNumber(d.capsuleId, `campaign.decisions.${i}.capsuleId`),
+              ...(r
+                ? {
+                    rotation: {
+                      crew: wholeNumber(r.crew, `campaign.decisions.${i}.rotation.crew`),
+                      handoverUntil: wholeNumber(r.handoverUntil, `campaign.decisions.${i}.rotation.handoverUntil`),
+                      leaving: r.leaving === null ? null : wholeNumber(r.leaving, `campaign.decisions.${i}.rotation.leaving`),
+                    },
+                  }
+                : {}),
+            };
           }),
     nextDecisionId: c.nextDecisionId === undefined ? 1 : wholeNumber(c.nextDecisionId, "campaign.nextDecisionId"),
     // Campaigns saved before cargo ships have nothing aboard what's docked.
@@ -336,6 +350,7 @@ function readCampaign(value: unknown): CampaignState | null {
               moduleId: wholeNumber(d.moduleId, `campaign.deliveries.${i}.moduleId`),
               cargo: readCargoAt(d.cargo, `campaign.deliveries.${i}.cargo`),
               ...(d.leavesAt === undefined ? {} : { leavesAt: wholeNumber(d.leavesAt, `campaign.deliveries.${i}.leavesAt`) }),
+              ...(d.rotation === true ? { rotation: true } : {}),
             };
           }),
     // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
@@ -477,6 +492,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       water: amount(m.water, `${field}.manifest.water`),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
+      ...(m.rotation === true ? { rotation: true } : {}),
     },
     paid: amount(l.paid, `${field}.paid`),
   };

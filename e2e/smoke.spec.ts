@@ -558,3 +558,80 @@ test("in a campaign, a docked cargo ship can be sent home from its inspector", a
   await expect(page.locator("#inspector")).toBeHidden();
   await expect(page.locator("#ticker-text")).toContainText("sent home early, with 4 pieces");
 });
+
+// Crew rotation and the docking node (#56).
+
+test("in a campaign, a crew rotation: ordered in the planner, docked, handed over, and the old crew go home", async ({ page }) => {
+  // Ordering one: the planner's rotation box.
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
+  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  await planner.locator('select[data-field="vehicle"]').selectOption("crew-capsule");
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
+  await planner.getByRole("button", { name: /^Order for/ }).click();
+  await expect(planner).toBeHidden();
+  await expect((await win(page, "launches"))).toContainText("Crew capsule");
+
+  // The same launch, moments from arriving.
+  const base = createCampaign(7);
+  const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
+  const ordered = play(base, { type: "order-launch", vehicle: "crew-capsule", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, rotation: true } });
+  await page.locator("#import-file").setInputFiles({ name: "rotation.json", mimeType: "application/json", buffer: Buffer.from(saveStation(advance(ordered, window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT - 20))) });
+  await closeBriefing(page);
+  await page.locator('[data-speed="1"]').click();
+  const dock = page.getByRole("dialog", { name: "Dock the crew capsule" });
+  await expect(dock).toBeVisible({ timeout: 15_000 });
+  await dock.getByRole("button", { name: "Docking hub · east docking port" }).click();
+
+  // Docked: the pop-up says who leaves, when, and from which port; pick the old vehicle.
+  await page.locator('[data-speed="10"]').click();
+  const rotation = page.getByRole("dialog", { name: "Crew rotation" });
+  await expect(rotation).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-speed="0"]').click();
+  await expect(rotation).toContainText("2 new crew have arrived to replace 2 of the old");
+  await expect(rotation).toContainText("freeing the docking hub's west docking port");
+  await rotation.getByRole("button", { name: /west docking port/ }).click();
+  await expect(rotation).toBeHidden();
+
+  // After the handover they go home, and the port is free.
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator("#ticker-text")).toContainText("gone home in the old escape vehicle", { timeout: 20_000 });
+  await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
+});
+
+test("in a campaign, develops the docking node in chapter 2", async ({ page }) => {
+  const base = createCampaign(7);
+  await load(page, { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), chapter: 2 } }, "chapter2.json");
+  const development = await win(page, "development");
+  await development.locator(".contract", { hasText: "Docking node" }).getByRole("button", { name: "Develop" }).click();
+  await expect(page.locator("#money")).toHaveText("$80.0M");
+  await expect(development.locator(".contract", { hasText: "Docking node" })).toContainText("ready at orbit");
+});
+
+test("in a campaign, a docking node joins at a module port and offers two more docking ports", async ({ page }) => {
+  const base = createCampaign(7);
+  const waiting = {
+    ...base,
+    campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "docking-node" as const }, { id: 2, module: "cargo-ship" as const, cargo: { food: 10, water: 0, equipment: {} } }], nextArrivalId: 3 },
+  };
+  await load(page, waiting, "node.json");
+
+  // A module docks by pointing at a port: below the life support module.
+  await (await win(page, "launches")).locator(".launch", { hasText: "Docking node" }).getByRole("button", { name: "Dock…" }).click();
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#message")).toContainText("docking node is docking");
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator("#ticker-text")).toContainText("docking node has docked", { timeout: 20_000 });
+  await page.locator('[data-speed="0"]').click();
+
+  // The cargo ship now has three docking ports to choose from.
+  await (await win(page, "launches")).locator(".launch", { hasText: "Cargo ship" }).getByRole("button", { name: "Dock…" }).click();
+  const popup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(popup.locator("[data-spot]")).toHaveCount(3);
+  await popup.getByRole("button", { name: "Docking node · west docking port" }).click();
+  await expect(page.locator("#message")).toContainText("cargo ship is docking");
+});

@@ -25,7 +25,7 @@ import {
   type ContractRun,
   type Offer,
 } from "./contracts";
-import { departShips, finishDocking, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
+import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
@@ -160,7 +160,7 @@ export interface CampaignReport {
   /** Docked and docking cargo ships: what's aboard, how unloading is going, and when they leave. */
   cargoShips: CargoShipReport[];
   /** Crew decisions waiting for the player, each with the old escape vehicles that could go home. */
-  decisions: { id: number; capsuleId: ModuleId; oldVehicles: ModuleId[] }[];
+  decisions: (CrewDecision & { oldVehicles: ModuleId[] })[];
   chapter: number;
   /** The current chapter's title, or null past the last chapter. */
   chapterTitle: string | null;
@@ -406,7 +406,10 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     const { food, water, equipment } = launch.manifest;
     const cargo: Cargo = { food, water, equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
-    arrivals = [...arrivals, { id: nextArrivalId, module, ...(launch.manifest.crew ? { crew: launch.manifest.crew } : {}), cargo }];
+    arrivals = [
+      ...arrivals,
+      { id: nextArrivalId, module, ...(launch.manifest.crew ? { crew: launch.manifest.crew } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo },
+    ];
     nextArrivalId += 1;
     const n = launch.manifest.crew ?? 0;
     news.push({
@@ -425,7 +428,9 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const docked = finishDocking({ ...after, campaign: { ...c, arrivals, nextArrivalId } });
   for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
   waterAtOrbitStart += docked.water;
-  const departed = departShips(docked.station);
+  const handedOver = finishRotations(docked.station);
+  for (const text of handedOver.news) news.push({ tick: after.tick, text, change: 0 });
+  const departed = departShips(handedOver.station);
   for (const text of departed.news) news.push({ tick: after.tick, text, change: 0 });
   const dockedCampaign = departed.station.campaign as CampaignState;
   const delivered = dockedCampaign.cargo;
