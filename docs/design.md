@@ -241,6 +241,15 @@ The first campaign build (chapters 1 and 2) played in about 35 to 40 minutes, ne
 - **Money going out didn't read as negative.** Decided: shown as −$, in red.
 - **The news wasn't clear.** Decided, for now: a ticker along the bottom for each new story, with the full history in the Ledger and news window. Revisit if it doesn't work.
 
+## Second campaign playtest (2026-12-01)
+
+The button bar felt natural, the ticker was readable, and launch timing felt right. Findings and what was decided:
+
+- **Some button titles were unclear** ("Ledger" hid the cargo hold, where Install lives). Decided: Mission, Contracts, Launches, Crew, Research, Cargo and Money, with Cargo and Money as separate windows.
+- **There was no visible way to cancel placing something.** Fixed: a bar says what's being placed with a Cancel button, and Esc, a right-click or opening a window cancels it.
+- **Cargo vehicles should dock at a port the player picks, like modules, and stay while crew unload them.** Agreed in principle; the details (and what happens when no port is free) are being designed.
+- **Launch delays and weather** could make scenarios more interesting later: deferred.
+
 ## Deferred
 
 Revisit after the prototype has been played:
@@ -250,3 +259,4 @@ Revisit after the prototype has been played:
 - Individual walking crew.
 - Hand-routed conduits, if shared networks feel too abstract.
 - A real name.
+- Launch delays, weather and scrubbed launches, for scenarios.

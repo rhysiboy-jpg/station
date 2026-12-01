@@ -117,16 +117,18 @@
         <div class="list" data-page="launches" id="launches"></div>
         <div class="list" data-page="jobs" id="jobs"></div>
         <div class="list" data-page="development" id="development"></div>
-        <div class="economy" data-page="ledger" id="economy"></div>
+        <div class="economy" data-page="cargo" id="cargo"></div>
+        <div class="economy" data-page="money" id="economy"></div>
       </div>
     </section>
     <div class="bottom-bar campaign-only">
       <nav class="toolbar" id="toolbar" aria-label="Campaign"></nav>
-      <button type="button" class="ticker" id="ticker" title="Open the ledger and the news" aria-label="News">
+      <button type="button" class="ticker" id="ticker" title="Open money and the news" aria-label="News">
         <span class="ticker-label">News</span><span class="ticker-window"><span id="ticker-text"></span></span>
       </button>
     </div>
     <div class="notices" id="notices" aria-live="polite"></div>
+    <div class="tool-chip" id="tool-chip" hidden><span id="tool-chip-text"></span><button type="button" id="tool-chip-cancel">Cancel</button></div>
     <p id="message" class="message" role="status" aria-live="polite"></p>
     <div class="panel banner" id="challenge-result" hidden role="alertdialog" aria-labelledby="challenge-result-title">
       <h2 id="challenge-result-title">Challenge complete</h2>

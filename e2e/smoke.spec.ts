@@ -39,10 +39,10 @@ async function closeBriefing(page: Page): Promise<void> {
 }
 
 /** Opens a campaign window from the bottom bar (if it isn't open already) and returns its contents. */
-async function win(page: Page, id: "chapter" | "contracts" | "launches" | "jobs" | "development" | "ledger") {
+async function win(page: Page, id: "chapter" | "contracts" | "launches" | "jobs" | "development" | "cargo" | "money") {
   const button = page.locator(`#toolbar [data-window="${id}"]`);
   if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
-  return page.locator(id === "ledger" ? "#economy" : `#${id}`);
+  return page.locator(id === "money" ? "#economy" : `#${id}`);
 }
 
 test.afterEach(async ({ page }) => {
@@ -142,9 +142,8 @@ test("starts a campaign from the start screen, with money and no build tools", a
   await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
   await expect(page.locator("#public-interest")).toHaveText("30.0 / 100");
   await expect(page.locator("#food")).toHaveText(/^6\d orbits$/);
-  const panel = (await win(page, "ledger"));
-  await expect(panel).toContainText("settle at the end of each orbit");
-  await expect(panel).toContainText("Cargo hold");
+  await expect(await win(page, "money")).toContainText("settle at the end of each orbit");
+  await expect(await win(page, "cargo")).toContainText("Supplies");
   await expect(page.getByRole("button", { name: /^Habitat/ })).toBeHidden();
   await expect(page.getByRole("region", { name: "Tour" })).toBeHidden();
 
@@ -200,7 +199,7 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await expect((await win(page, "contracts")).locator(".running")).toContainText("Sleep study");
 
   // Install the antenna on the habitat's first hardpoint: a spacewalk for two crew.
-  await (await win(page, "ledger")).getByRole("button", { name: "Install" }).click();
+  await (await win(page, "cargo")).getByRole("button", { name: "Install" }).click();
   const habitat = stocked.modules.find((m) => m.type === "habitat");
   const hardpoint = habitat && hardpointsOf(stocked, habitat).find((h) => !h.blocked && !h.taken);
   if (!hardpoint) throw new Error("no free hardpoint on the habitat");
@@ -340,4 +339,23 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
   await page.locator("#notices").getByRole("button", { name: "Dock…" }).click();
   await clickCell(page, 1, 7);
   await expect(page.locator("#message")).toContainText("is docking");
+});
+
+test("placing something can be cancelled: the Cancel button, Esc, or a right-click", async ({ page }) => {
+  const chip = page.locator("#tool-chip");
+  await page.getByRole("button", { name: /Radiator/ }).click();
+  await expect(chip).toContainText("Fitting a radiator");
+  await chip.getByRole("button", { name: "Cancel" }).click();
+  await expect(chip).toBeHidden();
+
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await expect(chip).toContainText("Placing a habitat");
+  await page.keyboard.press("Escape");
+  await expect(chip).toBeHidden();
+
+  await page.getByRole("button", { name: /Radiator/ }).click();
+  const box = await page.locator("#view canvas").boundingBox();
+  if (!box) throw new Error("no canvas");
+  await page.mouse.click(box.x + box.width / 2 + 200, box.y + box.height / 2 + 150, { button: "right" });
+  await expect(chip).toBeHidden();
 });

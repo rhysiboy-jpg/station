@@ -5,7 +5,7 @@
 // strokes in the current text colour, so they follow the palette.
 import { campaignOf, type Station } from "../sim";
 
-export type WindowId = "chapter" | "contracts" | "launches" | "jobs" | "development" | "ledger";
+export type WindowId = "chapter" | "contracts" | "launches" | "jobs" | "development" | "cargo" | "money";
 
 interface ToolbarButton {
   id: WindowId;
@@ -14,29 +14,31 @@ interface ToolbarButton {
   icon: string;
 }
 
-// One idea per icon, readable at 20 px: a flag for the chapter's goal, a
-// clipboard with a tick for contracts, a rocket for launches, a spanner for
-// crew jobs, a flask for development, and rising bars for the ledger.
+// One idea per icon, readable at 20 px: a flag for the mission's goals, a
+// clipboard with a tick for contracts, a rocket for launches, a person for the
+// crew, a flask for research, a crate for cargo, and a coin for money.
 const BUTTONS: ToolbarButton[] = [
-  { id: "chapter", label: "Chapter", icon: "M6 21V4M6 4h11l-2 4 2 4H6" },
+  { id: "chapter", label: "Mission", icon: "M6 21V4M6 4h11l-2 4 2 4H6" },
   { id: "contracts", label: "Contracts", icon: "M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 13.5l2.5 2.5 4.5-5" },
   {
     id: "launches",
     label: "Launches",
     icon: "M12 3c3 2.5 4 6 4 10l-2 3h-4l-2-3c0-4 1-7.5 4-10zM12 9.5a1.5 1.5 0 1 0 0 .01M8 13l-3 4h4M16 13l3 4h-4M10.5 19l1.5 2 1.5-2",
   },
-  { id: "jobs", label: "Jobs", icon: "M14.5 5.5a4 4 0 0 0 4.8 5.2L12 18l-2.5 2.5-3-3L9 15l7.3-7.3a4 4 0 0 0-1.8-2.2z" },
-  { id: "development", label: "Development", icon: "M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9" },
-  { id: "ledger", label: "Ledger", icon: "M4 20h16M7 20v-6M11 20v-9M15 20v-4M19 20V7" },
+  { id: "jobs", label: "Crew", icon: "M12 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7M5 21v-2a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v2" },
+  { id: "development", label: "Research", icon: "M9 3h6M10 3v6L5 19a1.5 1.5 0 0 0 1.3 2h11.4a1.5 1.5 0 0 0 1.3-2L14 9V3M7.5 15h9" },
+  { id: "cargo", label: "Cargo", icon: "M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9" },
+  { id: "money", label: "Money", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M14.5 9a2.5 2 0 0 0-2.5-1.5c-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2a2.5 2 0 0 1-2.5-1.5M12 6v1.5M12 16.5V18" },
 ];
 
 const TITLES: Record<WindowId, string> = {
-  chapter: "Chapter",
+  chapter: "Mission",
   contracts: "Contracts",
   launches: "Launches",
-  jobs: "Jobs",
-  development: "Development",
-  ledger: "Ledger, cargo and news",
+  jobs: "Crew jobs",
+  development: "Research",
+  cargo: "Cargo hold",
+  money: "Money and news",
 };
 
 /** A badge for each button: a count, and whether it needs the player now. */
@@ -45,6 +47,7 @@ function badges(station: Station): Partial<Record<WindowId, { text: string; aler
   if (!c) return {};
   const met = c.milestones.filter((m) => m.met).length;
   const developing = c.unlocks.filter((u) => u.status === "developing").length;
+  const waiting = Object.values(c.cargo.equipment).reduce((sum, n) => sum + (n ?? 0), 0);
   return {
     ...(c.milestones.length > 0 ? { chapter: { text: `${met}/${c.milestones.length}`, alert: false } } : {}),
     ...(c.contracts.length > 0 ? { contracts: { text: String(c.contracts.length), alert: false } } : {}),
@@ -56,6 +59,8 @@ function badges(station: Station): Partial<Record<WindowId, { text: string; aler
         : {}),
     ...(c.jobs.length > 0 ? { jobs: { text: String(c.jobs.length), alert: false } } : {}),
     ...(developing > 0 ? { development: { text: String(developing), alert: false } } : {}),
+    // Equipment waiting in the hold to be installed.
+    ...(waiting > 0 ? { cargo: { text: String(waiting), alert: false } } : {}),
   };
 }
 
@@ -67,7 +72,8 @@ export interface Toolbar {
   render(station: Station): void;
 }
 
-export function bindToolbar(): Toolbar {
+/** `opened` runs whenever a window opens, so a half-finished placement can be cancelled. */
+export function bindToolbar(opened: () => void = () => {}): Toolbar {
   const bar = document.getElementById("toolbar") as HTMLElement;
   const win = document.getElementById("window") as HTMLElement;
   const title = document.getElementById("window-title") as HTMLElement;
@@ -88,6 +94,7 @@ export function bindToolbar(): Toolbar {
       button.setAttribute("aria-pressed", String(button.dataset.window === id));
     }
     if (id) {
+      opened();
       title.textContent = TITLES[id];
       win.setAttribute("aria-label", TITLES[id]);
     }
