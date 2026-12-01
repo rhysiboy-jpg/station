@@ -17,7 +17,8 @@ export function buildPanel(actions: BuildPanelActions): void {
   const equipment = document.getElementById("equipment") as HTMLElement;
   const overlays = document.getElementById("overlays") as HTMLElement;
 
-  for (const { kind, name, key } of OVERLAYS) {
+  // The systems strip's chips toggle the network overlays; Limits keeps its own button.
+  for (const { kind, name, key } of OVERLAYS.filter((o) => o.kind === "bottlenecks")) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.overlay = kind;

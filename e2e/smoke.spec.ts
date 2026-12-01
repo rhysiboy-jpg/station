@@ -133,6 +133,38 @@ test("+ moves crew in from elsewhere when every bed is taken", async ({ page }) 
   await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
 });
 
+test("in a campaign, the systems strip shows each system's state; a chip opens its detail and overlay", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  const strip = page.getByRole("group", { name: "Station systems" });
+  for (const name of ["Power", "Heat", "Air", "Water", "Data", "Crew", "Food"]) await expect(strip.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
+  await expect(strip.locator('[data-system="crew"] .chip-value')).toHaveText("2 / 4");
+  await expect(strip.locator('[data-system="air"] .chip-value')).toHaveClass(/good/);
+  const detail = page.locator("#system-detail");
+  await expect(detail).toBeHidden();
+
+  // A network's chip shows its detail and its overlay; clicking again hides both.
+  const heat = strip.locator('[data-system="heat"]');
+  await heat.click();
+  await expect(heat).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#heat-loop")).toBeVisible();
+  await expect(page.locator("#power-flow")).toBeHidden();
+  await page.keyboard.press("p");
+  await expect(page.locator("#power-flow")).toBeVisible();
+  await expect(heat).toHaveAttribute("aria-pressed", "false");
+  await page.keyboard.press("p");
+  await expect(detail).toBeHidden();
+
+  // Crew and food have no overlay: their chips show the detail only.
+  await strip.locator('[data-system="crew"]').click();
+  await expect(page.locator("#seats")).toBeVisible();
+  await strip.locator('[data-system="food"]').click();
+  await expect(page.locator("#food")).toBeVisible();
+  await expect(page.locator("#seats")).toBeHidden();
+  await strip.locator('[data-system="food"]').click();
+  await expect(detail).toBeHidden();
+});
+
 test("starts a campaign from the start screen, with money and no build tools", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);

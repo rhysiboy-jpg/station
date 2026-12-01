@@ -560,3 +560,23 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 }
 .tool-chip button:hover { border-color: var(--accent); }
 body:not(.campaign) .tool-chip { bottom: 56px; }
+
+/* The systems strip: one chip per system, coloured by its state. */
+.systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+.panel .chip {
+  display: grid;
+  grid-template-rows: auto auto;
+  gap: 1px;
+  padding: 5px 6px;
+  border-left: 3px solid var(--net, var(--line));
+  text-align: left;
+}
+.chip-label { font-size: 10px; color: var(--muted); }
+.panel .chip.net::before { display: none; }
+.chip-label kbd { font-size: 9px; }
+.chip-value { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel .chip.alert { border-color: var(--warning); border-left-color: var(--net, var(--line)); }
+.panel .chip.alert:has(.bad) { border-color: var(--danger); border-left-color: var(--net, var(--line)); }
+.panel .chip[aria-pressed="true"] { background: rgba(127, 212, 255, 0.12); }
+.system-detail { margin-bottom: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.system-detail[hidden], .system-detail [hidden] { display: none; }

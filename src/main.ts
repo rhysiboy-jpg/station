@@ -42,6 +42,7 @@ import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
 import { bindToolbar } from "./ui/toolbar";
+import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
 import { createTour } from "./ui/tour";
@@ -428,6 +429,7 @@ async function start(): Promise<void> {
     scene.addChild(world);
 
     renderStatus(station);
+    systems.render(station.campaign !== null);
     renderEconomy(station);
     campaignPanels.render(station);
     chapterPanel.render(station);
@@ -549,6 +551,7 @@ async function start(): Promise<void> {
 }
 
 const chapterPanel = bindChapterPanel({ pause: () => setSpeed(0), resume: () => setSpeed(1) });
+const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
 });
