@@ -493,6 +493,7 @@ function readContract(value: unknown, field: string): Contract {
           },
         }
       : {}),
+    ...(typeof k.template === "string" ? { template: k.template } : {}),
     ...(k.starter === true ? { starter: true } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
   };

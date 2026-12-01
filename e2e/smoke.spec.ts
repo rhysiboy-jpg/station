@@ -936,3 +936,22 @@ test("F fits the whole station, and building works when zoomed out", async ({ pa
   expect(Math.abs(middle.x - (box.x + box.width / 2))).toBeLessThan(30);
   expect(Math.abs(middle.y - (box.y + box.height / 2))).toBeLessThan(30);
 });
+
+// Contracts generated from templates (#76).
+
+test("in a campaign, a generated offer reads properly and can be accepted", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  // The first board: the starter, and generated offers beside it.
+  const contracts = await win(page, "contracts");
+  const generated = contracts.locator(".offer:not(.teaser)", { hasNotText: "Sleep study" }).first();
+  await expect(generated).toBeVisible();
+  const text = (await generated.textContent()) ?? "";
+  // A title and sponsor, a one-sentence brief ending in a full stop, and its terms.
+  expect(text).toMatch(/\d+ orbits · (pays \$\d+(\.\d)?M · fee \$\d+(\.\d)?M|research)/);
+  expect(text).not.toMatch(/[{}]/);
+  const title = (await generated.locator("strong").textContent()) ?? "";
+  await generated.getByRole("button", { name: "Accept" }).click();
+  await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
+});

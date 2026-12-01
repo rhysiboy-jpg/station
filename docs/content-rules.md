@@ -124,6 +124,12 @@ There are five resources. Each moves through its own **Network** of connected mo
 - Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
 - The board offers only contracts the station could meet with what it has or can order (an experiment needs a lab, joined or on its way), topped up every orbit to `BOARD.min`, plus at most `BOARD.teasers` it can't meet yet, shown greyed and not acceptable. **[tested]**
 - There are more contracts than a full board holds, and at least one starter for the first board.
+- Contracts after the first board are generated from **Contract templates** (`src/sim/templates.ts`), and every generated contract obeys these rules. **[tested]** A template:
+  - is one kind of real station work (a sleep study, cool flames, Earth imaging), with a fictional **Sponsor** of the right kind; a company is named for its trade;
+  - demands only today's holds and goals (crew, racks, cooler than, data sent) or an experiment, as ranges the generator sizes from the station: at, or a step beyond, what it meets, never past what it can order;
+  - has at least three brief shapes and two titles; a brief is one sentence of 120 characters or less once its blanks are filled ({crew}, {racks}, {celsius}, {gb}, {orbits}, {hours}, {min}, {max});
+  - pays a base, plus a rate per point of difficulty and per orbit; a penalty is a share of the reward (under 1 for commercial work);
+  - rounds what it asks: crew and racks in 2s, whole °C, data in 5 GB steps, money to $0.5M.
 
 ## Experiments (C3) **[tested]**
 

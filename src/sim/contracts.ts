@@ -19,6 +19,7 @@ import {
 } from "./content";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
+import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, templateOf, templatesFor } from "./generator";
 import { nextRandom } from "./random";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
@@ -191,16 +192,20 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
   };
 }
 
-/** Draws a fresh board from the generator, leaving out contracts already running. */
+/**
+ * Draws a fresh board: contracts generated from templates for the station as
+ * it is, no two from the same template, none from a template running or
+ * resting; the first board opens with the hand-written starters. Contracts it
+ * can't meet yet (research before a lab) come only as a teaser.
+ */
 export function drawBoard(
+  station: Station,
   random: number,
   nextOfferId: number,
-  /** Contracts running or resting, by id: left off the board. */
-  running: string[],
+  /** Templates (or hand-written ids) running or resting: left off the board. */
+  away: string[],
   chapter: number,
   first = false,
-  /** Whether the station could meet a contract: only those are offered, besides one teaser. */
-  eligible: (contract: Contract) => boolean = () => true,
 ): { board: Offer[]; random: number; nextOfferId: number } {
   let state = random;
   const draw = () => {
@@ -208,30 +213,31 @@ export function drawBoard(
     state = r.state;
     return r.value;
   };
-  const offered = (c: (typeof CONTRACTS)[number]) => !("fromChapter" in c) || c.fromChapter <= chapter;
-  const pool: ContractId[] = CONTRACTS.filter(offered).map((c) => c.id).filter((id) => !running.includes(id));
-  const picked: ContractId[] = [];
-  if (first) {
-    for (const c of CONTRACTS) if ("starter" in c && c.starter && pool.includes(c.id)) picked.push(c.id);
-  }
+  const cap = capabilityOf(station);
+  const cast = sponsorsFor(station.campaign?.seed ?? random);
+  const board: Offer[] = [];
+  let serial = nextOfferId;
+  const offer = (contract: Contract, teaser = false) => {
+    board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}) });
+    serial += 1;
+  };
+  if (first) for (const k of starters()) if (!away.includes(k.id)) offer(k);
+
   const count = BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
-  const rest = pool.filter((id) => !picked.includes(id) && eligible(contractById(id)));
-  while (picked.length < count && rest.length > 0) {
-    const [id] = rest.splice(Math.floor(draw() * rest.length), 1);
-    picked.push(id as ContractId);
+  const used = new Set(board.map((o) => templateOf(o.contract)));
+  const open = templatesFor(chapter).filter((t) => !away.includes(t.id) && !used.has(t.id));
+  const meetable = open.filter((t) => !needsLab(t) || cap.lab);
+  while (board.length < count && meetable.length > 0) {
+    const [t] = meetable.splice(Math.floor(draw() * meetable.length), 1);
+    if (t) offer(generateContract(t, cap, cast, draw, serial));
   }
-  // One contract it can't meet yet, as a teaser of what's to come.
-  const out = pool.filter((id) => !picked.includes(id) && !eligible(contractById(id)));
-  const teasers: ContractId[] = [];
-  while (teasers.length < BOARD.teasers && out.length > 0) {
-    const [id] = out.splice(Math.floor(draw() * out.length), 1);
-    teasers.push(id as ContractId);
+  // One it can't meet yet, as a teaser of what's to come.
+  const out = open.filter((t) => needsLab(t) && !cap.lab);
+  for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
+    const [t] = out.splice(Math.floor(draw() * out.length), 1);
+    if (t) offer(generateContract(t, { ...cap, lab: true }, cast, draw, serial), true);
   }
-  const board: Offer[] = [
-    ...picked.map((id, i) => ({ offerId: nextOfferId + i, contract: contractById(id) })),
-    ...teasers.map((id, i) => ({ offerId: nextOfferId + picked.length + i, contract: contractById(id), teaser: true })),
-  ];
-  return { board, random: state, nextOfferId: nextOfferId + board.length };
+  return { board, random: state, nextOfferId: serial };
 }
 
 /**
@@ -252,14 +258,14 @@ export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<S
     return offer;
   });
   let nextOfferId = c.nextOfferId;
-  const onBoard = new Set(board.map((o) => o.contract.id));
-  const offered = (k: (typeof CONTRACTS)[number]) => !("fromChapter" in k) || k.fromChapter <= c.chapter;
-  const pool = CONTRACTS.filter(offered)
-    .map((k) => k.id)
-    .filter((id) => !onBoard.has(id) && !away.includes(id) && canMeet(station, contractById(id)));
+  const cap = capabilityOf(station);
+  const cast = sponsorsFor(c.seed);
+  const used = new Set(board.map((o) => templateOf(o.contract)));
+  const pool = templatesFor(c.chapter).filter((t) => !used.has(t.id) && !away.includes(t.id) && (!needsLab(t) || cap.lab));
   while (board.filter((o) => !o.teaser).length < BOARD.min && pool.length > 0) {
-    const [id] = pool.splice(Math.floor(draw() * pool.length), 1);
-    board.push({ offerId: nextOfferId, contract: contractById(id as ContractId) });
+    const [t] = pool.splice(Math.floor(draw() * pool.length), 1);
+    if (!t) break;
+    board.push({ offerId: nextOfferId, contract: generateContract(t, cap, cast, draw, nextOfferId) });
     nextOfferId += 1;
   }
   return { board, random: state, nextOfferId };

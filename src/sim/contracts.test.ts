@@ -7,6 +7,10 @@ import {
   CHALLENGE_LAPSE_TICKS,
   contractById,
   CONTRACTS,
+  CONTRACT_TEMPLATES,
+  capabilityOf,
+  generateContract,
+  sponsorsFor,
   createCampaign,
   createStation,
   loadStation,
@@ -14,6 +18,7 @@ import {
   TICKS_PER_ORBIT,
   type CommandResult,
   type ContractId,
+  type Contract,
   type Station,
 } from "./index";
 
@@ -177,26 +182,32 @@ describe("contract rewards", () => {
 });
 
 describe("a completed contract", () => {
-  it("stays off the board for a while, then can come back", () => {
-    const contract = contractById("sleep-study");
-    const done = advance(accept(offering("sleep-study")), contract.orbits * TICKS_PER_ORBIT + 1);
-    const rest = report(done).resting.find((r) => r.contract === "sleep-study");
+  it("rests its template off the board for a while, then that kind of work can come back", () => {
+    // A generated crew contract the starting station already meets (2 crew: the first draw keeps the step at 0).
+    const base = createCampaign(1);
+    const template = CONTRACT_TEMPLATES.find((t) => t.id === "crew-health");
+    if (!template) throw new Error("no crew-health template");
+    const contract = generateContract(template, capabilityOf(base), sponsorsFor(1), () => 0, 99);
+    const station = { ...base, campaign: { ...campaign(base), board: [{ offerId: 99, contract }] } };
+    const offer = { offerId: 99 };
+    const done = advance(accepted(applyCommand(station, { type: "accept-contract", offerId: offer.offerId })), contract.orbits * TICKS_PER_ORBIT + 1);
+    const rest = report(done).resting.find((r) => r.contract === "crew-health");
     expect(rest?.until).toBeGreaterThan(done.tick);
     // Redraw the board with many different draws, while it rests and after.
     const boards = (tick: number) =>
       Array.from({ length: 12 }, (_, seed) => {
         const redraw = Math.ceil(tick / (BOARD.refreshOrbits * TICKS_PER_ORBIT)) * BOARD.refreshOrbits * TICKS_PER_ORBIT;
         const station = { ...done, tick: redraw - 1, campaign: { ...campaign(done), random: seed + 1 } };
-        return report(advance(station, 1)).board.map((o) => o.contract.id);
+        return report(advance(station, 1)).board.map((o) => o.contract.template);
       }).flat();
 
-    expect(boards(done.tick + 1)).not.toContain("sleep-study");
-    expect(boards((rest?.until ?? 0) + 1)).toContain("sleep-study");
+    expect(boards(done.tick + 1)).not.toContain("crew-health");
+    expect(boards((rest?.until ?? 0) + 1)).toContain("crew-health");
   });
 });
 
 describe("a board the station can meet", () => {
-  const research = (id: string) => contractById(id as ContractId).experiment !== undefined;
+  const research = (k: Contract) => k.experiment !== undefined;
   /** The starting campaign with a lab arriving, waiting for a port. */
   const labComing = (station: Station): Station => ({
     ...station,
@@ -210,9 +221,9 @@ describe("a board the station can meet", () => {
       const two = { ...base, campaign: { ...campaign(base), chapter: 2 } };
       // The board's next full redraw, in chapter 2, with no lab.
       const board = report(advance(two, BOARD.refreshOrbits * TICKS_PER_ORBIT)).board;
-      expect(board.filter((o) => !o.teaser).some((o) => research(o.contract.id))).toBe(false);
+      expect(board.filter((o) => !o.teaser).some((o) => research(o.contract))).toBe(false);
       expect(board.filter((o) => o.teaser).length).toBeLessThanOrEqual(BOARD.teasers);
-      for (const o of board.filter((x) => x.teaser)) expect(research(o.contract.id)).toBe(true);
+      for (const o of board.filter((x) => x.teaser)) expect(research(o.contract)).toBe(true);
       teasers += board.filter((o) => o.teaser).length;
     }
     expect(teasers).toBeGreaterThan(0);
@@ -240,23 +251,21 @@ describe("a board the station can meet", () => {
     // Take everything it can meet, so the board is empty but for any teaser.
     let station = createCampaign(1);
     for (const o of report(station).board.filter((x) => !x.teaser)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
-    const resting = { ...station, campaign: { ...campaign(station), resting: [{ contract: "thermal-soak", until: 10 * TICKS_PER_ORBIT }] } };
+    const resting = { ...station, campaign: { ...campaign(station), resting: [{ contract: "optics-coating", until: 10 * TICKS_PER_ORBIT }] } };
     expect(report(resting).board.filter((o) => !o.teaser)).toEqual([]);
 
     const next = advance(resting, TICKS_PER_ORBIT);
     const offers = report(next).board.filter((o) => !o.teaser);
     // What it could offer after the orbit: chapter 1, no research, nothing running or resting (a contract
     // that failed in the orbit doesn't rest, so it can come back).
-    const away = [...report(next).contracts.map((k) => k.contract.id), ...report(next).resting.map((r) => r.contract)];
-    const pool = CONTRACTS.filter((k) => !("fromChapter" in k) || k.fromChapter <= 1)
-      .map((k) => k.id as ContractId)
-      .filter((id) => !research(id) && !away.includes(id));
+    const away = [...report(next).contracts.map((k) => k.contract.template ?? k.contract.id), ...report(next).resting.map((r) => r.contract)];
+    const pool = CONTRACT_TEMPLATES.filter((t) => t.fromChapter <= 1 && !away.includes(t.id) && t.demands.every((d) => d.kind !== "experiment"));
     expect(pool.length).toBeGreaterThan(0);
     expect(offers.length).toBe(Math.min(BOARD.min, pool.length));
     for (const o of offers) {
-      expect(research(o.contract.id)).toBe(false);
-      expect(o.contract.id).not.toBe("thermal-soak");
-      expect(report(next).contracts.some((k) => k.contract.id === o.contract.id)).toBe(false);
+      expect(research(o.contract)).toBe(false);
+      expect(o.contract.template).not.toBe("optics-coating");
+      expect(away).not.toContain(o.contract.template);
     }
   });
 
