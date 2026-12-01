@@ -122,6 +122,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
 - A contract the starting station already meets pays at most $5M. **[tested]**
 - Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
+- The board offers only contracts the station could meet with what it has or can order (an experiment needs a lab, joined or on its way), topped up every orbit to `BOARD.min`, plus at most `BOARD.teasers` it can't meet yet, shown greyed and not acceptable. **[tested]**
 - There are more contracts than a full board holds, and at least one starter for the first board.
 
 ## Experiments (C3) **[tested]**

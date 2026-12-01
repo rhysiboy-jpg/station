@@ -972,7 +972,12 @@ export type ContractId = (typeof CONTRACTS)[number]["id"];
  * The contract board: how many offers it shows, how often it's redrawn, and
  * how long a contract rests after it's met before it can be offered again.
  */
-export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12 } as const;
+/**
+ * The contract board: min to max offers, redrawn every few orbits and topped
+ * up to min every orbit with contracts the station could meet; at most
+ * `teasers` it can't meet yet (a research contract before a lab) shown greyed.
+ */
+export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1 } as const;
 
 /**
  * Spacewalks (campaign): two crew, as on the ISS, out of an airlock. About a

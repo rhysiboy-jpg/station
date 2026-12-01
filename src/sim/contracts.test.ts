@@ -36,7 +36,7 @@ const accept = (station: Station, offerId = 99) => accepted(applyCommand(station
 
 describe("the contract board", () => {
   it("offers 3 to 5 contracts, the first board including a starter", () => {
-    const board = report(createCampaign(1)).board;
+    const board = report(createCampaign(1)).board.filter((o) => !o.teaser);
 
     expect(board.length).toBeGreaterThanOrEqual(BOARD.min);
     expect(board.length).toBeLessThanOrEqual(BOARD.max);
@@ -192,5 +192,80 @@ describe("a completed contract", () => {
 
     expect(boards(done.tick + 1)).not.toContain("sleep-study");
     expect(boards((rest?.until ?? 0) + 1)).toContain("sleep-study");
+  });
+});
+
+describe("a board the station can meet", () => {
+  const research = (id: ContractId) => contractById(id).experiment !== undefined;
+  /** The starting campaign with a lab arriving, waiting for a port. */
+  const labComing = (station: Station): Station => ({
+    ...station,
+    campaign: { ...campaign(station), arrivals: [{ id: 1, module: "lab" }], nextArrivalId: 2 },
+  });
+
+  it("in chapter 2, offers no research contract before a lab, except one greyed teaser", () => {
+    let teasers = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const base = createCampaign(seed);
+      const two = { ...base, campaign: { ...campaign(base), chapter: 2 } };
+      // The board's next full redraw, in chapter 2, with no lab.
+      const board = report(advance(two, BOARD.refreshOrbits * TICKS_PER_ORBIT)).board;
+      expect(board.filter((o) => !o.teaser).some((o) => research(o.contract))).toBe(false);
+      expect(board.filter((o) => o.teaser).length).toBeLessThanOrEqual(BOARD.teasers);
+      for (const o of board.filter((x) => x.teaser)) expect(research(o.contract)).toBe(true);
+      teasers += board.filter((o) => o.teaser).length;
+    }
+    expect(teasers).toBeGreaterThan(0);
+  });
+
+  it("won't take a teaser until the station could meet it", () => {
+    const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
+    const station = createCampaign(1);
+    const teased = { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id, teaser: true }] } };
+
+    expect(applyCommand(teased, { type: "accept-contract", offerId: 99 })).toMatchObject({ ok: false, reason: "not-yet" });
+    expect(applyCommand(labComing(teased), { type: "accept-contract", offerId: 99 })).toMatchObject({ ok: true });
+  });
+
+  it("makes a teaser a full offer at the next orbit once a lab is on its way", () => {
+    const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
+    const station = createCampaign(1);
+    const teased = labComing({ ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id, teaser: true }] } });
+
+    const next = advance(teased, TICKS_PER_ORBIT);
+    expect(report(next).board.find((o) => o.contract === id)?.teaser).toBeUndefined();
+  });
+
+  it("tops the board up every orbit to the minimum, with contracts it could meet and none resting", () => {
+    // Take everything it can meet, so the board is empty but for any teaser.
+    let station = createCampaign(1);
+    for (const o of report(station).board.filter((x) => !x.teaser)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
+    const resting = { ...station, campaign: { ...campaign(station), resting: [{ contract: "thermal-soak" as ContractId, until: 10 * TICKS_PER_ORBIT }] } };
+    expect(report(resting).board.filter((o) => !o.teaser)).toEqual([]);
+
+    const next = advance(resting, TICKS_PER_ORBIT);
+    const offers = report(next).board.filter((o) => !o.teaser);
+    // What it could offer after the orbit: chapter 1, no research, nothing running or resting (a contract
+    // that failed in the orbit doesn't rest, so it can come back).
+    const away = [...report(next).contracts.map((k) => k.contract.id), ...report(next).resting.map((r) => r.contract)];
+    const pool = CONTRACTS.filter((k) => !("fromChapter" in k) || k.fromChapter <= 1)
+      .map((k) => k.id as ContractId)
+      .filter((id) => !research(id) && !away.includes(id));
+    expect(pool.length).toBeGreaterThan(0);
+    expect(offers.length).toBe(Math.min(BOARD.min, pool.length));
+    for (const o of offers) {
+      expect(research(o.contract)).toBe(false);
+      expect(o.contract).not.toBe("thermal-soak");
+      expect(report(next).contracts.some((k) => k.contract.id === o.contract)).toBe(false);
+    }
+  });
+
+  it("keeps teasers through a save", () => {
+    const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
+    const station = createCampaign(1);
+    const teased = { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id, teaser: true }] } };
+    const loaded = loadStation(saveStation(teased));
+
+    expect(loaded.ok && report(loaded.station).board).toEqual([{ offerId: 99, contract: id, teaser: true }]);
   });
 });

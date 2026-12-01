@@ -418,20 +418,24 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             `<ul class="conditions">${lines.join("")}</ul></div>`,
         );
       }
-      for (const offer of c.board) {
+      // Offers the station can meet first; a teaser it can't meet yet, greyed, last.
+      for (const offer of [...c.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false))) {
         const k = contractById(offer.contract);
         contracts.push(
-          `<div class="contract offer"><span><strong>${k.title}</strong> <small>${k.sponsor}</small><br /><small>${k.brief}</small><br />` +
+          `<div class="contract offer${offer.teaser ? " teaser" : ""}"><span><strong>${k.title}</strong> <small>${k.sponsor}</small>` +
+            `${offer.teaser ? ` <small class="needs">Needs a lab</small>` : ""}<br /><small>${k.brief}</small><br />` +
             `<small>${k.orbits} orbits · ${
               k.kind === "research"
                 ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
                 : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
             }</small></span>` +
-            `<button type="button" data-accept="${offer.offerId}">Accept</button></div>`,
+            (offer.teaser
+              ? `<button type="button" disabled title="Develop and dock a lab to take research contracts">Accept</button></div>`
+              : `<button type="button" data-accept="${offer.offerId}">Accept</button></div>`),
         );
       }
       if (c.board.length === 0) contracts.push(`<p class="muted">No offers right now.</p>`);
-      contracts.push(`<p class="muted">New offers at orbit ${orbitOfTick(c.boardRefreshesAt)}.</p>`);
+      contracts.push(`<p class="muted">More offers each orbit; a fresh board at orbit ${orbitOfTick(c.boardRefreshesAt)}.</p>`);
       render(contractsEl, contracts.join(""));
       renderPlanner(station);
     },

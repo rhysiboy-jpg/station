@@ -593,3 +593,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .dock-ports { display: grid; gap: 6px; margin: 8px 0; }
 .dock-popup-actions { display: flex; justify-content: flex-end; }
 .dock-popup[hidden] { display: none; }
+
+/* A contract the station can't meet yet: shown greyed, to say what it opens up. */
+.contract.teaser { opacity: 0.55; }
+.contract.teaser .needs { color: var(--warning); }

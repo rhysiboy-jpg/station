@@ -235,7 +235,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(report(end).chapter).toBe(3);
     // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
     // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits; orbit 115 with
-    // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded.
+    // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded; orbit
+    // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 
