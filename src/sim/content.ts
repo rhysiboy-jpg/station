@@ -34,13 +34,13 @@ export interface ModuleType {
   airlock: boolean;
   /** Seats home, if it's a docked spacecraft (campaign). Crew aboard can never outnumber seats. */
   seats: number;
-  /** Only in the campaign: not in the sandbox's build palette. */
-  campaignOnly?: boolean;
   /**
-   * Whether it can be built in the sandbox and ordered in the campaign.
-   * Spacecraft arrive by themselves; the docking hub is only ever the campaign's start.
+   * Whether it's in the sandbox's build palette. The escape vehicle is (placed
+   * at a docking port); the cargo ship and the campaign's docking hub aren't.
    */
   buildable: boolean;
+  /** Whether it can be ordered on a launch in the campaign. Spacecraft arrive by themselves; the hub is the start. */
+  orderable: boolean;
   ports: Port[];
   /** Number of internal slots for equipment. */
   slots: number;
@@ -83,6 +83,7 @@ export const MODULE_TYPES = {
     airlock: true,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "east" },
@@ -111,6 +112,7 @@ export const MODULE_TYPES = {
     airlock: true,
     seats: 0,
     buildable: false,
+    orderable: false,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "east", kind: "docking" },
@@ -136,6 +138,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 2, side: "south" },
@@ -162,6 +165,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 2, side: "south" },
@@ -188,6 +192,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "south" },
@@ -214,6 +219,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
@@ -240,6 +246,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "east" },
@@ -272,7 +279,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: true,
-    campaignOnly: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "east", kind: "docking" },
@@ -300,6 +307,7 @@ export const MODULE_TYPES = {
     airlock: true,
     seats: 0,
     buildable: true,
+    orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "south" },
@@ -327,6 +335,7 @@ export const MODULE_TYPES = {
     airlock: false,
     seats: 0,
     buildable: false,
+    orderable: false,
     ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
     slots: 0,
     hardpoints: [],
@@ -348,7 +357,8 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: false,
     seats: 4,
-    buildable: false,
+    buildable: true,
+    orderable: false,
     ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
     slots: 0,
     hardpoints: [],

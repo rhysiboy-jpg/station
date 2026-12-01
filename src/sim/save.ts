@@ -6,6 +6,8 @@ import {
   type UnlockId,
   CONTRACTS,
   type Contract,
+  type Goal,
+  type Hold,
   type ContractId,
   JOB_TICKS,
   LAUNCH_VEHICLES,
@@ -22,7 +24,7 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
-import type { ContractRun, ExperimentRun, Offer } from "./contracts";
+import { contractById, type ContractRun, type ExperimentRun, type Offer } from "./contracts";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { hardpointsOf } from "./equipment";
@@ -398,9 +400,23 @@ function readCampaign(value: unknown): CampaignState | null {
         ? []
         : array(c.resting, "campaign.resting").map((v, i) => {
             const r = object(v, `campaign.resting.${i}`);
-            return { contract: contractIdOf(r.contract, `campaign.resting.${i}.contract`), until: wholeNumber(r.until, `campaign.resting.${i}.until`) };
+            if (typeof r.contract !== "string") fail(`Part of the save is broken: campaign.resting.${i}.contract isn't text.`);
+            return { contract: r.contract, until: wholeNumber(r.until, `campaign.resting.${i}.until`) };
           }),
-    completed: c.completed === undefined ? [] : array(c.completed, "campaign.completed").map((v, i) => contractIdOf(v, `campaign.completed.${i}`)),
+    // Older saves list met contracts by id: they're all hand-written, so their kind is known.
+    completed:
+      c.completed === undefined
+        ? []
+        : array(c.completed, "campaign.completed").map((v, i) => {
+            if (typeof v === "string") {
+              const k = contractById(contractIdOf(v, `campaign.completed.${i}`));
+              return { id: k.id, kind: k.kind };
+            }
+            const o = object(v, `campaign.completed.${i}`);
+            if (typeof o.id !== "string") fail(`Part of the save is broken: campaign.completed.${i}.id isn't text.`);
+            if (o.kind !== "commercial" && o.kind !== "research") fail(`Part of the save is broken: campaign.completed.${i}.kind isn't valid.`);
+            return { id: o.id, kind: o.kind };
+          }),
     news: array(c.news, "campaign.news").map((v, i) => {
       const n = object(v, `campaign.news.${i}`);
       if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
@@ -431,20 +447,71 @@ function contractIdOf(value: unknown, field: string): ContractId {
   return value as ContractId;
 }
 
+/**
+ * A contract as saved: in full, or (in saves from before contracts were
+ * carried in full) the id of a hand-written one.
+ */
+function readContract(value: unknown, field: string): Contract {
+  if (typeof value === "string") return contractById(contractIdOf(value, field));
+  const k = object(value, field);
+  const text = (v: unknown, f: string) => (typeof v === "string" && v.length > 0 ? v : fail(`Part of the save is broken: ${field}.${f} isn't text.`));
+  if (k.kind !== "commercial" && k.kind !== "research") fail(`Part of the save is broken: ${field}.kind isn't valid.`);
+  const terms = (v: unknown, f: string) => {
+    const t = object(v, `${field}.${f}`);
+    return { money: amount(t.money, `${field}.${f}.money`), publicInterest: amount(t.publicInterest, `${field}.${f}.publicInterest`) };
+  };
+  const holds = array(k.holds, `${field}.holds`).map((v, i): Hold => {
+    const h = object(v, `${field}.holds.${i}`);
+    if (h.kind === "crew" || h.kind === "racks") return { kind: h.kind, atLeast: wholeNumber(h.atLeast, `${field}.holds.${i}.atLeast`) };
+    if (h.kind === "coolerThan") return { kind: "coolerThan", celsius: finite(h.celsius, `${field}.holds.${i}.celsius`) };
+    return fail(`Part of the save is broken: ${field}.holds.${i} isn't a hold the game knows.`);
+  });
+  const goals = array(k.goals, `${field}.goals`).map((v, i): Goal => {
+    const g = object(v, `${field}.goals.${i}`);
+    if (g.kind === "downlinked") return { kind: "downlinked", atLeast: amount(g.atLeast, `${field}.goals.${i}.atLeast`) };
+    return fail(`Part of the save is broken: ${field}.goals.${i} isn't a goal the game knows.`);
+  });
+  const e = k.experiment === undefined ? undefined : object(k.experiment, `${field}.experiment`);
+  return {
+    id: text(k.id, "id"),
+    kind: k.kind,
+    sponsor: text(k.sponsor, "sponsor"),
+    title: text(k.title, "title"),
+    brief: text(k.brief, "brief"),
+    orbits: wholeNumber(k.orbits, `${field}.orbits`),
+    holds,
+    goals,
+    reward: terms(k.reward, "reward"),
+    penalty: terms(k.penalty, "penalty"),
+    ...(e
+      ? {
+          experiment: {
+            rackHours: amount(e.rackHours, `${field}.experiment.rackHours`),
+            minC: finite(e.minC, `${field}.experiment.minC`),
+            maxC: finite(e.maxC, `${field}.experiment.maxC`),
+            dataGB: amount(e.dataGB, `${field}.experiment.dataGB`),
+          },
+        }
+      : {}),
+    ...(k.starter === true ? { starter: true } : {}),
+    ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
+  };
+}
+
 function readOffer(value: unknown, field: string): Offer {
   const o = object(value, field);
   return {
     offerId: wholeNumber(o.offerId, `${field}.offerId`),
-    contract: contractIdOf(o.contract, `${field}.contract`),
+    contract: readContract(o.contract, `${field}.contract`),
     ...(o.teaser === true ? { teaser: true } : {}),
   };
 }
 
 function readContractRun(value: unknown, field: string): ContractRun {
   const r = object(value, field);
-  const contract = contractIdOf(r.contract, `${field}.contract`);
+  const contract = readContract(r.contract, `${field}.contract`);
   const lapses = array(r.lapses, `${field}.lapses`).map((v, i) => wholeNumber(v, `${field}.lapses.${i}`));
-  if (lapses.length !== (CONTRACTS.find((c) => c.id === contract) as Contract).holds.length) fail(`Part of the save is broken: ${field}.lapses doesn't match the contract.`);
+  if (lapses.length !== contract.holds.length) fail(`Part of the save is broken: ${field}.lapses doesn't match the contract.`);
   return {
     id: wholeNumber(r.id, `${field}.id`),
     contract,

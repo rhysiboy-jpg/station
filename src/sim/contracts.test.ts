@@ -30,7 +30,7 @@ const campaign = (station: Station) => station.campaign as NonNullable<Station["
 /** A campaign whose board offers exactly this contract. */
 const offering = (id: ContractId): Station => {
   const station = createCampaign(1);
-  return { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id }] } };
+  return { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: contractById(id) }] } };
 };
 const accept = (station: Station, offerId = 99) => accepted(applyCommand(station, { type: "accept-contract", offerId }));
 
@@ -40,7 +40,7 @@ describe("the contract board", () => {
 
     expect(board.length).toBeGreaterThanOrEqual(BOARD.min);
     expect(board.length).toBeLessThanOrEqual(BOARD.max);
-    expect(board.some((o) => contractById(o.contract).starter)).toBe(true);
+    expect(board.some((o) => o.contract.starter)).toBe(true);
     expect(new Set(board.map((o) => o.contract)).size).toBe(board.length);
   });
 
@@ -87,7 +87,7 @@ describe("accepting a contract", () => {
 
   it("allows several at once", () => {
     const station = createCampaign(1);
-    const two = { ...station, campaign: { ...campaign(station), board: [{ offerId: 1, contract: "sleep-study" as const }, { offerId: 2, contract: "thermal-soak" as const }] } };
+    const two = { ...station, campaign: { ...campaign(station), board: [{ offerId: 1, contract: contractById("sleep-study") }, { offerId: 2, contract: contractById("thermal-soak") }] } };
     const both = accept(accept(two, 1), 2);
 
     expect(report(both).contracts).toHaveLength(2);
@@ -102,7 +102,7 @@ describe("a commercial contract", () => {
     const without = advance(offering("sleep-study"), ticks);
 
     expect(report(done).contracts).toEqual([]);
-    expect(report(done).completed).toEqual(["sleep-study"]);
+    expect(report(done).completed).toEqual([{ id: "sleep-study", kind: "commercial" }]);
     // Funding and costs settle each orbit too; the reward is on top.
     expect(report(done).money).toBeCloseTo(report(without).money + contract.reward.money, 6);
     expect(report(done).news.some((n) => n.text.includes(contract.sponsor) && /complete/i.test(n.text))).toBe(true);
@@ -126,7 +126,7 @@ describe("a commercial contract", () => {
     const target = contractById("relay-test").goals[0]?.atLeast ?? 0;
     const sent = advance({ ...station, downlinked: target }, 1);
 
-    expect(report(sent).completed).toEqual(["relay-test"]);
+    expect(report(sent).completed).toEqual([{ id: "relay-test", kind: "commercial" }]);
   });
 
   it("with a goal, is missed when its deadline passes", () => {
@@ -187,7 +187,7 @@ describe("a completed contract", () => {
       Array.from({ length: 12 }, (_, seed) => {
         const redraw = Math.ceil(tick / (BOARD.refreshOrbits * TICKS_PER_ORBIT)) * BOARD.refreshOrbits * TICKS_PER_ORBIT;
         const station = { ...done, tick: redraw - 1, campaign: { ...campaign(done), random: seed + 1 } };
-        return report(advance(station, 1)).board.map((o) => o.contract);
+        return report(advance(station, 1)).board.map((o) => o.contract.id);
       }).flat();
 
     expect(boards(done.tick + 1)).not.toContain("sleep-study");
@@ -196,7 +196,7 @@ describe("a completed contract", () => {
 });
 
 describe("a board the station can meet", () => {
-  const research = (id: ContractId) => contractById(id).experiment !== undefined;
+  const research = (id: string) => contractById(id as ContractId).experiment !== undefined;
   /** The starting campaign with a lab arriving, waiting for a port. */
   const labComing = (station: Station): Station => ({
     ...station,
@@ -210,9 +210,9 @@ describe("a board the station can meet", () => {
       const two = { ...base, campaign: { ...campaign(base), chapter: 2 } };
       // The board's next full redraw, in chapter 2, with no lab.
       const board = report(advance(two, BOARD.refreshOrbits * TICKS_PER_ORBIT)).board;
-      expect(board.filter((o) => !o.teaser).some((o) => research(o.contract))).toBe(false);
+      expect(board.filter((o) => !o.teaser).some((o) => research(o.contract.id))).toBe(false);
       expect(board.filter((o) => o.teaser).length).toBeLessThanOrEqual(BOARD.teasers);
-      for (const o of board.filter((x) => x.teaser)) expect(research(o.contract)).toBe(true);
+      for (const o of board.filter((x) => x.teaser)) expect(research(o.contract.id)).toBe(true);
       teasers += board.filter((o) => o.teaser).length;
     }
     expect(teasers).toBeGreaterThan(0);
@@ -221,7 +221,7 @@ describe("a board the station can meet", () => {
   it("won't take a teaser until the station could meet it", () => {
     const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
     const station = createCampaign(1);
-    const teased = { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id, teaser: true }] } };
+    const teased = { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: contractById(id), teaser: true }] } };
 
     expect(applyCommand(teased, { type: "accept-contract", offerId: 99 })).toMatchObject({ ok: false, reason: "not-yet" });
     expect(applyCommand(labComing(teased), { type: "accept-contract", offerId: 99 })).toMatchObject({ ok: true });
@@ -230,17 +230,17 @@ describe("a board the station can meet", () => {
   it("makes a teaser a full offer at the next orbit once a lab is on its way", () => {
     const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
     const station = createCampaign(1);
-    const teased = labComing({ ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id, teaser: true }] } });
+    const teased = labComing({ ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: contractById(id), teaser: true }] } });
 
     const next = advance(teased, TICKS_PER_ORBIT);
-    expect(report(next).board.find((o) => o.contract === id)?.teaser).toBeUndefined();
+    expect(report(next).board.find((o) => o.contract.id === id)?.teaser).toBeUndefined();
   });
 
   it("tops the board up every orbit to the minimum, with contracts it could meet and none resting", () => {
     // Take everything it can meet, so the board is empty but for any teaser.
     let station = createCampaign(1);
     for (const o of report(station).board.filter((x) => !x.teaser)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
-    const resting = { ...station, campaign: { ...campaign(station), resting: [{ contract: "thermal-soak" as ContractId, until: 10 * TICKS_PER_ORBIT }] } };
+    const resting = { ...station, campaign: { ...campaign(station), resting: [{ contract: "thermal-soak", until: 10 * TICKS_PER_ORBIT }] } };
     expect(report(resting).board.filter((o) => !o.teaser)).toEqual([]);
 
     const next = advance(resting, TICKS_PER_ORBIT);
@@ -254,19 +254,19 @@ describe("a board the station can meet", () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(offers.length).toBe(Math.min(BOARD.min, pool.length));
     for (const o of offers) {
-      expect(research(o.contract)).toBe(false);
-      expect(o.contract).not.toBe("thermal-soak");
-      expect(report(next).contracts.some((k) => k.contract.id === o.contract)).toBe(false);
+      expect(research(o.contract.id)).toBe(false);
+      expect(o.contract.id).not.toBe("thermal-soak");
+      expect(report(next).contracts.some((k) => k.contract.id === o.contract.id)).toBe(false);
     }
   });
 
   it("keeps teasers through a save", () => {
     const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
     const station = createCampaign(1);
-    const teased = { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: id, teaser: true }] } };
+    const teased = { ...station, campaign: { ...campaign(station), board: [{ offerId: 99, contract: contractById(id), teaser: true }] } };
     const loaded = loadStation(saveStation(teased));
 
-    expect(loaded.ok && report(loaded.station).board).toEqual([{ offerId: 99, contract: id, teaser: true }]);
+    expect(loaded.ok && report(loaded.station).board).toEqual([{ offerId: 99, contract: contractById(id), teaser: true }]);
   });
 });
 
@@ -307,5 +307,38 @@ describe("contract progress and outcomes", () => {
     const loaded = loadStation(saveStation(done));
 
     expect(loaded.ok && report(loaded.station).outcomes).toEqual(report(done).outcomes);
+  });
+});
+
+describe("contracts carried in full", () => {
+  it("are saved whole on offers and running contracts, and come back the same", () => {
+    const running = accept(offering("sleep-study"));
+    const loaded = loadStation(saveStation(running));
+
+    expect(loaded.ok && report(loaded.station).contracts[0]?.contract).toEqual(contractById("sleep-study"));
+    expect(loaded.ok && campaign(loaded.station).contracts).toEqual(campaign(running).contracts);
+  });
+
+  it("load from saves that listed them by id, and keep running", () => {
+    const running = accept(offering("sleep-study"));
+    // The older form: offers, runs and met contracts named by id.
+    const old = JSON.parse(saveStation(running));
+    old.station.campaign.contracts = old.station.campaign.contracts.map((r: { contract: { id: string } }) => ({ ...r, contract: r.contract.id }));
+    old.station.campaign.board = old.station.campaign.board.map((o: { contract: { id: string } }) => ({ ...o, contract: o.contract.id }));
+    old.station.campaign.completed = ["thermal-soak"];
+    const loaded = loadStation(JSON.stringify(old));
+    if (!loaded.ok) throw new Error(loaded.message);
+
+    expect(campaign(loaded.station).contracts[0]?.contract).toEqual(contractById("sleep-study"));
+    expect(campaign(loaded.station).completed).toEqual([{ id: "thermal-soak", kind: "commercial" }]);
+    const done = advance(loaded.station, contractById("sleep-study").orbits * TICKS_PER_ORBIT);
+    expect(report(done).outcomes.at(-1)).toMatchObject({ title: "Sleep study", met: true });
+  });
+
+  it("refuse a saved contract that's broken", () => {
+    const old = JSON.parse(saveStation(accept(offering("sleep-study"))));
+    old.station.campaign.contracts[0].contract.holds = [{ kind: "nonsense" }];
+
+    expect(loadStation(JSON.stringify(old))).toMatchObject({ ok: false });
   });
 });

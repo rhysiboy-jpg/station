@@ -7,7 +7,6 @@ import {
   BOARD,
   CREW,
   LAUNCH_VEHICLES,
-  type ContractId,
   type UnlockId,
   LAUNCH_WINDOWS_AHEAD,
   MODULE_TYPES,
@@ -20,7 +19,6 @@ import type { Placement } from "./geometry";
 import {
   contractProgress,
   canMeet,
-  contractById,
   drawBoard,
   topUpBoard,
   judgeContracts,
@@ -39,6 +37,12 @@ import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
 import { bedsOf, crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
+
+/** A contract met, by id and kind: chapter milestones count them by kind. */
+export interface CompletedContract {
+  id: string;
+  kind: "commercial" | "research";
+}
 
 /** One orbit's income and spending, settled at its end. */
 export interface LedgerEntry {
@@ -102,9 +106,9 @@ export interface CampaignState {
   contracts: ContractRun[];
   nextContractId: number;
   /** Contracts met so far, in order. */
-  completed: ContractId[];
+  completed: CompletedContract[];
   /** Contracts met recently, kept off the board until a tick. */
-  resting: { contract: ContractId; until: number }[];
+  resting: { contract: string; until: number }[];
   /** Modules and spacecraft that have arrived and wait for a port, in order of arrival. */
   arrivals: Arrival[];
   nextArrivalId: number;
@@ -161,8 +165,8 @@ export interface CampaignReport {
   crewOnJobs: Record<ModuleId, number>;
   board: Offer[];
   contracts: ContractProgress[];
-  completed: ContractId[];
-  resting: { contract: ContractId; until: number }[];
+  completed: CompletedContract[];
+  resting: { contract: string; until: number }[];
   /** The tick the board is next redrawn. */
   boardRefreshesAt: number;
   arrivals: Arrival[];
@@ -360,7 +364,7 @@ const OUTCOMES_KEPT = 10;
 
 function firstBoard(seed: number): Pick<CampaignState, "board" | "nextOfferId" | "random"> {
   // The starting station has no lab: experiments are teasers.
-  const { board, random, nextOfferId } = drawBoard(seed, 1, [], 1, true, (id) => !contractById(id).experiment);
+  const { board, random, nextOfferId } = drawBoard(seed, 1, [], 1, true, (k) => !k.experiment);
   return { board, random, nextOfferId };
 }
 
@@ -404,21 +408,21 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     const moved = clampInterest(publicInterest + end.publicInterest) - publicInterest;
     publicInterest += moved;
     news.push({ tick: after.tick, text: end.text, change: moved });
-    const k = contractById(end.contract);
+    const k = end.contract;
     outcomes = [
       ...outcomes,
       { id: nextOutcomeId, tick: after.tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
     ].slice(-OUTCOMES_KEPT);
     nextOutcomeId += 1;
     if (end.met) {
-      completed.push(end.contract);
-      resting.push({ contract: end.contract, until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
+      completed.push({ id: end.contract.id, kind: end.contract.kind });
+      resting.push({ contract: end.contract.id, until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
     }
   }
   // The board is redrawn every few orbits, leaving out contracts already running,
   // and topped up every orbit with contracts the station could meet.
   let { board, random, nextOfferId } = c;
-  const away = [...contracts.map((r) => r.contract), ...resting.map((r) => r.contract)];
+  const away = [...contracts.map((r) => r.contract.id), ...resting.map((r) => r.contract)];
   if (after.tick % BOARD_TICKS === 0) {
     ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, away, c.chapter, false, (id) => canMeet(after, id)));
   } else if (after.tick % TICKS_PER_ORBIT === 0) {

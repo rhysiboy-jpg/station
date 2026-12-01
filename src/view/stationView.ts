@@ -32,17 +32,18 @@ const MAJOR_EVERY = 4;
 const FONT = "ui-monospace, Menlo, Consolas, monospace";
 
 /** Grid lines across the screen, given where grid cell (0, 0)'s corner is on screen. */
-export function drawGrid(width: number, height: number, originX: number, originY: number): Graphics {
+export function drawGrid(width: number, height: number, originX: number, originY: number, zoom = 1): Graphics {
   const g = new Graphics();
-  const firstX = Math.floor(-originX / CELL);
-  const firstY = Math.floor(-originY / CELL);
+  const cell = CELL * zoom;
+  const firstX = Math.floor(-originX / cell);
+  const firstY = Math.floor(-originY / cell);
 
-  for (let cx = firstX; cx * CELL + originX <= width; cx++) {
-    const x = cx * CELL + originX + 0.5;
+  for (let cx = firstX; cx * cell + originX <= width; cx++) {
+    const x = Math.round(cx * cell + originX) + 0.5;
     g.moveTo(x, 0).lineTo(x, height).stroke({ width: 1, color: lineColour(cx) });
   }
-  for (let cy = firstY; cy * CELL + originY <= height; cy++) {
-    const y = cy * CELL + originY + 0.5;
+  for (let cy = firstY; cy * cell + originY <= height; cy++) {
+    const y = Math.round(cy * cell + originY) + 0.5;
     g.moveTo(0, y).lineTo(width, y).stroke({ width: 1, color: lineColour(cy) });
   }
   return g;
@@ -64,6 +65,8 @@ export interface StationDrawOptions {
   waits?: ModuleWait[];
   /** 0 to 1 while a spacecraft waits in orbit: free docking ports pulse. */
   pulse?: number;
+  /** How visible labels and figures are, 0 to 1: they fade when zoomed out, leaving shapes and colours. */
+  labels?: number;
   /** Warning level and offline state per module, drawn as a ring whatever the overlay. */
   status?: Record<number, { level: "ok" | "yellow" | "red"; offline: boolean }>;
 }
@@ -113,9 +116,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const joining =
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
-    layer.addChild(
-      drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : joining || options.overlay?.modules[module.id]),
-    );
+    const label = drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : joining || options.overlay?.modules[module.id]);
+    label.alpha = options.labels ?? 1;
+    if (label.alpha > 0) layer.addChild(label);
   }
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   return layer;

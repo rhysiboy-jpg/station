@@ -71,7 +71,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | M10 | Slots and hardpoints create the trade-off: more of either makes a module more useful but competes with packing it tightly. Give each module a clear job: living (beds), working (slots for racks), life support (slots and a tank), connecting (ports), or structure (hardpoints). |
 | M11 | Port ratings, tanks, beds and crew room go in the module's data, never as special cases in code. |
 | **M12** **[tested]** | A port is a module port unless it's marked as a **Docking port**. A spacecraft (escape vehicle, and later cargo ships) has exactly one port, a docking port. A module with docking ports (the docking hub) also has module ports, so it can join the station. New parts join only at ports of their own kind, and nothing may stand in front of a free docking port. |
-| **M13** **[tested]** | Every module is buildable in the sandbox and orderable in the campaign, except spacecraft (they arrive by themselves) and the **Docking hub** (the campaign's start). |
+| **M13** **[tested]** | Every module is orderable in the campaign except spacecraft (they arrive by themselves) and the **Docking hub** (the campaign's start). Every module is in the sandbox's build palette except the docking hub and the cargo ship; the **Escape vehicle** is there, placed at a **Docking port**, and once one is placed its seats cap the crew as in the campaign. |
 
 ## Equipment
 

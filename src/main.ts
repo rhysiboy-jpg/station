@@ -75,6 +75,24 @@ type Tool =
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 const PAN_STEP = CELL * 2;
+/** The map's element: the canvas fills it. */
+const view = document.getElementById("view") as HTMLElement;
+/** Zoom limits, the step per key, and where labels fade out (they're gone by ZOOM_LABELS_GONE). */
+const ZOOM_MIN = 0.25;
+const ZOOM_MAX = 2;
+const ZOOM_STEP = 1.25;
+const ZOOM_LABELS_FULL = 0.6;
+const ZOOM_LABELS_GONE = 0.5;
+const ZOOM_KEY = "orbitwright.zoom";
+/** The map's zoom: 1 is a cell at CELL pixels. Kept across a reload. */
+let zoom = (() => {
+  try {
+    const saved = Number(localStorage.getItem(ZOOM_KEY));
+    return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
+  } catch {
+    return 1;
+  }
+})();
 /** Never run more than this many ticks in one frame, so a stalled tab doesn't freeze on return. */
 const MAX_TICKS_PER_FRAME = 50;
 
@@ -123,7 +141,7 @@ let overlay: OverlayKind | null = null;
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
 /** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */
-const camera = { x: -CELL / 2, y: -CELL / 2 };
+const camera = { x: (-CELL / 2) * zoom, y: (-CELL / 2) * zoom };
 let dirty = true;
 
 const message = document.getElementById("message") as HTMLElement;
@@ -239,6 +257,51 @@ function hoveredPlacement(module: ModuleTypeId): Placement | null {
     rotation,
     position: { x: hover.x - Math.floor((width - 1) / 2), y: hover.y - Math.floor((height - 1) / 2) },
   };
+}
+
+/**
+ * Zooms to a level, keeping the grid point under `at` (screen pixels within
+ * the view; the view's centre if null) where it is.
+ */
+function zoomAt(at: { x: number; y: number } | null, to: number): void {
+  const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, to));
+  if (next === zoom) return;
+  const { width, height } = view.getBoundingClientRect();
+  const point = at ?? { x: width / 2, y: height / 2 };
+  const origin = { x: width / 2 + camera.x, y: height / 2 + camera.y };
+  // The grid point under the pointer, in grid pixels; then where the origin must go to keep it there.
+  const gx = (point.x - origin.x) / zoom;
+  const gy = (point.y - origin.y) / zoom;
+  camera.x = point.x - gx * next - width / 2;
+  camera.y = point.y - gy * next - height / 2;
+  zoom = next;
+  try {
+    localStorage.setItem(ZOOM_KEY, String(zoom));
+  } catch {
+    // Storage blocked: the zoom lasts for this visit only.
+  }
+  dirty = true;
+}
+
+/** Frames the whole station: the zoom that fits it, centred. */
+function fitStation(): void {
+  const cells = station.modules.flatMap((m) => footprintOf(m));
+  if (cells.length === 0) return;
+  const xs = cells.map((c) => c.x);
+  const ys = cells.map((c) => c.y);
+  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1];
+  const { width, height } = view.getBoundingClientRect();
+  // Leave room for the panels: about 60% of the width and 70% of the height, plus a cell of margin.
+  const fit = Math.min((width * 0.6) / ((maxX - minX + 2) * CELL), (height * 0.7) / ((maxY - minY + 2) * CELL));
+  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit));
+  camera.x = -((minX + maxX) / 2) * CELL * zoom;
+  camera.y = -((minY + maxY) / 2) * CELL * zoom;
+  try {
+    localStorage.setItem(ZOOM_KEY, String(zoom));
+  } catch {
+    // Storage blocked: the zoom lasts for this visit only.
+  }
+  dirty = true;
 }
 
 /** Whether a spacecraft waits in orbit for a docking port. */
@@ -435,10 +498,15 @@ async function start(): Promise<void> {
     scene.removeChildren().forEach((child) => child.destroy({ children: true }));
     const { width, height } = app.screen;
     const o = origin();
-    scene.addChild(drawGrid(width, height, o.x, o.y));
+    scene.addChild(drawGrid(width, height, o.x, o.y, zoom));
+    // For tests and tools: where grid (0, 0) is on screen, and the zoom.
+    view.dataset.originX = String(o.x);
+    view.dataset.originY = String(o.y);
+    view.dataset.zoom = String(zoom);
 
     const world = new Container();
     world.position.set(o.x, o.y);
+    world.scale.set(zoom);
     const hovered = hover ? moduleAt(hover) : undefined;
     const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
     world.addChild(
@@ -450,6 +518,7 @@ async function start(): Promise<void> {
         status: failureOf(station).modules,
         waits: station.campaign ? moduleWaitsOf(station) : undefined,
         pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
+        labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
       }),
     );
 
@@ -566,10 +635,11 @@ async function start(): Promise<void> {
       panning = { x: e.global.x, y: e.global.y };
     }
     const o = origin();
-    hover = { x: Math.floor((e.global.x - o.x) / CELL), y: Math.floor((e.global.y - o.y) / CELL) };
-    // Near an edge of the cell: that edge's port, if any.
-    const lx = e.global.x - o.x - hover.x * CELL;
-    const ly = e.global.y - o.y - hover.y * CELL;
+    const cell = CELL * zoom;
+    hover = { x: Math.floor((e.global.x - o.x) / cell), y: Math.floor((e.global.y - o.y) / cell) };
+    // Near an edge of the cell: that edge's port, if any (in unzoomed pixels).
+    const lx = (e.global.x - o.x - hover.x * cell) / zoom;
+    const ly = (e.global.y - o.y - hover.y * cell) / zoom;
     const edges = [
       { side: "west" as const, d: lx },
       { side: "east" as const, d: CELL - lx },
@@ -587,6 +657,16 @@ async function start(): Promise<void> {
     hover = null;
     dirty = true;
   });
+  // The wheel (and a trackpad pinch, which arrives as a wheel with Ctrl) zooms about the pointer.
+  host.addEventListener(
+    "wheel",
+    (e) => {
+      e.preventDefault();
+      const r = host.getBoundingClientRect();
+      zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+    },
+    { passive: false },
+  );
   app.stage.on("pointerdown", (e: FederatedPointerEvent) => {
     if (e.button === 2 || e.button === 1) {
       panning = { x: e.global.x, y: e.global.y };
@@ -770,6 +850,8 @@ bindKeyboard({
     camera.x -= dx * PAN_STEP;
     camera.y -= dy * PAN_STEP;
   },
+  zoom: (step) => zoomAt(null, step > 0 ? zoom * ZOOM_STEP : zoom / ZOOM_STEP),
+  fit: () => fitStation(),
   changed: () => (dirty = true),
 });
 

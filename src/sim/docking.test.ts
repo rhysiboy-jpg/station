@@ -8,6 +8,7 @@ import {
   cutOffFromAir,
   cutOffFromAirOf,
   createCampaign,
+  createStation,
   DOCKING_TICKS,
   dockingPortsFreeAt,
   dockingSpots,
@@ -17,6 +18,7 @@ import {
   LAUNCH_WINDOW_ORBITS,
   loadStation,
   MODULE_COSTS,
+  MODULE_TYPES,
   networksOf,
   portsOf,
   saveStation,
@@ -478,5 +480,43 @@ describe("the docking node", () => {
       ok: false,
       reason: "wrong-port",
     });
+  });
+});
+
+describe("the docking node and escape vehicle in the sandbox", () => {
+  // A core node with a docking node north of it, joined at its south module port.
+  const withNode = (): Station => run(createStation(), { type: "place", module: "docking-node", position: { x: 0, y: -1 }, rotation: 0 });
+
+  it("places a docking node, and an escape vehicle at its docking port but not at a module port", () => {
+    const station = withNode();
+    expect(applyCommand(station, { type: "place", module: "crew-vehicle", position: { x: 1, y: 0 }, rotation: 180 })).toMatchObject({
+      ok: false,
+      reason: "wrong-port",
+    });
+    const placed = run(station, { type: "place", module: "crew-vehicle", position: { x: 1, y: -1 }, rotation: 180 });
+    expect(placed.modules.map((m) => m.type)).toEqual(["core-node", "docking-node", "crew-vehicle"]);
+  });
+
+  it("caps crew at the escape vehicles' seats once one is placed, and not before", () => {
+    // Two habitats (8 beds) in a column south of the core node.
+    const beds = run(
+      withNode(),
+      { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
+      { type: "place", module: "habitat", position: { x: 1, y: 4 }, rotation: 0 },
+    );
+    const [first, second] = beds.modules.filter((m) => m.type === "habitat").map((m) => m.id);
+    const fill = (s: Station) => run(s, { type: "crew", moduleId: first ?? 0, headcount: 4 });
+
+    // No escape vehicle: beds alone cap the crew, so 5 is fine.
+    expect(applyCommand(fill(beds), { type: "crew", moduleId: second ?? 0, headcount: 1 })).toMatchObject({ ok: true });
+    // One escape vehicle (4 seats): the fifth is refused, for seats.
+    const vehicle = fill(run(beds, { type: "place", module: "crew-vehicle", position: { x: 1, y: -1 }, rotation: 180 }));
+    expect(MODULE_TYPES["crew-vehicle"].seats).toBe(4);
+    expect(applyCommand(vehicle, { type: "crew", moduleId: second ?? 0, headcount: 1 })).toMatchObject({ ok: false, reason: "no-seats" });
+  });
+
+  it("keeps the escape vehicle out of the campaign's orders, while the docking node stays orderable once developed", () => {
+    expect(MODULE_TYPES["crew-vehicle"]).toMatchObject({ buildable: true, orderable: false });
+    expect(MODULE_TYPES["docking-node"]).toMatchObject({ buildable: true, orderable: true });
   });
 });
