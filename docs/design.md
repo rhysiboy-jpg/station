@@ -274,6 +274,11 @@ The layout around the docking hub made sense, and the cargo pop-up and unloading
 - **Contracts need more variety.** Decided: contracts generated from templates with realistic goals and sponsors, sized to what the station can do now: its own spec.
 - **Ports are hard to tell apart without text.** Decided: docking ports drawn in amber as well as as rings; free docking ports pulse while a spacecraft waits; and hovering any part shows its key figures (a port's kind and what it joins, a module's temperature, power and crew).
 - **Crew rotation makes little sense without fatigue or health.** Decided: hidden in the planner until a later chapter adds long-stay effects; the code stays.
+- **Ports don't say what passes through them** (crew, air, airlock, cargo). Decided: a hatch between pressurised modules drawn as a double line, a truss joint as a plain bar, an airlock mark, and the hover readout naming what each joint carries.
+- **The docking node and escape vehicle should be in the sandbox**, ready for disasters and damage there later. Decided: both placeable in the sandbox.
+- **Large stations need zoom.** Decided: wheel, pinch and +/− keys, 25% to 200%, F to fit the station, labels fading when zoomed out.
+
+These are specced in [the follow-ups spec](specs/playtest-followups.md); contract variety gets its own spec.
 
 ## Deferred
 
