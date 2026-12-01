@@ -75,3 +75,17 @@ export function connectionLimitsOf(station: Station, network: Network, resource:
     return [{ a: a.moduleId, b: b.moduleId, capacity, port: a.port }];
   });
 }
+
+/**
+ * Pressurised modules cut off from the station's air: joined, but not on the
+ * same air network as its first module, so no air reaches them (one joined
+ * only through truss, say). Modules still docking aren't counted.
+ */
+export function cutOffFromAirOf(station: Station): ModuleId[] {
+  const first = station.modules[0];
+  if (!first) return [];
+  const main = networksOf(station, "air").find((n) => n.moduleIds.includes(first.id));
+  return station.modules
+    .filter((m) => MODULE_TYPES[m.type].pressurised && m.attachment?.stage !== "docking" && !main?.moduleIds.includes(m.id))
+    .map((m) => m.id);
+}

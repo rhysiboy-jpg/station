@@ -12,6 +12,7 @@ import {
   LAUNCH_WINDOWS_AHEAD,
   MODULE_TYPES,
   PUBLIC_INTEREST_EVENTS,
+  isSpacecraft,
   type EquipmentTypeId,
   type PublicInterestEvent,
 } from "./content";
@@ -24,7 +25,7 @@ import {
   type ContractRun,
   type Offer,
 } from "./contracts";
-import { finishDocking, type Arrival } from "./docking";
+import { departShips, finishDocking, type Arrival, type Cargo, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
@@ -100,9 +101,11 @@ export interface CampaignState {
   completed: ContractId[];
   /** Contracts met recently, kept off the board until a tick. */
   resting: { contract: ContractId; until: number }[];
-  /** Modules that have arrived and wait for a port, in order of arrival. */
+  /** Modules and spacecraft that have arrived and wait for a port, in order of arrival. */
   arrivals: Arrival[];
   nextArrivalId: number;
+  /** Cargo aboard what is docking, and equipment aboard docked cargo ships until they're unloaded and leave. */
+  deliveries: Delivery[];
   /** The chapter being played, from 1. Past the last chapter, play carries on. */
   chapter: number;
   /** When the current chapter began. */
@@ -151,6 +154,8 @@ export interface CampaignReport {
   /** The tick the board is next redrawn. */
   boardRefreshesAt: number;
   arrivals: Arrival[];
+  /** Docked and docking cargo ships: what's aboard, how unloading is going, and when they leave. */
+  cargoShips: CargoShipReport[];
   chapter: number;
   /** The current chapter's title, or null past the last chapter. */
   chapterTitle: string | null;
@@ -160,13 +165,26 @@ export interface CampaignReport {
   unlocks: UnlockReport[];
 }
 
+/** A docked or docking cargo ship. */
+export interface CargoShipReport {
+  moduleId: ModuleId;
+  /** Still docking: everything is aboard. */
+  docking: boolean;
+  /** What's still aboard. */
+  cargo: Cargo;
+  /** Its unload job's progress, if it's waiting to be unloaded. */
+  unloading: { progress: number; duration: number } | null;
+  /** The tick it leaves, once it's unloaded. */
+  leavesAt: number | null;
+}
+
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
 
 const fundingFor = (campaign: CampaignState) => funding.base + funding.perPoint * campaign.publicInterest;
-// A docked escape vehicle costs nothing to run.
+// A docked spacecraft (escape vehicle, cargo ship) costs nothing to run.
 const operatingCostFor = (station: Station) =>
   operatingCost.enabled
-    ? crewOf(station.modules) * operatingCost.perCrew + station.modules.filter((m) => MODULE_TYPES[m.type].seats === 0).length * operatingCost.perModule
+    ? crewOf(station.modules) * operatingCost.perCrew + station.modules.filter((m) => !isSpacecraft(m.type)).length * operatingCost.perModule
     : 0;
 
 /** Seats in the escape vehicles among these modules. */
@@ -203,6 +221,19 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     resting: c.resting,
     boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
     arrivals: c.arrivals,
+    cargoShips: station.modules
+      .filter((m) => m.type === "cargo-ship")
+      .map((m) => {
+        const delivery = c.deliveries.find((d) => d.moduleId === m.id);
+        const job = c.jobs.find((j) => j.kind === "unload" && j.moduleId === m.id);
+        return {
+          moduleId: m.id,
+          docking: m.attachment?.stage === "docking",
+          cargo: delivery?.cargo ?? { food: 0, water: 0, equipment: {} },
+          unloading: job ? { progress: job.progress, duration: job.duration } : null,
+          leavesAt: delivery?.leavesAt ?? null,
+        };
+      }),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
     briefing: chapterOf(c.chapter)?.briefing ?? [],
@@ -285,6 +316,7 @@ export function createCampaign(seed: number): Station {
       resting: [],
       arrivals: [],
       nextArrivalId: 1,
+      deliveries: [],
       chapter: 1,
       chapterStartTick: 0,
       milestonesMet: [],
@@ -354,35 +386,44 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     ({ board, random, nextOfferId } = drawBoard(random, nextOfferId, away, c.chapter));
   }
 
-  let delivered = c.cargo;
+  // Launches arriving wait in the dock queue, their cargo aboard: a crew launch
+  // as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
   let { arrivals, nextArrivalId } = c;
   const arriving = arrivingAt(c.launches, after.tick);
   const record = { ...c.record, launchesArrived: c.record.launchesArrived + arriving.length };
   for (const launch of arriving) {
-    if (launch.manifest.crew) {
-      arrivals = [...arrivals, { id: nextArrivalId, module: "crew-vehicle", crew: launch.manifest.crew }];
-      nextArrivalId += 1;
-      const n = launch.manifest.crew;
-      news.push({ tick: after.tick, text: `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a port for their capsule to dock at.`, change: 0 });
-    }
-    if (launch.manifest.module) {
-      arrivals = [...arrivals, { id: nextArrivalId, module: launch.manifest.module }];
-      nextArrivalId += 1;
-      news.push({ tick: after.tick, text: `A ${MODULE_TYPES[launch.manifest.module].name.toLowerCase()} has arrived. Choose a port for it to dock at.`, change: 0 });
-    }
-    const equipment = { ...delivered.equipment };
-    for (const [id, n] of Object.entries(launch.manifest.equipment) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
-    delivered = { food: delivered.food + launch.manifest.food, water: delivered.water + launch.manifest.water, equipment };
-    waterAtOrbitStart += launch.manifest.water;
-    news.push({ tick: after.tick, text: `The ${LAUNCH_VEHICLES[launch.vehicle].name.toLowerCase()} has arrived: its cargo is in the hold.`, change: 0 });
+    const { food, water, equipment } = launch.manifest;
+    const cargo: Cargo = { food, water, equipment: { ...equipment } };
+    const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
+    arrivals = [...arrivals, { id: nextArrivalId, module, ...(launch.manifest.crew ? { crew: launch.manifest.crew } : {}), cargo }];
+    nextArrivalId += 1;
+    const n = launch.manifest.crew ?? 0;
+    news.push({
+      tick: after.tick,
+      text: n
+        ? `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a docking port for their capsule.`
+        : module === "cargo-ship"
+          ? `A cargo ship has arrived from the ${LAUNCH_VEHICLES[launch.vehicle].name.toLowerCase()}. Choose a docking port for it.`
+          : `A ${MODULE_TYPES[module].name.toLowerCase()} has arrived. Choose a port for it to dock at.`,
+      change: 0,
+    });
   }
   const launches = arriving.length > 0 ? c.launches.filter((l) => !arriving.includes(l)) : c.launches;
 
+  // What has finished docking unloads its supplies into the hold; unloaded cargo ships leave.
+  const docked = finishDocking({ ...after, campaign: { ...c, arrivals, nextArrivalId } });
+  for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
+  waterAtOrbitStart += docked.water;
+  const departed = departShips(docked.station);
+  for (const text of departed.news) news.push({ tick: after.tick, text, change: 0 });
+  const dockedCampaign = departed.station.campaign as CampaignState;
+  const delivered = dockedCampaign.cargo;
+
   // Crew eat from the hold, and the hold tops up the tanks.
   const eaten = Math.min(delivered.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
-  const poured = topUpTanks(after, delivered.water);
+  const poured = topUpTanks(departed.station, delivered.water);
   const cargo: CargoHold = { ...delivered, food: delivered.food - eaten, water: poured.hold };
-  const settled: Station = { ...after, water: poured.water, campaign: { ...c, cargo } };
+  const settled: Station = { ...departed.station, water: poured.water, campaign: { ...dockedCampaign, cargo } };
 
   if (after.tick % TICKS_PER_ORBIT === 0) {
     const aboard = waterAboard(settled);
@@ -403,13 +444,8 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const development = finishDevelopment(after);
   for (const text of development.news) news.push({ tick: after.tick, text, change: 0 });
 
-  // Modules that have finished docking.
-  const docked = finishDocking({ ...settled, campaign: { ...c, jobs: c.jobs, nextJobId: c.nextJobId } });
-  for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
-  const dockedCampaign = docked.station.campaign as CampaignState;
-
   return stepChapters(stepJobs(before, {
-    ...docked.station,
+    ...settled,
     campaign: {
       ...c,
       cargo,
@@ -429,6 +465,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       nextOfferId,
       arrivals,
       nextArrivalId,
+      deliveries: dockedCampaign.deliveries,
       jobs: dockedCampaign.jobs,
       nextJobId: dockedCampaign.nextJobId,
       developing: development.developing,

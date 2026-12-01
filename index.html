@@ -144,6 +144,13 @@
       </button>
     </div>
     <div class="notices" id="notices" aria-live="polite"></div>
+    <!-- Where an arriving spacecraft docks: the free docking ports, previewed on hover. -->
+    <section class="panel dock-popup" id="dock-popup" role="dialog" aria-labelledby="dock-popup-title" hidden>
+      <h2 id="dock-popup-title">Dock the cargo ship</h2>
+      <p class="small" id="dock-popup-text"></p>
+      <div class="dock-ports" id="dock-ports"></div>
+      <div class="dock-popup-actions"><button type="button" id="dock-popup-later" title="It waits in orbit, cargo safe. Dock it from Launches.">Later</button></div>
+    </section>
     <div class="tool-chip" id="tool-chip" hidden><span id="tool-chip-text"></span><button type="button" id="tool-chip-cancel">Cancel</button></div>
     <p id="message" class="message" role="status" aria-live="polite"></p>
     <div class="panel banner" id="challenge-result" hidden role="alertdialog" aria-labelledby="challenge-result-title">

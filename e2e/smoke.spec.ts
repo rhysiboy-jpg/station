@@ -1,6 +1,6 @@
 // Smoke tests: the game loads, builds, runs and shows an overlay in a real browser.
 import { expect, test, type Page } from "@playwright/test";
-import { advance, createCampaign, hardpointsOf, saveStation } from "../src/sim";
+import { advance, applyCommand, createCampaign, hardpointsOf, LAUNCH_TRANSIT_ORBITS, LAUNCH_WINDOW_ORBITS, saveStation, TICKS_PER_ORBIT } from "../src/sim";
 
 const CELL = 48;
 
@@ -260,7 +260,52 @@ test("in a campaign, docks a module that has arrived at the port the player pick
   await expect((await win(page, "launches"))).not.toContainText("waiting for a port");
 });
 
-test("in a campaign, a spacecraft docks only at a docking port", async ({ page }) => {
+test("in a campaign, a cargo ship arrives, docks where the pop-up says, is unloaded and leaves", async ({ page }) => {
+  // A light cargo launch moments from arriving, with lab racks and a battery aboard (about 2 s of unloading at 10×).
+  const arrives = (LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS) * TICKS_PER_ORBIT;
+  const ordered = applyCommand(createCampaign(7), {
+    type: "order-launch",
+    vehicle: "light-cargo",
+    window: LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT,
+    manifest: { equipment: { "lab-rack": 4, battery: 1 }, food: 30, water: 0 },
+  });
+  if (!ordered.ok) throw new Error(ordered.message);
+  const soon = advance(ordered.station, arrives - 30);
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "soon.json", mimeType: "application/json", buffer: Buffer.from(saveStation(soon)) });
+  await closeBriefing(page);
+
+  // It arrives: the pop-up asks where to dock it. Later leaves it waiting; Dock… in Launches brings the pop-up back.
+  await page.locator('[data-speed="1"]').click();
+  const popup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(popup).toBeVisible({ timeout: 15_000 });
+  await expect(popup).toContainText("Its 30 kg of food goes to the hold");
+  await popup.getByRole("button", { name: "Later" }).click();
+  await expect(popup).toBeHidden();
+  await expect((await win(page, "launches"))).toContainText("waiting for a docking port");
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  await expect(popup).toBeVisible();
+
+  // The one free docking port: the hub's east one.
+  await popup.getByRole("button", { name: "Docking hub · east docking port" }).hover();
+  await popup.getByRole("button", { name: "Docking hub · east docking port" }).click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator("#message")).toContainText("cargo ship is docking");
+
+  // Its inspector shows what's aboard; it docks, crew unload it, and it leaves.
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 1, 0);
+  await expect(page.locator("#inspector")).toContainText("to the hold on docking");
+  await expect(page.locator("#inspector")).toContainText("Lab rack");
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator("#inspector")).toContainText("Unloading", { timeout: 20_000 });
+  await expect(page.locator("#ticker-text")).toContainText("has left", { timeout: 20_000 });
+  await expect((await win(page, "cargo"))).toContainText("Battery");
+});
+
+test("in a campaign, a crew capsule's pop-up offers only the free docking ports, and docks it", async ({ page }) => {
   // A crew capsule waiting in the dock queue, as if its launch had arrived.
   const base = createCampaign(7);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
@@ -271,16 +316,13 @@ test("in a campaign, a spacecraft docks only at a docking port", async ({ page }
   await page.locator("#import-file").setInputFiles({ name: "capsule.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
   await closeBriefing(page);
 
-  // Turned to face up at the life support module's south port, a module port: refused, and why.
+  // Dock… in Launches opens the pop-up: the one free docking port, and no module ports.
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
-  for (let i = 0; i < 3; i++) await page.keyboard.press("r");
-  await clickCell(page, 1, 6);
-  await expect(page.locator("#message")).toContainText("only at docking ports");
-
-  // Turned to face west, at the docking hub's free east docking port: it docks.
-  for (let i = 0; i < 3; i++) await page.keyboard.press("r");
-  await clickCell(page, 1, 0);
-  await expect(page.locator("#message")).toContainText("is docking");
+  const popup = page.getByRole("dialog", { name: "Dock the crew capsule" });
+  await expect(popup).toContainText("1 new crew");
+  await expect(popup.locator("[data-spot]")).toHaveCount(1);
+  await popup.getByRole("button", { name: "Docking hub · east docking port" }).click();
+  await expect(page.locator("#message")).toContainText("escape vehicle is docking");
 });
 
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {

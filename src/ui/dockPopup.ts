@@ -1,0 +1,100 @@
+// The docking pop-up (campaign): when a spacecraft arrives (a cargo ship or a
+// crew capsule), it lists the free docking ports. Pointing at one previews
+// where the spacecraft would sit; picking one docks it there. "Later" leaves it
+// waiting in orbit, and Dock… in Launches brings the pop-up back.
+import { campaignOf, dockingSpots, equipmentCount, MODULE_TYPES, type DockingSpot, type Station } from "../sim";
+
+export interface DockPopupActions {
+  current(): Station;
+  /** Docks the arrival at a spot; false if the game refused (it says why). */
+  dock(arrivalId: number, spot: DockingSpot): boolean;
+  /** Shows where it would sit, or clears the preview. */
+  preview(arrivalId: number, spot: DockingSpot | null): void;
+}
+
+export interface DockPopup {
+  open(arrivalId: number): void;
+  close(): void;
+  isOpen(): boolean;
+  render(station: Station): void;
+}
+
+const SIDE_NAME = { north: "north", east: "east", south: "south", west: "west" } as const;
+
+export function bindDockPopup(actions: DockPopupActions): DockPopup {
+  const popup = document.getElementById("dock-popup") as HTMLElement;
+  const title = document.getElementById("dock-popup-title") as HTMLElement;
+  const text = document.getElementById("dock-popup-text") as HTMLElement;
+  const ports = document.getElementById("dock-ports") as HTMLElement;
+  let arrivalId: number | null = null;
+  let shown = "";
+
+  const close = () => {
+    if (arrivalId !== null) actions.preview(arrivalId, null);
+    arrivalId = null;
+    shown = "";
+    popup.hidden = true;
+  };
+
+  const spotAt = (button: Element | null): DockingSpot | undefined => {
+    if (arrivalId === null || !(button instanceof HTMLElement) || button.dataset.spot === undefined) return undefined;
+    return dockingSpots(actions.current(), arrivalId)[Number(button.dataset.spot)];
+  };
+  ports.addEventListener("click", (e) => {
+    const spot = spotAt((e.target as Element).closest("[data-spot]"));
+    if (spot && arrivalId !== null && actions.dock(arrivalId, spot)) close();
+  });
+  const hover = (e: Event) => {
+    if (arrivalId === null) return;
+    actions.preview(arrivalId, spotAt((e.target as Element).closest("[data-spot]")) ?? null);
+  };
+  ports.addEventListener("pointerover", hover);
+  ports.addEventListener("focusin", hover);
+  ports.addEventListener("pointerleave", () => arrivalId !== null && actions.preview(arrivalId, null));
+  document.getElementById("dock-popup-later")?.addEventListener("click", close);
+
+  const render = (station: Station) => {
+    if (arrivalId === null) return;
+    const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
+    if (!arrival) return close();
+    const spots = dockingSpots(station, arrival.id);
+    const key = `${arrival.id}:${spots.map((s) => `${s.moduleId}${s.side}`).join(",")}`;
+    if (key === shown) return;
+    shown = key;
+    const cargo = arrival.cargo;
+    const pieces = cargo ? equipmentCount(cargo.equipment) : 0;
+    if (arrival.crew) {
+      title.textContent = "Dock the crew capsule";
+      text.textContent = `${arrival.crew} new crew are waiting in orbit. Their capsule stays docked as their escape vehicle, so it keeps its docking port.`;
+    } else {
+      title.textContent = "Dock the cargo ship";
+      const parts = [cargo && cargo.food > 0 ? `${Math.round(cargo.food)} kg of food` : "", cargo && cargo.water > 0 ? `${Math.round(cargo.water)} kg of water` : ""].filter(Boolean);
+      const supplies = parts.length > 0 ? `Its ${parts.join(" and ")} go${parts.length === 1 ? "es" : ""} to the hold as soon as it docks. ` : "";
+      const unload = pieces > 0 ? `Crew then unload its ${pieces} piece${pieces === 1 ? "" : "s"} of equipment, and it leaves, freeing the port.` : "It leaves soon after it docks, freeing the port.";
+      text.textContent = `${supplies}${unload}`;
+    }
+    ports.innerHTML =
+      spots.length === 0
+        ? `<p class="warn small">No docking port is free. It waits in orbit, cargo safe, until one is: a cargo ship leaves once it's unloaded.</p>`
+        : spots
+            .map((s, i) => {
+              const host = station.modules.find((m) => m.id === s.moduleId);
+              const name = host ? MODULE_TYPES[host.type].name : "Module";
+              return `<button type="button" data-spot="${i}">${name} · ${SIDE_NAME[s.side]} docking port</button>`;
+            })
+            .join("");
+  };
+
+  return {
+    open(id) {
+      arrivalId = id;
+      shown = "";
+      popup.hidden = false;
+      render(actions.current());
+      (ports.querySelector("button") as HTMLButtonElement | null)?.focus({ preventScroll: true });
+    },
+    close,
+    isOpen: () => arrivalId !== null,
+    render,
+  };
+}
