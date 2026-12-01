@@ -14,7 +14,10 @@ import {
   createCampaign,
   crewSourceFor,
   dataOf,
+  dockingPortsFreeAt,
+  dockingSpots,
   hardpointsOf,
+  isSpacecraft,
   LAUNCH_VEHICLES,
   MODULE_COSTS,
   MODULE_TYPES,
@@ -92,6 +95,9 @@ function canMeet(station: Station, id: Parameters<typeof contractById>[0]): bool
   );
 }
 
+/** What the autopilot has done, to check it really docked and decided. */
+const tally = { cargoShipsDocked: 0, crewDecisions: 0 };
+
 /** What the autopilot does this step. */
 function decide(station: Station, options = { launches: true }): Station {
   let s = station;
@@ -125,10 +131,20 @@ function decide(station: Station, options = { launches: true }): Station {
     }
   }
 
-  // Dock arrivals at the first port that fits.
+  // Dock arrivals: a spacecraft at the first free docking port the pop-up offers, a module at the first port that fits.
   for (const arrival of report(s).arrivals) {
-    const port = findPort(s, arrival.module);
-    if (port) s = tryRun(s, { type: "dock", arrivalId: arrival.id, ...port });
+    const port = isSpacecraft(arrival.module) ? dockingSpots(s, arrival.id)[0] : findPort(s, arrival.module);
+    const docked = port ? tryRun(s, { type: "dock", arrivalId: arrival.id, position: port.position, rotation: port.rotation }) : s;
+    if (docked !== s && arrival.module === "cargo-ship") tally.cargoShipsDocked += 1;
+    s = docked;
+  }
+
+  // New crew docked beside the old escape vehicle: send it home empty if its seats aren't needed, freeing its
+  // docking port for cargo ships; otherwise keep it.
+  for (const d of report(s).decisions) {
+    const next = d.oldVehicles.map((id) => tryRun(s, { type: "decide-crew", decisionId: d.id, sendHome: id })).find((x) => x !== s);
+    s = next ?? tryRun(s, { type: "decide-crew", decisionId: d.id, sendHome: null });
+    tally.crewDecisions += 1;
   }
 
   // Install what's in the hold: racks and storage in the habitat, external equipment on free hardpoints.
@@ -201,8 +217,8 @@ function decide(station: Station, options = { launches: true }): Station {
  * or the orbit budget runs out. Yields every orbit: a long synchronous run
  * starves the test worker, which then can't report back to the runner.
  */
-async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide): Promise<Station> {
-  let s = createCampaign(seed);
+async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide, from?: Station): Promise<Station> {
+  let s = from ?? createCampaign(seed);
   const step = TICKS_PER_ORBIT / 10;
   for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) {
     s = advance(autopilot(s), step);
@@ -218,8 +234,19 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(3);
     // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
-    // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits.
+    // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits; orbit 115 with
+    // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
+    expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
+
+    // Playing on: the new crew's capsule is decided (the old escape vehicle goes home), so a
+    // docking port is free again for the next cargo ship.
+    const later = await play(1, () => false, 30, decide, end);
+    expect(later.abandoned).toBe(false);
+    expect(tally.crewDecisions).toBeGreaterThanOrEqual(1);
+    expect(report(later).decisions).toEqual([]);
+    expect(later.modules.filter((m) => m.type === "crew-vehicle")).toHaveLength(1);
+    expect(dockingPortsFreeAt(later, later.tick)).toBeGreaterThanOrEqual(1);
   });
 
   it("chapter 1 can't be finished without ordering a launch", async () => {
