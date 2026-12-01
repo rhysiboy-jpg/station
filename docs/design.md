@@ -247,7 +247,7 @@ The button bar felt natural, the ticker was readable, and launch timing felt rig
 
 - **Some button titles were unclear** ("Ledger" hid the cargo hold, where Install lives). Decided: Mission, Contracts, Launches, Crew, Research, Cargo and Money, with Cargo and Money as separate windows.
 - **There was no visible way to cancel placing something.** Fixed: a bar says what's being placed with a Cancel button, and Esc, a right-click or opening a window cancels it.
-- **Cargo vehicles should dock at a port the player picks, like modules, and stay while crew unload them.** Agreed in principle; the details (and what happens when no port is free) are being designed.
+- **Cargo vehicles should dock at a port the player picks, like modules, and stay while crew unload them.** Decided, with the starting node's east and west reserved for spacecraft as docking ports, crew rotation, 4-seat capsules and a docking node unlock: [docking spec](specs/docking.md).
 - **Launch delays and weather** could make scenarios more interesting later: deferred.
 
 ## Deferred
