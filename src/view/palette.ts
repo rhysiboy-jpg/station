@@ -22,6 +22,8 @@ export const palette = {
   label: 0xcfe3ff,
   portFree: 0x7fd4ff,
   portJoined: 0xffffff,
+  /** A timed wait on a module (docking, hook-up, unloading, handover) filling it. */
+  progressFill: 0x7fd4ff,
   /** Docking ports, kept for spacecraft: hot pink, a hue no network or warning uses (amber sat too close to heat). */
   dockingPort: 0xff5fc3,
   hardpointFree: 0x4f78a8,

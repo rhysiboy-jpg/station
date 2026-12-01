@@ -15,6 +15,7 @@ import {
   type Station,
 } from "../src/sim";
 import { palette } from "../src/view/palette";
+import { PNG } from "pngjs";
 import { hex, near, pixelAt } from "./pixels";
 
 const CELL = 48;
@@ -646,7 +647,7 @@ test("in a campaign, water in the cargo hold counts: the Water chip says how muc
   await load(page, { ...base, campaign: { ...c, cargo: { ...c.cargo, water: 120 } } }, "water.json");
 
   const chip = page.locator('[data-system="water"]');
-  await expect(chip.locator(".chip-value")).toHaveText("135 kg aboard");
+  await expect(chip.locator(".chip-value")).toHaveText("135 kg");
   await chip.click();
   await expect(page.locator("#water-total")).toHaveText("15.0 / 15 kg");
   await expect(page.locator("#water-hold")).toHaveText("120.0 kg");
@@ -800,4 +801,84 @@ test("in a campaign, with Pause for decisions off, a decision pop-up leaves the 
   await page.locator('[data-speed="3"]').click();
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+// Part readout, the Power gauge, and progress fills (#67, #68, #69).
+
+/** Moves the pointer to an offset (in pixels) from the centre of grid cell (x, y) at the starting camera. */
+async function pointAt(page: Page, x: number, y: number, dx = 0, dy = 0): Promise<void> {
+  const box = await page.locator("#view canvas").boundingBox();
+  if (!box) throw new Error("no canvas");
+  await page.mouse.move(box.x + box.width / 2 + x * CELL + dx, box.y + box.height / 2 + y * CELL + dy);
+}
+
+test("in a campaign, hovering a part reads it out: a module, a hatch, a docking port, a solar panel", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  const readout = page.locator("#readout");
+
+  await pointAt(page, 0, 0);
+  await expect(readout).toContainText("Docking hub");
+  await expect(readout).toContainText("°C");
+  await pointAt(page, 0, 0, 0, 21);
+  await expect(readout).toContainText("Hatch");
+  await expect(readout).toContainText("crew, air");
+  await pointAt(page, 0, 0, 21, 0);
+  await expect(readout).toContainText("Docking port · free");
+  await pointAt(page, 1, -3);
+  await expect(readout).toContainText("Solar panel");
+  await pointAt(page, 8, 8);
+  await expect(readout).toBeHidden();
+});
+
+test("in a campaign, the Power chip is the batteries' gauge: filled to the charge, coloured by the shedding floors", async ({ page }) => {
+  const base = createCampaign(7);
+  await load(page, { ...base, batteries: { "1:0": 4 } }, "charged.json");
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450);
+  const chip = page.locator('[data-system="power"]');
+  await expect(chip).toHaveClass(/gauge/);
+  await expect(chip.locator(".floor")).toHaveCount(3);
+  await expect(chip.locator(".chip-value")).toHaveClass(/good/);
+
+  // Pixels near the chip's bottom edge: filled to the left of the charge (80%), empty to the right.
+  const box = await chip.boundingBox();
+  if (!box) throw new Error("no chip");
+  const sample = async (share: number) => {
+    const png = PNG.sync.read(await page.screenshot({ clip: { x: Math.floor(box.x + box.width * share), y: Math.floor(box.y + box.height - 4), width: 1, height: 1 } }));
+    return [png.data[0] ?? 0, png.data[1] ?? 0, png.data[2] ?? 0] as const;
+  };
+  const filled = await sample(0.7);
+  const empty = await sample(0.9);
+  expect(filled[2] - empty[2], `filled ${filled} empty ${empty}`).toBeGreaterThan(15);
+
+  // Low: yellow below the first floor (50%), red below the last (15%).
+  const reload = async (station: Station, name: string) => {
+    // The same campaign again: its briefing has been read, so none shows.
+    await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+    await page.locator('[data-speed="0"]').click();
+  };
+  await reload({ ...base, batteries: { "1:0": 1.5 } }, "low.json");
+  await expect(chip.locator(".chip-value")).toHaveClass(/warn/);
+  await reload({ ...base, batteries: { "1:0": 0.3 } }, "flat.json");
+  await expect(chip.locator(".chip-value")).toHaveClass(/bad/);
+});
+
+test("in a campaign, a docking module fills from its docking side, and its inspector says how long is left", async ({ page }) => {
+  // A lab half-way through docking below the life support module (joined at its north port).
+  const base = createCampaign(7);
+  const waiting = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "lab" as const }], nextArrivalId: 2 } };
+  await load(page, advance(play(waiting, { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 0 }), DOCKING_TICKS / 2), "halfdock.json");
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450);
+
+  // The top half (its docking side) is filled; the bottom half isn't.
+  const filled = await pixelAt(page, 1, 6, 10, -2);
+  const empty = await pixelAt(page, 1, 7, 10, 12);
+  expect(filled[2] - empty[2], `filled ${hex(filled)} empty ${hex(empty)}`).toBeGreaterThan(30);
+  expect(near(filled, palette.progressFill, 110), `filled ${hex(filled)}`).toBe(true);
+
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector")).toContainText(/Docking · 5\d% · \d+s left at 1×/);
 });

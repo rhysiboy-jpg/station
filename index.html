@@ -86,6 +86,7 @@
               <dt class="net power">Balance</dt><dd id="power-balance">–</dd>
               <dt class="net power">Makes / uses</dt><dd id="power-flow">–</dd>
               <dt class="net power">Batteries</dt><dd id="power-stored">–</dd>
+              <dt class="net power" title="At the current draw, when the batteries fall to the next shedding floor">Sheds next</dt><dd id="power-shed">–</dd>
             </dl>
             <div class="battery-bar" id="battery-bar" hidden title="Battery floors: below each mark that priority tier is shed">
               <div class="fill"></div>
@@ -148,6 +149,8 @@
       </button>
     </div>
     <div class="notices" id="notices" aria-live="polite"></div>
+    <!-- The part under the pointer, in words: a module, a port or a piece of equipment. -->
+    <div class="readout" id="readout" role="tooltip" hidden></div>
     <!-- Where an arriving spacecraft docks: the free docking ports, previewed on hover. -->
     <section class="panel dock-popup" id="dock-popup" role="dialog" aria-labelledby="dock-popup-title" hidden>
       <h2 id="dock-popup-title">Dock the cargo ship</h2>

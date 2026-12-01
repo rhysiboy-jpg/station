@@ -109,3 +109,5 @@ export type {
   Milestone,
   GuideStep,
 } from "./content";
+export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
+export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";

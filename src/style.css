@@ -607,3 +607,31 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* An outcome notice: met in green, failed in red; a failure stays until dismissed. */
 .notice.outcome.met { border-color: var(--good, #8be08b); }
 .notice.outcome.failed { border-color: var(--danger); }
+
+/* The part readout: what's under the pointer, in words. */
+.readout {
+  position: fixed;
+  z-index: 5;
+  max-width: 260px;
+  padding: 6px 8px;
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.readout[hidden] { display: none; }
+.readout strong { font-size: 12px; }
+.readout .net::before { margin-right: 6px; }
+
+/* The Power chip as the batteries' charge gauge: filled to the charge, with a mark at each shedding floor. */
+.panel .chip.gauge {
+  position: relative;
+  background: linear-gradient(to right, rgba(63, 210, 255, 0.28) var(--charge), transparent var(--charge));
+}
+.panel .chip.gauge:has(.chip-value.warn) { background: linear-gradient(to right, rgba(255, 225, 77, 0.3) var(--charge), transparent var(--charge)); }
+.panel .chip.gauge:has(.chip-value.bad) { background: linear-gradient(to right, rgba(255, 77, 94, 0.32) var(--charge), transparent var(--charge)); }
+.chip .floor { display: none; }
+.chip.gauge .floor { display: block; position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(207, 227, 255, 0.45); pointer-events: none; }

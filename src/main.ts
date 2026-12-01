@@ -16,7 +16,9 @@ import {
   hardpointsOf,
   isSpacecraft,
   loadStation,
+  moduleWaitsOf,
   MODULE_TYPES,
+  partReadout,
   orbitOf,
   ROBOTIC_ARM,
   SECONDS_PER_TICK,
@@ -106,6 +108,15 @@ function decisionClosed(): void {
 let dockPreview: Placement | null = null;
 let rotation: Rotation = 0;
 let hover: GridCell | null = null;
+/** The edge of the hovered cell the pointer is near, for a port's readout, and the pointer on screen. */
+let hoverSide: "north" | "east" | "south" | "west" | undefined;
+let pointer = { x: 0, y: 0 };
+/** When the pointer last moved: the part readout waits for it to settle. */
+let hoverSince = 0;
+let readoutTimer: number | undefined;
+const READOUT_DELAY_MS = 350;
+/** How near an edge, in pixels, the pointer must be to read that edge's port. */
+const EDGE_PX = 12;
 let selectedId: number | null = null;
 let speed = 1;
 let overlay: OverlayKind | null = null;
@@ -228,6 +239,29 @@ function hoveredPlacement(module: ModuleTypeId): Placement | null {
     rotation,
     position: { x: hover.x - Math.floor((width - 1) / 2), y: hover.y - Math.floor((height - 1) / 2) },
   };
+}
+
+/** Whether a spacecraft waits in orbit for a docking port. */
+const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecraft(a.module)) ?? false;
+
+/**
+ * The part readout: once the pointer settles over a part (and nothing is being
+ * placed), a small card names it and its figures, the current overlay's first.
+ */
+function renderReadout(): void {
+  const el = document.getElementById("readout");
+  if (!el) return;
+  const part = !tool && hover && performance.now() - hoverSince >= READOUT_DELAY_MS ? partReadout(station, hover, hoverSide) : null;
+  if (!part) {
+    el.hidden = true;
+    return;
+  }
+  const lines = [...part.lines].sort((a, b) => Number(b.net === overlay) - Number(a.net === overlay));
+  const html = `<strong>${part.title}</strong>` + lines.map((l) => `<span class="${l.net ? `net ${l.net}` : ""}">${l.text}</span>`).join("");
+  if (el.innerHTML !== html) el.innerHTML = html;
+  el.hidden = false;
+  el.style.left = `${Math.round(pointer.x + 16)}px`;
+  el.style.top = `${Math.round(pointer.y + 16)}px`;
 }
 
 /** A free hardpoint facing the hovered cell, for external equipment. */
@@ -414,6 +448,8 @@ async function start(): Promise<void> {
         showFreeHardpoints: external,
         overlay: overlay ? overlayFor(overlay, station) : undefined,
         status: failureOf(station).modules,
+        waits: station.campaign ? moduleWaitsOf(station) : undefined,
+        pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
       }),
     );
 
@@ -462,9 +498,10 @@ async function start(): Promise<void> {
       world.addChild(drawSpacewalker({ x: hardpoint.x + (step[0] ?? 0), y: hardpoint.y + (step[1] ?? 0) }));
     }
     scene.addChild(world);
+    renderReadout();
 
     renderStatus(station);
-    systems.render(station.campaign !== null);
+    systems.render(station);
     renderEconomy(station);
     campaignPanels.render(station);
     chapterPanel.render(station);
@@ -530,6 +567,20 @@ async function start(): Promise<void> {
     }
     const o = origin();
     hover = { x: Math.floor((e.global.x - o.x) / CELL), y: Math.floor((e.global.y - o.y) / CELL) };
+    // Near an edge of the cell: that edge's port, if any.
+    const lx = e.global.x - o.x - hover.x * CELL;
+    const ly = e.global.y - o.y - hover.y * CELL;
+    const edges = [
+      { side: "west" as const, d: lx },
+      { side: "east" as const, d: CELL - lx },
+      { side: "north" as const, d: ly },
+      { side: "south" as const, d: CELL - ly },
+    ].sort((a, b) => a.d - b.d);
+    hoverSide = edges[0] && edges[0].d <= EDGE_PX ? edges[0].side : undefined;
+    pointer = { x: e.global.x, y: e.global.y };
+    hoverSince = performance.now();
+    window.clearTimeout(readoutTimer);
+    readoutTimer = window.setTimeout(() => (dirty = true), READOUT_DELAY_MS + 10);
     dirty = true;
   });
   app.stage.on("pointerleave", () => {
@@ -586,6 +637,8 @@ async function start(): Promise<void> {
       station = advance(station, ticks);
       dirty = true;
     }
+    // Free docking ports pulse while a spacecraft waits: keep drawing.
+    if (spacecraftWaiting()) dirty = true;
     if (dirty) render();
   });
   app.renderer.on("resize", () => {
