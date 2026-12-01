@@ -158,6 +158,10 @@ _Avoid_: Objective, target
 A request from a sponsor in the **Campaign**, offered on the contract board, that asks for specific capabilities or results within a number of **Orbits**. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Missing or abandoning one costs a penalty. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
+**Outcome notice**:
+A card that says how a **Contract** ended: what it paid, or what it cost and why it failed. A failure's card stays until dismissed.
+_Avoid_: Result popup, toast
+
 **Partner**:
 A fictional agency, company or bloc that offers **Contracts**, launch vehicles and **Unlocks**. Every contract names one; in later **Chapters** each partner has a **Standing** with the **Station**.
 _Avoid_: Faction, sponsor (fine in contract text), nation

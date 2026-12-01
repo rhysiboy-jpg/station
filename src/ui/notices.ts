@@ -1,6 +1,8 @@
 // Things that happen while the player looks elsewhere: a notice when a launch
-// arrives (with a Dock button for a module) and when a module finishes docking,
-// and the news ticker along the bottom bar, showing each new story in turn.
+// arrives (with a Dock button for a module), when a module finishes docking,
+// and when a contract ends (an outcome notice: what it paid or cost, and for a
+// failure why, staying until dismissed), and the news ticker along the bottom
+// bar, showing each new story in turn.
 import { campaignOf, isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
 
 /** How long a notice stays, in ms, unless it's waiting for the player. */
@@ -11,6 +13,7 @@ export interface NoticeActions {
   /** A spacecraft has arrived: it gets the docking pop-up rather than a notice. */
   spacecraftArrived(arrivalId: number): void;
   openMoney(): void;
+  openContracts(): void;
 }
 
 export interface Notices {
@@ -26,12 +29,13 @@ export function bindNotices(actions: NoticeActions): Notices {
   let seenArrivals = new Set<number>();
   let docking = new Set<number>();
   let newsSeen = 0;
+  let outcomesSeen = 0;
 
   ticker.addEventListener("click", () => actions.openMoney());
 
-  const notice = (text: string, button?: { label: string; act: () => void }) => {
+  const notice = (text: string, button?: { label: string; act: () => void }, options: { className?: string; sticky?: boolean } = {}) => {
     const el = document.createElement("div");
-    el.className = "notice";
+    el.className = `notice${options.className ? ` ${options.className}` : ""}`;
     el.setAttribute("role", "status");
     const p = document.createElement("span");
     p.textContent = text;
@@ -55,8 +59,8 @@ export function bindNotices(actions: NoticeActions): Notices {
     close.addEventListener("click", remove);
     el.append(close);
     stack.append(el);
-    // A notice that offers an action waits for the player; others fade.
-    if (!button) setTimeout(remove, NOTICE_MS);
+    // A notice that offers an action, or a failure, waits for the player; others fade.
+    if (!button && !options.sticky) setTimeout(remove, NOTICE_MS);
   };
 
   const snapshot = (station: Station) => {
@@ -64,6 +68,7 @@ export function bindNotices(actions: NoticeActions): Notices {
     seenArrivals = new Set(c?.arrivals.map((a) => a.id) ?? []);
     docking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));
     newsSeen = c?.news.at(-1)?.tick ?? -1;
+    outcomesSeen = c?.outcomes.at(-1)?.id ?? 0;
   };
 
   return {
@@ -99,6 +104,19 @@ export function bindNotices(actions: NoticeActions): Notices {
         }
       }
       seenArrivals = new Set(c.arrivals.map((a) => a.id));
+
+      // Contracts that have ended: met in green and fading; failed in red, saying why, until dismissed.
+      for (const o of c.outcomes) {
+        if (o.id <= outcomesSeen) continue;
+        const cash = `${o.money >= 0 ? "+" : "−"}$${Math.abs(o.money).toFixed(1)}M`;
+        const points = o.publicInterest === 0 ? "" : `, ${o.publicInterest > 0 ? "+" : "−"}${Math.abs(o.publicInterest).toFixed(0)} interest`;
+        notice(
+          o.met ? `✓ ${o.title} met: ${cash}${points}.` : `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`,
+          { label: "Contracts", act: () => actions.openContracts() },
+          { className: `outcome ${o.met ? "met" : "failed"}`, sticky: !o.met },
+        );
+      }
+      outcomesSeen = Math.max(outcomesSeen, c.outcomes.at(-1)?.id ?? 0);
       docking = nowDocking;
 
       // The ticker shows the newest story, sliding in when it changes.

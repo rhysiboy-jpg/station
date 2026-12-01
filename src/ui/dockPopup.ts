@@ -10,6 +10,9 @@ export interface DockPopupActions {
   dock(arrivalId: number, spot: DockingSpot): boolean;
   /** Shows where it would sit, or clears the preview. */
   preview(arrivalId: number, spot: DockingSpot | null): void;
+  /** The pop-up has opened or closed: decisions pause the game. */
+  opened?(): void;
+  closed?(): void;
 }
 
 export interface DockPopup {
@@ -30,10 +33,12 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
   let shown = "";
 
   const close = () => {
+    const was = arrivalId;
     if (arrivalId !== null) actions.preview(arrivalId, null);
     arrivalId = null;
     shown = "";
     popup.hidden = true;
+    if (was !== null) actions.closed?.();
   };
 
   const spotAt = (button: Element | null): DockingSpot | undefined => {
@@ -87,9 +92,11 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
 
   return {
     open(id) {
+      const fresh = arrivalId === null;
       arrivalId = id;
       shown = "";
       popup.hidden = false;
+      if (fresh) actions.opened?.();
       render(actions.current());
       (ports.querySelector("button") as HTMLButtonElement | null)?.focus({ preventScroll: true });
     },

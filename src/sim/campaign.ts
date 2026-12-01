@@ -24,6 +24,7 @@ import {
   drawBoard,
   topUpBoard,
   judgeContracts,
+  type ContractOutcome,
   type ContractProgress,
   type ContractRun,
   type Offer,
@@ -109,6 +110,9 @@ export interface CampaignState {
   nextArrivalId: number;
   /** Cargo aboard what is docking, and equipment aboard docked cargo ships until they're unloaded and leave. */
   deliveries: Delivery[];
+  /** How recent contracts ended, newest last, for their outcome notices. */
+  outcomes: ContractOutcome[];
+  nextOutcomeId: number;
   /** Crew capsules docked beside an older escape vehicle, waiting for the player: keep it, or send it home. */
   decisions: CrewDecision[];
   nextDecisionId: number;
@@ -164,6 +168,8 @@ export interface CampaignReport {
   arrivals: Arrival[];
   /** Docked and docking cargo ships: what's aboard, how unloading is going, and when they leave. */
   cargoShips: CargoShipReport[];
+  /** How recent contracts ended, newest last. */
+  outcomes: ContractOutcome[];
   /** Crew decisions waiting for the player, each with the old escape vehicles that could go home. */
   decisions: (CrewDecision & { oldVehicles: ModuleId[] })[];
   chapter: number;
@@ -232,6 +238,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     resting: c.resting,
     boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
     arrivals: c.arrivals,
+    outcomes: c.outcomes,
     cargoShips: station.modules
       .filter((m) => m.type === "cargo-ship")
       .map((m) => {
@@ -332,6 +339,8 @@ export function createCampaign(seed: number): Station {
       arrivals: [],
       nextArrivalId: 1,
       deliveries: [],
+      outcomes: [],
+      nextOutcomeId: 1,
       decisions: [],
       nextDecisionId: 1,
       chapter: 1,
@@ -346,6 +355,8 @@ export function createCampaign(seed: number): Station {
 }
 
 const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
+/** Outcomes kept for notices: enough for several orbits of endings. */
+const OUTCOMES_KEPT = 10;
 
 function firstBoard(seed: number): Pick<CampaignState, "board" | "nextOfferId" | "random"> {
   // The starting station has no lab: experiments are teasers.
@@ -387,11 +398,18 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const contracts = judged.running;
   const completed = [...c.completed];
   const resting = c.resting.filter((r) => r.until > after.tick);
+  let { outcomes, nextOutcomeId } = c;
   for (const end of judged.ended) {
     money += end.money;
     const moved = clampInterest(publicInterest + end.publicInterest) - publicInterest;
     publicInterest += moved;
     news.push({ tick: after.tick, text: end.text, change: moved });
+    const k = contractById(end.contract);
+    outcomes = [
+      ...outcomes,
+      { id: nextOutcomeId, tick: after.tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
+    ].slice(-OUTCOMES_KEPT);
+    nextOutcomeId += 1;
     if (end.met) {
       completed.push(end.contract);
       resting.push({ contract: end.contract, until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
@@ -492,6 +510,8 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       arrivals,
       nextArrivalId,
       deliveries: dockedCampaign.deliveries,
+      outcomes,
+      nextOutcomeId,
       decisions: dockedCampaign.decisions,
       nextDecisionId: dockedCampaign.nextDecisionId,
       jobs: dockedCampaign.jobs,

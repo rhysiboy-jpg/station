@@ -727,3 +727,77 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await page.locator('[data-speed="10"]').click();
   await expect(open.first()).toBeVisible({ timeout: 30_000 });
 });
+
+// Contract progress, outcome notices, and pausing for decisions (#70).
+
+/** A campaign with Sleep study accepted and running, `ticksIn` ticks after acceptance. */
+function sleepStudy(ticksIn: number, crewless = false): Station {
+  const base = createCampaign(7);
+  const offer = base.campaign?.board.find((o) => o.contract === "sleep-study")?.offerId ?? 0;
+  const running = advance(play(base, { type: "accept-contract", offerId: offer }), ticksIn);
+  return crewless ? { ...running, modules: running.modules.map((m) => ({ ...m, crew: 0 })) } : running;
+}
+
+test("in a campaign, a running contract shows its time used, a light per hold, and a met contract's notice", async ({ page }) => {
+  // Sleep study: 6 orbits, nearly all used.
+  await load(page, sleepStudy(6 * TICKS_PER_ORBIT - 300), "sleep.json");
+  await page.locator('[data-speed="0"]').click();
+  const contracts = await win(page, "contracts");
+  const running = contracts.locator(".running", { hasText: "Sleep study" });
+  await expect(running.locator(".contract-bar")).toHaveAttribute("title", /9\d% of its 6 orbits used/);
+  await expect(running.locator(".hold .light.good")).toHaveCount(1);
+
+  await page.locator('[data-speed="10"]').click();
+  const notice = page.locator(".notice.outcome.met");
+  await expect(notice).toContainText("Sleep study met: +$", { timeout: 15_000 });
+  await notice.getByRole("button", { name: "Contracts" }).click();
+  await expect(page.locator("#window")).toBeVisible();
+});
+
+test("in a campaign, a broken hold shows red, and a failed contract's notice says why and stays", async ({ page }) => {
+  // Everyone out of the station: Sleep study's crew hold breaks.
+  await load(page, sleepStudy(TICKS_PER_ORBIT, true), "broken.json");
+  await page.locator('[data-speed="10"]').click();
+  const contracts = await win(page, "contracts");
+  await expect(contracts.locator(".hold .light.bad")).toHaveCount(1, { timeout: 10_000 });
+  await expect(contracts.locator(".hold.bad")).toContainText("broken");
+
+  const notice = page.locator(".notice.outcome.failed");
+  await expect(notice).toContainText("Sleep study failed", { timeout: 20_000 });
+  await expect(notice).toContainText("broke for too long");
+  // It stays until dismissed, past the time ordinary notices fade.
+  await page.waitForTimeout(8_000);
+  await expect(notice).toBeVisible();
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await expect(notice).toBeHidden();
+});
+
+/** A light cargo launch moments from arriving. */
+function cargoSoon(): Station {
+  const arrives = (LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS) * TICKS_PER_ORBIT;
+  const ordered = play(createCampaign(7), {
+    type: "order-launch",
+    vehicle: "light-cargo",
+    window: LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT,
+    manifest: { equipment: {}, food: 30, water: 0 },
+  });
+  return advance(ordered, arrives - 30);
+}
+
+test("in a campaign, a decision pop-up pauses the game, and the earlier speed returns after the choice", async ({ page }) => {
+  await load(page, cargoSoon(), "soon.json");
+  await page.locator('[data-speed="3"]').click();
+  const popup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(popup).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await popup.getByRole("button", { name: "Docking hub · east docking port" }).click();
+  await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("in a campaign, with Pause for decisions off, a decision pop-up leaves the game running", async ({ page }) => {
+  await load(page, cargoSoon(), "soon.json");
+  await page.locator("#pause-decisions").uncheck();
+  await page.locator('[data-speed="3"]').click();
+  await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
+});

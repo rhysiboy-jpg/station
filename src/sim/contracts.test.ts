@@ -269,3 +269,43 @@ describe("a board the station can meet", () => {
     expect(loaded.ok && report(loaded.station).board).toEqual([{ offerId: 99, contract: id, teaser: true }]);
   });
 });
+
+describe("contract progress and outcomes", () => {
+  /** Sleep study running, with the crew moved out of the habitat into its escape vehicle... and gone. */
+  const empty = (station: Station): Station => ({ ...station, modules: station.modules.map((m) => ({ ...m, crew: 0 })) });
+
+  it("reports the share of its length used, and how long each hold has been broken", () => {
+    const running = accept(offering("sleep-study"));
+    const half = advance(running, 3 * TICKS_PER_ORBIT);
+    const k = report(half).contracts[0];
+    expect(k?.elapsed).toBeCloseTo(0.5, 6);
+    expect(k?.holds[0]?.brokenTicks).toBe(0);
+
+    const broken = advance(empty(half), 10);
+    expect(report(broken).contracts[0]?.holds[0]).toMatchObject({ met: false, brokenTicks: 10 });
+  });
+
+  it("records a met contract as an outcome: what it paid, and no reason", () => {
+    const done = advance(accept(offering("sleep-study")), contractById("sleep-study").orbits * TICKS_PER_ORBIT);
+
+    expect(report(done).outcomes).toEqual([
+      expect.objectContaining({ title: "Sleep study", sponsor: "Halden Biomedical", met: true, reason: null, money: contractById("sleep-study").reward.money }),
+    ]);
+  });
+
+  it("records a failed contract as an outcome, saying why and what it cost", () => {
+    const failed = advance(empty(accept(offering("sleep-study"))), CHALLENGE_LAPSE_TICKS + 2);
+    const outcome = report(failed).outcomes.at(-1);
+
+    expect(outcome).toMatchObject({ title: "Sleep study", met: false, money: -contractById("sleep-study").penalty.money });
+    expect(outcome?.reason).toMatch(/broke for too long/);
+    expect(outcome?.reason).toMatch(/crew/i);
+  });
+
+  it("keeps outcomes through a save", () => {
+    const done = advance(accept(offering("sleep-study")), contractById("sleep-study").orbits * TICKS_PER_ORBIT);
+    const loaded = loadStation(saveStation(done));
+
+    expect(loaded.ok && report(loaded.station).outcomes).toEqual(report(done).outcomes);
+  });
+});

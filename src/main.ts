@@ -78,6 +78,30 @@ const MAX_TICKS_PER_FRAME = 50;
 
 let station: Station = createStation();
 let tool: Tool = null;
+/** The speed a decision pop-up paused the game from, to restore once it's answered. */
+let pausedForDecision: number | null = null;
+const PAUSE_KEY = "orbitwright.pauseDecisions";
+const pauseForDecisions = (): boolean => {
+  try {
+    return localStorage.getItem(PAUSE_KEY) !== "off";
+  } catch {
+    return true;
+  }
+};
+/** A pop-up that needs a choice has opened: pause, if the setting says so. */
+function decisionOpened(): void {
+  if (!pauseForDecisions() || speed === 0 || pausedForDecision !== null) return;
+  const was = speed;
+  setSpeed(0);
+  pausedForDecision = was;
+}
+/** A decision pop-up has closed: carry on at the earlier speed once none is waiting. */
+function decisionClosed(): void {
+  if (pausedForDecision === null || dockPopup.isOpen() || crewPopup.isOpen()) return;
+  const was = pausedForDecision;
+  pausedForDecision = null;
+  setSpeed(was);
+}
 /** Where the docking pop-up's pointed-at port would put a spacecraft. */
 let dockPreview: Placement | null = null;
 let rotation: Rotation = 0;
@@ -278,6 +302,8 @@ function setTool(next: Tool): void {
 
 function setSpeed(next: number): void {
   speed = next;
+  // Choosing a speed by hand while a decision waits: keep it, rather than restoring the old one.
+  if (next !== 0) pausedForDecision = null;
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === speed));
   }
@@ -588,6 +614,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   }
 };
 const dockPopup = bindDockPopup({
+  opened: decisionOpened,
+  closed: decisionClosed,
   current: () => station,
   dock: (arrivalId, spot) => {
     const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
@@ -603,6 +631,8 @@ const dockPopup = bindDockPopup({
   },
 });
 const crewPopup = bindCrewPopup({
+  opened: decisionOpened,
+  closed: decisionClosed,
   current: () => station,
   decide: (decisionId, sendHome) => {
     const rotation = campaignOf(station)?.decisions.find((d) => d.id === decisionId)?.rotation;
@@ -623,6 +653,7 @@ const notices = bindNotices({
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
   },
   openMoney: () => toolbar.open("money"),
+  openContracts: () => toolbar.open("contracts"),
 });
 const campaignPanels = bindCampaignPanels({
   run,
@@ -693,6 +724,16 @@ const tour = createTour();
 document.getElementById("restart-tour")?.addEventListener("click", () => {
   tour.restart();
   dirty = true;
+});
+
+const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
+pauseSetting.checked = pauseForDecisions();
+pauseSetting.addEventListener("change", () => {
+  try {
+    localStorage.setItem(PAUSE_KEY, pauseSetting.checked ? "on" : "off");
+  } catch {
+    // Storage blocked: the setting lasts for this visit only.
+  }
 });
 
 const showHints = document.getElementById("show-hints") as HTMLInputElement;
