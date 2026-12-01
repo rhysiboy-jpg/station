@@ -1,6 +1,6 @@
 # Spec: docking ports and visiting spacecraft
 
-_Status: specced ([issue #52](https://github.com/rhysiboy-jpg/station/issues/52)). Follows the [first campaign build](campaign-first-build.md), from the second campaign playtest (2026-12-01). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md); the design is in [design.md](../design.md#campaign)._
+_Status: built ([issue #52](https://github.com/rhysiboy-jpg/station/issues/52): #53 to #57). Questions for the next playtest are in [the checklist](../playtest.md#8-docking-ports-and-visiting-spacecraft-20-minutes). Follows the [first campaign build](campaign-first-build.md), from the second campaign playtest (2026-12-01). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md); the design is in [design.md](../design.md#campaign)._
 
 ## Problem Statement
 

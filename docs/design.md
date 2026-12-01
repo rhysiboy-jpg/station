@@ -180,11 +180,20 @@ Contracts carry a fictional sponsor's name from the start. Later, sponsors becom
 
 Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly at 3x and 10x), the campaign in about 4 to 6 hours; LEO launch windows every 2 orbits (5 felt like a needless penalty in the first campaign playtest); transit about 2 orbits; a spacewalk about a third of an orbit.
 
+Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard, seed 1):
+
+| Date | Done by | Money left | What changed |
+|---|---|---|---|
+| 2026-11-30 | orbit 99 | $42.1M | launch windows every 2 orbits |
+| 2026-12-01 | orbit 115 | $28.7M | docking: supplies come by cargo ship, waiting for a docking port and for crew to unload them |
+
+An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
+
 ### First campaign build
 
 Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
 
-Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking, hook-up, spacewalks from the core node, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
+Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking ports, cargo ships and crew rotation, hook-up, spacewalks from the docking hub, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
 Built on 2026-11-30. The first automated run (`campaignWinnable.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
 

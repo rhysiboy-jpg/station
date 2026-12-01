@@ -124,6 +124,23 @@ The first campaign build is chapters 1 and 2 in low Earth orbit on Standard ([sp
 
 Notes:
 
+## 8. Docking ports and visiting spacecraft (20 minutes)
+
+_From the [docking spec](specs/docking.md). Play on from the campaign, or start a new one._
+
+- [ ] **Two kinds of port.** Could you tell the docking ports (rings) from the module ports (bars) without reading anything? Did a refused placement explain itself?
+- [ ] **The docking hub start.** Did the starting layout make sense: the escape vehicle west, the east docking port free? Did you build north and south from the hub?
+- [ ] **Cargo ships.** When one arrived, did the pop-up make the choice clear? Did the preview help? Did you use Later, and could you find the ship again in Launches?
+- [ ] **Unloading.** Did unloading compete with other jobs for crew time in a way you noticed? Did the inspector tell you when the ship would leave?
+- [ ] **Running out of ports.** Did a spacecraft ever wait in orbit? Did the planner's warning come early enough to act on? Did you send a ship home early, and was losing its cargo fair?
+- [ ] **Crew arrivals.** Was the keep or send-home pop-up clear? Which did you choose, and why? Did 4 seats per capsule feel right?
+- [ ] **Crew rotation.** Did you order one? Did the pop-up make clear who leaves, when, and which port frees? Did the quarter-orbit handover feel too short, or too long?
+- [ ] **The docking node.** Did you develop it, and when? Where did you put it, and did it change how you grew the station?
+- [ ] **Air through truss.** Did you see the warning for a module joined only through truss? Did it stop a mistake?
+- [ ] **The judgement:** do docking ports make the layout more interesting, or just add waiting? Yes, no, or "yes if...".
+
+Notes:
+
 ## Bugs and rough edges
 
 | What happened | Steps to reproduce | Severity (blocker, annoying, cosmetic) |
