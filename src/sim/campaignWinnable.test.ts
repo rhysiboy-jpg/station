@@ -78,8 +78,8 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
 }
 
 /** Whether a contract's holds are met right now, and its goals reachable. */
-function canMeet(station: Station, id: Parameters<typeof contractById>[0]): boolean {
-  const k = contractById(id);
+function canMeet(station: Station, id: string): boolean {
+  const k = contractById(id as Parameters<typeof contractById>[0]);
   if (k.kind === "research") {
     // Experiments run in lab racks fitted in a lab.
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
@@ -104,7 +104,7 @@ function decide(station: Station, options = { launches: true }): Station {
   const c = report(s);
 
   // Contracts it can meet.
-  for (const offer of c.board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
+  for (const offer of c.board) if (canMeet(s, offer.contract.id)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
 
   // One launch at a time, for the soonest window.
   const window = report(s).windows[0] ?? 0;

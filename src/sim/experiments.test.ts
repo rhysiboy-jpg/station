@@ -50,7 +50,7 @@ function withExperiment(id: ContractId = "cool-flames"): Station {
     crew: 2,
   };
   const modules = [...base.modules.map((m) => (m.id === 3 ? { ...m, crew: 0 } : m)), lab];
-  const offered = { ...base, modules, nextModuleId: LAB + 1, campaign: { ...campaign(base), board: [{ offerId: 99, contract: id }] } };
+  const offered = { ...base, modules, nextModuleId: LAB + 1, campaign: { ...campaign(base), board: [{ offerId: 99, contract: contractById(id) }] } };
   return run(offered, { type: "accept-contract", offerId: 99 });
 }
 const contractId = (station: Station) => report(station).contracts[0]?.id ?? 0;
@@ -159,7 +159,7 @@ describe("a finished experiment", () => {
       const before = report(done).publicInterest;
       const sent = advance({ ...done, downlinked: done.downlinked + 10 }, 1);
       expect(report(sent).contracts).toEqual([]);
-      expect(report(sent).completed).toEqual(["cool-flames"]);
+      expect(report(sent).completed).toEqual([{ id: "cool-flames", kind: "research" }]);
       return report(sent).publicInterest - before;
     };
 

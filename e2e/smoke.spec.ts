@@ -3,6 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   advance,
   applyCommand,
+  contractById,
   createCampaign,
   DOCKING_TICKS,
   dockingSpots,
@@ -16,15 +17,12 @@ import {
 } from "../src/sim";
 import { palette } from "../src/view/palette";
 import { PNG } from "pngjs";
-import { hex, near, pixelAt } from "./pixels";
+import { hex, near, pixelAt, screenPoint } from "./pixels";
 
-const CELL = 48;
-
-/** Clicks grid cell (x, y); the core node's cell (0, 0) starts at the centre of the view. */
+/** Clicks the centre of grid cell (x, y), at the current camera and zoom. */
 async function clickCell(page: Page, x: number, y: number): Promise<void> {
-  const box = await page.locator("#view canvas").boundingBox();
-  if (!box) throw new Error("no canvas");
-  await page.mouse.click(box.x + box.width / 2 + x * CELL, box.y + box.height / 2 + y * CELL);
+  const point = await screenPoint(page, x, y);
+  await page.mouse.click(point.x, point.y);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -371,7 +369,7 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
     crew: 2,
   };
   const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
-  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract: "cool-flames" as const }] } };
+  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract: contractById("cool-flames") }] } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
@@ -564,22 +562,18 @@ test("in a campaign, a docked cargo ship can be sent home from its inspector", a
 
 // Crew rotation and the docking node (#56).
 
-test("in a campaign, a crew rotation: ordered in the planner, docked, handed over, and the old crew go home", async ({ page }) => {
-  // Ordering one: the planner's rotation box.
+test("in a campaign, a crew rotation already ordered still docks, hands over, and the old crew go home", async ({ page }) => {
+  // The planner no longer offers rotation (hidden until long-stay effects), but one already ordered still runs.
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
   const planner = page.getByRole("dialog", { name: "Plan a launch" });
   await planner.locator('select[data-field="vehicle"]').selectOption("crew-capsule");
-  await planner.getByRole("button", { name: "More: Crew" }).click();
-  await planner.getByRole("button", { name: "More: Crew" }).click();
-  await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
-  await planner.getByRole("button", { name: /^Order for/ }).click();
-  await expect(planner).toBeHidden();
-  await expect((await win(page, "launches"))).toContainText("Crew capsule");
+  await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
+  await planner.getByRole("button", { name: "Close" }).click();
 
-  // The same launch, moments from arriving.
+  // A rotation launch moments from arriving.
   const base = createCampaign(7);
   const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
   const ordered = play(base, { type: "order-launch", vehicle: "crew-capsule", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, rotation: true } });
@@ -656,7 +650,7 @@ test("in a campaign, water in the cargo hold counts: the Water chip says how muc
 test("in a campaign, once the first steps are done the guide lists what's left of the chapter", async ({ page }) => {
   // The first steps done: a contract taken, a launch arrived, something installed.
   const base = createCampaign(7);
-  const offer = base.campaign?.board.find((o) => o.contract === "sleep-study")?.offerId ?? 0;
+  const offer = base.campaign?.board.find((o) => o.contract.id === "sleep-study")?.offerId ?? 0;
   const taken = play(base, { type: "accept-contract", offerId: offer });
   const c = taken.campaign as NonNullable<Station["campaign"]>;
   await load(page, advance({ ...taken, campaign: { ...c, record: { launchesArrived: 1, installs: 1 } } }, 1), "steps.json");
@@ -734,7 +728,7 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
 /** A campaign with Sleep study accepted and running, `ticksIn` ticks after acceptance. */
 function sleepStudy(ticksIn: number, crewless = false): Station {
   const base = createCampaign(7);
-  const offer = base.campaign?.board.find((o) => o.contract === "sleep-study")?.offerId ?? 0;
+  const offer = base.campaign?.board.find((o) => o.contract.id === "sleep-study")?.offerId ?? 0;
   const running = advance(play(base, { type: "accept-contract", offerId: offer }), ticksIn);
   return crewless ? { ...running, modules: running.modules.map((m) => ({ ...m, crew: 0 })) } : running;
 }
@@ -807,9 +801,8 @@ test("in a campaign, with Pause for decisions off, a decision pop-up leaves the 
 
 /** Moves the pointer to an offset (in pixels) from the centre of grid cell (x, y) at the starting camera. */
 async function pointAt(page: Page, x: number, y: number, dx = 0, dy = 0): Promise<void> {
-  const box = await page.locator("#view canvas").boundingBox();
-  if (!box) throw new Error("no canvas");
-  await page.mouse.move(box.x + box.width / 2 + x * CELL + dx, box.y + box.height / 2 + y * CELL + dy);
+  const point = await screenPoint(page, x, y, dx, dy);
+  await page.mouse.move(point.x, point.y);
 }
 
 test("in a campaign, hovering a part reads it out: a module, a hatch, a docking port, a solar panel", async ({ page }) => {
@@ -881,4 +874,65 @@ test("in a campaign, a docking module fills from its docking side, and its inspe
 
   await clickCell(page, 1, 6);
   await expect(page.locator("#inspector")).toContainText(/Docking · 5\d% · \d+s left at 1×/);
+});
+
+// The docking node and escape vehicle in the sandbox (#72).
+
+test("in the sandbox, a docking node and an escape vehicle at its docking port", async ({ page }) => {
+  await page.getByRole("button", { name: /^Docking node/ }).click();
+  await clickCell(page, 0, -1);
+  await page.getByRole("button", { name: /^Escape vehicle/ }).click();
+  await page.keyboard.press("r");
+  await page.keyboard.press("r");
+  await clickCell(page, 1, -1);
+  await page.keyboard.press("Escape");
+  await pointAt(page, 1, -1);
+  await expect(page.locator("#readout")).toContainText("Escape vehicle");
+  await pointAt(page, 0, -1, -21, 0);
+  await expect(page.locator("#readout")).toContainText("Docking port · free");
+});
+
+// Zoom (#73).
+
+test("zooms with the wheel about the pointer, and with + and − keys, within limits, kept across a reload", async ({ page }) => {
+  const zoom = async () => Number(await page.locator("#view").getAttribute("data-zoom"));
+  await expect.poll(zoom).toBe(1);
+
+  // The wheel, over cell (2, 0): that cell stays under the pointer.
+  const before = await screenPoint(page, 2, 0);
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.wheel(0, -300);
+  await expect.poll(zoom).toBeGreaterThan(1);
+  const after = await screenPoint(page, 2, 0);
+  expect(Math.abs(after.x - before.x)).toBeLessThan(2);
+  expect(Math.abs(after.y - before.y)).toBeLessThan(2);
+
+  // Keys: out, out, out... never below 25%.
+  for (let i = 0; i < 12; i++) await page.keyboard.press("-");
+  await expect.poll(zoom).toBe(0.25);
+  await page.keyboard.press("+");
+  await expect.poll(zoom).toBeCloseTo(0.3125, 4);
+  await page.reload();
+  await expect.poll(zoom).toBeCloseTo(0.3125, 4);
+});
+
+test("F fits the whole station, and building works when zoomed out", async ({ page }) => {
+  const zoom = async () => Number(await page.locator("#view").getAttribute("data-zoom"));
+  // Zoomed out to about half: place a habitat south of the core node, by clicking its cell.
+  for (let i = 0; i < 3; i++) await page.keyboard.press("-");
+  await expect.poll(zoom).toBeCloseTo(0.512, 3);
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#crew-total")).toHaveText("0 / 4 beds");
+  await page.keyboard.press("Escape");
+
+  // F frames the station: zoom changes, and the station's middle comes to the view's centre.
+  await page.keyboard.press("f");
+  await expect.poll(zoom).not.toBeCloseTo(0.512, 3);
+  const box = await page.locator("#view").boundingBox();
+  const middle = await screenPoint(page, 0.5, 1.5);
+  if (!box) throw new Error("no view");
+  // Within a few pixels: the fit centres on whole cells.
+  expect(Math.abs(middle.x - (box.x + box.width / 2))).toBeLessThan(30);
+  expect(Math.abs(middle.y - (box.y + box.height / 2))).toBeLessThan(30);
 });

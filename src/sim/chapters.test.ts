@@ -40,7 +40,7 @@ describe("chapter 1", () => {
   });
 
   it("ticks off a first launch arriving, a first install, and a first commercial contract, and keeps them met", () => {
-    const station = withCampaign(createCampaign(1), { record: { launchesArrived: 1, installs: 1 }, completed: ["sleep-study"] });
+    const station = withCampaign(createCampaign(1), { record: { launchesArrived: 1, installs: 1 }, completed: [{ id: "sleep-study", kind: "commercial" as const }] });
     const later = advance(station, 1);
 
     expect(milestones(later).slice(1)).toEqual([true, true, true]);
@@ -52,7 +52,7 @@ describe("chapter 1", () => {
   it("is finished when every milestone is met: public interest rises, news, the next chapter opens and the board is redrawn", () => {
     const station = withCampaign(advance(createCampaign(1), 3 * TICKS_PER_ORBIT - 1), {
       record: { launchesArrived: 1, installs: 1 },
-      completed: ["sleep-study"],
+      completed: [{ id: "sleep-study", kind: "commercial" as const }],
     });
     const before = report(station);
     const done = advance(station, 1);
@@ -78,7 +78,7 @@ describe("chapter 2", () => {
       // Jump to the tick before the board's redraw rather than simulating up to it.
       Array.from({ length: 12 }, (_, i) => {
         const station = { ...withCampaign(createCampaign(i + 1), { chapter }), tick: 4 * TICKS_PER_ORBIT - 1 };
-        return report(advance(station, 1)).board.map((o) => o.contract);
+        return report(advance(station, 1)).board.map((o) => o.contract.id as ContractId);
       }).flat();
 
     expect(boards(1).some((id) => research.includes(id))).toBe(false);
@@ -89,11 +89,11 @@ describe("chapter 2", () => {
     const base = inChapter2();
     const lab = { id: 9, type: "lab" as const, position: { x: -1, y: -2 }, rotation: 0 as const, slots: [null, null, null, null], hardpoints: [null, null], crew: 2 };
     // 4 crew: the 2 in the habitat and 2 in the lab; one experiment delivered so far.
-    const station = withCampaign({ ...base, modules: [...base.modules, lab], nextModuleId: 10 }, { completed: ["cool-flames"] });
+    const station = withCampaign({ ...base, modules: [...base.modules, lab], nextModuleId: 10 }, { completed: [{ id: "cool-flames", kind: "research" as const }] });
     const later = advance(station, 1);
     expect(milestones(later)).toEqual([true, false, true]);
 
-    const done = advance(withCampaign(later, { completed: ["cool-flames", "protein-crystals"] }), 1);
+    const done = advance(withCampaign(later, { completed: [{ id: "cool-flames", kind: "research" as const }, { id: "protein-crystals", kind: "research" as const }] }), 1);
     expect(report(done).chapter).toBe(3);
     expect(report(done).news.at(-1)?.text).toMatch(/Science station/);
   });

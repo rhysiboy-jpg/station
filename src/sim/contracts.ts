@@ -27,7 +27,8 @@ const TICKS_PER_HOUR = 3600 / SECONDS_PER_TICK;
 
 export interface Offer {
   offerId: number;
-  contract: ContractId;
+  /** The contract itself, carried in full (not an id into a fixed list), so contracts can be generated. */
+  contract: Contract;
   /** A contract the station can't meet yet, shown greyed to say what it opens up. It can't be accepted. */
   teaser?: boolean;
 }
@@ -37,8 +38,8 @@ export interface Offer {
  * an experiment needs a lab, joined, docking, waiting to dock or on a launch.
  * Everything else can be ordered.
  */
-export function canMeet(station: Station, id: ContractId): boolean {
-  if (!contractById(id).experiment) return true;
+export function canMeet(station: Station, contract: Contract): boolean {
+  if (!contract.experiment) return true;
   const c = station.campaign;
   return (
     station.modules.some((m) => m.type === "lab") ||
@@ -48,7 +49,7 @@ export function canMeet(station: Station, id: ContractId): boolean {
 }
 
 /** What a contract still needs before it can be met, in words, for a teaser. */
-export const needsOf = (id: ContractId): string => (contractById(id).experiment ? "Needs a lab" : "");
+export const needsOf = (contract: Contract): string => (contract.experiment ? "Needs a lab" : "");
 
 /** Where an experiment runs: a lab rack's slot. */
 export interface RackRef {
@@ -73,7 +74,8 @@ export interface ExperimentRun {
 /** An accepted contract in progress. */
 export interface ContractRun {
   id: number;
-  contract: ContractId;
+  /** The contract itself, carried in full. */
+  contract: Contract;
   acceptedTick: number;
   /** GB already sent when it was accepted, so goals count only what comes after. */
   downlinkedAtStart: number;
@@ -138,6 +140,7 @@ function experimentProgress(station: Station, power: PowerReport, run: Experimen
   };
 }
 
+/** A hand-written contract, by its id. */
 export function contractById(id: ContractId): Contract {
   return CONTRACTS.find((c) => c.id === id) as Contract;
 }
@@ -167,7 +170,7 @@ export interface ContractOutcome {
 }
 
 export function contractProgress(station: Station, run: ContractRun, power: PowerReport): ContractProgress {
-  const contract = contractById(run.contract);
+  const contract = run.contract;
   return {
     id: run.id,
     contract,
@@ -192,12 +195,12 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
 export function drawBoard(
   random: number,
   nextOfferId: number,
-  /** Contracts running or resting: left off the board. */
-  running: ContractId[],
+  /** Contracts running or resting, by id: left off the board. */
+  running: string[],
   chapter: number,
   first = false,
   /** Whether the station could meet a contract: only those are offered, besides one teaser. */
-  eligible: (id: ContractId) => boolean = () => true,
+  eligible: (contract: Contract) => boolean = () => true,
 ): { board: Offer[]; random: number; nextOfferId: number } {
   let state = random;
   const draw = () => {
@@ -212,21 +215,21 @@ export function drawBoard(
     for (const c of CONTRACTS) if ("starter" in c && c.starter && pool.includes(c.id)) picked.push(c.id);
   }
   const count = BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
-  const rest = pool.filter((id) => !picked.includes(id) && eligible(id));
+  const rest = pool.filter((id) => !picked.includes(id) && eligible(contractById(id)));
   while (picked.length < count && rest.length > 0) {
     const [id] = rest.splice(Math.floor(draw() * rest.length), 1);
     picked.push(id as ContractId);
   }
   // One contract it can't meet yet, as a teaser of what's to come.
-  const out = pool.filter((id) => !picked.includes(id) && !eligible(id));
+  const out = pool.filter((id) => !picked.includes(id) && !eligible(contractById(id)));
   const teasers: ContractId[] = [];
   while (teasers.length < BOARD.teasers && out.length > 0) {
     const [id] = out.splice(Math.floor(draw() * out.length), 1);
     teasers.push(id as ContractId);
   }
   const board: Offer[] = [
-    ...picked.map((contract, i) => ({ offerId: nextOfferId + i, contract })),
-    ...teasers.map((contract, i) => ({ offerId: nextOfferId + picked.length + i, contract, teaser: true })),
+    ...picked.map((id, i) => ({ offerId: nextOfferId + i, contract: contractById(id) })),
+    ...teasers.map((id, i) => ({ offerId: nextOfferId + picked.length + i, contract: contractById(id), teaser: true })),
   ];
   return { board, random: state, nextOfferId: nextOfferId + board.length };
 }
@@ -235,7 +238,7 @@ export function drawBoard(
  * Tops the board up to the minimum with contracts the station could meet, and
  * re-marks teasers: one it can now meet is a full offer. Run every orbit.
  */
-export function topUpBoard(station: Station, away: ContractId[]): Pick<NonNullable<Station["campaign"]>, "board" | "random" | "nextOfferId"> {
+export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<Station["campaign"]>, "board" | "random" | "nextOfferId"> {
   const c = station.campaign as NonNullable<Station["campaign"]>;
   let state = c.random;
   const draw = () => {
@@ -249,14 +252,14 @@ export function topUpBoard(station: Station, away: ContractId[]): Pick<NonNullab
     return offer;
   });
   let nextOfferId = c.nextOfferId;
-  const onBoard = new Set(board.map((o) => o.contract));
+  const onBoard = new Set(board.map((o) => o.contract.id));
   const offered = (k: (typeof CONTRACTS)[number]) => !("fromChapter" in k) || k.fromChapter <= c.chapter;
   const pool = CONTRACTS.filter(offered)
     .map((k) => k.id)
-    .filter((id) => !onBoard.has(id) && !away.includes(id) && canMeet(station, id));
+    .filter((id) => !onBoard.has(id) && !away.includes(id) && canMeet(station, contractById(id)));
   while (board.filter((o) => !o.teaser).length < BOARD.min && pool.length > 0) {
     const [id] = pool.splice(Math.floor(draw() * pool.length), 1);
-    board.push({ offerId: nextOfferId, contract: id as ContractId });
+    board.push({ offerId: nextOfferId, contract: contractById(id as ContractId) });
     nextOfferId += 1;
   }
   return { board, random: state, nextOfferId };
@@ -272,15 +275,15 @@ export function acceptContract(station: Station, offerId: number): Result {
   const offer = c.board.find((o) => o.offerId === offerId);
   if (!offer) return refuse("no-such-offer", "That offer isn't on the board any more.");
   if (offer.teaser && !canMeet(station, offer.contract)) {
-    return refuse("not-yet", `${contractById(offer.contract).title} needs a lab: develop and dock one first.`);
+    return refuse("not-yet", `${offer.contract.title} needs a lab: develop and dock one first.`);
   }
   const run: ContractRun = {
     id: c.nextContractId,
     contract: offer.contract,
     acceptedTick: station.tick,
     downlinkedAtStart: station.downlinked,
-    lapses: contractById(offer.contract).holds.map(() => 0),
-    ...(contractById(offer.contract).experiment
+    lapses: offer.contract.holds.map(() => 0),
+    ...(offer.contract.experiment
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
       : {}),
   };
@@ -317,7 +320,7 @@ export function abandonContract(station: Station, contractId: number): Result {
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
   const run = c.contracts.find((r) => r.id === contractId);
   if (!run) return refuse("no-such-contract", "There's no such contract running.");
-  const ending = missed(contractById(run.contract), "abandoned");
+  const ending = missed(run.contract, "abandoned");
   const clamp = (p: number) => Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, p));
   const publicInterest = clamp(c.publicInterest + ending.publicInterest);
   return {
@@ -377,15 +380,15 @@ function missed(contract: Contract, how: "missed" | "abandoned", reason?: string
 export function judgeContracts(
   before: Station,
   power: PowerReport,
-): { running: ContractRun[]; ended: (ContractEnding & { contract: ContractId; met: boolean })[] } {
+): { running: ContractRun[]; ended: (ContractEnding & { contract: Contract; met: boolean })[] } {
   const runs = before.campaign?.contracts ?? [];
   const running: ContractRun[] = [];
-  const ended: (ContractEnding & { contract: ContractId; met: boolean })[] = [];
+  const ended: (ContractEnding & { contract: Contract; met: boolean })[] = [];
   const tick = before.tick + 1;
   for (const run of runs) {
-    const contract = contractById(run.contract);
+    const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
-      ended.push({ ...(ok ? met(contract) : missed(contract, "missed", reason)), contract: run.contract, met: ok });
+      ended.push({ ...(ok ? met(contract) : missed(contract, "missed", reason)), contract, met: ok });
     if (before.abandoned) {
       finish(false, "the station was abandoned");
       continue;
@@ -396,7 +399,7 @@ export function judgeContracts(
       const quality = e.runTicks > 0 ? e.goodTicks / e.runTicks : 0;
       if (e.downlinkedAtFinish !== null) {
         if (before.downlinked - e.downlinkedAtFinish >= contract.experiment.dataGB) {
-          ended.push({ ...delivered(contract, quality), contract: run.contract, met: true });
+          ended.push({ ...delivered(contract, quality), contract, met: true });
         } else if (timeUp) finish(false, "its results didn't reach Earth in time");
         else running.push(run);
         continue;
@@ -415,7 +418,7 @@ export function judgeContracts(
       if (next.progressTicks >= contract.experiment.rackHours * TICKS_PER_HOUR) {
         const q = next.goodTicks / next.runTicks;
         if (q < EXPERIMENT_PASS) {
-          ended.push({ ...failedQuality(contract, q), contract: run.contract, met: false });
+          ended.push({ ...failedQuality(contract, q), contract, met: false });
           continue;
         }
         next = { ...next, rack: null, downlinkedAtFinish: before.downlinked };

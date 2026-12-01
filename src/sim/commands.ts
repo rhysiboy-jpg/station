@@ -293,6 +293,11 @@ function assignCrew(station: Station, command: Extract<Command, { type: "crew" }
       message: beds === 0 ? "Build a habitat first: crew need somewhere to sleep." : `The station's habitats sleep ${beds}.`,
     };
   }
+  // With an escape vehicle placed, crew can't outnumber its seats, as in the campaign.
+  const seats = modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+  if (modules.some((m) => MODULE_TYPES[m.type].seats > 0) && crewOf(modules) > seats) {
+    return { ok: false, reason: "no-seats", message: `The escape vehicles seat ${seats}: crew can never outnumber them.` };
+  }
   return { ok: true, station: withBuildChange(station, modules, station.nextModuleId), displaced: [] };
 }
 

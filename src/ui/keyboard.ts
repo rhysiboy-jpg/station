@@ -12,12 +12,16 @@ export interface KeyboardActions {
   pickModule(id: ModuleTypeId): void;
   /** Pan by whole steps: x right, y down. */
   pan(dx: number, dy: number): void;
+  /** Zoom in (+1) or out (-1) a step about the centre of the view, or fit the whole station. */
+  zoom(step: 1 | -1): void;
+  fit(): void;
   /** Something changed that needs a redraw. */
   changed(): void;
 }
 
 export function bindKeyboard(actions: KeyboardActions): void {
-  const modules = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].seats === 0);
+  // The number keys pick modules in the build palette's order.
+  const modules = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].buildable);
   const keys: Record<string, () => void> = {
     " ": actions.togglePause,
     r: actions.rotate,
@@ -32,6 +36,11 @@ export function bindKeyboard(actions: KeyboardActions): void {
     w: () => actions.pan(0, -1),
     arrowdown: () => actions.pan(0, 1),
     s: () => actions.pan(0, 1),
+    "+": () => actions.zoom(1),
+    "=": () => actions.zoom(1),
+    "-": () => actions.zoom(-1),
+    _: () => actions.zoom(-1),
+    f: actions.fit,
   };
   for (const { kind, key } of OVERLAYS) keys[key] = () => actions.toggleOverlay(kind);
   modules.forEach((id, i) => {

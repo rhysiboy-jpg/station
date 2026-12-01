@@ -2,7 +2,7 @@
 // Milestones are checked every tick and stay met once met; when all are met,
 // the chapter is finished: public interest rises, the news says so, and the
 // next chapter opens with a fresh contract board. Play carries on after the last.
-import { CAMPAIGN_ECONOMY, CHAPTERS, CONTRACTS, type Chapter, type Milestone } from "./content";
+import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
 import { canMeet, drawBoard } from "./contracts";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -26,7 +26,7 @@ function meets(station: Station, m: Milestone): boolean {
     case "installs":
       return c.record.installs >= m.atLeast;
     case "contracts":
-      return c.completed.filter((id) => CONTRACTS.find((k) => k.id === id)?.kind === m.contractKind).length >= m.atLeast;
+      return c.completed.filter((k) => k.kind === m.contractKind).length >= m.atLeast;
     case "moduleJoined":
       return station.modules.some((x) => x.type === m.module && !x.attachment);
     case "crew":
@@ -55,7 +55,7 @@ export function stepChapters(station: Station): Station {
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, c.publicInterest + chapter.publicInterest);
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
-  const away = [...c.contracts.map((r) => r.contract), ...c.resting.map((r) => r.contract)];
+  const away = [...c.contracts.map((r) => r.contract.id), ...c.resting.map((r) => r.contract)];
   const fresh = drawBoard(c.random, c.nextOfferId, away, c.chapter + 1, false, (id) => canMeet(station, id));
   return {
     ...station,

@@ -10,7 +10,7 @@ export interface BuildPanelActions {
 }
 
 /** Modules the player can build in the sandbox: not the campaign's escape vehicle, which arrives with its crew. */
-export const BUILDABLE_MODULES = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].buildable && !("campaignOnly" in MODULE_TYPES[id]));
+export const BUILDABLE_MODULES = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].buildable);
 
 export function buildPanel(actions: BuildPanelActions): void {
   const modules = document.getElementById("modules") as HTMLElement;

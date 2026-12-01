@@ -136,13 +136,14 @@ describe.each(modules)("module %s", (_id, type) => {
     for (const kind of kinds) expect(["module", "docking"]).toContain(kind);
     const spacecraft = kinds.every((k) => k === "docking");
     if (spacecraft) expect(kinds).toHaveLength(1);
-    if (spacecraft) expect(type.buildable).toBe(false);
+    if (spacecraft) expect(type.orderable).toBe(false);
     expect(type.seats > 0 ? spacecraft : true).toBe(true);
   });
 
-  it("M13: buildable and orderable, unless it's a spacecraft or the campaign's docking hub", () => {
+  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub or a cargo ship", () => {
     const spacecraft = type.ports.every((p) => "kind" in p && p.kind === "docking");
-    expect(type.buildable).toBe(!spacecraft && type.name !== "Docking hub");
+    expect(type.orderable).toBe(!spacecraft && type.name !== "Docking hub");
+    expect(type.buildable).toBe(type.name !== "Docking hub" && type.name !== "Cargo ship");
   });
 
   it("M7: its own systems draw no more than 0.2 kW per cell", () => {

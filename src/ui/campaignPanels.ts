@@ -3,7 +3,6 @@
 // can be patched in place every frame without losing clicks.
 import {
   campaignOf,
-  contractById,
   EXPERIMENT_PASS,
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
@@ -249,19 +248,14 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       `<label class="setting">Module <select data-field="module"${vehicle.carriesModule ? "" : " disabled title=\"This vehicle can't carry a module\""}>` +
         `<option value="">None</option>` +
         (Object.keys(MODULE_TYPES) as ModuleTypeId[])
-          .filter((id) => MODULE_TYPES[id].buildable)
+          .filter((id) => MODULE_TYPES[id].orderable)
           .map((id) => {
             const open = moduleUnlocked(station, id);
             return `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}${open ? "" : " disabled"}>${MODULE_TYPES[id].name}${open ? ` · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}` : " (not unlocked)"}</option>`;
           })
           .join("") +
         `</select></label>`,
-      ...(vehicle.seats > 0
-        ? [
-            `<label class="setting rotation" title="The new crew replace as many old crew, who go home in an old escape vehicle after a quarter-orbit handover, freeing its docking port.">` +
-              `<input type="checkbox" data-field="rotation"${draft.manifest.rotation ? " checked" : ""} /> Crew rotation: as many old crew go home</label>`,
-          ]
-        : []),
+      // Crew rotation is hidden until a later chapter gives crew a reason to go home (long-stay effects).
       `<ul class="manifest">`,
       ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
         row(id, EQUIPMENT_TYPES[id].name, String(draft?.manifest.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`),
@@ -432,7 +426,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       }
       // Offers the station can meet first; a teaser it can't meet yet, greyed, last.
       for (const offer of [...c.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false))) {
-        const k = contractById(offer.contract);
+        const k = offer.contract;
         contracts.push(
           `<div class="contract offer${offer.teaser ? " teaser" : ""}"><span><strong>${k.title}</strong> <small>${k.sponsor}</small>` +
             `${offer.teaser ? ` <small class="needs">Needs a lab</small>` : ""}<br /><small>${k.brief}</small><br />` +
