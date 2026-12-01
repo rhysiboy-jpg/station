@@ -278,7 +278,7 @@ The layout around the docking hub made sense, and the cargo pop-up and unloading
 - **The docking node and escape vehicle should be in the sandbox**, ready for disasters and damage there later. Decided: both placeable in the sandbox.
 - **Large stations need zoom.** Decided: wheel, pinch and +/− keys, 25% to 200%, F to fit the station, labels fading when zoomed out.
 
-These are specced in [the follow-ups spec](specs/playtest-followups.md); contract variety gets its own spec.
+These are specced in [the follow-ups spec](specs/playtest-followups.md); contract variety in [its own spec](specs/contract-variety.md).
 
 ## Deferred
 
