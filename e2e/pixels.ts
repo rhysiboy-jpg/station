@@ -1,0 +1,33 @@
+// Pixel tests for what's drawn on the canvas: a grid cell mapped to screen
+// pixels at the starting camera (cell (0, 0) at the centre of the view, 100%
+// zoom), and the colour of one pixel there read from a screenshot. Sample the
+// middle of shapes, not their edges, and compare with a tolerance.
+import type { Page } from "@playwright/test";
+import { PNG } from "pngjs";
+
+/** Grid cell size in screen pixels at 100% zoom. */
+export const CELL = 48;
+
+export type Rgb = [number, number, number];
+
+/**
+ * The colour of the screen pixel at an offset (in pixels) from the centre of
+ * grid cell (gx, gy). The pixel covers [x, x + 1) × [y, y + 1) from that point.
+ */
+export async function pixelAt(page: Page, gx: number, gy: number, dx = 0, dy = 0): Promise<Rgb> {
+  const box = await page.locator("#view canvas").boundingBox();
+  if (!box) throw new Error("no canvas");
+  const x = Math.floor(box.x + box.width / 2 + gx * CELL + dx);
+  const y = Math.floor(box.y + box.height / 2 + gy * CELL + dy);
+  const png = PNG.sync.read(await page.screenshot({ clip: { x, y, width: 1, height: 1 } }));
+  return [png.data[0] ?? 0, png.data[1] ?? 0, png.data[2] ?? 0];
+}
+
+/** Whether a colour is within `tolerance` of a 0xRRGGBB colour on every channel. */
+export function near(rgb: Rgb, hex: number, tolerance = 40): boolean {
+  const want = [(hex >> 16) & 0xff, (hex >> 8) & 0xff, hex & 0xff];
+  return rgb.every((v, i) => Math.abs(v - (want[i] ?? 0)) <= tolerance);
+}
+
+/** A readable form for failure messages. */
+export const hex = (rgb: Rgb) => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;

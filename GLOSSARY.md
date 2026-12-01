@@ -31,8 +31,16 @@ A small **Module**, developed as an **Unlock** in chapter 2, with two **Docking 
 _Avoid_: Docking adapter, docking hub (that's the campaign's first module)
 
 **Connection**:
-Two aligned **Ports** joined together. Each has a capacity limit per **Network**.
+Two aligned **Ports** joined together. Each has a capacity limit per **Network**. It is a **Hatch** or a **Truss joint**.
 _Avoid_: Link, joint, edge
+
+**Hatch**:
+A **Connection** between two **Pressurised** **Modules**: crew and air pass through it, as well as power, heat and data. Drawn as two thin lines across the gap.
+_Avoid_: Door, airlock (that's a module crew go outside from)
+
+**Truss joint**:
+A **Connection** involving an unpressurised **Module** (**Truss**): it carries power, heat and data, but no crew or air. Drawn as one solid bar.
+_Avoid_: Strut, mount
 
 **Bottleneck**:
 A **Connection** that limits what reaches the **Modules** beyond it: with a bigger connection, more would get through.
