@@ -414,7 +414,11 @@ function contractIdOf(value: unknown, field: string): ContractId {
 
 function readOffer(value: unknown, field: string): Offer {
   const o = object(value, field);
-  return { offerId: wholeNumber(o.offerId, `${field}.offerId`), contract: contractIdOf(o.contract, `${field}.contract`) };
+  return {
+    offerId: wholeNumber(o.offerId, `${field}.offerId`),
+    contract: contractIdOf(o.contract, `${field}.contract`),
+    ...(o.teaser === true ? { teaser: true } : {}),
+  };
 }
 
 function readContractRun(value: unknown, field: string): ContractRun {

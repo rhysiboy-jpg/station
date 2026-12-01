@@ -697,3 +697,33 @@ test("in a campaign, docking ports are pink rings, and a hatch is drawn apart fr
   const truss = await pixelAt(page, 0, 0, 0, -24);
   expect(near(truss, palette.portJoined), `truss joint ${hex(truss)}`).toBe(true);
 });
+
+// A board the station can meet (#71).
+
+test("in a campaign, in chapter 2 before a lab, research shows as one greyed teaser, and the board tops up each orbit", async ({ page }) => {
+  test.setTimeout(90_000);
+  // A chapter 2 campaign just after a full redraw that included a teaser.
+  let ready: Station | undefined;
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const base = createCampaign(seed);
+    const two = advance({ ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), chapter: 2 } }, 4 * TICKS_PER_ORBIT);
+    if (two.campaign?.board.some((o) => o.teaser)) {
+      ready = two;
+      break;
+    }
+  }
+  if (!ready) throw new Error("no seed drew a teaser");
+  await load(page, ready, "teaser.json");
+
+  const contracts = await win(page, "contracts");
+  const teaser = contracts.locator(".offer.teaser");
+  await expect(teaser).toHaveCount(1);
+  await expect(teaser).toContainText("Needs a lab");
+  await expect(teaser.getByRole("button", { name: "Accept" })).toBeDisabled();
+
+  // Take every offer it can meet; within an orbit the board is topped up again.
+  const open = contracts.locator(".offer:not(.teaser)");
+  while ((await open.count()) > 0) await open.first().getByRole("button", { name: "Accept" }).click();
+  await page.locator('[data-speed="10"]').click();
+  await expect(open.first()).toBeVisible({ timeout: 30_000 });
+});
