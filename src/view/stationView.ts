@@ -24,7 +24,7 @@ export const CELL = 48;
 const PORT_LENGTH = 16;
 const PORT_DEPTH = 5;
 /** Radius of a docking port's ring, which stands just out from the edge. */
-const DOCKING_RING = 5;
+const DOCKING_RING = 6;
 const MODULE_INSET = 6;
 const MAJOR_EVERY = 4;
 const FONT = "ui-monospace, Menlo, Consolas, monospace";
@@ -65,7 +65,15 @@ export interface StationDrawOptions {
 /** The station in grid space: (0, 0) is the corner of grid cell (0, 0). */
 export function drawStation(station: Station, options: StationDrawOptions = {}): Container {
   const layer = new Container();
-  const joined = new Set(connectionsOf(station).flatMap((c) => [portKey(c.a.port), portKey(c.b.port)]));
+  // Each joined port, and what its connection is: a hatch between two pressurised
+  // modules (crew and air pass), or a truss joint (power, heat and data only).
+  const pressurised = new Map(station.modules.map((m) => [m.id, MODULE_TYPES[m.type].pressurised]));
+  const joints = new Map<string, Joint>();
+  for (const c of connectionsOf(station)) {
+    const joint: Joint = pressurised.get(c.a.moduleId) && pressurised.get(c.b.moduleId) ? "hatch" : "truss";
+    joints.set(portKey(c.a.port), joint);
+    joints.set(portKey(c.b.port), joint);
+  }
 
   for (const module of station.modules) {
     let tint: number | undefined;
@@ -82,8 +90,10 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     layer.addChild(body);
     if (options.selected === module.id) layer.addChild(drawStatusRing(module, palette.selected, 7));
     for (const port of portsOf(module)) {
-      layer.addChild(drawPort(port, joined.has(portKey(port)) ? palette.portJoined : palette.portFree));
+      const joint = joints.get(portKey(port));
+      layer.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
     }
+    if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module));
     for (const hardpoint of hardpointsOf(station, module)) {
       if (hardpoint.equipment) layer.addChild(drawExternal(hardpoint, hardpoint.equipment));
       else if (hardpoint.blocked || hardpoint.taken) layer.addChild(drawBlocked(hardpoint));
@@ -275,15 +285,41 @@ function drawConnection(connection: ConnectionOverlay): Container {
   return layer;
 }
 
-/** A module port is a bar on the edge; a docking port, kept for spacecraft, is a ring. */
-function drawPort(port: PlacedModulePort, colour: number): Graphics {
+/** What a joined port's connection carries: a hatch passes crew and air too; a truss joint doesn't. */
+type Joint = "hatch" | "truss";
+
+/**
+ * A docking port, kept for spacecraft, is an amber ring (filled faintly once
+ * something has docked). A free module port is a bar; joined, a hatch is two
+ * thin lines either side of the gap and a truss joint one solid bar across it.
+ */
+function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphics {
+  const g = new Graphics();
   if (port.kind === "docking") {
     const f = edgeFrame(port);
-    return new Graphics()
-      .circle(f.x + f.out[0] * DOCKING_RING, f.y + f.out[1] * DOCKING_RING, DOCKING_RING)
-      .stroke({ width: 2, color: colour });
+    const x = f.x + f.out[0] * DOCKING_RING;
+    const y = f.y + f.out[1] * DOCKING_RING;
+    if (joint) g.circle(x, y, DOCKING_RING).fill({ color: colour, alpha: 0.35 });
+    return g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
   }
-  return new Graphics().poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });
+  if (joint === "hatch") return g.poly(outwardRect(port, 1, 2.5, PORT_LENGTH + 2)).fill({ color: colour });
+  if (joint === "truss") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH)).fill({ color: colour });
+  return g.poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });
+}
+
+/** An airlock's mark, top right (clear of slots and the label): a hatch wheel. Spacewalks start from these modules. */
+function drawAirlockMark(placement: Placement): Graphics {
+  const { left, top, width } = bounds(placement);
+  const x = left + width - 9;
+  const y = top + 9;
+  return new Graphics()
+    .circle(x, y, 4.5)
+    .stroke({ width: 1.5, color: palette.label })
+    .moveTo(x - 4.5, y)
+    .lineTo(x + 4.5, y)
+    .moveTo(x, y - 4.5)
+    .lineTo(x, y + 4.5)
+    .stroke({ width: 1, color: palette.label });
 }
 
 function drawEmptyHardpoint(hardpoint: PlacedPort, highlight: boolean): Graphics {

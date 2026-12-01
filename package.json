@@ -16,6 +16,8 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/node": "^22.20.7",
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.6",
     "vitest": "^3.2.7"

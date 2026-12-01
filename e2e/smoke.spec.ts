@@ -14,6 +14,8 @@ import {
   type Command,
   type Station,
 } from "../src/sim";
+import { palette } from "../src/view/palette";
+import { hex, near, pixelAt } from "./pixels";
 
 const CELL = 48;
 
@@ -671,4 +673,27 @@ test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page
   await page.getByRole("button", { name: "New game…" }).click();
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
+});
+
+// Clearer ports (#66): checked by sampling pixels at the starting camera.
+
+test("in a campaign, docking ports are amber rings, and a hatch is drawn apart from a truss joint", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450); // keep the pointer off the station
+
+  // The hub's free east docking port: the top of its ring, 24 px east of the hub's centre.
+  const ring = await pixelAt(page, 0, 0, 24, -6);
+  expect(near(ring, palette.dockingPort), `docking ring ${hex(ring)}`).toBe(true);
+  // The hub's west docking port, joined to the escape vehicle: amber too.
+  const joinedRing = await pixelAt(page, 0, 0, -25, -6);
+  expect(near(joinedRing, palette.dockingPort), `joined docking ring ${hex(joinedRing)}`).toBe(true);
+
+  // In the gap between the hub and the habitat (a hatch: two thin lines), the middle is dark.
+  const hatch = await pixelAt(page, 0, 0, 0, 23);
+  expect(near(hatch, palette.background, 30), `hatch gap ${hex(hatch)}`).toBe(true);
+  // Between the hub and the truss (a truss joint: one solid bar), it's the joined colour.
+  const truss = await pixelAt(page, 0, 0, 0, -24);
+  expect(near(truss, palette.portJoined), `truss joint ${hex(truss)}`).toBe(true);
 });

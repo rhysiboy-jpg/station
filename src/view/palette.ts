@@ -22,6 +22,8 @@ export const palette = {
   label: 0xcfe3ff,
   portFree: 0x7fd4ff,
   portJoined: 0xffffff,
+  /** Docking ports, kept for spacecraft: amber, apart from every network colour and the warnings. */
+  dockingPort: 0xffbf5e,
   hardpointFree: 0x4f78a8,
   /** Placement previews. */
   valid: 0x8be08b,
