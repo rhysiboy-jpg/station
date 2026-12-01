@@ -15,6 +15,8 @@ interface SystemChip {
   overlay?: OverlayKind;
   /** The detail row whose figure and colour the chip shows. */
   headline: string;
+  /** In the campaign, a different row: water lasts, counting the cargo hold. */
+  campaignHeadline?: string;
   /** Overlay key, shown on the chip. */
   key?: string;
   /** Shorten a long headline for the chip. */
@@ -40,6 +42,7 @@ const CHIPS: SystemChip[] = [
     overlay: "water",
     key: "U",
     headline: "water-total",
+    campaignHeadline: "water-left",
     short: (text) => {
       const [stored = 0, capacity = 0] = text.split(/ \/ | kg/).map(Number);
       return capacity > 0 ? `${Math.round((stored / capacity) * 100)}%` : text;
@@ -98,11 +101,12 @@ export function bindSystems(actions: SystemsActions): Systems {
       const open = chosen ?? CHIPS.find((c) => c.overlay === overlay)?.id ?? null;
       for (const c of CHIPS) {
         const button = strip.querySelector<HTMLButtonElement>(`[data-system="${c.id}"]`) as HTMLButtonElement;
-        const source = document.getElementById(c.headline);
+        const headline = campaign && c.campaignHeadline ? c.campaignHeadline : c.headline;
+        const source = document.getElementById(headline);
         const text = source?.textContent ?? "–";
         const level = source?.className ?? "";
         const value = button.querySelector(".chip-value") as HTMLElement;
-        const shown = c.short ? c.short(text, level) : text;
+        const shown = c.short && headline === c.headline ? c.short(text, level) : text;
         if (value.textContent !== shown) value.textContent = shown;
         const state = level.includes("bad") ? "bad" : level.includes("warn") ? "warn" : level.includes("good") ? "good" : "";
         if (value.className !== `chip-value ${state}`) value.className = `chip-value ${state}`;

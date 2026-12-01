@@ -59,7 +59,11 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
 
   const render = (station: Station) => {
     const c = campaignOf(station);
-    if (!c) return;
+    // A different station (a sandbox, or another save): nothing here to decide.
+    if (!c) {
+      later.clear();
+      return close();
+    }
     if (decisionId === null) {
       const next = c.decisions.find((d) => !later.has(d.id));
       if (!next) return;

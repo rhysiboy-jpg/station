@@ -36,7 +36,9 @@ export function renderEconomy(station: Station): void {
     c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft),
     c.cargo.food <= 0 ? "bad" : c.foodOrbitsLeft !== null && c.foodOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
   );
-  text("water-left", orbits(c.waterOrbitsLeft), c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "");
+  text("water-hold", `${c.cargo.water.toFixed(1)} kg`);
+  // Until an orbit has measured how fast it goes, say how much there is.
+  text("water-left", c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft), c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "");
   text("seats", `${c.seats} (crew cap ${c.crewCap})`);
   const debt = document.getElementById("debt-note");
   if (debt) debt.hidden = c.canSpend;

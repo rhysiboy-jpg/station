@@ -260,6 +260,21 @@ The button bar felt natural, the ticker was readable, and launch timing felt rig
 - **Cargo vehicles should dock at a port the player picks, like modules, and stay while crew unload them.** Decided, with the starting node's east and west reserved for spacecraft as docking ports, crew rotation, 4-seat capsules and a docking node unlock: [docking spec](specs/docking.md).
 - **Launch delays and weather** could make scenarios more interesting later: deferred.
 
+## Docking playtest (2026-12-01)
+
+The layout around the docking hub made sense, and the cargo pop-up and unloading worked well. The penalty for over-booking launches felt fair, 4 seats per capsule felt right, and docking nodes made the game more interesting, adding something tangible to balance. Findings and what was decided:
+
+- **Water launched beyond the tanks still showed as 15 kg.** Fixed: in the campaign the Water chip shows how long the water aboard lasts (how many kg until an orbit has measured it), and the detail shows the hold.
+- **The guide's "step 3 of 3" didn't match what was left of the chapter.** Fixed: the guide counts milestones too, and once the first steps are done it lists what's still to do.
+- **Battery charge was hard to see**, and it decides when modules shut down. Decided: the whole Power chip fills to the battery's charge, marked with the shedding floors, with the net gain or draw as its number.
+- **Docking needs a visible progress meter.** Decided: a module fills with colour as it docks, and the same for every timed wait on a module (hook-up, unloading, handover), with the time left in its inspector.
+- **Contracts need a visual progress meter, and an outcome people notice.** Decided: a bar per running contract and a light per hold; outcomes as notice cards (not modal), which stay until dismissed when a contract fails, and still go to the ticker.
+- **Decisions should stop the clock.** Decided: a pop-up that needs a choice pauses the game, and the earlier speed returns after the choice or Later. A setting turns this off.
+- **Before the lab, contracts were too sparse to earn a module launch**, which risks disengagement. Decided: the board offers only contracts the station could meet, topped up every orbit, with at most one greyed "needs a lab" teaser.
+- **Contracts need more variety.** Decided: contracts generated from templates with realistic goals and sponsors, sized to what the station can do now: its own spec.
+- **Ports are hard to tell apart without text.** Decided: docking ports drawn in amber as well as as rings; free docking ports pulse while a spacecraft waits; and hovering any part shows its key figures (a port's kind and what it joins, a module's temperature, power and crew).
+- **Crew rotation makes little sense without fatigue or health.** Decided: hidden in the planner until a later chapter adds long-stay effects; the code stays.
+
 ## Deferred
 
 Revisit after the prototype has been played:

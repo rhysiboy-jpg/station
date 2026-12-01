@@ -113,14 +113,22 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void }): Ch
       const done = GUIDE_DONE[c.chapter - 1] ?? [];
       const skipped = read(GUIDE_KEY)[key(station)] === "done";
       const step = steps.findIndex((_, i) => !done[i]?.(station));
-      const show = hintsEnabled() && !skipped && step !== -1 && dialog.hidden && !document.body.classList.contains("starting");
+      // Once the first steps are done, the card carries on with what's left of the chapter.
+      const left = c.milestones.filter((m) => !m.met);
+      const met = c.milestones.length - left.length;
+      const show =
+        hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden && !document.body.classList.contains("starting");
       card.hidden = !show;
       if (show) {
-        const s = steps[step] as (typeof steps)[number];
-        const inner =
-          `<p class="tour-count">Chapter ${c.chapter} · step ${step + 1} of ${steps.length}</p>` +
-          `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
-          `<div class="tour-actions"><span class="muted">Do this to carry on</span><button type="button" data-skip>Skip guide</button></div>`;
+        const s = steps[step];
+        const progress = `${met} of ${c.milestones.length} milestones done`;
+        const inner = s
+          ? `<p class="tour-count">Chapter ${c.chapter} · first step ${step + 1} of ${steps.length} · ${progress}</p>` +
+            `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
+            `<div class="tour-actions"><span class="muted">Do this to carry on</span><button type="button" data-skip>Skip guide</button></div>`
+          : `<p class="tour-count">Chapter ${c.chapter} · ${progress}</p>` +
+            `<h2 class="tour-title">Still to do</h2><ul class="tour-text milestones">${left.map((m) => `<li>○ ${m.label}</li>`).join("")}</ul>` +
+            `<div class="tour-actions"><span class="muted">Mission has the details</span><button type="button" data-skip>Hide</button></div>`;
         const next = document.createElement("div");
         next.innerHTML = inner;
         if (!patch(card, next)) card.replaceChildren(...next.childNodes);
