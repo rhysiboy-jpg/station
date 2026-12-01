@@ -38,6 +38,10 @@ _Avoid_: Link, joint, edge
 A **Connection** between two **Pressurised** **Modules**: crew and air pass through it, as well as power, heat and data. Drawn as two thin lines across the gap.
 _Avoid_: Door, airlock (that's a module crew go outside from)
 
+**Part readout**:
+A small card that names whatever is under the pointer (a **Module**, a **Port** or a piece of **Equipment**) and its key figures in words, leading with the overlay showing.
+_Avoid_: Tooltip (fine in code), hover card
+
 **Truss joint**:
 A **Connection** involving an unpressurised **Module** (**Truss**): it carries power, heat and data, but no crew or air. Drawn as one solid bar.
 _Avoid_: Strut, mount

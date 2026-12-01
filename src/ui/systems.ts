@@ -4,6 +4,7 @@
 // system's detail below and, for a network, shows its overlay: detail on
 // demand, tied to the map. Each chip's figure comes from its detail's headline
 // row, so there's one source for every number.
+import { BATTERY_FLOORS, powerOf, type Station } from "../sim";
 import type { OverlayKind } from "../view/overlays";
 
 export type SystemId = "power" | "heat" | "air" | "water" | "data" | "crew" | "food";
@@ -62,8 +63,11 @@ export interface SystemsActions {
 }
 
 export interface Systems {
-  render(campaign: boolean): void;
+  render(station: Station): void;
 }
+
+/** The shedding floors above empty, as fractions of charge, lowest first. */
+const FLOORS = Object.values(BATTERY_FLOORS).filter((f) => f > 0).sort((a, b) => a - b);
 
 export function bindSystems(actions: SystemsActions): Systems {
   const strip = document.getElementById("systems") as HTMLElement;
@@ -95,7 +99,25 @@ export function bindSystems(actions: SystemsActions): Systems {
   });
 
   return {
-    render(campaign) {
+    render(station) {
+      const campaign = station.campaign !== null;
+      // The Power chip fills to the batteries' charge, with a mark at each shedding floor.
+      const power = powerOf(station);
+      const charge = power.capacity > 0 ? power.stored / power.capacity : null;
+      const gauge = strip.querySelector<HTMLElement>('[data-system="power"]');
+      if (gauge) {
+        gauge.classList.toggle("gauge", charge !== null);
+        gauge.style.setProperty("--charge", charge === null ? "0%" : `${(charge * 100).toFixed(1)}%`);
+        gauge.title = charge === null ? "Power: no batteries" : `Batteries at ${Math.round(charge * 100)}%. Each mark is a shedding floor.`;
+        if (!gauge.querySelector(".floor")) {
+          for (const f of FLOORS) {
+            const mark = document.createElement("span");
+            mark.className = "floor";
+            mark.style.left = `${f * 100}%`;
+            gauge.append(mark);
+          }
+        }
+      }
       const overlay = actions.overlay();
       if (overlay && overlay !== "bottlenecks") chosen = null;
       const open = chosen ?? CHIPS.find((c) => c.overlay === overlay)?.id ?? null;
@@ -106,9 +128,14 @@ export function bindSystems(actions: SystemsActions): Systems {
         const text = source?.textContent ?? "–";
         const level = source?.className ?? "";
         const value = button.querySelector(".chip-value") as HTMLElement;
-        const shown = c.short && headline === c.headline ? c.short(text, level) : text;
+        // In the chip, "135 kg aboard" is just "135 kg": the chip is narrow, the label says Water.
+        const shown = c.short && headline === c.headline ? c.short(text, level) : text.replace(/ aboard$/, "");
         if (value.textContent !== shown) value.textContent = shown;
-        const state = level.includes("bad") ? "bad" : level.includes("warn") ? "warn" : level.includes("good") ? "good" : "";
+        let state = level.includes("bad") ? "bad" : level.includes("warn") ? "warn" : level.includes("good") ? "good" : "";
+        // The Power chip's colour is the charge: yellow below the first shedding floor, red below the last.
+        if (c.id === "power" && charge !== null && level !== "bad") {
+          state = charge < (FLOORS[0] ?? 0) ? "bad" : charge < (FLOORS.at(-1) ?? 0) ? "warn" : "good";
+        }
         if (value.className !== `chip-value ${state}`) value.className = `chip-value ${state}`;
         button.classList.toggle("alert", state === "bad" || state === "warn");
         button.setAttribute("aria-pressed", String(open === c.id));

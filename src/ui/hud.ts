@@ -2,6 +2,8 @@
 import { patch } from "./patch";
 import {
   AIR_LIMITS,
+  moduleWaitsOf,
+  timeToShed,
   cutOffFromAirOf,
   levelAbove,
   levelBelow,
@@ -72,6 +74,12 @@ export function renderStatus(station: Station): void {
     `${power.production.toFixed(1)} / ${power.draw.toFixed(1)}${power.draw < power.demand ? ` of ${power.demand.toFixed(1)}` : ""} kW`,
   );
   const charge = power.capacity > 0 ? power.stored / power.capacity : 0;
+  const shed = timeToShed(power);
+  status(
+    "power-shed",
+    shed ? `${TIER_NAMES[shed.priority]} in ${Math.ceil(shed.ticks / TICKS_PER_SECOND_AT_1X)}s at 1×` : power.balance >= 0 ? "nothing: charging" : "–",
+    shed ? (shed.priority <= 2 ? "bad" : "warn") : "",
+  );
   text(
     "power-stored",
     power.capacity > 0 ? `${power.stored.toFixed(2)} / ${power.capacity.toFixed(0)} kWh · ${Math.round(charge * 100)}%` : "none",
@@ -240,6 +248,14 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   const html: string[] = [];
   html.push(`<h2>${type.name}</h2>`);
   html.push(`<p class="muted">${type.width}×${type.height} · ${type.pressurised ? "pressurised" : "unpressurised"}</p>`);
+  // A timed wait: how far along, and how long is left.
+  const wait = moduleWaitsOf(station).find((w) => w.moduleId === module.id);
+  if (wait) {
+    const left = seconds(wait.ticksLeft);
+    const what = { docking: "Docking", "hook-up": "Hook-up", unloading: "Unloading", handover: "Handover" }[wait.kind];
+    const crewWork = wait.kind === "hook-up" || wait.kind === "unloading";
+    html.push(`<p class="small wait">${what} · ${Math.floor(wait.progress * 100)}% · ${crewWork ? `about ${left} of crew work left` : `${left} left`} at 1×</p>`);
+  }
   if (failure && (failure.offline || failure.level !== "ok")) {
     html.push(`<h3>Status</h3><dl class="totals">`);
     if (failure.offline) {

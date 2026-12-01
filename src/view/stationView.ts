@@ -9,10 +9,12 @@ import {
   MODULE_TYPES,
   portsOf,
   type EquipmentTypeId,
+  type ModuleWait,
   type PlacedModule,
   type PlacedModulePort,
   type PlacedPort,
   type Placement,
+  type Side,
   type Station,
 } from "../sim";
 import type { ConnectionOverlay, Overlay } from "./overlays";
@@ -58,6 +60,10 @@ export interface StationDrawOptions {
   showFreeHardpoints?: boolean;
   /** A network overlay: a tint and figure per module; modules off the network are drawn dimmed. */
   overlay?: Overlay;
+  /** Timed waits on modules (docking, hook-up, unloading, handover): each fills its module from its docking side. */
+  waits?: ModuleWait[];
+  /** 0 to 1 while a spacecraft waits in orbit: free docking ports pulse. */
+  pulse?: number;
   /** Warning level and offline state per module, drawn as a ring whatever the overlay. */
   status?: Record<number, { level: "ok" | "yellow" | "red"; offline: boolean }>;
 }
@@ -88,10 +94,14 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       layer.addChild(drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning)));
     }
     layer.addChild(body);
+    const wait = options.waits?.find((w) => w.moduleId === module.id);
+    const from = wait ? sideJoined(station, module) : undefined;
+    if (wait) layer.addChild(drawFill(module, wait.progress, from ?? "west"));
     if (options.selected === module.id) layer.addChild(drawStatusRing(module, palette.selected, 7));
     for (const port of portsOf(module)) {
       const joint = joints.get(portKey(port));
       layer.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
+      if (port.kind === "docking" && !joint && options.pulse !== undefined) layer.addChild(drawPulse(port, options.pulse));
     }
     if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module));
     for (const hardpoint of hardpointsOf(station, module)) {
@@ -100,7 +110,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
     layer.addChild(drawSlots(module));
-    const joining = module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label };
+    const joining =
+      (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
+      (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
     layer.addChild(
       drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : joining || options.overlay?.modules[module.id]),
     );
@@ -283,6 +295,35 @@ function drawConnection(connection: ConnectionOverlay): Container {
   tag.position.set(f.x + f.out[0] * MODULE_INSET + f.along[0] * 18, f.y + f.out[1] * MODULE_INSET + f.along[1] * 18);
   layer.addChild(tag);
   return layer;
+}
+
+const WAIT_LABEL: Record<ModuleWait["kind"], string> = { docking: "DOCKING", "hook-up": "HOOK-UP", unloading: "UNLOAD", handover: "HANDOVER" };
+
+/** The side of a module that's joined to the station (its docking side), if any. */
+function sideJoined(station: Station, module: PlacedModule): Side | undefined {
+  const link = connectionsOf(station).find((c) => c.a.moduleId === module.id || c.b.moduleId === module.id);
+  if (!link) return undefined;
+  return (link.a.moduleId === module.id ? link.a : link.b).port.side;
+}
+
+/** A timed wait filling its module with colour, growing from its docking side. */
+function drawFill(placement: Placement, progress: number, from: Side): Graphics {
+  const { left, top, width, height } = bounds(placement);
+  const p = Math.max(0, Math.min(1, progress));
+  const across = from === "east" || from === "west";
+  const w = across ? width * p : width;
+  const h = across ? height : height * p;
+  const x = from === "east" ? left + width - w : left;
+  const y = from === "south" ? top + height - h : top;
+  return new Graphics().roundRect(x, y, w, h, 4).fill({ color: palette.progressFill, alpha: 0.55 });
+}
+
+/** A ring widening and fading out of a free docking port while a spacecraft waits. */
+function drawPulse(port: PlacedModulePort, pulse: number): Graphics {
+  const f = edgeFrame(port);
+  return new Graphics()
+    .circle(f.x + f.out[0] * DOCKING_RING, f.y + f.out[1] * DOCKING_RING, DOCKING_RING + 7 * pulse)
+    .stroke({ width: 2, color: palette.dockingPort, alpha: 1 - pulse });
 }
 
 /** What a joined port's connection carries: a hatch passes crew and air too; a truss joint doesn't. */
