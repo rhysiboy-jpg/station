@@ -20,10 +20,12 @@ import {
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
   orbitOf,
+  portsOf,
   TICKS_PER_ORBIT,
   type Command,
   type EquipmentTypeId,
   type ModuleTypeId,
+  type Placement,
   type Rotation,
   type Station,
 } from "./index";
@@ -42,13 +44,29 @@ function tryRun(station: Station, command: Command): Station {
   return result.ok ? result.station : station;
 }
 
-/** The first free port a module fits, scanning outward from the core node. */
+const STEP = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] } as const;
+
+/** Whether a placement would join a pressurised module: a pressurised module joined only through truss gets no air. */
+function joinsPressurised(station: Station, placement: Placement): boolean {
+  return portsOf(placement).some((p) =>
+    station.modules.some(
+      (m) =>
+        MODULE_TYPES[m.type].pressurised &&
+        portsOf(m).some((q) => q.x === p.x + STEP[p.side][0] && q.y === p.y + STEP[p.side][1] && q.x + STEP[q.side][0] === p.x && q.y + STEP[q.side][1] === p.y),
+    ),
+  );
+}
+
+/** The first free port a module fits, scanning outward from the hub: a pressurised module at a pressurised module's port. */
 function findPort(station: Station, module: ModuleTypeId): { position: { x: number; y: number }; rotation: Rotation } | null {
   for (let r = 1; r <= 8; r++) {
     for (let y = -r; y <= r; y++) {
       for (let x = -r; x <= r; x++) {
         for (const rotation of [0, 90, 180, 270] as Rotation[]) {
-          if (checkPlacement(station, { type: module, position: { x, y }, rotation }).ok) return { position: { x, y }, rotation };
+          const placement = { type: module, position: { x, y }, rotation };
+          if (!checkPlacement(station, placement).ok) continue;
+          if (MODULE_TYPES[module].pressurised && !joinsPressurised(station, placement)) continue;
+          return { position: { x, y }, rotation };
         }
       }
     }

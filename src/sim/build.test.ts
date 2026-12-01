@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MODULE_TYPES } from "./index";
 
 describe("module types", () => {
-  it("include the six prototype modules, and the campaign's airlock module and escape vehicle", () => {
+  it("include the six prototype modules, and the campaign's airlock module, escape vehicle and docking hub", () => {
     expect(Object.keys(MODULE_TYPES).sort()).toEqual(
-      ["airlock", "core-node", "corridor", "crew-vehicle", "habitat", "lab", "life-support", "truss"].sort(),
+      ["airlock", "core-node", "corridor", "crew-vehicle", "docking-hub", "habitat", "lab", "life-support", "truss"].sort(),
     );
   });
 
@@ -92,20 +92,20 @@ describe("rotating a module", () => {
   it("turns its ports clockwise with it", () => {
     // Unrotated: north port on the top-left cell, south port on the bottom-right cell.
     expect(portsOf(habitat(0))).toEqual([
-      { x: 0, y: 0, side: "north" },
-      { x: 1, y: 2, side: "south" },
+      { x: 0, y: 0, side: "north", kind: "module" },
+      { x: 1, y: 2, side: "south", kind: "module" },
     ]);
     expect(portsOf(habitat(90))).toEqual([
-      { x: 2, y: 0, side: "east" },
-      { x: 0, y: 1, side: "west" },
+      { x: 2, y: 0, side: "east", kind: "module" },
+      { x: 0, y: 1, side: "west", kind: "module" },
     ]);
     expect(portsOf(habitat(180))).toEqual([
-      { x: 1, y: 2, side: "south" },
-      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 2, side: "south", kind: "module" },
+      { x: 0, y: 0, side: "north", kind: "module" },
     ]);
     expect(portsOf(habitat(270))).toEqual([
-      { x: 0, y: 1, side: "west" },
-      { x: 2, y: 0, side: "east" },
+      { x: 0, y: 1, side: "west", kind: "module" },
+      { x: 2, y: 0, side: "east", kind: "module" },
     ]);
   });
 

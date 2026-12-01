@@ -131,6 +131,20 @@ describe.each(modules)("module %s", (_id, type) => {
     expect(type.capacity.heat).toBeLessThanOrEqual(type.capacity.power);
   });
 
+  it("M12: a spacecraft has a single docking port; a module with docking ports also has module ports", () => {
+    const kinds = type.ports.map((p) => ("kind" in p ? p.kind : "module"));
+    for (const kind of kinds) expect(["module", "docking"]).toContain(kind);
+    const spacecraft = kinds.every((k) => k === "docking");
+    if (spacecraft) expect(kinds).toHaveLength(1);
+    if (spacecraft) expect(type.buildable).toBe(false);
+    expect(type.seats > 0 ? spacecraft : true).toBe(true);
+  });
+
+  it("M13: buildable and orderable, unless it's a spacecraft or the campaign's docking hub", () => {
+    const spacecraft = type.ports.every((p) => "kind" in p && p.kind === "docking");
+    expect(type.buildable).toBe(!spacecraft && type.name !== "Docking hub");
+  });
+
   it("M7: its own systems draw no more than 0.2 kW per cell", () => {
     expect(type.draw).toBeGreaterThanOrEqual(0);
     expect(type.draw).toBeLessThanOrEqual(0.2 * cells + 1e-9);
@@ -307,8 +321,8 @@ describe("unlocks (rule U2)", () => {
     expect(u.price > 0).toBe(u.orbits > 0);
   });
 
-  it("every module the campaign can't start with is behind an unlock, except the escape vehicle", () => {
-    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle"];
+  it("every module the campaign can't start with is behind an unlock, except spacecraft and the docking hub", () => {
+    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "docking-hub"];
     const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });

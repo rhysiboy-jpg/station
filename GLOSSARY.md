@@ -15,8 +15,16 @@ A fixed-size rectangular hull piece placed on the grid, such as a habitat, lab o
 _Avoid_: Room, building, block, part
 
 **Port**:
-A fixed point on a **Module**'s edge where it can join another **Module**'s **Port**.
+A fixed point on a **Module**'s edge where it can join another **Module**'s **Port**. Unless it's a **Docking port**, it's a module port: new **Modules** join only there.
 _Avoid_: Docking point, socket, connector
+
+**Docking port**:
+A **Port** kept for spacecraft, such as **Escape vehicles**: they **Dock** only there, and no **Module** may join at or stand in front of one. Drawn as a ring.
+_Avoid_: Docking point, berth
+
+**Docking hub**:
+The campaign's first **Module**: a node with **Docking ports** east and west and module **Ports** north and south. It can't be ordered or removed; the ordinary core node can be ordered, as a junction.
+_Avoid_: Docking node (that's the unlock with extra docking ports), starting node
 
 **Connection**:
 Two aligned **Ports** joined together. Each has a capacity limit per **Network**.
@@ -231,7 +239,7 @@ A crew spacecraft docked to the **Station**, ready to take its crew home. Crew a
 _Avoid_: Lifeboat (fine in UI text), capsule
 
 **Dock**:
-How a launched **Module** joins the **Station**: it flies itself to a free **Port** the player picks and attaches over a short time.
+How a launched **Module** or spacecraft joins the **Station**: it flies itself to a free **Port** of its kind the player picks (a **Docking port** for a spacecraft) and attaches over a short time.
 _Avoid_: Berth (that's done by a robotic arm), attach
 
 **Hook-up**:
@@ -239,7 +247,7 @@ The **Spacewalk** that connects a newly docked complex **Module**'s power, heat,
 _Avoid_: Outfitting, plumbing
 
 **Airlock**:
-A small **Pressurised Module** that **Spacewalks** start from. Work takes longer the further it is from an airlock. The core node serves as a basic one.
+A small **Pressurised Module** that **Spacewalks** start from. Work takes longer the further it is from an airlock. The core node and the **Docking hub** serve as basic ones.
 _Avoid_: Hatch (a **Hatch** is the door on a **Connection**)
 
 **Cargo hold**:

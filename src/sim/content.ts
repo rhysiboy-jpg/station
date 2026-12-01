@@ -10,6 +10,17 @@ export interface PortDefinition {
   side: Side;
 }
 
+/**
+ * A module port joins modules; a docking port is kept for spacecraft (campaign).
+ * New parts join only at ports of their own kind. Ports are module ports
+ * unless they say otherwise.
+ */
+export type PortKind = "module" | "docking";
+
+export interface Port extends PortDefinition {
+  kind?: PortKind;
+}
+
 export interface ModuleType {
   name: string;
   /** Short label drawn on the module. */
@@ -19,11 +30,16 @@ export interface ModuleType {
   height: number;
   /** Holds air and crew. Only pressurised modules join the air network. */
   pressurised: boolean;
-  /** Spacewalks start here (campaign). The core node serves as a basic one. */
+  /** Spacewalks start here (campaign). The core node and docking hub serve as basic ones. */
   airlock: boolean;
   /** Seats home, if it's a docked spacecraft (campaign). Crew aboard can never outnumber seats. */
   seats: number;
-  ports: PortDefinition[];
+  /**
+   * Whether it can be built in the sandbox and ordered in the campaign.
+   * Spacecraft arrive by themselves; the docking hub is only ever the campaign's start.
+   */
+  buildable: boolean;
+  ports: Port[];
   /** Number of internal slots for equipment. */
   slots: number;
   /** External hardpoints, each on one face of one cell. Never on the same edge as a port. */
@@ -64,11 +80,40 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: true,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "east" },
       { x: 0, y: 0, side: "south" },
       { x: 0, y: 0, side: "west" },
+    ],
+    slots: 1,
+    hardpoints: [],
+    draw: 0.2,
+    capacity: { power: 12, heat: 8, air: 0.07 },
+    volume: 20,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 300,
+  },
+  // The campaign's start: a node whose east and west ports are docking ports,
+  // kept for spacecraft, and whose north and south ports take modules. Like the
+  // core node, it's a basic airlock. Never ordered.
+  "docking-hub": {
+    name: "Docking hub",
+    short: "HUB",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: true,
+    seats: 0,
+    buildable: false,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 0, side: "east", kind: "docking" },
+      { x: 0, y: 0, side: "south" },
+      { x: 0, y: 0, side: "west", kind: "docking" },
     ],
     slots: 1,
     hardpoints: [],
@@ -88,6 +133,7 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: false,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 2, side: "south" },
@@ -113,6 +159,7 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: false,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 2, side: "south" },
@@ -138,6 +185,7 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: false,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "south" },
@@ -163,6 +211,7 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: false,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
@@ -188,6 +237,7 @@ export const MODULE_TYPES = {
     pressurised: false,
     airlock: false,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 1, side: "east" },
@@ -219,6 +269,7 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: true,
     seats: 0,
+    buildable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
       { x: 0, y: 0, side: "south" },
@@ -243,7 +294,8 @@ export const MODULE_TYPES = {
     pressurised: true,
     airlock: false,
     seats: 3,
-    ports: [{ x: 0, y: 0, side: "east" }],
+    buildable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
     slots: 0,
     hardpoints: [],
     draw: 0,
@@ -513,7 +565,7 @@ export const SCORE = { base: 1000, perPart: 20, perOrbitForGoals: 50, minimum: 1
 
 /**
  * How a campaign starts. Money is in millions of dollars ($M). The starting
- * station just holds 2 crew through eclipse: a core node (a basic airlock),
+ * station just holds 2 crew through eclipse: a docking hub (a basic airlock),
  * a habitat, a life support module, and truss with power, storage and cooling.
  */
 export const CAMPAIGN_START = {
@@ -641,6 +693,8 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
 /** Modules arrive on vehicles that can carry them (later). */
 export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   "core-node": { mass: 9000, price: 40 },
+  // Never ordered: the campaign starts with it.
+  "docking-hub": { mass: 9000, price: 40 },
   corridor: { mass: 4000, price: 20 },
   habitat: { mass: 15000, price: 90 },
   "life-support": { mass: 8000, price: 50 },
@@ -942,7 +996,7 @@ export const CHAPTERS: Chapter[] = [
   {
     title: "Seed",
     briefing: [
-      "Welcome aboard. Your station is small but working: a core node, a habitat, life support, power and cooling, and an escape vehicle for your crew of two.",
+      "Welcome aboard. Your station is small but working: a docking hub, a habitat, life support, power and cooling, and an escape vehicle for your crew of two at the hub's west docking port. The east docking port is free for visiting spacecraft.",
       "From here on, everything you add is paid for, launched and installed by your crew. Funding comes every orbit, and how much depends on public interest.",
       "Your first job is to prove the station can earn its keep. Keep the crew safe, get a first launch up and its cargo installed, and finish a first contract.",
     ],

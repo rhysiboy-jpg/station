@@ -69,9 +69,9 @@ describe("a crew launch", () => {
     const here = advance(ordered, WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
 
     expect(report(here).arrivals).toEqual([expect.objectContaining({ module: "crew-vehicle", crew: 2 })]);
-    // Dock it north of the core node.
+    // Dock it at the hub's free east docking port, facing west.
     const id = report(here).arrivals[0]?.id ?? 0;
-    const docking = run(here, { type: "dock", arrivalId: id, position: { x: 0, y: -1 }, rotation: 90 });
+    const docking = run(here, { type: "dock", arrivalId: id, position: { x: 1, y: 0 }, rotation: 180 });
     const docked = advance(docking, DOCKING_TICKS);
 
     expect(vehicles(docked)).toHaveLength(2);

@@ -5,6 +5,7 @@ import {
   campaignOf,
   createCampaign,
   dataOf,
+  DOCKING_TICKS,
   MODULE_TYPES,
   SPACEWALK,
   spacewalkTicks,
@@ -36,11 +37,12 @@ const outside = (moduleId: number, index: number, equipment: EquipmentTypeId): C
   equipment,
 });
 
-// The starting station: core node (1, the airlock), truss (2) east with panels on hardpoints 0 and 1
+// The starting station: docking hub (1, the airlock), truss (2) north with panels on hardpoints 0 and 1
 // and a radiator on 3; habitat (3); life support module (4) with a radiator on hardpoint 1.
 
 describe("the airlock", () => {
-  it("is the core node, from the start", () => {
+  it("is the docking hub, from the start, as the core node is", () => {
+    expect(MODULE_TYPES["docking-hub"].airlock).toBe(true);
     expect(MODULE_TYPES["core-node"].airlock).toBe(true);
   });
 });
@@ -78,7 +80,11 @@ describe("a spacewalk", () => {
   });
 
   it("is refused onto a blocked or taken hardpoint, or one with equipment already", () => {
-    const station = stocked({ radiator: 2 });
+    // Two core nodes off the truss's east port, the lower one in front of the truss's hardpoint 2.
+    const base = stocked({ radiator: 2 });
+    const two = { ...base, campaign: { ...campaign(base), arrivals: [{ id: 1, module: "core-node" as const }, { id: 2, module: "core-node" as const }], nextArrivalId: 3 } };
+    const first = advance(run(two, { type: "dock", arrivalId: 1, position: { x: 1, y: -2 }, rotation: 0 }), DOCKING_TICKS);
+    const station = advance(run(first, { type: "dock", arrivalId: 2, position: { x: 1, y: -1 }, rotation: 0 }), DOCKING_TICKS);
 
     expect(applyCommand(station, outside(2, 0, "radiator"))).toMatchObject({ ok: false, reason: "slot-full" });
     expect(applyCommand(station, outside(2, 2, "radiator"))).toMatchObject({ ok: false, reason: "blocked" });

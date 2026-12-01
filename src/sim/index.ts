@@ -41,7 +41,7 @@ export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsOf } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
 export { footprintOf, portsOf, sizeOf } from "./geometry";
-export type { GridCell, PlacedPort, Placement, Rotation } from "./geometry";
+export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
 export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, BATTERY_FLOORS,
   CREW,
   AIR_LIMITS,

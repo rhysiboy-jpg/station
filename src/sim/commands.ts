@@ -193,7 +193,8 @@ function remove(station: Station, moduleId: ModuleId): CommandResult {
     return { ok: false, reason: "no-such-module", message: "There is no module there." };
   }
   if (index === 0) {
-    return { ok: false, reason: "core-node", message: "The core node is the seed of the station and can't be removed." };
+    const seed = MODULE_TYPES[station.modules[0]?.type ?? "core-node"].name.toLowerCase();
+    return { ok: false, reason: "core-node", message: `The ${seed} is the seed of the station and can't be removed.` };
   }
 
   if ((station.modules[index]?.crew ?? 0) > 0) {
