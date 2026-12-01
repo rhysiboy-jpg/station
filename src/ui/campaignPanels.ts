@@ -18,6 +18,7 @@ import {
   needsDockingPort,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
+  TICKS_PER_SECOND_AT_1X,
   type Command,
   type EquipmentTypeId,
   type JobReport,
@@ -375,9 +376,19 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       const contracts: string[] = [];
       for (const k of c.contracts) {
         const check = (met: boolean, label: string) => `<li class="${met ? "good" : "warn"}">${met ? "✓" : "✗"} ${label}</li>`;
+        // A light per hold: green while held; red with how long it's been broken and how long until it fails.
+        const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
         const lines = [
-          ...k.holds.map((h) => check(h.met, h.label)),
-          ...k.goals.map((g) => `<li class="${g.met ? "good" : ""}">${g.label}: ${g.value.toFixed(1)} / ${g.target}</li>`),
+          ...k.holds.map((h) =>
+            h.met
+              ? `<li class="good hold"><span class="light good"></span>${h.label}</li>`
+              : `<li class="bad hold"><span class="light bad"></span>${h.label} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}</li>`,
+          ),
+          ...k.goals.map(
+            (g) =>
+              `<li class="${g.met ? "good" : ""}">${g.label}: ${g.value.toFixed(1)} of ${g.target}` +
+              `<span class="job-bar goal-bar"><span style="width:${Math.round(Math.min(1, g.value / g.target) * 100)}%"></span></span></li>`,
+          ),
         ];
         const e = k.experiment;
         if (e) {
@@ -415,6 +426,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
           `<div class="contract running"><span><strong>${k.contract.title}</strong> <small>${k.contract.sponsor}</small><br />` +
             `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · ${pays}</small></span>` +
             `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it">Abandon</button>` +
+            `<span class="job-bar contract-bar" title="${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used"><span style="width:${Math.round(k.elapsed * 100)}%"></span></span>` +
             `<ul class="conditions">${lines.join("")}</ul></div>`,
         );
       }

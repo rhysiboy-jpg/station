@@ -14,7 +14,7 @@ export { moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export { linksFor } from "./placement";
-export type { ContractProgress, ContractRun, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
+export type { ContractOutcome, ContractProgress, ContractRun, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
 export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";

@@ -597,3 +597,13 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* A contract the station can't meet yet: shown greyed, to say what it opens up. */
 .contract.teaser { opacity: 0.55; }
 .contract.teaser .needs { color: var(--warning); }
+
+/* Contract progress: time used, a light per hold, goals as bars. */
+.contract-bar { margin-top: 4px; }
+.goal-bar { display: block; margin-top: 2px; }
+.conditions .light { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: middle; }
+.conditions .light.good { background: var(--good, #8be08b); }
+.conditions .light.bad { background: var(--danger); }
+/* An outcome notice: met in green, failed in red; a failure stays until dismissed. */
+.notice.outcome.met { border-color: var(--good, #8be08b); }
+.notice.outcome.failed { border-color: var(--danger); }

@@ -318,6 +318,25 @@ function readCampaign(value: unknown): CampaignState | null {
             };
           }),
     nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
+    // Campaigns saved before outcome notices have none to show.
+    outcomes:
+      c.outcomes === undefined
+        ? []
+        : array(c.outcomes, "campaign.outcomes").map((v, i) => {
+            const o = object(v, `campaign.outcomes.${i}`);
+            const text = (x: unknown, f: string) => (typeof x === "string" ? x : fail(`Part of the save is broken: ${f} isn't text.`));
+            return {
+              id: wholeNumber(o.id, `campaign.outcomes.${i}.id`),
+              tick: wholeNumber(o.tick, `campaign.outcomes.${i}.tick`),
+              title: text(o.title, `campaign.outcomes.${i}.title`),
+              sponsor: text(o.sponsor, `campaign.outcomes.${i}.sponsor`),
+              met: o.met === true,
+              reason: o.reason === null || o.reason === undefined ? null : text(o.reason, `campaign.outcomes.${i}.reason`),
+              money: finite(o.money, `campaign.outcomes.${i}.money`),
+              publicInterest: finite(o.publicInterest, `campaign.outcomes.${i}.publicInterest`),
+            };
+          }),
+    nextOutcomeId: c.nextOutcomeId === undefined ? 1 : wholeNumber(c.nextOutcomeId, "campaign.nextOutcomeId"),
     // Campaigns saved before crew decisions have none waiting.
     decisions:
       c.decisions === undefined

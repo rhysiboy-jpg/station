@@ -101,7 +101,10 @@ export interface ContractProgress {
   contract: Contract;
   /** Orbits until it ends: holds are met, or goals are missed. */
   orbitsLeft: number;
-  holds: HoldProgress[];
+  /** Share of its length used so far, 0 to 1. */
+  elapsed: number;
+  /** Each hold, with how many ticks it has been broken in a row (0 while met). */
+  holds: (HoldProgress & { brokenTicks: number })[];
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
 }
@@ -144,6 +147,23 @@ export interface ContractEnding {
   text: string;
   money: number;
   publicInterest: number;
+  /** Why it failed, in words, for its outcome notice. */
+  reason?: string;
+}
+
+/** How a contract ended, kept for its outcome notice. */
+export interface ContractOutcome {
+  id: number;
+  tick: number;
+  title: string;
+  sponsor: string;
+  met: boolean;
+  /** Why it failed; null when met. */
+  reason: string | null;
+  /** $M paid (positive) or charged (negative). */
+  money: number;
+  /** Points of public interest gained or lost. */
+  publicInterest: number;
 }
 
 export function contractProgress(station: Station, run: ContractRun, power: PowerReport): ContractProgress {
@@ -152,6 +172,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
     id: run.id,
     contract,
     orbitsLeft: Math.max(0, (run.acceptedTick + contract.orbits * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT),
+    elapsed: Math.min(1, Math.max(0, (station.tick - run.acceptedTick) / (contract.orbits * TICKS_PER_ORBIT))),
     holds: contract.holds.map((hold, i) => {
       const reading = holdReading(station, hold, power);
       return {
@@ -159,6 +180,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
         label: holdLabel(hold),
         ...reading,
         ticksToFail: reading.met ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
+        brokenTicks: reading.met ? 0 : (run.lapses[i] ?? 0),
       };
     }),
     goals: contract.goals.map((goal) => goalReading(station, run, goal)),
@@ -335,12 +357,14 @@ function delivered(contract: Contract, quality: number): ContractEnding {
 function failedQuality(contract: Contract, quality: number): ContractEnding {
   return {
     text: `${contract.sponsor}: “${contract.title}” failed at ${Math.round(quality * 100)}% quality, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed.`,
+    reason: `its quality was ${Math.round(quality * 100)}%, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed`,
     ...terms(contract.penalty, -1),
   };
 }
 
-function missed(contract: Contract, how: "missed" | "abandoned"): ContractEnding {
+function missed(contract: Contract, how: "missed" | "abandoned", reason?: string): ContractEnding {
   return {
+    reason: reason ?? how,
     text: `${contract.sponsor}: “${contract.title}” was ${how}. A $${contract.penalty.money.toFixed(1)}M fee is due.`,
     ...terms(contract.penalty, -1),
   };
@@ -360,9 +384,10 @@ export function judgeContracts(
   const tick = before.tick + 1;
   for (const run of runs) {
     const contract = contractById(run.contract);
-    const finish = (ok: boolean) => ended.push({ ...(ok ? met(contract) : missed(contract, "missed")), contract: run.contract, met: ok });
+    const finish = (ok: boolean, reason?: string) =>
+      ended.push({ ...(ok ? met(contract) : missed(contract, "missed", reason)), contract: run.contract, met: ok });
     if (before.abandoned) {
-      finish(false);
+      finish(false, "the station was abandoned");
       continue;
     }
     const timeUp = tick - run.acceptedTick >= contract.orbits * TICKS_PER_ORBIT;
@@ -372,7 +397,7 @@ export function judgeContracts(
       if (e.downlinkedAtFinish !== null) {
         if (before.downlinked - e.downlinkedAtFinish >= contract.experiment.dataGB) {
           ended.push({ ...delivered(contract, quality), contract: run.contract, met: true });
-        } else if (timeUp) finish(false);
+        } else if (timeUp) finish(false, "its results didn't reach Earth in time");
         else running.push(run);
         continue;
       }
@@ -395,20 +420,24 @@ export function judgeContracts(
         }
         next = { ...next, rack: null, downlinkedAtFinish: before.downlinked };
       } else if (timeUp) {
-        finish(false);
+        finish(false, "the experiment didn't finish in time");
         continue;
       }
       running.push({ ...run, experiment: next });
       continue;
     }
     const lapses = contract.holds.map((hold, i) => (holdReading(before, hold, power).met ? 0 : (run.lapses[i] ?? 0) + 1));
-    if (lapses.some((lapse) => lapse > CHALLENGE_LAPSE_TICKS)) {
-      finish(false);
+    const broken = contract.holds.findIndex((_, i) => (lapses[i] ?? 0) > CHALLENGE_LAPSE_TICKS);
+    if (broken !== -1) {
+      const hold = contract.holds[broken];
+      finish(false, hold ? `"${holdLabel(hold)}" broke for too long` : "a hold broke for too long");
       continue;
     }
-    const goalsMet = contract.goals.every((goal) => goalReading(before, run, goal).met);
+    const goals = contract.goals.map((goal) => goalReading(before, run, goal));
+    const goalsMet = goals.every((g) => g.met);
+    const short = goals.find((g) => !g.met);
     if (contract.goals.length > 0 && goalsMet) finish(true);
-    else if (timeUp) finish(goalsMet);
+    else if (timeUp) finish(goalsMet, short ? `"${short.label}" reached only ${short.value.toFixed(1)} of ${short.target} in time` : undefined);
     else running.push({ ...run, lapses });
   }
   return { running, ended };
