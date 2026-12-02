@@ -4,17 +4,15 @@
 // chips, so it no longer reads them back from another panel's elements. Pure:
 // no DOM.
 import {
-  AIR_LIMITS,
   FOOD_LOW_ORBITS,
-  levelAbove,
-  levelBelow,
   orbitOf,
   stationReadings,
-  TEMPERATURE_LIMITS,
   TICKS_PER_SECOND_AT_1X,
   timeToShed,
-  WATER_LOW_FRACTION,
-  worseLevel,
+  waterLevel,
+  airLevel,
+  temperatureLevel,
+  foodLevel,
   type Level,
   type Priority,
   type Station,
@@ -70,20 +68,19 @@ export function statusLines(station: Station): Record<string, StatusLine> {
   else {
     const o2 = Math.min(...airs.map((a) => a.o2));
     const co2 = Math.max(...airs.map((a) => a.co2));
-    const level = worseLevel(levelBelow(o2, AIR_LIMITS.o2), levelAbove(co2, AIR_LIMITS.co2));
+    const level = airLevel({ o2, co2 });
     lines["air-worst"] = { text: `O₂ ${o2.toFixed(1)} · CO₂ ${co2.toFixed(2)}`, className: LEVEL_CLASS[level] };
   }
   lines["air-oxygen"] = { text: `${life.oxygen.toFixed(1)} kg` };
   const water = life.water;
-  const waterLevel: Level = water.capacity === 0 ? "ok" : water.stored === 0 ? "red" : water.stored < water.capacity * WATER_LOW_FRACTION ? "yellow" : "ok";
   lines["water-total"] = {
     text: water.capacity > 0 ? `${water.stored.toFixed(1)} / ${water.capacity.toFixed(0)} kg` : "no tanks",
-    className: water.capacity > 0 && life.crew > 0 ? LEVEL_CLASS[waterLevel] : "muted",
+    className: water.capacity > 0 && life.crew > 0 ? LEVEL_CLASS[waterLevel(water.stored, water.capacity)] : "muted",
   };
 
   const heat = r.heat;
   const hottest = Math.max(...Object.values(heat.modules).map((h) => h.temperature));
-  lines["heat-worst"] = { text: `${hottest.toFixed(1)} °C`, className: LEVEL_CLASS[levelAbove(hottest, TEMPERATURE_LIMITS)] };
+  lines["heat-worst"] = { text: `${hottest.toFixed(1)} °C`, className: LEVEL_CLASS[temperatureLevel(hottest)] };
   const load = heat.networks.reduce((sum, n) => sum + n.load, 0);
   const capacity = heat.networks.reduce((sum, n) => sum + n.capacity, 0);
   lines["heat-loop"] = { text: `${load.toFixed(1)} / ${capacity.toFixed(1)} kW`, className: load > capacity ? "warn" : "good" };
@@ -102,10 +99,9 @@ export function statusLines(station: Station): Record<string, StatusLine> {
   const c = r.campaign;
   if (c) {
     const orbits = (n: number | null) => (n === null ? "–" : n > 999 ? "999+ orbits" : `${Math.floor(n)} orbit${Math.floor(n) === 1 ? "" : "s"}`);
-    lines["food"] = {
-      text: c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft),
-      className: c.cargo.food <= 0 ? "bad" : c.foodOrbitsLeft !== null && c.foodOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
-    };
+    // Food runs out at the rate the crew eat it: the same judgement as the food warning.
+    const food = foodLevel(c.cargo.food, c.foodOrbitsLeft === null ? 0 : c.cargo.food / c.foodOrbitsLeft);
+    lines["food"] = { text: c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft), className: food === "ok" ? "" : LEVEL_CLASS[food] };
     // Until an orbit has measured how fast it goes, say how much there is.
     lines["water-left"] = {
       text: c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft),
