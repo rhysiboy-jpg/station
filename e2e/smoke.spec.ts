@@ -817,6 +817,14 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(page.locator("#window")).toBeVisible();
 });
 
+test("in a campaign, abandoning a contract shows its outcome notice", async ({ page }) => {
+  await load(page, sleepStudy(TICKS_PER_ORBIT), "abandon.json");
+  const contracts = await win(page, "contracts");
+  await contracts.locator(".running", { hasText: "Sleep study" }).getByRole("button", { name: "Abandon" }).click();
+  await expect(page.locator(".notice.outcome.failed")).toContainText("✕ Sleep study abandoned: −$1.0M.");
+  await expect(contracts.locator(".running")).toHaveCount(0);
+});
+
 test("in a campaign, a broken hold shows red, and a failed contract's notice says why and stays", async ({ page }) => {
   // Everyone out of the station: Sleep study's crew hold breaks.
   await load(page, sleepStudy(TICKS_PER_ORBIT, true), "broken.json");

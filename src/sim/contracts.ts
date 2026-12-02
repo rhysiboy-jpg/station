@@ -28,6 +28,7 @@ import type { PowerReport } from "./power";
 import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
 import { nextRandom } from "./random";
 import type { ContractTemplate } from "./templates";
+import type { CampaignState } from "./campaign";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
@@ -214,66 +215,75 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
 }
 
 /**
- * Draws a fresh board: contracts generated from templates for the station as
- * it is, no two from the same template, none from a template running or
- * resting; the first board opens with the hand-written starters. Contracts it
- * can't meet yet (research before a lab) come only as a teaser.
+ * How a board is filled: the campaign's first (with the starters), a fresh
+ * board every few orbits, or a top-up every orbit that keeps what's there.
  */
-export function drawBoard(
-  station: Station,
-  random: number,
-  nextOfferId: number,
-  /** Templates (or hand-written ids) running or resting: left off the board. */
-  away: string[],
-  chapter: number,
-  first = false,
-): { board: Offer[]; random: number; nextOfferId: number } {
-  let state = random;
+export type BoardFill = "first" | "fresh" | "top-up";
+
+/**
+ * Fills the contract board for the station as it is, by one set of rules: no
+ * two offers of one kind of work or one title; nothing running or resting;
+ * about one offer in four a story contract; the rest generated from templates
+ * the station could meet. A fresh board fills to 3 to 5 and adds a teaser it
+ * can't meet yet; a top-up keeps the board, makes a teaser it can now meet a
+ * full offer, and fills to the minimum. `chapter` is the campaign's, unless a
+ * new chapter is starting.
+ */
+export function fillBoard(station: Station, how: BoardFill, chapter?: number): Pick<CampaignState, "board" | "random" | "nextOfferId"> {
+  const c = station.campaign as CampaignState;
+  const ch = chapter ?? c.chapter;
+  let state = c.random;
   const draw = () => {
     const r = nextRandom(state);
     state = r.state;
     return r.value;
   };
   const cap = capabilityOf(station);
-  const cast = sponsorsFor(station.campaign?.seed ?? random);
-  const board: Offer[] = [];
-  let serial = nextOfferId;
+  const cast = sponsorsFor(c.seed);
+  // Running or resting: left off the board.
+  const away = new Set([...c.contracts.map((r) => templateOf(r.contract)), ...c.resting.map((r) => r.contract)]);
+  let serial = c.nextOfferId;
+  const board: Offer[] =
+    how === "top-up"
+      ? c.board.map((o) => {
+          if (!o.teaser || !canMeet(station, o.contract)) return o;
+          const { teaser: _no, ...offer } = o;
+          return offer;
+        })
+      : [];
   const offer = (contract: Contract, teaser = false) => {
     board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}) });
     serial += 1;
   };
-  if (first) for (const k of starters()) if (!away.includes(k.id)) offer(k);
+  if (how === "first") for (const k of starters()) if (!away.has(k.id)) offer(k);
 
-  const count = BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
-  const used = new Set(board.map((o) => templateOf(o.contract)));
-  const open = templatesFor(chapter).filter((t) => !away.includes(t.id) && !used.has(t.id));
-  const meetable = open.filter((t) => !needsLab(t) || cap.lab);
-  const stories = storiesFor(chapter).filter((k) => !away.includes(k.id) && !used.has(k.id) && canMeet(station, k));
-  takeOut(board, meetable, stories);
-  while (board.length < count && (meetable.length > 0 || stories.length > 0)) {
+  const upTo = how === "top-up" ? BOARD.min : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
+  const open = templatesFor(ch).filter((t) => !away.has(t.id));
+  const templates = open.filter((t) => !needsLab(t) || cap.lab);
+  const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k));
+  takeOut(board, templates, stories);
+  while (board.filter((o) => !o.teaser).length < upTo && (templates.length > 0 || stories.length > 0)) {
     // About one offer in four is a hand-written story contract.
-    if (stories.length > 0 && (draw() < BOARD.storyShare || meetable.length === 0)) {
+    if (stories.length > 0 && (draw() < BOARD.storyShare || templates.length === 0)) {
       const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
       if (k) offer(k);
     } else {
-      const [t] = meetable.splice(Math.floor(draw() * meetable.length), 1);
+      const [t] = templates.splice(Math.floor(draw() * templates.length), 1);
       if (t) offer(retitled(generateContract(t, cap, cast, draw, serial), t, board));
     }
-    takeOut(board, meetable, stories);
+    takeOut(board, templates, stories);
   }
-  // One it can't meet yet, as a teaser of what's to come.
-  const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
-  for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
-    const [t] = out.splice(Math.floor(draw() * out.length), 1);
-    if (t) offer(retitled(generateContract(t, { ...cap, lab: true }, cast, draw, serial), t, board), true);
+  // A fresh board shows one it can't meet yet, as a teaser of what's to come.
+  if (how !== "top-up") {
+    const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
+    for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
+      const [t] = out.splice(Math.floor(draw() * out.length), 1);
+      if (t) offer(retitled(generateContract(t, { ...cap, lab: true }, cast, draw, serial), t, board), true);
+    }
   }
   return { board, random: state, nextOfferId: serial };
 }
 
-/**
- * Tops the board up to the minimum with contracts the station could meet, and
- * re-marks teasers: one it can now meet is a full offer. Run every orbit.
- */
 /**
  * A generated contract whose title is already on the board (a story contract
  * can share one with a template) takes another of its template's titles.
@@ -287,7 +297,8 @@ function retitled(contract: Contract, template: ContractTemplate, board: Offer[]
 
 /**
  * Leaves out of the pools what the board already has: a story contract and a
- * template can be the same kind of work, sharing a key.
+ * template can be the same kind of work, sharing a key; nor a story contract
+ * whose title is already there.
  */
 function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[]): void {
   const keys = new Set(board.map((o) => templateOf(o.contract)));
@@ -295,43 +306,7 @@ function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[
   for (const list of [templates, stories] as { id: string }[][]) {
     for (let i = list.length - 1; i >= 0; i--) if (keys.has((list[i] as { id: string }).id)) list.splice(i, 1);
   }
-  // Nor a story contract whose title is already there.
   for (let i = stories.length - 1; i >= 0; i--) if (titles.has((stories[i] as Contract).title)) stories.splice(i, 1);
-}
-
-export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<Station["campaign"]>, "board" | "random" | "nextOfferId"> {
-  const c = station.campaign as NonNullable<Station["campaign"]>;
-  let state = c.random;
-  const draw = () => {
-    const r = nextRandom(state);
-    state = r.state;
-    return r.value;
-  };
-  const board: Offer[] = c.board.map((o) => {
-    if (!o.teaser || !canMeet(station, o.contract)) return o;
-    const { teaser: _no, ...offer } = o;
-    return offer;
-  });
-  let nextOfferId = c.nextOfferId;
-  const cap = capabilityOf(station);
-  const cast = sponsorsFor(c.seed);
-  const used = new Set(board.map((o) => templateOf(o.contract)));
-  const pool = templatesFor(c.chapter).filter((t) => !used.has(t.id) && !away.includes(t.id) && (!needsLab(t) || cap.lab));
-  const stories = storiesFor(c.chapter).filter((k) => !used.has(k.id) && !away.includes(k.id) && canMeet(station, k));
-  takeOut(board, pool, stories);
-  while (board.filter((o) => !o.teaser).length < BOARD.min && (pool.length > 0 || stories.length > 0)) {
-    if (stories.length > 0 && (draw() < BOARD.storyShare || pool.length === 0)) {
-      const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
-      if (k) board.push({ offerId: nextOfferId, contract: k });
-    } else {
-      const [t] = pool.splice(Math.floor(draw() * pool.length), 1);
-      if (!t) break;
-      board.push({ offerId: nextOfferId, contract: retitled(generateContract(t, cap, cast, draw, nextOfferId), t, board) });
-    }
-    nextOfferId += 1;
-    takeOut(board, pool, stories);
-  }
-  return { board, random: state, nextOfferId };
 }
 
 export type ContractRejection = "sandbox" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
@@ -477,27 +452,56 @@ export function abandonContract(station: Station, contractId: number): Result {
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
   const run = c.contracts.find((r) => r.id === contractId);
   if (!run) return refuse("no-such-contract", "There's no such contract running.");
-  const ending = missed(run.contract, "abandoned");
-  const clamp = (p: number) => Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, p));
-  const publicInterest = clamp(c.publicInterest + ending.publicInterest);
-  const shifted = shiftStanding(c.standing, run.contract.sponsor, -1);
+  const left = { ...c, contracts: c.contracts.filter((r) => r !== run) };
+  return { ok: true, station: { ...station, campaign: endContract(left, { ...missed(run.contract, "abandoned"), contract: run.contract, met: false }, station.tick) } };
+}
+
+/** A contract that has ended, and what it pays or costs. */
+export type EndedContract = ContractEnding & { contract: Contract; met: boolean };
+
+/** Outcomes kept for notices: enough for several orbits of endings. */
+const OUTCOMES_KEPT = 10;
+
+/**
+ * Everything that follows when a contract ends, whether it was met, missed,
+ * failed its experiment or was abandoned: it pays or charges money (money off
+ * an unlock it chose is kept for that unlock, or paid as money if it's already
+ * developing or developed) and public interest; the sponsor's standing moves;
+ * news and an outcome notice tell the player; and a met contract counts as
+ * completed and rests its kind of work off the board for a while. The contract
+ * itself must already be off the running list.
+ */
+export function endContract(c: CampaignState, end: EndedContract, tick: number): CampaignState {
+  const k = end.contract;
+  const off = end.discount;
+  const offAlready = off !== undefined && (c.developed.includes(off.unlock) || c.developing.some((d) => d.id === off.unlock));
+  const money = c.money + end.money + (off && offAlready ? off.money : 0);
+  const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
+  const moved = publicInterest - c.publicInterest;
+  const shifted = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
   return {
-    ok: true,
-    station: {
-      ...station,
-      campaign: {
-        ...c,
-        money: c.money + ending.money,
-        publicInterest,
-        contracts: c.contracts.filter((r) => r !== run),
-        standing: shifted.standing,
-        news: [
-          ...c.news,
-          { tick: station.tick, text: ending.text, change: publicInterest - c.publicInterest },
-          ...(shifted.news ? [{ tick: station.tick, text: shifted.news, change: 0 }] : []),
-        ].slice(-CAMPAIGN_ECONOMY.newsKept),
-      },
-    },
+    ...c,
+    money,
+    publicInterest,
+    discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
+    standing: shifted.standing,
+    news: [
+      ...c.news,
+      { tick, text: end.text, change: moved },
+      ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
+    ].slice(-CAMPAIGN_ECONOMY.newsKept),
+    outcomes: [
+      ...c.outcomes,
+      { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
+    ].slice(-OUTCOMES_KEPT),
+    nextOutcomeId: c.nextOutcomeId + 1,
+    ...(end.met
+      ? {
+          completed: [...c.completed, { id: k.id, kind: k.kind }],
+          // A met contract's kind of work rests, so it doesn't come straight back.
+          resting: [...c.resting, { contract: templateOf(k), until: tick + BOARD.restOrbits * TICKS_PER_ORBIT }],
+        }
+      : {}),
   };
 }
 
@@ -552,10 +556,10 @@ function missed(contract: Contract, how: "missed" | "abandoned", reason?: string
 export function judgeContracts(
   before: Station,
   power: PowerReport,
-): { running: ContractRun[]; ended: (ContractEnding & { contract: Contract; met: boolean })[]; complicated: ContractRun[] } {
+): { running: ContractRun[]; ended: EndedContract[]; complicated: ContractRun[] } {
   const runs = before.campaign?.contracts ?? [];
   const running: ContractRun[] = [];
-  const ended: (ContractEnding & { contract: Contract; met: boolean })[] = [];
+  const ended: EndedContract[] = [];
   const tick = before.tick + 1;
   for (const run of runs) {
     const contract = run.contract;

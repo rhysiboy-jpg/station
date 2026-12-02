@@ -3,8 +3,7 @@
 // the chapter is finished: public interest rises, the news says so, and the
 // next chapter opens with a fresh contract board. Play carries on after the last.
 import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
-import { drawBoard } from "./contracts";
-import { templateOf } from "./generator";
+import { fillBoard } from "./contracts";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -56,8 +55,7 @@ export function stepChapters(station: Station): Station {
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, c.publicInterest + chapter.publicInterest);
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
-  const away = [...c.contracts.map((r) => templateOf(r.contract)), ...c.resting.map((r) => r.contract)];
-  const fresh = drawBoard({ ...station, campaign: { ...c, chapter: c.chapter + 1 } }, c.random, c.nextOfferId, away, c.chapter + 1);
+  const fresh = fillBoard(station, "fresh", c.chapter + 1);
   return {
     ...station,
     campaign: {

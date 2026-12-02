@@ -127,7 +127,11 @@ export function bindNotices(actions: NoticeActions): Notices {
         const cash = `${o.money >= 0 ? "+" : "−"}$${Math.abs(o.money).toFixed(1)}M`;
         const points = o.publicInterest === 0 ? "" : `, ${o.publicInterest > 0 ? "+" : "−"}${Math.abs(o.publicInterest).toFixed(0)} interest`;
         notice(
-          o.met ? `✓ ${o.title} met: ${cash}${points}.` : `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`,
+          o.met
+            ? `✓ ${o.title} met: ${cash}${points}.`
+            : o.reason === "abandoned"
+              ? `✕ ${o.title} abandoned: ${cash}${points}.`
+              : `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`,
           { label: "Contracts", act: () => actions.openContracts() },
           { className: `outcome ${o.met ? "met" : "failed"}`, sticky: !o.met },
         );
