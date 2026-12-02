@@ -59,6 +59,17 @@ describe("launch windows", () => {
   });
 });
 
+describe("a launch on its way (#121)", () => {
+  it("is 0% along at the window before its own, and 100% on arrival", () => {
+    // Ordered at tick 0 for the first window; it arrives two orbits after.
+    const ordered = accepted(applyCommand(createCampaign(1), order()));
+    const arrives = WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
+    expect(report(ordered).launches[0]?.progress).toBeCloseTo(0, 6);
+    expect(report(advance(ordered, WINDOW)).launches[0]?.progress).toBeCloseTo(WINDOW / arrives, 3);
+    expect(report(advance(ordered, arrives - 1)).launches[0]?.progress).toBeGreaterThan(0.99);
+  });
+});
+
 describe("ordering a launch", () => {
   it("charges the vehicle and everything on it", () => {
     const station = accepted(applyCommand(createCampaign(1), order()));

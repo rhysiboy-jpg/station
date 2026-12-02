@@ -51,6 +51,11 @@ export interface LaunchReport extends LaunchOrder {
   /** kg on board. */
   mass: number;
   status: "ordered" | "in-flight";
+  /**
+   * How far along it is, 0 to 1: from the window before its own (the earliest
+   * it could have been ordered) to its arrival (#121).
+   */
+  progress: number;
 }
 
 const WINDOW_TICKS = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
@@ -89,6 +94,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
     arrives: order.window + TRANSIT_TICKS,
     mass: manifestMass(order.manifest),
     status: station.tick < order.window ? "ordered" : "in-flight",
+    progress: Math.min(1, Math.max(0, (station.tick - (order.window - WINDOW_TICKS)) / (order.window + TRANSIT_TICKS - (order.window - WINDOW_TICKS)))),
   };
 }
 

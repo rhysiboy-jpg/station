@@ -154,6 +154,30 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(page.locator("#window")).toBeVisible();
 });
 
+test("in a campaign, the Contracts button fills for the contract closest to finishing, lists them on hover, and alerts on a failure (#121)", async ({ page }) => {
+  await load(page, sleepStudyRunning(3 * TICKS_PER_ORBIT), "half.json");
+  await page.locator('[data-speed="0"]').click();
+  const button = page.getByRole("button", { name: "Contracts", exact: true });
+  const fill = button.locator(".tool-fill");
+  await expect(fill).toBeVisible();
+  await expect(fill).toHaveAttribute("style", /width: 50(\.\d)?%/);
+  await expect(button.locator(".tool-badge")).toHaveText("1");
+  await expect(button.locator(".tool-badge")).not.toHaveClass(/alert/);
+  await button.hover();
+  const pop = button.locator(".tool-pop");
+  await expect(pop).toBeVisible();
+  await expect(pop).toContainText("Sleep study");
+  await expect(pop).toContainText("3.0 orbits left");
+  await expect(pop.locator(".light.good")).toHaveCount(1);
+
+  // Everyone out: the hold breaks, and the badge and fill turn red.
+  await page.mouse.move(5, 450);
+  await page.locator("#import-file").setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from(saveStation(sleepStudyRunning(3 * TICKS_PER_ORBIT, true))) });
+  await page.locator('[data-speed="0"]').click();
+  await expect(button.locator(".tool-badge")).toHaveClass(/alert/);
+  await expect(fill).toHaveClass(/alert/);
+});
+
 test("in a campaign, a met contract's card fades after about 8 seconds, and stays while hovered (#120)", async ({ page }) => {
   await load(page, sleepStudyRunning(6 * TICKS_PER_ORBIT - 300), "sleep.json");
   await page.locator('[data-speed="10"]').click();
