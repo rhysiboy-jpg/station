@@ -116,19 +116,26 @@ const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
   challenge: "Challenges are for the sandbox.",
 };
 
-export function applyCommand(station: Station, command: Command): CommandResult {
-  const notInCampaign = station.campaign ? NOT_IN_CAMPAIGN[command.type] : undefined;
-  if (notInCampaign) return { ok: false, reason: "campaign", message: notInCampaign };
+/**
+ * Whether a kind of command is locked for this station whatever its details:
+ * not part of the campaign, the campaign over, or building during a challenge.
+ * The UI asks this before offering a tool, so the rule lives only here.
+ */
+export function lockedFor(station: Station, type: Command["type"]): { reason: RejectionReason; message: string } | null {
+  const notInCampaign = station.campaign ? NOT_IN_CAMPAIGN[type] : undefined;
+  if (notInCampaign) return { reason: "campaign", message: notInCampaign };
   if (station.campaign && station.abandoned) {
-    return { ok: false, reason: "campaign-over", message: "The crew have left in their escape vehicles: this campaign is over. Load an earlier save, or start a new game." };
+    return { reason: "campaign-over", message: "The crew have left in their escape vehicles: this campaign is over. Load an earlier save, or start a new game." };
   }
-  if (station.challenge?.outcome === "running" && BUILD_COMMANDS.has(command.type)) {
-    return {
-      ok: false,
-      reason: "challenge-running",
-      message: "Building is locked while a challenge runs. You can still move crew, or give up the challenge to build.",
-    };
+  if (station.challenge?.outcome === "running" && BUILD_COMMANDS.has(type)) {
+    return { reason: "challenge-running", message: "Building is locked while a challenge runs. You can still move crew, or give up the challenge to build." };
   }
+  return null;
+}
+
+export function applyCommand(station: Station, command: Command): CommandResult {
+  const locked = lockedFor(station, command.type);
+  if (locked) return { ok: false, ...locked };
   switch (command.type) {
     case "place":
       return place(station, command);

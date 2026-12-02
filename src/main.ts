@@ -5,30 +5,21 @@ import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   advance,
   applyCommand,
-  checkPlacement,
   createCampaign,
   createStation,
-  cutOffFromAir,
   EQUIPMENT_TYPES,
   footprintOf,
-  hardpointsOf,
   isSpacecraft,
   loadStation,
   moduleWaitsOf,
   MODULE_TYPES,
   partReadout,
   orbitOf,
-  ROBOTIC_ARM,
-  SECONDS_PER_TICK,
-  sizeOf,
-  spacewalkTicks,
-  TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
   type Command,
   type Difficulty,
   type EquipmentTypeId,
   type GridCell,
-  type HardpointState,
   type ModuleTypeId,
   type PlacedModule,
   type Placement,
@@ -64,15 +55,9 @@ import {
   drawStation,
 } from "./view/stationView";
 import { overlayFor, type OverlayKind } from "./view/overlays";
+import { spacewalkerCells } from "./view/spacewalkers";
+import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } from "./ui/intent";
 import { palette } from "./view/palette";
-
-type Tool =
-  | { kind: "place"; module: ModuleTypeId }
-  /** Campaign: choosing a port for a module that has arrived. */
-  | { kind: "dock"; module: ModuleTypeId; arrivalId: number }
-  | { kind: "equip"; equipment: EquipmentTypeId }
-  | { kind: "remove" }
-  | null;
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 const PAN_STEP = CELL * 2;
@@ -233,19 +218,9 @@ function moduleById(id: number | null): PlacedModule | undefined {
 }
 
 function moduleAt(cell: GridCell): PlacedModule | undefined {
-  return station.modules.find((m) => footprintOf(m).some((c) => c.x === cell.x && c.y === cell.y));
+  return moduleAtCell(station, cell);
 }
 
-/** The module placement under the cursor, centred on it. */
-function hoveredPlacement(module: ModuleTypeId): Placement | null {
-  if (!hover) return null;
-  const { width, height } = sizeOf({ type: module, position: { x: 0, y: 0 }, rotation });
-  return {
-    type: module,
-    rotation,
-    position: { x: hover.x - Math.floor((width - 1) / 2), y: hover.y - Math.floor((height - 1) / 2) },
-  };
-}
 
 /**
  * Zooms to a level, keeping the grid point under `at` (screen pixels within
@@ -315,36 +290,12 @@ function renderReadout(): void {
   el.style.top = `${Math.round(pointer.y + 16)}px`;
 }
 
-/** A free hardpoint facing the hovered cell, for external equipment. */
-function hoveredHardpoint(): { module: PlacedModule; hardpoint: HardpointState } | null {
-  if (!hover) return null;
-  for (const module of station.modules) {
-    for (const hardpoint of hardpointsOf(station, module)) {
-      const facing = {
-        north: { x: hardpoint.x, y: hardpoint.y - 1 },
-        south: { x: hardpoint.x, y: hardpoint.y + 1 },
-        east: { x: hardpoint.x + 1, y: hardpoint.y },
-        west: { x: hardpoint.x - 1, y: hardpoint.y },
-      }[hardpoint.side];
-      if (facing.x === hover.x && facing.y === hover.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken) {
-        return { module, hardpoint };
-      }
-    }
-  }
-  return null;
-}
 
 function setTool(next: Tool): void {
-  // Nothing is placed by hand in the campaign: parts are launched, and crew install equipment from the hold.
-  if (next && station.campaign && next.kind !== "equip" && next.kind !== "dock") {
-    const why = "In the campaign, parts arrive by launch and crew install them.";
-    say(why, true);
-    showHint(lastPress, why);
-    return;
-  }
-  // Building is locked while a challenge runs, whether by button or shortcut.
-  if (next && station.challenge?.outcome === "running") {
-    const why = "Building is locked while a challenge runs. You can still move crew, or give up the challenge to build.";
+  // The sim says when a tool is locked: parts aren't placed by hand in the
+  // campaign, and building is locked while a challenge runs.
+  const why = toolLocked(station, next);
+  if (why) {
     say(why, true);
     showHint(lastPress, why);
     return;
@@ -373,15 +324,7 @@ function setTool(next: Tool): void {
     (document.getElementById("tool-chip-text") as HTMLElement).textContent = `${what} · Esc or right-click to cancel`;
   }
   say("");
-  hint(
-    tool?.kind === "remove"
-      ? "Click a module to remove it."
-      : tool?.kind === "equip"
-        ? EQUIPMENT_TYPES[tool.equipment].mount === "external"
-          ? "Point at the empty cell beside a free hardpoint (green marks)."
-          : "Click a module with a free slot."
-        : "",
-  );
+  hint(toolHint(tool));
   dirty = true;
 }
 
@@ -409,56 +352,19 @@ function toggleOverlay(kind: OverlayKind): void {
 }
 
 function click(): void {
-  if (!hover) return;
-  if (tool?.kind === "dock") {
-    const placement = hoveredPlacement(tool.module);
-    if (placement && run({ type: "dock", arrivalId: tool.arrivalId, position: placement.position, rotation })) {
-      const name = MODULE_TYPES[tool.module].name.toLowerCase();
-      setTool(null);
-      say(`The ${name} is docking. It will take about a quarter orbit.`);
-    }
-  } else if (tool?.kind === "place") {
-    const placement = hoveredPlacement(tool.module);
-    if (placement) run({ type: "place", module: placement.type, position: placement.position, rotation });
-  } else if (tool?.kind === "remove") {
-    const target = moduleAt(hover);
-    if (target) {
-      if (run({ type: "remove", moduleId: target.id }) && selectedId === target.id) selectedId = null;
-    }
-  } else if (tool?.kind === "equip") {
-    const equipment = tool.equipment;
-    if (EQUIPMENT_TYPES[equipment].mount === "external") {
-      const target = hoveredHardpoint();
-      if (!target) say("Point at the empty cell beside a free hardpoint.", true);
-      else if (!station.campaign) run({ type: "fit", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment });
-      else {
-        const method = externalMethod(station);
-        if (run({ type: "queue-install", moduleId: target.module.id, mount: { kind: "hardpoint", index: target.hardpoint.index }, equipment, method })) {
-          setTool(null);
-          const name = EQUIPMENT_TYPES[equipment].name.toLowerCase();
-          say(method === "arm" ? `Queued: the robotic arm will fit the ${name}.` : `Queued: two crew will fit the ${name} on a spacewalk.`);
-        }
-      }
-    } else {
-      const target = moduleAt(hover);
-      if (!target) return;
-      const slot = target.slots.indexOf(null);
-      if (station.campaign) {
-        // A free slot that no job is already waiting to fill.
-        const waiting = station.campaign.jobs.filter((j) => j.moduleId === target.id && j.mount?.kind === "slot").map((j) => j.mount?.index);
-        const free = target.slots.findIndex((e, i) => e === null && !waiting.includes(i));
-        if (free === -1) say(target.slots.length === 0 ? "This module has no slots." : "This module has no free slot.", true);
-        else if (run({ type: "queue-install", moduleId: target.id, mount: { kind: "slot", index: free }, equipment })) {
-          setTool(null);
-          say(`Queued: crew will install the ${EQUIPMENT_TYPES[equipment].name.toLowerCase()}.`);
-        }
-      } else if (slot === -1) say(target.slots.length === 0 ? "This module has no slots." : "This module's slots are full.", true);
-      else run({ type: "fit", moduleId: target.id, mount: { kind: "slot", index: slot }, equipment });
-    }
-  } else {
-    selectedId = moduleAt(hover)?.id ?? null;
+  const intent = intentAt(station, tool, hover, rotation, externalMethod(station));
+  if (intent.select !== undefined) {
+    selectedId = intent.select;
     dirty = true;
+    return;
   }
+  if (intent.refusal) return say(intent.refusal, true);
+  if (!intent.click || !run(intent.click.command)) return;
+  const sent = intent.click.command;
+  if (sent.type === "remove" && selectedId === sent.moduleId) selectedId = null;
+  const after = intent.click.after;
+  if (after?.endTool) setTool(null);
+  if (after) say(after.say);
 }
 
 async function start(): Promise<void> {
@@ -514,50 +420,17 @@ async function start(): Promise<void> {
       }),
     );
 
-    if (tool?.kind === "place" || tool?.kind === "dock") {
-      const placement = hoveredPlacement(tool.module);
-      if (placement) {
-        const check = checkPlacement(station, placement);
-        world.addChild(drawGhost(placement, check.ok));
-        if (!check.ok) hint(check.message, true);
-        else if (cutOffFromAir(station, placement)) {
-          hint(`It would join only through truss, which carries no air: no air would reach it. Join it to a pressurised module instead.`, true);
-        } else hint(`${MODULE_TYPES[tool.module].name}: click to ${tool.kind === "dock" ? "dock it at this port" : "place"}, R to rotate.`);
-      }
-    } else if (tool?.kind === "equip") {
-      if (external) {
-        const target = hoveredHardpoint();
-        if (target) {
-          world.addChild(drawEquipmentGhost(target.hardpoint, tool.equipment));
-          const ticks = station.campaign ? spacewalkTicks(station, target.module.id, target.hardpoint.index) : null;
-          if (ticks !== null && externalMethod(station) === "arm") {
-            hint(`Robotic arm: about ${Math.round((ticks * ROBOTIC_ARM.slowdown * SECONDS_PER_TICK) / 60)} minutes, no crew. Click to queue.`);
-          } else if (ticks !== null) {
-            hint(`Spacewalk: about ${Math.round((ticks * SECONDS_PER_TICK) / 60)} minutes for two crew (${(ticks / TICKS_PER_ORBIT).toFixed(2)} of an orbit). Click to queue.`);
-          }
-        }
-      } else if (hovered) {
-        world.addChild(drawModuleOutline(hovered, hovered.slots.includes(null) ? palette.valid : palette.invalid));
-      }
-    } else if (!tool) {
-      hint("");
-    }
+    // What pointing here with the tool in hand would do: its preview and hint.
+    const intent = intentAt(station, tool, hover, rotation, externalMethod(station));
+    const ghost = intent.ghost;
+    if (ghost?.kind === "module") world.addChild(drawGhost(ghost.placement, ghost.ok));
+    else if (ghost?.kind === "equipment") world.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
+    else if (ghost?.kind === "outline") world.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));
+    if (intent.hint) hint(intent.hint.text, intent.hint.bad ?? false);
+    else if (!tool) hint("");
     if (dockPreview) world.addChild(drawGhost(dockPreview, true));
     // Crew outside on spacewalks.
-    for (const job of stationReadings(station).campaign?.jobs ?? []) {
-      if (!job.spacewalk || job.state !== "working") continue;
-      const module = moduleById(job.moduleId);
-      if (!module) continue;
-      // A hook-up is worked on the module's hull.
-      if (job.kind === "hook-up" || !job.mount) {
-        world.addChild(drawSpacewalker(module.position));
-        continue;
-      }
-      const hardpoint = hardpointsOf(station, module)[job.mount.index];
-      if (!hardpoint) continue;
-      const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[hardpoint.side];
-      world.addChild(drawSpacewalker({ x: hardpoint.x + (step[0] ?? 0), y: hardpoint.y + (step[1] ?? 0) }));
-    }
+    for (const cell of spacewalkerCells(station)) world.addChild(drawSpacewalker(cell));
     scene.addChild(world);
     renderReadout();
 
