@@ -186,6 +186,10 @@ _Avoid_: Client, customer
 How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of their **Contracts** raises it a level; failing or abandoning one lowers it. A trusted or favoured sponsor offers bigger contracts, better paid.
 _Avoid_: Reputation, relationship, loyalty
 
+**Decision**:
+A choice the game waits on the player for: where a spacecraft docks, whether an old crew capsule goes home, or whether to take a **Complication**'s new terms. Pauses the game until answered or put off, if the setting says so.
+_Avoid_: Prompt, pop-up, choice
+
 **Outcome notice**:
 A card that says how a **Contract** ended: what it paid, or what it cost and why it failed. A failure's card stays until dismissed.
 _Avoid_: Result popup, toast
