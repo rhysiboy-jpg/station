@@ -111,6 +111,46 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await expect((await win(page, "launches"))).toContainText("Crew capsule");
 });
 
+test("in a campaign, the planner shows what it will order after closing and reopening (#116)", async ({ page }) => {
+  // The playtest's bug: after closing and reopening the planner, its dropdowns kept the
+  // last vehicle and module while the plan had reset, so a module couldn't be launched.
+  const base = createCampaign(3);
+  const rich = { ...base, campaign: { ...(base.campaign as NonNullable<typeof base.campaign>), money: 300 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "rich.json", mimeType: "application/json", buffer: Buffer.from(saveStation(rich)) });
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+
+  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  const vehicle = planner.locator('select[data-field="vehicle"]');
+  const module = planner.locator('select[data-field="module"]');
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
+  await vehicle.selectOption("module-carrier");
+  await module.selectOption("core-node");
+  await planner.getByRole("button", { name: "Close" }).click();
+
+  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
+  await expect(vehicle).toHaveValue("light-cargo");
+  await expect(module).toHaveValue("");
+  await expect(module).toBeDisabled();
+
+  // Switching to a vehicle that can't carry the module takes it off, and says so.
+  await vehicle.selectOption("module-carrier");
+  await module.selectOption("core-node");
+  await vehicle.selectOption("medium-cargo");
+  await expect(module).toHaveValue("");
+  await expect(planner.getByRole("status")).toContainText("Took off the core node");
+
+  await vehicle.selectOption("module-carrier");
+  await module.selectOption("core-node");
+  await expect(planner.getByRole("status")).toHaveCount(0);
+  await planner.getByRole("button", { name: /^Order for/ }).click();
+  await expect(planner).toBeHidden();
+  await expect(await win(page, "launches")).toContainText("Module carrier");
+});
+
 test("in a campaign, develops the airlock module", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);

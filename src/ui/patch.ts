@@ -3,8 +3,15 @@
 
 /**
  * Brings `target`'s children in line with `source`'s if both have the same
- * shape (same elements in the same places), changing only text and attributes.
- * Returns false, changing nothing, if the shapes differ.
+ * shape (same elements in the same places), changing only text, attributes
+ * and the choice a form control shows. Returns false, changing nothing, if
+ * the shapes differ.
+ *
+ * A form control's choice is a property, not an attribute: once the player has
+ * picked an option, changing `selected` attributes no longer changes what the
+ * dropdown shows. So a dropdown whose source marks an option `selected` is set
+ * to it, and a checkbox to its source's `checked`. Dropdowns that mark nothing
+ * are left as the player set them.
  */
 export function patch(target: Node, source: Node): boolean {
   if (!sameShape(target, source)) return false;
@@ -33,6 +40,21 @@ function sync(target: Node, source: Node): void {
         if (child.getAttribute(attr.name) !== attr.value) child.setAttribute(attr.name, attr.value);
       }
       sync(child, from);
+      syncChoice(child, from);
     }
   });
+}
+
+/** Elements may come from a template's inert document, so match by name, not class. */
+function syncChoice(target: Element, source: Element): void {
+  if (target.nodeName === "SELECT") {
+    const marked = source.querySelector("option[selected]");
+    const select = target as HTMLSelectElement;
+    if (marked && select.value !== marked.getAttribute("value")) select.value = marked.getAttribute("value") ?? "";
+  } else if (target.nodeName === "INPUT") {
+    const input = target as HTMLInputElement;
+    if ((input.type === "checkbox" || input.type === "radio") && input.checked !== source.hasAttribute("checked")) {
+      input.checked = source.hasAttribute("checked");
+    }
+  }
 }
