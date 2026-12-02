@@ -108,7 +108,7 @@ Notes:
 The first campaign build is chapters 1 and 2 in low Earth orbit on Standard ([spec](specs/campaign-first-build.md)). The question this time is whether the economy loop is fun, the way the sandbox tested the layout puzzle. Start a **New game…** and choose **Campaign**, then play until chapter 2 is finished or 45 minutes have passed.
 
 - [ ] **The briefing and guide.** Did the briefing say what to do and why? Did the guided first steps help, or get in the way?
-- [ ] **Money.** Did you ever have to choose between two things you wanted? Was money ever tight, or always plentiful? _(balance: the automated run now finishes both chapters by orbit 119 with $85.5M to spare, more than before; the first playtest found money reasonably plentiful)_
+- [ ] **Money.** Did you ever have to choose between two things you wanted? Was money ever tight, or always plentiful? _(balance: the automated run now finishes both chapters by orbit 119 with $85.5M to spare; the contract variety playtest found money balanced)_
 - [ ] **Contracts.** Did you read the board, or just accept everything? Did any contract change how you built the station? Were any free money for doing nothing?
 - [ ] **Launches.** Did waiting for a window and for transit feel like planning ahead, or just waiting? Did the mass limit ever matter?
 - [ ] **Crew time.** Did installs and spacewalks competing with lab racks for crew ever matter? Did you reorder the job queue?
