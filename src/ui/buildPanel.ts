@@ -1,7 +1,7 @@
 // The build panel's buttons: one per module type, equipment type and overlay.
-import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId } from "../sim";
+import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId, type ModuleTypeId } from "../sim";
 import { OVERLAYS, type OverlayKind } from "../view/overlays";
-import { equipmentColour } from "../view/palette";
+import { equipmentLook } from "../view/equipmentLook";
 
 export interface BuildPanelActions {
   pickModule(id: ModuleTypeId): void;
@@ -38,13 +38,13 @@ export function buildPanel(actions: BuildPanelActions): void {
     modules.appendChild(button);
   });
   (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).forEach((id) => {
-    const type = EQUIPMENT_TYPES[id];
+    const type: EquipmentType = EQUIPMENT_TYPES[id];
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.id = id;
     button.title = `${type.name} (${type.mount})`;
-    const colour = `#${equipmentColour[id].toString(16).padStart(6, "0")}`;
-    const shortName = id === "oxygen-generator" ? "O2 / CO2" : type.name;
+    const colour = `#${equipmentLook(id).colour.toString(16).padStart(6, "0")}`;
+    const shortName = type.shortName ?? type.name;
     button.innerHTML = `<span class="name"><span class="swatch" style="background:${colour}"></span>${shortName}</span>`;
     button.addEventListener("click", () => actions.pickEquipment(id));
     equipment.appendChild(button);

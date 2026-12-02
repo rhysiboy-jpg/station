@@ -24,6 +24,7 @@ import {
 } from "./content";
 import { nextRandom } from "./random";
 import { tightenHold, warmestOf } from "./challenge";
+import { does } from "./equipmentRoles";
 import { freeDockingPorts } from "./docking";
 import { hardpointsOf } from "./equipment";
 import { crewOf, type Station } from "./station";
@@ -62,16 +63,20 @@ const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
 export function capabilityOf(station: Station): Capability {
   const c = station.campaign;
   const fitted = station.modules.flatMap((m) => [...m.slots, ...m.hardpoints]);
-  const antenna = (EQUIPMENT_TYPES.antenna as EquipmentType).downlinkPerHour ?? 0;
-  const antennas = fitted.filter((e) => e === "antenna").length;
+  // What it can send: its data senders, or one antenna's worth if it has none (it can order one).
+  const sent = fitted.reduce((sum, e) => sum + (e && does(e, "sends-data") ? (EQUIPMENT_TYPES[e] as EquipmentType).downlinkPerHour ?? 0 : 0), 0);
+  const oneAntenna = (EQUIPMENT_TYPES.antenna as EquipmentType).downlinkPerHour ?? 0;
   return {
     crew: crewOf(station.modules),
-    racks: fitted.filter((e) => e === "lab-rack").length + (c?.cargo.equipment["lab-rack"] ?? 0),
+    // Data makers fitted, and waiting in the hold.
+    racks:
+      fitted.filter((e) => e && does(e, "makes-data")).length +
+      Object.entries(c?.cargo.equipment ?? {}).reduce((n, [e, count]) => n + (does(e as EquipmentTypeId, "makes-data") ? (count ?? 0) : 0), 0),
     lab:
       station.modules.some((m) => m.type === "lab") ||
       (c?.arrivals.some((a) => a.module === "lab") ?? false) ||
       (c?.launches.some((l) => l.manifest.module === "lab") ?? false),
-    downlinkPerOrbit: Math.max(1, antennas) * antenna * HOURS_PER_ORBIT,
+    downlinkPerOrbit: Math.max(oneAntenna, sent) * HOURS_PER_ORBIT,
     hottest: Math.max(NOMINAL_TEMPERATURE, ...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE)),
     unlocks: (Object.keys(UNLOCKS) as UnlockId[]).filter(
       (id) =>

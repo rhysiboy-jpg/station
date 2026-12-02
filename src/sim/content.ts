@@ -390,6 +390,8 @@ export const BATTERY_FLOORS: Record<Priority, number> = { 1: 0, 2: 0.15, 3: 0.3,
 
 export interface EquipmentType {
   name: string;
+  /** A shorter name for tight spaces, like the build panel's buttons. */
+  shortName?: string;
   short: string;
   /** Internal equipment goes in slots; external equipment goes on hardpoints. */
   mount: Mount;
@@ -437,6 +439,7 @@ export const EQUIPMENT_TYPES = {
   // Enough for 4 crew: 4 x 0.84 kg O2 and 4 x 1 kg CO2 a day, with some headroom.
   "oxygen-generator": {
     name: "Oxygen generator / CO2 scrubber",
+    shortName: "O2 / CO2",
     short: "O2",
     mount: "internal",
     draw: 1.5,

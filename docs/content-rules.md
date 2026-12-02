@@ -173,8 +173,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 ### Adding a piece of equipment
 
 1. Give it an existing role if one fits; otherwise see "Adding a role" below.
-2. Add the entry to `EQUIPMENT_TYPES`, with its role fields, mount (E2), priority (E3) and draw (E4).
-3. Pick its swatch: its network's colour, in `equipmentColour` in `src/view/palette.ts`.
+2. Add the entry to `EQUIPMENT_TYPES`, with its role fields, mount (E2), priority (E3) and draw (E4), and a `shortName` if its name is too long for a button.
+3. That's all: its roles come from its figures (`rolesOf` in `src/sim/equipmentRoles.ts`), and it's drawn and coloured by its primary role (`src/view/equipmentLook.ts`). Every piece of equipment must do at least one thing. **[tested]**
 4. Run `npm test`.
 
 ### Adding a role (new kind of equipment behaviour)
@@ -183,8 +183,9 @@ This is code, not just content, so it is a design decision.
 
 1. Add the role field(s) to `EquipmentType` with units in the doc comment.
 2. Add the role to `ROLES` in `content.test.ts` with its mount and priority, and to the table above.
-3. Implement it in the system it belongs to (`power.ts`, `heat.ts`, `lifeSupport.ts`, `data.ts`), reading the field from data.
-4. Test it through the core's public interface.
+3. Add it to `ROLE_FIGURES` in `src/sim/equipmentRoles.ts` (its figure, and where it ranks as a primary role), and give it a colour and shape in `src/view/equipmentLook.ts`.
+4. Implement it in the system it belongs to (`power.ts`, `heat.ts`, `lifeSupport.ts`, `data.ts`), reading the field from data.
+5. Test it through the core's public interface.
 
 ### Adding a resource
 

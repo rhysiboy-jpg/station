@@ -121,3 +121,4 @@ export type { ContractTemplate, Demand, SponsorKind } from "./templates";
 export { capabilityOf, generateContract, sponsorsFor } from "./generator";
 export type { Capability } from "./generator";
 export { stationReadings, type Readings } from "./readings";
+export { does, primaryRole, rolesOf, type EquipmentRole } from "./equipmentRoles";
