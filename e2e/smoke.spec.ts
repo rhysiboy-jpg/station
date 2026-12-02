@@ -384,6 +384,32 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   await expect(contracts).toContainText(/Quality 100%/);
 });
 
+test("in a campaign, picks a reward when accepting a contract that offers a choice", async ({ page }) => {
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const choosing = {
+    ...contractById("sleep-study"),
+    rewardChoices: [
+      { kind: "money" as const, money: 6 },
+      { kind: "interest" as const, publicInterest: 3 },
+      { kind: "discount" as const, unlock: "airlock-module" as const, money: 9 },
+    ],
+  };
+  const offered = { ...base, campaign: { ...campaign, board: [{ offerId: 60, contract: choosing }] } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "offered.json", mimeType: "application/json", buffer: Buffer.from(saveStation(offered)) });
+  await closeBriefing(page);
+
+  // One button per reward on offer; take the money off the airlock module.
+  const contracts = await win(page, "contracts");
+  const offer = contracts.locator(".offer", { hasText: "Sleep study" });
+  await expect(offer.getByRole("button")).toHaveText(["Take $6.0M", "Take +3 interest", "Take $9.0M off the airlock module"]);
+  await offer.getByRole("button", { name: "Take $9.0M off the airlock module" }).click();
+  await expect(contracts.locator(".running")).toContainText("pays $9.0M off the airlock module");
+});
+
 test("in a campaign, develops the airlock module", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
@@ -431,7 +457,8 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
   await page.locator('[data-speed="0"]').click();
 
   // Take the starter contract, then order a corridor on a module carrier for the coming window.
-  await (await win(page, "contracts")).locator(".offer").first().getByRole("button", { name: "Accept" }).click();
+  // (Its first accept button: Accept, or the first reward if it offers a choice.)
+  await (await win(page, "contracts")).locator(".offer").first().locator("button[data-accept]").first().click();
   await expect((await win(page, "contracts")).locator(".running")).toHaveCount(1);
   await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
   const planner = page.getByRole("dialog", { name: "Plan a launch" });

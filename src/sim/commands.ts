@@ -52,7 +52,8 @@ export type Command =
   /** Campaign: after a crew capsule docks, keep the old escape vehicles (null) or send one home empty. */
   | { type: "decide-crew"; decisionId: number; sendHome: ModuleId | null }
   /** Campaign: take an offer from the contract board. */
-  | { type: "accept-contract"; offerId: number }
+  /** `reward` picks one of the offer's reward choices, by index; without it, the first. */
+  | { type: "accept-contract"; offerId: number; reward?: number }
   /** Campaign: run a research contract's experiment in a lab rack, move it, or pause it (null). */
   | { type: "assign-experiment"; contractId: number; rack: RackRef | null }
   /** Campaign: give up a running contract, on the same terms as missing it. */
@@ -161,7 +162,7 @@ export function applyCommand(station: Station, command: Command): CommandResult 
     case "decide-crew":
       return withNothingDisplaced(decideCrew(station, command.decisionId, command.sendHome));
     case "accept-contract":
-      return withNothingDisplaced(acceptContract(station, command.offerId));
+      return withNothingDisplaced(acceptContract(station, command.offerId, command.reward));
     case "assign-experiment":
       return withNothingDisplaced(assignExperiment(station, command.contractId, command.rack));
     case "abandon-contract":

@@ -102,6 +102,7 @@ export type {
   Contract,
   ContractId,
   ContractTerms,
+  RewardChoice,
   Experiment,
   Unlock,
   UnlockId,

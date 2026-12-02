@@ -11,6 +11,8 @@ export interface UnlockReport extends Unlock {
   status: UnlockStatus;
   /** The tick development finishes, while developing. */
   readyAt: number | null;
+  /** $M off developing it, won from contracts. */
+  discount: number;
 }
 
 /** Something in development. */
@@ -37,7 +39,13 @@ export function unlockReports(station: Station): UnlockReport[] {
     id,
     status: unlockStatus(station, id),
     readyAt: station.campaign?.developing.find((d) => d.id === id)?.readyAt ?? null,
+    discount: discountOn(station, id),
   }));
+}
+
+/** $M off developing an unlock, won from contracts. */
+export function discountOn(station: Station, id: UnlockId): number {
+  return (station.campaign?.discounts ?? []).filter((d) => d.unlock === id).reduce((sum, d) => sum + d.money, 0);
 }
 
 /** Whether a module can be ordered: always, unless an unlock gates it and isn't developed yet. */
@@ -60,12 +68,19 @@ export function developUnlock(station: Station, id: UnlockId): Result {
   if (status === "developing") return refuse("already-developing", `The ${u.name.toLowerCase()} is already being developed.`);
   if (status === "developed") return refuse("already-developed", `The ${u.name.toLowerCase()} is already developed.`);
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be developed until money is back above zero.");
-  if (u.price > c.money) return refuse("no-money", `Developing it costs $${u.price.toFixed(1)}M, and you have $${c.money.toFixed(1)}M.`);
+  // Money off won from contracts is spent here.
+  const price = Math.max(0, u.price - discountOn(station, id));
+  if (price > c.money) return refuse("no-money", `Developing it costs $${price.toFixed(1)}M, and you have $${c.money.toFixed(1)}M.`);
   return {
     ok: true,
     station: {
       ...station,
-      campaign: { ...c, money: c.money - u.price, developing: [...c.developing, { id, readyAt: station.tick + u.orbits * TICKS_PER_ORBIT }] },
+      campaign: {
+        ...c,
+        money: c.money - price,
+        discounts: c.discounts.filter((d) => d.unlock !== id),
+        developing: [...c.developing, { id, readyAt: station.tick + u.orbits * TICKS_PER_ORBIT }],
+      },
     },
   };
 }

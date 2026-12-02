@@ -131,6 +131,8 @@ export interface CampaignState {
   /** Unlocks being developed, and those finished. */
   developing: Development[];
   developed: UnlockId[];
+  /** Money off developing unlocks, won as contract rewards and spent when it's developed. */
+  discounts: { unlock: UnlockId; money: number }[];
 }
 
 export interface CampaignReport {
@@ -356,6 +358,7 @@ export function createCampaign(seed: number): Station {
       record: { launchesArrived: 0, installs: 0 },
       developing: [],
       developed: [],
+      discounts: [],
     },
   };
   const drawn = drawBoard(station, random, 1, [], 1, true);
@@ -401,8 +404,14 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const completed = [...c.completed];
   const resting = c.resting.filter((r) => r.until > after.tick);
   let { outcomes, nextOutcomeId } = c;
+  const discounts = [...c.discounts];
   for (const end of judged.ended) {
     money += end.money;
+    // Money off an unlock already developed, or being developed, is paid as money instead.
+    if (end.discount) {
+      if (c.developed.includes(end.discount.unlock) || c.developing.some((d) => d.id === end.discount?.unlock)) money += end.discount.money;
+      else discounts.push(end.discount);
+    }
     const moved = clampInterest(publicInterest + end.publicInterest) - publicInterest;
     publicInterest += moved;
     news.push({ tick: after.tick, text: end.text, change: moved });
@@ -521,6 +530,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       nextJobId: dockedCampaign.nextJobId,
       developing: development.developing,
       developed: development.developed,
+      discounts,
       record,
     },
   }));

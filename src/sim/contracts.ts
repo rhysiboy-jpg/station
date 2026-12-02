@@ -12,14 +12,16 @@ import {
   EXPERIMENT_PASS,
   NOMINAL_TEMPERATURE,
   RACKS_PER_CREW,
+  UNLOCKS,
   type Experiment,
   type Contract,
   type ContractId,
   type ContractTerms,
+  type UnlockId,
 } from "./content";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
-import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, templateOf, templatesFor } from "./generator";
+import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
 import { nextRandom } from "./random";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
@@ -75,6 +77,8 @@ export interface ExperimentRun {
 /** An accepted contract in progress. */
 export interface ContractRun {
   id: number;
+  /** Which of its reward choices was picked, if it offered any. */
+  rewardChoice?: number;
   /** The contract itself, carried in full. */
   contract: Contract;
   acceptedTick: number;
@@ -102,6 +106,8 @@ export interface ExperimentProgress {
 export interface ContractProgress {
   id: number;
   contract: Contract;
+  /** Which of its reward choices was picked, if it offered any. */
+  rewardChoice?: number;
   /** Orbits until it ends: holds are met, or goals are missed. */
   orbitsLeft: number;
   /** Share of its length used so far, 0 to 1. */
@@ -153,6 +159,8 @@ export interface ContractEnding {
   publicInterest: number;
   /** Why it failed, in words, for its outcome notice. */
   reason?: string;
+  /** Money off developing an unlock, when that was the reward chosen. */
+  discount?: { unlock: UnlockId; money: number };
 }
 
 /** How a contract ended, kept for its outcome notice. */
@@ -175,6 +183,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
   return {
     id: run.id,
     contract,
+    ...(run.rewardChoice === undefined ? {} : { rewardChoice: run.rewardChoice }),
     orbitsLeft: Math.max(0, (run.acceptedTick + contract.orbits * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT),
     elapsed: Math.min(1, Math.max(0, (station.tick - run.acceptedTick) / (contract.orbits * TICKS_PER_ORBIT))),
     holds: contract.holds.map((hold, i) => {
@@ -227,12 +236,20 @@ export function drawBoard(
   const used = new Set(board.map((o) => templateOf(o.contract)));
   const open = templatesFor(chapter).filter((t) => !away.includes(t.id) && !used.has(t.id));
   const meetable = open.filter((t) => !needsLab(t) || cap.lab);
-  while (board.length < count && meetable.length > 0) {
-    const [t] = meetable.splice(Math.floor(draw() * meetable.length), 1);
-    if (t) offer(generateContract(t, cap, cast, draw, serial));
+  const stories = storiesFor(chapter).filter((k) => !away.includes(k.id) && !used.has(k.id) && canMeet(station, k));
+  while (board.length < count && (meetable.length > 0 || stories.length > 0)) {
+    // About one offer in four is a hand-written story contract.
+    if (stories.length > 0 && (draw() < BOARD.storyShare || meetable.length === 0)) {
+      const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
+      if (k) offer(k);
+    } else {
+      const [t] = meetable.splice(Math.floor(draw() * meetable.length), 1);
+      if (t) offer(generateContract(t, cap, cast, draw, serial));
+    }
+    takeOut(board, meetable, stories);
   }
   // One it can't meet yet, as a teaser of what's to come.
-  const out = open.filter((t) => needsLab(t) && !cap.lab);
+  const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
   for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
     const [t] = out.splice(Math.floor(draw() * out.length), 1);
     if (t) offer(generateContract(t, { ...cap, lab: true }, cast, draw, serial), true);
@@ -244,6 +261,17 @@ export function drawBoard(
  * Tops the board up to the minimum with contracts the station could meet, and
  * re-marks teasers: one it can now meet is a full offer. Run every orbit.
  */
+/**
+ * Leaves out of the pools what the board already has: a story contract and a
+ * template can be the same kind of work, sharing a key.
+ */
+function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[]): void {
+  const keys = new Set(board.map((o) => templateOf(o.contract)));
+  for (const list of [templates, stories] as { id: string }[][]) {
+    for (let i = list.length - 1; i >= 0; i--) if (keys.has((list[i] as { id: string }).id)) list.splice(i, 1);
+  }
+}
+
 export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<Station["campaign"]>, "board" | "random" | "nextOfferId"> {
   const c = station.campaign as NonNullable<Station["campaign"]>;
   let state = c.random;
@@ -262,20 +290,27 @@ export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<S
   const cast = sponsorsFor(c.seed);
   const used = new Set(board.map((o) => templateOf(o.contract)));
   const pool = templatesFor(c.chapter).filter((t) => !used.has(t.id) && !away.includes(t.id) && (!needsLab(t) || cap.lab));
-  while (board.filter((o) => !o.teaser).length < BOARD.min && pool.length > 0) {
-    const [t] = pool.splice(Math.floor(draw() * pool.length), 1);
-    if (!t) break;
-    board.push({ offerId: nextOfferId, contract: generateContract(t, cap, cast, draw, nextOfferId) });
+  const stories = storiesFor(c.chapter).filter((k) => !used.has(k.id) && !away.includes(k.id) && canMeet(station, k));
+  while (board.filter((o) => !o.teaser).length < BOARD.min && (pool.length > 0 || stories.length > 0)) {
+    if (stories.length > 0 && (draw() < BOARD.storyShare || pool.length === 0)) {
+      const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
+      if (k) board.push({ offerId: nextOfferId, contract: k });
+    } else {
+      const [t] = pool.splice(Math.floor(draw() * pool.length), 1);
+      if (!t) break;
+      board.push({ offerId: nextOfferId, contract: generateContract(t, cap, cast, draw, nextOfferId) });
+    }
     nextOfferId += 1;
+    takeOut(board, pool, stories);
   }
   return { board, random: state, nextOfferId };
 }
 
-export type ContractRejection = "sandbox" | "not-yet" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
+export type ContractRejection = "sandbox" | "not-yet" | "no-such-reward" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
 type Result = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
 const refuse = (reason: ContractRejection, message: string): Result => ({ ok: false, reason, message });
 
-export function acceptContract(station: Station, offerId: number): Result {
+export function acceptContract(station: Station, offerId: number, reward?: number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
   const offer = c.board.find((o) => o.offerId === offerId);
@@ -283,9 +318,15 @@ export function acceptContract(station: Station, offerId: number): Result {
   if (offer.teaser && !canMeet(station, offer.contract)) {
     return refuse("not-yet", `${offer.contract.title} needs a lab: develop and dock one first.`);
   }
+  const choices = offer.contract.rewardChoices;
+  if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
+    return refuse("no-such-reward", "That isn't one of the rewards on offer.");
+  }
   const run: ContractRun = {
     id: c.nextContractId,
     contract: offer.contract,
+    // A choice of reward defaults to its money.
+    ...(choices ? { rewardChoice: reward ?? 0 } : {}),
     acceptedTick: station.tick,
     downlinkedAtStart: station.downlinked,
     lapses: offer.contract.holds.map(() => 0),
@@ -346,11 +387,20 @@ export function abandonContract(station: Station, contractId: number): Result {
 
 const terms = (t: ContractTerms, sign: 1 | -1) => ({ money: sign * t.money, publicInterest: sign * t.publicInterest });
 
-function met(contract: Contract): ContractEnding {
-  return {
-    text: `${contract.sponsor}: “${contract.title}” is complete. $${contract.reward.money.toFixed(1)}M paid.`,
-    ...terms(contract.reward, 1),
-  };
+function met(contract: Contract, choice?: number): ContractEnding {
+  const chosen = choice === undefined ? undefined : contract.rewardChoices?.[choice];
+  const done = `${contract.sponsor}: “${contract.title}” is complete.`;
+  if (chosen?.kind === "interest") return { text: `${done} +${chosen.publicInterest} public interest, as chosen.`, money: 0, publicInterest: chosen.publicInterest };
+  if (chosen?.kind === "discount") {
+    return {
+      text: `${done} $${chosen.money.toFixed(1)}M off developing the ${UNLOCKS[chosen.unlock].name.toLowerCase()}, as chosen.`,
+      money: 0,
+      publicInterest: 0,
+      discount: { unlock: chosen.unlock, money: chosen.money },
+    };
+  }
+  const money = chosen?.kind === "money" ? chosen.money : contract.reward.money;
+  return { text: `${done} $${money.toFixed(1)}M paid.`, money, publicInterest: contract.reward.publicInterest };
 }
 
 /** A passed experiment's reward scales with its quality. */
@@ -394,7 +444,7 @@ export function judgeContracts(
   for (const run of runs) {
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
-      ended.push({ ...(ok ? met(contract) : missed(contract, "missed", reason)), contract, met: ok });
+      ended.push({ ...(ok ? met(contract, run.rewardChoice) : missed(contract, "missed", reason)), contract, met: ok });
     if (before.abandoned) {
       finish(false, "the station was abandoned");
       continue;

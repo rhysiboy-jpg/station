@@ -401,6 +401,9 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .contract button { width: auto; padding: 2px 8px; }
 .contract .conditions { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
 .contract select { width: 100%; font-size: 11px; margin: 2px 0; }
+/* A choice of reward: one button per reward, in a row under the offer. */
+.contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 
 /* The campaign's chapter: milestones and mission control's briefing. */
 .chapter-title { margin: 0 0 4px; font-size: 12px; font-weight: bold; }
@@ -495,6 +498,8 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   z-index: 2;
 }
 .window[hidden] { display: none; }
+/* While the guide shows, a window stops short of it (and scrolls), so the guide never covers a button. */
+body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); }
 .window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
 .window-header h2 { margin: 0; }
 .window-header button { width: auto; padding: 2px 8px; }
