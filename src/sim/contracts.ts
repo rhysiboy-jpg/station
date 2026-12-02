@@ -23,6 +23,7 @@ import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
 import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
 import { nextRandom } from "./random";
+import type { ContractTemplate } from "./templates";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
@@ -237,6 +238,7 @@ export function drawBoard(
   const open = templatesFor(chapter).filter((t) => !away.includes(t.id) && !used.has(t.id));
   const meetable = open.filter((t) => !needsLab(t) || cap.lab);
   const stories = storiesFor(chapter).filter((k) => !away.includes(k.id) && !used.has(k.id) && canMeet(station, k));
+  takeOut(board, meetable, stories);
   while (board.length < count && (meetable.length > 0 || stories.length > 0)) {
     // About one offer in four is a hand-written story contract.
     if (stories.length > 0 && (draw() < BOARD.storyShare || meetable.length === 0)) {
@@ -244,7 +246,7 @@ export function drawBoard(
       if (k) offer(k);
     } else {
       const [t] = meetable.splice(Math.floor(draw() * meetable.length), 1);
-      if (t) offer(generateContract(t, cap, cast, draw, serial));
+      if (t) offer(retitled(generateContract(t, cap, cast, draw, serial), t, board));
     }
     takeOut(board, meetable, stories);
   }
@@ -252,7 +254,7 @@ export function drawBoard(
   const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
   for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
     const [t] = out.splice(Math.floor(draw() * out.length), 1);
-    if (t) offer(generateContract(t, { ...cap, lab: true }, cast, draw, serial), true);
+    if (t) offer(retitled(generateContract(t, { ...cap, lab: true }, cast, draw, serial), t, board), true);
   }
   return { board, random: state, nextOfferId: serial };
 }
@@ -262,14 +264,28 @@ export function drawBoard(
  * re-marks teasers: one it can now meet is a full offer. Run every orbit.
  */
 /**
+ * A generated contract whose title is already on the board (a story contract
+ * can share one with a template) takes another of its template's titles.
+ */
+function retitled(contract: Contract, template: ContractTemplate, board: Offer[]): Contract {
+  const taken = new Set(board.map((o) => o.contract.title));
+  if (!taken.has(contract.title)) return contract;
+  const title = template.titles.find((t) => !taken.has(t));
+  return title ? { ...contract, title } : contract;
+}
+
+/**
  * Leaves out of the pools what the board already has: a story contract and a
  * template can be the same kind of work, sharing a key.
  */
 function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[]): void {
   const keys = new Set(board.map((o) => templateOf(o.contract)));
+  const titles = new Set(board.map((o) => o.contract.title));
   for (const list of [templates, stories] as { id: string }[][]) {
     for (let i = list.length - 1; i >= 0; i--) if (keys.has((list[i] as { id: string }).id)) list.splice(i, 1);
   }
+  // Nor a story contract whose title is already there.
+  for (let i = stories.length - 1; i >= 0; i--) if (titles.has((stories[i] as Contract).title)) stories.splice(i, 1);
 }
 
 export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<Station["campaign"]>, "board" | "random" | "nextOfferId"> {
@@ -291,6 +307,7 @@ export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<S
   const used = new Set(board.map((o) => templateOf(o.contract)));
   const pool = templatesFor(c.chapter).filter((t) => !used.has(t.id) && !away.includes(t.id) && (!needsLab(t) || cap.lab));
   const stories = storiesFor(c.chapter).filter((k) => !used.has(k.id) && !away.includes(k.id) && canMeet(station, k));
+  takeOut(board, pool, stories);
   while (board.filter((o) => !o.teaser).length < BOARD.min && (pool.length > 0 || stories.length > 0)) {
     if (stories.length > 0 && (draw() < BOARD.storyShare || pool.length === 0)) {
       const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
@@ -298,7 +315,7 @@ export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<S
     } else {
       const [t] = pool.splice(Math.floor(draw() * pool.length), 1);
       if (!t) break;
-      board.push({ offerId: nextOfferId, contract: generateContract(t, cap, cast, draw, nextOfferId) });
+      board.push({ offerId: nextOfferId, contract: retitled(generateContract(t, cap, cast, draw, nextOfferId), t, board) });
     }
     nextOfferId += 1;
     takeOut(board, pool, stories);

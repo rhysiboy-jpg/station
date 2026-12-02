@@ -188,7 +188,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-01 | orbit 115 | $28.7M | docking: supplies come by cargo ship, waiting for a docking port and for crew to unload them |
 | 2026-12-01 | orbit 112 | $30.2M | a board the station can meet, topped up every orbit |
 | 2026-12-01 | orbit 131 | $47.6M | contracts generated from templates: bigger offers, sized to the station, but fewer the autopilot can take at once |
-| 2026-12-02 | orbit 113 | $75.9M | story contracts back on the board, about one offer in four, and some rewards a choice (the autopilot takes the money) |
+| 2026-12-02 | orbit 113 | $60.9M | story contracts back on the board, about one offer in four, and some rewards a choice (the autopilot takes the money) |
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 

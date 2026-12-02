@@ -70,6 +70,12 @@ describe("story contracts", () => {
     expect(boards(station, 200).flat().some((k) => k.id === "thermal-soak")).toBe(false);
   });
 
+  it("never share a title with another offer on the board", () => {
+    const titled = (offers: Contract[]) => expect(new Set(offers.map((k) => k.title)).size, offers.map((k) => k.title).join()).toBe(offers.length);
+    for (const board of boards(createCampaign(1), 300)) titled(board);
+    for (let seed = 1; seed <= 300; seed++) titled(report(createCampaign(seed)).board.map((o) => o.contract));
+  });
+
   it("the starter still opens the first board", () => {
     for (const seed of [1, 2, 3, 4, 5]) expect(report(createCampaign(seed)).board.some((o) => o.contract.starter)).toBe(true);
   });
