@@ -6,7 +6,7 @@ export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decisio
 export { nextRandom } from "./random";
 export { launchPrice, launchWindowsAfter, manifestMass } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
-export { contractById } from "./contracts";
+export { contractById, endContract, fillBoard } from "./contracts";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, needsDockingPort, unloadTicks } from "./docking";
@@ -15,7 +15,7 @@ export { freeDockingPorts } from "./docking";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export { linksFor } from "./placement";
-export type { ContractOutcome, ContractProgress, ContractRun, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
+export type { BoardFill, ContractOutcome, ContractProgress, ContractRun, EndedContract, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
 export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";

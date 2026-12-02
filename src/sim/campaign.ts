@@ -18,16 +18,14 @@ import {
 import type { Placement } from "./geometry";
 import {
   contractProgress,
-  drawBoard,
-  topUpBoard,
+  endContract,
+  fillBoard,
   judgeContracts,
-  shiftStanding,
   type ContractOutcome,
   type ContractProgress,
   type ContractRun,
   type Offer,
 } from "./contracts";
-import { templateOf } from "./generator";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -392,14 +390,11 @@ export function createCampaign(seed: number): Station {
       standing: {},
     },
   };
-  const drawn = drawBoard(station, random, 1, [], 1, true);
+  const drawn = fillBoard(station, "first");
   return { ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } };
 }
 
 const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
-/** Outcomes kept for notices: enough for several orbits of endings. */
-const OUTCOMES_KEPT = 10;
-
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
 
 /**
@@ -429,53 +424,22 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   // Launches arriving unload into the hold. Water delivered isn't water used.
   let { money, ledger, publicInterestAtOrbitStart, waterAtOrbitStart, waterUsedLastOrbit } = c;
 
-  // Contracts: those that ended pay or cost, with news.
+  // Contracts: a complication that comes is news; those that ended pay or cost, through one module.
   const judged = judgeContracts(before, power);
-  const contracts = judged.running;
-  const completed = [...c.completed];
-  const resting = c.resting.filter((r) => r.until > after.tick);
-  let { outcomes, nextOutcomeId } = c;
-  const discounts = [...c.discounts];
-  let standing = c.standing;
   for (const run of judged.complicated) {
     const k = run.contract;
     news.push({ tick: after.tick, text: `${k.sponsor} asks to change “${k.title}”: ${k.complication?.text ?? ""}`, change: 0 });
   }
-  for (const end of judged.ended) {
-    money += end.money;
-    // Money off an unlock already developed, or being developed, is paid as money instead.
-    if (end.discount) {
-      if (c.developed.includes(end.discount.unlock) || c.developing.some((d) => d.id === end.discount?.unlock)) money += end.discount.money;
-      else discounts.push(end.discount);
-    }
-    const moved = clampInterest(publicInterest + end.publicInterest) - publicInterest;
-    publicInterest += moved;
-    news.push({ tick: after.tick, text: end.text, change: moved });
-    const k = end.contract;
-    outcomes = [
-      ...outcomes,
-      { id: nextOutcomeId, tick: after.tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
-    ].slice(-OUTCOMES_KEPT);
-    nextOutcomeId += 1;
-    // Sponsors remember: met raises standing with them, failed lowers it.
-    const shifted = shiftStanding(standing, k.sponsor, end.met ? 1 : -1);
-    standing = shifted.standing;
-    if (shifted.news) news.push({ tick: after.tick, text: shifted.news, change: 0 });
-    if (end.met) {
-      completed.push({ id: end.contract.id, kind: end.contract.kind });
-      // A met contract's template rests, so the same kind of work doesn't come straight back.
-      resting.push({ contract: templateOf(end.contract), until: after.tick + BOARD.restOrbits * TICKS_PER_ORBIT });
-    }
-  }
+  let ending: CampaignState = { ...c, money, publicInterest, news, contracts: judged.running, resting: c.resting.filter((r) => r.until > after.tick) };
+  for (const end of judged.ended) ending = endContract(ending, end, after.tick);
+  ({ money, publicInterest } = ending);
+  news.splice(0, news.length, ...ending.news);
+  const { contracts, completed, resting, outcomes, nextOutcomeId, discounts, standing } = ending;
   // The board is redrawn every few orbits, leaving out contracts already running,
   // and topped up every orbit with contracts the station could meet.
   let { board, random, nextOfferId } = c;
-  const away = [...contracts.map((r) => templateOf(r.contract)), ...resting.map((r) => r.contract)];
-  if (after.tick % BOARD_TICKS === 0) {
-    ({ board, random, nextOfferId } = drawBoard(after, random, nextOfferId, away, c.chapter));
-  } else if (after.tick % TICKS_PER_ORBIT === 0) {
-    ({ board, random, nextOfferId } = topUpBoard({ ...after, campaign: { ...c, board, random, nextOfferId } }, away));
-  }
+  const refill = after.tick % BOARD_TICKS === 0 ? "fresh" : after.tick % TICKS_PER_ORBIT === 0 ? "top-up" : null;
+  if (refill) ({ board, random, nextOfferId } = fillBoard({ ...after, campaign: { ...ending, board, random, nextOfferId } }, refill));
 
   // Launches arriving wait in the dock queue, their cargo aboard: a crew launch
   // as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
