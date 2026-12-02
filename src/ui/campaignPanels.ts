@@ -19,6 +19,7 @@ import {
   TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
+  type Contract,
   type RewardChoice,
   type Command,
   type EquipmentTypeId,
@@ -124,6 +125,9 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (button.dataset.accept !== undefined) {
       const reward = button.dataset.reward === undefined ? {} : { reward: Number(button.dataset.reward) };
       actions.run({ type: "accept-contract", offerId: Number(button.dataset.accept), ...reward });
+    }
+    if (button.dataset.complication !== undefined) {
+      actions.run({ type: "decide-complication", contractId: Number(button.dataset.complication), take: button.dataset.take === "yes" });
     }
     if (button.dataset.abandon !== undefined) actions.run({ type: "abandon-contract", contractId: Number(button.dataset.abandon) });
   });
@@ -430,7 +434,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · ${pays}</small></span>` +
             `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it">Abandon</button>` +
             `<span class="job-bar contract-bar" title="${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used"><span style="width:${Math.round(k.elapsed * 100)}%"></span></span>` +
-            `<ul class="conditions">${lines.join("")}</ul></div>`,
+            `<ul class="conditions">${lines.join("")}</ul>${complicationOf(k)}</div>`,
         );
       }
       // Offers the station can meet first; a teaser it can't meet yet, greyed, last.
@@ -469,4 +473,16 @@ function rewardWords(r: RewardChoice): string {
   if (r.kind === "money") return money(r.money);
   if (r.kind === "interest") return `+${r.publicInterest} interest`;
   return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
+}
+
+/** A running contract's complication, while it waits for an answer: its new terms, and the choice. */
+function complicationOf(k: { id: number; contract: Contract; complication?: string }): string {
+  const comp = k.contract.complication;
+  if (!comp || k.complication !== "pending") return "";
+  const more = comp.reward.money > 0 ? `+${money(comp.reward.money)}` : `+${comp.reward.publicInterest} interest`;
+  return (
+    `<div class="complication"><small>${comp.text} (${more})</small>` +
+    `<span class="reward-choices"><button type="button" data-complication="${k.id}" data-take="yes">Take new terms</button>` +
+    `<button type="button" data-complication="${k.id}" data-take="no">Carry on</button></span></div>`
+  );
 }

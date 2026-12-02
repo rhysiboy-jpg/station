@@ -745,7 +745,7 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
 
   // Take every offer it can meet; within an orbit the board is topped up again.
   const open = contracts.locator(".offer:not(.teaser)");
-  while ((await open.count()) > 0) await open.first().getByRole("button", { name: "Accept" }).click();
+  while ((await open.count()) > 0) await open.first().locator("button[data-accept]").first().click();
   await page.locator('[data-speed="10"]').click();
   await expect(open.first()).toBeVisible({ timeout: 30_000 });
 });
@@ -792,6 +792,48 @@ test("in a campaign, a broken hold shows red, and a failed contract's notice say
   await expect(notice).toBeVisible();
   await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toBeHidden();
+});
+
+/** Sleep study running, moments before a complication halfway: 3 orbits more, for $2M more. */
+function complicated(): Station {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const contract = {
+    ...contractById("sleep-study"),
+    complication: { kind: "extension" as const, at: 0.5, text: "Keep the crew aboard 3 orbits longer, for more pay.", orbits: 3, reward: { money: 2, publicInterest: 0 } },
+  };
+  const offered = { ...base, campaign: { ...c, board: [{ offerId: 70, contract }] } };
+  return advance(play(offered, { type: "accept-contract", offerId: 70 }), 3 * TICKS_PER_ORBIT - 200);
+}
+
+test("in a campaign, a complication's notice pauses for the choice, and taking it changes the terms", async ({ page }) => {
+  await load(page, complicated(), "complicated.json");
+  await page.locator('[data-speed="3"]').click();
+  const notice = page.locator(".notice.outcome.complication");
+  await expect(notice).toContainText("Sleep study: Keep the crew aboard 3 orbits longer, for more pay. (+$2.0M)", { timeout: 20_000 });
+  // It waits for an answer, and the game pauses for it.
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await notice.getByRole("button", { name: "Take new terms" }).click();
+  await expect(notice).toBeHidden();
+  const contracts = await win(page, "contracts");
+  await expect(contracts.locator(".running .contract-bar")).toHaveAttribute("title", /of its 9 orbits used/);
+  await expect(contracts.locator(".running")).toContainText("pays $6.0M");
+});
+
+test("in a campaign, a complication can be refused from the contracts window, carrying on as agreed", async ({ page }) => {
+  await load(page, complicated(), "complicated.json");
+  await page.locator('[data-speed="3"]').click();
+  const notice = page.locator(".notice.outcome.complication");
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  // Dismissed, it still waits in the contracts window.
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  const contracts = await win(page, "contracts");
+  const running = contracts.locator(".running", { hasText: "Sleep study" });
+  await expect(running.locator(".complication")).toContainText("3 orbits longer");
+  await running.getByRole("button", { name: "Carry on" }).click();
+  await expect(running.locator(".complication")).toHaveCount(0);
+  await expect(running.locator(".contract-bar")).toHaveAttribute("title", /of its 6 orbits used/);
+  await expect(running).toContainText("pays $4.0M");
 });
 
 /** A light cargo launch moments from arriving. */
@@ -976,9 +1018,10 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   await expect(generated).toBeVisible();
   const text = (await generated.textContent()) ?? "";
   // A title and sponsor, a one-sentence brief ending in a full stop, and its terms.
-  expect(text).toMatch(/\d+ orbits · (pays \$\d+(\.\d)?M · fee \$\d+(\.\d)?M|research)/);
+  expect(text).toMatch(/\d+ orbits · ((pays \$\d+(\.\d)?M|choose a reward) · fee \$\d+(\.\d)?M|research)/);
   expect(text).not.toMatch(/[{}]/);
   const title = (await generated.locator("strong").textContent()) ?? "";
-  await generated.getByRole("button", { name: "Accept" }).click();
+  // Accept, or its first reward if it offers a choice.
+  await generated.locator("button[data-accept]").first().click();
   await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
 });

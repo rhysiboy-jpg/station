@@ -10,6 +10,7 @@ import {
   EQUIPMENT_TYPES,
   NOMINAL_TEMPERATURE,
   UNLOCKS,
+  type Complication,
   type Contract,
   type EquipmentType,
   type Goal,
@@ -20,7 +21,7 @@ import {
 import { nextRandom } from "./random";
 import { crewOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
-import { CONTRACT_TEMPLATES, SPONSOR_WORDS, SPONSORS_PER_KIND, type ContractTemplate, type SponsorKind } from "./templates";
+import { CONTRACT_TEMPLATES, SPONSOR_WORDS, SPONSORS_PER_KIND, type ComplicationTemplate, type ContractTemplate, type SponsorKind } from "./templates";
 
 /** What the station can do now, for sizing demands. */
 export interface Capability {
@@ -161,6 +162,12 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     const unlock = cap.unlocks[Math.floor(draw() * cap.unlocks.length)];
     if (unlock) rewardChoices.push({ kind: "discount", unlock, money: halfMillion(Math.min(UNLOCKS[unlock].price, money * 1.5)) });
   }
+  // About a third carry a complication, partway through.
+  let complication: Complication | undefined;
+  if (template.complications.length > 0 && draw() < BOARD.complicationShare) {
+    const pick = template.complications[Math.floor(draw() * template.complications.length)] as ComplicationTemplate;
+    complication = complicate(pick, { orbits, holds, goals, experiment, money, publicInterest, kind: template.kind }, cap, draw);
+  }
   return {
     id: `${template.id}#${serial}`,
     template: template.id,
@@ -174,11 +181,57 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     ...(experiment ? { experiment } : {}),
     reward: { money, publicInterest },
     ...(rewardChoices ? { rewardChoices } : {}),
+    ...(complication ? { complication } : {}),
     penalty:
       template.kind === "research"
         ? { money: 0, publicInterest: Math.max(1, Math.round(publicInterest * template.penaltyShare)) }
         : { money: halfMillion(money * template.penaltyShare), publicInterest: 0 },
   };
+}
+
+/**
+ * Fills a complication in for a contract: when it comes, what it changes and
+ * what it pays. None when there's no room left to tighten.
+ */
+function complicate(
+  t: ComplicationTemplate,
+  k: { orbits: number; holds: Hold[]; goals: Goal[]; experiment: Contract["experiment"]; money: number; publicInterest: number; kind: Contract["kind"] },
+  cap: Capability,
+  draw: () => number,
+): Complication | undefined {
+  const [lo, hi] = t.at;
+  const at = Math.round((lo + draw() * (hi - lo)) * 100) / 100;
+  const blanks: Record<string, string> = {};
+  const change: Omit<Complication, "kind" | "at" | "text" | "reward"> = { orbits: 0 };
+  if (t.kind === "extension") {
+    change.orbits = t.orbits[0] + Math.floor(draw() * (t.orbits[1] - t.orbits[0] + 1));
+    blanks.orbits = String(change.orbits);
+    if (k.experiment) {
+      change.rackHours = Math.max(1, Math.round(k.experiment.rackHours / 2));
+      blanks.hours = String(change.rackHours);
+    }
+  } else if (t.kind === "tighter") {
+    const h = k.holds[0];
+    if (!h) return undefined;
+    if (h.kind === "coolerThan") {
+      if (h.celsius - 2 < 20) return undefined;
+      change.hold = { kind: "coolerThan", celsius: h.celsius - 2 };
+      blanks.celsius = String(h.celsius - 2);
+    } else {
+      if (h.atLeast + 2 > 8) return undefined;
+      change.hold = { kind: h.kind, atLeast: h.atLeast + 2 };
+      blanks[h.kind] = String(h.atLeast + 2);
+    }
+  } else {
+    change.downlinkGB = Math.max(5, roundTo(cap.downlinkPerOrbit * k.orbits * 0.25, 5));
+    blanks.gb = String(change.downlinkGB);
+  }
+  const text = (t.texts[Math.floor(draw() * t.texts.length)] as string).replace(/\{(\w+)\}/g, (_, key: string) => blanks[key] ?? `{${key}}`);
+  const reward =
+    k.kind === "research"
+      ? { money: 0, publicInterest: Math.max(1, Math.round(k.publicInterest * t.payShare)) }
+      : { money: halfMillion(k.money * t.payShare), publicInterest: 0 };
+  return { kind: t.kind, at, text, ...change, reward };
 }
 
 /** Templates a board may draw from in this chapter. */

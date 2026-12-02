@@ -174,6 +174,10 @@ _Avoid_: Special contract, scripted mission
 A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, or money off developing an unlock. It is paid as chosen when the contract is met.
 _Avoid_: Bonus, reward option
 
+**Complication**:
+A change to a **Contract** partway through, offered as a choice: run it longer, meet a tighter demand, or send more data in a hurry, each for more pay. The old terms hold until the player takes the new ones or carries on. A contract has at most one.
+_Avoid_: Twist, event, mid-contract change
+
 **Sponsor**:
 The fictional agency, company or university a **Contract** is for. A campaign has its own small cast, drawn once from its seed, so the same names keep coming back.
 _Avoid_: Client, customer

@@ -787,6 +787,11 @@ const notices = bindNotices({
   },
   openMoney: () => toolbar.open("money"),
   openContracts: () => toolbar.open("contracts"),
+  decideComplication: (contractId, take) => {
+    run({ type: "decide-complication", contractId, take });
+    decisionClosed();
+  },
+  decisionOpened,
 });
 const campaignPanels = bindCampaignPanels({
   run,

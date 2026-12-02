@@ -1,8 +1,9 @@
 // Things that happen while the player looks elsewhere: a notice when a launch
 // arrives (with a Dock button for a module), when a module finishes docking,
 // and when a contract ends (an outcome notice: what it paid or cost, and for a
-// failure why, staying until dismissed), and the news ticker along the bottom
-// bar, showing each new story in turn.
+// failure why, staying until dismissed), when a contract's complication comes
+// (its new terms, to take or refuse), and the news ticker along the bottom bar,
+// showing each new story in turn.
 import { campaignOf, isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
 
 /** How long a notice stays, in ms, unless it's waiting for the player. */
@@ -14,6 +15,10 @@ export interface NoticeActions {
   spacecraftArrived(arrivalId: number): void;
   openMoney(): void;
   openContracts(): void;
+  /** Answer a contract's complication: take the new terms, or carry on with the old. */
+  decideComplication(contractId: number, take: boolean): void;
+  /** A notice that needs a choice has come: pause, if the setting says so. */
+  decisionOpened(): void;
 }
 
 export interface Notices {
@@ -30,10 +35,13 @@ export function bindNotices(actions: NoticeActions): Notices {
   let docking = new Set<number>();
   let newsSeen = 0;
   let outcomesSeen = 0;
+  /** Contracts whose complication has had its notice. */
+  let complicationsSeen = new Set<number>();
 
   ticker.addEventListener("click", () => actions.openMoney());
 
-  const notice = (text: string, button?: { label: string; act: () => void }, options: { className?: string; sticky?: boolean } = {}) => {
+  type Action = { label: string; act: () => void };
+  const notice = (text: string, button?: Action | Action[], options: { className?: string; sticky?: boolean } = {}) => {
     const el = document.createElement("div");
     el.className = `notice${options.className ? ` ${options.className}` : ""}`;
     el.setAttribute("role", "status");
@@ -41,12 +49,12 @@ export function bindNotices(actions: NoticeActions): Notices {
     p.textContent = text;
     el.append(p);
     const remove = () => el.remove();
-    if (button) {
+    for (const action of button === undefined ? [] : Array.isArray(button) ? button : [button]) {
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = button.label;
+      b.textContent = action.label;
       b.addEventListener("click", () => {
-        button.act();
+        action.act();
         remove();
       });
       el.append(b);
@@ -69,6 +77,7 @@ export function bindNotices(actions: NoticeActions): Notices {
     docking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));
     newsSeen = c?.news.at(-1)?.tick ?? -1;
     outcomesSeen = c?.outcomes.at(-1)?.id ?? 0;
+    complicationsSeen = new Set(c?.contracts.filter((k) => k.complication !== undefined).map((k) => k.id) ?? []);
   };
 
   return {
@@ -117,6 +126,24 @@ export function bindNotices(actions: NoticeActions): Notices {
         );
       }
       outcomesSeen = Math.max(outcomesSeen, c.outcomes.at(-1)?.id ?? 0);
+
+      // A complication has come: its new terms, to take or refuse. It waits for an answer.
+      for (const k of c.contracts) {
+        if (k.complication !== "pending" || complicationsSeen.has(k.id)) continue;
+        complicationsSeen.add(k.id);
+        const comp = k.contract.complication;
+        if (!comp) continue;
+        const more = comp.reward.money > 0 ? `+$${comp.reward.money.toFixed(1)}M` : `+${comp.reward.publicInterest} interest`;
+        notice(
+          `${k.contract.title}: ${comp.text} (${more})`,
+          [
+            { label: "Take new terms", act: () => actions.decideComplication(k.id, true) },
+            { label: "Carry on", act: () => actions.decideComplication(k.id, false) },
+          ],
+          { className: "outcome complication", sticky: true },
+        );
+        actions.decisionOpened();
+      }
       docking = nowDocking;
 
       // The ticker shows the newest story, sliding in when it changes.
