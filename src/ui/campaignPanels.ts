@@ -411,7 +411,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number): string {
   }
   const line = (l: CardLine) =>
     l.kind === "hold"
-      ? `<li class="${l.tone} hold"><span class="light ${l.tone}"></span>${l.text}</li>`
+      ? `<li class="${l.tone} hold"${l.moduleId === undefined ? "" : ` data-point-out="${l.moduleId}" title="Hover to see where"`}><span class="light ${l.tone}"></span>${l.text}</li>`
       : l.kind === "goal"
         ? `<li class="${l.tone}">${l.text}<span class="job-bar goal-bar"><span style="width:${Math.round((l.progress ?? 0) * 100)}%"></span></span></li>`
         : `<li class="${l.tone}">${l.text}</li>`;

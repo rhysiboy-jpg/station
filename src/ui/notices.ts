@@ -9,6 +9,8 @@ import { isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station, stationRea
 
 /** How long a notice stays, in ms, unless it's waiting for the player. */
 const NOTICE_MS = 7000;
+/** How long a met contract's card stays, in ms of real time, whatever the game speed (#120). */
+export const MET_CARD_MS = 8000;
 
 export interface NoticeActions {
   dock(arrivalId: number, module: ModuleTypeId): void;
@@ -44,7 +46,11 @@ export function bindNotices(actions: NoticeActions): Notices {
   ticker.addEventListener("click", () => actions.openMoney());
 
   type Action = { label: string; act: () => void };
-  const notice = (text: string, button?: Action | Action[], options: { className?: string; sticky?: boolean; dismissed?: () => void } = {}) => {
+  const notice = (
+    text: string,
+    button?: Action | Action[],
+    options: { className?: string; sticky?: boolean; dismissed?: () => void; fadeMs?: number } = {},
+  ) => {
     const el = document.createElement("div");
     el.className = `notice${options.className ? ` ${options.className}` : ""}`;
     el.setAttribute("role", "status");
@@ -73,8 +79,18 @@ export function bindNotices(actions: NoticeActions): Notices {
     });
     el.append(close);
     stack.append(el);
-    // A notice that offers an action, or a failure, waits for the player; others fade.
-    if (!button && !options.sticky) setTimeout(remove, NOTICE_MS);
+    // A notice that offers an action, or a failure, waits for the player; others fade, or
+    // fade after `fadeMs` even with a button. Hovering holds a fading notice; leaving restarts its time.
+    const fadeMs = options.fadeMs ?? (!button && !options.sticky ? NOTICE_MS : undefined);
+    if (fadeMs !== undefined) {
+      let timer = setTimeout(remove, fadeMs);
+      el.dataset.fades = String(fadeMs);
+      el.addEventListener("pointerenter", () => clearTimeout(timer));
+      el.addEventListener("pointerleave", () => {
+        clearTimeout(timer);
+        timer = setTimeout(remove, fadeMs);
+      });
+    }
     return el;
   };
 
@@ -128,7 +144,7 @@ export function bindNotices(actions: NoticeActions): Notices {
         notice(
           outcomeWords(o),
           { label: "Contracts", act: () => actions.openContracts() },
-          { className: `outcome ${o.met ? "met" : "failed"}`, sticky: !o.met },
+          o.met ? { className: "outcome met", fadeMs: MET_CARD_MS } : { className: "outcome failed", sticky: true },
         );
       }
       outcomesSeen = Math.max(outcomesSeen, c.outcomes.at(-1)?.id ?? 0);

@@ -12,7 +12,7 @@ import {
   type Station,
 } from "../src/sim";
 import { closeBriefing, expect, load, pressed, test, win } from "./helpers";
-import { complicationSoon, sleepStudyRunning, twoComplicationsSoon } from "./scenarios";
+import { complicationSoon, sleepStudyRunning, twoComplicationsSoon, warmHabitatContract } from "./scenarios";
 
 test.use({ start: "start screen" });
 
@@ -152,6 +152,35 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(notice).toContainText("Sleep study met: +$", { timeout: 15_000 });
   await notice.getByRole("button", { name: "Contracts" }).click();
   await expect(page.locator("#window")).toBeVisible();
+});
+
+test("in a campaign, a met contract's card fades after about 8 seconds, and stays while hovered (#120)", async ({ page }) => {
+  await load(page, sleepStudyRunning(6 * TICKS_PER_ORBIT - 300), "sleep.json");
+  await page.locator('[data-speed="10"]').click();
+  const notice = page.locator(".notice.outcome.met");
+  await expect(notice).toBeVisible({ timeout: 15_000 });
+  await expect(notice).toHaveAttribute("data-fades", "8000");
+  // Hovered, it stays past its time.
+  await notice.hover();
+  await page.waitForTimeout(9_000);
+  await expect(notice).toBeVisible();
+  // Left alone, it goes.
+  await page.mouse.move(5, 450);
+  await expect(notice).toBeHidden({ timeout: 10_000 });
+});
+
+test("in a campaign, a failing hold shows its reading now, and hovering it points out the module (#120)", async ({ page }) => {
+  await load(page, warmHabitatContract(), "warm.json");
+  await page.locator('[data-speed="0"]').click();
+  const contracts = await win(page, "contracts");
+  const hold = contracts.locator(".hold", { hasText: "The habitat below 22 °C" });
+  await expect(hold).toHaveClass(/bad/);
+  await expect(hold).toContainText(/now 2\d\.\d °C/);
+  await hold.hover();
+  const habitat = warmHabitatContract().modules.find((m) => m.type === "habitat")?.id;
+  await expect(page.locator("#view")).toHaveAttribute("data-pointed-out", String(habitat));
+  await page.mouse.move(5, 450);
+  await expect(page.locator("#view")).toHaveAttribute("data-pointed-out", "");
 });
 
 test("in a campaign, abandoning a contract shows its outcome notice", async ({ page }) => {

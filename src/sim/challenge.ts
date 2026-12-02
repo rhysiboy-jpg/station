@@ -18,7 +18,7 @@ import {
 import { dataFlows } from "./data";
 import { freeDockingPorts } from "./docking";
 import { powerReport, type PowerReport } from "./power";
-import { crewOf, type ChallengeRun, type Station } from "./station";
+import { crewOf, type ChallengeRun, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 export interface HoldProgress {
@@ -87,6 +87,10 @@ const HOLD_KINDS: {
     reading(station: Station, hold: HoldOf<K>, power: PowerReport): { value: number; met: boolean };
     /** A reading's value in words, for panels. */
     valueText(value: number): string;
+    /** A reading as it stands now, in a few words for a contract's line ("warmest 24.3 °C"). */
+    now(value: number): string;
+    /** The module the hold is about, where there is one: the warmest, or the one that must be online. */
+    where?(station: Station, hold: HoldOf<K>): ModuleId | undefined;
     /** Its fields besides `kind`, as a save keeps them. */
     fields: Record<Exclude<keyof HoldOf<K>, "kind">, HoldField>;
     /** A step harder, with the brief blanks that say so; undefined past what's reachable. */
@@ -100,6 +104,7 @@ const HOLD_KINDS: {
       return { value, met: value >= hold.atLeast };
     },
     valueText: String,
+    now: String,
     fields: { atLeast: "whole" },
     tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "crew", atLeast: hold.atLeast + 2 }, blanks: { crew: String(hold.atLeast + 2) } }),
   },
@@ -110,6 +115,7 @@ const HOLD_KINDS: {
       return { value, met: value >= hold.atLeast };
     },
     valueText: String,
+    now: String,
     fields: { atLeast: "whole" },
     tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "racks", atLeast: hold.atLeast + 2 }, blanks: { racks: String(hold.atLeast + 2) } }),
   },
@@ -120,6 +126,8 @@ const HOLD_KINDS: {
       return { value, met: value < hold.celsius };
     },
     valueText: celsiusText,
+    now: (value) => `warmest ${celsiusText(value)}`,
+    where: (station) => warmestModule(station, station.modules),
     fields: { celsius: "number" },
     tighten: (hold) => (hold.celsius - 2 < COLDEST_TARGET ? undefined : { hold: { kind: "coolerThan", celsius: hold.celsius - 2 }, blanks: { celsius: String(hold.celsius - 2) } }),
   },
@@ -133,6 +141,7 @@ const HOLD_KINDS: {
       return { value, met: value >= hold.atLeast };
     },
     valueText: String,
+    now: String,
     fields: { equipment: "equipment", atLeast: "whole" },
   },
   online: {
@@ -142,6 +151,8 @@ const HOLD_KINDS: {
       return { value, met: value >= 1 };
     },
     valueText: String,
+    now: (value) => (value >= 1 ? "online" : "offline"),
+    where: (station, hold) => station.modules.find((m) => m.type === hold.module && !m.attachment)?.id,
     fields: { module: "module" },
   },
   portsFree: {
@@ -151,6 +162,7 @@ const HOLD_KINDS: {
       return { value, met: value >= hold.atLeast };
     },
     valueText: String,
+    now: String,
     fields: { atLeast: "whole" },
   },
   moduleCooler: {
@@ -161,6 +173,8 @@ const HOLD_KINDS: {
       return { value, met: value < hold.celsius };
     },
     valueText: celsiusText,
+    now: celsiusText,
+    where: (station, hold) => warmestModule(station, station.modules.filter((m) => m.type === hold.module && !m.attachment)),
     fields: { module: "module", celsius: "number" },
   },
 };
@@ -170,6 +184,16 @@ function celsiusText(value: number): string {
 }
 
 const plural = (word: string, n: number) => (n === 1 ? word : `${word}s`);
+
+/** The warmest of these modules; undefined with none. */
+function warmestModule(station: Station, modules: Station["modules"]): ModuleId | undefined {
+  let best: { id: ModuleId; t: number } | undefined;
+  for (const m of modules) {
+    const t = station.temperature[m.id] ?? NOMINAL_TEMPERATURE;
+    if (!best || t > best.t) best = { id: m.id, t };
+  }
+  return best?.id;
+}
 
 /** The warmest joined module of a type, in °C; Infinity with none joined. Shared with sizing demands. */
 export function warmestOf(station: Station, type: ModuleTypeId): number {
@@ -181,6 +205,8 @@ const kindOf = (kind: Hold["kind"]) => HOLD_KINDS[kind] as unknown as {
   label(hold: Hold): string;
   reading(station: Station, hold: Hold, power: PowerReport): { value: number; met: boolean };
   valueText(value: number): string;
+  now(value: number): string;
+  where?(station: Station, hold: Hold): ModuleId | undefined;
   fields: Record<string, HoldField>;
   tighten?(hold: Hold): { hold: Hold; blanks: Record<string, string> } | undefined;
 };
@@ -188,6 +214,12 @@ const kindOf = (kind: Hold["kind"]) => HOLD_KINDS[kind] as unknown as {
 // Shared with contracts, which use the same holds and goals.
 export const holdLabel = (hold: Hold): string => kindOf(hold.kind).label(hold);
 export const holdReading = (station: Station, hold: Hold, power: PowerReport) => kindOf(hold.kind).reading(station, hold, power);
+/** A hold's reading now, in a few words, and the module it is about, if any (#120). */
+export const holdNow = (station: Station, hold: Hold, value: number): { now: string; moduleId?: ModuleId } => {
+  const kind = kindOf(hold.kind);
+  const moduleId = kind.where?.(station, hold);
+  return { now: kind.now(value), ...(moduleId === undefined ? {} : { moduleId }) };
+};
 /** A hold's reading in words, for panels. */
 export const holdValueText = (kind: Hold["kind"], value: number): string => kindOf(kind).valueText(value);
 /** Every kind of hold the game knows. */

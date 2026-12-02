@@ -12,6 +12,7 @@ import {
   holdValueText,
   loadStation,
   saveStation,
+  stationReadings,
   tightenHold,
   COLDEST_TARGET,
   type CommandResult,
@@ -52,6 +53,36 @@ describe("every hold kind", () => {
     const contract = { ...contractById("sleep-study"), holds: [hold] };
     const s = advance(ok(applyCommand({ ...base, campaign: { ...c, board: [{ offerId: 9, contract }] } }, { type: "accept-contract", offerId: 9 })), 1);
     expect(loadStation(saveStation(s))).toEqual({ ok: true, station: s });
+  });
+
+  it.each(SAMPLES)("$kind: on a running contract, says its reading now (#120)", (hold) => {
+    const base = createCampaign(1);
+    const c = base.campaign as NonNullable<Station["campaign"]>;
+    const contract = { ...contractById("sleep-study"), holds: [hold] };
+    const s = advance(ok(applyCommand({ ...base, campaign: { ...c, board: [{ offerId: 9, contract }] } }, { type: "accept-contract", offerId: 9 })), 1);
+    const now = stationReadings(s).campaign?.contracts[0]?.holds[0]?.now ?? "";
+    expect(now).toMatch(/^\S.*\S$|^\d$/);
+    expect(now).not.toMatch(/undefined|NaN|Infinity|\[object/);
+  });
+
+  it("names the module a temperature or online hold is about (#120)", () => {
+    const base = createCampaign(1);
+    const habitat = base.modules.find((m) => m.type === "habitat");
+    if (!habitat) throw new Error("no habitat");
+    const warm = { ...base, temperature: { ...base.temperature, [habitat.id]: 26 } };
+    const c = warm.campaign as NonNullable<Station["campaign"]>;
+    const holds: Hold[] = [
+      { kind: "coolerThan", celsius: 24 },
+      { kind: "moduleCooler", module: "habitat", celsius: 24 },
+      { kind: "online", module: "habitat" },
+      { kind: "crew", atLeast: 2 },
+    ];
+    const contract = { ...contractById("sleep-study"), holds };
+    const s = ok(applyCommand({ ...warm, campaign: { ...c, board: [{ offerId: 9, contract }] } }, { type: "accept-contract", offerId: 9 }));
+    const read = stationReadings(s).campaign?.contracts[0]?.holds ?? [];
+    expect(read.map((h) => h.moduleId)).toEqual([habitat.id, habitat.id, habitat.id, undefined]);
+    expect(read[0]?.now).toMatch(/^warmest 2\d\.\d °C$/);
+    expect(read[2]?.now).toBe("online");
   });
 
   it("a save with a hold kind the game doesn't know is refused", () => {

@@ -58,6 +58,8 @@ export interface StationDrawOptions {
   /** Module drawn as about to be removed. */
   removing?: number;
   selected?: number;
+  /** A module pointed out from elsewhere (a contract's hold): ringed in the warning colour (#120). */
+  pointedOut?: number;
   /** Highlight free hardpoints (while an external equipment tool is chosen). */
   showFreeHardpoints?: boolean;
   /** A network overlay: a tint and figure per module; modules off the network are drawn dimmed. */
@@ -102,6 +104,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const from = wait ? sideJoined(station, module) : undefined;
     if (wait) layer.addChild(drawFill(module, wait.progress, from ?? "west"));
     if (options.selected === module.id) layer.addChild(drawStatusRing(module, palette.selected, 7));
+    if (options.pointedOut === module.id) layer.addChild(drawStatusRing(module, palette.warning, 11));
     for (const port of portsOf(module)) {
       const joint = joints.get(portKey(port));
       layer.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
