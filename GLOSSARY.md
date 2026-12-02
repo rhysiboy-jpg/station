@@ -183,8 +183,8 @@ The fictional agency, company or university a **Contract** is for. A campaign ha
 _Avoid_: Client, customer
 
 **Standing**:
-How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of their **Contracts** raises it a level; failing or abandoning one lowers it. A trusted or favoured sponsor offers bigger contracts, better paid.
-_Avoid_: Reputation, relationship, loyalty
+How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of their **Contracts** raises it a level; failing or abandoning one lowers it. A trusted or favoured sponsor offers bigger contracts, better paid. Later, a **Partner**'s standing also decides what else it offers, and some contracts raise one partner's standing and lower a rival's.
+_Avoid_: Reputation, relationship, relations, loyalty
 
 **Decision**:
 A choice the game waits on the player for: where a spacecraft docks, whether an old crew capsule goes home, or whether to take a **Complication**'s new terms. Pauses the game until answered or put off, if the setting says so.
@@ -195,12 +195,8 @@ A card that says how a **Contract** ended: what it paid, or what it cost and why
 _Avoid_: Result popup, toast
 
 **Partner**:
-A fictional agency, company or bloc that offers **Contracts**, launch vehicles and **Unlocks**. Every contract names one; in later **Chapters** each partner has a **Standing** with the **Station**.
-_Avoid_: Faction, sponsor (fine in contract text), nation
-
-**Standing**:
-How a **Partner** regards the **Station**, deciding what it offers. Some **Contracts** raise one partner's standing and lower a rival's. A later addition.
-_Avoid_: Reputation, relations
+A **Sponsor** that offers more than **Contracts**: launch vehicles and **Unlocks** too, decided by its **Standing**, with rivals among the other partners. A later addition, in later **Chapters**.
+_Avoid_: Faction, nation
 
 **Commercial contract**:
 A **Contract** from private industry that pays **Money** on delivery: experiments for companies, testing new parts, hosting payloads.
