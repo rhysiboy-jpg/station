@@ -1,6 +1,6 @@
 // One contract-ending module and one board-filling module (#93). Every way a
 // contract ends goes through the same consequences, abandoning included; and a
-// fresh board and a top-up are filled by the same rules.
+// fresh board and an orbit's new offer are filled by the same rules.
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -79,17 +79,17 @@ describe("filling the board", () => {
     for (const k of board) expect(k.fromChapter ?? 1).toBeLessThanOrEqual(campaign(station).chapter);
   };
 
-  it("a fresh board and a top-up obey the same rules", () => {
+  it("a fresh board and an orbit's new offer obey the same rules", () => {
     for (let seed = 1; seed <= 80; seed++) {
       for (const chapter of [1, 2]) {
         const s = midway(seed, chapter);
         const fresh = fillBoard(s, "fresh");
         rules(s, fresh.board.map((o) => o.contract));
-        // A top-up after two offers were taken.
+        // An orbit's new offer after two offers were taken.
         const taken = { ...s, campaign: { ...campaign(s), ...fresh, board: fresh.board.slice(2) } };
-        const topped = fillBoard(taken, "top-up");
+        const topped = fillBoard(taken, "orbit");
         rules(s, topped.board.map((o) => o.contract));
-        expect(topped.board.filter((o) => !o.teaser).length).toBeGreaterThanOrEqual(Math.min(3, topped.board.length));
+        expect(topped.board.filter((o) => !o.teaser).length).toBeLessThanOrEqual(taken.campaign.board.filter((o) => !o.teaser).length + 1);
         // What it kept is still there, first.
         expect(topped.board.slice(0, taken.campaign.board.length).map((o) => o.offerId)).toEqual(taken.campaign.board.map((o) => o.offerId));
       }

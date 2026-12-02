@@ -6,11 +6,11 @@ import { describe, expect, it } from "vitest";
 import {
   advance,
   applyCommand,
-  BOARD,
   campaignOf,
   capabilityOf,
   contractById,
   CONTRACT_TEMPLATES,
+  fillBoard,
   createCampaign,
   generateContract,
   loadStation,
@@ -34,13 +34,11 @@ const report = (station: Station) => {
   if (!c) throw new Error("not a campaign");
   return c;
 };
-const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
-
 /** Fresh boards for a station, each drawn from a different seed. */
 function boards(station: Station, count: number): Contract[][] {
   return Array.from({ length: count }, (_, i) => {
-    const before = { ...station, tick: BOARD_TICKS - 1, campaign: { ...campaign(station), board: [], random: i * 7919 + 1 } };
-    return report(advance(before, 1)).board.filter((o) => !o.teaser).map((o) => o.contract);
+    const before = { ...station, campaign: { ...campaign(station), board: [], random: i * 7919 + 1 } };
+    return fillBoard(before, "fresh").board.filter((o) => !o.teaser).map((o) => o.contract);
   });
 }
 const isStory = (k: Contract) => k.template === undefined;

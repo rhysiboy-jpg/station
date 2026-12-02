@@ -8,6 +8,7 @@ import {
   contractById,
   CONTRACTS,
   CONTRACT_TEMPLATES,
+  fillBoard,
   capabilityOf,
   generateContract,
   sponsorsFor,
@@ -40,7 +41,7 @@ const offering = (id: ContractId): Station => {
 const accept = (station: Station, offerId = 99) => accepted(applyCommand(station, { type: "accept-contract", offerId }));
 
 describe("the contract board", () => {
-  it("offers 3 to 5 contracts, the first board including a starter", () => {
+  it("offers 3 to 4 contracts, the first board including a starter", () => {
     const board = report(createCampaign(1)).board.filter((o) => !o.teaser);
 
     expect(board.length).toBeGreaterThanOrEqual(BOARD.min);
@@ -50,24 +51,62 @@ describe("the contract board", () => {
   });
 
   it("is drawn from the seed: the same seed gives the same board, others differ", () => {
-    const boards = [1, 2, 3, 4, 5].map((seed) => report(createCampaign(seed)).board.map((o) => o.contract).join());
+    const boards = [1, 2, 3, 4, 5].map((seed) => report(createCampaign(seed)).board.map((o) => o.contract.title).join());
 
     expect(report(createCampaign(1)).board).toEqual(report(createCampaign(1)).board);
     expect(new Set(boards).size).toBeGreaterThan(1);
   });
 
-  it("refreshes every few orbits", () => {
-    const station = createCampaign(1);
-    const before = report(station).board.map((o) => o.offerId);
-    const later = advance(station, BOARD.refreshOrbits * TICKS_PER_ORBIT);
+  const offersOf = (station: Station) => report(station).board.filter((o) => !o.teaser);
+  /** The first campaign advanced orbit by orbit until its board is full. */
+  const fullBoard = (): Station => {
+    let station = createCampaign(1);
+    while (offersOf(station).length < BOARD.max) station = advance(station, TICKS_PER_ORBIT);
+    return station;
+  };
 
-    expect(report(later).board.map((o) => o.offerId).some((id) => before.includes(id))).toBe(false);
-    expect(report(later).board.length).toBeGreaterThanOrEqual(BOARD.min);
+  it("gains one new offer every orbit, keeping what's there", () => {
+    const base = createCampaign(1);
+    const kept = offersOf(base).slice(0, 2);
+    const station = { ...base, campaign: { ...campaign(base), board: [...kept, ...report(base).board.filter((o) => o.teaser)] } };
+    const next = offersOf(advance(station, TICKS_PER_ORBIT));
+
+    expect(next).toHaveLength(3);
+    expect(next.slice(0, 2)).toEqual(kept);
+    expect(next[2]?.offerId).toBeGreaterThan(Math.max(...kept.map((o) => o.offerId)));
+  });
+
+  it("drops the oldest offer not taken when a new one arrives on a full board of 4", () => {
+    const full = fullBoard();
+    const ids = offersOf(full).map((o) => o.offerId);
+    const next = offersOf(advance(full, TICKS_PER_ORBIT)).map((o) => o.offerId);
+
+    expect(next).toHaveLength(BOARD.max);
+    expect(next).not.toContain(Math.min(...ids));
+    expect(next.slice(0, BOARD.max - 1)).toEqual(ids.slice(1));
+  });
+
+  it("doesn't count a teaser towards a full board, nor drop it", () => {
+    const full = fullBoard();
+    const id = CONTRACTS.find((k) => "experiment" in k)?.id as ContractId;
+    const teased = { ...full, campaign: { ...campaign(full), board: [{ offerId: 0, contract: contractById(id), teaser: true }, ...campaign(full).board.filter((o) => !o.teaser)] } };
+    const next = report(advance(teased, TICKS_PER_ORBIT)).board;
+
+    expect(next.filter((o) => !o.teaser)).toHaveLength(BOARD.max);
+    expect(next.find((o) => o.offerId === 0)?.teaser).toBe(true);
+  });
+
+  it("is all new after as many orbits as a full board holds, if nothing is taken", () => {
+    const full = fullBoard();
+    const before = offersOf(full).map((o) => o.offerId);
+    const later = advance(full, BOARD.max * TICKS_PER_ORBIT);
+
+    expect(offersOf(later).map((o) => o.offerId).some((id) => before.includes(id))).toBe(false);
   });
 
   it("never offers a contract that's already running", () => {
     const running = accept(offering("sleep-study"));
-    const later = advance(running, BOARD.refreshOrbits * TICKS_PER_ORBIT);
+    const later = advance(running, BOARD.max * TICKS_PER_ORBIT);
 
     expect(report(later).board.map((o) => o.contract)).not.toContain("sleep-study");
   });
@@ -193,16 +232,13 @@ describe("a completed contract", () => {
     const done = advance(accepted(applyCommand(station, { type: "accept-contract", offerId: offer.offerId })), contract.orbits * TICKS_PER_ORBIT + 1);
     const rest = report(done).resting.find((r) => r.contract === "crew-health");
     expect(rest?.until).toBeGreaterThan(done.tick);
-    // Redraw the board with many different draws, while it rests and after.
-    const boards = (tick: number) =>
-      Array.from({ length: 12 }, (_, seed) => {
-        const redraw = Math.ceil(tick / (BOARD.refreshOrbits * TICKS_PER_ORBIT)) * BOARD.refreshOrbits * TICKS_PER_ORBIT;
-        const station = { ...done, tick: redraw - 1, campaign: { ...campaign(done), random: seed + 1 } };
-        return report(advance(station, 1)).board.map((o) => o.contract.template);
-      }).flat();
+    // Fresh boards with many different draws, while it rests and after.
+    const boards = (from: Station) =>
+      Array.from({ length: 12 }, (_, seed) => fillBoard({ ...from, campaign: { ...campaign(from), board: [], random: seed + 1 } }, "fresh").board.map((o) => o.contract.template)).flat();
+    const rested = advance(done, (rest?.until ?? 0) + 1 - done.tick);
 
-    expect(boards(done.tick + 1)).not.toContain("crew-health");
-    expect(boards((rest?.until ?? 0) + 1)).toContain("crew-health");
+    expect(boards(done)).not.toContain("crew-health");
+    expect(boards(rested)).toContain("crew-health");
   });
 });
 
@@ -219,8 +255,8 @@ describe("a board the station can meet", () => {
     for (const seed of [1, 2, 3, 4]) {
       const base = createCampaign(seed);
       const two = { ...base, campaign: { ...campaign(base), chapter: 2 } };
-      // The board's next full redraw, in chapter 2, with no lab.
-      const board = report(advance(two, BOARD.refreshOrbits * TICKS_PER_ORBIT)).board;
+      // Chapter 2's fresh board, and four orbits of new offers, with no lab.
+      const board = report(advance({ ...two, campaign: { ...campaign(two), ...fillBoard(two, "fresh") } }, BOARD.max * TICKS_PER_ORBIT)).board;
       expect(board.filter((o) => !o.teaser).some((o) => research(o.contract))).toBe(false);
       expect(board.filter((o) => o.teaser).length).toBeLessThanOrEqual(BOARD.teasers);
       for (const o of board.filter((x) => x.teaser)) expect(research(o.contract)).toBe(true);
@@ -247,11 +283,13 @@ describe("a board the station can meet", () => {
     expect(report(next).board.find((o) => o.contract.id === id)?.teaser).toBeUndefined();
   });
 
-  it("tops the board up every orbit to the minimum, with contracts it could meet and none resting", () => {
-    // Take everything it can meet, so the board is empty but for any teaser.
+  it("adds an orbit's new offer from contracts it could meet, none resting", () => {
+    // Take what it can meet, up to the limit, so the board is empty but for any teaser.
     let station = createCampaign(1);
-    for (const o of report(station).board.filter((x) => !x.teaser)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
-    const resting = { ...station, campaign: { ...campaign(station), resting: [{ contract: "optics-coating", until: 10 * TICKS_PER_ORBIT }] } };
+    for (const o of report(station).board.filter((x) => !x.teaser).slice(0, BOARD.running)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
+    // Past the limit, what's left is cleared.
+    const cleared = { ...station, campaign: { ...campaign(station), board: campaign(station).board.filter((o) => o.teaser) } };
+    const resting = { ...cleared, campaign: { ...campaign(cleared), resting: [{ contract: "optics-coating", until: 10 * TICKS_PER_ORBIT }] } };
     expect(report(resting).board.filter((o) => !o.teaser)).toEqual([]);
 
     const next = advance(resting, TICKS_PER_ORBIT);
@@ -261,7 +299,7 @@ describe("a board the station can meet", () => {
     const away = [...report(next).contracts.map((k) => k.contract.template ?? k.contract.id), ...report(next).resting.map((r) => r.contract)];
     const pool = CONTRACT_TEMPLATES.filter((t) => t.fromChapter <= 1 && !away.includes(t.id) && t.demands.every((d) => d.kind !== "experiment"));
     expect(pool.length).toBeGreaterThan(0);
-    expect(offers.length).toBe(Math.min(BOARD.min, pool.length));
+    expect(offers.length).toBe(Math.min(1, pool.length));
     for (const o of offers) {
       expect(research(o.contract)).toBe(false);
       expect(o.contract.template).not.toBe("optics-coating");

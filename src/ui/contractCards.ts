@@ -4,10 +4,10 @@
 // decided here from the campaign report, so the window only draws them. The
 // contract notices use the same wording. Pure: no DOM, tested directly.
 import {
+  BOARD,
   EXPERIMENT_PASS,
   MODULE_TYPES,
   STANDING,
-  TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
   type CampaignReport,
@@ -67,7 +67,6 @@ export interface ContractCard {
 }
 
 export const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
-const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
 
 /** A reward choice in words: "$6.0M", "+3 interest", "$9.0M off the lab". */
@@ -173,12 +172,23 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
   };
 }
 
+/** Why no more can be accepted now, or null: the running limit (#123). */
+export function limitReached(report: CampaignReport): string | null {
+  const running = report.contracts.length;
+  if (running < report.runningLimit) return null;
+  const more = report.runningLimit < BOARD.runningWithMissionControl ? ` Mission control raises the limit to ${BOARD.runningWithMissionControl}.` : "";
+  return `${running} contracts are running, the most at once.${more}`;
+}
+
 function offerCard(report: CampaignReport, offer: Offer): ContractCard {
   const k = offer.contract;
+  const full = limitReached(report);
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
     ? [{ label: "Accept", title: "Develop and dock a lab to take research contracts", command: null }]
-    : k.rewardChoices
+    : full
+      ? (k.rewardChoices ? k.rewardChoices.map((r) => `Take ${rewardWords(r)}`) : ["Accept"]).map((label) => ({ label, title: full, command: null }))
+      : k.rewardChoices
       ? k.rewardChoices.map((r, i) => ({ label: `Take ${rewardWords(r)}`, title: `Accept, for ${rewardWords(r)}`, command: { type: "accept-contract", offerId: offer.offerId, reward: i } }))
       : [{ label: "Accept", command: { type: "accept-contract", offerId: offer.offerId } }];
   return {
@@ -208,6 +218,9 @@ export function contractCards(station: Station, report: CampaignReport): { cards
   const offers = [...report.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false));
   return {
     cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o) => offerCard(report, o))],
-    notes: [...(report.board.length === 0 ? ["No offers right now."] : []), `More offers each orbit; a fresh board at orbit ${orbitOfTick(report.boardRefreshesAt)}.`],
+    notes: [
+      ...(report.board.length === 0 ? ["No offers right now."] : []),
+      `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest drops off.`,
+    ],
   };
 }

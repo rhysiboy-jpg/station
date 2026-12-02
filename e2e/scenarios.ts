@@ -93,3 +93,11 @@ export function cargoArrivingSoon(): Station {
   });
   return advance(ordered, arrives - 30);
 }
+
+/** Three long contracts running, the most at once, with a fourth offered (#123). */
+export function atContractLimit(): Station {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const board = Array.from({ length: 4 }, (_, i) => ({ offerId: 80 + i, contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, orbits: 20 } }));
+  return play({ ...base, campaign: { ...c, board } }, ...[80, 81, 82].map((offerId) => ({ type: "accept-contract" as const, offerId })));
+}

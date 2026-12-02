@@ -1058,7 +1058,19 @@ export type ContractId = (typeof CONTRACTS)[number]["id"];
  * `rewardChoiceShare` of generated ones offer a choice of reward, and about
  * `complicationShare` carry a complication.
  */
-export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1, storyShare: 0.25, rewardChoiceShare: 0.25, complicationShare: 1 / 3 } as const;
+export const BOARD = {
+  /** A first board, and a new chapter's, holds min to max offers; max is a full board, teasers aside. */
+  min: 3,
+  max: 4,
+  /** Most contracts running at once, and with Mission control developed. */
+  running: 3,
+  runningWithMissionControl: 5,
+  restOrbits: 12,
+  teasers: 1,
+  storyShare: 0.25,
+  rewardChoiceShare: 0.25,
+  complicationShare: 1 / 3,
+} as const;
 
 /**
  * Standing with a sponsor: new, trusted or favoured. Meeting one of their
@@ -1100,7 +1112,7 @@ export interface Unlock {
   module?: ModuleTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1125,6 +1137,13 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 20,
     orbits: 4,
     module: "docking-node",
+  },
+  "mission-control": {
+    name: "Mission control",
+    description: `A bigger team on the ground: up to ${BOARD.runningWithMissionControl} contracts can run at once instead of ${BOARD.running}.`,
+    chapter: 2,
+    price: 25,
+    orbits: 4,
   },
   lab: {
     name: "Lab",

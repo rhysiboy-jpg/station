@@ -5,7 +5,6 @@ import { moneyMoved, type MoneyLine } from "./money";
 import {
   CAMPAIGN_ECONOMY,
   CAMPAIGN_START,
-  BOARD,
   CREW,
   LAUNCH_VEHICLES,
   type UnlockId,
@@ -21,6 +20,7 @@ import {
   contractProgress,
   endContract,
   fillBoard,
+  runningLimit,
   judgeContracts,
   type ContractOutcome,
   type ContractProgress,
@@ -196,8 +196,8 @@ export interface CampaignReport {
   contracts: ContractProgress[];
   completed: CompletedContract[];
   resting: { contract: string; until: number }[];
-  /** The tick the board is next redrawn. */
-  boardRefreshesAt: number;
+  /** Most contracts that can run at once (#123). */
+  runningLimit: number;
   arrivals: Arrival[];
   /** Docked and docking cargo ships: what's aboard, how unloading is going, and when they leave. */
   cargoShips: CargoShipReport[];
@@ -278,7 +278,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     contracts: c.contracts.map((run) => contractProgress(station, run, power ?? powerReport(station, false))),
     completed: c.completed,
     resting: c.resting,
-    boardRefreshesAt: (Math.floor(station.tick / BOARD_TICKS) + 1) * BOARD_TICKS,
+    runningLimit: runningLimit(c),
     arrivals: c.arrivals,
     outcomes: c.outcomes,
     cargoShips: station.modules
@@ -405,7 +405,6 @@ export function createCampaign(seed: number): Station {
   return { ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } };
 }
 
-const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
 
 /** What every stage of the campaign's tick can see: the tick's start and end, and the power then. */
@@ -454,11 +453,8 @@ const contracts: Stage = (station, { before, after, power }) => {
   return { ...station, campaign: ending };
 };
 
-/** The board is redrawn every few orbits, and topped up every orbit, with contracts the station could meet. */
-const board: Stage = (station, { after }) => {
-  const refill = after.tick % BOARD_TICKS === 0 ? "fresh" : after.tick % TICKS_PER_ORBIT === 0 ? "top-up" : null;
-  return refill ? withCampaign(station, fillBoard(station, refill)) : station;
-};
+/** One new offer every orbit, the oldest untaken dropping off a full board (#123). */
+const board: Stage = (station, { after }) => (after.tick % TICKS_PER_ORBIT === 0 ? withCampaign(station, fillBoard(station, "orbit")) : station);
 
 /**
  * Launches arriving wait in the dock queue, their cargo aboard: a crew launch
