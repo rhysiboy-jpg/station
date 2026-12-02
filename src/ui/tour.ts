@@ -2,6 +2,7 @@
 // restartable from Settings. Each step completes on its own when the station
 // shows the player has done it, so the tour never blocks play.
 // Progress is a per-browser convenience, kept in local storage.
+import { OVERLAYS } from "../view/overlays";
 import { orbitOf, type Station } from "../sim";
 
 const STORAGE_KEY = "orbitwright.tour";
@@ -64,7 +65,7 @@ const STEPS: Step[] = [
   },
   {
     title: "See the networks",
-    text: "Press P, H, O, U, T or B to show power, heat, air, water, data or the connections that limit them. Press it again to hide it.",
+    text: `Press ${OVERLAYS.map((o) => o.key.toUpperCase()).join(", ").replace(/, (\w)$/, " or $1")} to show power, heat, air, water, data or the connections that limit them. Press it again to hide it.`,
     done: (c) => c.usedOverlay,
   },
   {

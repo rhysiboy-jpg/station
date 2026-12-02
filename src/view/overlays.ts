@@ -4,12 +4,9 @@ import {
   AIR_LIMITS,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
-  TEMPERATURE_LIMITS,
-  levelAbove,
-  levelBelow,
-  worseLevel,
-  WATER_LOW_FRACTION,
-  type Level,
+  waterLevel,
+  airLevel,
+  temperatureLevel,
   type ConnectionFlow,
   type ModuleId,
   type PlacedPort,
@@ -28,6 +25,9 @@ export const OVERLAYS: { kind: OverlayKind; name: string; key: string }[] = [
   { kind: "data", name: "Data", key: "t" },
   { kind: "bottlenecks", name: "Limits", key: "b" },
 ];
+
+/** An overlay's key as it's written for the player: "P". */
+export const overlayKey = (kind: OverlayKind): string => (OVERLAYS.find((o) => o.kind === kind)?.key ?? "").toUpperCase();
 
 export interface ModuleOverlay {
   tint: number;
@@ -81,7 +81,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
       const heat = stationReadings(station).heat;
       connections = connectionsFrom(heat.connections);
       for (const [id, h] of Object.entries(heat.modules)) {
-        const level = levelAbove(h.temperature, TEMPERATURE_LIMITS);
+        const level = temperatureLevel(h.temperature);
         overlay[Number(id)] = {
           tint: levelColour(level, palette.heat),
           figure: `${h.temperature.toFixed(1)}°C`,
@@ -92,7 +92,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
     }
     case "air": {
       for (const [id, a] of Object.entries(stationReadings(station).lifeSupport.modules)) {
-        const level = worseLevel(levelBelow(a.o2, AIR_LIMITS.o2), levelAbove(a.co2, AIR_LIMITS.co2));
+        const level = airLevel(a);
         // Show whichever gas is closer to its limit.
         const co2Closer = a.co2 / AIR_LIMITS.co2.yellow > (21 - a.o2) / (21 - AIR_LIMITS.o2.yellow);
         overlay[Number(id)] = {
@@ -105,8 +105,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
     }
     case "water": {
       for (const network of stationReadings(station).lifeSupport.water.networks) {
-        const fraction = network.capacity > 0 ? network.stored / network.capacity : 0;
-        const level: Level = fraction === 0 ? "red" : fraction < WATER_LOW_FRACTION ? "yellow" : "ok";
+        const level = waterLevel(network.stored, network.capacity);
         // One figure per network, on the module with the biggest tank (room for the text).
         const tankOf = (id: ModuleId) => {
           const module = station.modules.find((m) => m.id === id);

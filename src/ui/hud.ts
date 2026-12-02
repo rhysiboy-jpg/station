@@ -2,11 +2,11 @@
 import { patch } from "./patch";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import {
-  AIR_LIMITS,
+  o2Level,
+  co2Level,
+  temperatureLevel,
   moduleWaitsOf,
   cutOffFromAirOf,
-  levelAbove,
-  levelBelow,
   BATTERY_FLOORS,
   TEMPERATURE_LIMITS,
   EQUIPMENT_TYPES,
@@ -291,8 +291,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       html.push(`<dt>Doing</dt><dd>${[...doing, ...(tending > 0 ? [`${tending} free to tend racks`] : [])].join("; ")}</dd>`);
     }
     if (type.beds > 0) html.push(`<dt>Beds</dt><dd>${type.beds}</dd>`);
-    html.push(`<dt>O₂</dt><dd class="${LEVEL_CLASS[levelBelow(air.o2, AIR_LIMITS.o2)]}">${air.o2.toFixed(2)} kPa</dd>`);
-    html.push(`<dt>CO₂</dt><dd class="${LEVEL_CLASS[levelAbove(air.co2, AIR_LIMITS.co2)]}">${air.co2.toFixed(2)} kPa</dd>`);
+    html.push(`<dt>O₂</dt><dd class="${LEVEL_CLASS[o2Level(air.o2)]}">${air.o2.toFixed(2)} kPa</dd>`);
+    html.push(`<dt>CO₂</dt><dd class="${LEVEL_CLASS[co2Level(air.co2)]}">${air.co2.toFixed(2)} kPa</dd>`);
     const network = life.water.networks.find((n) => n.moduleIds.includes(module.id));
     if (network) {
       html.push(
@@ -307,7 +307,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   if (heat) {
     html.push(`<h3 class="net heat">Heat</h3><dl class="totals">`);
     html.push(
-      `<dt>Temperature</dt><dd class="${LEVEL_CLASS[levelAbove(heat.temperature, TEMPERATURE_LIMITS)]}">${heat.temperature.toFixed(1)} °C</dd>`,
+      `<dt>Temperature</dt><dd class="${LEVEL_CLASS[temperatureLevel(heat.temperature)]}">${heat.temperature.toFixed(1)} °C</dd>`,
     );
     html.push(`<dt>Makes</dt><dd>${kw(heat.made)}</dd>`);
     html.push(`<dt>Cooling takes</dt><dd>${kw(heat.removed)}</dd>`);

@@ -2,15 +2,12 @@
 // warnings. A module that stays red goes offline, its crew move somewhere fit,
 // and it recovers once its readings are back below yellow. If crew must move
 // and nowhere fit is reachable, the station is abandoned.
+import { co2Level, foodLevel, o2Level, powerLevel, temperatureLevel, waterLevel, type Level } from "./levels";
 import {
-  AIR_LIMITS,
   CREW,
-  FOOD_LOW_ORBITS,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
   OFFLINE_AFTER_TICKS,
-  TEMPERATURE_LIMITS,
-  WATER_LOW_FRACTION,
 } from "./content";
 import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
 import { linksFor } from "./placement";
@@ -18,7 +15,7 @@ import { powerOf, type PowerReport } from "./power";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY } from "./time";
 
-export type Level = "ok" | "yellow" | "red";
+export type { Level } from "./levels";
 
 /** What a warning is about. Power warns but never takes a module offline on its own. */
 export type Condition = "temperature" | "o2" | "co2" | "water" | "food" | "power";
@@ -50,16 +47,6 @@ export interface FailureReport {
 
 const RANK: Record<Level, number> = { ok: 0, yellow: 1, red: 2 };
 
-/** The warning level of a reading where going above the limits is the danger. */
-export function levelAbove(value: number, limits: { yellow: number; red: number }): Level {
-  return value >= limits.red ? "red" : value >= limits.yellow ? "yellow" : "ok";
-}
-
-/** The warning level of a reading where falling below the limits is the danger. */
-export function levelBelow(value: number, limits: { yellow: number; red: number }): Level {
-  return value < limits.red ? "red" : value < limits.yellow ? "yellow" : "ok";
-}
-
 interface Readings {
   power: PowerReport;
   life: LifeSupportReport;
@@ -78,32 +65,32 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
   };
 
   const temperature = station.temperature[module.id] ?? NOMINAL_TEMPERATURE;
-  add("temperature", levelAbove(temperature, TEMPERATURE_LIMITS), temperature);
+  add("temperature", temperatureLevel(temperature), temperature);
 
   const air = readings.life.modules[module.id];
   if (air) {
-    add("o2", levelBelow(air.o2, AIR_LIMITS.o2), air.o2);
-    add("co2", levelAbove(air.co2, AIR_LIMITS.co2), air.co2);
+    add("o2", o2Level(air.o2), air.o2);
+    add("co2", co2Level(air.co2), air.co2);
   }
 
   if (crewed && MODULE_TYPES[module.type].pressurised) {
     const network = readings.life.water.networks.find((n) => n.moduleIds.includes(module.id));
     const stored = network?.stored ?? 0;
     const capacity = network?.capacity ?? 0;
-    add("water", stored <= 0 ? "red" : stored < capacity * WATER_LOW_FRACTION ? "yellow" : "ok", stored);
+    add("water", waterLevel(stored, capacity), stored);
   }
 
   // Food is the station's, in the cargo hold: every crewed module feels a shortage.
   const food = station.campaign?.cargo.food;
   if (crewed && food !== undefined && MODULE_TYPES[module.type].pressurised) {
     const perOrbit = (readings.life.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
-    add("food", food <= 0 ? "red" : food < perOrbit * FOOD_LOW_ORBITS ? "yellow" : "ok", food);
+    add("food", foodLevel(food, perOrbit), food);
   }
 
   const power = readings.power.modules[module.id];
   // Waiting for its hook-up, a module has no power by design.
   if (power && !power.offline && power.demand > 0 && !module.attachment) {
-    add("power", !power.powered ? "red" : power.draw < power.demand ? "yellow" : "ok", 0);
+    add("power", powerLevel(power), 0);
   }
   return warnings;
 }
@@ -116,7 +103,6 @@ function counts(warning: Warning, crewed: boolean): boolean {
 }
 
 /** The more serious of two levels. */
-export const worseLevel = (a: Level, b: Level): Level => (RANK[b] > RANK[a] ? b : a);
 
 const worst = (warnings: Warning[]): Level =>
   warnings.reduce<Level>((level, w) => (RANK[w.level] > RANK[level] ? w.level : level), "ok");
