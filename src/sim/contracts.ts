@@ -2,6 +2,7 @@
 // few orbits. An accepted contract runs like a challenge timed from acceptance:
 // its holds must last its length (with the same grace), its goals must be met
 // within it. Met, it pays; missed or abandoned, it costs. Campaign only.
+import { moneyMoved } from "./money";
 import { holdLabel, holdNow, holdReading, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
   STANDING,
@@ -477,13 +478,14 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   const k = end.contract;
   const off = end.discount;
   const offAlready = off !== undefined && (c.developed.includes(off.unlock) || c.developing.some((d) => d.id === off.unlock));
-  const money = c.money + end.money + (off && offAlready ? off.money : 0);
+  // Paid now: its money, and money off an unlock already under way or done, paid as money (#122).
+  const paid = end.money + (off && offAlready ? off.money : 0);
+  const money = moneyMoved(c, { source: paid >= 0 ? "payout" : "fee", amount: paid, title: k.title });
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
   const moved = publicInterest - c.publicInterest;
   const shifted = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
   return {
-    ...c,
-    money,
+    ...money,
     publicInterest,
     discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
     standing: shifted.standing,

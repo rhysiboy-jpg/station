@@ -1,5 +1,6 @@
 // Unlocks (campaign): a chapter makes each one available, then it's developed
 // for money over some orbits before it can be ordered or used.
+import { moneyMoved } from "./money";
 import { UNLOCKS, type ModuleTypeId, type Unlock, type UnlockId } from "./content";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -76,8 +77,7 @@ export function developUnlock(station: Station, id: UnlockId): Result {
     station: {
       ...station,
       campaign: {
-        ...c,
-        money: c.money - price,
+        ...moneyMoved(c, { source: "development", amount: -price, title: u.name }),
         discounts: c.discounts.filter((d) => d.unlock !== id),
         developing: [...c.developing, { id, readyAt: station.tick + u.orbits * TICKS_PER_ORBIT }],
       },

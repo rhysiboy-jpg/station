@@ -1,0 +1,58 @@
+// The Money window's breakdown (#122): an orbit's ledger lines in words, money
+// in first, then money out, with the net. Pure: no DOM, tested directly.
+import { CAMPAIGN_ECONOMY, type LedgerEntry, type MoneyLine, type MoneySource } from "../sim";
+
+export interface LedgerRow {
+  label: string;
+  amount: string;
+  className: "good" | "bad";
+}
+
+const money = (m: number) => `${m < 0 ? "−" : "+"}$${Math.abs(m).toFixed(1)}M`;
+const plain = (m: number) => `$${Math.abs(m).toFixed(1)}M`;
+
+const { funding } = CAMPAIGN_ECONOMY;
+
+/** What public interest does, in one line. */
+export const INTEREST_EXPLAINED =
+  `Public interest sets funding: ${plain(funding.base)} an orbit, plus $${funding.perPoint.toFixed(2)}M per point. ` +
+  "It rises with research and met contracts, falls with failures and slowly fades.";
+
+/** The order lines are listed in: in, then out. */
+const ORDER: MoneySource[] = ["funding", "payout", "fee", "launches", "development", "crew", "modules"];
+
+function label(line: MoneyLine): string {
+  switch (line.source) {
+    case "funding":
+      return line.base !== undefined && line.fromInterest !== undefined
+        ? `Funding: ${plain(line.base)} base, ${plain(line.fromInterest)} from interest ${(line.interest ?? 0).toFixed(0)}`
+        : "Funding";
+    case "payout":
+      return `Paid: ${line.title ?? "a contract"}`;
+    case "fee":
+      return `Fee: ${line.title ?? "a contract"}`;
+    case "launches":
+      return `${line.amount >= 0 ? "Refund" : "Launch"}: ${line.title ?? "a launch"}`;
+    case "development":
+      return `Research: ${line.title ?? "an unlock"}`;
+    case "crew":
+      return "Crew";
+    case "modules":
+      return "Modules";
+  }
+}
+
+const row = (text: string, amount: number): LedgerRow => ({ label: text, amount: money(amount), className: amount >= 0 ? "good" : "bad" });
+
+/** An orbit's lines, money in first, and its net. An older entry has only funding and operating cost. */
+export function ledgerRows(entry: LedgerEntry): { rows: LedgerRow[]; net: { amount: string; className: "good" | "bad" } } {
+  const lines = entry.lines;
+  if (!lines) {
+    const net = entry.funding - entry.operatingCost;
+    return { rows: [row("Funding", entry.funding), row("Operating cost", -entry.operatingCost)], net: { amount: money(net), className: net >= 0 ? "good" : "bad" } };
+  }
+  const rank = (l: MoneyLine) => (l.amount >= 0 ? 0 : 100) + ORDER.indexOf(l.source);
+  const rows = [...lines].sort((a, b) => rank(a) - rank(b)).map((l) => row(label(l), l.amount));
+  const net = lines.reduce((sum, l) => sum + l.amount, 0);
+  return { rows, net: { amount: money(net), className: net >= 0 ? "good" : "bad" } };
+}

@@ -4,6 +4,8 @@
 // something to see. Icons are drawn inline in the schematic style: thin
 // strokes in the current text colour, so they follow the palette.
 import { type Station, stationReadings } from "../sim";
+import { contractsProgress, launchesProgress, type ButtonProgress } from "./buttonProgress";
+import { patch } from "./patch";
 
 export type WindowId = "chapter" | "contracts" | "launches" | "jobs" | "development" | "cargo" | "money";
 
@@ -83,7 +85,9 @@ export function bindToolbar(opened: () => void = () => {}): Toolbar {
     (b) =>
       `<button type="button" class="tool" data-window="${b.id}" aria-label="${b.label}" aria-pressed="false" title="${b.label}">` +
       `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}" /></svg>` +
-      `<span class="tool-label">${b.label}</span><span class="tool-badge" hidden></span></button>`,
+      `<span class="tool-label">${b.label}</span><span class="tool-badge" hidden></span>` +
+      (b.id === "contracts" || b.id === "launches" ? `<span class="tool-fill" hidden></span><span class="tool-pop" role="tooltip" hidden></span>` : "") +
+      `</button>`,
   ).join("");
 
   const show = (id: WindowId | null) => {
@@ -112,6 +116,34 @@ export function bindToolbar(opened: () => void = () => {}): Toolbar {
     isOpen: () => current !== null,
     render(station) {
       const all = badges(station);
+      // The Contracts and Launches buttons fill for whatever finishes soonest, and list them all on hover (#121).
+      const c = stationReadings(station).campaign;
+      const progress: Partial<Record<WindowId, ButtonProgress>> = c
+        ? { contracts: contractsProgress(c.contracts), launches: launchesProgress(c.launches) }
+        : {};
+      const contractsAlert = progress.contracts?.alert === true;
+      if (contractsAlert && all.contracts) all.contracts = { ...all.contracts, alert: true };
+      for (const [id, p] of Object.entries(progress) as [WindowId, ButtonProgress][]) {
+        const button = bar.querySelector<HTMLButtonElement>(`[data-window="${id}"]`);
+        const fill = button?.querySelector<HTMLElement>(".tool-fill");
+        const pop = button?.querySelector<HTMLElement>(".tool-pop");
+        if (!button || !fill || !pop) continue;
+        fill.hidden = p.fill === null;
+        fill.style.width = `${((p.fill ?? 0) * 100).toFixed(1)}%`;
+        fill.classList.toggle("alert", p.alert);
+        pop.hidden = p.list.length === 0;
+        const next = document.createElement("span");
+        next.innerHTML = p.list
+          .map(
+            (item) =>
+              `<span class="pop-item"><span class="pop-title">${item.title}</span>` +
+              (item.lights ? `<span class="pop-lights">${item.lights.map((l) => `<span class="light ${l}"></span>`).join("")}</span>` : "") +
+              `<span class="pop-detail">${item.detail}</span>` +
+              `<span class="job-bar"><span style="width:${Math.round(item.share * 100)}%"></span></span></span>`,
+          )
+          .join("");
+        if (!patch(pop, next)) pop.replaceChildren(...next.childNodes);
+      }
       for (const button of bar.querySelectorAll<HTMLButtonElement>("[data-window]")) {
         const badge = button.querySelector<HTMLElement>(".tool-badge") as HTMLElement;
         const b = all[button.dataset.window as WindowId];

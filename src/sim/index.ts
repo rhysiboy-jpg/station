@@ -17,6 +17,7 @@ export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export { linksFor } from "./placement";
 export type { BoardFill, ContractOutcome, ContractProgress, ContractRun, EndedContract, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
 export type { LaunchOrder, LaunchReport, Manifest } from "./launches";
+export type { MoneyLine, MoneySource } from "./money";
 export { powerOf } from "./power";
 export type { PowerReport, ModulePower, NetworkPower, RunningUpTo, ShedReason, ShedTiers, ConnectionFlow } from "./power";
 export { lifeSupportOf } from "./lifeSupport";

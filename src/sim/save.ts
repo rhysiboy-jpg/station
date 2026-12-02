@@ -1,6 +1,7 @@
 // Saves: a station as versioned JSON, and back. Loading checks everything, so
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
+import type { MoneyLine } from "./money";
 import {
   UNLOCKS,
   type UnlockId,
@@ -247,6 +248,16 @@ type Campaign = CampaignState;
  * The campaign's saved state, field by field (#110). Each field an older save
  * may lack says what it gets instead, and why.
  */
+/** One line of an orbit's money (#122). */
+const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
+  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development"),
+  amount: finite,
+  title: optional(text),
+  base: optional(finite),
+  fromInterest: optional(finite),
+  interest: optional(finite),
+});
+
 const CAMPAIGN: Fields<Campaign> = {
   seed: uint32,
   random: uint32,
@@ -254,8 +265,9 @@ const CAMPAIGN: Fields<Campaign> = {
   publicInterest: points,
   publicInterestAtOrbitStart: points,
   ledger: list(
-    shape<Campaign["ledger"][number]>({ orbit: wholeNumber, funding: amount, operatingCost: amount, publicInterestChange: finite }),
+    shape<Campaign["ledger"][number]>({ orbit: wholeNumber, funding: amount, operatingCost: amount, publicInterestChange: finite, lines: optional(list(readMoneyLine)) }),
   ),
+  moneyThisOrbit: absentAs(list(readMoneyLine), () => []),
   // Campaigns saved before the cargo hold get the starting supplies, and measure water from their next orbit.
   waterAtOrbitStart: (v, f, c) => (c?.cargo === undefined ? 0 : amount(v, f)),
   waterUsedLastOrbit: (v, f, c) => (c?.cargo === undefined || v === null ? null : finite(v, f)),
