@@ -313,11 +313,37 @@ Everything decided at the docking playtest is built, plus contract variety and a
 
 **Still to come**, from the arc and the first campaign build's "later" list: chapters 3 to 5 (wear, debris, damage and spare parts; controversial contracts and breakthroughs; greenhouse, harvester and workshop); partners; Easy and Hard; other orbits; long-stay crew effects (which would bring crew rotation back).
 
-**Next, in order** (decided 2026-12-02):
 
-1. **Playtest** chapters 1 and 2 with the checklist's sections 7 to 9: much of the campaign changed since the last one.
-2. **A money check**, if the playtest agrees money is easy: the automated run now ends chapter 2 with $85.5M to spare, about twice what it had before contract variety. A short balance pass on contract rewards and operating cost, since chapter 3's costs build on it.
-3. **Chapter 3, "Open for business"**, designed before it's built (a design session, then a spec, then tickets), as the campaign and docking were. It's the biggest change to the simulation since the prototype: new failure states, and closed hatches cutting the air network (which touches [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md)). The first slice is **Hatches** and **Leaks**: sealing off a module is the layout puzzle at its sharpest. Fires, wear, debris, spare parts and shielding build on them; controversial contracts stand apart.
+
+## Contract variety playtest (2026-12-02)
+
+Chapters 1 and 2 again, with the checklist's sections 7 to 9. The briefing, launches, crew time and docking worked, and the pace was right. Money felt balanced, so the planned money check is dropped. The docking ship's choice of port or escape vehicle worked well, and docking ports should get harder in the late game, which is good. Contracts start off engaging but turn repetitive; experiments were easy to meet with enough batteries and solar; supplies never ran low; and public interest's effect wasn't clear. Findings and what was decided:
+
+- **Pinch to zoom didn't work on a touchscreen** (only a trackpad's pinch was handled). Decided: one finger drags to pan, two fingers pinch to zoom.
+- **Late in the game, a module couldn't be picked or launched** after closing and reopening the planner. A bug: the dropdowns kept showing the last vehicle and module while the planner had reset to light cargo and no module, so picking the shown option changed nothing. To fix, and switching vehicle should drop a module the new one can't carry.
+- **A contract asked for a module colder than the station can make.** "Keep one module cool" could ask for 18 to 21 °C, but cooling only brings a module down to 21 °C. Decided: the target never goes below 22 °C. Finer control comes later, from a **Control centre** (see chapter 3 below).
+- **The Power chip's text is hard to read with the lines behind it**, and at the chip's size the lines didn't say what they were for. Decided: the charge as a thin bar under the number, coloured by how much is being shed; the shedding floors only in the power detail, each labelled with what goes off there.
+- **The bottom buttons could show progress.** Decided: Contracts fills for the contract closest to finishing and Launches for the next arrival, each with a count badge (red if a contract is failing), and hovering either lists every running contract or launch with its own bar.
+- **The contract-complete card should go away by itself.** Decided: success cards fade after about 8 seconds; failure cards still stay until dismissed.
+- **When a contract is failing, it isn't clear what's wrong.** Decided: a failing hold shows its current value against the target in red ("Lab 24.3 °C, needs below 23 °C"), and hovering it highlights the module.
+- **It isn't clear where each orbit's money comes from.** Decided: the Money window breaks each orbit down: funding (with public interest's part in it spelled out) and contract payouts in; modules, crew, equipment, fees and launches out; with one line on what public interest does.
+- **There should be a limit on running contracts.** Decided: 3 at once, raised to 5 by a chapter 2 unlock. Whether the limit should come from the station instead goes to the contracts design session.
+- **What a contract needs isn't clear** (a lab, certain equipment). Decided: each offer gets a "Needs" line, each item ticked or crossed against the station as it is.
+- **New contracts don't show every orbit** (the board only topped up below 3). Decided: one new offer every orbit, the oldest untaken one dropping off a full board of 4.
+- **The launch planner covers the Contracts window, and closing it loses the launch.** Decided: the planner becomes the Launches window, and the launch being planned is kept until ordered or cleared.
+- **The planner's list is hard to use**: crew near the bottom, no categories, and a module only after picking the module carrier. Decided: crew first, then a module, equipment grouped by role, then supplies; the planner picks the cheapest vehicle that fits, says which, and lets it be changed.
+- **Left-drag should move the view**, rather than right-drag. Decided: a left drag on the station pans; a click without dragging still selects or places; right-drag still works.
+- **Contracts become repetitive, experiments are easy, and public interest seems to do little.** Decided: a design session, "Contracts, take two", before chapter 3: what keeps contracts different over a long run, whether public interest should do more than set funding (sponsors, story contracts), where the contract limit comes from, and how experiments get harder.
+- **What if crew and two ships arrive with no free docking port?** They wait in orbit, cargo and crew safe, until a port frees. Crew rotation still adds little until long stays have effects: left hidden as decided.
+- **Launches would be better with images**, later in the pipeline.
+
+**Next, in order** (decided 2026-12-02, after this playtest):
+
+1. **Playtest follow-ups**: a spec and tickets for everything above, the three bugs first (pinch, the stuck planner, cold targets).
+2. **Contracts, take two**: a design session, which can run while the follow-ups are built.
+3. **Chapter 3, "Open for business"**, designed before it's built (a design session, then a spec, then tickets), as the campaign and docking were. It's the biggest change to the simulation since the prototype: new failure states, and closed hatches cutting the air network (which touches [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md)). The first slice is **Hatches** and **Leaks**: sealing off a module is the layout puzzle at its sharpest. Fires, wear, debris, spare parts and shielding build on them; controversial contracts stand apart. The same session designs:
+   - a **Control centre**, reaching what its data network reaches, that sets each system to Normal, Boost or Economy: boosted radiators reject more, draw more and wear faster (so one module can be run colder), and economy saves power at lower output;
+   - **crew roles** to run it, such as commander, engineer and scientist (as in Kerbal Space Program), where an experienced engineer boosts further or with less wear. They would also give crew rotation a reason, bringing up the roles a station needs.
 4. **Easy and Hard** after chapter 3: [ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md) already settles what they change, and they're best tuned once damage exists (Easy has none, Hard more).
 
 Partners, other orbits, chapters 4 and 5, and long-stay crew effects follow.
