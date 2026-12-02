@@ -36,6 +36,7 @@ import {
   type Placement,
   type Rotation,
   type Station,
+  waitingDecisions,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -45,6 +46,7 @@ import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
+import { pauseForDecisions } from "./ui/pause";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindToolbar } from "./ui/toolbar";
@@ -98,30 +100,16 @@ const MAX_TICKS_PER_FRAME = 50;
 
 let station: Station = createStation();
 let tool: Tool = null;
-/** The speed a decision pop-up paused the game from, to restore once it's answered. */
-let pausedForDecision: number | null = null;
+/** Pausing for Decisions: one rule, fed by what's waiting each frame (#91). */
+const decisionPause = pauseForDecisions();
 const PAUSE_KEY = "orbitwright.pauseDecisions";
-const pauseForDecisions = (): boolean => {
+const pauseSettingOn = (): boolean => {
   try {
     return localStorage.getItem(PAUSE_KEY) !== "off";
   } catch {
     return true;
   }
 };
-/** A pop-up that needs a choice has opened: pause, if the setting says so. */
-function decisionOpened(): void {
-  if (!pauseForDecisions() || speed === 0 || pausedForDecision !== null) return;
-  const was = speed;
-  setSpeed(0);
-  pausedForDecision = was;
-}
-/** A decision pop-up has closed: carry on at the earlier speed once none is waiting. */
-function decisionClosed(): void {
-  if (pausedForDecision === null || dockPopup.isOpen() || crewPopup.isOpen()) return;
-  const was = pausedForDecision;
-  pausedForDecision = null;
-  setSpeed(was);
-}
 /** Where the docking pop-up's pointed-at port would put a spacecraft. */
 let dockPreview: Placement | null = null;
 let rotation: Rotation = 0;
@@ -231,6 +219,7 @@ function replaceStation(next: Station): void {
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
   banners.reset(next);
   notices.reset(next);
+  decisionPause.reset();
   if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
@@ -397,10 +386,14 @@ function setTool(next: Tool): void {
   dirty = true;
 }
 
+/** The player chose a speed. Playing on while Decisions wait puts them off. */
 function setSpeed(next: number): void {
+  decisionPause.playerChose(next, waitingDecisions(station));
+  applySpeed(next);
+}
+
+function applySpeed(next: number): void {
   speed = next;
-  // Choosing a speed by hand while a decision waits: keep it, rather than restoring the old one.
-  if (next !== 0) pausedForDecision = null;
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === speed));
   }
@@ -717,6 +710,18 @@ async function start(): Promise<void> {
       station = advance(station, ticks);
       dirty = true;
     }
+    // Pause while a Decision waits that the player hasn't put off; resume once none does.
+    const paused = decisionPause.update(waitingDecisions(station), speed, pauseSettingOn());
+    if (paused !== null) {
+      applySpeed(paused);
+      dirty = true;
+    }
+    // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
+    const nextDock = decisionPause.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
+    if (nextDock && !dockPopup.isOpen() && station.campaign) {
+      dockPopup.open(nextDock.id);
+      dirty = true;
+    }
     // Free docking ports pulse while a spacecraft waits: keep drawing.
     if (spacecraftWaiting()) dirty = true;
     if (dirty) render();
@@ -747,8 +752,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   }
 };
 const dockPopup = bindDockPopup({
-  opened: decisionOpened,
-  closed: decisionClosed,
+  bringBack: (id) => decisionPause.bringBack({ kind: "dock", id }),
+  putOff: (id) => decisionPause.putOff({ kind: "dock", id }),
   current: () => station,
   dock: (arrivalId, spot) => {
     const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
@@ -764,8 +769,8 @@ const dockPopup = bindDockPopup({
   },
 });
 const crewPopup = bindCrewPopup({
-  opened: decisionOpened,
-  closed: decisionClosed,
+  bringBack: (id) => decisionPause.bringBack({ kind: "crew", id }),
+  putOff: (id) => decisionPause.putOff({ kind: "crew", id }),
   current: () => station,
   decide: (decisionId, sendHome) => {
     const rotation = campaignOf(station)?.decisions.find((d) => d.id === decisionId)?.rotation;
@@ -787,11 +792,8 @@ const notices = bindNotices({
   },
   openMoney: () => toolbar.open("money"),
   openContracts: () => toolbar.open("contracts"),
-  decideComplication: (contractId, take) => {
-    run({ type: "decide-complication", contractId, take });
-    decisionClosed();
-  },
-  decisionOpened,
+  decideComplication: (contractId, take) => void run({ type: "decide-complication", contractId, take }),
+  putOffComplication: (id) => decisionPause.putOff({ kind: "complication", id }),
 });
 const campaignPanels = bindCampaignPanels({
   run,
@@ -867,7 +869,7 @@ document.getElementById("restart-tour")?.addEventListener("click", () => {
 });
 
 const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
-pauseSetting.checked = pauseForDecisions();
+pauseSetting.checked = pauseSettingOn();
 pauseSetting.addEventListener("change", () => {
   try {
     localStorage.setItem(PAUSE_KEY, pauseSetting.checked ? "on" : "off");

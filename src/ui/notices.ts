@@ -17,8 +17,8 @@ export interface NoticeActions {
   openContracts(): void;
   /** Answer a contract's complication: take the new terms, or carry on with the old. */
   decideComplication(contractId: number, take: boolean): void;
-  /** A notice that needs a choice has come: pause, if the setting says so. */
-  decisionOpened(): void;
+  /** A complication's notice was dismissed: the player put it off. */
+  putOffComplication(contractId: number): void;
 }
 
 export interface Notices {
@@ -37,11 +37,13 @@ export function bindNotices(actions: NoticeActions): Notices {
   let outcomesSeen = 0;
   /** Contracts whose complication has had its notice. */
   let complicationsSeen = new Set<number>();
+  /** Complication notices still showing, by contract: closed once it's answered anywhere. */
+  const complicationNotices = new Map<number, HTMLElement>();
 
   ticker.addEventListener("click", () => actions.openMoney());
 
   type Action = { label: string; act: () => void };
-  const notice = (text: string, button?: Action | Action[], options: { className?: string; sticky?: boolean } = {}) => {
+  const notice = (text: string, button?: Action | Action[], options: { className?: string; sticky?: boolean; dismissed?: () => void } = {}) => {
     const el = document.createElement("div");
     el.className = `notice${options.className ? ` ${options.className}` : ""}`;
     el.setAttribute("role", "status");
@@ -64,11 +66,15 @@ export function bindNotices(actions: NoticeActions): Notices {
     close.className = "notice-close";
     close.setAttribute("aria-label", "Dismiss");
     close.textContent = "✕";
-    close.addEventListener("click", remove);
+    close.addEventListener("click", () => {
+      options.dismissed?.();
+      remove();
+    });
     el.append(close);
     stack.append(el);
     // A notice that offers an action, or a failure, waits for the player; others fade.
     if (!button && !options.sticky) setTimeout(remove, NOTICE_MS);
+    return el;
   };
 
   const snapshot = (station: Station) => {
@@ -83,6 +89,7 @@ export function bindNotices(actions: NoticeActions): Notices {
   return {
     reset(station) {
       stack.replaceChildren();
+      complicationNotices.clear();
       snapshot(station);
       tickerText.textContent = "";
     },
@@ -134,15 +141,20 @@ export function bindNotices(actions: NoticeActions): Notices {
         const comp = k.contract.complication;
         if (!comp) continue;
         const more = comp.reward.money > 0 ? `+$${comp.reward.money.toFixed(1)}M` : `+${comp.reward.publicInterest} interest`;
-        notice(
+        const el = notice(
           `${k.contract.title}: ${comp.text} (${more})`,
           [
             { label: "Take new terms", act: () => actions.decideComplication(k.id, true) },
             { label: "Carry on", act: () => actions.decideComplication(k.id, false) },
           ],
-          { className: "outcome complication", sticky: true },
+          { className: "outcome complication", sticky: true, dismissed: () => actions.putOffComplication(k.id) },
         );
-        actions.decisionOpened();
+        complicationNotices.set(k.id, el);
+      }
+      for (const [id, el] of complicationNotices) {
+        if (c.contracts.some((k) => k.id === id && k.complication === "pending")) continue;
+        el.remove();
+        complicationNotices.delete(id);
       }
       docking = nowDocking;
 

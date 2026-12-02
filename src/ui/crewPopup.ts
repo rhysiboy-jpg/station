@@ -10,9 +10,9 @@ export interface CrewPopupActions {
   current(): Station;
   /** Keep every vehicle (null) or send one home; false if the game refused (it says why). */
   decide(decisionId: number, sendHome: number | null): boolean;
-  /** The pop-up has opened or closed: decisions pause the game. */
-  opened?(): void;
-  closed?(): void;
+  /** The player opened this Decision (it's in front of them again), or put it off with Later. */
+  bringBack?(decisionId: number): void;
+  putOff?(decisionId: number): void;
 }
 
 export interface CrewPopup {
@@ -32,11 +32,9 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
 
   const title = document.getElementById("crew-popup-title") as HTMLElement;
   const close = () => {
-    const was = decisionId;
     decisionId = null;
     shown = "";
     popup.hidden = true;
-    if (was !== null) actions.closed?.();
   };
   choices.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("[data-choice]");
@@ -49,7 +47,10 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
     }
   });
   document.getElementById("crew-popup-later")?.addEventListener("click", () => {
-    if (decisionId !== null) later.add(decisionId);
+    if (decisionId !== null) {
+      later.add(decisionId);
+      actions.putOff?.(decisionId);
+    }
     close();
   });
 
@@ -74,7 +75,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       if (!next) return;
       decisionId = next.id;
       popup.hidden = false;
-      actions.opened?.();
+      actions.bringBack?.(next.id);
     }
     const decision = c.decisions.find((d) => d.id === decisionId);
     if (!decision) return close();
@@ -123,9 +124,8 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
   return {
     open(id) {
       later.delete(id);
-      const fresh = decisionId === null;
       decisionId = id;
-      if (fresh) actions.opened?.();
+      actions.bringBack?.(id);
       shown = "";
       popup.hidden = false;
       render(actions.current());

@@ -861,6 +861,57 @@ test("in a campaign, a complication's notice pauses for the choice, and taking i
   await expect(contracts.locator(".running")).toContainText("pays $6.0M");
 });
 
+/** Two contracts running, each moments before a complication halfway through its length (3 orbits in). */
+function twoComplicated(): Station {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const complication = (at: number) => ({ kind: "extension" as const, at, text: "Run it a little longer, for more pay.", orbits: 2, reward: { money: 1, publicInterest: 0 } });
+  const first = { ...contractById("sleep-study"), complication: complication(0.5) };
+  const second = { ...contractById("thermal-soak"), complication: complication(3 / 8) };
+  const offered = { ...base, campaign: { ...c, board: [{ offerId: 71, contract: first }, { offerId: 72, contract: second }] } };
+  const both = play(play(offered, { type: "accept-contract", offerId: 71 }), { type: "accept-contract", offerId: 72 });
+  return advance(both, 3 * TICKS_PER_ORBIT - 200);
+}
+const pressed = (page: Page, speed: number) => expect(page.locator(`[data-speed="${speed}"]`)).toHaveAttribute("aria-pressed", "true");
+
+test("in a campaign, answering a complication from the contracts window resumes play, and closes its notice", async ({ page }) => {
+  await load(page, complicated(), "complicated.json");
+  await page.locator('[data-speed="3"]').click();
+  const notice = page.locator(".notice.outcome.complication");
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  await pressed(page, 0);
+  const contracts = await win(page, "contracts");
+  await contracts.locator(".running", { hasText: "Sleep study" }).getByRole("button", { name: "Carry on" }).click();
+  await pressed(page, 3);
+  await expect(notice).toBeHidden();
+});
+
+test("in a campaign, dismissing a complication's notice puts it off and resumes play", async ({ page }) => {
+  await load(page, complicated(), "complicated.json");
+  await page.locator('[data-speed="3"]').click();
+  const notice = page.locator(".notice.outcome.complication");
+  await expect(notice).toBeVisible({ timeout: 20_000 });
+  await pressed(page, 0);
+  await notice.getByRole("button", { name: "Dismiss" }).click();
+  await pressed(page, 3);
+  // Still waiting in the contracts window.
+  await expect((await win(page, "contracts")).locator(".running .complication")).toContainText("3 orbits longer");
+});
+
+test("in a campaign, with two complications waiting, answering one stays paused until the other is answered", async ({ page }) => {
+  await load(page, twoComplicated(), "two.json");
+  await page.locator('[data-speed="3"]').click();
+  const notices = page.locator(".notice.outcome.complication");
+  await expect(notices).toHaveCount(2, { timeout: 20_000 });
+  await pressed(page, 0);
+  await notices.first().getByRole("button", { name: "Take new terms" }).click();
+  await expect(notices).toHaveCount(1);
+  await page.waitForTimeout(500);
+  await pressed(page, 0);
+  await notices.first().getByRole("button", { name: "Carry on" }).click();
+  await pressed(page, 3);
+});
+
 test("in a campaign, a complication can be refused from the contracts window, carrying on as agreed", async ({ page }) => {
   await load(page, complicated(), "complicated.json");
   await page.locator('[data-speed="3"]').click();
