@@ -1,5 +1,4 @@
 // Campaign station running: launches, cargo, jobs, development, the systems strip and readouts.
-import { PNG } from "pngjs";
 import {
   advance,
   createCampaign,
@@ -232,26 +231,28 @@ test("in a campaign, hovering a part reads it out: a module, a hatch, a docking 
   await expect(readout).toBeHidden();
 });
 
-test("in a campaign, the Power chip is the batteries' gauge: filled to the charge, coloured by the shedding floors", async ({ page }) => {
+test("in a campaign, the Power chip shows the batteries' charge as a bar under its number, and the detail labels the floors (#119)", async ({ page }) => {
   const base = createCampaign(7);
   await load(page, { ...base, batteries: { "1:0": 4 } }, "charged.json");
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450);
   const chip = page.locator('[data-system="power"]');
-  await expect(chip).toHaveClass(/gauge/);
-  await expect(chip.locator(".floor")).toHaveCount(3);
+  const bar = chip.locator(".chip-bar");
+  // Nothing is drawn through the number: no floor marks on the chip, the charge is a bar under it.
+  await expect(chip.locator(".floor")).toHaveCount(0);
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveClass(/good/);
+  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 80\.\d%/);
   await expect(chip.locator(".chip-value")).toHaveClass(/good/);
+  await expect(chip).toHaveAttribute("title", /Batteries at 80%: nothing shed/);
 
-  // Pixels near the chip's bottom edge: filled to the left of the charge (80%), empty to the right.
-  const box = await chip.boundingBox();
-  if (!box) throw new Error("no chip");
-  const sample = async (share: number) => {
-    const png = PNG.sync.read(await page.screenshot({ clip: { x: Math.floor(box.x + box.width * share), y: Math.floor(box.y + box.height - 4), width: 1, height: 1 } }));
-    return [png.data[0] ?? 0, png.data[1] ?? 0, png.data[2] ?? 0] as const;
-  };
-  const filled = await sample(0.7);
-  const empty = await sample(0.9);
-  expect(filled[2] - empty[2], `filled ${filled} empty ${empty}`).toBeGreaterThan(15);
+  // The power detail labels each floor with what goes off there.
+  await chip.click();
+  await expect(page.getByRole("list", { name: "Shedding floors" })).toHaveText([
+    "Below 50%: science and comms off",
+    "Below 30%: cooling off",
+    "Below 15%: water off",
+  ].join(""));
 
   // Low: yellow below the first floor (50%), red below the last (15%).
   const reload = async (station: Station, name: string) => {
@@ -261,6 +262,8 @@ test("in a campaign, the Power chip is the batteries' gauge: filled to the charg
   };
   await reload({ ...base, batteries: { "1:0": 1.5 } }, "low.json");
   await expect(chip.locator(".chip-value")).toHaveClass(/warn/);
+  await expect(bar).toHaveClass(/warn/);
   await reload({ ...base, batteries: { "1:0": 0.3 } }, "flat.json");
   await expect(chip.locator(".chip-value")).toHaveClass(/bad/);
+  await expect(bar).toHaveClass(/bad/);
 });
