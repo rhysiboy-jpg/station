@@ -29,6 +29,7 @@ import type { CampaignState } from "./campaign";
 import { contractById, type ContractRun, type ExperimentRun, type Offer } from "./contracts";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
+import { holdFields, isHoldKind } from "./challenge";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
@@ -518,15 +519,18 @@ function readContract(value: unknown, field: string): Contract {
 /** A contract's hold, of any kind the game knows. */
 function readHold(value: unknown, field: string): Hold {
   const h = object(value, field);
-  if (h.kind === "crew" || h.kind === "racks" || h.kind === "portsFree") return { kind: h.kind, atLeast: wholeNumber(h.atLeast, `${field}.atLeast`) };
-  if (h.kind === "coolerThan") return { kind: "coolerThan", celsius: finite(h.celsius, `${field}.celsius`) };
-  if (h.kind === "fitted") {
-    if (typeof h.equipment !== "string" || !(h.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
-    return { kind: "fitted", equipment: h.equipment as EquipmentTypeId, atLeast: wholeNumber(h.atLeast, `${field}.atLeast`) };
+  if (!isHoldKind(h.kind)) return fail(`Part of the save is broken: ${field} isn't a hold the game knows.`);
+  const hold: Record<string, unknown> = { kind: h.kind };
+  for (const [name, type] of Object.entries(holdFields(h.kind))) {
+    const at = `${field}.${name}`;
+    const v = h[name];
+    if (type === "whole") hold[name] = wholeNumber(v, at);
+    else if (type === "number") hold[name] = finite(v, at);
+    else if (type === "module") hold[name] = moduleTypeOf(v, at);
+    else if (typeof v === "string" && v in EQUIPMENT_TYPES) hold[name] = v;
+    else fail(`Part of the save is broken: ${at} isn't known.`);
   }
-  if (h.kind === "online") return { kind: "online", module: moduleTypeOf(h.module, `${field}.module`) };
-  if (h.kind === "moduleCooler") return { kind: "moduleCooler", module: moduleTypeOf(h.module, `${field}.module`), celsius: finite(h.celsius, `${field}.celsius`) };
-  return fail(`Part of the save is broken: ${field} isn't a hold the game knows.`);
+  return hold as Hold;
 }
 
 function readComplication(

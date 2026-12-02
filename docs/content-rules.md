@@ -201,6 +201,13 @@ The largest change. Plan it with `/grill-with-docs` first.
 
 Add it to `CHALLENGES` following C1, then add a test that wins it.
 
+### Adding a hold kind
+
+1. Add it to the `Hold` type in `src/sim/content.ts`.
+2. Give it one entry in the hold table (`HOLD_KINDS` in `src/sim/challenge.ts`): its label, its reading, its value in words, its fields as a save keeps them, and how a complication tightens it, if it can be.
+3. If templates ask for it, add the demand to `Demand` in `src/sim/templates.ts` and its sizing to `SIZE` in `src/sim/generator.ts`.
+4. Add a sample to `src/sim/holdKinds.test.ts`: that test fails until every kind has one.
+
 ## Where the numbers live
 
 | What | Where |

@@ -12,6 +12,7 @@ import {
   type ChallengeId,
   type Goal,
   type Hold,
+  type ModuleTypeId,
 } from "./content";
 import { dataFlows } from "./data";
 import { freeDockingPorts } from "./docking";
@@ -70,12 +71,25 @@ export function challengeById(id: ChallengeId): Challenge {
   return CHALLENGES.find((c) => c.id === id) as Challenge;
 }
 
-/** What each kind of hold says and measures, in one place. */
+/** How a hold kind's fields are kept in a save: a whole number, any number, or a name the game knows. */
+export type HoldField = "whole" | "number" | "equipment" | "module";
+
+/**
+ * Everything about one kind of hold, in one place: what it says, what it
+ * measures, its reading in words, how a save keeps it, and how a complication
+ * tightens it (kinds that can't be tightened have no `tighten`).
+ */
 type HoldOf<K extends Hold["kind"]> = Extract<Hold, { kind: K }>;
 const HOLD_KINDS: {
   [K in Hold["kind"]]: {
     label(hold: HoldOf<K>): string;
     reading(station: Station, hold: HoldOf<K>, power: PowerReport): { value: number; met: boolean };
+    /** A reading's value in words, for panels. */
+    valueText(value: number): string;
+    /** Its fields besides `kind`, as a save keeps them. */
+    fields: Record<Exclude<keyof HoldOf<K>, "kind">, HoldField>;
+    /** A step harder, with the brief blanks that say so; undefined past what's reachable. */
+    tighten?(hold: HoldOf<K>): { hold: HoldOf<K>; blanks: Record<string, string> } | undefined;
   };
 } = {
   crew: {
@@ -84,6 +98,9 @@ const HOLD_KINDS: {
       const value = crewOf(station.modules);
       return { value, met: value >= hold.atLeast };
     },
+    valueText: String,
+    fields: { atLeast: "whole" },
+    tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "crew", atLeast: hold.atLeast + 2 }, blanks: { crew: String(hold.atLeast + 2) } }),
   },
   racks: {
     label: (hold) => `${hold.atLeast} lab racks working`,
@@ -91,6 +108,9 @@ const HOLD_KINDS: {
       const value = Object.values(dataFlows(station, power).modules).reduce((sum, m) => sum + m.racksWorking, 0);
       return { value, met: value >= hold.atLeast };
     },
+    valueText: String,
+    fields: { atLeast: "whole" },
+    tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "racks", atLeast: hold.atLeast + 2 }, blanks: { racks: String(hold.atLeast + 2) } }),
   },
   coolerThan: {
     label: (hold) => `Every module below ${hold.celsius} °C`,
@@ -98,6 +118,9 @@ const HOLD_KINDS: {
       const value = Math.max(...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE));
       return { value, met: value < hold.celsius };
     },
+    valueText: celsiusText,
+    fields: { celsius: "number" },
+    tighten: (hold) => (hold.celsius - 2 < 20 ? undefined : { hold: { kind: "coolerThan", celsius: hold.celsius - 2 }, blanks: { celsius: String(hold.celsius - 2) } }),
   },
   fitted: {
     label: (hold) => `${hold.atLeast} ${plural(EQUIPMENT_TYPES[hold.equipment].name.toLowerCase(), hold.atLeast)} fitted and working`,
@@ -108,6 +131,8 @@ const HOLD_KINDS: {
       );
       return { value, met: value >= hold.atLeast };
     },
+    valueText: String,
+    fields: { equipment: "equipment", atLeast: "whole" },
   },
   online: {
     label: (hold) => `The ${MODULE_TYPES[hold.module].name.toLowerCase()} online`,
@@ -115,6 +140,8 @@ const HOLD_KINDS: {
       const value = station.modules.filter((m) => m.type === hold.module && !m.attachment && (power.modules[m.id]?.powered ?? false)).length;
       return { value, met: value >= 1 };
     },
+    valueText: String,
+    fields: { module: "module" },
   },
   portsFree: {
     label: (hold) => `${hold.atLeast} docking ${hold.atLeast === 1 ? "port" : "ports"} free`,
@@ -122,29 +149,54 @@ const HOLD_KINDS: {
       const value = freeDockingPorts(station);
       return { value, met: value >= hold.atLeast };
     },
+    valueText: String,
+    fields: { atLeast: "whole" },
   },
   moduleCooler: {
     label: (hold) => `The ${MODULE_TYPES[hold.module].name.toLowerCase()} below ${hold.celsius} °C`,
     reading: (station, hold) => {
-      const mine = station.modules.filter((m) => m.type === hold.module && !m.attachment);
       // Without one joined, there's nothing to keep cool: broken.
-      if (mine.length === 0) return { value: Infinity, met: false };
-      const value = Math.max(...mine.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE));
+      const value = warmestOf(station, hold.module);
       return { value, met: value < hold.celsius };
     },
+    valueText: celsiusText,
+    fields: { module: "module", celsius: "number" },
   },
 };
 
+function celsiusText(value: number): string {
+  return Number.isFinite(value) ? `${value.toFixed(1)} °C` : "none joined";
+}
+
 const plural = (word: string, n: number) => (n === 1 ? word : `${word}s`);
 
+/** The warmest joined module of a type, in °C; Infinity with none joined. Shared with sizing demands. */
+export function warmestOf(station: Station, type: ModuleTypeId): number {
+  const mine = station.modules.filter((m) => m.type === type && !m.attachment);
+  return mine.length === 0 ? Infinity : Math.max(...mine.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE));
+}
+
+const kindOf = (kind: Hold["kind"]) => HOLD_KINDS[kind] as unknown as {
+  label(hold: Hold): string;
+  reading(station: Station, hold: Hold, power: PowerReport): { value: number; met: boolean };
+  valueText(value: number): string;
+  fields: Record<string, HoldField>;
+  tighten?(hold: Hold): { hold: Hold; blanks: Record<string, string> } | undefined;
+};
+
 // Shared with contracts, which use the same holds and goals.
-export const holdLabel = (hold: Hold): string => (HOLD_KINDS[hold.kind].label as (h: Hold) => string)(hold);
-export const holdReading = (station: Station, hold: Hold, power: PowerReport) =>
-  (HOLD_KINDS[hold.kind].reading as (s: Station, h: Hold, p: PowerReport) => { value: number; met: boolean })(
-    station,
-    hold,
-    power,
-  );
+export const holdLabel = (hold: Hold): string => kindOf(hold.kind).label(hold);
+export const holdReading = (station: Station, hold: Hold, power: PowerReport) => kindOf(hold.kind).reading(station, hold, power);
+/** A hold's reading in words, for panels. */
+export const holdValueText = (kind: Hold["kind"], value: number): string => kindOf(kind).valueText(value);
+/** Every kind of hold the game knows. */
+export const holdKinds = (): Hold["kind"][] => Object.keys(HOLD_KINDS) as Hold["kind"][];
+/** Whether the game knows a kind of hold. */
+export const isHoldKind = (kind: unknown): kind is Hold["kind"] => typeof kind === "string" && kind in HOLD_KINDS;
+/** A hold kind's fields besides `kind`, as a save keeps them. */
+export const holdFields = (kind: Hold["kind"]): Record<string, HoldField> => kindOf(kind).fields;
+/** A hold a step harder, for a complication; undefined if it can't be. */
+export const tightenHold = (hold: Hold) => kindOf(hold.kind).tighten?.(hold);
 
 /** A goal's progress, counting only what has happened since `run` began. */
 export function goalReading(station: Station, run: { downlinkedAtStart: number }, goal: Goal): GoalProgress {

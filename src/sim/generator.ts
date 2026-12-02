@@ -23,11 +23,12 @@ import {
   type ModuleTypeId,
 } from "./content";
 import { nextRandom } from "./random";
+import { tightenHold, warmestOf } from "./challenge";
 import { freeDockingPorts } from "./docking";
 import { hardpointsOf } from "./equipment";
 import { crewOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
-import { CONTRACT_TEMPLATES, SPONSOR_WORDS, SPONSORS_PER_KIND, type ComplicationTemplate, type ContractTemplate, type SponsorKind } from "./templates";
+import { CONTRACT_TEMPLATES, SPONSOR_WORDS, SPONSORS_PER_KIND, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
 
 /** What the station can do now, for sizing demands. */
 export interface Capability {
@@ -84,7 +85,13 @@ export function capabilityOf(station: Station): Capability {
   };
 }
 
-/** What the station's layout offers, for sizing layout-based demands. */
+/**
+ * What the station's layout offers, for sizing layout-based demands. How warm
+ * a module type runs and the ports free are the very readings its holds are
+ * judged by. Equipment counts what's mounted (working or not) and free
+ * hardpoints count room to fit more: sizing asks what the station could do,
+ * where the hold judges what it does.
+ */
 function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints" | "modules" | "warmest" | "freePorts"> {
   const joined = station.modules.filter((m) => !m.attachment);
   const fitted: Partial<Record<EquipmentTypeId, number>> = {};
@@ -95,7 +102,7 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
     for (const e of m.hardpoints) if (e) fitted[e] = (fitted[e] ?? 0) + 1;
     freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken).length;
     modules[m.type] = (modules[m.type] ?? 0) + 1;
-    warmest[m.type] = Math.max(warmest[m.type] ?? -Infinity, station.temperature[m.id] ?? NOMINAL_TEMPERATURE);
+    warmest[m.type] = warmestOf(station, m.type);
   }
   return { fitted, freeHardpoints, modules, warmest, freePorts: freeDockingPorts(station) };
 }
@@ -126,6 +133,105 @@ export function sponsorsFor(seed: number): Record<SponsorKind, string[]> {
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
 const halfMillion = (n: number) => Math.max(0.5, roundTo(n, 0.5));
 
+/** What sizing a demand has to go on: the station, how far beyond it to step, and the draws. */
+interface SizeContext {
+  cap: Capability;
+  step: number;
+  draw: () => number;
+  between: (range: [number, number]) => number;
+  orbits: number;
+}
+
+/** A demand sized for the station: what it adds to the contract, how hard it is, and whether it's met already. */
+interface Sized {
+  hold?: Hold;
+  goal?: Goal;
+  experiment?: Contract["experiment"];
+  blanks: Record<string, string>;
+  difficulty: number;
+  met: boolean;
+}
+
+type DemandOf<K extends Demand["kind"]> = Extract<Demand, { kind: K }>;
+const moduleWord = (type: ModuleTypeId) => MODULE_TYPES[type].name.toLowerCase().replace(/ module$/, "");
+
+/** How each kind of demand is sized from the station: at, or a step beyond, what it meets. */
+const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Sized } = {
+  crew: (_, { cap, step }) => {
+    const n = Math.min(8, Math.ceil((Math.max(2, cap.crew) + 2 * step) / 2) * 2);
+    return { hold: { kind: "crew", atLeast: n }, blanks: { crew: String(n) }, difficulty: Math.max(0, n - cap.crew) / 2, met: cap.crew >= n };
+  },
+  racks: (_, { cap, step }) => {
+    const n = Math.min(8, Math.max(2, Math.ceil((cap.racks + 2 * step) / 2) * 2));
+    return { hold: { kind: "racks", atLeast: n }, blanks: { racks: String(n) }, difficulty: Math.max(0, n - cap.racks) / 2 + 1, met: false };
+  },
+  coolerThan: (_, { cap, step }) => {
+    const celsius = Math.min(27, Math.max(20, Math.ceil(cap.hottest) + 2 - 2 * step));
+    const met = cap.hottest < celsius - 0.5;
+    return {
+      hold: { kind: "coolerThan", celsius },
+      blanks: { celsius: String(celsius) },
+      difficulty: met ? 0.5 : 1 + Math.max(0, Math.ceil(cap.hottest) - celsius) / 2,
+      met,
+    };
+  },
+  downlinked: (_, { cap, step, orbits }) => {
+    const gb = Math.max(5, roundTo(cap.downlinkPerOrbit * orbits * (0.3 + 0.3 * step), 5));
+    return { goal: { kind: "downlinked", atLeast: gb }, blanks: { gb: String(gb) }, difficulty: 1 + step, met: false };
+  },
+  fitted: (demand, { cap, step }) => {
+    // What it has, and one or two more where it has free hardpoints; at least one.
+    const have = cap.fitted?.[demand.equipment] ?? 0;
+    const n = Math.max(1, have + Math.min(cap.freeHardpoints ?? 0, 1 + step));
+    const name = EQUIPMENT_TYPES[demand.equipment].name.toLowerCase();
+    return {
+      hold: { kind: "fitted", equipment: demand.equipment, atLeast: n },
+      blanks: { count: String(n), equipment: n === 1 ? name : `${name}s` },
+      difficulty: Math.max(0, n - have) + 0.5,
+      met: have >= n,
+    };
+  },
+  online: (demand, { cap, draw }) => {
+    const module = oneOf(demand.modules, cap, draw);
+    const has = (cap.modules?.[module] ?? 0) > 0;
+    return { hold: { kind: "online", module }, blanks: { module: moduleWord(module) }, difficulty: has ? 0.5 : 2, met: has };
+  },
+  portsFree: (_, { cap, step }) => {
+    const free = cap.freePorts ?? 0;
+    const n = Math.max(1, Math.min(Math.max(1, free), 1 + step));
+    // Ports kept free can't take cargo ships.
+    return {
+      hold: { kind: "portsFree", atLeast: n },
+      blanks: { ports: n === 1 ? "1 docking port" : `${n} docking ports` },
+      difficulty: 1 + Math.max(0, n - free),
+      met: free >= n,
+    };
+  },
+  moduleCooler: (demand, { cap, step, draw }) => {
+    const module = oneOf(demand.modules, cap, draw);
+    const warm = cap.warmest?.[module] ?? NOMINAL_TEMPERATURE;
+    const celsius = Math.min(26, Math.max(18, Math.ceil(warm) + 1 - 2 * step));
+    const met = warm < celsius - 0.5 && (cap.modules?.[module] ?? 0) > 0;
+    return {
+      hold: { kind: "moduleCooler", module, celsius },
+      blanks: { module: moduleWord(module), celsius: String(celsius) },
+      difficulty: met ? 0.5 : 1 + Math.max(0, Math.ceil(warm) - celsius) / 2,
+      met,
+    };
+  },
+  experiment: (demand, { step, between }) => {
+    const hours = between(demand.rackHours);
+    const width = between(demand.bandWidth);
+    const min = NOMINAL_TEMPERATURE - Math.floor(width / 2);
+    return {
+      experiment: { rackHours: hours, minC: min, maxC: min + width, dataGB: between(demand.dataGB) },
+      blanks: { hours: String(hours), min: String(min), max: String(min + width) },
+      difficulty: Math.max(0, (hours - 3) / 3) + Math.max(0, (5 - width) / 2) + step,
+      met: false,
+    };
+  },
+};
+
 /**
  * Fills a template in for the station. `draw` gives numbers in [0, 1) from the
  * campaign's seeded generator; `serial` makes the contract's id unique.
@@ -149,73 +255,13 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     // A step beyond what it meets, half the time; more often for a trusted
     // sponsor, and a favoured one may ask two.
     const step = draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0;
-    if (demand.kind === "crew") {
-      const n = Math.min(8, Math.ceil((Math.max(2, cap.crew) + 2 * step) / 2) * 2);
-      holds.push({ kind: "crew", atLeast: n });
-      blanks.crew = String(n);
-      difficulty += Math.max(0, n - cap.crew) / 2;
-      alreadyMet &&= cap.crew >= n;
-    } else if (demand.kind === "racks") {
-      const n = Math.min(8, Math.max(2, Math.ceil((cap.racks + 2 * step) / 2) * 2));
-      holds.push({ kind: "racks", atLeast: n });
-      blanks.racks = String(n);
-      difficulty += Math.max(0, n - cap.racks) / 2 + 1;
-      alreadyMet = false;
-    } else if (demand.kind === "coolerThan") {
-      const celsius = Math.min(27, Math.max(20, Math.ceil(cap.hottest) + 2 - 2 * step));
-      holds.push({ kind: "coolerThan", celsius });
-      blanks.celsius = String(celsius);
-      const met = cap.hottest < celsius - 0.5;
-      difficulty += met ? 0.5 : 1 + Math.max(0, Math.ceil(cap.hottest) - celsius) / 2;
-      alreadyMet &&= met;
-    } else if (demand.kind === "downlinked") {
-      const gb = Math.max(5, roundTo(cap.downlinkPerOrbit * orbits * (0.3 + 0.3 * step), 5));
-      goals.push({ kind: "downlinked", atLeast: gb });
-      blanks.gb = String(gb);
-      difficulty += 1 + step;
-      alreadyMet = false;
-    } else if (demand.kind === "fitted") {
-      // What it has, and one or two more where it has free hardpoints; at least one.
-      const have = cap.fitted?.[demand.equipment] ?? 0;
-      const n = Math.max(1, have + Math.min(cap.freeHardpoints ?? 0, 1 + step));
-      holds.push({ kind: "fitted", equipment: demand.equipment, atLeast: n });
-      const name = EQUIPMENT_TYPES[demand.equipment].name.toLowerCase();
-      Object.assign(blanks, { count: String(n), equipment: n === 1 ? name : `${name}s` });
-      difficulty += Math.max(0, n - have) + 0.5;
-      alreadyMet &&= have >= n;
-    } else if (demand.kind === "online") {
-      const module = oneOf(demand.modules, cap, draw);
-      holds.push({ kind: "online", module });
-      blanks.module = MODULE_TYPES[module].name.toLowerCase().replace(/ module$/, "");
-      const has = (cap.modules?.[module] ?? 0) > 0;
-      difficulty += has ? 0.5 : 2;
-      alreadyMet &&= has;
-    } else if (demand.kind === "portsFree") {
-      const free = cap.freePorts ?? 0;
-      const n = Math.max(1, Math.min(Math.max(1, free), 1 + step));
-      holds.push({ kind: "portsFree", atLeast: n });
-      blanks.ports = n === 1 ? "1 docking port" : `${n} docking ports`;
-      // Ports kept free can't take cargo ships.
-      difficulty += 1 + Math.max(0, n - free);
-      alreadyMet &&= free >= n;
-    } else if (demand.kind === "moduleCooler") {
-      const module = oneOf(demand.modules, cap, draw);
-      const warm = cap.warmest?.[module] ?? NOMINAL_TEMPERATURE;
-      const celsius = Math.min(26, Math.max(18, Math.ceil(warm) + 1 - 2 * step));
-      holds.push({ kind: "moduleCooler", module, celsius });
-      Object.assign(blanks, { module: MODULE_TYPES[module].name.toLowerCase().replace(/ module$/, ""), celsius: String(celsius) });
-      const met = warm < celsius - 0.5 && (cap.modules?.[module] ?? 0) > 0;
-      difficulty += met ? 0.5 : 1 + Math.max(0, Math.ceil(warm) - celsius) / 2;
-      alreadyMet &&= met;
-    } else {
-      const hours = between(demand.rackHours);
-      const width = between(demand.bandWidth);
-      const min = NOMINAL_TEMPERATURE - Math.floor(width / 2);
-      experiment = { rackHours: hours, minC: min, maxC: min + width, dataGB: between(demand.dataGB) };
-      Object.assign(blanks, { hours: String(hours), min: String(min), max: String(min + width) });
-      difficulty += Math.max(0, (hours - 3) / 3) + Math.max(0, (5 - width) / 2) + step;
-      alreadyMet = false;
-    }
+    const sized = (SIZE[demand.kind] as (d: Demand, x: SizeContext) => Sized)(demand, { cap, step, draw, between, orbits });
+    if (sized.hold) holds.push(sized.hold);
+    if (sized.goal) goals.push(sized.goal);
+    if (sized.experiment) experiment = sized.experiment;
+    Object.assign(blanks, sized.blanks);
+    difficulty += sized.difficulty;
+    alreadyMet &&= sized.met;
   }
 
   const fill = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => blanks[key] ?? `{${key}}`);
@@ -284,16 +330,10 @@ function complicate(
     }
   } else if (t.kind === "tighter") {
     const h = k.holds[0];
-    if (!h) return undefined;
-    if (h.kind === "coolerThan") {
-      if (h.celsius - 2 < 20) return undefined;
-      change.hold = { kind: "coolerThan", celsius: h.celsius - 2 };
-      blanks.celsius = String(h.celsius - 2);
-    } else if (h.kind === "crew" || h.kind === "racks") {
-      if (h.atLeast + 2 > 8) return undefined;
-      change.hold = { kind: h.kind, atLeast: h.atLeast + 2 };
-      blanks[h.kind] = String(h.atLeast + 2);
-    } else return undefined;
+    const tightened = h && tightenHold(h);
+    if (!tightened) return undefined;
+    change.hold = tightened.hold;
+    Object.assign(blanks, tightened.blanks);
   } else {
     change.downlinkGB = Math.max(5, roundTo(cap.downlinkPerOrbit * k.orbits * 0.25, 5));
     blanks.gb = String(change.downlinkGB);

@@ -1,5 +1,5 @@
 // The challenge panel: pick a challenge (or free play), then follow its progress.
-import { CHALLENGES, CHALLENGE_LAPSE_TICKS, challengeOf, TICKS_PER_SECOND_AT_1X, type ChallengeId, type Station } from "../sim";
+import { CHALLENGES, CHALLENGE_LAPSE_TICKS, challengeOf, holdValueText, TICKS_PER_SECOND_AT_1X, type ChallengeId, type Station } from "../sim";
 import { bestFor, scoreBreakdown } from "./bests";
 import { patch } from "./patch";
 
@@ -40,8 +40,7 @@ export function renderChallenge(station: Station, actions: ChallengeActions): vo
     html.push(`<p class="muted">Orbit ${done.toFixed(1)} of ${challenge.orbits}</p>`);
     html.push("<ul>");
     for (const h of progress.holds) {
-      const value =
-        h.kind === "coolerThan" || h.kind === "moduleCooler" ? (Number.isFinite(h.value) ? `${h.value.toFixed(1)} °C` : "none joined") : `${h.value}`;
+      const value = holdValueText(h.kind, h.value);
       const state = h.met ? `<span class="good">✓ ${value}</span>` : `<span class="bad">✗ ${value}${h.ticksToFail !== null ? ` · ${seconds(h.ticksToFail)}` : ""}</span>`;
       html.push(`<li><span>${h.label}</span>${state}</li>`);
     }

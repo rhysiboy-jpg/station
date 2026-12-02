@@ -25,7 +25,7 @@ export { dataOf } from "./data";
 export type { DataReport, ModuleData, DataNetwork } from "./data";
 export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
-export { challengeOf, challengeById } from "./challenge";
+export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
 export { failureOf, levelAbove, levelBelow, worseLevel } from "./failure";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
