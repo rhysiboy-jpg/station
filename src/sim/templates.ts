@@ -3,6 +3,7 @@
 // ranges over the contract holds and goals), how long it runs, its titles and
 // several shapes of brief with blanks, and how its reward scales with
 // difficulty. The generator fills one in for the station as it is.
+import type { EquipmentTypeId, ModuleTypeId } from "./content";
 
 /** Who asks: a fictional organisation of this kind. Companies are named for their trade. */
 export type SponsorKind = "agency" | "company" | "university";
@@ -18,7 +19,15 @@ export type Demand =
   /** This much data sent to Earth within the contract. */
   | { kind: "downlinked" }
   /** A research experiment: rack-hours, a temperature band (narrower is harder), results to send. */
-  | { kind: "experiment"; rackHours: [number, number]; bandWidth: [number, number]; dataGB: [number, number] };
+  | { kind: "experiment"; rackHours: [number, number]; bandWidth: [number, number]; dataGB: [number, number] }
+  /** This external equipment fitted on hardpoints and working: what it has, and one or two more if it has free hardpoints. */
+  | { kind: "fitted"; equipment: EquipmentTypeId }
+  /** One of these modules kept online: one the station has, if it has any. */
+  | { kind: "online"; modules: ModuleTypeId[] }
+  /** Docking ports kept free for a visiting vehicle: one, or two if it has them. */
+  | { kind: "portsFree" }
+  /** One of these modules kept below a temperature: one the station has, if it has any. */
+  | { kind: "moduleCooler"; modules: ModuleTypeId[] };
 
 /**
  * A complication a template's contracts can carry: when it comes (a share of
@@ -45,7 +54,9 @@ export interface ContractTemplate {
   titles: string[];
   /**
    * One-sentence briefs with blanks: {crew}, {racks}, {celsius}, {gb},
-   * {orbits}, {hours}, {min}, {max}. At least three shapes per template.
+   * {orbits}, {hours}, {min}, {max}, {count} and {equipment} (e.g. "2" and
+   * "antennas"), {module} (e.g. "lab"), and {ports} (e.g. "1 docking port").
+   * At least three shapes per template.
    */
   briefs: string[];
   /** $M: a base, plus this per point of difficulty and per orbit of length. */
@@ -238,6 +249,94 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     complications: [
       { kind: "extension", at: [0.3, 0.5], orbits: [3, 5], payShare: 0.5, texts: ["The cells are thriving: {hours} more rack-hours, with {orbits} more orbits to do them in."] },
     ],
+  },
+  {
+    id: "broadcast-relay",
+    kind: "commercial",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Broadcast",
+    demands: [{ kind: "fitted", equipment: "antenna" }],
+    orbits: [5, 10],
+    titles: ["Live broadcast", "Signal relay", "Concert stream"],
+    briefs: [
+      "Keep {count} {equipment} fitted and working for {orbits} orbits to relay a live broadcast.",
+      "Stream a concert from orbit: {count} {equipment} working for {orbits} orbits.",
+      "Relay a news feed for {orbits} orbits on {count} working {equipment}.",
+    ],
+    reward: { base: 4, perDifficulty: 5, perOrbit: 0.4, publicInterest: 1 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 4], payShare: 0.5, texts: ["The audience is huge: keep the feed going {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "solar-cells",
+    kind: "commercial",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Energy",
+    demands: [{ kind: "fitted", equipment: "solar-panel" }],
+    orbits: [5, 10],
+    titles: ["Solar cell trial", "Panel ageing test", "Sunlight soak"],
+    briefs: [
+      "Keep {count} {equipment} fitted and working for {orbits} orbits to test new solar cells.",
+      "Age test cells in sunlight: {count} {equipment} working for {orbits} orbits.",
+      "Fly new cells for {orbits} orbits on {count} working {equipment}.",
+    ],
+    reward: { base: 4, perDifficulty: 5, perOrbit: 0.4, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 4], payShare: 0.5, texts: ["The cells are holding up: keep them working {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "module-certification",
+    kind: "commercial",
+    fromChapter: 1,
+    sponsor: "agency",
+    demands: [{ kind: "online", modules: ["life-support", "habitat", "lab"] }, { kind: "crew" }],
+    orbits: [6, 12],
+    titles: ["Systems certification", "Module checkout", "Endurance run"],
+    briefs: [
+      "Keep the {module} online with {crew} crew aboard for {orbits} orbits while it's certified.",
+      "Certify the {module}: online for {orbits} orbits, with {crew} crew aboard to log it.",
+      "Run the {module} for {orbits} orbits without a failure, with {crew} crew aboard.",
+    ],
+    reward: { base: 3, perDifficulty: 4, perOrbit: 0.3, publicInterest: 1 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [3, 5], payShare: 0.5, texts: ["The certifiers want more data: keep it running {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "visiting-vehicle",
+    kind: "commercial",
+    fromChapter: 1,
+    sponsor: "agency",
+    demands: [{ kind: "portsFree" }],
+    orbits: [4, 8],
+    titles: ["Visiting vehicle", "Docking trial", "Rendezvous test"],
+    briefs: [
+      "Keep {ports} free for {orbits} orbits so a test vehicle can practise docking.",
+      "A new spacecraft is rehearsing rendezvous: keep {ports} free for {orbits} orbits.",
+      "Hold {ports} open for {orbits} orbits for a visiting vehicle's trials.",
+    ],
+    reward: { base: 4, perDifficulty: 5, perOrbit: 0.5, publicInterest: 1 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.5, texts: ["The vehicle wants more passes: keep the ports free {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "cold-store",
+    kind: "commercial",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Pharma",
+    demands: [{ kind: "moduleCooler", modules: ["lab", "life-support", "habitat"] }],
+    orbits: [4, 10],
+    titles: ["Cold store", "Vaccine samples", "Sample storage"],
+    briefs: [
+      "Keep the {module} below {celsius} °C for {orbits} orbits: vaccine samples are stored there.",
+      "Store medicine samples in the {module}, kept under {celsius} °C for {orbits} orbits.",
+      "No more than {celsius} °C in the {module} for {orbits} orbits, while samples are kept there.",
+    ],
+    reward: { base: 3, perDifficulty: 5, perOrbit: 0.4, publicInterest: 0 },
+    penaltyShare: 0.35,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 4], payShare: 0.5, texts: ["More samples are on the way: keep them cold {orbits} orbits longer, for more pay."] }],
   },
 ];
 

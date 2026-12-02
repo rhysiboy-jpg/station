@@ -151,7 +151,7 @@ A goal set in the **Sandbox**, such as "keep 6 crew alive and 2 labs running thr
 _Avoid_: Mission, objective, quest
 
 **Hold**:
-A condition a **Challenge** needs to stay true for its whole length, such as "4 crew aboard". A short lapse is forgiven.
+A condition a **Challenge** or **Contract** needs to stay true for its whole length, such as "4 crew aboard". Some ask about how the station is built: equipment fitted on hardpoints and working, a module online, docking ports free, or one module kept cool while the rest may run warmer. A short lapse is forgiven.
 _Avoid_: Requirement, constraint
 
 **Goal**:

@@ -114,7 +114,7 @@ describe("a favoured sponsor's offers", () => {
     for (const k of favoured) {
       for (const h of k.holds) {
         if (h.kind === "coolerThan") expect(h.celsius).toBeGreaterThanOrEqual(20);
-        else expect(h.atLeast).toBeLessThanOrEqual(8);
+        else if (h.kind === "crew" || h.kind === "racks") expect(h.atLeast).toBeLessThanOrEqual(8);
       }
       for (const g of k.goals) expect(g.atLeast).toBeLessThanOrEqual(Math.max(5, base.downlinkPerOrbit * k.orbits));
     }

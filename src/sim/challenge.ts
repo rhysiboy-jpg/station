@@ -2,6 +2,8 @@
 // challenge (with a short grace for lapses); goals must be met before time
 // runs out. Abandoning the station fails any challenge.
 import {
+  MODULE_TYPES,
+  EQUIPMENT_TYPES,
   CHALLENGE_LAPSE_TICKS,
   CHALLENGES,
   NOMINAL_TEMPERATURE,
@@ -12,6 +14,7 @@ import {
   type Hold,
 } from "./content";
 import { dataFlows } from "./data";
+import { freeDockingPorts } from "./docking";
 import { powerReport, type PowerReport } from "./power";
 import { crewOf, type ChallengeRun, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -96,7 +99,43 @@ const HOLD_KINDS: {
       return { value, met: value < hold.celsius };
     },
   },
+  fitted: {
+    label: (hold) => `${hold.atLeast} ${plural(EQUIPMENT_TYPES[hold.equipment].name.toLowerCase(), hold.atLeast)} fitted and working`,
+    reading: (station, hold, power) => {
+      const value = station.modules.reduce(
+        (sum, m) => sum + m.hardpoints.filter((e, i) => e === hold.equipment && (power.modules[m.id]?.running.hardpoints[i] ?? false)).length,
+        0,
+      );
+      return { value, met: value >= hold.atLeast };
+    },
+  },
+  online: {
+    label: (hold) => `The ${MODULE_TYPES[hold.module].name.toLowerCase()} online`,
+    reading: (station, hold, power) => {
+      const value = station.modules.filter((m) => m.type === hold.module && !m.attachment && (power.modules[m.id]?.powered ?? false)).length;
+      return { value, met: value >= 1 };
+    },
+  },
+  portsFree: {
+    label: (hold) => `${hold.atLeast} docking ${hold.atLeast === 1 ? "port" : "ports"} free`,
+    reading: (station, hold) => {
+      const value = freeDockingPorts(station);
+      return { value, met: value >= hold.atLeast };
+    },
+  },
+  moduleCooler: {
+    label: (hold) => `The ${MODULE_TYPES[hold.module].name.toLowerCase()} below ${hold.celsius} °C`,
+    reading: (station, hold) => {
+      const mine = station.modules.filter((m) => m.type === hold.module && !m.attachment);
+      // Without one joined, there's nothing to keep cool: broken.
+      if (mine.length === 0) return { value: Infinity, met: false };
+      const value = Math.max(...mine.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE));
+      return { value, met: value < hold.celsius };
+    },
+  },
 };
+
+const plural = (word: string, n: number) => (n === 1 ? word : `${word}s`);
 
 // Shared with contracts, which use the same holds and goals.
 export const holdLabel = (hold: Hold): string => (HOLD_KINDS[hold.kind].label as (h: Hold) => string)(hold);

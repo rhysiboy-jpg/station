@@ -11,6 +11,7 @@ export { spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, needsDockingPort, unloadTicks } from "./docking";
 export { moduleUnlocked } from "./unlocks";
+export { freeDockingPorts } from "./docking";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export { linksFor } from "./placement";

@@ -64,7 +64,7 @@ const WHOLE_GAME = { timeout: 60_000 };
 describe("every challenge is winnable", WHOLE_GAME, () => {
   it("covers all of them", () => {
     expect(CHALLENGES.map((c) => c.id).sort()).toEqual(
-      ["cool-running", "long-haul", "night-shift", "science-return", "shakedown", "station-keeping"].sort(),
+      ["broadcast", "cool-running", "long-haul", "night-shift", "science-return", "shakedown", "station-keeping"].sort(),
     );
   });
 
@@ -123,6 +123,29 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
     );
 
     expect(play(station, "science-return")).toMatchObject({ outcome: "won" });
+  });
+
+  it("broadcast: two antennas powered on the lab, and a radiator to keep it cool", () => {
+    const station = run(
+      createStation(),
+      ...core,
+      outside(2, 0, "solar-panel"),
+      outside(2, 1, "solar-panel"),
+      outside(4, 0, "antenna"),
+      outside(4, 1, "antenna"),
+      outside(2, 3, "radiator"),
+      crew(3, 2),
+    );
+
+    const result = play(station, "broadcast");
+    expect(result?.failedBecause ?? null).toBeNull();
+    expect(result).toMatchObject({ outcome: "won" });
+  });
+
+  it("broadcast is lost with only one antenna", () => {
+    const station = run(createStation(), ...core, outside(2, 0, "solar-panel"), outside(2, 1, "solar-panel"), outside(4, 0, "antenna"), crew(3, 2));
+
+    expect(play(station, "broadcast")).toMatchObject({ outcome: "failed" });
   });
 
   it("cool running: 6 racks and enough radiators to stay below 27 °C", () => {

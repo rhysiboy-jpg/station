@@ -191,6 +191,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-02 | orbit 113 | $60.9M | story contracts back on the board, about one offer in four, and some rewards a choice (the autopilot takes the money) |
 | 2026-12-02 | orbit 116 | $123.0M | complications on about a third of contracts; the autopilot never answers them, so this is the extra draw reshuffling which contracts come (the same with complications switched off) |
 | 2026-12-02 | orbit 111 | $74.2M | sponsor standing: sponsors the autopilot keeps meeting offer bigger, better-paid contracts (the sponsor drawn first reshuffles which contracts come) |
+| 2026-12-02 | orbit 119 | $85.5M | layout-based contracts on the board: the autopilot leaves those to the player, so fewer offers suit it |
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
