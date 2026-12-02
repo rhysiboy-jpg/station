@@ -1,5 +1,6 @@
 // Launches: ordering parts and supplies for a launch window, paying up front,
 // and their arrival in the cargo hold after transit. Campaign only.
+import { moneyMoved } from "./money";
 import {
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
@@ -210,7 +211,11 @@ export function bookLaunch(
     ok: true,
     station: {
       ...station,
-      campaign: { ...c, money: available - price, launches, nextLaunchId: old ? c.nextLaunchId : c.nextLaunchId + 1 },
+      campaign: {
+        ...moneyMoved(c, { source: "launches", amount: (old?.paid ?? 0) - price, title: LAUNCH_VEHICLES[vehicle].name }),
+        launches,
+        nextLaunchId: old ? c.nextLaunchId : c.nextLaunchId + 1,
+      },
     },
   };
 }
@@ -223,7 +228,13 @@ export function cancelLaunch(station: Station, launchId: number): Result {
   if (station.tick >= order.window) return refuse("launched", "That launch has already lifted off.");
   return {
     ok: true,
-    station: { ...station, campaign: { ...c, money: c.money + order.paid, launches: c.launches.filter((l) => l.id !== launchId) } },
+    station: {
+      ...station,
+      campaign: {
+        ...moneyMoved(c, { source: "launches", amount: order.paid, title: `${LAUNCH_VEHICLES[order.vehicle].name}, cancelled` }),
+        launches: c.launches.filter((l) => l.id !== launchId),
+      },
+    },
   };
 }
 

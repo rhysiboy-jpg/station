@@ -1,6 +1,7 @@
 // The campaign: one station grown through chapters, with every part paid for,
 // launched and installed. Campaign systems are simulation features the sandbox
 // leaves switched off; a station has campaign state, or none.
+import { moneyMoved, type MoneyLine } from "./money";
 import {
   CAMPAIGN_ECONOMY,
   CAMPAIGN_START,
@@ -53,6 +54,8 @@ export interface LedgerEntry {
   operatingCost: number;
   /** Points public interest moved over the orbit, fade and events together. */
   publicInterestChange: number;
+  /** Where the orbit's money came from and went, adding up to its change in money (#122). Absent in older saves. */
+  lines?: MoneyLine[];
 }
 
 /** Something that happened, told as news, and what it did to public interest. */
@@ -85,6 +88,8 @@ export interface CampaignState {
   publicInterestAtOrbitStart: number;
   /** The last few orbits, oldest first. */
   ledger: LedgerEntry[];
+  /** Money moved so far this orbit, closed into its ledger entry at the orbit's end (#122). */
+  moneyThisOrbit: MoneyLine[];
   cargo: CargoHold;
   /** kg of water aboard (tanks and hold) when the current orbit began. */
   waterAtOrbitStart: number;
@@ -230,10 +235,15 @@ const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
 
 const fundingFor = (campaign: CampaignState) => funding.base + funding.perPoint * campaign.publicInterest;
 // A docked spacecraft (escape vehicle, cargo ship) costs nothing to run.
-const operatingCostFor = (station: Station) =>
+/** Operating cost, split into crew and modules. */
+const operatingCostsFor = (station: Station) =>
   operatingCost.enabled
-    ? crewOf(station.modules) * operatingCost.perCrew + station.modules.filter((m) => !isSpacecraft(m.type)).length * operatingCost.perModule
-    : 0;
+    ? { crew: crewOf(station.modules) * operatingCost.perCrew, modules: station.modules.filter((m) => !isSpacecraft(m.type)).length * operatingCost.perModule }
+    : { crew: 0, modules: 0 };
+const operatingCostFor = (station: Station) => {
+  const costs = operatingCostsFor(station);
+  return costs.crew + costs.modules;
+};
 
 /** Seats in the escape vehicles among these modules. */
 export const seatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
@@ -357,6 +367,7 @@ export function createCampaign(seed: number): Station {
       publicInterest: interest.start,
       publicInterestAtOrbitStart: interest.start,
       ledger: [],
+      moneyThisOrbit: [],
       news: [],
       cargo: { ...CAMPAIGN_START.cargo, equipment: {} },
       waterAtOrbitStart: 0,
@@ -512,17 +523,29 @@ const orbitEnd: Stage = (station, { after }) => {
   const c = campaignOfStation(station);
   const aboard = waterAboard(station);
   const paid = fundingFor(c);
-  const cost = operatingCostFor(after);
+  const costs = operatingCostsFor(after);
+  const cost = costs.crew + costs.modules;
   const publicInterest = clampInterest(c.publicInterest - interest.fadePerOrbit);
+  // Funding always has its line, with its base and its part from public interest; then what it cost to run.
+  let closing = moneyMoved(c, { source: "funding", amount: paid, base: funding.base, fromInterest: paid - funding.base, interest: c.publicInterest });
+  closing = moneyMoved(closing, { source: "crew", amount: -costs.crew });
+  closing = moneyMoved(closing, { source: "modules", amount: -costs.modules });
   return withCampaign(station, {
     waterUsedLastOrbit: c.waterAtOrbitStart - aboard,
     waterAtOrbitStart: aboard,
     publicInterest,
-    money: c.money + paid - cost,
+    money: closing.money,
     ledger: [
       ...c.ledger,
-      { orbit: after.tick / TICKS_PER_ORBIT, funding: paid, operatingCost: cost, publicInterestChange: publicInterest - c.publicInterestAtOrbitStart },
+      {
+        orbit: after.tick / TICKS_PER_ORBIT,
+        funding: paid,
+        operatingCost: cost,
+        publicInterestChange: publicInterest - c.publicInterestAtOrbitStart,
+        lines: closing.moneyThisOrbit,
+      },
     ].slice(-CAMPAIGN_ECONOMY.ledgerOrbits),
+    moneyThisOrbit: [],
     publicInterestAtOrbitStart: publicInterest,
   });
 };

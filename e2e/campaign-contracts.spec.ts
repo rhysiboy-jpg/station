@@ -154,6 +154,20 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(page.locator("#window")).toBeVisible();
 });
 
+test("in a campaign, the Money window breaks each orbit's money down, a payout and funding included (#122)", async ({ page }) => {
+  // Sleep study's 6 orbits are over and paid, and the orbit has closed.
+  await load(page, sleepStudyRunning(7 * TICKS_PER_ORBIT + 10), "paid.json");
+  const money = await win(page, "money");
+  await expect(money.locator(".interest-explained")).toContainText("Public interest sets funding: $1.5M an orbit");
+  const paid = money.locator("table.ledger", { hasText: "Paid: Sleep study" });
+  await expect(paid).toHaveCount(1);
+  await expect(paid.locator("tr", { hasText: "Paid: Sleep study" }).locator("td.good")).toHaveText(/^\+\$\d+\.\dM$/);
+  await expect(paid.locator("tr", { hasText: /^Funding: \$1\.5M base, \$\d+\.\dM from interest \d+/ })).toHaveCount(1);
+  await expect(paid.locator("tr", { hasText: "Crew" }).locator("td.bad")).toHaveText(/^−\$/);
+  await expect(paid.locator("tfoot")).toContainText("Net");
+  await expect(paid.locator("caption")).toContainText(/Orbit \d+ · [+−±]\d\.\d interest/);
+});
+
 test("in a campaign, the Contracts button fills for the contract closest to finishing, lists them on hover, and alerts on a failure (#121)", async ({ page }) => {
   await load(page, sleepStudyRunning(3 * TICKS_PER_ORBIT), "half.json");
   await page.locator('[data-speed="0"]').click();

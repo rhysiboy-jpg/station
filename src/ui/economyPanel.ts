@@ -3,6 +3,7 @@
 import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
 import { statusLines } from "./statusLines";
+import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
@@ -47,14 +48,15 @@ export function renderEconomy(station: Station): void {
   if (c.ledger.length === 0) {
     html.push(`<p class="muted">Funding and operating cost settle at the end of each orbit.</p>`);
   } else {
-    html.push(`<table class="ledger"><thead><tr><th>Orbit</th><th>In</th><th>Out</th><th>Interest</th></tr></thead><tbody>`);
+    // Each orbit's money line by line, newest first: in, then out, then the net (#122).
+    html.push(`<p class="muted interest-explained">${escape(INTEREST_EXPLAINED)}</p>`);
     for (const e of [...c.ledger].reverse()) {
-      html.push(
-        `<tr><td>${e.orbit}</td><td class="good">+${money(e.funding)}</td><td class="bad">−${money(e.operatingCost)}</td>` +
-          `<td class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : ""}">${signed(e.publicInterestChange)}</td></tr>`,
-      );
+      const { rows, net } = ledgerRows(e);
+      const interest = `<span class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : "muted"}">${signed(e.publicInterestChange)} interest</span>`;
+      html.push(`<table class="ledger" data-orbit="${e.orbit}"><caption>Orbit ${e.orbit} · ${interest}</caption><tbody>`);
+      for (const r of rows) html.push(`<tr><td>${escape(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`);
+      html.push(`</tbody><tfoot><tr><th>Net</th><td class="${net.className}">${net.amount}</td></tr></tfoot></table>`);
     }
-    html.push(`</tbody></table>`);
   }
   const cargo: string[] = [`<h2>Equipment</h2>`];
   const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
