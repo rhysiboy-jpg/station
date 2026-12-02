@@ -11,7 +11,7 @@ import {
 import type { GridCell, Rotation } from "./geometry";
 import { decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
 import { developUnlock, type UnlockRejection } from "./unlocks";
-import { abandonContract, acceptContract, assignExperiment, type ContractRejection, type RackRef } from "./contracts";
+import { abandonContract, acceptContract, assignExperiment, decideComplication, type ContractRejection, type RackRef } from "./contracts";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
@@ -58,6 +58,8 @@ export type Command =
   | { type: "assign-experiment"; contractId: number; rack: RackRef | null }
   /** Campaign: give up a running contract, on the same terms as missing it. */
   | { type: "abandon-contract"; contractId: number }
+  /** Campaign: answer a contract's complication, taking the new terms or carrying on with the old. */
+  | { type: "decide-complication"; contractId: number; take: boolean }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -165,6 +167,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(acceptContract(station, command.offerId, command.reward));
     case "assign-experiment":
       return withNothingDisplaced(assignExperiment(station, command.contractId, command.rack));
+    case "decide-complication":
+      return withNothingDisplaced(decideComplication(station, command.contractId, command.take));
     case "abandon-contract":
       return withNothingDisplaced(abandonContract(station, command.contractId));
     case "challenge":

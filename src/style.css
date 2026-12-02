@@ -403,6 +403,7 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .contract select { width: 100%; font-size: 11px; margin: 2px 0; }
 /* A choice of reward: one button per reward, in a row under the offer. */
 .contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.contract .complication { grid-column: 1 / -1; display: grid; gap: 4px; padding: 4px 6px; border-left: 2px solid var(--warning); }
 .contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 
 /* The campaign's chapter: milestones and mission control's briefing. */
@@ -612,6 +613,10 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* An outcome notice: met in green, failed in red; a failure stays until dismissed. */
 .notice.outcome.met { border-color: var(--good, #8be08b); }
 .notice.outcome.failed { border-color: var(--danger); }
+/* A complication: new terms, waiting for the player. */
+.notice.outcome.complication { border-color: var(--warning); flex-wrap: wrap; position: relative; padding-right: 28px; }
+.notice.complication span { flex-basis: 100%; }
+.notice.complication .notice-close { position: absolute; top: 4px; right: 4px; }
 
 /* The part readout: what's under the pointer, in words. */
 .readout {

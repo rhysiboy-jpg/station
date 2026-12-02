@@ -20,6 +20,17 @@ export type Demand =
   /** A research experiment: rack-hours, a temperature band (narrower is harder), results to send. */
   | { kind: "experiment"; rackHours: [number, number]; bandWidth: [number, number]; dataGB: [number, number] };
 
+/**
+ * A complication a template's contracts can carry: when it comes (a share of
+ * the way through), what it changes, how much more it pays (a share of the
+ * reward), and its notice, with blanks: {orbits}, {crew}, {racks}, {celsius},
+ * {gb}, {hours}. A tighter demand raises the contract's first hold.
+ */
+export type ComplicationTemplate =
+  | { kind: "extension"; at: [number, number]; orbits: [number, number]; payShare: number; texts: string[] }
+  | { kind: "tighter"; at: [number, number]; payShare: number; texts: string[] }
+  | { kind: "addon"; at: [number, number]; payShare: number; texts: string[] };
+
 export interface ContractTemplate {
   id: string;
   kind: "commercial" | "research";
@@ -41,6 +52,8 @@ export interface ContractTemplate {
   reward: { base: number; perDifficulty: number; perOrbit: number; publicInterest: number };
   /** The penalty, as a share of the reward. */
   penaltyShare: number;
+  /** What can change partway through; one is picked for about a third of its contracts. */
+  complications: ComplicationTemplate[];
 }
 
 export const CONTRACT_TEMPLATES: ContractTemplate[] = [
@@ -60,6 +73,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 3, perDifficulty: 4, perOrbit: 0.3, publicInterest: 0 },
     penaltyShare: 0.3,
+    complications: [
+      { kind: "extension", at: [0.4, 0.6], orbits: [3, 5], payShare: 0.5, texts: ["The study is going well: keep the crew aboard {orbits} orbits longer, for more pay."] },
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.6, texts: ["The sponsor wants a bigger sample: {crew} crew aboard from now on, for more pay."] },
+    ],
   },
   {
     id: "optics-coating",
@@ -77,6 +94,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 3, perDifficulty: 5, perOrbit: 0.4, publicInterest: 0 },
     penaltyShare: 0.35,
+    complications: [
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.6, texts: ["A finer coating needs it cooler: every module below {celsius} °C from now on, for more pay."] },
+      { kind: "extension", at: [0.4, 0.6], orbits: [2, 4], payShare: 0.5, texts: ["A second batch of mirrors: hold the cold {orbits} orbits longer, for more pay."] },
+    ],
   },
   {
     id: "ground-relay",
@@ -94,6 +115,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 8, perDifficulty: 6, perOrbit: 0.6, publicInterest: 0 },
     penaltyShare: 0.25,
+    complications: [
+      { kind: "addon", at: [0.3, 0.5], payShare: 0.5, texts: ["Urgent: a second dish wants testing too. Send {gb} GB more before the end, for more pay."] },
+      { kind: "extension", at: [0.4, 0.6], orbits: [3, 5], payShare: 0.3, texts: ["The relay needs a longer soak: {orbits} orbits more to send it all, for a little more pay."] },
+    ],
   },
   {
     id: "alloy-furnace",
@@ -111,6 +136,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 10, perDifficulty: 6, perOrbit: 1, publicInterest: 0 },
     penaltyShare: 0.25,
+    complications: [
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.6, texts: ["A second alloy is ready to fly: {racks} racks working from now on, for more pay."] },
+      { kind: "extension", at: [0.4, 0.6], orbits: [2, 4], payShare: 0.5, texts: ["The crystals are growing well: keep the furnace running {orbits} orbits longer, for more pay."] },
+    ],
   },
   {
     id: "earth-imaging",
@@ -127,6 +156,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 10, perDifficulty: 6, perOrbit: 0.6, publicInterest: 1 },
     penaltyShare: 0.25,
+    complications: [
+      { kind: "addon", at: [0.3, 0.5], payShare: 0.5, texts: ["Urgent: a storm is coming ashore. Send {gb} GB more images before the end, for more pay."] },
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The survey widens: {crew} crew aboard from now on to steer the camera, for more pay."] },
+    ],
   },
   {
     id: "detector-calibration",
@@ -144,6 +177,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 12, perDifficulty: 6, perOrbit: 1, publicInterest: 0 },
     penaltyShare: 0.3,
+    complications: [
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.6, texts: ["More detectors arrived: {racks} racks working from now on, for more pay."] },
+      { kind: "addon", at: [0.3, 0.5], payShare: 0.5, texts: ["Urgent: the team wants the calibration data now. Send {gb} GB before the end, for more pay."] },
+    ],
   },
   {
     id: "protein-crystals",
@@ -160,6 +197,9 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 2, perDifficulty: 1, perOrbit: 0, publicInterest: 6 },
     penaltyShare: 0.5,
+    complications: [
+      { kind: "extension", at: [0.3, 0.5], orbits: [3, 5], payShare: 0.5, texts: ["The crystals look promising: {hours} more rack-hours, with {orbits} more orbits to do them in."] },
+    ],
   },
   {
     id: "combustion",
@@ -176,6 +216,9 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 2, perDifficulty: 1, perOrbit: 0, publicInterest: 5 },
     penaltyShare: 0.5,
+    complications: [
+      { kind: "extension", at: [0.3, 0.5], orbits: [3, 5], payShare: 0.5, texts: ["A second fuel to test: {hours} more rack-hours, with {orbits} more orbits to do them in."] },
+    ],
   },
   {
     id: "cell-culture",
@@ -192,6 +235,9 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     ],
     reward: { base: 3, perDifficulty: 1, perOrbit: 0, publicInterest: 8 },
     penaltyShare: 0.5,
+    complications: [
+      { kind: "extension", at: [0.3, 0.5], orbits: [3, 5], payShare: 0.5, texts: ["The cells are thriving: {hours} more rack-hours, with {orbits} more orbits to do them in."] },
+    ],
   },
 ];
 

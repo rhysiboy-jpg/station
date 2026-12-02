@@ -9,6 +9,7 @@ import {
   type Goal,
   type Hold,
   type RewardChoice,
+  type Complication,
   type ContractId,
   JOB_TICKS,
   LAUNCH_VEHICLES,
@@ -506,8 +507,37 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.rewardChoices === undefined
       ? {}
       : { rewardChoices: array(k.rewardChoices, `${field}.rewardChoices`).map((v, i) => readRewardChoice(v, `${field}.rewardChoices.${i}`)) }),
+    ...(k.complication === undefined ? {} : { complication: readComplication(k.complication, `${field}.complication`, terms) }),
     ...(k.starter === true ? { starter: true } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
+  };
+}
+
+function readComplication(
+  value: unknown,
+  field: string,
+  terms: (v: unknown, f: string) => { money: number; publicInterest: number },
+): Complication {
+  const c = object(value, field);
+  if (c.kind !== "extension" && c.kind !== "tighter" && c.kind !== "addon") fail(`Part of the save is broken: ${field}.kind isn't a complication the game knows.`);
+  if (typeof c.text !== "string") fail(`Part of the save is broken: ${field}.text isn't text.`);
+  let hold: Hold | undefined;
+  if (c.hold !== undefined) {
+    const h = object(c.hold, `${field}.hold`);
+    if (h.kind === "crew" || h.kind === "racks") hold = { kind: h.kind, atLeast: wholeNumber(h.atLeast, `${field}.hold.atLeast`) };
+    else if (h.kind === "coolerThan") hold = { kind: "coolerThan", celsius: finite(h.celsius, `${field}.hold.celsius`) };
+    else fail(`Part of the save is broken: ${field}.hold isn't a hold the game knows.`);
+  }
+  return {
+    kind: c.kind,
+    at: amount(c.at, `${field}.at`),
+    text: c.text,
+    orbits: wholeNumber(c.orbits, `${field}.orbits`),
+    ...(hold ? { hold } : {}),
+    ...(c.downlinkGB === undefined ? {} : { downlinkGB: amount(c.downlinkGB, `${field}.downlinkGB`) }),
+    ...(c.rackHours === undefined ? {} : { rackHours: amount(c.rackHours, `${field}.rackHours`) }),
+    // terms() reads relative to the contract's field: pass the part after it.
+    reward: terms(c.reward, "complication.reward"),
   };
 }
 
@@ -540,6 +570,11 @@ function readContractRun(value: unknown, field: string): ContractRun {
     downlinkedAtStart: amount(r.downlinkedAtStart, `${field}.downlinkedAtStart`),
     lapses,
     ...(r.rewardChoice === undefined ? {} : { rewardChoice: wholeNumber(r.rewardChoice, `${field}.rewardChoice`) }),
+    ...(r.complication === undefined
+      ? {}
+      : r.complication === "pending" || r.complication === "taken" || r.complication === "refused"
+        ? { complication: r.complication }
+        : fail(`Part of the save is broken: ${field}.complication isn't valid.`)),
     ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
   };
 }

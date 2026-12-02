@@ -18,6 +18,9 @@ import {
   type ContractId,
   type ContractTerms,
   type UnlockId,
+  type Complication,
+  type Goal,
+  type RewardChoice,
 } from "./content";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
@@ -89,7 +92,11 @@ export interface ContractRun {
   lapses: number[];
   /** Research contracts only. */
   experiment?: ExperimentRun;
+  /** Its complication: come and waiting for the player, taken, or refused. Absent until it comes. */
+  complication?: ComplicationState;
 }
+
+export type ComplicationState = "pending" | "taken" | "refused";
 
 export interface ExperimentProgress {
   rack: RackRef | null;
@@ -109,6 +116,8 @@ export interface ContractProgress {
   contract: Contract;
   /** Which of its reward choices was picked, if it offered any. */
   rewardChoice?: number;
+  /** Its complication's state, once it has come. */
+  complication?: ComplicationState;
   /** Orbits until it ends: holds are met, or goals are missed. */
   orbitsLeft: number;
   /** Share of its length used so far, 0 to 1. */
@@ -185,6 +194,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
     id: run.id,
     contract,
     ...(run.rewardChoice === undefined ? {} : { rewardChoice: run.rewardChoice }),
+    ...(run.complication === undefined ? {} : { complication: run.complication }),
     orbitsLeft: Math.max(0, (run.acceptedTick + contract.orbits * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT),
     elapsed: Math.min(1, Math.max(0, (station.tick - run.acceptedTick) / (contract.orbits * TICKS_PER_ORBIT))),
     holds: contract.holds.map((hold, i) => {
@@ -323,7 +333,7 @@ export function topUpBoard(station: Station, away: string[]): Pick<NonNullable<S
   return { board, random: state, nextOfferId };
 }
 
-export type ContractRejection = "sandbox" | "not-yet" | "no-such-reward" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
+export type ContractRejection = "sandbox" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
 type Result = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
 const refuse = (reason: ContractRejection, message: string): Result => ({ ok: false, reason, message });
 
@@ -379,6 +389,74 @@ export function assignExperiment(station: Station, contractId: number, rack: Rac
 }
 
 /** Abandoning costs the same as missing it. */
+/**
+ * Answers a contract's complication: take the new terms (longer, tighter, or
+ * more to send, for more pay), or carry on with the old.
+ */
+export function decideComplication(station: Station, contractId: number, take: boolean): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
+  const run = c.contracts.find((r) => r.id === contractId);
+  if (!run) return refuse("no-such-contract", "There's no such contract running.");
+  const comp = run.contract.complication;
+  if (!comp || run.complication !== "pending") return refuse("no-complication", "That contract has no change waiting for an answer.");
+  const next: ContractRun = take
+    ? { ...run, complication: "taken", contract: withComplication(station, run, comp) }
+    : { ...run, complication: "refused" };
+  const k = run.contract;
+  return {
+    ok: true,
+    station: {
+      ...station,
+      campaign: {
+        ...c,
+        contracts: c.contracts.map((r) => (r === run ? next : r)),
+        news: [...c.news, { tick: station.tick, text: `${k.sponsor}: “${k.title}” ${take ? "takes on the new terms" : "carries on as agreed"}.`, change: 0 }].slice(
+          -CAMPAIGN_ECONOMY.newsKept,
+        ),
+      },
+    },
+  };
+}
+
+/** A contract with its complication's new terms, and more pay. */
+function withComplication(station: Station, run: ContractRun, comp: Complication): Contract {
+  const k = run.contract;
+  const goals: Goal[] = [...k.goals];
+  if (comp.downlinkGB !== undefined) {
+    const i = goals.findIndex((g) => g.kind === "downlinked");
+    const sent = station.downlinked - run.downlinkedAtStart;
+    const goal = goals[i];
+    if (goal) goals[i] = { ...goal, atLeast: goal.atLeast + comp.downlinkGB };
+    else goals.push({ kind: "downlinked", atLeast: Math.round((sent + comp.downlinkGB) * 10) / 10 });
+  }
+  const extra = comp.reward;
+  return {
+    ...k,
+    orbits: k.orbits + comp.orbits,
+    holds: comp.hold ? k.holds.map((h) => (h.kind === comp.hold?.kind ? comp.hold : h)) : k.holds,
+    goals,
+    ...(k.experiment && comp.rackHours ? { experiment: { ...k.experiment, rackHours: k.experiment.rackHours + comp.rackHours } } : {}),
+    reward: { money: k.reward.money + extra.money, publicInterest: k.reward.publicInterest + extra.publicInterest },
+    // A choice of reward grows with it: more money, more interest, or more off the unlock.
+    ...(k.rewardChoices
+      ? {
+          rewardChoices: k.rewardChoices.map((r): RewardChoice => {
+            if (r.kind === "money") return { ...r, money: r.money + extra.money };
+            if (r.kind === "interest") return { ...r, publicInterest: r.publicInterest + Math.max(1, Math.round(extra.money / 2)) };
+            return { ...r, money: Math.min(UNLOCKS[r.unlock].price, r.money + extra.money) };
+          }),
+        }
+      : {}),
+  };
+}
+
+/** Whether a run's complication comes this tick: it has one, it hasn't come, and the contract is far enough through. */
+function complicationDue(run: ContractRun, tick: number): boolean {
+  const comp = run.contract.complication;
+  return comp !== undefined && run.complication === undefined && tick - run.acceptedTick >= comp.at * run.contract.orbits * TICKS_PER_ORBIT;
+}
+
 export function abandonContract(station: Station, contractId: number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
@@ -453,7 +531,7 @@ function missed(contract: Contract, how: "missed" | "abandoned", reason?: string
 export function judgeContracts(
   before: Station,
   power: PowerReport,
-): { running: ContractRun[]; ended: (ContractEnding & { contract: Contract; met: boolean })[] } {
+): { running: ContractRun[]; ended: (ContractEnding & { contract: Contract; met: boolean })[]; complicated: ContractRun[] } {
   const runs = before.campaign?.contracts ?? [];
   const running: ContractRun[] = [];
   const ended: (ContractEnding & { contract: Contract; met: boolean })[] = [];
@@ -516,5 +594,13 @@ export function judgeContracts(
     else if (timeUp) finish(goalsMet, short ? `"${short.label}" reached only ${short.value.toFixed(1)} of ${short.target} in time` : undefined);
     else running.push({ ...run, lapses });
   }
-  return { running, ended };
+  // A complication comes partway through, and waits for the player; the old terms hold until then.
+  const complicated: ContractRun[] = [];
+  const now = running.map((run) => {
+    if (!complicationDue(run, tick)) return run;
+    const next: ContractRun = { ...run, complication: "pending" };
+    complicated.push(next);
+    return next;
+  });
+  return { running: now, ended, complicated };
 }

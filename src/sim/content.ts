@@ -837,6 +837,30 @@ export type RewardChoice =
   | { kind: "interest"; publicInterest: number }
   | { kind: "discount"; unlock: UnlockId; money: number };
 
+/**
+ * A change partway through a contract, offered as a choice: take the new
+ * terms, or carry on with the old. An extension runs it longer (a research
+ * one, more rack-hours too); a tighter demand raises one hold; an urgent
+ * add-on asks for more data sent. Each pays `reward` on top.
+ */
+export interface Complication {
+  kind: "extension" | "tighter" | "addon";
+  /** When it comes, as a share of the way through. */
+  at: number;
+  /** Its notice, in a sentence. */
+  text: string;
+  /** Orbits added to its length. */
+  orbits: number;
+  /** A hold that replaces the one of its kind (tighter). */
+  hold?: Hold;
+  /** GB more to send to Earth (add-on). */
+  downlinkGB?: number;
+  /** Rack-hours added to its experiment (a research extension). */
+  rackHours?: number;
+  /** Added to its reward. */
+  reward: ContractTerms;
+}
+
 export interface Contract {
   id: string;
   kind: "commercial" | "research";
@@ -855,6 +879,8 @@ export interface Contract {
   experiment?: Experiment;
   /** A choice of reward, picked when accepting; without one, it pays its reward. */
   rewardChoices?: RewardChoice[];
+  /** A change partway through, offered as a choice; at most one. */
+  complication?: Complication;
   /** The template it was generated from, if it was; hand-written contracts have none. */
   template?: string;
   /** Always on the first board, so there's something to do straight away. */
@@ -1000,9 +1026,10 @@ export type ContractId = (typeof CONTRACTS)[number]["id"];
  * up to min every orbit with contracts the station could meet; at most
  * `teasers` it can't meet yet (a research contract before a lab) shown greyed.
  * About `storyShare` of offers are hand-written story contracts; about
- * `rewardChoiceShare` of generated ones offer a choice of reward.
+ * `rewardChoiceShare` of generated ones offer a choice of reward, and about
+ * `complicationShare` carry a complication.
  */
-export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1, storyShare: 0.25, rewardChoiceShare: 0.25 } as const;
+export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1, storyShare: 0.25, rewardChoiceShare: 0.25, complicationShare: 1 / 3 } as const;
 
 /**
  * Spacewalks (campaign): two crew, as on the ISS, out of an airlock. About a

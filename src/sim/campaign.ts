@@ -405,6 +405,10 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const resting = c.resting.filter((r) => r.until > after.tick);
   let { outcomes, nextOutcomeId } = c;
   const discounts = [...c.discounts];
+  for (const run of judged.complicated) {
+    const k = run.contract;
+    news.push({ tick: after.tick, text: `${k.sponsor} asks to change “${k.title}”: ${k.complication?.text ?? ""}`, change: 0 });
+  }
   for (const end of judged.ended) {
     money += end.money;
     // Money off an unlock already developed, or being developed, is paid as money instead.
