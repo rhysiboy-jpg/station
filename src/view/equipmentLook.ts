@@ -1,0 +1,31 @@
+// How a piece of equipment looks (#107): its shape outside a module and its
+// colour, from its primary role, so equipment new to the game but doing an
+// existing job is drawn right with no change here. Pure: no Pixi.
+import { primaryRole, type EquipmentRole, type EquipmentTypeId } from "../sim";
+import { network } from "./palette";
+
+export interface EquipmentLook {
+  /** Outside a module: solar wings, radiator fins, or a dish. */
+  shape: "panel" | "fins" | "dish";
+  colour: number;
+}
+
+/** Each role's colour: the network it serves, or a shade of it for storage and sending. */
+const ROLE_COLOUR: Record<EquipmentRole, number> = {
+  "makes-power": network.power,
+  "stores-power": 0x9be9ff,
+  "rejects-heat": network.heat,
+  "makes-air": network.air,
+  "recycles-water": network.water,
+  "makes-data": network.data,
+  "stores-data": 0xa46cf0,
+  "sends-data": 0xdcc2ff,
+};
+
+export function equipmentLook(id: EquipmentTypeId): EquipmentLook {
+  const role = primaryRole(id);
+  return {
+    shape: role === "makes-power" ? "panel" : role === "rejects-heat" ? "fins" : "dish",
+    colour: role ? ROLE_COLOUR[role] : network.data,
+  };
+}

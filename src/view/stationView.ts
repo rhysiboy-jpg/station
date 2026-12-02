@@ -18,7 +18,8 @@ import {
   type Station,
 } from "../sim";
 import type { ConnectionOverlay, Overlay } from "./overlays";
-import { equipmentColour, levelColour, palette } from "./palette";
+import { equipmentLook } from "./equipmentLook";
+import { levelColour, palette } from "./palette";
 
 /** Size of one grid cell in screen pixels. */
 export const CELL = 48;
@@ -247,7 +248,7 @@ function drawSlots(module: PlacedModule): Graphics {
   module.slots.forEach((equipment, i) => {
     const x = left + 5 + i * 9;
     const y = top + 5;
-    if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentColour[equipment] });
+    if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentLook(equipment).colour });
     else g.rect(x + 0.5, y + 0.5, 5, 5).stroke({ width: 1, color: palette.hardpointFree });
   });
   return g;
@@ -386,12 +387,12 @@ function drawBlocked(hardpoint: PlacedPort): Graphics {
 
 function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphics {
   const g = new Graphics();
-  const colour = equipmentColour[equipment];
+  const { colour, shape } = equipmentLook(equipment);
   const f = edgeFrame(hardpoint);
   const mount = outwardRect(hardpoint, 0, 6, 4);
   g.poly(mount).fill({ color: palette.trussOutline });
 
-  if (equipment === "solar-panel") {
+  if (shape === "panel") {
     const panel = outwardRect(hardpoint, 6, CELL * 0.62, CELL * 0.8);
     g.poly(panel).fill({ color: colour }).stroke({ width: 1, color: 0x9cc3ff });
     for (const t of [0.25, 0.5, 0.75]) {
@@ -399,7 +400,7 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
       g.moveTo(a[0] as number, a[1] as number).lineTo(a[6] as number, a[7] as number);
     }
     g.stroke({ width: 1, color: 0x9cc3ff, alpha: 0.6 });
-  } else if (equipment === "radiator") {
+  } else if (shape === "fins") {
     g.poly(outwardRect(hardpoint, 6, CELL * 0.62, CELL * 0.5)).fill({ color: colour, alpha: 0.85 });
     for (const a of [-0.15, 0, 0.15]) {
       const fin = outwardRect(hardpoint, 8, CELL * 0.55, 0);

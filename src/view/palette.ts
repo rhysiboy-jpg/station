@@ -1,7 +1,7 @@
 // Schematic / blueprint colours. One colour per network, used everywhere that
 // network appears; yellow and red are kept for warnings and nothing else.
 // Keep in step with the matching custom properties in style.css.
-import type { EquipmentTypeId, Level } from "../sim";
+import type { Level } from "../sim";
 
 /** One colour per network (overlays, inspector, totals, equipment swatches). */
 export const network = {
@@ -46,14 +46,4 @@ export function levelColour(level: Level, ok: number): number {
   return level === "red" ? palette.danger : level === "yellow" ? palette.warning : ok;
 }
 
-/** Equipment swatches take their network's colour. */
-export const equipmentColour: Record<EquipmentTypeId, number> = {
-  "solar-panel": network.power,
-  battery: 0x9be9ff,
-  radiator: network.heat,
-  "oxygen-generator": network.air,
-  "water-recycler": network.water,
-  "lab-rack": network.data,
-  "data-storage": 0xa46cf0,
-  antenna: 0xdcc2ff,
-};
+
