@@ -497,6 +497,12 @@ export const AIR_LIMITS = {
 /** Comfortable cabin temperature, in °C. Cooling loops pull modules back towards it. */
 export const NOMINAL_TEMPERATURE = 21;
 
+/**
+ * The coldest a contract may ask a module to be, in °C. Cooling only pulls a
+ * module back to the set point, so anything below it can't be met (#117).
+ */
+export const COLDEST_TARGET = NOMINAL_TEMPERATURE + 1;
+
 /** Temperature limits, in °C. Used by warnings (#10). */
 export const TEMPERATURE_LIMITS = { yellow: 27, red: 32 };
 

@@ -131,6 +131,54 @@ test("zooms with the wheel about the pointer, and with + and − keys, within li
   await expect.poll(zoom).toBeCloseTo(0.3125, 4);
 });
 
+test("a left-drag pans without placing, and a click still places (#118)", async ({ page }) => {
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  const before = await screenPoint(page, 0, 2);
+  // Drag from cell (0, 2) by 120 px: the view follows, and nothing is placed.
+  await page.mouse.move(before.x, before.y);
+  await page.mouse.down();
+  await page.mouse.move(before.x + 60, before.y + 30);
+  await page.mouse.move(before.x + 120, before.y + 60);
+  await page.mouse.up();
+  await expect.poll(async () => (await screenPoint(page, 0, 2)).x - before.x).toBeCloseTo(120, -1);
+  await expect.poll(async () => (await screenPoint(page, 0, 2)).y - before.y).toBeCloseTo(60, -1);
+  await expect(page.locator("#crew-total")).not.toHaveText("0 / 4 beds");
+  // A click, with the habitat still in hand, places it.
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#crew-total")).toHaveText("0 / 4 beds");
+});
+
+test("on a touchscreen, two fingers pinch to zoom and one finger pans (#118)", async ({ page }) => {
+  const zoom = async () => Number(await page.locator("#view").getAttribute("data-zoom"));
+  await expect.poll(zoom).toBe(1);
+  const canvas = page.locator("#view canvas");
+  const box = await canvas.boundingBox();
+  if (!box) throw new Error("no canvas");
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const touch = (type: string, pointerId: number, x: number, y: number) =>
+    canvas.dispatchEvent(type, { pointerId, pointerType: "touch", isPrimary: pointerId === 1, button: 0, buttons: type === "pointerup" ? 0 : 1, clientX: x, clientY: y, bubbles: true });
+
+  // Two fingers 100 px apart spread to 200 px: about twice the zoom.
+  await touch("pointerdown", 1, cx - 50, cy);
+  await touch("pointerdown", 2, cx + 50, cy);
+  await touch("pointermove", 1, cx - 75, cy);
+  await touch("pointermove", 2, cx + 75, cy);
+  await touch("pointermove", 1, cx - 100, cy);
+  await touch("pointermove", 2, cx + 100, cy);
+  await touch("pointerup", 1, cx - 100, cy);
+  await touch("pointerup", 2, cx + 100, cy);
+  await expect.poll(zoom).toBeCloseTo(2, 1);
+
+  // One finger drags the view.
+  const before = await screenPoint(page, 0, 0);
+  await touch("pointerdown", 3, cx, cy);
+  await touch("pointermove", 3, cx, cy + 40);
+  await touch("pointermove", 3, cx, cy + 80);
+  await touch("pointerup", 3, cx, cy + 80);
+  await expect.poll(async () => (await screenPoint(page, 0, 0)).y - before.y).toBeCloseTo(80, -1);
+});
+
 test("F fits the whole station, and building works when zoomed out", async ({ page }) => {
   const zoom = async () => Number(await page.locator("#view").getAttribute("data-zoom"));
   // Zoomed out to about half: place a habitat south of the core node, by clicking its cell.

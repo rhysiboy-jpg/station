@@ -57,6 +57,7 @@ import {
 import { overlayFor, type OverlayKind } from "./view/overlays";
 import { spacewalkerCells } from "./view/spacewalkers";
 import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } from "./ui/intent";
+import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
@@ -491,20 +492,14 @@ async function start(): Promise<void> {
     dirty = false;
   };
 
-  let panning: { x: number; y: number } | null = null;
-
-  app.stage.on("pointermove", (e: FederatedPointerEvent) => {
-    if (panning) {
-      camera.x += e.global.x - panning.x;
-      camera.y += e.global.y - panning.y;
-      panning = { x: e.global.x, y: e.global.y };
-    }
+  /** Points at a spot in the view (CSS pixels): the cell, and the edge if near one. */
+  const pointTo = (x: number, y: number): void => {
     const o = origin();
     const cell = CELL * zoom;
-    hover = { x: Math.floor((e.global.x - o.x) / cell), y: Math.floor((e.global.y - o.y) / cell) };
+    hover = { x: Math.floor((x - o.x) / cell), y: Math.floor((y - o.y) / cell) };
     // Near an edge of the cell: that edge's port, if any (in unzoomed pixels).
-    const lx = (e.global.x - o.x - hover.x * cell) / zoom;
-    const ly = (e.global.y - o.y - hover.y * cell) / zoom;
+    const lx = (x - o.x - hover.x * cell) / zoom;
+    const ly = (y - o.y - hover.y * cell) / zoom;
     const edges = [
       { side: "west" as const, d: lx },
       { side: "east" as const, d: CELL - lx },
@@ -512,7 +507,11 @@ async function start(): Promise<void> {
       { side: "south" as const, d: CELL - ly },
     ].sort((a, b) => a.d - b.d);
     hoverSide = edges[0] && edges[0].d <= EDGE_PX ? edges[0].side : undefined;
-    pointer = { x: e.global.x, y: e.global.y };
+    pointer = { x, y };
+  };
+
+  app.stage.on("pointermove", (e: FederatedPointerEvent) => {
+    pointTo(e.global.x, e.global.y);
     hoverSince = performance.now();
     window.clearTimeout(readoutTimer);
     readoutTimer = window.setTimeout(() => (dirty = true), READOUT_DELAY_MS + 10);
@@ -532,27 +531,40 @@ async function start(): Promise<void> {
     },
     { passive: false },
   );
-  app.stage.on("pointerdown", (e: FederatedPointerEvent) => {
-    if (e.button === 2 || e.button === 1) {
-      panning = { x: e.global.x, y: e.global.y };
-      return;
+  // Presses and movement on the view (#118): a click, a pan or a pinch, for mouse, pen and touch.
+  // A left or one-finger drag pans, a right-click cancels, two fingers pinch to zoom.
+  const gesture = gestures();
+  const canvas = app.canvas;
+  canvas.style.touchAction = "none";
+  const onPointer = (type: PointerInput["type"]) => (e: PointerEvent) => {
+    const r = canvas.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    if (type === "down") {
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Not a live pointer (a synthetic event): carry on without capture.
+      }
     }
-    if (e.button === 0) click();
-  });
-  // A right-click that doesn't drag cancels whatever is being placed; a right-drag pans.
-  let rightDownAt: { x: number; y: number } | null = null;
-  app.stage.on("rightdown", (e: FederatedPointerEvent) => {
-    rightDownAt = { x: e.global.x, y: e.global.y };
-  });
-  app.stage.on("rightup", (e: FederatedPointerEvent) => {
-    if (rightDownAt && Math.hypot(e.global.x - rightDownAt.x, e.global.y - rightDownAt.y) < 4 && tool) setTool(null);
-    rightDownAt = null;
-  });
-  const stopPanning = () => {
-    panning = null;
+    for (const action of gesture.handle({ type, id: e.pointerId, pointerType: e.pointerType, button: e.button, x, y })) {
+      if (action.kind === "pan") {
+        camera.x += action.dx;
+        camera.y += action.dy;
+        dirty = true;
+      } else if (action.kind === "zoom") zoomAt({ x: action.x, y: action.y }, zoom * action.factor);
+      else if (action.kind === "cancel") {
+        if (tool) setTool(null);
+      } else {
+        pointTo(action.x, action.y);
+        click();
+      }
+    }
   };
-  app.stage.on("pointerup", stopPanning);
-  app.stage.on("pointerupoutside", stopPanning);
+  canvas.addEventListener("pointerdown", onPointer("down"));
+  canvas.addEventListener("pointermove", onPointer("move"));
+  canvas.addEventListener("pointerup", onPointer("up"));
+  canvas.addEventListener("pointercancel", onPointer("cancel"));
 
   document.getElementById("rotate")?.addEventListener("click", () => {
     rotation = ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % 4] as Rotation;

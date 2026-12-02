@@ -13,6 +13,7 @@ import {
   loadStation,
   saveStation,
   tightenHold,
+  COLDEST_TARGET,
   type CommandResult,
   type Hold,
   type Station,
@@ -66,7 +67,8 @@ describe("every hold kind", () => {
     expect(tightenHold({ kind: "crew", atLeast: 4 })?.hold).toEqual({ kind: "crew", atLeast: 6 });
     expect(tightenHold({ kind: "crew", atLeast: 8 })).toBeUndefined();
     expect(tightenHold({ kind: "coolerThan", celsius: 24 })).toEqual({ hold: { kind: "coolerThan", celsius: 22 }, blanks: { celsius: "22" } });
-    expect(tightenHold({ kind: "coolerThan", celsius: 21 })).toBeUndefined();
+    expect(tightenHold({ kind: "coolerThan", celsius: 23 })).toBeUndefined();
+    expect(COLDEST_TARGET).toBe(22);
     expect(tightenHold({ kind: "online", module: "lab" })).toBeUndefined();
   });
 });

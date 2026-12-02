@@ -74,6 +74,8 @@ interface Draft {
   vehicle: LaunchVehicleId;
   window: number;
   manifest: Manifest;
+  /** What the planner dropped from the launch, and why, since the last change. */
+  note?: string;
 }
 
 /**
@@ -173,6 +175,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (!button || !draft) return;
     const step = Number(button.dataset.step);
     const item = button.dataset.item;
+    delete draft.note;
     if (item === "crew") {
       const crew = Math.max(0, (draft.manifest.crew ?? 0) + step);
       if (crew > 0) draft.manifest.crew = crew;
@@ -187,9 +190,21 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   body.addEventListener("change", (e) => {
     const select = e.target as HTMLSelectElement;
     if (!draft) return;
+    delete draft.note;
     if (select.dataset.field === "vehicle") {
       draft.vehicle = select.value as LaunchVehicleId;
-      if (LAUNCH_VEHICLES[draft.vehicle].seats === 0) delete draft.manifest.rotation;
+      const vehicle = LAUNCH_VEHICLES[draft.vehicle];
+      const dropped: string[] = [];
+      if (!vehicle.carriesModule && draft.manifest.module) {
+        dropped.push(`the ${MODULE_TYPES[draft.manifest.module].name.toLowerCase()}`);
+        delete draft.manifest.module;
+      }
+      if (vehicle.seats === 0 && draft.manifest.crew) {
+        dropped.push(draft.manifest.crew === 1 ? "1 crew member" : `${draft.manifest.crew} crew`);
+        delete draft.manifest.crew;
+      }
+      if (vehicle.seats === 0) delete draft.manifest.rotation;
+      if (dropped.length > 0) draft.note = `Took off ${dropped.join(" and ")}: the ${vehicle.name.toLowerCase()} can't carry ${dropped.length > 1 ? "them" : "it"}.`;
     }
     if (select.dataset.field === "rotation") {
       if ((select as unknown as HTMLInputElement).checked) draft.manifest.rotation = true;
@@ -247,7 +262,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         c.windows.map((w) => `<option value="${w}"${w === draft?.window ? " selected" : ""}>Orbit ${orbitOfTick(w)}</option>`).join("") +
         `</select></label>`,
       `<label class="setting">Module <select data-field="module"${vehicle.carriesModule ? "" : " disabled title=\"This vehicle can't carry a module\""}>` +
-        `<option value="">None</option>` +
+        `<option value=""${draft.manifest.module ? "" : " selected"}>None</option>` +
         (Object.keys(MODULE_TYPES) as ModuleTypeId[])
           .filter((id) => MODULE_TYPES[id].orderable)
           .map((id) => {
@@ -256,6 +271,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
           })
           .join("") +
         `</select></label>`,
+      ...(draft.note ? [`<p class="hint" role="status">${draft.note}</p>`] : []),
       // Crew rotation is hidden until a later chapter gives crew a reason to go home (long-stay effects).
       `<ul class="manifest">`,
       ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
