@@ -18,6 +18,8 @@ import {
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
+  UNLOCKS,
+  type RewardChoice,
   type Command,
   type EquipmentTypeId,
   type JobReport,
@@ -119,7 +121,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   contractsEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
     if (!button) return;
-    if (button.dataset.accept !== undefined) actions.run({ type: "accept-contract", offerId: Number(button.dataset.accept) });
+    if (button.dataset.accept !== undefined) {
+      const reward = button.dataset.reward === undefined ? {} : { reward: Number(button.dataset.reward) };
+      actions.run({ type: "accept-contract", offerId: Number(button.dataset.accept), ...reward });
+    }
     if (button.dataset.abandon !== undefined) actions.run({ type: "abandon-contract", contractId: Number(button.dataset.abandon) });
   });
   // Choosing the rack an experiment runs in ("" pauses it).
@@ -362,7 +367,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
                 : u.status === "locked"
                   ? `<small>chapter ${u.chapter}</small>`
                   : `<button type="button" data-develop="${u.id}">Develop</button>`;
-          const cost = u.price > 0 ? ` · ${money(u.price)}, ${u.orbits} orbits` : "";
+          const off = u.discount > 0 && u.status === "available" ? ` (${money(Math.min(u.price, u.discount))} off, won from a contract)` : "";
+          const cost = u.price > 0 ? ` · ${money(Math.max(0, u.price - u.discount))}${off}, ${u.orbits} orbits` : "";
           return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
         });
       render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
@@ -412,10 +418,13 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             }
           }
         }
+        const chosen = k.rewardChoice === undefined ? undefined : k.contract.rewardChoices?.[k.rewardChoice];
         const pays =
           k.contract.kind === "research"
             ? `pays up to ${money(k.contract.reward.money)} and +${k.contract.reward.publicInterest} interest`
-            : `pays ${money(k.contract.reward.money)}`;
+            : chosen
+              ? `pays ${rewardWords(chosen)}`
+              : `pays ${money(k.contract.reward.money)}`;
         contracts.push(
           `<div class="contract running"><span><strong>${k.contract.title}</strong> <small>${k.contract.sponsor}</small><br />` +
             `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · ${pays}</small></span>` +
@@ -427,17 +436,24 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       // Offers the station can meet first; a teaser it can't meet yet, greyed, last.
       for (const offer of [...c.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false))) {
         const k = offer.contract;
+        // A choice of reward is picked by the button that accepts it.
+        const accept = offer.teaser
+          ? `<button type="button" disabled title="Develop and dock a lab to take research contracts">Accept</button>`
+          : k.rewardChoices
+            ? `<span class="reward-choices">${k.rewardChoices
+                .map((r, i) => `<button type="button" data-accept="${offer.offerId}" data-reward="${i}" title="Accept, for ${rewardWords(r)}">Take ${rewardWords(r)}</button>`)
+                .join("")}</span>`
+            : `<button type="button" data-accept="${offer.offerId}">Accept</button>`;
         contracts.push(
           `<div class="contract offer${offer.teaser ? " teaser" : ""}"><span><strong>${k.title}</strong> <small>${k.sponsor}</small>` +
-            `${offer.teaser ? ` <small class="needs">Needs a lab</small>` : ""}<br /><small>${k.brief}</small><br />` +
+            `${offer.teaser ? ` <small class="needs">Needs a lab</small>` : ""}${k.template === undefined ? ` <small class="story">Story</small>` : ""}<br /><small>${k.brief}</small><br />` +
             `<small>${k.orbits} orbits · ${
               k.kind === "research"
                 ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
-                : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
-            }</small></span>` +
-            (offer.teaser
-              ? `<button type="button" disabled title="Develop and dock a lab to take research contracts">Accept</button></div>`
-              : `<button type="button" data-accept="${offer.offerId}">Accept</button></div>`),
+                : k.rewardChoices
+                  ? `choose a reward · fee ${money(k.penalty.money)}`
+                  : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
+            }</small></span>${accept}</div>`,
         );
       }
       if (c.board.length === 0) contracts.push(`<p class="muted">No offers right now.</p>`);
@@ -446,4 +462,11 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       renderPlanner(station);
     },
   };
+}
+
+/** A reward choice in words: "$6.0M", "+3 interest", "$9.0M off the lab". */
+function rewardWords(r: RewardChoice): string {
+  if (r.kind === "money") return money(r.money);
+  if (r.kind === "interest") return `+${r.publicInterest} interest`;
+  return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
 }

@@ -33,7 +33,7 @@ for (const crew of [0, 2, 4, 6])
   for (const racks of [0, 2, 5])
     for (const lab of [false, true])
       for (const downlinkPerOrbit of [4.6, 9.2])
-        for (const hottest of [21, 24, 27]) capabilities.push({ crew, racks, lab, downlinkPerOrbit, hottest });
+        for (const hottest of [21, 24, 27]) capabilities.push({ crew, racks, lab, downlinkPerOrbit, hottest, unlocks: [] });
 
 /** Every template filled in for every capability, across several seeds. */
 const generated: { template: (typeof CONTRACT_TEMPLATES)[number]; cap: Capability; contract: Contract }[] = [];
@@ -94,7 +94,7 @@ describe("contracts generated from templates", () => {
 
   it("pay more for more difficulty, and little for what the station already meets", () => {
     for (const template of CONTRACT_TEMPLATES) {
-      const cap: Capability = { crew: 2, racks: 0, lab: true, downlinkPerOrbit: 4.6, hottest: 21 };
+      const cap: Capability = { crew: 2, racks: 0, lab: true, downlinkPerOrbit: 4.6, hottest: 21, unlocks: [] };
       const easy = generateContract(template, cap, sponsorsFor(1), () => 0, 1);
       const hard = generateContract(template, cap, sponsorsFor(1), () => 0.99, 1);
       expect(hard.reward.money + hard.reward.publicInterest, template.id).toBeGreaterThan(easy.reward.money + easy.reward.publicInterest);
@@ -102,7 +102,7 @@ describe("contracts generated from templates", () => {
     // Two crew aboard, two asked for: already met.
     const health = CONTRACT_TEMPLATES.find((t) => t.id === "crew-health");
     if (!health) throw new Error("no crew-health");
-    expect(generateContract(health, { crew: 2, racks: 0, lab: false, downlinkPerOrbit: 4.6, hottest: 21 }, sponsorsFor(1), () => 0, 1).reward.money).toBeLessThanOrEqual(5);
+    expect(generateContract(health, { crew: 2, racks: 0, lab: false, downlinkPerOrbit: 4.6, hottest: 21, unlocks: [] }, sponsorsFor(1), () => 0, 1).reward.money).toBeLessThanOrEqual(5);
   });
 
   it("are either commercial, paying more than they fine, or research with a sound experiment", () => {
@@ -154,7 +154,6 @@ describe("a board of generated contracts", () => {
       const later = board(advance(createCampaign(seed), BOARD.refreshOrbits * TICKS_PER_ORBIT));
       const laterKeys = later.map((k) => k.template ?? k.id);
       expect(new Set(laterKeys).size).toBe(laterKeys.length);
-      expect(later.every((k) => k.template !== undefined)).toBe(true);
     }
   });
 

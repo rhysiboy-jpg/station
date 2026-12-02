@@ -828,6 +828,15 @@ export interface Experiment {
 /** The quality an experiment needs to pass. */
 export const EXPERIMENT_PASS = 0.6;
 
+/**
+ * A reward offered as a choice when a contract is accepted: its money, public
+ * interest instead, or money off developing an unlock.
+ */
+export type RewardChoice =
+  | { kind: "money"; money: number }
+  | { kind: "interest"; publicInterest: number }
+  | { kind: "discount"; unlock: UnlockId; money: number };
+
 export interface Contract {
   id: string;
   kind: "commercial" | "research";
@@ -844,6 +853,8 @@ export interface Contract {
   penalty: ContractTerms;
   /** A research contract's experiment, met by passing it rather than by holds or goals. */
   experiment?: Experiment;
+  /** A choice of reward, picked when accepting; without one, it pays its reward. */
+  rewardChoices?: RewardChoice[];
   /** The template it was generated from, if it was; hand-written contracts have none. */
   template?: string;
   /** Always on the first board, so there's something to do straight away. */
@@ -988,8 +999,10 @@ export type ContractId = (typeof CONTRACTS)[number]["id"];
  * The contract board: min to max offers, redrawn every few orbits and topped
  * up to min every orbit with contracts the station could meet; at most
  * `teasers` it can't meet yet (a research contract before a lab) shown greyed.
+ * About `storyShare` of offers are hand-written story contracts; about
+ * `rewardChoiceShare` of generated ones offer a choice of reward.
  */
-export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1 } as const;
+export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1, storyShare: 0.25, rewardChoiceShare: 0.25 } as const;
 
 /**
  * Spacewalks (campaign): two crew, as on the ISS, out of an airlock. About a
@@ -1106,7 +1119,7 @@ export const CHAPTERS: Chapter[] = [
     ],
     publicInterest: 10,
     guide: [
-      { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Accept Sleep study: your crew already meet it." },
+      { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Accept one your crew already meet, such as Sleep study on the first board." },
       { title: "Plan a launch", text: "Open Launches, then Plan a launch…: pick some equipment or supplies and order it for the next window. It arrives 2 orbits later." },
       { title: "Install it", text: "It arrives as a cargo ship: pick the free docking port in the pop-up. Once crew have unloaded it, open Cargo, press Install, then click a module." },
     ],

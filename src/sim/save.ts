@@ -8,6 +8,7 @@ import {
   type Contract,
   type Goal,
   type Hold,
+  type RewardChoice,
   type ContractId,
   JOB_TICKS,
   LAUNCH_VEHICLES,
@@ -394,6 +395,14 @@ function readCampaign(value: unknown): CampaignState | null {
             return { id: unlockIdOf(d.id, `campaign.developing.${i}.id`), readyAt: wholeNumber(d.readyAt, `campaign.developing.${i}.readyAt`) };
           }),
     developed: c.developed === undefined ? [] : array(c.developed, "campaign.developed").map((v, i) => unlockIdOf(v, `campaign.developed.${i}`)),
+    // Campaigns saved before reward choices have no money off.
+    discounts:
+      c.discounts === undefined
+        ? []
+        : array(c.discounts, "campaign.discounts").map((v, i) => {
+            const d = object(v, `campaign.discounts.${i}`);
+            return { unlock: unlockIdOf(d.unlock, `campaign.discounts.${i}.unlock`), money: amount(d.money, `campaign.discounts.${i}.money`) };
+          }),
     // Campaigns saved before contracts rested have none resting.
     resting:
       c.resting === undefined
@@ -494,9 +503,20 @@ function readContract(value: unknown, field: string): Contract {
         }
       : {}),
     ...(typeof k.template === "string" ? { template: k.template } : {}),
+    ...(k.rewardChoices === undefined
+      ? {}
+      : { rewardChoices: array(k.rewardChoices, `${field}.rewardChoices`).map((v, i) => readRewardChoice(v, `${field}.rewardChoices.${i}`)) }),
     ...(k.starter === true ? { starter: true } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
   };
+}
+
+function readRewardChoice(value: unknown, field: string): RewardChoice {
+  const r = object(value, field);
+  if (r.kind === "money") return { kind: "money", money: amount(r.money, `${field}.money`) };
+  if (r.kind === "interest") return { kind: "interest", publicInterest: amount(r.publicInterest, `${field}.publicInterest`) };
+  if (r.kind === "discount") return { kind: "discount", unlock: unlockIdOf(r.unlock, `${field}.unlock`), money: amount(r.money, `${field}.money`) };
+  return fail(`Part of the save is broken: ${field} isn't a reward the game knows.`);
 }
 
 function readOffer(value: unknown, field: string): Offer {
@@ -519,6 +539,7 @@ function readContractRun(value: unknown, field: string): ContractRun {
     acceptedTick: wholeNumber(r.acceptedTick, `${field}.acceptedTick`),
     downlinkedAtStart: amount(r.downlinkedAtStart, `${field}.downlinkedAtStart`),
     lapses,
+    ...(r.rewardChoice === undefined ? {} : { rewardChoice: wholeNumber(r.rewardChoice, `${field}.rewardChoice`) }),
     ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
   };
 }

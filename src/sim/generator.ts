@@ -4,7 +4,19 @@
 // rounded to values a person would ask for; a sponsor from the campaign's own
 // cast; and a reward that grows with how far the demands go beyond what the
 // station already meets.
-import { CONTRACTS, EQUIPMENT_TYPES, NOMINAL_TEMPERATURE, type Contract, type EquipmentType, type Goal, type Hold } from "./content";
+import {
+  BOARD,
+  CONTRACTS,
+  EQUIPMENT_TYPES,
+  NOMINAL_TEMPERATURE,
+  UNLOCKS,
+  type Contract,
+  type EquipmentType,
+  type Goal,
+  type Hold,
+  type RewardChoice,
+  type UnlockId,
+} from "./content";
 import { nextRandom } from "./random";
 import { crewOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
@@ -21,6 +33,8 @@ export interface Capability {
   downlinkPerOrbit: number;
   /** The warmest module now, in °C. */
   hottest: number;
+  /** Unlocks with a price, available and not yet developed or developing: a reward can be money off one. */
+  unlocks: UnlockId[];
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -39,6 +53,13 @@ export function capabilityOf(station: Station): Capability {
       (c?.launches.some((l) => l.manifest.module === "lab") ?? false),
     downlinkPerOrbit: Math.max(1, antennas) * antenna * HOURS_PER_ORBIT,
     hottest: Math.max(NOMINAL_TEMPERATURE, ...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE)),
+    unlocks: (Object.keys(UNLOCKS) as UnlockId[]).filter(
+      (id) =>
+        UNLOCKS[id].price > 0 &&
+        UNLOCKS[id].chapter <= (c?.chapter ?? 1) &&
+        !(c?.developed.includes(id) ?? false) &&
+        !(c?.developing.some((d) => d.id === id) ?? false),
+    ),
   };
 }
 
@@ -133,6 +154,13 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   // A contract the station already meets pays little.
   if (alreadyMet) money = Math.min(money, 5);
   const publicInterest = template.kind === "research" ? Math.round(r.publicInterest + difficulty) : r.publicInterest;
+  // Some commercial work offers a choice of reward: its money, public interest, or money off an unlock.
+  let rewardChoices: RewardChoice[] | undefined;
+  if (template.kind === "commercial" && draw() < BOARD.rewardChoiceShare) {
+    rewardChoices = [{ kind: "money", money }, { kind: "interest", publicInterest: Math.max(1, Math.round(money / 2)) }];
+    const unlock = cap.unlocks[Math.floor(draw() * cap.unlocks.length)];
+    if (unlock) rewardChoices.push({ kind: "discount", unlock, money: halfMillion(Math.min(UNLOCKS[unlock].price, money * 1.5)) });
+  }
   return {
     id: `${template.id}#${serial}`,
     template: template.id,
@@ -145,6 +173,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     goals,
     ...(experiment ? { experiment } : {}),
     reward: { money, publicInterest },
+    ...(rewardChoices ? { rewardChoices } : {}),
     penalty:
       template.kind === "research"
         ? { money: 0, publicInterest: Math.max(1, Math.round(publicInterest * template.penaltyShare)) }
@@ -157,6 +186,9 @@ export const templatesFor = (chapter: number) => CONTRACT_TEMPLATES.filter((t) =
 
 /** The hand-written starters that open the first board. */
 export const starters = (): Contract[] => CONTRACTS.filter((k) => "starter" in k && k.starter);
+
+/** Story contracts: the hand-written ones, offered in their chapter (or any, without one). */
+export const storiesFor = (chapter: number): Contract[] => CONTRACTS.filter((k) => !("fromChapter" in k) || k.fromChapter <= chapter);
 
 /** Whether a template's contracts need a lab (an experiment). */
 export const needsLab = (t: ContractTemplate) => t.demands.some((d) => d.kind === "experiment");

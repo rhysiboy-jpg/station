@@ -236,7 +236,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits; orbit 115 with
     // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded; orbit
     // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit;
-    // orbit 131 with $47.6M once contracts were generated from templates.
+    // orbit 131 with $47.6M once contracts were generated from templates; orbit 113 with $60.9M once
+    // story contracts came back to the board beside them.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 

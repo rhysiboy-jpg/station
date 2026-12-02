@@ -166,6 +166,14 @@ _Avoid_: Mission, order, job
 One kind of real station work, as data: the sponsor who would ask, what it can demand as ranges, its length, titles, a few shapes of brief, and how its reward grows with difficulty. **Contracts** after the first board are generated from templates, sized to the station.
 _Avoid_: Contract type, mission template
 
+**Story contract**:
+A hand-written **Contract**, with its own sponsor and words, offered alongside generated ones: about one offer in four. Some come only from a certain chapter. The starter that opens the first board is one.
+_Avoid_: Special contract, scripted mission
+
+**Reward choice**:
+A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, or money off developing an unlock. It is paid as chosen when the contract is met.
+_Avoid_: Bonus, reward option
+
 **Sponsor**:
 The fictional agency, company or university a **Contract** is for. A campaign has its own small cast, drawn once from its seed, so the same names keep coming back.
 _Avoid_: Client, customer
