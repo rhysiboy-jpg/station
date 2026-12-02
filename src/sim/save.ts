@@ -26,6 +26,29 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
+import {
+  absentAs,
+  amount,
+  array,
+  boolean,
+  checked,
+  fail,
+  finite,
+  integer,
+  list,
+  nullable,
+  object,
+  oneOf,
+  optional,
+  record,
+  recordOf,
+  SaveError,
+  shape,
+  text,
+  wholeNumber,
+  type Fields,
+  type Reader,
+} from "./schema";
 import { contractById, type ContractRun, type ExperimentRun, type Offer } from "./contracts";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
@@ -69,12 +92,6 @@ export function loadStation(text: string): LoadResult {
     if (error instanceof SaveError) return { ok: false, message: error.message };
     throw error;
   }
-}
-
-class SaveError extends Error {}
-
-function fail(message: string): never {
-  throw new SaveError(message);
 }
 
 function readFile(file: unknown): Station {
@@ -194,52 +211,6 @@ function checkLayout(station: Station): void {
   if (crewOf(modules) > bedsOf(modules)) fail("There are more crew than beds.");
 }
 
-// Small readers that name the field they reject.
-
-function object(value: unknown, field: string): Record<string, unknown> {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) fail(`Part of the save is broken: ${field} is missing.`);
-  return value as Record<string, unknown>;
-}
-
-function array(value: unknown, field: string): unknown[] {
-  if (!Array.isArray(value)) fail(`Part of the save is broken: ${field} is missing.`);
-  return value;
-}
-
-function record<T>(value: unknown, field: string, read: (v: unknown, key: string) => T): Record<string, T> {
-  const o = object(value, field);
-  return Object.fromEntries(Object.entries(o).map(([k, v]) => [k, read(v, k)]));
-}
-
-function finite(value: unknown, field: string): number {
-  if (typeof value !== "number" || !Number.isFinite(value)) fail(`Part of the save is broken: ${field} isn't a number.`);
-  return value;
-}
-
-function amount(value: unknown, field: string): number {
-  const n = finite(value, field);
-  if (n < 0) fail(`Part of the save is broken: ${field} is below zero.`);
-  return n;
-}
-
-function integer(value: unknown, field: string): number {
-  const n = finite(value, field);
-  if (!Number.isInteger(n)) fail(`Part of the save is broken: ${field} isn't a whole number.`);
-  return n;
-}
-
-function wholeNumber(value: unknown, field: string): number {
-  const n = integer(value, field);
-  if (n < 0) fail(`Part of the save is broken: ${field} is below zero.`);
-  return n;
-}
-
-
-function boolean(value: unknown, field: string): boolean {
-  if (typeof value !== "boolean") fail(`Part of the save is broken: ${field} isn't true or false.`);
-  return value;
-}
-
 function readChallenge(value: unknown): ChallengeRun | null {
   if (value === null) return null;
   const c = object(value, "challenge");
@@ -264,183 +235,111 @@ function readChallenge(value: unknown): ChallengeRun | null {
   };
 }
 
+const uint32 = checked(wholeNumber, (n) => (n > 0xffffffff ? "is too large" : null));
+const points = checked(amount, (n) => (n > CAMPAIGN_ECONOMY.publicInterest.max ? `is above ${CAMPAIGN_ECONOMY.publicInterest.max}` : null));
+const unlockId: Reader<UnlockId> = (v, f) => unlockIdOf(v, f);
+const moduleType: Reader<ModuleTypeId> = (v, f) => moduleTypeOf(v, f);
+/** A flag that's either there and true, or left out. */
+const flag: Reader<true | undefined> = (v) => (v === true ? true : undefined);
+type Campaign = CampaignState;
+
+/**
+ * The campaign's saved state, field by field (#110). Each field an older save
+ * may lack says what it gets instead, and why.
+ */
+const CAMPAIGN: Fields<Campaign> = {
+  seed: uint32,
+  random: uint32,
+  money: finite,
+  publicInterest: points,
+  publicInterestAtOrbitStart: points,
+  ledger: list(
+    shape<Campaign["ledger"][number]>({ orbit: wholeNumber, funding: amount, operatingCost: amount, publicInterestChange: finite }),
+  ),
+  // Campaigns saved before the cargo hold get the starting supplies, and measure water from their next orbit.
+  waterAtOrbitStart: (v, f, c) => (c?.cargo === undefined ? 0 : amount(v, f)),
+  waterUsedLastOrbit: (v, f, c) => (c?.cargo === undefined || v === null ? null : finite(v, f)),
+  cargo: absentAs(readCargoAt, () => ({ ...CAMPAIGN_START.cargo, equipment: {} })),
+  // Campaigns saved before launches have none booked.
+  launches: absentAs(list(readLaunch), () => []),
+  nextLaunchId: absentAs(wholeNumber, () => 1),
+  // Campaigns saved before the job queue have none.
+  jobs: absentAs(list(readJob), () => []),
+  nextJobId: absentAs(wholeNumber, () => 1),
+  // Campaigns saved before contracts start with an empty board, redrawn at the next refresh.
+  board: absentAs(list(readOffer), () => []),
+  nextOfferId: absentAs(wholeNumber, () => 1),
+  contracts: absentAs(list(readContractRun), () => []),
+  nextContractId: absentAs(wholeNumber, () => 1),
+  // Campaigns saved before docking have no arrivals waiting.
+  arrivals: absentAs(
+    list(shape<Campaign["arrivals"][number]>({ id: wholeNumber, module: moduleType, crew: optional(wholeNumber), cargo: optional(readCargoAt), rotation: flag })),
+    () => [],
+  ),
+  nextArrivalId: absentAs(wholeNumber, () => 1),
+  // Campaigns saved before outcome notices have none to show.
+  outcomes: absentAs(
+    list(
+      shape<Campaign["outcomes"][number]>({
+        id: wholeNumber,
+        tick: wholeNumber,
+        title: text,
+        sponsor: text,
+        met: (v) => v === true,
+        reason: (v, f) => (v === null || v === undefined ? null : text(v, f)),
+        money: finite,
+        publicInterest: finite,
+      }),
+    ),
+    () => [],
+  ),
+  nextOutcomeId: absentAs(wholeNumber, () => 1),
+  // Campaigns saved before crew decisions have none waiting.
+  decisions: absentAs(
+    list(
+      shape<Campaign["decisions"][number]>({
+        id: wholeNumber,
+        capsuleId: wholeNumber,
+        rotation: optional(shape<NonNullable<Campaign["decisions"][number]["rotation"]>>({ crew: wholeNumber, handoverUntil: wholeNumber, leaving: nullable(wholeNumber) })),
+      }),
+    ),
+    () => [],
+  ),
+  nextDecisionId: absentAs(wholeNumber, () => 1),
+  // Campaigns saved before cargo ships have nothing aboard what's docked.
+  deliveries: absentAs(
+    list(shape<Campaign["deliveries"][number]>({ moduleId: wholeNumber, cargo: readCargoAt, leavesAt: optional(wholeNumber), rotation: flag })),
+    () => [],
+  ),
+  // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
+  chapter: absentAs(wholeNumber, () => 1),
+  chapterStartTick: absentAs(wholeNumber, () => 0),
+  milestonesMet: absentAs(list(wholeNumber), () => []),
+  record: absentAs(shape<Campaign["record"]>({ launchesArrived: wholeNumber, installs: wholeNumber }), () => ({ launchesArrived: 0, installs: 0 })),
+  developing: absentAs(list(shape<Campaign["developing"][number]>({ id: unlockId, readyAt: wholeNumber })), () => []),
+  developed: absentAs(list(unlockId), () => []),
+  // Campaigns saved before reward choices have no money off.
+  discounts: absentAs(list(shape<Campaign["discounts"][number]>({ unlock: unlockId, money: amount })), () => []),
+  // Campaigns saved before sponsor standing: every sponsor is new.
+  standing: absentAs(recordOf(wholeNumber), () => ({})),
+  // Campaigns saved before contracts rested have none resting.
+  resting: absentAs(list(shape<Campaign["resting"][number]>({ contract: text, until: wholeNumber })), () => []),
+  // Older saves list met contracts by id: they're all hand-written, so their kind is known.
+  completed: absentAs(
+    list((v, f) => {
+      if (typeof v === "string") {
+        const k = contractById(contractIdOf(v, f));
+        return { id: k.id, kind: k.kind };
+      }
+      return shape<Campaign["completed"][number]>({ id: text, kind: oneOf("commercial", "research") })(v, f);
+    }),
+    () => [],
+  ),
+  news: list(shape<Campaign["news"][number]>({ tick: wholeNumber, text, change: finite })),
+};
+
 function readCampaign(value: unknown): CampaignState | null {
-  if (value === null) return null;
-  const c = object(value, "campaign");
-  const uint32 = (v: unknown, field: string) => {
-    const n = wholeNumber(v, field);
-    if (n > 0xffffffff) fail(`Part of the save is broken: ${field} is too large.`);
-    return n;
-  };
-  const points = (v: unknown, field: string) => {
-    const n = amount(v, field);
-    if (n > CAMPAIGN_ECONOMY.publicInterest.max) fail(`Part of the save is broken: ${field} is above ${CAMPAIGN_ECONOMY.publicInterest.max}.`);
-    return n;
-  };
-  return {
-    seed: uint32(c.seed, "campaign.seed"),
-    random: uint32(c.random, "campaign.random"),
-    money: finite(c.money, "campaign.money"),
-    publicInterest: points(c.publicInterest, "campaign.publicInterest"),
-    publicInterestAtOrbitStart: points(c.publicInterestAtOrbitStart, "campaign.publicInterestAtOrbitStart"),
-    ledger: array(c.ledger, "campaign.ledger").map((v, i) => {
-      const e = object(v, `campaign.ledger.${i}`);
-      return {
-        orbit: wholeNumber(e.orbit, `campaign.ledger.${i}.orbit`),
-        funding: amount(e.funding, `campaign.ledger.${i}.funding`),
-        operatingCost: amount(e.operatingCost, `campaign.ledger.${i}.operatingCost`),
-        publicInterestChange: finite(e.publicInterestChange, `campaign.ledger.${i}.publicInterestChange`),
-      };
-    }),
-    // Campaigns saved before the cargo hold get the starting supplies, and measure water from their next orbit.
-    waterAtOrbitStart: c.cargo === undefined ? 0 : amount(c.waterAtOrbitStart, "campaign.waterAtOrbitStart"),
-    waterUsedLastOrbit:
-      c.cargo === undefined || c.waterUsedLastOrbit === null ? null : finite(c.waterUsedLastOrbit, "campaign.waterUsedLastOrbit"),
-    cargo: c.cargo === undefined ? { ...CAMPAIGN_START.cargo, equipment: {} } : readCargo(c.cargo),
-    // Campaigns saved before launches have none booked.
-    launches: c.launches === undefined ? [] : array(c.launches, "campaign.launches").map((v, i) => readLaunch(v, `campaign.launches.${i}`)),
-    nextLaunchId: c.nextLaunchId === undefined ? 1 : wholeNumber(c.nextLaunchId, "campaign.nextLaunchId"),
-    // Campaigns saved before the job queue have none.
-    jobs: c.jobs === undefined ? [] : array(c.jobs, "campaign.jobs").map((v, i) => readJob(v, `campaign.jobs.${i}`)),
-    nextJobId: c.nextJobId === undefined ? 1 : wholeNumber(c.nextJobId, "campaign.nextJobId"),
-    // Campaigns saved before contracts start with an empty board, redrawn at the next refresh.
-    board: c.board === undefined ? [] : array(c.board, "campaign.board").map((v, i) => readOffer(v, `campaign.board.${i}`)),
-    nextOfferId: c.nextOfferId === undefined ? 1 : wholeNumber(c.nextOfferId, "campaign.nextOfferId"),
-    contracts: c.contracts === undefined ? [] : array(c.contracts, "campaign.contracts").map((v, i) => readContractRun(v, `campaign.contracts.${i}`)),
-    nextContractId: c.nextContractId === undefined ? 1 : wholeNumber(c.nextContractId, "campaign.nextContractId"),
-    // Campaigns saved before docking have no arrivals waiting.
-    arrivals:
-      c.arrivals === undefined
-        ? []
-        : array(c.arrivals, "campaign.arrivals").map((v, i) => {
-            const a = object(v, `campaign.arrivals.${i}`);
-            return {
-              id: wholeNumber(a.id, `campaign.arrivals.${i}.id`),
-              module: moduleTypeOf(a.module, `campaign.arrivals.${i}.module`),
-              ...(a.crew === undefined ? {} : { crew: wholeNumber(a.crew, `campaign.arrivals.${i}.crew`) }),
-              ...(a.cargo === undefined ? {} : { cargo: readCargoAt(a.cargo, `campaign.arrivals.${i}.cargo`) }),
-              ...(a.rotation === true ? { rotation: true } : {}),
-            };
-          }),
-    nextArrivalId: c.nextArrivalId === undefined ? 1 : wholeNumber(c.nextArrivalId, "campaign.nextArrivalId"),
-    // Campaigns saved before outcome notices have none to show.
-    outcomes:
-      c.outcomes === undefined
-        ? []
-        : array(c.outcomes, "campaign.outcomes").map((v, i) => {
-            const o = object(v, `campaign.outcomes.${i}`);
-            const text = (x: unknown, f: string) => (typeof x === "string" ? x : fail(`Part of the save is broken: ${f} isn't text.`));
-            return {
-              id: wholeNumber(o.id, `campaign.outcomes.${i}.id`),
-              tick: wholeNumber(o.tick, `campaign.outcomes.${i}.tick`),
-              title: text(o.title, `campaign.outcomes.${i}.title`),
-              sponsor: text(o.sponsor, `campaign.outcomes.${i}.sponsor`),
-              met: o.met === true,
-              reason: o.reason === null || o.reason === undefined ? null : text(o.reason, `campaign.outcomes.${i}.reason`),
-              money: finite(o.money, `campaign.outcomes.${i}.money`),
-              publicInterest: finite(o.publicInterest, `campaign.outcomes.${i}.publicInterest`),
-            };
-          }),
-    nextOutcomeId: c.nextOutcomeId === undefined ? 1 : wholeNumber(c.nextOutcomeId, "campaign.nextOutcomeId"),
-    // Campaigns saved before crew decisions have none waiting.
-    decisions:
-      c.decisions === undefined
-        ? []
-        : array(c.decisions, "campaign.decisions").map((v, i) => {
-            const d = object(v, `campaign.decisions.${i}`);
-            const r = d.rotation === undefined ? undefined : object(d.rotation, `campaign.decisions.${i}.rotation`);
-            return {
-              id: wholeNumber(d.id, `campaign.decisions.${i}.id`),
-              capsuleId: wholeNumber(d.capsuleId, `campaign.decisions.${i}.capsuleId`),
-              ...(r
-                ? {
-                    rotation: {
-                      crew: wholeNumber(r.crew, `campaign.decisions.${i}.rotation.crew`),
-                      handoverUntil: wholeNumber(r.handoverUntil, `campaign.decisions.${i}.rotation.handoverUntil`),
-                      leaving: r.leaving === null ? null : wholeNumber(r.leaving, `campaign.decisions.${i}.rotation.leaving`),
-                    },
-                  }
-                : {}),
-            };
-          }),
-    nextDecisionId: c.nextDecisionId === undefined ? 1 : wholeNumber(c.nextDecisionId, "campaign.nextDecisionId"),
-    // Campaigns saved before cargo ships have nothing aboard what's docked.
-    deliveries:
-      c.deliveries === undefined
-        ? []
-        : array(c.deliveries, "campaign.deliveries").map((v, i) => {
-            const d = object(v, `campaign.deliveries.${i}`);
-            return {
-              moduleId: wholeNumber(d.moduleId, `campaign.deliveries.${i}.moduleId`),
-              cargo: readCargoAt(d.cargo, `campaign.deliveries.${i}.cargo`),
-              ...(d.leavesAt === undefined ? {} : { leavesAt: wholeNumber(d.leavesAt, `campaign.deliveries.${i}.leavesAt`) }),
-              ...(d.rotation === true ? { rotation: true } : {}),
-            };
-          }),
-    // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
-    chapter: c.chapter === undefined ? 1 : wholeNumber(c.chapter, "campaign.chapter"),
-    chapterStartTick: c.chapterStartTick === undefined ? 0 : wholeNumber(c.chapterStartTick, "campaign.chapterStartTick"),
-    milestonesMet:
-      c.milestonesMet === undefined ? [] : array(c.milestonesMet, "campaign.milestonesMet").map((v, i) => wholeNumber(v, `campaign.milestonesMet.${i}`)),
-    record:
-      c.record === undefined
-        ? { launchesArrived: 0, installs: 0 }
-        : (() => {
-            const r = object(c.record, "campaign.record");
-            return { launchesArrived: wholeNumber(r.launchesArrived, "campaign.record.launchesArrived"), installs: wholeNumber(r.installs, "campaign.record.installs") };
-          })(),
-    developing:
-      c.developing === undefined
-        ? []
-        : array(c.developing, "campaign.developing").map((v, i) => {
-            const d = object(v, `campaign.developing.${i}`);
-            return { id: unlockIdOf(d.id, `campaign.developing.${i}.id`), readyAt: wholeNumber(d.readyAt, `campaign.developing.${i}.readyAt`) };
-          }),
-    developed: c.developed === undefined ? [] : array(c.developed, "campaign.developed").map((v, i) => unlockIdOf(v, `campaign.developed.${i}`)),
-    // Campaigns saved before reward choices have no money off.
-    discounts:
-      c.discounts === undefined
-        ? []
-        : array(c.discounts, "campaign.discounts").map((v, i) => {
-            const d = object(v, `campaign.discounts.${i}`);
-            return { unlock: unlockIdOf(d.unlock, `campaign.discounts.${i}.unlock`), money: amount(d.money, `campaign.discounts.${i}.money`) };
-          }),
-    // Campaigns saved before sponsor standing: every sponsor is new.
-    standing:
-      c.standing === undefined
-        ? {}
-        : Object.fromEntries(
-            Object.entries(object(c.standing, "campaign.standing")).map(([sponsor, level]) => [sponsor, wholeNumber(level, `campaign.standing.${sponsor}`)]),
-          ),
-    // Campaigns saved before contracts rested have none resting.
-    resting:
-      c.resting === undefined
-        ? []
-        : array(c.resting, "campaign.resting").map((v, i) => {
-            const r = object(v, `campaign.resting.${i}`);
-            if (typeof r.contract !== "string") fail(`Part of the save is broken: campaign.resting.${i}.contract isn't text.`);
-            return { contract: r.contract, until: wholeNumber(r.until, `campaign.resting.${i}.until`) };
-          }),
-    // Older saves list met contracts by id: they're all hand-written, so their kind is known.
-    completed:
-      c.completed === undefined
-        ? []
-        : array(c.completed, "campaign.completed").map((v, i) => {
-            if (typeof v === "string") {
-              const k = contractById(contractIdOf(v, `campaign.completed.${i}`));
-              return { id: k.id, kind: k.kind };
-            }
-            const o = object(v, `campaign.completed.${i}`);
-            if (typeof o.id !== "string") fail(`Part of the save is broken: campaign.completed.${i}.id isn't text.`);
-            if (o.kind !== "commercial" && o.kind !== "research") fail(`Part of the save is broken: campaign.completed.${i}.kind isn't valid.`);
-            return { id: o.id, kind: o.kind };
-          }),
-    news: array(c.news, "campaign.news").map((v, i) => {
-      const n = object(v, `campaign.news.${i}`);
-      if (typeof n.text !== "string") fail(`Part of the save is broken: campaign.news.${i}.text isn't text.`);
-      return { tick: wholeNumber(n.tick, `campaign.news.${i}.tick`), text: n.text, change: finite(n.change, `campaign.news.${i}.change`) };
-    }),
-  };
+  return value === null ? null : shape(CAMPAIGN)(value, "campaign");
 }
 
 function readEquipmentCounts(value: unknown, field: string): Partial<Record<EquipmentTypeId, number>> {
@@ -448,10 +347,6 @@ function readEquipmentCounts(value: unknown, field: string): Partial<Record<Equi
     if (!(k in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
     return wholeNumber(v, `${field}.${k}`);
   });
-}
-
-function readCargo(value: unknown): CampaignState["cargo"] {
-  return readCargoAt(value, "campaign.cargo");
 }
 
 function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
