@@ -1,0 +1,105 @@
+// Contract cards as data (#96): how the contracts window reads, and what each
+// button sends, checked without a browser.
+import { describe, expect, it } from "vitest";
+import {
+  advance,
+  applyCommand,
+  campaignOf,
+  contractById,
+  createCampaign,
+  TICKS_PER_ORBIT,
+  type CommandResult,
+  type Contract,
+  type Station,
+} from "../sim";
+import { complicationWords, contractCards, outcomeWords, rewardWords } from "./contractCards";
+
+const ok = (result: CommandResult): Station => {
+  if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
+  return result.station;
+};
+const campaign = (station: Station) => station.campaign as NonNullable<Station["campaign"]>;
+const cardsOf = (station: Station) => {
+  const report = campaignOf(station);
+  if (!report) throw new Error("not a campaign");
+  return contractCards(station, report);
+};
+const offering = (...board: { offerId: number; contract: Contract; teaser?: true }[]): Station => {
+  const base = createCampaign(1);
+  return { ...base, campaign: { ...campaign(base), board, standing: { "Halden Biomedical": 1 } } };
+};
+
+describe("contract cards", () => {
+  it("an offer: its title, sponsor and standing, a Story tag, its terms, and Accept sending accept-contract", () => {
+    const [card] = cardsOf(offering({ offerId: 5, contract: contractById("sleep-study") })).cards;
+    expect(card).toMatchObject({
+      state: "offer",
+      title: "Sleep study",
+      sponsor: "Halden Biomedical",
+      standing: { level: 1, word: "trusted" },
+      tags: [{ text: "Story", className: "story" }],
+      terms: "6 orbits · pays $4.0M · fee $1.0M",
+      actions: [{ label: "Accept", command: { type: "accept-contract", offerId: 5 } }],
+    });
+  });
+
+  it("a choice of reward: one button per reward, each accepting with its own", () => {
+    const contract: Contract = { ...contractById("sleep-study"), rewardChoices: [{ kind: "money", money: 6 }, { kind: "interest", publicInterest: 3 }] };
+    const [card] = cardsOf(offering({ offerId: 5, contract })).cards;
+    expect(card?.terms).toBe("6 orbits · choose a reward · fee $1.0M");
+    expect(card?.actions).toEqual([
+      { label: "Take $6.0M", title: "Accept, for $6.0M", command: { type: "accept-contract", offerId: 5, reward: 0 } },
+      { label: "Take +3 interest", title: "Accept, for +3 interest", command: { type: "accept-contract", offerId: 5, reward: 1 } },
+    ]);
+  });
+
+  it("a teaser comes last, tagged Needs a lab, with Accept disabled", () => {
+    const { cards } = cardsOf(offering({ offerId: 7, contract: contractById("cool-flames"), teaser: true }, { offerId: 5, contract: contractById("sleep-study") }));
+    expect(cards.map((c) => c.state)).toEqual(["offer", "teaser"]);
+    expect(cards[1]).toMatchObject({ tags: [{ text: "Needs a lab" }, { text: "Story" }], actions: [{ label: "Accept", command: null }] });
+  });
+
+  it("a running contract: time left and what it pays, a light per hold, and Abandon", () => {
+    const s = ok(applyCommand(offering({ offerId: 5, contract: contractById("sleep-study") }), { type: "accept-contract", offerId: 5 }));
+    const [card] = cardsOf(advance(s, TICKS_PER_ORBIT)).cards;
+    const id = campaign(s).contracts[0]?.id ?? 0;
+    expect(card).toMatchObject({
+      state: "running",
+      terms: "5 orbits left · pays $4.0M",
+      lines: [{ text: "2 crew aboard", tone: "good", kind: "hold" }],
+      actions: [{ label: "Abandon", command: { type: "abandon-contract", contractId: id } }],
+    });
+    expect(card?.elapsed?.title).toMatch(/of its 6 orbits used/);
+  });
+
+  it("a waiting complication: its new terms, and both answers", () => {
+    const contract: Contract = {
+      ...contractById("sleep-study"),
+      complication: { kind: "extension", at: 0.5, text: "Keep the crew aboard 3 orbits longer, for more pay.", orbits: 3, reward: { money: 2, publicInterest: 0 } },
+    };
+    const s = advance(ok(applyCommand(offering({ offerId: 5, contract }), { type: "accept-contract", offerId: 5 })), 3 * TICKS_PER_ORBIT + 1);
+    const id = campaign(s).contracts[0]?.id ?? 0;
+    expect(cardsOf(s).cards[0]?.complication).toEqual({
+      text: "Keep the crew aboard 3 orbits longer, for more pay. (+$2.0M)",
+      actions: [
+        { label: "Take new terms", command: { type: "decide-complication", contractId: id, take: true } },
+        { label: "Carry on", command: { type: "decide-complication", contractId: id, take: false } },
+      ],
+    });
+  });
+
+  it("says when the board is empty and when the next comes", () => {
+    expect(cardsOf(offering()).notes).toEqual(["No offers right now.", expect.stringMatching(/^More offers each orbit; a fresh board at orbit \d+\.$/)]);
+  });
+});
+
+describe("contract wording, shared with the notices", () => {
+  it("rewards, complications and outcomes", () => {
+    expect(rewardWords({ kind: "discount", unlock: "airlock-module", money: 9 })).toBe("$9.0M off the airlock module");
+    expect(complicationWords({ kind: "extension", at: 0.5, text: "More time.", orbits: 2, reward: { money: 0, publicInterest: 3 } })).toBe("More time. (+3 interest)");
+    const base = { id: 1, tick: 0, title: "Sleep study", sponsor: "Halden Biomedical", publicInterest: 0 };
+    expect(outcomeWords({ ...base, met: true, reason: null, money: 4 })).toBe("✓ Sleep study met: +$4.0M.");
+    expect(outcomeWords({ ...base, met: false, reason: "abandoned", money: -1 })).toBe("✕ Sleep study abandoned: −$1.0M.");
+    expect(outcomeWords({ ...base, met: false, reason: "time ran out", money: -1, publicInterest: -2 })).toBe("✕ Sleep study failed: time ran out. −$1.0M, −2 interest.");
+  });
+});

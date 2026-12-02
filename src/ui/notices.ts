@@ -4,6 +4,7 @@
 // failure why, staying until dismissed), when a contract's complication comes
 // (its new terms, to take or refuse), and the news ticker along the bottom bar,
 // showing each new story in turn.
+import { complicationWords, outcomeWords } from "./contractCards";
 import { campaignOf, isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
 
 /** How long a notice stays, in ms, unless it's waiting for the player. */
@@ -124,14 +125,8 @@ export function bindNotices(actions: NoticeActions): Notices {
       // Contracts that have ended: met in green and fading; failed in red, saying why, until dismissed.
       for (const o of c.outcomes) {
         if (o.id <= outcomesSeen) continue;
-        const cash = `${o.money >= 0 ? "+" : "−"}$${Math.abs(o.money).toFixed(1)}M`;
-        const points = o.publicInterest === 0 ? "" : `, ${o.publicInterest > 0 ? "+" : "−"}${Math.abs(o.publicInterest).toFixed(0)} interest`;
         notice(
-          o.met
-            ? `✓ ${o.title} met: ${cash}${points}.`
-            : o.reason === "abandoned"
-              ? `✕ ${o.title} abandoned: ${cash}${points}.`
-              : `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`,
+          outcomeWords(o),
           { label: "Contracts", act: () => actions.openContracts() },
           { className: `outcome ${o.met ? "met" : "failed"}`, sticky: !o.met },
         );
@@ -144,9 +139,8 @@ export function bindNotices(actions: NoticeActions): Notices {
         complicationsSeen.add(k.id);
         const comp = k.contract.complication;
         if (!comp) continue;
-        const more = comp.reward.money > 0 ? `+$${comp.reward.money.toFixed(1)}M` : `+${comp.reward.publicInterest} interest`;
         const el = notice(
-          `${k.contract.title}: ${comp.text} (${more})`,
+          `${k.contract.title}: ${complicationWords(comp)}`,
           [
             { label: "Take new terms", act: () => actions.decideComplication(k.id, true) },
             { label: "Carry on", act: () => actions.decideComplication(k.id, false) },

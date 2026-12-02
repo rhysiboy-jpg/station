@@ -1,0 +1,206 @@
+// Contract cards as data (#96): how each contract reads in the contracts
+// window (its title, sponsor and standing, tags, terms, the lines that track
+// it, and the actions it offers, each carrying the exact command it sends),
+// decided here from the campaign report, so the window only draws them. The
+// contract notices use the same wording. Pure: no DOM, tested directly.
+import {
+  EXPERIMENT_PASS,
+  MODULE_TYPES,
+  STANDING,
+  TICKS_PER_ORBIT,
+  TICKS_PER_SECOND_AT_1X,
+  UNLOCKS,
+  type CampaignReport,
+  type Command,
+  type Complication,
+  type ContractOutcome,
+  type ContractProgress,
+  type Offer,
+  type RewardChoice,
+  type Station,
+} from "../sim";
+
+/** A button on a card: what it says, and the command it sends (none: shown disabled). */
+export interface CardAction {
+  label: string;
+  title?: string;
+  command: Command | null;
+}
+
+/** A line tracking a running contract: a hold's light, a goal's bar, an experiment's state. */
+export interface CardLine {
+  text: string;
+  /** good, bad or warn colours it; a hold shows a light, a goal a bar. */
+  tone: "good" | "bad" | "warn" | "";
+  kind: "hold" | "goal" | "check" | "info";
+  /** For a goal: how far along, 0 to 1. */
+  progress?: number;
+}
+
+/** The rack an experiment runs in, picked from the lab racks fitted. */
+export interface RackPicker {
+  contractId: number;
+  label: string;
+  /** "" pauses it. */
+  options: { value: string; label: string }[];
+  current: string;
+}
+
+export interface ContractCard {
+  state: "running" | "offer" | "teaser";
+  title: string;
+  sponsor: string;
+  standing: { level: number; word: string; title: string };
+  /** Small tags beside the title: Needs a lab, Story. */
+  tags: { text: string; className: string }[];
+  brief?: string;
+  terms: string;
+  /** Running only: share of its length used. */
+  elapsed?: { share: number; title: string };
+  lines: CardLine[];
+  rackPicker?: RackPicker;
+  complication?: { text: string; actions: CardAction[] };
+  /** Several actions are a choice: one button each, in a row. */
+  actions: CardAction[];
+}
+
+export const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
+const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
+const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
+
+/** A reward choice in words: "$6.0M", "+3 interest", "$9.0M off the lab". */
+export function rewardWords(r: RewardChoice): string {
+  if (r.kind === "money") return money(r.money);
+  if (r.kind === "interest") return `+${r.publicInterest} interest`;
+  return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
+}
+
+/** A complication's new terms in words, with what more they pay. */
+export function complicationWords(comp: Complication): string {
+  const more = comp.reward.money > 0 ? `+${money(comp.reward.money)}` : `+${comp.reward.publicInterest} interest`;
+  return `${comp.text} (${more})`;
+}
+
+/** How a contract ended, in words, for its outcome notice. */
+export function outcomeWords(o: ContractOutcome): string {
+  const cash = `${o.money >= 0 ? "+" : "−"}$${Math.abs(o.money).toFixed(1)}M`;
+  const points = o.publicInterest === 0 ? "" : `, ${o.publicInterest > 0 ? "+" : "−"}${Math.abs(o.publicInterest).toFixed(0)} interest`;
+  if (o.met) return `✓ ${o.title} met: ${cash}${points}.`;
+  if (o.reason === "abandoned") return `✕ ${o.title} abandoned: ${cash}${points}.`;
+  return `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`;
+}
+
+function standingOf(sponsor: string, standing: Record<string, number>): ContractCard["standing"] {
+  const level = standing[sponsor] ?? 0;
+  const title = level === 0 ? "Meet their contracts to be trusted" : level === 1 ? "Trusted: bigger offers, better paid" : "Favoured: their biggest offers, best paid";
+  return { level, word: STANDING.levels[level] ?? "new", title };
+}
+
+function runningCard(station: Station, report: CampaignReport, k: ContractProgress): ContractCard {
+  const lines: CardLine[] = [
+    // A light per hold: green while held; red with how long it's been broken and how long until it fails.
+    ...k.holds.map(
+      (h): CardLine =>
+        h.met
+          ? { text: h.label, tone: "good", kind: "hold" }
+          : { text: `${h.label} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}`, tone: "bad", kind: "hold" },
+    ),
+    ...k.goals.map((g): CardLine => ({ text: `${g.label}: ${g.value.toFixed(1)} of ${g.target}`, tone: g.met ? "good" : "", kind: "goal", progress: Math.min(1, g.value / g.target) })),
+  ];
+  let rackPicker: RackPicker | undefined;
+  const e = k.experiment;
+  if (e) {
+    const check = (met: boolean, label: string): CardLine => ({ text: `${met ? "✓" : "✗"} ${label}`, tone: met ? "good" : "warn", kind: "check" });
+    const quality = e.quality === null ? "–" : `${Math.round(e.quality * 100)}%`;
+    const passing = e.quality === null || e.quality >= EXPERIMENT_PASS;
+    if (e.stage === "sending") {
+      lines.push({ text: `✓ Passed at ${quality}. Sending results: ${e.dataSent.toFixed(1)} / ${e.dataGB} GB`, tone: "good", kind: "check" });
+    } else {
+      const racks = station.modules.flatMap((m) =>
+        m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: `${m.id}:${i}`, label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])),
+      );
+      rackPicker = {
+        contractId: k.id,
+        label: `Rack for ${k.contract.title}`,
+        options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
+        current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
+      };
+      lines.push({ text: `Quality ${quality} (needs ${Math.round(EXPERIMENT_PASS * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      if (e.rack) {
+        const t = e.conditions.temperature;
+        lines.push(check(e.conditions.powered, "Rack powered"), check(e.conditions.tended, "Rack tended by crew"), check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`));
+      }
+    }
+  }
+  const chosen = k.rewardChoice === undefined ? undefined : k.contract.rewardChoices?.[k.rewardChoice];
+  const pays =
+    k.contract.kind === "research"
+      ? `pays up to ${money(k.contract.reward.money)} and +${k.contract.reward.publicInterest} interest`
+      : chosen
+        ? `pays ${rewardWords(chosen)}`
+        : `pays ${money(k.contract.reward.money)}`;
+  const left = Math.ceil(k.orbitsLeft);
+  const comp = k.contract.complication;
+  return {
+    state: "running",
+    title: k.contract.title,
+    sponsor: k.contract.sponsor,
+    standing: standingOf(k.contract.sponsor, report.standing),
+    tags: [],
+    terms: `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
+    elapsed: { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used` },
+    lines,
+    ...(rackPicker ? { rackPicker } : {}),
+    ...(comp && k.complication === "pending"
+      ? {
+          complication: {
+            text: complicationWords(comp),
+            actions: [
+              { label: "Take new terms", command: { type: "decide-complication", contractId: k.id, take: true } },
+              { label: "Carry on", command: { type: "decide-complication", contractId: k.id, take: false } },
+            ],
+          },
+        }
+      : {}),
+    actions: [{ label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } }],
+  };
+}
+
+function offerCard(report: CampaignReport, offer: Offer): ContractCard {
+  const k = offer.contract;
+  // A choice of reward is picked by the button that accepts it.
+  const actions: CardAction[] = offer.teaser
+    ? [{ label: "Accept", title: "Develop and dock a lab to take research contracts", command: null }]
+    : k.rewardChoices
+      ? k.rewardChoices.map((r, i) => ({ label: `Take ${rewardWords(r)}`, title: `Accept, for ${rewardWords(r)}`, command: { type: "accept-contract", offerId: offer.offerId, reward: i } }))
+      : [{ label: "Accept", command: { type: "accept-contract", offerId: offer.offerId } }];
+  return {
+    state: offer.teaser ? "teaser" : "offer",
+    title: k.title,
+    sponsor: k.sponsor,
+    standing: standingOf(k.sponsor, report.standing),
+    tags: [...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []), ...(k.template === undefined ? [{ text: "Story", className: "story" }] : [])],
+    brief: k.brief,
+    terms: `${k.orbits} orbits · ${
+      k.kind === "research"
+        ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
+        : k.rewardChoices
+          ? `choose a reward · fee ${money(k.penalty.money)}`
+          : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
+    }`,
+    lines: [],
+    actions,
+  };
+}
+
+/**
+ * The contracts window as cards: running contracts first, then offers the
+ * station can meet, then a teaser it can't meet yet; and its footnotes.
+ */
+export function contractCards(station: Station, report: CampaignReport): { cards: ContractCard[]; notes: string[] } {
+  const offers = [...report.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false));
+  return {
+    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o) => offerCard(report, o))],
+    notes: [...(report.board.length === 0 ? ["No offers right now."] : []), `More offers each orbit; a fresh board at orbit ${orbitOfTick(report.boardRefreshesAt)}.`],
+  };
+}
