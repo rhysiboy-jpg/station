@@ -18,6 +18,7 @@ import {
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
+  STANDING,
   UNLOCKS,
   type Contract,
   type RewardChoice,
@@ -430,7 +431,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
               ? `pays ${rewardWords(chosen)}`
               : `pays ${money(k.contract.reward.money)}`;
         contracts.push(
-          `<div class="contract running"><span><strong>${k.contract.title}</strong> <small>${k.contract.sponsor}</small><br />` +
+          `<div class="contract running"><span><strong>${k.contract.title}</strong> ${sponsorWords(k.contract.sponsor, c.standing)}<br />` +
             `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · ${pays}</small></span>` +
             `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it">Abandon</button>` +
             `<span class="job-bar contract-bar" title="${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used"><span style="width:${Math.round(k.elapsed * 100)}%"></span></span>` +
@@ -449,7 +450,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
                 .join("")}</span>`
             : `<button type="button" data-accept="${offer.offerId}">Accept</button>`;
         contracts.push(
-          `<div class="contract offer${offer.teaser ? " teaser" : ""}"><span><strong>${k.title}</strong> <small>${k.sponsor}</small>` +
+          `<div class="contract offer${offer.teaser ? " teaser" : ""}"><span><strong>${k.title}</strong> ${sponsorWords(k.sponsor, c.standing)}` +
             `${offer.teaser ? ` <small class="needs">Needs a lab</small>` : ""}${k.template === undefined ? ` <small class="story">Story</small>` : ""}<br /><small>${k.brief}</small><br />` +
             `<small>${k.orbits} orbits · ${
               k.kind === "research"
@@ -485,4 +486,12 @@ function complicationOf(k: { id: number; contract: Contract; complication?: stri
     `<span class="reward-choices"><button type="button" data-complication="${k.id}" data-take="yes">Take new terms</button>` +
     `<button type="button" data-complication="${k.id}" data-take="no">Carry on</button></span></div>`
   );
+}
+
+/** A sponsor's name, and the station's standing with them: new, trusted or favoured. */
+function sponsorWords(sponsor: string, standing: Record<string, number>): string {
+  const level = standing[sponsor] ?? 0;
+  const word = STANDING.levels[level] ?? "new";
+  const title = level === 0 ? "Meet their contracts to be trusted" : level === 1 ? "Trusted: bigger offers, better paid" : "Favoured: their biggest offers, best paid";
+  return `<small>${sponsor}</small> <small class="standing standing-${level}" title="${title}">${word}</small>`;
 }

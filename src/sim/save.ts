@@ -404,6 +404,13 @@ function readCampaign(value: unknown): CampaignState | null {
             const d = object(v, `campaign.discounts.${i}`);
             return { unlock: unlockIdOf(d.unlock, `campaign.discounts.${i}.unlock`), money: amount(d.money, `campaign.discounts.${i}.money`) };
           }),
+    // Campaigns saved before sponsor standing: every sponsor is new.
+    standing:
+      c.standing === undefined
+        ? {}
+        : Object.fromEntries(
+            Object.entries(object(c.standing, "campaign.standing")).map(([sponsor, level]) => [sponsor, wholeNumber(level, `campaign.standing.${sponsor}`)]),
+          ),
     // Campaigns saved before contracts rested have none resting.
     resting:
       c.resting === undefined

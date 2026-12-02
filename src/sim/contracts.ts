@@ -4,6 +4,7 @@
 // within it. Met, it pays; missed or abandoned, it costs. Campaign only.
 import { holdLabel, holdReading, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
+  STANDING,
   BOARD,
   CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
@@ -457,6 +458,20 @@ function complicationDue(run: ContractRun, tick: number): boolean {
   return comp !== undefined && run.complication === undefined && tick - run.acceptedTick >= comp.at * run.contract.orbits * TICKS_PER_ORBIT;
 }
 
+/**
+ * Standing with a sponsor moved a level up or down, within new to favoured,
+ * and news when it changes.
+ */
+export function shiftStanding(standing: Record<string, number>, sponsor: string, by: 1 | -1): { standing: Record<string, number>; news: string | null } {
+  const was = standing[sponsor] ?? 0;
+  const now = Math.min(STANDING.levels.length - 1, Math.max(0, was + by));
+  if (now === was) return { standing, news: null };
+  return {
+    standing: { ...standing, [sponsor]: now },
+    news: now > was ? `${sponsor} now counts the station as ${STANDING.levels[now]}: bigger offers, better paid.` : `${sponsor} trusts the station less after that.`,
+  };
+}
+
 export function abandonContract(station: Station, contractId: number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
@@ -465,6 +480,7 @@ export function abandonContract(station: Station, contractId: number): Result {
   const ending = missed(run.contract, "abandoned");
   const clamp = (p: number) => Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, p));
   const publicInterest = clamp(c.publicInterest + ending.publicInterest);
+  const shifted = shiftStanding(c.standing, run.contract.sponsor, -1);
   return {
     ok: true,
     station: {
@@ -474,7 +490,12 @@ export function abandonContract(station: Station, contractId: number): Result {
         money: c.money + ending.money,
         publicInterest,
         contracts: c.contracts.filter((r) => r !== run),
-        news: [...c.news, { tick: station.tick, text: ending.text, change: publicInterest - c.publicInterest }].slice(-CAMPAIGN_ECONOMY.newsKept),
+        standing: shifted.standing,
+        news: [
+          ...c.news,
+          { tick: station.tick, text: ending.text, change: publicInterest - c.publicInterest },
+          ...(shifted.news ? [{ tick: station.tick, text: shifted.news, change: 0 }] : []),
+        ].slice(-CAMPAIGN_ECONOMY.newsKept),
       },
     },
   };

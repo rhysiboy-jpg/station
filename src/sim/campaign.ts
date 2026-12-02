@@ -21,6 +21,7 @@ import {
   drawBoard,
   topUpBoard,
   judgeContracts,
+  shiftStanding,
   type ContractOutcome,
   type ContractProgress,
   type ContractRun,
@@ -133,6 +134,8 @@ export interface CampaignState {
   developed: UnlockId[];
   /** Money off developing unlocks, won as contract rewards and spent when it's developed. */
   discounts: { unlock: UnlockId; money: number }[];
+  /** Standing with each sponsor, by name: 0 new, 1 trusted, 2 favoured. Absent is new. */
+  standing: Record<string, number>;
 }
 
 export interface CampaignReport {
@@ -185,6 +188,8 @@ export interface CampaignReport {
   briefing: string[];
   milestones: MilestoneProgress[];
   unlocks: UnlockReport[];
+  /** Standing with each sponsor met or failed so far, by name: 0 new, 1 trusted, 2 favoured. */
+  standing: Record<string, number>;
 }
 
 /** A docked or docking cargo ship. */
@@ -267,6 +272,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     briefing: chapterOf(c.chapter)?.briefing ?? [],
     milestones: milestoneProgress(station),
     unlocks: unlockReports(station),
+    standing: c.standing,
   };
 }
 
@@ -359,6 +365,7 @@ export function createCampaign(seed: number): Station {
       developing: [],
       developed: [],
       discounts: [],
+      standing: {},
     },
   };
   const drawn = drawBoard(station, random, 1, [], 1, true);
@@ -405,6 +412,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
   const resting = c.resting.filter((r) => r.until > after.tick);
   let { outcomes, nextOutcomeId } = c;
   const discounts = [...c.discounts];
+  let standing = c.standing;
   for (const run of judged.complicated) {
     const k = run.contract;
     news.push({ tick: after.tick, text: `${k.sponsor} asks to change “${k.title}”: ${k.complication?.text ?? ""}`, change: 0 });
@@ -425,6 +433,10 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       { id: nextOutcomeId, tick: after.tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
     ].slice(-OUTCOMES_KEPT);
     nextOutcomeId += 1;
+    // Sponsors remember: met raises standing with them, failed lowers it.
+    const shifted = shiftStanding(standing, k.sponsor, end.met ? 1 : -1);
+    standing = shifted.standing;
+    if (shifted.news) news.push({ tick: after.tick, text: shifted.news, change: 0 });
     if (end.met) {
       completed.push({ id: end.contract.id, kind: end.contract.kind });
       // A met contract's template rests, so the same kind of work doesn't come straight back.
@@ -535,6 +547,7 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
       developing: development.developing,
       developed: development.developed,
       discounts,
+      standing,
       record,
     },
   }));
