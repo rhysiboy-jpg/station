@@ -286,6 +286,33 @@ The layout around the docking hub made sense, and the cargo pop-up and unloading
 
 These are specced in [the follow-ups spec](specs/playtest-followups.md); contract variety in [its own spec](specs/contract-variety.md).
 
+## Built since the docking playtest (2026-12-02)
+
+Everything decided at the docking playtest is built, plus contract variety and a round of restructuring. Ready for the next playtest ([checklist](playtest.md), sections 7 to 9).
+
+**Playtest follow-ups** ([spec](specs/playtest-followups.md), #65): pink docking ports that pulse while a spacecraft waits; hatches, truss joints and airlock marks; a readout on hover for every part; the Power chip as the batteries' gauge; modules that fill as they dock, hook up or unload; a bar per running contract and a light per hold; outcome notices; decisions that pause the game; a board the station can meet, topped up every orbit, with one greyed teaser; water in the hold counted; the guide following the chapter; the docking node and escape vehicle in the sandbox; zoom and F to fit; crew rotation hidden until fatigue exists.
+
+**Contract variety** ([spec](specs/contract-variety.md), #74):
+
+- Contracts generated from 14 templates with fictional **Sponsors**, sized to the station, worded several ways.
+- **Story contracts**, about one offer in four, some only in their chapter.
+- **Reward choices** on about one commercial contract in four: money, public interest, or money off an unlock.
+- **Complications** on about a third: an extension, a tighter demand or an urgent add-on, offered as a choice.
+- **Standing** with each sponsor: new, trusted, favoured, for bigger and better-paid offers.
+- Layout-based holds: equipment fitted and working, a module online, docking ports free, one module kept cool. Five templates use them, and a seventh sandbox challenge, **Broadcast**.
+
+**Restructuring**, from two architecture reviews, with no change to play (the automated run still lands on orbit 119):
+
+- one rule for when **Decisions** pause the game, which fixed three pause bugs;
+- one module for how a contract ends (abandoning now shows an outcome notice) and one for filling the board;
+- hold kinds, resources and equipment each described once, in a table, and judged once;
+- contract cards and what a click means worked out without a browser, and tested;
+- the campaign's tick as ordered stages, and its save read from a schema;
+- the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
+- the browser tests split by area and set up by name.
+
+**Still to come**, from the arc and the first campaign build's "later" list: chapters 3 to 5 (wear, debris, damage and spare parts; controversial contracts and breakthroughs; greenhouse, harvester and workshop); partners; Easy and Hard; other orbits; long-stay crew effects (which would bring crew rotation back).
+
 ## Deferred
 
 Revisit after the prototype has been played:

@@ -38,6 +38,7 @@ Start each challenge from the **Challenge** panel. Play at 1x until the station 
 | Science return | | | | | | |
 | Long haul | | | | | | |
 | Station keeping | | | | | | |
+| Broadcast | | | | | | |
 
 While playing each one, watch for:
 
@@ -46,6 +47,7 @@ While playing each one, watch for:
 - [ ] **Science return:** did crew tending (2 racks per crew member) and antenna rate shape the layout, or was data an afterthought?
 - [ ] **Long haul:** did water ever run short? With 5 and 10 kg tanks, did recycling matter? _(balance)_
 - [ ] **Station keeping:** was it winnable? How long did the build take, and was the build itself the fun part or a chore?
+- [ ] **Broadcast:** 2 antennas working, the lab online and below 23 °C. Did keeping one module cool while the rest ran warmer change where you put things?
 
 Notes:
 
@@ -106,7 +108,7 @@ Notes:
 The first campaign build is chapters 1 and 2 in low Earth orbit on Standard ([spec](specs/campaign-first-build.md)). The question this time is whether the economy loop is fun, the way the sandbox tested the layout puzzle. Start a **New game…** and choose **Campaign**, then play until chapter 2 is finished or 45 minutes have passed.
 
 - [ ] **The briefing and guide.** Did the briefing say what to do and why? Did the guided first steps help, or get in the way?
-- [ ] **Money.** Did you ever have to choose between two things you wanted? Was money ever tight, or always plentiful? _(balance: the automated run finishes both chapters by orbit 99 with $42M to spare; the first playtest found money reasonably plentiful)_
+- [ ] **Money.** Did you ever have to choose between two things you wanted? Was money ever tight, or always plentiful? _(balance: the automated run now finishes both chapters by orbit 119 with $85.5M to spare, more than before; the first playtest found money reasonably plentiful)_
 - [ ] **Contracts.** Did you read the board, or just accept everything? Did any contract change how you built the station? Were any free money for doing nothing?
 - [ ] **Launches.** Did waiting for a window and for transit feel like planning ahead, or just waiting? Did the mass limit ever matter?
 - [ ] **Crew time.** Did installs and spacewalks competing with lab racks for crew ever matter? Did you reorder the job queue?
@@ -141,6 +143,25 @@ _From the [docking spec](specs/docking.md). Play on from the campaign, or start 
 
 Notes:
 
+## 9. Contract variety and decisions (20 minutes)
+
+_From the [contract variety spec](specs/contract-variety.md) and the [follow-ups spec](specs/playtest-followups.md). Play on from the campaign._
+
+- [ ] **Variety.** Over a few boards, did the offers feel different from each other, or samey? Did the sponsors' names start to mean something?
+- [ ] **Sized to the station.** Did offers ask for things just within reach, a step beyond, or out of reach? Did any make you build something you wouldn't have?
+- [ ] **Story contracts** (tagged Story). Did you notice them? Were they more or less interesting than generated ones?
+- [ ] **Reward choices.** When a contract offered money, interest or money off an unlock, which did you take, and why? Was it a real choice?
+- [ ] **Complications.** When one came, did you take the new terms or carry on? Did the pause help? Did any feel unfair?
+- [ ] **Standing.** Did you notice a sponsor become trusted or favoured? Did it change which offers you took?
+- [ ] **Layout contracts** (antennas fitted, a module online, docking ports free, one module cool). Did they make the layout matter? Did keeping ports free ever clash with a cargo ship arriving?
+- [ ] **Progress and outcomes.** Did the bar and hold lights tell you whether a contract was on track? Did the outcome notices land, without being noise?
+- [ ] **Decisions pausing.** Did the game pause when it should, and resume when you answered, dismissed with ✕ or pressed Later? Did it ever stay paused when you didn't expect it?
+- [ ] **Readouts and the Power gauge.** Did hovering parts answer questions you had? Did the Power chip's fill make battery charge readable?
+- [ ] **Big stations.** With zoom and F, was a large station easy to work with? Any slowdown at 10×?
+- [ ] **The judgement:** do contracts now give the campaign enough to do between launches? Yes, no, or "yes if...".
+
+Notes:
+
 ## Bugs and rough edges
 
 | What happened | Steps to reproduce | Severity (blocker, annoying, cosmetic) |
@@ -153,4 +174,5 @@ Notes:
 - [ ] Update the balance changes list in [design.md](design.md) with every number that should change, and why.
 - [ ] Settle anything the session raised, and record what's hard to reverse as ADRs. Balance numbers were left for this playtest on purpose.
 - [ ] File bugs as GitHub issues.
-- [ ] Decide what comes next: tuning the sandbox, designing the campaign, or revisiting Godot ([ADR 0001](adr/0001-typescript-sim-core-separate-from-rendering.md)).
+- [ ] Record the findings in [design.md](design.md), as the earlier playtests are.
+- [ ] Decide what comes next: tuning money and contracts, or chapter 3 ([design.md](design.md#built-since-the-docking-playtest-2026-12-02) lists what's still to come).
