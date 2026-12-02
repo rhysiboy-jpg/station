@@ -12,7 +12,8 @@ import {
   checkPlacement,
   createCampaign,
   crewSourceFor,
-  dataOf,
+  holdReading,
+  powerOf,
   dockingPortsFreeAt,
   dockingSpots,
   hardpointsOf,
@@ -20,7 +21,6 @@ import {
   LAUNCH_VEHICLES,
   MODULE_COSTS,
   MODULE_TYPES,
-  NOMINAL_TEMPERATURE,
   orbitOf,
   portsOf,
   TICKS_PER_ORBIT,
@@ -84,20 +84,16 @@ function canMeet(station: Station, k: Contract): boolean {
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
     return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research").length < 2;
   }
-  const racksWorking = Object.values(dataOf(station).modules).reduce((sum, m) => sum + m.racksWorking, 0);
-  const hottest = Math.max(...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE));
+  const power = powerOf(station);
   const antenna = station.modules.some((m) => m.hardpoints.includes("antenna"));
   return (
-    k.holds.every((h) =>
-      h.kind === "crew"
-        ? crewAboard(station) >= h.atLeast
-        : h.kind === "racks"
-          ? racksWorking >= h.atLeast
-          : h.kind === "coolerThan"
-            ? hottest < h.celsius - 0.5
-            : // Layout-based holds: the autopilot leaves those to the player.
-              false,
-    ) && k.goals.every(() => antenna)
+    k.holds.every((h) => {
+      // Layout-based holds: the autopilot leaves those to the player.
+      if (h.kind !== "crew" && h.kind !== "racks" && h.kind !== "coolerThan") return false;
+      const reading = holdReading(station, h, power);
+      // A little margin on cooling, so a warm moment doesn't break it straight away.
+      return h.kind === "coolerThan" ? reading.value < h.celsius - 0.5 : reading.met;
+    }    ) && k.goals.every(() => antenna)
   );
 }
 
