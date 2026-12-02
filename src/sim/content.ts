@@ -1032,6 +1032,19 @@ export type ContractId = (typeof CONTRACTS)[number]["id"];
 export const BOARD = { min: 3, max: 5, refreshOrbits: 4, restOrbits: 12, teasers: 1, storyShare: 0.25, rewardChoiceShare: 0.25, complicationShare: 1 / 3 } as const;
 
 /**
+ * Standing with a sponsor: new, trusted or favoured. Meeting one of their
+ * contracts raises it a level; failing or abandoning one lowers it. Each level
+ * pays `rewardPerLevel` more, and a trusted sponsor asks a step further more
+ * often (`stepChance`); a favoured one can ask two steps beyond what the
+ * station meets.
+ */
+export const STANDING = {
+  levels: ["new", "trusted", "favoured"],
+  rewardPerLevel: 0.15,
+  stepChance: [0.5, 0.7, 0.7],
+} as const;
+
+/**
  * Spacewalks (campaign): two crew, as on the ISS, out of an airlock. About a
  * third of an orbit, plus time for each grid cell between the airlock and the
  * hardpoint. Crew outside still count as aboard their module for air: suits

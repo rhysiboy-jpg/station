@@ -9,6 +9,7 @@ import {
   CONTRACTS,
   EQUIPMENT_TYPES,
   NOMINAL_TEMPERATURE,
+  STANDING,
   UNLOCKS,
   type Complication,
   type Contract,
@@ -36,6 +37,8 @@ export interface Capability {
   hottest: number;
   /** Unlocks with a price, available and not yet developed or developing: a reward can be money off one. */
   unlocks: UnlockId[];
+  /** Standing with each sponsor, by name: 0 new, 1 trusted, 2 favoured. Absent is new. */
+  standing?: Record<string, number>;
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -61,6 +64,7 @@ export function capabilityOf(station: Station): Capability {
         !(c?.developed.includes(id) ?? false) &&
         !(c?.developing.some((d) => d.id === id) ?? false),
     ),
+    standing: c?.standing ?? {},
   };
 }
 
@@ -103,10 +107,16 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   let experiment: Contract["experiment"];
   let difficulty = 0;
   let alreadyMet = true;
+  // The sponsor first: standing with them shapes what they ask and pay.
+  const names = cast[template.sponsor];
+  const first = names[Math.floor(draw() * names.length)] ?? "Independent";
+  const sponsor = template.trade ? `${first} ${template.trade}` : first;
+  const level = Math.min(STANDING.levels.length - 1, Math.max(0, cap.standing?.[sponsor] ?? 0));
 
   for (const demand of template.demands) {
-    // A step beyond what it meets, half the time.
-    const step = draw() < 0.5 ? 0 : 1;
+    // A step beyond what it meets, half the time; more often for a trusted
+    // sponsor, and a favoured one may ask two.
+    const step = draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0;
     if (demand.kind === "crew") {
       const n = Math.min(8, Math.ceil((Math.max(2, cap.crew) + 2 * step) / 2) * 2);
       holds.push({ kind: "crew", atLeast: n });
@@ -146,15 +156,12 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   const fill = (text: string) => text.replace(/\{(\w+)\}/g, (_, key: string) => blanks[key] ?? `{${key}}`);
   const title = template.titles[Math.floor(draw() * template.titles.length)] as string;
   const brief = fill(template.briefs[Math.floor(draw() * template.briefs.length)] as string);
-  const names = cast[template.sponsor];
-  const first = names[Math.floor(draw() * names.length)] ?? "Independent";
-  const sponsor = template.trade ? `${first} ${template.trade}` : first;
-
   const r = template.reward;
-  let money = halfMillion(r.base + r.perDifficulty * difficulty + r.perOrbit * orbits);
+  let money = halfMillion((r.base + r.perDifficulty * difficulty + r.perOrbit * orbits) * (1 + STANDING.rewardPerLevel * level));
   // A contract the station already meets pays little.
   if (alreadyMet) money = Math.min(money, 5);
-  const publicInterest = template.kind === "research" ? Math.round(r.publicInterest + difficulty) : r.publicInterest;
+  const publicInterest =
+    template.kind === "research" ? Math.round((r.publicInterest + difficulty) * (1 + STANDING.rewardPerLevel * level)) : r.publicInterest;
   // Some commercial work offers a choice of reward: its money, public interest, or money off an unlock.
   let rewardChoices: RewardChoice[] | undefined;
   if (template.kind === "commercial" && draw() < BOARD.rewardChoiceShare) {

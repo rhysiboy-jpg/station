@@ -182,6 +182,10 @@ _Avoid_: Twist, event, mid-contract change
 The fictional agency, company or university a **Contract** is for. A campaign has its own small cast, drawn once from its seed, so the same names keep coming back.
 _Avoid_: Client, customer
 
+**Standing**:
+How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of their **Contracts** raises it a level; failing or abandoning one lowers it. A trusted or favoured sponsor offers bigger contracts, better paid.
+_Avoid_: Reputation, relationship, loyalty
+
 **Outcome notice**:
 A card that says how a **Contract** ended: what it paid, or what it cost and why it failed. A failure's card stays until dismissed.
 _Avoid_: Result popup, toast

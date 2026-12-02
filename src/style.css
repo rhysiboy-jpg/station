@@ -404,6 +404,10 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 /* A choice of reward: one button per reward, in a row under the offer. */
 .contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .contract .complication { grid-column: 1 / -1; display: grid; gap: 4px; padding: 4px 6px; border-left: 2px solid var(--warning); }
+/* Standing with a sponsor: new is quiet, trusted and favoured stand out. */
+.contract .standing { text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.contract .standing-1 { color: var(--good); }
+.contract .standing-2 { color: var(--sun); }
 .contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 
 /* The campaign's chapter: milestones and mission control's briefing. */

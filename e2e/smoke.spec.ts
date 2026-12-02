@@ -410,6 +410,27 @@ test("in a campaign, picks a reward when accepting a contract that offers a choi
   await expect(contracts.locator(".running")).toContainText("pays $9.0M off the airlock module");
 });
 
+test("in a campaign, Contracts shows the standing with each offer's sponsor", async ({ page }) => {
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const thermal = contractById("thermal-soak");
+  const offered = {
+    ...base,
+    campaign: {
+      ...campaign,
+      board: [
+        { offerId: 80, contract: contractById("sleep-study") },
+        { offerId: 81, contract: thermal },
+      ],
+      standing: { "Halden Biomedical": 2 },
+    },
+  };
+  await load(page, offered, "standing.json");
+  const contracts = await win(page, "contracts");
+  await expect(contracts.locator(".offer", { hasText: "Sleep study" }).locator(".standing")).toHaveText("favoured");
+  await expect(contracts.locator(".offer", { hasText: thermal.title }).locator(".standing")).toHaveText("new");
+});
+
 test("in a campaign, develops the airlock module", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
