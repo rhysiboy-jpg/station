@@ -126,6 +126,9 @@ export function dockingSpots(station: Station, arrivalId: number): DockingSpot[]
 }
 
 /** Where a spacecraft of this type could dock now. */
+/** Docking ports free right now for a visiting vehicle. */
+export const freeDockingPorts = (station: Station): number => spotsFor(station, "cargo-ship").length;
+
 function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
   if (!isSpacecraft(type)) return [];
   const own = MODULE_TYPES[type].ports[0];

@@ -531,7 +531,15 @@ export type Hold =
   /** At least this many lab racks working (powered and tended). */
   | { kind: "racks"; atLeast: number }
   /** Every module below this temperature, in °C. */
-  | { kind: "coolerThan"; celsius: number };
+  | { kind: "coolerThan"; celsius: number }
+  /** At least this many of an external equipment fitted on hardpoints and working. */
+  | { kind: "fitted"; equipment: EquipmentTypeId; atLeast: number }
+  /** A module of this type joined and online (powered, not failed). */
+  | { kind: "online"; module: ModuleTypeId }
+  /** At least this many docking ports free for a visiting vehicle. */
+  | { kind: "portsFree"; atLeast: number }
+  /** Every module of this type below a temperature, in °C; the rest may run warmer. */
+  | { kind: "moduleCooler"; module: ModuleTypeId; celsius: number };
 
 /** Something to reach before a challenge's time runs out. */
 export type Goal =
@@ -606,6 +614,18 @@ export const CHALLENGES = [
     holds: [
       { kind: "crew", atLeast: 6 },
       { kind: "racks", atLeast: 8 },
+    ],
+    goals: [],
+  },
+  {
+    id: "broadcast",
+    name: "Broadcast",
+    brief: "Keep 2 antennas working, and the lab online and below 23 °C, for 3 orbits.",
+    orbits: 3,
+    holds: [
+      { kind: "fitted", equipment: "antenna", atLeast: 2 },
+      { kind: "online", module: "lab" },
+      { kind: "moduleCooler", module: "lab", celsius: 23 },
     ],
     goals: [],
   },

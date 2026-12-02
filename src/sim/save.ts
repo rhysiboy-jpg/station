@@ -477,12 +477,7 @@ function readContract(value: unknown, field: string): Contract {
     const t = object(v, `${field}.${f}`);
     return { money: amount(t.money, `${field}.${f}.money`), publicInterest: amount(t.publicInterest, `${field}.${f}.publicInterest`) };
   };
-  const holds = array(k.holds, `${field}.holds`).map((v, i): Hold => {
-    const h = object(v, `${field}.holds.${i}`);
-    if (h.kind === "crew" || h.kind === "racks") return { kind: h.kind, atLeast: wholeNumber(h.atLeast, `${field}.holds.${i}.atLeast`) };
-    if (h.kind === "coolerThan") return { kind: "coolerThan", celsius: finite(h.celsius, `${field}.holds.${i}.celsius`) };
-    return fail(`Part of the save is broken: ${field}.holds.${i} isn't a hold the game knows.`);
-  });
+  const holds = array(k.holds, `${field}.holds`).map((v, i) => readHold(v, `${field}.holds.${i}`));
   const goals = array(k.goals, `${field}.goals`).map((v, i): Goal => {
     const g = object(v, `${field}.goals.${i}`);
     if (g.kind === "downlinked") return { kind: "downlinked", atLeast: amount(g.atLeast, `${field}.goals.${i}.atLeast`) };
@@ -520,6 +515,20 @@ function readContract(value: unknown, field: string): Contract {
   };
 }
 
+/** A contract's hold, of any kind the game knows. */
+function readHold(value: unknown, field: string): Hold {
+  const h = object(value, field);
+  if (h.kind === "crew" || h.kind === "racks" || h.kind === "portsFree") return { kind: h.kind, atLeast: wholeNumber(h.atLeast, `${field}.atLeast`) };
+  if (h.kind === "coolerThan") return { kind: "coolerThan", celsius: finite(h.celsius, `${field}.celsius`) };
+  if (h.kind === "fitted") {
+    if (typeof h.equipment !== "string" || !(h.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+    return { kind: "fitted", equipment: h.equipment as EquipmentTypeId, atLeast: wholeNumber(h.atLeast, `${field}.atLeast`) };
+  }
+  if (h.kind === "online") return { kind: "online", module: moduleTypeOf(h.module, `${field}.module`) };
+  if (h.kind === "moduleCooler") return { kind: "moduleCooler", module: moduleTypeOf(h.module, `${field}.module`), celsius: finite(h.celsius, `${field}.celsius`) };
+  return fail(`Part of the save is broken: ${field} isn't a hold the game knows.`);
+}
+
 function readComplication(
   value: unknown,
   field: string,
@@ -528,13 +537,7 @@ function readComplication(
   const c = object(value, field);
   if (c.kind !== "extension" && c.kind !== "tighter" && c.kind !== "addon") fail(`Part of the save is broken: ${field}.kind isn't a complication the game knows.`);
   if (typeof c.text !== "string") fail(`Part of the save is broken: ${field}.text isn't text.`);
-  let hold: Hold | undefined;
-  if (c.hold !== undefined) {
-    const h = object(c.hold, `${field}.hold`);
-    if (h.kind === "crew" || h.kind === "racks") hold = { kind: h.kind, atLeast: wholeNumber(h.atLeast, `${field}.hold.atLeast`) };
-    else if (h.kind === "coolerThan") hold = { kind: "coolerThan", celsius: finite(h.celsius, `${field}.hold.celsius`) };
-    else fail(`Part of the save is broken: ${field}.hold isn't a hold the game knows.`);
-  }
+  const hold = c.hold === undefined ? undefined : readHold(c.hold, `${field}.hold`);
   return {
     kind: c.kind,
     at: amount(c.at, `${field}.at`),

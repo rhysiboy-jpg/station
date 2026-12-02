@@ -18,8 +18,13 @@ import {
   type Hold,
   type RewardChoice,
   type UnlockId,
+  MODULE_TYPES,
+  type EquipmentTypeId,
+  type ModuleTypeId,
 } from "./content";
 import { nextRandom } from "./random";
+import { freeDockingPorts } from "./docking";
+import { hardpointsOf } from "./equipment";
 import { crewOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 import { CONTRACT_TEMPLATES, SPONSOR_WORDS, SPONSORS_PER_KIND, type ComplicationTemplate, type ContractTemplate, type SponsorKind } from "./templates";
@@ -39,6 +44,16 @@ export interface Capability {
   unlocks: UnlockId[];
   /** Standing with each sponsor, by name: 0 new, 1 trusted, 2 favoured. Absent is new. */
   standing?: Record<string, number>;
+  /** External equipment fitted on hardpoints, by type. */
+  fitted?: Partial<Record<EquipmentTypeId, number>>;
+  /** Hardpoints free to fit something on. */
+  freeHardpoints?: number;
+  /** Joined modules, by type. */
+  modules?: Partial<Record<ModuleTypeId, number>>;
+  /** The warmest module of each joined type, in °C. */
+  warmest?: Partial<Record<ModuleTypeId, number>>;
+  /** Docking ports free for a visiting vehicle. */
+  freePorts?: number;
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -65,7 +80,24 @@ export function capabilityOf(station: Station): Capability {
         !(c?.developing.some((d) => d.id === id) ?? false),
     ),
     standing: c?.standing ?? {},
+    ...layoutOf(station),
   };
+}
+
+/** What the station's layout offers, for sizing layout-based demands. */
+function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints" | "modules" | "warmest" | "freePorts"> {
+  const joined = station.modules.filter((m) => !m.attachment);
+  const fitted: Partial<Record<EquipmentTypeId, number>> = {};
+  const modules: Partial<Record<ModuleTypeId, number>> = {};
+  const warmest: Partial<Record<ModuleTypeId, number>> = {};
+  let freeHardpoints = 0;
+  for (const m of joined) {
+    for (const e of m.hardpoints) if (e) fitted[e] = (fitted[e] ?? 0) + 1;
+    freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken).length;
+    modules[m.type] = (modules[m.type] ?? 0) + 1;
+    warmest[m.type] = Math.max(warmest[m.type] ?? -Infinity, station.temperature[m.id] ?? NOMINAL_TEMPERATURE);
+  }
+  return { fitted, freeHardpoints, modules, warmest, freePorts: freeDockingPorts(station) };
 }
 
 /** A campaign's cast of sponsors: a few of each kind, drawn from its seed, the same every time. */
@@ -142,6 +174,39 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
       blanks.gb = String(gb);
       difficulty += 1 + step;
       alreadyMet = false;
+    } else if (demand.kind === "fitted") {
+      // What it has, and one or two more where it has free hardpoints; at least one.
+      const have = cap.fitted?.[demand.equipment] ?? 0;
+      const n = Math.max(1, have + Math.min(cap.freeHardpoints ?? 0, 1 + step));
+      holds.push({ kind: "fitted", equipment: demand.equipment, atLeast: n });
+      const name = EQUIPMENT_TYPES[demand.equipment].name.toLowerCase();
+      Object.assign(blanks, { count: String(n), equipment: n === 1 ? name : `${name}s` });
+      difficulty += Math.max(0, n - have) + 0.5;
+      alreadyMet &&= have >= n;
+    } else if (demand.kind === "online") {
+      const module = oneOf(demand.modules, cap, draw);
+      holds.push({ kind: "online", module });
+      blanks.module = MODULE_TYPES[module].name.toLowerCase().replace(/ module$/, "");
+      const has = (cap.modules?.[module] ?? 0) > 0;
+      difficulty += has ? 0.5 : 2;
+      alreadyMet &&= has;
+    } else if (demand.kind === "portsFree") {
+      const free = cap.freePorts ?? 0;
+      const n = Math.max(1, Math.min(Math.max(1, free), 1 + step));
+      holds.push({ kind: "portsFree", atLeast: n });
+      blanks.ports = n === 1 ? "1 docking port" : `${n} docking ports`;
+      // Ports kept free can't take cargo ships.
+      difficulty += 1 + Math.max(0, n - free);
+      alreadyMet &&= free >= n;
+    } else if (demand.kind === "moduleCooler") {
+      const module = oneOf(demand.modules, cap, draw);
+      const warm = cap.warmest?.[module] ?? NOMINAL_TEMPERATURE;
+      const celsius = Math.min(26, Math.max(18, Math.ceil(warm) + 1 - 2 * step));
+      holds.push({ kind: "moduleCooler", module, celsius });
+      Object.assign(blanks, { module: MODULE_TYPES[module].name.toLowerCase().replace(/ module$/, ""), celsius: String(celsius) });
+      const met = warm < celsius - 0.5 && (cap.modules?.[module] ?? 0) > 0;
+      difficulty += met ? 0.5 : 1 + Math.max(0, Math.ceil(warm) - celsius) / 2;
+      alreadyMet &&= met;
     } else {
       const hours = between(demand.rackHours);
       const width = between(demand.bandWidth);
@@ -224,11 +289,11 @@ function complicate(
       if (h.celsius - 2 < 20) return undefined;
       change.hold = { kind: "coolerThan", celsius: h.celsius - 2 };
       blanks.celsius = String(h.celsius - 2);
-    } else {
+    } else if (h.kind === "crew" || h.kind === "racks") {
       if (h.atLeast + 2 > 8) return undefined;
       change.hold = { kind: h.kind, atLeast: h.atLeast + 2 };
       blanks[h.kind] = String(h.atLeast + 2);
-    }
+    } else return undefined;
   } else {
     change.downlinkGB = Math.max(5, roundTo(cap.downlinkPerOrbit * k.orbits * 0.25, 5));
     blanks.gb = String(change.downlinkGB);
@@ -239,6 +304,13 @@ function complicate(
       ? { money: 0, publicInterest: Math.max(1, Math.round(k.publicInterest * t.payShare)) }
       : { money: halfMillion(k.money * t.payShare), publicInterest: 0 };
   return { kind: t.kind, at, text, ...change, reward };
+}
+
+/** One of a demand's modules: one the station has joined, if it has any of them. */
+function oneOf(modules: ModuleTypeId[], cap: Capability, draw: () => number): ModuleTypeId {
+  const had = modules.filter((m) => (cap.modules?.[m] ?? 0) > 0);
+  const from = had.length > 0 ? had : modules;
+  return from[Math.floor(draw() * from.length)] as ModuleTypeId;
 }
 
 /** Templates a board may draw from in this chapter. */

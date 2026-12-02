@@ -89,7 +89,14 @@ function canMeet(station: Station, k: Contract): boolean {
   const antenna = station.modules.some((m) => m.hardpoints.includes("antenna"));
   return (
     k.holds.every((h) =>
-      h.kind === "crew" ? crewAboard(station) >= h.atLeast : h.kind === "racks" ? racksWorking >= h.atLeast : hottest < h.celsius - 0.5,
+      h.kind === "crew"
+        ? crewAboard(station) >= h.atLeast
+        : h.kind === "racks"
+          ? racksWorking >= h.atLeast
+          : h.kind === "coolerThan"
+            ? hottest < h.celsius - 0.5
+            : // Layout-based holds: the autopilot leaves those to the player.
+              false,
     ) && k.goals.every(() => antenna)
   );
 }
@@ -238,7 +245,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit;
     // orbit 131 with $47.6M once contracts were generated from templates; orbit 113 with $60.9M once
     // story contracts came back to the board beside them; orbit 116 with $123.0M with complications
-    // (the reshuffled draws: the autopilot never answers them); orbit 111 with $74.2M with sponsor standing.
+    // (the reshuffled draws: the autopilot never answers them); orbit 111 with $74.2M with sponsor standing;
+    // orbit 119 with $85.5M once layout-based contracts joined the board (the autopilot leaves those).
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 

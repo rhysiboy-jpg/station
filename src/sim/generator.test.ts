@@ -33,7 +33,23 @@ for (const crew of [0, 2, 4, 6])
   for (const racks of [0, 2, 5])
     for (const lab of [false, true])
       for (const downlinkPerOrbit of [4.6, 9.2])
-        for (const hottest of [21, 24, 27]) capabilities.push({ crew, racks, lab, downlinkPerOrbit, hottest, unlocks: [] });
+        for (const hottest of [21, 24, 27]) {
+          // A layout too: equipment fitted, free hardpoints and docking ports, modules and how warm they run.
+          const i = capabilities.length;
+          capabilities.push({
+            crew,
+            racks,
+            lab,
+            downlinkPerOrbit,
+            hottest,
+            unlocks: [],
+            fitted: { antenna: i % 3, "solar-panel": (i >> 1) % 3 },
+            freeHardpoints: i % 4,
+            freePorts: i % 3,
+            modules: lab ? { habitat: 1, "life-support": 1, lab: 1 } : i % 5 === 0 ? {} : { habitat: 1, "life-support": 1 },
+            warmest: { habitat: hottest - 1, "life-support": hottest, lab: hottest - 2 },
+          });
+        }
 
 /** Every template filled in for every capability, across several seeds. */
 const generated: { template: (typeof CONTRACT_TEMPLATES)[number]; cap: Capability; contract: Contract }[] = [];
@@ -65,7 +81,7 @@ describe("contracts generated from templates", () => {
     for (const { contract } of generated) {
       for (const h of contract.holds) {
         if (h.kind === "coolerThan") expect(Number.isInteger(h.celsius)).toBe(true);
-        else expect(h.atLeast % 2).toBe(0);
+        else if (h.kind === "crew" || h.kind === "racks") expect(h.atLeast % 2).toBe(0);
       }
       for (const g of contract.goals) expect(g.atLeast % 5).toBe(0);
       expect((contract.reward.money * 2) % 1).toBe(0);
@@ -83,6 +99,38 @@ describe("contracts generated from templates", () => {
       // Data: no more than its antennas (or one it orders) could send in the time.
       for (const g of contract.goals) expect(g.atLeast).toBeLessThanOrEqual(Math.max(5, cap.downlinkPerOrbit * contract.orbits));
     }
+  });
+
+  it("size layout-based holds to the station's layout, never past what it could fit, free or keep cool", () => {
+    const kinds = new Set<string>();
+    for (const { cap, contract } of generated) {
+      for (const h of contract.holds) {
+        kinds.add(h.kind);
+        if (h.kind === "fitted") {
+          const have = cap.fitted?.[h.equipment] ?? 0;
+          expect(h.atLeast).toBeGreaterThanOrEqual(1);
+          expect(h.atLeast).toBeLessThanOrEqual(Math.max(1, have + (cap.freeHardpoints ?? 0)));
+          expect(h.atLeast - have).toBeLessThanOrEqual(2);
+        }
+        if (h.kind === "portsFree") {
+          expect(h.atLeast).toBeGreaterThanOrEqual(1);
+          expect(h.atLeast).toBeLessThanOrEqual(Math.max(1, cap.freePorts ?? 0));
+        }
+        if (h.kind === "moduleCooler") {
+          expect(h.celsius).toBeGreaterThanOrEqual(18);
+          expect(h.celsius).toBeLessThanOrEqual(26);
+        }
+        // A module the station has, when it has one of those asked about.
+        if (h.kind === "online" || h.kind === "moduleCooler") {
+          const template = CONTRACT_TEMPLATES.find((t) => t.id === contract.template);
+          const demand = template?.demands.find((d) => d.kind === h.kind);
+          const asked = demand && "modules" in demand ? demand.modules : [];
+          expect(asked).toContain(h.module);
+          if (asked.some((m) => (cap.modules?.[m] ?? 0) > 0)) expect(cap.modules?.[h.module] ?? 0).toBeGreaterThan(0);
+        }
+      }
+    }
+    for (const kind of ["fitted", "online", "portsFree", "moduleCooler"]) expect(kinds.has(kind), kind).toBe(true);
   });
 
   it("stretch: a demand is at or a step beyond what the station meets", () => {

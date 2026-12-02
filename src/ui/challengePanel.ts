@@ -40,7 +40,8 @@ export function renderChallenge(station: Station, actions: ChallengeActions): vo
     html.push(`<p class="muted">Orbit ${done.toFixed(1)} of ${challenge.orbits}</p>`);
     html.push("<ul>");
     for (const h of progress.holds) {
-      const value = h.kind === "coolerThan" ? `${h.value.toFixed(1)} °C` : `${h.value}`;
+      const value =
+        h.kind === "coolerThan" || h.kind === "moduleCooler" ? (Number.isFinite(h.value) ? `${h.value.toFixed(1)} °C` : "none joined") : `${h.value}`;
       const state = h.met ? `<span class="good">✓ ${value}</span>` : `<span class="bad">✗ ${value}${h.ticksToFail !== null ? ` · ${seconds(h.ticksToFail)}` : ""}</span>`;
       html.push(`<li><span>${h.label}</span>${state}</li>`);
     }

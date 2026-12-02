@@ -3,7 +3,11 @@ import { expect, test, type Page } from "@playwright/test";
 import {
   advance,
   applyCommand,
+  capabilityOf,
+  CONTRACT_TEMPLATES,
   contractById,
+  generateContract,
+  sponsorsFor,
   createCampaign,
   DOCKING_TICKS,
   dockingSpots,
@@ -429,6 +433,22 @@ test("in a campaign, Contracts shows the standing with each offer's sponsor", as
   const contracts = await win(page, "contracts");
   await expect(contracts.locator(".offer", { hasText: "Sleep study" }).locator(".standing")).toHaveText("favoured");
   await expect(contracts.locator(".offer", { hasText: thermal.title }).locator(".standing")).toHaveText("new");
+});
+
+test("in a campaign, a layout-based contract is offered, accepted, and shows its hold's light", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const template = CONTRACT_TEMPLATES.find((t) => t.id === "visiting-vehicle");
+  if (!template) throw new Error("no visiting-vehicle template");
+  const contract = { ...generateContract(template, capabilityOf(base), sponsorsFor(7), () => 0, 90), title: "Docking trial" };
+  await load(page, { ...base, campaign: { ...c, board: [{ offerId: 90, contract }] } }, "layout.json");
+  const contracts = await win(page, "contracts");
+  const offer = contracts.locator(".offer", { hasText: "Docking trial" });
+  await expect(offer).toContainText("1 docking port free");
+  await offer.locator("button[data-accept]").first().click();
+  const hold = contracts.locator(".running", { hasText: "Docking trial" }).locator(".hold");
+  await expect(hold).toContainText("1 docking port free");
+  await expect(hold.locator(".light.good")).toHaveCount(1);
 });
 
 test("in a campaign, develops the airlock module", async ({ page }) => {
