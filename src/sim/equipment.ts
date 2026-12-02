@@ -1,4 +1,5 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
+import { rememberedByKey } from "./memo";
 import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentTypeId } from "./content";
 import { facingCell, footprintOf, hardpointPositionsOf, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
@@ -65,8 +66,15 @@ function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = ne
 
 /** A module's hardpoints with their equipment and whether each is blocked or its cell taken. */
 export function hardpointsOf(station: Station, module: PlacedModule): HardpointState[] {
-  return hardpointStates(module, occupiedCells(station.modules), cellsInUse(station.modules));
+  const cells = cellsOf(station.modules);
+  return hardpointStates(module, cells.occupied, cells.inUse);
 }
+
+/** The cells modules take and those external equipment uses, worked out once per layout. */
+const cellsOf = rememberedByKey(
+  (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}:${m.hardpoints.join(",")}`).join("|"),
+  (modules: PlacedModule[]) => ({ occupied: occupiedCells(modules), inUse: cellsInUse(modules) }),
+);
 
 /** The equipment, if any, using the cell a hardpoint faces, other than its own. */
 function cellUserFacing(station: Station, module: PlacedModule, index: number): CellUser | undefined {

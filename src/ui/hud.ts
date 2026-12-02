@@ -1,30 +1,21 @@
 // HTML panels: station status (time, orbit, totals) and the module inspector.
 import { patch } from "./patch";
+import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import {
   AIR_LIMITS,
   moduleWaitsOf,
-  timeToShed,
   cutOffFromAirOf,
   levelAbove,
   levelBelow,
-  worseLevel,
-  WATER_LOW_FRACTION,
-  type Level,
   BATTERY_FLOORS,
-  failureOf,
-  dataOf,
-  heatOf,
-  lifeSupportOf,
   TEMPERATURE_LIMITS,
   EQUIPMENT_TYPES,
   LOWEST_PRIORITY,
   RACKS_PER_CREW,
   hardpointsOf,
   MODULE_TYPES,
-  campaignOf,
   crewSourceFor,
   orbitOf,
-  powerOf,
   TICKS_PER_SECOND_AT_1X,
   type EquipmentType,
   type EquipmentTypeId,
@@ -35,14 +26,9 @@ import {
   type Warning,
   type PlacedModule,
   type Station,
+  stationReadings,
 } from "../sim";
 
-const TIER_NAMES: Record<Priority, string> = {
-  1: "Life-critical systems",
-  2: "Water",
-  3: "Cooling",
-  4: "Science and comms",
-};
 
 const kw = (n: number) => `${n.toFixed(1)} kW`;
 const sideName = { north: "N", east: "E", south: "S", west: "W" } as const;
@@ -50,9 +36,13 @@ const sideName = { north: "N", east: "E", south: "S", west: "W" } as const;
 export function renderStatus(station: Station): void {
   const orbit = orbitOf(station);
 
-  const power = powerOf(station);
+  const power = stationReadings(station).power;
 
-  text("orbit-label", `Orbit ${orbit.orbit}`);
+  // Every headline row, from the one place that works them out.
+  for (const [id, line] of Object.entries(statusLines(station))) {
+    if (line.className === undefined) text(id, line.text);
+    else status(id, line.text, line.className);
+  }
   const phase = document.getElementById("phase-label");
   if (phase) {
     phase.textContent = orbit.phase === "day" ? "Day" : "Eclipse";
@@ -60,30 +50,7 @@ export function renderStatus(station: Station): void {
   }
   const marker = document.getElementById("orbit-marker");
   if (marker) marker.style.left = `${orbit.progress * 100}%`;
-  const seconds = Math.ceil(orbit.ticksToNextPhase / TICKS_PER_SECOND_AT_1X);
-  text("phase-countdown", `${orbit.phase === "day" ? "Eclipse" : "Sunrise"} in ${seconds}s at 1×`);
-
-  const balance = document.getElementById("power-balance");
-  if (balance) {
-    const net = `${power.balance >= 0 ? "+" : "−"}${kw(Math.abs(power.balance))}`;
-    balance.textContent = !power.powered ? "No power" : !power.supplied ? `Shedding · ${net}` : net;
-    balance.className = !power.powered ? "bad" : !power.supplied || power.balance < 0 ? "warn" : "good";
-  }
-  text(
-    "power-flow",
-    `${power.production.toFixed(1)} / ${power.draw.toFixed(1)}${power.draw < power.demand ? ` of ${power.demand.toFixed(1)}` : ""} kW`,
-  );
   const charge = power.capacity > 0 ? power.stored / power.capacity : 0;
-  const shed = timeToShed(power);
-  status(
-    "power-shed",
-    shed ? `${TIER_NAMES[shed.priority]} in ${Math.ceil(shed.ticks / TICKS_PER_SECOND_AT_1X)}s at 1×` : power.balance >= 0 ? "nothing: charging" : "–",
-    shed ? (shed.priority <= 2 ? "bad" : "warn") : "",
-  );
-  text(
-    "power-stored",
-    power.capacity > 0 ? `${power.stored.toFixed(2)} / ${power.capacity.toFixed(0)} kWh · ${Math.round(charge * 100)}%` : "none",
-  );
   const bar = document.getElementById("battery-bar");
   if (bar) {
     bar.hidden = power.capacity === 0;
@@ -100,52 +67,6 @@ export function renderStatus(station: Station): void {
     const fill = bar.querySelector<HTMLElement>(".fill");
     if (fill) fill.style.width = `${charge * 100}%`;
   }
-
-  const life = lifeSupportOf(station);
-  status("crew-total", `${life.crew} / ${life.beds} beds`, life.beds === 0 ? "muted" : "");
-  const airs = Object.values(life.modules).filter((a) => a.crew > 0 || a.co2 > 0 || a.o2 < 20.9);
-  if (airs.length === 0) status("air-worst", "fresh", "good");
-  else {
-    const o2 = Math.min(...airs.map((a) => a.o2));
-    const co2 = Math.max(...airs.map((a) => a.co2));
-    const level = worseLevel(levelBelow(o2, AIR_LIMITS.o2), levelAbove(co2, AIR_LIMITS.co2));
-    status("air-worst", `O₂ ${o2.toFixed(1)} · CO₂ ${co2.toFixed(2)}`, LEVEL_CLASS[level]);
-  }
-  text("air-oxygen", `${life.oxygen.toFixed(1)} kg`);
-  const water = life.water;
-  const waterLevel: Level =
-    water.capacity === 0 ? "ok" : water.stored === 0 ? "red" : water.stored < water.capacity * WATER_LOW_FRACTION ? "yellow" : "ok";
-  status(
-    "water-total",
-    water.capacity > 0 ? `${water.stored.toFixed(1)} / ${water.capacity.toFixed(0)} kg` : "no tanks",
-    water.capacity > 0 && life.crew > 0 ? LEVEL_CLASS[waterLevel] : "muted",
-  );
-
-  const heat = heatOf(station);
-  const hottest = Math.max(...Object.values(heat.modules).map((h) => h.temperature));
-  status("heat-worst", `${hottest.toFixed(1)} °C`, LEVEL_CLASS[levelAbove(hottest, TEMPERATURE_LIMITS)]);
-  const load = heat.networks.reduce((sum, n) => sum + n.load, 0);
-  const capacity = heat.networks.reduce((sum, n) => sum + n.capacity, 0);
-  status("heat-loop", `${load.toFixed(1)} / ${capacity.toFixed(1)} kW`, load > capacity ? "warn" : "good");
-
-  const data = dataOf(station);
-  status(
-    "data-flow",
-    `${data.produced.toFixed(1)} / ${Math.min(data.downlink, data.produced + data.stored).toFixed(1)} GB/h`,
-    data.produced === 0 && data.downlink === 0 ? "muted" : data.produced > data.downlink ? "warn" : "good",
-  );
-  const filling = data.capacity > 0 && data.stored >= data.capacity * 0.95;
-  status(
-    "data-stored",
-    data.capacity > 0 ? `${data.stored.toFixed(1)} / ${data.capacity} GB` : "no storage",
-    filling ? "warn" : data.capacity === 0 ? "muted" : "",
-  );
-  status(
-    "data-sent",
-    `${data.downlinked.toFixed(1)} GB${data.lost > 0.05 ? ` · ${data.lost.toFixed(1)} lost` : ""}`,
-    data.lost > 0.05 ? "warn" : "",
-  );
-  status("data-contact", data.contact ? "yes" : "no", data.contact ? "good" : "bad");
 }
 
 const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
@@ -176,7 +97,7 @@ export interface AlertActions {
 export function renderAlerts(station: Station, actions: AlertActions): void {
   const panel = document.getElementById("alerts");
   if (!panel) return;
-  const failure = failureOf(station);
+  const failure = stationReadings(station).failure;
   const name = (id: number) => {
     const module = station.modules.find((m) => m.id === id);
     return module ? MODULE_TYPES[module.type].name : "Module";
@@ -211,7 +132,6 @@ export function renderAlerts(station: Station, actions: AlertActions): void {
 }
 
 /** The CSS class for each warning level. */
-const LEVEL_CLASS: Record<Level, string> = { ok: "good", yellow: "warn", red: "bad" };
 
 
 function status(id: string, value: string, className: string): void {
@@ -242,8 +162,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   }
   panel.hidden = false;
   const type = MODULE_TYPES[module.type];
-  const power = powerOf(station).modules[module.id];
-  const failure = failureOf(station).modules[module.id];
+  const power = stationReadings(station).power.modules[module.id];
+  const failure = stationReadings(station).failure.modules[module.id];
 
   const html: string[] = [];
   html.push(`<h2>${type.name}</h2>`);
@@ -274,7 +194,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       `<p class="warn small">Cut off from the station's air: it's joined only through truss, which carries no air. Join it to a pressurised module.</p>`,
     );
   }
-  const ship = campaignOf(station)?.cargoShips.find((x) => x.moduleId === module.id);
+  const ship = stationReadings(station).campaign?.cargoShips.find((x) => x.moduleId === module.id);
   if (ship) {
     const items = (Object.entries(ship.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
     html.push(`<h3>Cargo</h3><dl class="totals">`);
@@ -310,7 +230,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(`</dl>`);
   }
 
-  const life = lifeSupportOf(station);
+  const life = stationReadings(station).lifeSupport;
   const air = life.modules[module.id];
   if (air) {
     const bedsFree = life.beds - life.crew;
@@ -359,7 +279,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
           `</select><button type="button" data-move>Move</button></span></dd>`,
       );
     }
-    const campaign = campaignOf(station);
+    const campaign = stationReadings(station).campaign;
     if (campaign && module.crew > 0) {
       const working = campaign.jobs.filter((j) => j.workersFrom.includes(module.id));
       const tending = module.crew - working.length;
@@ -382,7 +302,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(`</dl>`);
   }
 
-  const heatReport = heatOf(station);
+  const heatReport = stationReadings(station).heat;
   const heat = heatReport.modules[module.id];
   if (heat) {
     html.push(`<h3 class="net heat">Heat</h3><dl class="totals">`);
@@ -397,7 +317,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(`</dl>`);
   }
   // Connections: what each connection to a neighbour carries, against its capacity.
-  const powerConnections = powerOf(station).connections.filter((j) => j.a === module.id || j.b === module.id);
+  const powerConnections = stationReadings(station).power.connections.filter((j) => j.a === module.id || j.b === module.id);
   if (powerConnections.length > 0) {
     html.push(`<h3>Connections</h3><dl class="totals">`);
     for (const pj of powerConnections) {
@@ -417,7 +337,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   }
 
 
-  const data = dataOf(station).modules[module.id];
+  const data = stationReadings(station).data.modules[module.id];
   if (data && (data.produced > 0 || data.racksUntended > 0 || data.capacity > 0 || data.downlink > 0)) {
     html.push(`<h3 class="net data">Data</h3><dl class="totals">`);
     if (data.racksWorking + data.racksUntended > 0) {

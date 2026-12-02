@@ -1,5 +1,6 @@
 // Power: solar panels make it in Day, batteries store it, everything powered draws it.
 // In a shortage, equipment is shed by priority (ADR 0004).
+import { remembered, rememberedBy } from "./memo";
 import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, MODULE_TYPES, type Priority } from "./content";
 import { addLimits, FlowGraph, limitFlows, type ArcHandle } from "./flow";
 import { connectionLimitsOf, networksOf, type ConnectionLimit, type Network } from "./networks";
@@ -211,7 +212,14 @@ const SINK = 1;
  * Restarting: a module above the tier it ran last tick needs sunlight alone,
  * or full batteries, so equipment doesn't flicker as a battery gains charge.
  */
+const resolvedKept = rememberedBy<Station, Resolved>();
+
+/** A network's power resolved for this station value: the report and the tick's step share it. */
 function resolve(station: Station, network: Network, sunlit: boolean, findBottlenecks: boolean): Resolved {
+  return resolvedKept(station, `${network.moduleIds.join(",")}|${sunlit}|${findBottlenecks}`, () => resolveNetwork(station, network, sunlit, findBottlenecks));
+}
+
+function resolveNetwork(station: Station, network: Network, sunlit: boolean, findBottlenecks: boolean): Resolved {
   const modules = network.moduleIds.map((id) => moduleById(station, id));
   const graph = new FlowGraph(modules.length + 2);
   const nodes = new Map(modules.map((m, i) => [m.id, i + 2]));
@@ -412,10 +420,8 @@ function modulePower(station: Station, module: PlacedModule, sunlit: boolean, pl
   };
 }
 
-/** Current power figures for the station, each network, module and connection: what runs this coming tick. */
-export function powerOf(station: Station): PowerReport {
-  return powerReport(station, true);
-}
+/** Current power figures for the station, each network, module and connection: what runs this coming tick. Worked out once per station value. */
+export const powerOf: (station: Station) => PowerReport = remembered((station: Station) => powerReport(station, true));
 
 /**
  * The power report, optionally without working out which connections are

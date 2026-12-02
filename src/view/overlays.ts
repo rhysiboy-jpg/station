@@ -2,12 +2,8 @@
 // tint and a short figure per module. Reads state only.
 import {
   AIR_LIMITS,
-  dataOf,
-  heatOf,
-  lifeSupportOf,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
-  powerOf,
   TEMPERATURE_LIMITS,
   levelAbove,
   levelBelow,
@@ -18,6 +14,7 @@ import {
   type ModuleId,
   type PlacedPort,
   type Station,
+  stationReadings,
 } from "../sim";
 import { levelColour, palette } from "./palette";
 
@@ -68,7 +65,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
   let connections: ConnectionOverlay[] = [];
   switch (kind) {
     case "power": {
-      const power = powerOf(station);
+      const power = stationReadings(station).power;
       connections = connectionsFrom(power.connections);
       for (const [id, p] of Object.entries(power.modules)) {
         const net = p.production - p.draw;
@@ -81,7 +78,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
       break;
     }
     case "heat": {
-      const heat = heatOf(station);
+      const heat = stationReadings(station).heat;
       connections = connectionsFrom(heat.connections);
       for (const [id, h] of Object.entries(heat.modules)) {
         const level = levelAbove(h.temperature, TEMPERATURE_LIMITS);
@@ -94,7 +91,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
       break;
     }
     case "air": {
-      for (const [id, a] of Object.entries(lifeSupportOf(station).modules)) {
+      for (const [id, a] of Object.entries(stationReadings(station).lifeSupport.modules)) {
         const level = worseLevel(levelBelow(a.o2, AIR_LIMITS.o2), levelAbove(a.co2, AIR_LIMITS.co2));
         // Show whichever gas is closer to its limit.
         const co2Closer = a.co2 / AIR_LIMITS.co2.yellow > (21 - a.o2) / (21 - AIR_LIMITS.o2.yellow);
@@ -107,7 +104,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
       break;
     }
     case "water": {
-      for (const network of lifeSupportOf(station).water.networks) {
+      for (const network of stationReadings(station).lifeSupport.water.networks) {
         const fraction = network.capacity > 0 ? network.stored / network.capacity : 0;
         const level: Level = fraction === 0 ? "red" : fraction < WATER_LOW_FRACTION ? "yellow" : "ok";
         // One figure per network, on the module with the biggest tank (room for the text).
@@ -128,8 +125,8 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
     }
     case "bottlenecks": {
       // Every connection at its busiest across power and heat, bottlenecks named.
-      const power = powerOf(station);
-      const heat = heatOf(station);
+      const power = stationReadings(station).power;
+      const heat = stationReadings(station).heat;
       const key = (a: number, b: number) => (a < b ? `${a}-${b}` : `${b}-${a}`);
       const merged = new Map<string, ConnectionOverlay>();
       for (const [tag, flows] of [["P", power.connections], ["H", heat.connections]] as const) {
@@ -161,7 +158,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
     }
     case "data": {
       // Every module carries data; show what each makes, holds or sends.
-      for (const [id, d] of Object.entries(dataOf(station).modules)) {
+      for (const [id, d] of Object.entries(stationReadings(station).data.modules)) {
         const parts: string[] = [];
         if (d.produced > 0) parts.push(`+${d.produced.toFixed(0)} GB/h`);
         if (d.capacity > 0) parts.push(`${d.stored.toFixed(0)}/${d.capacity} GB`);

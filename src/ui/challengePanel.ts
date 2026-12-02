@@ -1,5 +1,5 @@
 // The challenge panel: pick a challenge (or free play), then follow its progress.
-import { CHALLENGES, CHALLENGE_LAPSE_TICKS, challengeOf, holdValueText, TICKS_PER_SECOND_AT_1X, type ChallengeId, type Station } from "../sim";
+import { CHALLENGES, CHALLENGE_LAPSE_TICKS, holdValueText, TICKS_PER_SECOND_AT_1X, type ChallengeId, type Station, stationReadings } from "../sim";
 import { bestFor, scoreBreakdown } from "./bests";
 import { patch } from "./patch";
 
@@ -16,7 +16,7 @@ const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}
 export function renderChallenge(station: Station, actions: ChallengeActions): void {
   const panel = document.getElementById("challenge");
   if (!panel) return;
-  const progress = challengeOf(station);
+  const progress = stationReadings(station).challenge;
   const html: string[] = [];
 
   if (!progress) {

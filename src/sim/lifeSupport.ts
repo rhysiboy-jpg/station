@@ -1,6 +1,7 @@
 // Crew and life support: each pressurised module has its own air, mixed slowly
 // with its neighbours by fans; water is held in tanks shared across each water
 // network. Equipment only works while power says it is running (ADR 0004).
+import { remembered } from "./memo";
 import {
   CREW,
   EQUIPMENT_TYPES,
@@ -77,7 +78,10 @@ function runningEquipment(module: PlacedModule, power: PowerReport): EquipmentTy
   return module.slots.flatMap((e, i) => (e && running[i] ? [EQUIPMENT_TYPES[e] as EquipmentType] : []));
 }
 
-export function lifeSupportOf(station: Station): LifeSupportReport {
+/** Air and water in every module and network. Worked out once per station value. */
+export const lifeSupportOf: (station: Station) => LifeSupportReport = remembered((station: Station) => lifeSupportReport(station));
+
+function lifeSupportReport(station: Station): LifeSupportReport {
   const modules: Record<ModuleId, ModuleAir> = {};
   let oxygen = 0;
   for (const module of station.modules) {

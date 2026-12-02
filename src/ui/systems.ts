@@ -2,10 +2,11 @@
 // and food in the campaign), each showing one figure, coloured green, yellow
 // or red, so the whole station reads at a glance. Clicking a chip opens that
 // system's detail below and, for a network, shows its overlay: detail on
-// demand, tied to the map. Each chip's figure comes from its detail's headline
-// row, so there's one source for every number.
-import { BATTERY_FLOORS, powerOf, type Station } from "../sim";
+// demand, tied to the map. Each chip's figure is its detail's headline row, from
+// the same status lines the panel shows, so there's one source for every number.
+import { BATTERY_FLOORS, type Station, stationReadings } from "../sim";
 import type { OverlayKind } from "../view/overlays";
+import { statusLines } from "./statusLines";
 
 export type SystemId = "power" | "heat" | "air" | "water" | "data" | "crew" | "food";
 
@@ -101,8 +102,9 @@ export function bindSystems(actions: SystemsActions): Systems {
   return {
     render(station) {
       const campaign = station.campaign !== null;
+      const lines = statusLines(station);
       // The Power chip fills to the batteries' charge, with a mark at each shedding floor.
-      const power = powerOf(station);
+      const power = stationReadings(station).power;
       const charge = power.capacity > 0 ? power.stored / power.capacity : null;
       const gauge = strip.querySelector<HTMLElement>('[data-system="power"]');
       if (gauge) {
@@ -124,9 +126,9 @@ export function bindSystems(actions: SystemsActions): Systems {
       for (const c of CHIPS) {
         const button = strip.querySelector<HTMLButtonElement>(`[data-system="${c.id}"]`) as HTMLButtonElement;
         const headline = campaign && c.campaignHeadline ? c.campaignHeadline : c.headline;
-        const source = document.getElementById(headline);
-        const text = source?.textContent ?? "–";
-        const level = source?.className ?? "";
+        const line = lines[headline];
+        const text = line?.text ?? "–";
+        const level = line?.className ?? "";
         const value = button.querySelector(".chip-value") as HTMLElement;
         // In the chip, "135 kg aboard" is just "135 kg": the chip is narrow, the label says Water.
         const shown = c.short && headline === c.headline ? c.short(text, level) : text.replace(/ aboard$/, "");

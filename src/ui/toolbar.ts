@@ -3,7 +3,7 @@
 // Development, Ledger), one at a time, and shows a badge when there's
 // something to see. Icons are drawn inline in the schematic style: thin
 // strokes in the current text colour, so they follow the palette.
-import { campaignOf, type Station } from "../sim";
+import { type Station, stationReadings } from "../sim";
 
 export type WindowId = "chapter" | "contracts" | "launches" | "jobs" | "development" | "cargo" | "money";
 
@@ -43,7 +43,7 @@ const TITLES: Record<WindowId, string> = {
 
 /** A badge for each button: a count, and whether it needs the player now. */
 function badges(station: Station): Partial<Record<WindowId, { text: string; alert: boolean }>> {
-  const c = campaignOf(station);
+  const c = stationReadings(station).campaign;
   if (!c) return {};
   const met = c.milestones.filter((m) => m.met).length;
   const developing = c.unlocks.filter((u) => u.status === "developing").length;

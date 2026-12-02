@@ -5,7 +5,7 @@
 // (its new terms, to take or refuse), and the news ticker along the bottom bar,
 // showing each new story in turn.
 import { complicationWords, outcomeWords } from "./contractCards";
-import { campaignOf, isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station } from "../sim";
+import { isSpacecraft, MODULE_TYPES, type ModuleTypeId, type Station, stationReadings } from "../sim";
 
 /** How long a notice stays, in ms, unless it's waiting for the player. */
 const NOTICE_MS = 7000;
@@ -79,7 +79,7 @@ export function bindNotices(actions: NoticeActions): Notices {
   };
 
   const snapshot = (station: Station) => {
-    const c = campaignOf(station);
+    const c = stationReadings(station).campaign;
     seenArrivals = new Set(c?.arrivals.map((a) => a.id) ?? []);
     docking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));
     newsSeen = c?.news.at(-1)?.tick ?? -1;
@@ -95,7 +95,7 @@ export function bindNotices(actions: NoticeActions): Notices {
       tickerText.textContent = "";
     },
     render(station) {
-      const c = campaignOf(station);
+      const c = stationReadings(station).campaign;
       ticker.hidden = !c;
       if (!c) return;
 
