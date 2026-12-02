@@ -66,7 +66,7 @@ describe("contract cards", () => {
     expect(card).toMatchObject({
       state: "running",
       terms: "5 orbits left · pays $4.0M",
-      lines: [{ text: "2 crew aboard", tone: "good", kind: "hold" }],
+      lines: [{ text: "2 crew aboard · now 2", tone: "good", kind: "hold" }],
       actions: [{ label: "Abandon", command: { type: "abandon-contract", contractId: id } }],
     });
     expect(card?.elapsed?.title).toMatch(/of its 6 orbits used/);

@@ -109,6 +109,16 @@ const READOUT_DELAY_MS = 350;
 /** How near an edge, in pixels, the pointer must be to read that edge's port. */
 const EDGE_PX = 12;
 let selectedId: number | null = null;
+/** A module a hovered contract line points out (#120), ringed until the pointer leaves the line. */
+let pointedOut: number | null = null;
+document.addEventListener("pointerover", (e) => {
+  const line = (e.target as Element | null)?.closest?.<HTMLElement>("[data-point-out]");
+  const next = line ? Number(line.dataset.pointOut) : null;
+  if (next !== pointedOut) {
+    pointedOut = next;
+    dirty = true;
+  }
+});
 let speed = 1;
 let overlay: OverlayKind | null = null;
 /** Whether any overlay has been shown this visit (the tour asks for one). */
@@ -402,6 +412,7 @@ async function start(): Promise<void> {
     view.dataset.originX = String(o.x);
     view.dataset.originY = String(o.y);
     view.dataset.zoom = String(zoom);
+    view.dataset.pointedOut = pointedOut === null ? "" : String(pointedOut);
 
     const world = new Container();
     world.position.set(o.x, o.y);
@@ -412,6 +423,7 @@ async function start(): Promise<void> {
       drawStation(station, {
         removing: tool?.kind === "remove" ? hovered?.id : undefined,
         selected: selectedId ?? undefined,
+        pointedOut: pointedOut ?? undefined,
         showFreeHardpoints: external,
         overlay: overlay ? overlayFor(overlay, station) : undefined,
         status: stationReadings(station).failure.modules,

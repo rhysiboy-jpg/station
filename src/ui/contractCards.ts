@@ -35,6 +35,8 @@ export interface CardLine {
   kind: "hold" | "goal" | "check" | "info";
   /** For a goal: how far along, 0 to 1. */
   progress?: number;
+  /** For a hold about one module: hovering the line points it out. */
+  moduleId?: number;
 }
 
 /** The rack an experiment runs in, picked from the lab racks fitted. */
@@ -102,8 +104,13 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     ...k.holds.map(
       (h): CardLine =>
         h.met
-          ? { text: h.label, tone: "good", kind: "hold" }
-          : { text: `${h.label} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}`, tone: "bad", kind: "hold" },
+          ? { text: `${h.label} · now ${h.now}`, tone: "good", kind: "hold", ...(h.moduleId === undefined ? {} : { moduleId: h.moduleId }) }
+          : {
+              text: `${h.label} · now ${h.now} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}`,
+              tone: "bad",
+              kind: "hold",
+              ...(h.moduleId === undefined ? {} : { moduleId: h.moduleId }),
+            },
     ),
     ...k.goals.map((g): CardLine => ({ text: `${g.label}: ${g.value.toFixed(1)} of ${g.target}`, tone: g.met ? "good" : "", kind: "goal", progress: Math.min(1, g.value / g.target) })),
   ];

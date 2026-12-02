@@ -1,6 +1,7 @@
 // HTML panels: station status (time, orbit, totals) and the module inspector.
 import { patch } from "./patch";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
+import { floorLabels } from "./powerGauge";
 import {
   o2Level,
   co2Level,
@@ -63,6 +64,12 @@ export function renderStatus(station: Station): void {
         mark.title = `${TIER_NAMES[Number(tier) as Priority]} (P${tier}) stop below ${Math.round(floor * 100)}%`;
         bar.append(mark);
       }
+    }
+    // What each floor sheds, in words (#119).
+    const labels = document.getElementById("floor-labels");
+    if (labels) {
+      labels.hidden = bar.hidden;
+      if (!labels.firstElementChild) labels.innerHTML = floorLabels().map((f) => `<li>${f.text}</li>`).join("");
     }
     const fill = bar.querySelector<HTMLElement>(".fill");
     if (fill) fill.style.width = `${charge * 100}%`;

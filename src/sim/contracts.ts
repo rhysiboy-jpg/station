@@ -2,7 +2,7 @@
 // few orbits. An accepted contract runs like a challenge timed from acceptance:
 // its holds must last its length (with the same grace), its goals must be met
 // within it. Met, it pays; missed or abandoned, it costs. Campaign only.
-import { holdLabel, holdReading, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
+import { holdLabel, holdNow, holdReading, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
   STANDING,
   BOARD,
@@ -125,7 +125,8 @@ export interface ContractProgress {
   /** Share of its length used so far, 0 to 1. */
   elapsed: number;
   /** Each hold, with how many ticks it has been broken in a row (0 while met). */
-  holds: (HoldProgress & { brokenTicks: number })[];
+  /** Each hold, with its reading now in words and the module it is about, if any (#120). */
+  holds: (HoldProgress & { brokenTicks: number; now: string; moduleId?: ModuleId })[];
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
 }
@@ -205,6 +206,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
         kind: hold.kind,
         label: holdLabel(hold),
         ...reading,
+        ...holdNow(station, hold, reading.value),
         ticksToFail: reading.met ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
         brokenTicks: reading.met ? 0 : (run.lapses[i] ?? 0),
       };

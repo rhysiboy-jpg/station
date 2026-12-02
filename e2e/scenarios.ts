@@ -47,6 +47,17 @@ export function sleepStudyRunning(ticksIn: number, crewless = false): Station {
   return crewless ? { ...running, modules: running.modules.map((m) => ({ ...m, crew: 0 })) } : running;
 }
 
+/** A contract keeping the habitat below 22 °C, running, with the habitat at 25 °C: its hold broken (#120). */
+export function warmHabitatContract(): Station {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const contract = { ...contractById("sleep-study"), holds: [{ kind: "moduleCooler" as const, module: "habitat" as const, celsius: 22 }] };
+  const offered = { ...base, campaign: { ...c, board: [{ offerId: 71, contract }] } };
+  const running = play(offered, { type: "accept-contract", offerId: 71 });
+  const habitat = running.modules.find((m) => m.type === "habitat")?.id ?? 0;
+  return { ...running, temperature: { ...running.temperature, [habitat]: 25 } };
+}
+
 /** Sleep study running, moments before a complication halfway: 3 orbits more, for $2M more. */
 export function complicationSoon(): Station {
   const base = createCampaign(7);

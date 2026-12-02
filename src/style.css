@@ -575,7 +575,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
 .panel .chip {
   display: grid;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto auto auto;
   gap: 1px;
   padding: 5px 6px;
   border-left: 3px solid var(--net, var(--line));
@@ -640,12 +640,11 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .readout strong { font-size: 12px; }
 .readout .net::before { margin-right: 6px; }
 
-/* The Power chip as the batteries' charge gauge: filled to the charge, with a mark at each shedding floor. */
-.panel .chip.gauge {
-  position: relative;
-  background: linear-gradient(to right, rgba(63, 210, 255, 0.28) var(--charge), transparent var(--charge));
-}
-.panel .chip.gauge:has(.chip-value.warn) { background: linear-gradient(to right, rgba(255, 225, 77, 0.3) var(--charge), transparent var(--charge)); }
-.panel .chip.gauge:has(.chip-value.bad) { background: linear-gradient(to right, rgba(255, 77, 94, 0.32) var(--charge), transparent var(--charge)); }
-.chip .floor { display: none; }
-.chip.gauge .floor { display: block; position: absolute; top: 0; bottom: 0; width: 1px; background: rgba(207, 227, 255, 0.45); pointer-events: none; }
+/* The Power chip's charge: a thin bar under its number, coloured by what it has shed (#119). */
+.chip-bar { display: block; height: 3px; margin-top: 2px; background: #050d18; border-radius: 2px; overflow: hidden; }
+.chip-bar[hidden] { display: none; }
+.chip-bar-fill { display: block; height: 100%; background: var(--power); }
+.chip-bar.warn .chip-bar-fill { background: var(--warning); }
+.chip-bar.bad .chip-bar-fill { background: var(--danger); }
+.floor-labels { margin: -6px 0 8px; padding: 0; list-style: none; font-size: 10px; color: var(--muted); }
+.floor-labels[hidden] { display: none; }
