@@ -1,7 +1,8 @@
 // The campaign's money, public interest and supplies: the figures in the status
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
-import { campaignOf, EQUIPMENT_TYPES, FOOD_LOW_ORBITS, TICKS_PER_ORBIT, type EquipmentTypeId, type Station } from "../sim";
+import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
+import { statusLines } from "./statusLines";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
@@ -18,7 +19,7 @@ function text(id: string, value: string, className?: string): void {
 }
 
 export function renderEconomy(station: Station): void {
-  const c = campaignOf(station);
+  const c = stationReadings(station).campaign;
   if (!c) return;
   const net = c.fundingPerOrbit - c.operatingCostPerOrbit;
   text("money", money(c.money), c.money < 0 ? "bad" : "");
@@ -30,15 +31,12 @@ export function renderEconomy(station: Station): void {
     flow.title = `Net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))} per orbit`;
   }
   text("public-interest", `${c.publicInterest.toFixed(1)} / 100`, c.publicInterest < 15 ? "warn" : "");
-  const orbits = (n: number | null) => (n === null ? "–" : n > 999 ? "999+ orbits" : `${Math.floor(n)} orbit${Math.floor(n) === 1 ? "" : "s"}`);
-  text(
-    "food",
-    c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft),
-    c.cargo.food <= 0 ? "bad" : c.foodOrbitsLeft !== null && c.foodOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
-  );
+  const lines = statusLines(station);
+  for (const id of ["food", "water-left"]) {
+    const line = lines[id];
+    if (line) text(id, line.text, line.className);
+  }
   text("water-hold", `${c.cargo.water.toFixed(1)} kg`);
-  // Until an orbit has measured how fast it goes, say how much there is.
-  text("water-left", c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft), c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "");
   text("seats", `${c.seats} (crew cap ${c.crewCap})`);
   const debt = document.getElementById("debt-note");
   if (debt) debt.hidden = c.canSpend;

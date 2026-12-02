@@ -1,6 +1,7 @@
 // Networks (ADR 0003): modules sharing one resource through their connections.
 import { carries, MODULE_TYPES, type Resource } from "./content";
 import type { PlacedPort } from "./geometry";
+import { rememberedBy } from "./memo";
 import { linksFor } from "./placement";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
 
@@ -10,8 +11,14 @@ export interface Network {
   moduleIds: ModuleId[];
 }
 
-/** The networks for one resource, recomputed from the current layout. */
+const networksKept = rememberedBy<Station, Network[]>();
+
+/** The networks for one resource, worked out once per station value. */
 export function networksOf(station: Station, resource: Resource): Network[] {
+  return networksKept(station, resource, () => findNetworks(station, resource));
+}
+
+function findNetworks(station: Station, resource: Resource): Network[] {
   // On hard difficulty an offline module drops out, cutting the network in two.
   // A module still joining (campaign) belongs to no network it can't connect to yet:
   // none while docking, only air while it waits for its hook-up.

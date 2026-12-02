@@ -1,6 +1,6 @@
 // The two full-screen announcements: the station abandoned (the only game
 // over) and a challenge won or failed. Each shows once and pauses the game.
-import { challengeOf, orbitOf, type Station } from "../sim";
+import { orbitOf, type Station, stationReadings } from "../sim";
 import { recordScore, scoreBreakdown } from "./bests";
 import { readBackups, readChapterSaves } from "./saves";
 
@@ -80,7 +80,7 @@ export function createBanners(actions: { pause(): void; changed(): void; restore
       const key = resultKey(station);
       if (key && key !== resultShownFor && !station.abandoned) {
         resultShownFor = key;
-        const progress = challengeOf(station);
+        const progress = stationReadings(station).challenge;
         const won = station.challenge?.outcome === "won";
         result.classList.toggle("won", won);
         const title = document.getElementById("challenge-result-title");

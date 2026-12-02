@@ -4,7 +4,7 @@
 // player chooses; "Later" leaves the choice in Launches. For a crew rotation,
 // it says who leaves, when, and which port frees, and asks which vehicle the
 // old crew go home in.
-import { campaignOf, connectionsOf, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station } from "../sim";
+import { connectionsOf, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
 
 export interface CrewPopupActions {
   current(): Station;
@@ -64,7 +64,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
   };
 
   const render = (station: Station) => {
-    const c = campaignOf(station);
+    const c = stationReadings(station).campaign;
     // A different station (a sandbox, or another save): nothing here to decide.
     if (!c) {
       later.clear();

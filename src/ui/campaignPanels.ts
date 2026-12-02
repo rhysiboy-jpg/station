@@ -2,7 +2,6 @@
 // queue. Buttons are handled by delegation on each container, so the panels
 // can be patched in place every frame without losing clicks.
 import {
-  campaignOf,
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
   launchPrice,
@@ -24,6 +23,7 @@ import {
   type Manifest,
   type ModuleTypeId,
   type Station,
+  stationReadings,
 } from "../sim";
 import { contractCards, money, type CardAction, type CardLine, type ContractCard } from "./contractCards";
 import { patch } from "./patch";
@@ -152,7 +152,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
 
   launchesEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
-    const c = campaignOf(actions.current());
+    const c = stationReadings(actions.current()).campaign;
     if (!button || !c) return;
     if (button.dataset.plan !== undefined) {
       openPlanner({ launchId: null, vehicle: "light-cargo", window: c.windows[0] ?? 0, manifest: { equipment: {}, food: 0, water: 0 } });
@@ -221,7 +221,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   });
 
   function renderPlanner(station: Station): void {
-    const c = campaignOf(station);
+    const c = stationReadings(station).campaign;
     if (!draft || !c) {
       if (!planner.hidden) closePlanner();
       return;
@@ -291,7 +291,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
 
   return {
     render(station) {
-      const c = campaignOf(station);
+      const c = stationReadings(station).campaign;
       if (!c) return;
       const launches: string[] = [];
       for (const l of c.launches) {

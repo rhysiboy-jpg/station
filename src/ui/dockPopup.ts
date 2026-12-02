@@ -2,7 +2,7 @@
 // crew capsule), it lists the free docking ports. Pointing at one previews
 // where the spacecraft would sit; picking one docks it there. "Later" leaves it
 // waiting in orbit, and Dock… in Launches brings the pop-up back.
-import { campaignOf, dockingSpots, equipmentCount, MODULE_TYPES, type DockingSpot, type Station } from "../sim";
+import { dockingSpots, equipmentCount, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
 
 export interface DockPopupActions {
   current(): Station;
@@ -61,7 +61,7 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
 
   const render = (station: Station) => {
     if (arrivalId === null) return;
-    const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
+    const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     if (!arrival) return close();
     const spots = dockingSpots(station, arrival.id);
     const key = `${arrival.id}:${spots.map((s) => `${s.moduleId}${s.side}`).join(",")}`;

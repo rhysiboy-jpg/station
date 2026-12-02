@@ -3,7 +3,7 @@
 // the chapter's guided first steps, which reuse the tour's card and follow the
 // Show hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
-import { campaignOf, CHAPTERS, type Station } from "../sim";
+import { CHAPTERS, type Station, stationReadings } from "../sim";
 import { hintsEnabled } from "./hints";
 import { patch } from "./patch";
 
@@ -58,7 +58,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void }): Ch
 
   const key = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
   const showBriefing = (s: Station) => {
-    const c = campaignOf(s);
+    const c = stationReadings(s).campaign;
     if (!c?.chapterTitle) return;
     (document.getElementById("briefing-title") as HTMLElement).textContent = `Chapter ${c.chapter}: ${c.chapterTitle}`;
     const body = document.getElementById("briefing-body") as HTMLElement;
@@ -89,7 +89,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void }): Ch
   return {
     render(station) {
       current = station;
-      const c = campaignOf(station);
+      const c = stationReadings(station).campaign;
       if (!c) {
         card.hidden = true;
         dialog.hidden = true;

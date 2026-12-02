@@ -1,5 +1,6 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
+import { rememberedByKey } from "./memo";
 import { facingCell, footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
 import { MODULE_TYPES, type Resource } from "./content";
 import type { ModuleId, PlacedModule, Station } from "./station";
@@ -129,11 +130,18 @@ export function linksFor(station: Station, resource: Resource): Connection[] {
   return connectionsOf(station).filter(({ a, b }) => passes(a.moduleId) && passes(b.moduleId));
 }
 
-/** Every Connection on the station, each listed once. */
+/** Every Connection on the station, each listed once. Worked out once per layout. */
 export function connectionsOf(station: Station): Connection[] {
+  return connectionsIn(station.modules);
+}
+
+/** A layout as text: each module's id, type, place and rotation. Connections depend on nothing else. */
+const layoutKey = (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}`).join("|");
+
+const connectionsIn = rememberedByKey(layoutKey, (modules: PlacedModule[]): Connection[] => {
   const connections: Connection[] = [];
-  station.modules.forEach((first, i) => {
-    for (const second of station.modules.slice(i + 1)) {
+  modules.forEach((first, i) => {
+    for (const second of modules.slice(i + 1)) {
       for (const port of portsOf(first)) {
         const match = portsOf(second).find((other) => portsAlign(port, other));
         if (match) {
@@ -143,4 +151,4 @@ export function connectionsOf(station: Station): Connection[] {
     }
   });
   return connections;
-}
+});

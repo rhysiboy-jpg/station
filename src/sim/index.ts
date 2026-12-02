@@ -119,3 +119,4 @@ export { CONTRACT_TEMPLATES, SPONSOR_WORDS } from "./templates";
 export type { ContractTemplate, Demand, SponsorKind } from "./templates";
 export { capabilityOf, generateContract, sponsorsFor } from "./generator";
 export type { Capability } from "./generator";
+export { stationReadings, type Readings } from "./readings";

@@ -5,13 +5,11 @@ import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   advance,
   applyCommand,
-  campaignOf,
   checkPlacement,
   createCampaign,
   createStation,
   cutOffFromAir,
   EQUIPMENT_TYPES,
-  failureOf,
   footprintOf,
   hardpointsOf,
   isSpacecraft,
@@ -37,6 +35,7 @@ import {
   type Rotation,
   type Station,
   waitingDecisions,
+  stationReadings,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -508,7 +507,7 @@ async function start(): Promise<void> {
         selected: selectedId ?? undefined,
         showFreeHardpoints: external,
         overlay: overlay ? overlayFor(overlay, station) : undefined,
-        status: failureOf(station).modules,
+        status: stationReadings(station).failure.modules,
         waits: station.campaign ? moduleWaitsOf(station) : undefined,
         pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
         labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
@@ -545,7 +544,7 @@ async function start(): Promise<void> {
     }
     if (dockPreview) world.addChild(drawGhost(dockPreview, true));
     // Crew outside on spacewalks.
-    for (const job of campaignOf(station)?.jobs ?? []) {
+    for (const job of stationReadings(station).campaign?.jobs ?? []) {
       if (!job.spacewalk || job.state !== "working") continue;
       const module = moduleById(job.moduleId);
       if (!module) continue;
@@ -756,14 +755,14 @@ const dockPopup = bindDockPopup({
   putOff: (id) => decisionPause.putOff({ kind: "dock", id }),
   current: () => station,
   dock: (arrivalId, spot) => {
-    const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
+    const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     if (!run({ type: "dock", arrivalId, position: spot.position, rotation: spot.rotation })) return false;
     dockPreview = null;
     say(`The ${arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
     return true;
   },
   preview: (arrivalId, spot) => {
-    const arrival = campaignOf(station)?.arrivals.find((a) => a.id === arrivalId);
+    const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     dockPreview = arrival && spot ? { type: arrival.module, position: spot.position, rotation: spot.rotation } : null;
     dirty = true;
   },
@@ -773,7 +772,7 @@ const crewPopup = bindCrewPopup({
   putOff: (id) => decisionPause.putOff({ kind: "crew", id }),
   current: () => station,
   decide: (decisionId, sendHome) => {
-    const rotation = campaignOf(station)?.decisions.find((d) => d.id === decisionId)?.rotation;
+    const rotation = stationReadings(station).campaign?.decisions.find((d) => d.id === decisionId)?.rotation;
     if (!run({ type: "decide-crew", decisionId, sendHome })) return false;
     say(
       rotation
