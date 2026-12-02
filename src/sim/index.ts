@@ -38,11 +38,11 @@ export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun, Attachment } from "./station";
-export { applyCommand, crewSourceFor } from "./commands";
+export { applyCommand, crewSourceFor, lockedFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsOf, cutOffFromAir } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
-export { footprintOf, portsOf, sizeOf } from "./geometry";
+export { facingCell, footprintOf, portsOf, sizeOf } from "./geometry";
 export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
 export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, BATTERY_FLOORS,
   CREW,
