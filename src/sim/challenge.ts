@@ -6,6 +6,7 @@ import {
   EQUIPMENT_TYPES,
   CHALLENGE_LAPSE_TICKS,
   CHALLENGES,
+  COLDEST_TARGET,
   NOMINAL_TEMPERATURE,
   SCORE,
   type Challenge,
@@ -120,7 +121,7 @@ const HOLD_KINDS: {
     },
     valueText: celsiusText,
     fields: { celsius: "number" },
-    tighten: (hold) => (hold.celsius - 2 < 20 ? undefined : { hold: { kind: "coolerThan", celsius: hold.celsius - 2 }, blanks: { celsius: String(hold.celsius - 2) } }),
+    tighten: (hold) => (hold.celsius - 2 < COLDEST_TARGET ? undefined : { hold: { kind: "coolerThan", celsius: hold.celsius - 2 }, blanks: { celsius: String(hold.celsius - 2) } }),
   },
   fitted: {
     label: (hold) => `${hold.atLeast} ${plural(EQUIPMENT_TYPES[hold.equipment].name.toLowerCase(), hold.atLeast)} fitted and working`,

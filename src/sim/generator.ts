@@ -8,6 +8,7 @@ import {
   BOARD,
   CONTRACTS,
   EQUIPMENT_TYPES,
+  COLDEST_TARGET,
   NOMINAL_TEMPERATURE,
   STANDING,
   UNLOCKS,
@@ -171,7 +172,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
     return { hold: { kind: "racks", atLeast: n }, blanks: { racks: String(n) }, difficulty: Math.max(0, n - cap.racks) / 2 + 1, met: false };
   },
   coolerThan: (_, { cap, step }) => {
-    const celsius = Math.min(27, Math.max(20, Math.ceil(cap.hottest) + 2 - 2 * step));
+    const celsius = Math.min(27, Math.max(COLDEST_TARGET, Math.ceil(cap.hottest) + 2 - 2 * step));
     const met = cap.hottest < celsius - 0.5;
     return {
       hold: { kind: "coolerThan", celsius },
@@ -215,7 +216,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
   moduleCooler: (demand, { cap, step, draw }) => {
     const module = oneOf(demand.modules, cap, draw);
     const warm = cap.warmest?.[module] ?? NOMINAL_TEMPERATURE;
-    const celsius = Math.min(26, Math.max(18, Math.ceil(warm) + 1 - 2 * step));
+    const celsius = Math.min(26, Math.max(COLDEST_TARGET, Math.ceil(warm) + 1 - 2 * step));
     const met = warm < celsius - 0.5 && (cap.modules?.[module] ?? 0) > 0;
     return {
       hold: { kind: "moduleCooler", module, celsius },

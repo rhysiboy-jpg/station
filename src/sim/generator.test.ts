@@ -8,6 +8,7 @@ import {
   BOARD,
   campaignOf,
   capabilityOf,
+  COLDEST_TARGET,
   CONTRACT_TEMPLATES,
   createCampaign,
   generateContract,
@@ -94,7 +95,8 @@ describe("contracts generated from templates", () => {
       for (const h of contract.holds) {
         if (h.kind === "crew") expect(h.atLeast).toBeLessThanOrEqual(8);
         if (h.kind === "racks") expect(h.atLeast).toBeLessThanOrEqual(8);
-        if (h.kind === "coolerThan") expect(h.celsius).toBeGreaterThanOrEqual(20);
+        // Cooling holds modules at the 21 °C set point, so nothing colder than 22 °C (#117).
+        if (h.kind === "coolerThan" || h.kind === "moduleCooler") expect(h.celsius).toBeGreaterThanOrEqual(COLDEST_TARGET);
       }
       // Data: no more than its antennas (or one it orders) could send in the time.
       for (const g of contract.goals) expect(g.atLeast).toBeLessThanOrEqual(Math.max(5, cap.downlinkPerOrbit * contract.orbits));
@@ -117,7 +119,7 @@ describe("contracts generated from templates", () => {
           expect(h.atLeast).toBeLessThanOrEqual(Math.max(1, cap.freePorts ?? 0));
         }
         if (h.kind === "moduleCooler") {
-          expect(h.celsius).toBeGreaterThanOrEqual(18);
+          expect(h.celsius).toBeGreaterThanOrEqual(COLDEST_TARGET);
           expect(h.celsius).toBeLessThanOrEqual(26);
         }
         // A module the station has, when it has one of those asked about.
@@ -142,7 +144,8 @@ describe("contracts generated from templates", () => {
 
   it("pay more for more difficulty, and little for what the station already meets", () => {
     for (const template of CONTRACT_TEMPLATES) {
-      const cap: Capability = { crew: 2, racks: 0, lab: true, downlinkPerOrbit: 4.6, hottest: 21, unlocks: [] };
+      // A warm station: one at the 21 °C set point already meets every cold target it could be asked.
+      const cap: Capability = { crew: 2, racks: 0, lab: true, downlinkPerOrbit: 4.6, hottest: 24, unlocks: [] };
       const easy = generateContract(template, cap, sponsorsFor(1), () => 0, 1);
       const hard = generateContract(template, cap, sponsorsFor(1), () => 0.99, 1);
       expect(hard.reward.money + hard.reward.publicInterest, template.id).toBeGreaterThan(easy.reward.money + easy.reward.publicInterest);
