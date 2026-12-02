@@ -397,14 +397,26 @@ export function createCampaign(seed: number): Station {
 const BOARD_TICKS = BOARD.refreshOrbits * TICKS_PER_ORBIT;
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
 
-/**
- * The campaign's part of a tick, run after the station's systems so it can see
- * what changed: events that move public interest, and at each orbit's end,
- * funding, operating cost and fade.
- */
-export function settleCampaign(before: Station, after: Station, power: PowerReport): Station {
-  const c = after.campaign;
-  if (!c) return after;
+/** What every stage of the campaign's tick can see: the tick's start and end, and the power then. */
+interface TickContext {
+  /** The station as the tick began. */
+  before: Station;
+  /** The station once its own systems had run this tick, before the campaign's stages. */
+  after: Station;
+  power: PowerReport;
+}
+
+/** One stage of the campaign's tick: the station in, the station out, its campaign updated. */
+type Stage = (station: Station, tick: TickContext) => Station;
+
+const campaignOfStation = (station: Station) => station.campaign as CampaignState;
+const withCampaign = (station: Station, changes: Partial<CampaignState>): Station => ({ ...station, campaign: { ...campaignOfStation(station), ...changes } });
+const withNewsAt = (station: Station, texts: string[]): Station =>
+  texts.length === 0 ? station : withCampaign(station, { news: [...campaignOfStation(station).news, ...texts.map((text) => ({ tick: station.tick, text, change: 0 }))] });
+
+/** Modules that went offline this tick, and crew evacuated from them, cost public interest, with news. */
+const events: Stage = (station, { before, after }) => {
+  const c = campaignOfStation(station);
   let publicInterest = c.publicInterest;
   const news = [...c.news];
   const happen = (event: PublicInterestEvent, moduleId: ModuleId) => {
@@ -414,129 +426,132 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
     publicInterest += moved;
     news.push({ tick: after.tick, text: text.replace("{module}", type ? MODULE_TYPES[type].name.toLowerCase() : "module"), change: moved });
   };
-
   for (const id of after.offline) {
     if (before.offline.includes(id)) continue;
     happen("module-offline", id);
     if ((before.modules.find((m) => m.id === id)?.crew ?? 0) > 0) happen("crew-evacuated", id);
   }
+  return withCampaign(station, { publicInterest, news });
+};
 
-  // Launches arriving unload into the hold. Water delivered isn't water used.
-  let { money, ledger, publicInterestAtOrbitStart, waterAtOrbitStart, waterUsedLastOrbit } = c;
-
-  // Contracts: a complication that comes is news; those that ended pay or cost, through one module.
+/** Contracts: a complication that comes is news; those that ended pay or cost, through one module. */
+const contracts: Stage = (station, { before, after, power }) => {
   const judged = judgeContracts(before, power);
-  for (const run of judged.complicated) {
-    const k = run.contract;
-    news.push({ tick: after.tick, text: `${k.sponsor} asks to change “${k.title}”: ${k.complication?.text ?? ""}`, change: 0 });
-  }
-  let ending: CampaignState = { ...c, money, publicInterest, news, contracts: judged.running, resting: c.resting.filter((r) => r.until > after.tick) };
+  const c = campaignOfStation(withNewsAt(station, judged.complicated.map((r) => `${r.contract.sponsor} asks to change “${r.contract.title}”: ${r.contract.complication?.text ?? ""}`)));
+  let ending: CampaignState = { ...c, contracts: judged.running, resting: c.resting.filter((r) => r.until > after.tick) };
   for (const end of judged.ended) ending = endContract(ending, end, after.tick);
-  ({ money, publicInterest } = ending);
-  news.splice(0, news.length, ...ending.news);
-  const { contracts, completed, resting, outcomes, nextOutcomeId, discounts, standing } = ending;
-  // The board is redrawn every few orbits, leaving out contracts already running,
-  // and topped up every orbit with contracts the station could meet.
-  let { board, random, nextOfferId } = c;
-  const refill = after.tick % BOARD_TICKS === 0 ? "fresh" : after.tick % TICKS_PER_ORBIT === 0 ? "top-up" : null;
-  if (refill) ({ board, random, nextOfferId } = fillBoard({ ...after, campaign: { ...ending, board, random, nextOfferId } }, refill));
+  return { ...station, campaign: ending };
+};
 
-  // Launches arriving wait in the dock queue, their cargo aboard: a crew launch
-  // as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
-  let { arrivals, nextArrivalId } = c;
+/** The board is redrawn every few orbits, and topped up every orbit, with contracts the station could meet. */
+const board: Stage = (station, { after }) => {
+  const refill = after.tick % BOARD_TICKS === 0 ? "fresh" : after.tick % TICKS_PER_ORBIT === 0 ? "top-up" : null;
+  return refill ? withCampaign(station, fillBoard(station, refill)) : station;
+};
+
+/**
+ * Launches arriving wait in the dock queue, their cargo aboard: a crew launch
+ * as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
+ */
+const arrivals: Stage = (station, { after }) => {
+  const c = campaignOfStation(station);
   const arriving = arrivingAt(c.launches, after.tick);
-  const record = { ...c.record, launchesArrived: c.record.launchesArrived + arriving.length };
+  if (arriving.length === 0) return station;
+  let { arrivals: queue, nextArrivalId } = c;
+  const news: string[] = [];
   for (const launch of arriving) {
     const { food, water, equipment } = launch.manifest;
     const cargo: Cargo = { food, water, equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
-    arrivals = [
-      ...arrivals,
+    queue = [
+      ...queue,
       { id: nextArrivalId, module, ...(launch.manifest.crew ? { crew: launch.manifest.crew } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo },
     ];
     nextArrivalId += 1;
     const n = launch.manifest.crew ?? 0;
-    news.push({
-      tick: after.tick,
-      text: n
+    news.push(
+      n
         ? `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a docking port for their capsule.`
         : module === "cargo-ship"
           ? `A cargo ship has arrived from the ${LAUNCH_VEHICLES[launch.vehicle].name.toLowerCase()}. Choose a docking port for it.`
           : `A ${MODULE_TYPES[module].name.toLowerCase()} has arrived. Choose a port for it to dock at.`,
-      change: 0,
-    });
+    );
   }
-  const launches = arriving.length > 0 ? c.launches.filter((l) => !arriving.includes(l)) : c.launches;
-
-  // What has finished docking unloads its supplies into the hold; unloaded cargo ships leave.
-  const docked = finishDocking({ ...after, campaign: { ...c, arrivals, nextArrivalId } });
-  for (const text of docked.news) news.push({ tick: after.tick, text, change: 0 });
-  waterAtOrbitStart += docked.water;
-  const handedOver = finishRotations(docked.station);
-  for (const text of handedOver.news) news.push({ tick: after.tick, text, change: 0 });
-  const departed = departShips(handedOver.station);
-  for (const text of departed.news) news.push({ tick: after.tick, text, change: 0 });
-  const dockedCampaign = departed.station.campaign as CampaignState;
-  const delivered = dockedCampaign.cargo;
-
-  // Crew eat from the hold, and the hold tops up the tanks.
-  const eaten = Math.min(delivered.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
-  const poured = topUpTanks(departed.station, delivered.water);
-  const cargo: CargoHold = { ...delivered, food: delivered.food - eaten, water: poured.hold };
-  const settled: Station = { ...departed.station, water: poured.water, campaign: { ...dockedCampaign, cargo } };
-
-  if (after.tick % TICKS_PER_ORBIT === 0) {
-    const aboard = waterAboard(settled);
-    waterUsedLastOrbit = waterAtOrbitStart - aboard;
-    waterAtOrbitStart = aboard;
-    const paid = fundingFor({ ...c, publicInterest });
-    const cost = operatingCostFor(after);
-    publicInterest = clampInterest(publicInterest - interest.fadePerOrbit);
-    money += paid - cost;
-    ledger = [
-      ...ledger,
-      { orbit: after.tick / TICKS_PER_ORBIT, funding: paid, operatingCost: cost, publicInterestChange: publicInterest - publicInterestAtOrbitStart },
-    ].slice(-CAMPAIGN_ECONOMY.ledgerOrbits);
-    publicInterestAtOrbitStart = publicInterest;
-  }
-
-  // Unlocks that have finished development.
-  const development = finishDevelopment(after);
-  for (const text of development.news) news.push({ tick: after.tick, text, change: 0 });
-
-  return stepChapters(stepJobs(before, {
-    ...settled,
-    campaign: {
-      ...c,
-      cargo,
-      money,
-      publicInterest,
-      publicInterestAtOrbitStart,
-      ledger,
-      news: news.slice(-CAMPAIGN_ECONOMY.newsKept),
-      waterAtOrbitStart,
-      waterUsedLastOrbit,
-      launches,
-      contracts,
-      completed,
-      resting,
-      board,
-      random,
-      nextOfferId,
-      arrivals,
+  return withNewsAt(
+    withCampaign(station, {
+      arrivals: queue,
       nextArrivalId,
-      deliveries: dockedCampaign.deliveries,
-      outcomes,
-      nextOutcomeId,
-      decisions: dockedCampaign.decisions,
-      nextDecisionId: dockedCampaign.nextDecisionId,
-      jobs: dockedCampaign.jobs,
-      nextJobId: dockedCampaign.nextJobId,
-      developing: development.developing,
-      developed: development.developed,
-      discounts,
-      standing,
-      record,
-    },
-  }));
+      launches: c.launches.filter((l) => !arriving.includes(l)),
+      record: { ...c.record, launchesArrived: c.record.launchesArrived + arriving.length },
+    }),
+    news,
+  );
+};
+
+/** What has finished docking unloads its supplies into the hold; handovers finish; unloaded cargo ships leave. */
+const docking: Stage = (station) => {
+  const docked = finishDocking(station);
+  const handedOver = finishRotations(docked.station);
+  const departed = departShips(handedOver.station);
+  // Water delivered isn't water used.
+  const waterAtOrbitStart = campaignOfStation(station).waterAtOrbitStart + docked.water;
+  return withNewsAt(withCampaign(departed.station, { waterAtOrbitStart }), [...docked.news, ...handedOver.news, ...departed.news]);
+};
+
+/** Crew eat from the hold, and the hold tops up the tanks. */
+const supplies: Stage = (station, { before }) => {
+  const hold = campaignOfStation(station).cargo;
+  const eaten = Math.min(hold.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
+  const poured = topUpTanks(station, hold.water);
+  return withCampaign({ ...station, water: poured.water }, { cargo: { ...hold, food: hold.food - eaten, water: poured.hold } });
+};
+
+/** At each orbit's end: water used, funding, operating cost (for the station as its systems left it), fade, and the ledger. */
+const orbitEnd: Stage = (station, { after }) => {
+  if (after.tick % TICKS_PER_ORBIT !== 0) return station;
+  const c = campaignOfStation(station);
+  const aboard = waterAboard(station);
+  const paid = fundingFor(c);
+  const cost = operatingCostFor(after);
+  const publicInterest = clampInterest(c.publicInterest - interest.fadePerOrbit);
+  return withCampaign(station, {
+    waterUsedLastOrbit: c.waterAtOrbitStart - aboard,
+    waterAtOrbitStart: aboard,
+    publicInterest,
+    money: c.money + paid - cost,
+    ledger: [
+      ...c.ledger,
+      { orbit: after.tick / TICKS_PER_ORBIT, funding: paid, operatingCost: cost, publicInterestChange: publicInterest - c.publicInterestAtOrbitStart },
+    ].slice(-CAMPAIGN_ECONOMY.ledgerOrbits),
+    publicInterestAtOrbitStart: publicInterest,
+  });
+};
+
+/** Unlocks that have finished development. */
+const development: Stage = (station, { after }) => {
+  const done = finishDevelopment(after);
+  return withNewsAt(withCampaign(station, { developing: done.developing, developed: done.developed }), done.news);
+};
+
+/** Crew work through the job queue; news is trimmed to what's kept. */
+const jobs: Stage = (station, { before }) => stepJobs(before, withCampaign(station, { news: campaignOfStation(station).news.slice(-CAMPAIGN_ECONOMY.newsKept) }));
+
+/** A chapter whose milestones are all met finishes, and the next begins. */
+const chapters: Stage = (station) => stepChapters(station);
+
+/** The campaign's tick, stage by stage, always in this order (ADR 0002). */
+const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, chapters];
+
+/**
+ * The campaign's part of a tick, run after the station's systems so it can see
+ * what changed: each stage in turn takes the station and returns it with its
+ * campaign updated, adding news as it goes.
+ */
+export function settleCampaign(before: Station, after: Station, power: PowerReport): Station {
+  if (!after.campaign) return after;
+  const tick: TickContext = { before, after, power };
+  return STAGES.reduce((station, stage) => stage(station, tick), after);
 }
+
+/** One stage of the campaign's tick on its own, for tests. */
+export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, chapters } as const;
