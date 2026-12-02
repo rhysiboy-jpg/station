@@ -313,6 +313,15 @@ Everything decided at the docking playtest is built, plus contract variety and a
 
 **Still to come**, from the arc and the first campaign build's "later" list: chapters 3 to 5 (wear, debris, damage and spare parts; controversial contracts and breakthroughs; greenhouse, harvester and workshop); partners; Easy and Hard; other orbits; long-stay crew effects (which would bring crew rotation back).
 
+**Next, in order** (decided 2026-12-02):
+
+1. **Playtest** chapters 1 and 2 with the checklist's sections 7 to 9: much of the campaign changed since the last one.
+2. **A money check**, if the playtest agrees money is easy: the automated run now ends chapter 2 with $85.5M to spare, about twice what it had before contract variety. A short balance pass on contract rewards and operating cost, since chapter 3's costs build on it.
+3. **Chapter 3, "Open for business"**, designed before it's built (a design session, then a spec, then tickets), as the campaign and docking were. It's the biggest change to the simulation since the prototype: new failure states, and closed hatches cutting the air network (which touches [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md)). The first slice is **Hatches** and **Leaks**: sealing off a module is the layout puzzle at its sharpest. Fires, wear, debris, spare parts and shielding build on them; controversial contracts stand apart.
+4. **Easy and Hard** after chapter 3: [ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md) already settles what they change, and they're best tuned once damage exists (Easy has none, Hard more).
+
+Partners, other orbits, chapters 4 and 5, and long-stay crew effects follow.
+
 ## Deferred
 
 Revisit after the prototype has been played:
