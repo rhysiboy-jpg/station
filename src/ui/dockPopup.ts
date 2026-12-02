@@ -10,9 +10,9 @@ export interface DockPopupActions {
   dock(arrivalId: number, spot: DockingSpot): boolean;
   /** Shows where it would sit, or clears the preview. */
   preview(arrivalId: number, spot: DockingSpot | null): void;
-  /** The pop-up has opened or closed: decisions pause the game. */
-  opened?(): void;
-  closed?(): void;
+  /** The player opened this Decision (it's in front of them again), or put it off with Later. */
+  bringBack?(arrivalId: number): void;
+  putOff?(arrivalId: number): void;
 }
 
 export interface DockPopup {
@@ -33,12 +33,10 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
   let shown = "";
 
   const close = () => {
-    const was = arrivalId;
     if (arrivalId !== null) actions.preview(arrivalId, null);
     arrivalId = null;
     shown = "";
     popup.hidden = true;
-    if (was !== null) actions.closed?.();
   };
 
   const spotAt = (button: Element | null): DockingSpot | undefined => {
@@ -56,7 +54,10 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
   ports.addEventListener("pointerover", hover);
   ports.addEventListener("focusin", hover);
   ports.addEventListener("pointerleave", () => arrivalId !== null && actions.preview(arrivalId, null));
-  document.getElementById("dock-popup-later")?.addEventListener("click", close);
+  document.getElementById("dock-popup-later")?.addEventListener("click", () => {
+    if (arrivalId !== null) actions.putOff?.(arrivalId);
+    close();
+  });
 
   const render = (station: Station) => {
     if (arrivalId === null) return;
@@ -92,11 +93,10 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
 
   return {
     open(id) {
-      const fresh = arrivalId === null;
       arrivalId = id;
       shown = "";
       popup.hidden = false;
-      if (fresh) actions.opened?.();
+      actions.bringBack?.(id);
       render(actions.current());
       (ports.querySelector("button") as HTMLButtonElement | null)?.focus({ preventScroll: true });
     },

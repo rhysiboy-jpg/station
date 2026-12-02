@@ -138,6 +138,27 @@ export interface CampaignState {
   standing: Record<string, number>;
 }
 
+/**
+ * A Decision waiting for the player: where a spacecraft docks (by arrival),
+ * whether an old crew capsule goes home (by crew decision), or whether to take
+ * a complication's new terms (by contract).
+ */
+export interface Decision {
+  kind: "dock" | "crew" | "complication";
+  id: number;
+}
+
+/** Every Decision waiting for the player. A rotation whose vehicle is picked is answered. */
+export function waitingDecisions(station: Station): Decision[] {
+  const c = station.campaign;
+  if (!c) return [];
+  return [
+    ...c.arrivals.filter((a) => isSpacecraft(a.module)).map((a): Decision => ({ kind: "dock", id: a.id })),
+    ...c.decisions.filter((d) => !d.rotation || d.rotation.leaving === null).map((d): Decision => ({ kind: "crew", id: d.id })),
+    ...c.contracts.filter((r) => r.complication === "pending").map((r): Decision => ({ kind: "complication", id: r.id })),
+  ];
+}
+
 export interface CampaignReport {
   seed: number;
   money: number;
@@ -181,6 +202,8 @@ export interface CampaignReport {
   outcomes: ContractOutcome[];
   /** Crew decisions waiting for the player, each with the old escape vehicles that could go home. */
   decisions: (CrewDecision & { oldVehicles: ModuleId[] })[];
+  /** Every Decision waiting for the player, oldest kind first: the game pauses for these. */
+  waiting: Decision[];
   chapter: number;
   /** The current chapter's title, or null past the last chapter. */
   chapterTitle: string | null;
@@ -263,6 +286,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
           leavesAt: delivery?.leavesAt ?? null,
         };
       }),
+    waiting: waitingDecisions(station),
     decisions: c.decisions.map((d) => ({
       ...d,
       oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment).map((m) => m.id),
