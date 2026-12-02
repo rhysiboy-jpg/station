@@ -3,7 +3,6 @@
 // can be patched in place every frame without losing clicks.
 import {
   campaignOf,
-  EXPERIMENT_PASS,
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
   launchPrice,
@@ -17,11 +16,6 @@ import {
   needsDockingPort,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
-  TICKS_PER_SECOND_AT_1X,
-  STANDING,
-  UNLOCKS,
-  type Contract,
-  type RewardChoice,
   type Command,
   type EquipmentTypeId,
   type JobReport,
@@ -31,6 +25,7 @@ import {
   type ModuleTypeId,
   type Station,
 } from "../sim";
+import { contractCards, money, type CardAction, type CardLine, type ContractCard } from "./contractCards";
 import { patch } from "./patch";
 
 const METHOD_KEY = "orbitwright.externalMethod";
@@ -64,7 +59,6 @@ export interface CampaignActions {
   decide(decisionId: number): void;
 }
 
-const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 const SUPPLY_STEP = 10;
 
@@ -120,17 +114,14 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     actions.changed();
   });
   const contractsEl = document.getElementById("contracts") as HTMLElement;
+  /** The commands the contracts window's buttons send, by their data-action index. */
+  let cardCommands: Command[] = [];
   contractsEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
     if (!button) return;
-    if (button.dataset.accept !== undefined) {
-      const reward = button.dataset.reward === undefined ? {} : { reward: Number(button.dataset.reward) };
-      actions.run({ type: "accept-contract", offerId: Number(button.dataset.accept), ...reward });
-    }
-    if (button.dataset.complication !== undefined) {
-      actions.run({ type: "decide-complication", contractId: Number(button.dataset.complication), take: button.dataset.take === "yes" });
-    }
-    if (button.dataset.abandon !== undefined) actions.run({ type: "abandon-contract", contractId: Number(button.dataset.abandon) });
+    // Each button sends the command its card gave it.
+    const command = button.dataset.action === undefined ? undefined : cardCommands[Number(button.dataset.action)];
+    if (command) actions.run(command);
   });
   // Choosing the rack an experiment runs in ("" pauses it).
   contractsEl.addEventListener("change", (e) => {
@@ -378,120 +369,53 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         });
       render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
 
-      const contracts: string[] = [];
-      for (const k of c.contracts) {
-        const check = (met: boolean, label: string) => `<li class="${met ? "good" : "warn"}">${met ? "✓" : "✗"} ${label}</li>`;
-        // A light per hold: green while held; red with how long it's been broken and how long until it fails.
-        const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
-        const lines = [
-          ...k.holds.map((h) =>
-            h.met
-              ? `<li class="good hold"><span class="light good"></span>${h.label}</li>`
-              : `<li class="bad hold"><span class="light bad"></span>${h.label} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}</li>`,
-          ),
-          ...k.goals.map(
-            (g) =>
-              `<li class="${g.met ? "good" : ""}">${g.label}: ${g.value.toFixed(1)} of ${g.target}` +
-              `<span class="job-bar goal-bar"><span style="width:${Math.round(Math.min(1, g.value / g.target) * 100)}%"></span></span></li>`,
-          ),
-        ];
-        const e = k.experiment;
-        if (e) {
-          const quality = e.quality === null ? "–" : `${Math.round(e.quality * 100)}%`;
-          const passing = e.quality === null || e.quality >= EXPERIMENT_PASS;
-          if (e.stage === "sending") {
-            lines.push(`<li class="good">✓ Passed at ${quality}. Sending results: ${e.dataSent.toFixed(1)} / ${e.dataGB} GB</li>`);
-          } else {
-            const racks = station.modules.flatMap((m) =>
-              m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: `${m.id}:${i}`, label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])),
-            );
-            const current = e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "";
-            lines.push(
-              `<li><select data-experiment="${k.id}" aria-label="Rack for ${k.contract.title}">` +
-                `<option value=""${current ? "" : " selected"}>${racks.length === 0 ? "No lab rack yet" : "Not running"}</option>` +
-                racks.map((r) => `<option value="${r.value}"${r.value === current ? " selected" : ""}>${r.label}</option>`).join("") +
-                `</select></li>`,
-              `<li class="${passing ? "" : "warn"}">Quality ${quality} (needs ${Math.round(EXPERIMENT_PASS * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours</li>`,
-            );
-            if (e.rack) {
-              const t = e.conditions.temperature;
-              lines.push(
-                check(e.conditions.powered, "Rack powered"),
-                check(e.conditions.tended, "Rack tended by crew"),
-                check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
-              );
-            }
-          }
-        }
-        const chosen = k.rewardChoice === undefined ? undefined : k.contract.rewardChoices?.[k.rewardChoice];
-        const pays =
-          k.contract.kind === "research"
-            ? `pays up to ${money(k.contract.reward.money)} and +${k.contract.reward.publicInterest} interest`
-            : chosen
-              ? `pays ${rewardWords(chosen)}`
-              : `pays ${money(k.contract.reward.money)}`;
-        contracts.push(
-          `<div class="contract running"><span><strong>${k.contract.title}</strong> ${sponsorWords(k.contract.sponsor, c.standing)}<br />` +
-            `<small>${Math.ceil(k.orbitsLeft)} orbit${Math.ceil(k.orbitsLeft) === 1 ? "" : "s"} left · ${pays}</small></span>` +
-            `<button type="button" data-abandon="${k.id}" title="Costs the same as missing it">Abandon</button>` +
-            `<span class="job-bar contract-bar" title="${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used"><span style="width:${Math.round(k.elapsed * 100)}%"></span></span>` +
-            `<ul class="conditions">${lines.join("")}</ul>${complicationOf(k)}</div>`,
-        );
-      }
-      // Offers the station can meet first; a teaser it can't meet yet, greyed, last.
-      for (const offer of [...c.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false))) {
-        const k = offer.contract;
-        // A choice of reward is picked by the button that accepts it.
-        const accept = offer.teaser
-          ? `<button type="button" disabled title="Develop and dock a lab to take research contracts">Accept</button>`
-          : k.rewardChoices
-            ? `<span class="reward-choices">${k.rewardChoices
-                .map((r, i) => `<button type="button" data-accept="${offer.offerId}" data-reward="${i}" title="Accept, for ${rewardWords(r)}">Take ${rewardWords(r)}</button>`)
-                .join("")}</span>`
-            : `<button type="button" data-accept="${offer.offerId}">Accept</button>`;
-        contracts.push(
-          `<div class="contract offer${offer.teaser ? " teaser" : ""}"><span><strong>${k.title}</strong> ${sponsorWords(k.sponsor, c.standing)}` +
-            `${offer.teaser ? ` <small class="needs">Needs a lab</small>` : ""}${k.template === undefined ? ` <small class="story">Story</small>` : ""}<br /><small>${k.brief}</small><br />` +
-            `<small>${k.orbits} orbits · ${
-              k.kind === "research"
-                ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
-                : k.rewardChoices
-                  ? `choose a reward · fee ${money(k.penalty.money)}`
-                  : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
-            }</small></span>${accept}</div>`,
-        );
-      }
-      if (c.board.length === 0) contracts.push(`<p class="muted">No offers right now.</p>`);
-      contracts.push(`<p class="muted">More offers each orbit; a fresh board at orbit ${orbitOfTick(c.boardRefreshesAt)}.</p>`);
-      render(contractsEl, contracts.join(""));
+      const { cards, notes } = contractCards(station, c);
+      cardCommands = [];
+      const html = [...cards.map((card) => cardHtml(card, (command) => cardCommands.push(command) - 1)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
+      render(contractsEl, html.join(""));
       renderPlanner(station);
     },
   };
 }
 
-/** A reward choice in words: "$6.0M", "+3 interest", "$9.0M off the lab". */
-function rewardWords(r: RewardChoice): string {
-  if (r.kind === "money") return money(r.money);
-  if (r.kind === "interest") return `+${r.publicInterest} interest`;
-  return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
-}
-
-/** A running contract's complication, while it waits for an answer: its new terms, and the choice. */
-function complicationOf(k: { id: number; contract: Contract; complication?: string }): string {
-  const comp = k.contract.complication;
-  if (!comp || k.complication !== "pending") return "";
-  const more = comp.reward.money > 0 ? `+${money(comp.reward.money)}` : `+${comp.reward.publicInterest} interest`;
+/** A contract card as markup: the card decides what it says and what its buttons send. */
+function cardHtml(card: ContractCard, command: (c: Command) => number): string {
+  const button = (a: CardAction) =>
+    a.command
+      ? `<button type="button" data-action="${command(a.command)}"${a.command.type === "accept-contract" ? " data-accept" : ""}${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`
+      : `<button type="button" disabled${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`;
+  const buttons = card.actions.length > 1 ? `<span class="reward-choices">${card.actions.map(button).join("")}</span>` : card.actions.map(button).join("");
+  const sponsor = `<small>${card.sponsor}</small> <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+  const tags = card.tags.map((t) => ` <small class="${t.className}">${t.text}</small>`).join("");
+  if (card.state !== "running") {
+    return (
+      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}"><span><strong>${card.title}</strong> ${sponsor}${tags}<br />` +
+      `<small>${card.brief ?? ""}</small><br /><small>${card.terms}</small></span>${buttons}</div>`
+    );
+  }
+  const line = (l: CardLine) =>
+    l.kind === "hold"
+      ? `<li class="${l.tone} hold"><span class="light ${l.tone}"></span>${l.text}</li>`
+      : l.kind === "goal"
+        ? `<li class="${l.tone}">${l.text}<span class="job-bar goal-bar"><span style="width:${Math.round((l.progress ?? 0) * 100)}%"></span></span></li>`
+        : `<li class="${l.tone}">${l.text}</li>`;
+  const tracked = card.lines.filter((l) => l.kind === "hold" || l.kind === "goal").map(line);
+  const p = card.rackPicker;
+  const picker = p
+    ? [
+        `<li><select data-experiment="${p.contractId}" aria-label="${p.label}">` +
+          p.options.map((o) => `<option value="${o.value}"${o.value === p.current ? " selected" : ""}>${o.label}</option>`).join("") +
+          `</select></li>`,
+      ]
+    : [];
+  const rest = card.lines.filter((l) => l.kind !== "hold" && l.kind !== "goal").map(line);
+  const share = Math.round((card.elapsed?.share ?? 0) * 100);
+  const comp = card.complication
+    ? `<div class="complication"><small>${card.complication.text}</small><span class="reward-choices">${card.complication.actions.map(button).join("")}</span></div>`
+    : "";
   return (
-    `<div class="complication"><small>${comp.text} (${more})</small>` +
-    `<span class="reward-choices"><button type="button" data-complication="${k.id}" data-take="yes">Take new terms</button>` +
-    `<button type="button" data-complication="${k.id}" data-take="no">Carry on</button></span></div>`
+    `<div class="contract running"><span><strong>${card.title}</strong> ${sponsor}<br /><small>${card.terms}</small></span>${buttons}` +
+    `<span class="job-bar contract-bar" title="${card.elapsed?.title ?? ""}"><span style="width:${share}%"></span></span>` +
+    `<ul class="conditions">${[...tracked, ...picker, ...rest].join("")}</ul>${comp}</div>`
   );
-}
-
-/** A sponsor's name, and the station's standing with them: new, trusted or favoured. */
-function sponsorWords(sponsor: string, standing: Record<string, number>): string {
-  const level = standing[sponsor] ?? 0;
-  const word = STANDING.levels[level] ?? "new";
-  const title = level === 0 ? "Meet their contracts to be trusted" : level === 1 ? "Trusted: bigger offers, better paid" : "Favoured: their biggest offers, best paid";
-  return `<small>${sponsor}</small> <small class="standing standing-${level}" title="${title}">${word}</small>`;
 }
