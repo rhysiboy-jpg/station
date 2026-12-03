@@ -467,8 +467,12 @@ Crew bringing a **Burnt out** **Module** back into service: a long **Job** using
 _Avoid_: Rebuild, restore
 
 **Launch stand-down**:
-A forecast stretch of several **Orbits** when every launch is grounded after a launch failure, so the **Station** must get by on what it already has aboard.
+A stretch of several **Orbits**, starting without warning when a launch fails, when every launch is grounded, so the **Station** must get by on its **Reserve**.
 _Avoid_: Grounding (fine in news text), launch freeze, embargo
+
+**Reserve**:
+How many **Orbits** the **Station** could last with no launches at all: the shortest of its **Food**, water, **Spare parts** and **Extinguishers**, allowing for the **Wear** it can expect.
+_Avoid_: Buffer, stockpile, margin
 
 **Burst**:
 The rare, sudden failure of a battery, likelier when it's worn or hot, which leaves it **Damaged** and starts a **Fire** in its **Module**.
