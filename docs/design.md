@@ -358,7 +358,7 @@ The session answered the playtest's four questions (what keeps contracts differe
   - **Host:** look after a **Visiting payload** or **Visitors** while docked.
   - **Experiment.**
 
-  Service and Build contracts come from chapter 1, Experiment and Host contracts from chapter 2.
+  Service and Build contracts come from chapter 1, Experiment and Host contracts from chapter 2. One simple Host contract (a student payload) comes from chapter 1, as an introduction.
 - **Sponsor tiers:**
   - **Local** offer always, **National** from public interest 40, **Flagship** from 65.
   - Bigger tiers pay more and ask more. Flagship experiments have a 2 °C band and a 70% pass mark.

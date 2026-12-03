@@ -262,9 +262,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(dockingPortsFreeAt(later, later.tick)).toBeGreaterThanOrEqual(1);
   });
 
-  it("offers variety (#150): from chapter 2, 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {
+  it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {
     const kinds: Set<string>[] = [];
-    const chapters: number[] = [];
     const sponsors = new Set<string>();
     const metAt = new Map<string, number>();
     const repeats: string[] = [];
@@ -273,7 +272,6 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
       const c = report(s);
       const orbit = Math.floor(s.tick / TICKS_PER_ORBIT);
       const seen = (kinds[orbit] ??= new Set());
-      chapters[orbit] = c.chapter;
       for (const o of c.board) {
         if (o.teaser) continue;
         seen.add(o.contract.work);
@@ -291,11 +289,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
       return decide(s);
     };
     await play(1, () => false, 100, watch);
-    // From chapter 2: chapter 1 offers only Service and Build work, by rule C2.
-    const windows = Array.from({ length: kinds.length - 9 }, (_, i) => i)
-      .filter((i) => (chapters[i] ?? 1) >= 2)
-      .map((i) => new Set(kinds.slice(i, i + 10).flatMap((k) => [...(k ?? [])])).size);
-    expect(windows.length).toBeGreaterThan(50);
+    const windows = Array.from({ length: kinds.length - 9 }, (_, i) => new Set(kinds.slice(i, i + 10).flatMap((k) => [...(k ?? [])])).size);
     console.log(`Variety: kinds per 10 orbits ${Math.min(...windows)} to ${Math.max(...windows)}; ${sponsors.size} sponsors; repeats ${repeats.length}.`);
     expect(Math.min(...windows)).toBeGreaterThanOrEqual(3);
     expect(repeats).toEqual([]);

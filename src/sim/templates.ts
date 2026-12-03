@@ -602,7 +602,8 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     id: "student-payload",
     kind: "commercial",
     work: "host",
-    fromChapter: 2,
+    // The one Host template in chapter 1: an introduction to hosting, with no antenna needed.
+    fromChapter: 1,
     sponsor: "university",
     demands: [{ kind: "payload", cooler: true, linked: false }],
     orbits: [3, 6],
