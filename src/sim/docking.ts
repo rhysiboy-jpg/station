@@ -32,6 +32,10 @@ export interface Arrival {
   rotation?: boolean;
   /** What it carries. */
   cargo?: Cargo;
+  /** The running Host contract it's for: its payload, or its visitors' capsule (#147). */
+  hostFor?: number;
+  /** Visitors aboard a Host contract's capsule. */
+  visitors?: number;
 }
 
 /**
@@ -87,6 +91,8 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const module = {
     ...newModule(station.nextModuleId, placement),
     crew: arrival.crew ?? 0,
+    ...(arrival.hostFor === undefined ? {} : { hostFor: arrival.hostFor }),
+    ...(arrival.visitors ? { visitors: arrival.visitors } : {}),
     attachment: { stage: "docking" as const, until: station.tick + DOCKING_TICKS },
   };
   return {
@@ -197,7 +203,11 @@ export function finishDocking(station: Station): { station: Station; news: strin
       );
       continue;
     }
-    if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment)) {
+    if (m.hostFor !== undefined) {
+      news.push(m.visitors ? `The visitors' capsule has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
+      continue;
+    }
+    if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment && x.hostFor === undefined)) {
       const rotation = delivery?.rotation ? { crew: m.crew, handoverUntil: station.tick + HANDOVER_TICKS, leaving: null } : undefined;
       next = {
         ...next,
@@ -237,7 +247,12 @@ export function departShips(station: Station): { station: Station; news: string[
       modules: station.modules.filter((m) => !gone.has(m.id)),
       campaign: { ...c, deliveries: c.deliveries.filter((d) => !gone.has(d.moduleId)) },
     },
-    news: leaving.map(() => "The cargo ship has left, freeing its docking port."),
+    news: leaving.map((d) => {
+      const m = station.modules.find((x) => x.id === d.moduleId);
+      if (m?.type === "payload") return "The visiting payload has left, freeing its docking port.";
+      if (m?.hostFor !== undefined) return "The visitors have gone home in their capsule, freeing its docking port.";
+      return "The cargo ship has left, freeing its docking port.";
+    }),
   };
 }
 
@@ -297,7 +312,7 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
   if (!decision) return refuseHome("no-such-decision", "That has already been decided.");
   const settled = { ...station, campaign: { ...c, decisions: c.decisions.filter((d) => d !== decision) } };
   const vehicle = sendHome === null ? undefined : station.modules.find((m) => m.id === sendHome);
-  const old = vehicle && vehicle.type === "crew-vehicle" && vehicle.id !== decision.capsuleId && !vehicle.attachment;
+  const old = vehicle && vehicle.type === "crew-vehicle" && vehicle.id !== decision.capsuleId && !vehicle.attachment && vehicle.hostFor === undefined;
   if (decision.rotation) {
     // A rotation: pick the vehicle the old crew go home in, when the handover is done.
     if (!vehicle || !old) return refuseHome("not-an-old-vehicle", "In a rotation the old crew go home: pick one of the escape vehicles that were already docked.");
@@ -309,7 +324,7 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
     return refuseHome("not-an-old-vehicle", "Pick one of the escape vehicles that were already docked.");
   }
   if (vehicle.crew > 0) return refuseHome("crew-aboard", "Move the crew out of that escape vehicle first.");
-  const seatsLeft = station.modules.filter((m) => m.id !== sendHome).reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+  const seatsLeft = station.modules.filter((m) => m.id !== sendHome).reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
   const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
   if (crew > seatsLeft) return refuseHome("too-few-seats", `There would be ${seatsLeft} escape seats for ${crew} crew. Keep it.`);
   return { ok: true, station: withNews(withoutSpacecraft(settled, sendHome), "The old escape vehicle has gone home empty, freeing its docking port.") };
@@ -360,7 +375,7 @@ export function finishRotations(station: Station): { station: Station; news: str
   let next = station;
   for (const d of c.decisions) {
     if (!d.rotation || d.rotation.handoverUntil > station.tick) continue;
-    const olds = next.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment);
+    const olds = next.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment && m.hostFor === undefined);
     const vehicle = olds.find((m) => m.id === d.rotation?.leaving) ?? olds[0];
     const campaign = next.campaign as NonNullable<Station["campaign"]>;
     next = { ...next, campaign: { ...campaign, decisions: campaign.decisions.filter((x) => x.id !== d.id) } };

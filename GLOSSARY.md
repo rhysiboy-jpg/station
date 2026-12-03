@@ -235,7 +235,7 @@ A **Contract** to have something done by a deadline, such as two antennas fitted
 _Avoid_: Construction contract, delivery contract
 
 **Host contract**:
-A **Contract** to look after a **Visiting payload** while it's docked: keeping it powered, cool and in touch with Earth.
+A **Contract** to look after a **Visiting payload** or **Visitors** while they're docked: keeping a payload powered, cool and in touch with Earth, or giving visitors a bed each. Its sponsor launches them free.
 _Avoid_: Hosting job
 
 **Experiment contract**:
@@ -257,6 +257,10 @@ _Avoid_: Subscription, standing order
 **Visitor**:
 A person a **Host contract** brings for a few **Orbits**, such as a researcher, a journalist or a tourist. They need a bed, air and food like crew, but do no **Jobs**, and leave in their own spacecraft. They pay well, because housing them costs.
 _Avoid_: Guest, tourist (for all visitors), passenger
+
+**Wish**:
+Something **Visitors** would love, such as a working lab: met at the end of their stay, it pays a bonus. Never required.
+_Avoid_: Request, demand
 
 **Leaning**:
 What a **Sponsor** prefers: the kinds of **Contract** it offers most, and whether it rewards speed, quality or reliability.

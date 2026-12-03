@@ -15,7 +15,7 @@ import {
   type EquipmentTypeId,
   type LaunchVehicleId,
 } from "./content";
-import { bedsOf, crewOf, type Station } from "./station";
+import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
 import { moduleUnlocked } from "./unlocks";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -70,7 +70,8 @@ export function launchWindowsAfter(tick: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => (first + i) * WINDOW_TICKS);
 }
 
-const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+// A visitors' capsule's seats are theirs (#147).
+const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
 
 const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTypeId, number][];
 
@@ -217,7 +218,8 @@ export function bookLaunch(
       c.arrivals.reduce((sum, a) => sum + MODULE_TYPES[a.module].seats, 0);
     const crew = crewOf(station.modules) + coming + manifest.crew - leaving;
     const seats = seatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
-    const beds = bedsOf(station.modules);
+    // Visitors sleep in beds too (#147).
+    const beds = bedsOf(station.modules) - visitorsOf(station.modules);
     if (crew > Math.min(beds, seats)) {
       return refuse(
         "no-room-for-crew",

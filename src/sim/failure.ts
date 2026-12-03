@@ -81,7 +81,7 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
   // Food is the station's, in the cargo hold: every crewed module feels a shortage.
   const food = station.campaign?.cargo.food;
   if (crewed && food !== undefined && MODULE_TYPES[module.type].pressurised) {
-    const perOrbit = (readings.life.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
+    const perOrbit = ((readings.life.crew + readings.life.visitors) * CREW.foodPerDay) / ORBITS_PER_DAY;
     add("food", foodLevel(food, perOrbit), food);
   }
 

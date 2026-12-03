@@ -16,6 +16,8 @@ import type { PowerReport } from "./power";
 import {
   bedsOf,
   crewOf,
+  peopleOf,
+  visitorsOf,
   isOffline,
   moduleById,
   offlineCutsNetworks,
@@ -49,6 +51,8 @@ export interface WaterNetwork {
 
 export interface LifeSupportReport {
   crew: number;
+  /** Visitors aboard (#147): not crew, but they breathe, eat and drink. */
+  visitors: number;
   beds: number;
   /** Air in each pressurised module. */
   modules: Record<ModuleId, ModuleAir>;
@@ -105,6 +109,7 @@ function lifeSupportReport(station: Station): LifeSupportReport {
   });
   return {
     crew: crewOf(station.modules),
+    visitors: visitorsOf(station.modules),
     beds: bedsOf(station.modules),
     modules,
     oxygen,
@@ -122,11 +127,12 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
   const pressurised = station.modules.filter((m) => MODULE_TYPES[m.type].pressurised && volumeOf(m) > 0);
   for (const m of pressurised) air[m.id] = { ...airOf(station, m) };
 
-  // Crew breathe.
+  // Crew and visitors breathe.
   for (const m of pressurised) {
     const gas = air[m.id] as Air;
-    gas.o2 = Math.max(0, gas.o2 - m.crew * CREW.oxygenPerDay * DAYS_PER_TICK);
-    gas.co2 += m.crew * CREW.co2PerDay * DAYS_PER_TICK;
+    const people = m.crew + (m.visitors ?? 0);
+    gas.o2 = Math.max(0, gas.o2 - people * CREW.oxygenPerDay * DAYS_PER_TICK);
+    gas.co2 += people * CREW.co2PerDay * DAYS_PER_TICK;
   }
 
   // Each water network: the oxygen generator splits water, crew drink, the recycler wins some back.
@@ -161,7 +167,7 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
       }
     }
 
-    const wanted = crewOf(members) * CREW.waterPerDay * DAYS_PER_TICK;
+    const wanted = peopleOf(members) * CREW.waterPerDay * DAYS_PER_TICK;
     const drunk = Math.min(stored, wanted);
     stored -= drunk;
     stored = Math.min(capacity, stored + recovery * Math.min(drunk, treatable * DAYS_PER_TICK));

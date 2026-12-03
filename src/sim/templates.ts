@@ -3,7 +3,7 @@
 // ranges over the contract holds and goals), how long it runs, its titles and
 // several shapes of brief with blanks, and how its reward scales with
 // difficulty. The generator fills one in for the station as it is.
-import type { ContractWork, EquipmentTypeId, ModuleTypeId, SponsorTier } from "./content";
+import type { ContractWork, EquipmentTypeId, Hold, ModuleTypeId, SponsorTier } from "./content";
 
 /** Who asks: a fictional organisation of this kind. Companies are named for their trade. */
 export type SponsorKind = "agency" | "company" | "university";
@@ -27,7 +27,11 @@ export type Demand =
   /** Docking ports kept free for a visiting vehicle: one, or two if it has them. */
   | { kind: "portsFree" }
   /** One of these modules kept below a temperature: one the station has, if it has any. */
-  | { kind: "moduleCooler"; modules: ModuleTypeId[] };
+  | { kind: "moduleCooler"; modules: ModuleTypeId[] }
+  /** A Host contract's payload, kept powered, and maybe kept cool and linked to an antenna, for its stay (#147). */
+  | { kind: "payload"; cooler: boolean; linked: boolean }
+  /** A Host contract's visitors: as many as spare beds allow, or a step more; half the time with one of these wishes. */
+  | { kind: "visitors"; wishes: Hold[] };
 
 /**
  * A complication a template's contracts can carry: when it comes (a share of
@@ -57,7 +61,8 @@ export interface ContractTemplate {
   /**
    * One-sentence briefs with blanks: {crew}, {racks}, {celsius}, {gb},
    * {orbits}, {hours}, {min}, {max}, {count} and {equipment} (e.g. "2" and
-   * "antennas"), {module} (e.g. "lab"), and {ports} (e.g. "1 docking port").
+   * "antennas"), {module} (e.g. "lab"), {ports} (e.g. "1 docking port") and
+   * {visitors} (e.g. "3 visitors").
    * At least three shapes per template.
    */
   briefs: string[];
@@ -428,6 +433,146 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     reward: { base: 5, perDifficulty: 5, perOrbit: 0.2, publicInterest: 1 },
     penaltyShare: 0.3,
     complications: [{ kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The programme is growing: {crew} crew aboard by the deadline, for more pay."] }],
+  },
+  // Host contracts (#147), from chapter 2: a sponsor's payload or visitors,
+  // launched free, docked at a port the player picks, for a stay.
+  {
+    id: "materials-exposure",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "company",
+    trade: "Materials",
+    demands: [{ kind: "payload", cooler: false, linked: true }],
+    orbits: [4, 8],
+    titles: ["Materials exposure test", "Sample carrier stay", "Coatings in vacuum"],
+    briefs: [
+      "Dock our sample carrier for {orbits} orbits: keep it powered and its readings coming home.",
+      "Host a tray of new materials for {orbits} orbits, powered and in touch with the ground.",
+      "Our samples need {orbits} orbits of real vacuum, with power and a data link to Earth.",
+    ],
+    reward: { base: 4, perDifficulty: 3, perOrbit: 0.5, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.4, texts: ["The results are good: keep the payload {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "sensor-trial",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "company",
+    trade: "Optics",
+    demands: [{ kind: "payload", cooler: true, linked: true }],
+    orbits: [4, 8],
+    titles: ["Sensor trial", "Star tracker test", "Infrared camera trial"],
+    briefs: [
+      "Host our sensor for {orbits} orbits: powered, below {celsius} °C, and sending its data.",
+      "Dock a new camera for {orbits} orbits; it needs power, a link, and to stay under {celsius} °C.",
+      "Keep our star tracker under {celsius} °C and linked to Earth for {orbits} orbits.",
+    ],
+    reward: { base: 4, perDifficulty: 3.5, perOrbit: 0.5, publicInterest: 0 },
+    penaltyShare: 0.35,
+    complications: [
+      { kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.4, texts: ["The results are good: keep the payload {orbits} orbits longer, for more pay."] },
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The sensor runs hot: keep it below {celsius} °C from now on, for more pay."] },
+    ],
+  },
+  {
+    id: "comms-payload",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "company",
+    trade: "Telecom",
+    demands: [{ kind: "payload", cooler: false, linked: true }],
+    orbits: [3, 7],
+    titles: ["Relay payload", "Laser link demo", "Radio trial"],
+    briefs: [
+      "Dock our relay for {orbits} orbits, powered and plugged into your antennas.",
+      "Host a laser terminal for {orbits} orbits: it needs power and a path to an antenna.",
+      "A new radio wants {orbits} orbits at your station, with power and a data link home.",
+    ],
+    reward: { base: 3.5, perDifficulty: 3, perOrbit: 0.5, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.4, texts: ["The results are good: keep the payload {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "student-payload",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "university",
+    demands: [{ kind: "payload", cooler: true, linked: false }],
+    orbits: [3, 6],
+    titles: ["Student payload", "Classroom experiment", "Cubesat trial"],
+    briefs: [
+      "Host our students' payload for {orbits} orbits, powered and below {celsius} °C.",
+      "A class built this: keep it powered and under {celsius} °C for {orbits} orbits.",
+      "Dock our student cubesat for {orbits} orbits; it must stay powered and below {celsius} °C.",
+    ],
+    reward: { base: 2, perDifficulty: 2.5, perOrbit: 0.3, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [
+      { kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.4, texts: ["The results are good: keep the payload {orbits} orbits longer, for more pay."] },
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The students' payload is running warm: below {celsius} °C from now on, for more pay."] },
+    ],
+  },
+  // Visitors pay HOSTING.visitorPay times a Service contract's rates (crew-health's).
+  {
+    id: "visiting-researchers",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "university",
+    demands: [{ kind: "visitors", wishes: [{ kind: "racks", atLeast: 1 }] }],
+    orbits: [3, 6],
+    titles: ["Visiting researchers", "Field trip in orbit", "Guest scientists"],
+    briefs: [
+      "Host our researchers, {visitors}, for {orbits} orbits: a bed each, air and food.",
+      "Our scientists want {orbits} orbits aboard: {visitors}, in their own capsule.",
+      "Give {visitors} a bed and a meal for {orbits} orbits; they'll bring their own ride.",
+    ],
+    reward: { base: 7.5, perDifficulty: 10, perOrbit: 0.75, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [1, 2], payShare: 0.4, texts: ["The visitors are loving it: they ask to stay {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "space-tourists",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "company",
+    trade: "Voyages",
+    demands: [{ kind: "visitors", wishes: [{ kind: "fitted", equipment: "antenna", atLeast: 1 }] }],
+    orbits: [3, 6],
+    titles: ["Orbital holiday", "Paying guests", "A week in space"],
+    briefs: [
+      "Our guests have paid a fortune: {visitors} for {orbits} orbits, a bed each, nothing to do.",
+      "Host {visitors} for {orbits} orbits, and let them call home live if you can.",
+      "Give {visitors} {orbits} orbits aboard: beds, air, food, and no chores.",
+    ],
+    reward: { base: 7.5, perDifficulty: 10, perOrbit: 0.75, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [1, 2], payShare: 0.4, texts: ["The visitors are loving it: they ask to stay {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "press-visit",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "company",
+    trade: "Broadcasting",
+    demands: [{ kind: "visitors", wishes: [{ kind: "racks", atLeast: 1 }, { kind: "fitted", equipment: "antenna", atLeast: 1 }] }],
+    orbits: [3, 5],
+    titles: ["Documentary crew", "Press visit", "Live from orbit"],
+    briefs: [
+      "A film crew of {visitors} for {orbits} orbits: beds, air, food, and something to film.",
+      "Host {visitors} from our newsroom for {orbits} orbits while they report from orbit.",
+      "Our presenters, {visitors}, want {orbits} orbits aboard for a series.",
+    ],
+    reward: { base: 7.5, perDifficulty: 10, perOrbit: 0.75, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [1, 2], payShare: 0.4, texts: ["The visitors are loving it: they ask to stay {orbits} orbits longer, for more pay."] }],
   },
 ];
 

@@ -330,7 +330,7 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (to.attachment?.stage === "docking") {
     return { ok: false, reason: "docking", message: "It's still docking. Crew can go aboard once it has docked." };
   }
-  if (to.crew + 1 > type.maxCrew) {
+  if (to.crew + (to.visitors ?? 0) + 1 > type.maxCrew) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
   }
   const modules = station.modules.map((m) =>

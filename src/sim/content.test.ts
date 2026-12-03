@@ -141,15 +141,15 @@ describe.each(modules)("module %s", (_id, type) => {
     expect(type.seats > 0 ? spacecraft : true).toBe(true);
   });
 
-  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub or a cargo ship", () => {
+  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub, a cargo ship or a visiting payload", () => {
     const spacecraft = type.ports.every((p) => "kind" in p && p.kind === "docking");
     expect(type.orderable).toBe(!spacecraft && type.name !== "Docking hub");
-    expect(type.buildable).toBe(type.name !== "Docking hub" && type.name !== "Cargo ship");
+    expect(type.buildable).toBe(!["Docking hub", "Cargo ship", "Visiting payload"].includes(type.name));
   });
 
-  it("M7: its own systems draw no more than 0.2 kW per cell", () => {
+  it("M7: its own systems draw no more than 0.2 kW per cell; a visiting payload, up to 2 kW", () => {
     expect(type.draw).toBeGreaterThanOrEqual(0);
-    expect(type.draw).toBeLessThanOrEqual(0.2 * cells + 1e-9);
+    expect(type.draw).toBeLessThanOrEqual(type.name === "Visiting payload" ? 2 : 0.2 * cells + 1e-9);
   });
 });
 
@@ -337,7 +337,7 @@ describe("unlocks (rule U2)", () => {
   });
 
   it("every module the campaign can't start with is behind an unlock, except spacecraft and the docking hub", () => {
-    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "docking-hub"];
+    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "payload", "docking-hub"];
     const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });

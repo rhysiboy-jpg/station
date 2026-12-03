@@ -4,12 +4,13 @@
 // it pays; missed or abandoned, it costs. The board, experiments,
 // complications and standing each have their own module. Campaign only.
 import { moneyMoved } from "./money";
-import { holdLabel, holdNow, holdReading, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
+import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
   BOARD,
   CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
+  HOSTING,
   LEANING,
   UNLOCKS,
   type Contract,
@@ -22,6 +23,7 @@ import { complicationDue, type ComplicationState } from "./complications";
 import { refuse, type ContractResult } from "./contractResult";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { templateOf } from "./generator";
+import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
 import { SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
@@ -47,6 +49,25 @@ export interface ContractRun {
   complication?: ComplicationState;
   /** A hold has lapsed at least once, which loses a reliability bonus (#145). */
   lapsed?: true;
+  /** A Host contract's guests: on their way, waiting for a port, or staying (#147). */
+  host?: HostRun;
+}
+
+/** Where a Host contract's guests are, and how their stay is going (#147). */
+export interface HostProgress {
+  kind: "payload" | "visitors";
+  /** Coming on the sponsor's launch; waiting in the dock queue; docking; docked and staying; or leaving. */
+  state: "coming" | "waiting" | "docking" | "staying";
+  /** Orbits until they arrive, while they're coming. */
+  orbitsToArrival: number;
+  /** Orbits of their stay done, and its length. */
+  stayed: number;
+  stay: number;
+  visitors: number;
+  /** A visitors' wish and whether it's met now: met at the end of their stay, it pays a bonus. */
+  wish: { label: string; met: boolean } | null;
+  /** Their module, once it's at a port. */
+  moduleId?: ModuleId;
 }
 
 export interface ContractProgress {
@@ -65,6 +86,7 @@ export interface ContractProgress {
   holds: (HoldProgress & { brokenTicks: number; now: string; moduleId?: ModuleId })[];
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
+  host: HostProgress | null;
 }
 
 /** A hand-written contract, by its id. */
@@ -98,8 +120,34 @@ export interface ContractOutcome {
   publicInterest: number;
 }
 
+/** Whether a Host contract's guests are docked and joined, so their holds are judged and their stay counts. */
+const guestsAboard = (station: Station, run: ContractRun) => {
+  const m = hostedModule(station, run.id);
+  return m !== undefined && !m.attachment;
+};
+
+function hostProgress(station: Station, run: ContractRun, power: PowerReport): HostProgress | null {
+  const host = run.contract.host;
+  if (!host || !run.host) return null;
+  const m = hostedModule(station, run.id);
+  const state = m ? (m.attachment ? "docking" : "staying") : run.host.arrived ? "waiting" : "coming";
+  return {
+    kind: host.kind,
+    state,
+    orbitsToArrival: Math.max(0, (run.host.arrives - station.tick) / TICKS_PER_ORBIT),
+    stayed: run.host.stayed / TICKS_PER_ORBIT,
+    stay: host.stay,
+    visitors: host.kind === "visitors" ? host.visitors : 0,
+    wish: host.kind === "visitors" && host.wish ? { label: holdLabel(host.wish), met: holdReading(station, host.wish, power).met } : null,
+    ...(m ? { moduleId: m.id } : {}),
+  };
+}
+
 export function contractProgress(station: Station, run: ContractRun, power: PowerReport): ContractProgress {
   const contract = run.contract;
+  // A Host contract's holds wait for its guests: nothing is judged until they've docked.
+  const waiting = contract.host !== undefined && !guestsAboard(station, run);
+  const host = hostedModule(station, run.id)?.id;
   return {
     id: run.id,
     contract,
@@ -108,19 +156,21 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
     orbitsLeft: Math.max(0, (run.acceptedTick + contract.orbits * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT),
     elapsed: Math.min(1, Math.max(0, (station.tick - run.acceptedTick) / (contract.orbits * TICKS_PER_ORBIT))),
     holds: contract.holds.map((hold, i) => {
-      const reading = holdReading(station, hold, power);
+      const reading = contractHoldReading(station, run.id, hold, power);
+      // A Build contract's holds are targets, never broken; a Host contract's wait for its guests.
+      const unjudged = reading.met || contract.work === "build" || waiting;
       return {
         kind: hold.kind,
         label: holdLabel(hold),
         ...reading,
-        ...holdNow(station, hold, reading.value),
-        // A Build contract's holds are targets, never broken.
-        ticksToFail: reading.met || contract.work === "build" ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
-        brokenTicks: reading.met || contract.work === "build" ? 0 : (run.lapses[i] ?? 0),
+        ...holdNow(station, hold, reading.value, isPayloadHold(hold) ? host : undefined),
+        ticksToFail: unjudged ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
+        brokenTicks: unjudged ? 0 : (run.lapses[i] ?? 0),
       };
     }),
     goals: contract.goals.map((goal) => goalReading(station, run, goal)),
     experiment: run.experiment && contract.experiment ? experimentProgress(station, power, run.experiment, contract.experiment) : null,
+    host: hostProgress(station, run, power),
   };
 }
 
@@ -163,6 +213,8 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     ...(offer.contract.experiment
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
       : {}),
+    // Its sponsor launches its guests, free, at the next window (#147).
+    ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
   };
   return {
     ok: true,
@@ -187,11 +239,13 @@ export function abandonContract(station: Station, contractId: number): ContractR
   const run = c.contracts.find((r) => r.id === contractId);
   if (!run) return refuse("no-such-contract", "There's no such contract running.");
   const left = { ...c, contracts: c.contracts.filter((r) => r !== run) };
-  return { ok: true, station: { ...station, campaign: endContract(left, { ...missed(run.contract, "abandoned"), contract: run.contract, met: false }, station.tick) } };
+  // Its guests, if it's hosting any, go home.
+  const ended = { ...station, campaign: endContract(left, { ...missed(run.contract, "abandoned"), contract: run.contract, met: false }, station.tick) };
+  return { ok: true, station: sendGuestsHome(ended, [run.id]) };
 }
 
-/** A contract that has ended, and what it pays or costs. */
-export type EndedContract = ContractEnding & { contract: Contract; met: boolean };
+/** A contract that has ended, and what it pays or costs; `runId` is the running contract's, when it was running. */
+export type EndedContract = ContractEnding & { contract: Contract; met: boolean; runId?: number };
 
 /** Outcomes kept for notices: enough for several orbits of endings. */
 const OUTCOMES_KEPT = 10;
@@ -297,6 +351,14 @@ function metWithBonus(ending: ContractEnding, contract: Contract, run: ContractR
   };
 }
 
+/** A visitors' wish met at the end of their stay pays `HOSTING.wishBonus` more (#147). */
+function withWish(ending: ContractEnding, contract: Contract, station: Station, power: PowerReport): ContractEnding {
+  const host = contract.host;
+  if (host?.kind !== "visitors" || !host.wish || !holdReading(station, host.wish, power).met) return ending;
+  const bonus = Math.max(0.5, Math.round(contract.reward.money * HOSTING.wishBonus * 2) / 2);
+  return { ...ending, text: `${ending.text} $${bonus.toFixed(1)}M more for “${holdLabel(host.wish)}”, as they wished.`, money: ending.money + bonus };
+}
+
 /**
  * One tick of judging every running contract, from the tick's starting state.
  * Returns the contracts still running, and how each finished one ended.
@@ -312,7 +374,12 @@ export function judgeContracts(
   for (const run of runs) {
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
-      ended.push({ ...(ok ? metWithBonus(met(contract, run.rewardChoice), contract, run, tick) : missed(contract, "missed", reason)), contract, met: ok });
+      ended.push({
+        ...(ok ? metWithBonus(withWish(met(contract, run.rewardChoice), contract, before, power), contract, run, tick) : missed(contract, "missed", reason)),
+        contract,
+        met: ok,
+        runId: run.id,
+      });
     if (before.abandoned) {
       finish(false, "the station was abandoned");
       continue;
@@ -321,9 +388,30 @@ export function judgeContracts(
     if (contract.experiment && run.experiment) {
       const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp);
       if (step.kind === "running") running.push({ ...run, experiment: step.experiment });
-      else if (step.kind === "delivered") ended.push({ ...metWithBonus(delivered(contract, step.quality), contract, run, tick, step.quality), contract, met: true });
-      else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false });
+      else if (step.kind === "delivered") ended.push({ ...metWithBonus(delivered(contract, step.quality), contract, run, tick, step.quality), contract, met: true, runId: run.id });
+      else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false, runId: run.id });
       else finish(false, step.reason);
+      continue;
+    }
+    if (contract.host && run.host) {
+      // A Host contract (#147): judged only while its guests are docked, until their stay is done.
+      const guests = contract.host.kind === "visitors" ? "the visitors" : "the payload";
+      if (!guestsAboard(before, run)) {
+        if (timeUp) finish(false, `${guests} never docked for their stay`);
+        else running.push(run);
+        continue;
+      }
+      const lapses = contract.holds.map((hold, i) => (contractHoldReading(before, run.id, hold, power).met ? 0 : (run.lapses[i] ?? 0) + 1));
+      const broken = contract.holds.findIndex((_, i) => (lapses[i] ?? 0) > CHALLENGE_LAPSE_TICKS);
+      const hold = contract.holds[broken];
+      if (hold) {
+        finish(false, `"${holdLabel(hold)}" broke for too long`);
+        continue;
+      }
+      const stayed = run.host.stayed + 1;
+      if (stayed >= contract.host.stay * TICKS_PER_ORBIT) finish(true);
+      else if (timeUp) finish(false, `${guests}' stay wasn't over in time`);
+      else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
       continue;
     }
     if (contract.work === "build") {

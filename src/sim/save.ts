@@ -9,6 +9,7 @@ import {
   type Contract,
   type Goal,
   type Hold,
+  type HostTerms,
   type RewardChoice,
   type Complication,
   type ContractId,
@@ -53,6 +54,7 @@ import {
 import { contractById, type ContractRun } from "./contracts";
 import type { Offer } from "./board";
 import type { ExperimentRun } from "./experiments";
+import type { HostRun } from "./hosting";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { holdFields, isHoldKind } from "./challenge";
@@ -171,6 +173,9 @@ function readModule(value: unknown, index: number): PlacedModule {
     hardpoints: mounts("hardpoints", moduleType.hardpoints.length, "external"),
     crew: wholeNumber(m.crew, `modules.${index}.crew`),
     ...(m.attachment === undefined ? {} : { attachment: readAttachment(m.attachment, `modules.${index}.attachment`) }),
+    // A Host contract's payload or visitors' capsule (#147); older saves have none.
+    ...(m.hostFor === undefined ? {} : { hostFor: wholeNumber(m.hostFor, `modules.${index}.hostFor`) }),
+    ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
   };
 }
 
@@ -281,7 +286,18 @@ const CAMPAIGN: Fields<Campaign> = {
   nextContractId: absentAs(wholeNumber, () => 1),
   // Campaigns saved before docking have no arrivals waiting.
   arrivals: absentAs(
-    list(shape<Campaign["arrivals"][number]>({ id: wholeNumber, module: moduleType, crew: optional(wholeNumber), cargo: optional(readCargoAt), rotation: flag })),
+    list(
+      shape<Campaign["arrivals"][number]>({
+        id: wholeNumber,
+        module: moduleType,
+        crew: optional(wholeNumber),
+        cargo: optional(readCargoAt),
+        rotation: flag,
+        // Host contracts' guests (#147); older saves have none.
+        hostFor: optional(wholeNumber),
+        visitors: optional(wholeNumber),
+      }),
+    ),
     () => [],
   ),
   nextArrivalId: absentAs(wholeNumber, () => 1),
@@ -429,7 +445,25 @@ function readContract(value: unknown, field: string): Contract {
       : { tier: k.tier === "local" || k.tier === "national" || k.tier === "flagship" ? k.tier : fail(`Part of the save is broken: ${field}.tier isn't a tier the game knows.`) }),
     ...(k.bonus === undefined ? {} : { bonus: readBonus(k.bonus, `${field}.bonus`) }),
     ...(k.pitch === undefined ? {} : { pitch: text(k.pitch, "pitch") }),
+    // Contracts saved before hosting (#147) host nothing.
+    ...(k.host === undefined ? {} : { host: readHost(k.host, `${field}.host`) }),
   };
+}
+
+/** A Host contract's guests: a payload, or visitors with a wish (#147). */
+function readHost(value: unknown, field: string): HostTerms {
+  const h = object(value, field);
+  const stay = wholeNumber(h.stay, `${field}.stay`);
+  if (h.kind === "payload") return { kind: "payload", stay };
+  if (h.kind === "visitors") {
+    return {
+      kind: "visitors",
+      stay,
+      visitors: wholeNumber(h.visitors, `${field}.visitors`),
+      ...(h.wish === undefined ? {} : { wish: readHold(h.wish, `${field}.wish`) }),
+    };
+  }
+  return fail(`Part of the save is broken: ${field}.kind isn't something to host the game knows.`);
 }
 
 /** A leaning's bonus on a contract (#145). */
@@ -514,6 +548,17 @@ function readContractRun(value: unknown, field: string): ContractRun {
         : fail(`Part of the save is broken: ${field}.complication isn't valid.`)),
     ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
     ...(r.lapsed === true ? { lapsed: true as const } : {}),
+    ...(r.host === undefined ? {} : { host: readHostRun(r.host, `${field}.host`) }),
+  };
+}
+
+/** A Host contract's guests on their way, waiting or staying (#147). */
+function readHostRun(value: unknown, field: string): HostRun {
+  const h = object(value, field);
+  return {
+    arrives: wholeNumber(h.arrives, `${field}.arrives`),
+    stayed: wholeNumber(h.stayed, `${field}.stayed`),
+    ...(h.arrived === true ? { arrived: true as const } : {}),
   };
 }
 

@@ -2,17 +2,17 @@ import { describe, expect, it } from "vitest";
 import { MODULE_TYPES } from "./index";
 
 describe("module types", () => {
-  it("include the six prototype modules, and the campaign's airlock module, escape vehicle, cargo ship, docking hub and docking node", () => {
+  it("include the six prototype modules, and the campaign's airlock module, escape vehicle, cargo ship, visiting payload, docking hub and docking node", () => {
     expect(Object.keys(MODULE_TYPES).sort()).toEqual(
-      ["airlock", "cargo-ship", "core-node", "corridor", "crew-vehicle", "docking-hub", "docking-node", "habitat", "lab", "life-support", "truss"].sort(),
+      ["airlock", "cargo-ship", "core-node", "corridor", "crew-vehicle", "docking-hub", "docking-node", "habitat", "lab", "life-support", "payload", "truss"].sort(),
     );
   });
 
-  it("mark only the truss as unpressurised", () => {
+  it("mark only the truss and a visiting payload as unpressurised", () => {
     const unpressurised = Object.entries(MODULE_TYPES)
       .filter(([, type]) => !type.pressurised)
       .map(([id]) => id);
-    expect(unpressurised).toEqual(["truss"]);
+    expect(unpressurised.sort()).toEqual(["payload", "truss"]);
   });
 });
 

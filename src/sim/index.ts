@@ -16,7 +16,8 @@ export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, nee
 export { moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
-export type { ContractOutcome, ContractProgress, ContractRun, EndedContract } from "./contracts";
+export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
+export { hostArrival, hostedModule, type HostRun } from "./hosting";
 export type { BoardFill, Offer } from "./board";
 export type { ExperimentProgress, ExperimentRun, RackRef } from "./experiments";
 export type { LaunchOrder, LaunchRejection, LaunchReport, Manifest, VehiclePick } from "./launches";
@@ -82,6 +83,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   STORY_SPONSORS,
   EXPERIMENT_PASS,
   FLAGSHIP_EXPERIMENT,
+  HOSTING,
+  type HostTerms,
   passMarkOf,
   UNLOCKS,
   ROBOTIC_ARM,

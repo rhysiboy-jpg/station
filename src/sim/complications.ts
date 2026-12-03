@@ -56,6 +56,8 @@ function withComplication(station: Station, run: ContractRun, comp: Complication
     holds: comp.hold ? k.holds.map((h) => (h.kind === comp.hold?.kind ? comp.hold : h)) : k.holds,
     goals,
     ...(k.experiment && comp.rackHours ? { experiment: { ...k.experiment, rackHours: k.experiment.rackHours + comp.rackHours } } : {}),
+    // A longer stay for a Host contract's guests (#147).
+    ...(k.host && comp.orbits > 0 ? { host: { ...k.host, stay: k.host.stay + comp.orbits } } : {}),
     reward: { money: k.reward.money + extra.money, publicInterest: k.reward.publicInterest + extra.publicInterest },
     // A choice of reward grows with it: more money, more interest, or more off the unlock.
     ...(k.rewardChoices

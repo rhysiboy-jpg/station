@@ -10,6 +10,8 @@ import {
   EQUIPMENT_TYPES,
   COLDEST_TARGET,
   FLAGSHIP_EXPERIMENT,
+  HOSTING,
+  type HostTerms,
   NOMINAL_TEMPERATURE,
   LEANING,
   SPONSOR_TIERS,
@@ -36,7 +38,7 @@ import { tightenHold, warmestOf } from "./challenge";
 import { does } from "./equipmentRoles";
 import { freeDockingPorts } from "./docking";
 import { hardpointsOf } from "./equipment";
-import { crewOf, type Station } from "./station";
+import { bedsOf, crewOf, peopleOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 import { CAST_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
 
@@ -67,6 +69,10 @@ export interface Capability {
   freePorts?: number;
   /** Public interest now, which opens the bigger sponsor tiers. Absent is 0: Local sponsors only. */
   publicInterest?: number;
+  /** Beds free beyond everyone aboard, for visitors (#147). Absent is none. */
+  spareBeds?: number;
+  /** An antenna fitted, for a payload's data link. */
+  antenna?: boolean;
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -98,6 +104,8 @@ export function capabilityOf(station: Station): Capability {
     ),
     standing: c?.standing ?? {},
     publicInterest: c?.publicInterest ?? 0,
+    spareBeds: Math.max(0, bedsOf(station.modules) - peopleOf(station.modules)),
+    antenna: fitted.includes("antenna"),
     ...layoutOf(station),
   };
 }
@@ -206,6 +214,10 @@ interface SizeContext {
 /** A demand sized for the station: what it adds to the contract, how hard it is, and whether it's met already. */
 interface Sized {
   hold?: Hold;
+  /** More holds, for a demand that brings several (a payload's). */
+  holds?: Hold[];
+  /** A Host contract's guests; the stay is filled in from its length. */
+  host?: DistributiveOmit<HostTerms, "stay">;
   goal?: Goal;
   experiment?: Contract["experiment"];
   blanks: Record<string, string>;
@@ -214,6 +226,7 @@ interface Sized {
 }
 
 type DemandOf<K extends Demand["kind"]> = Extract<Demand, { kind: K }>;
+type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 const moduleWord = (type: ModuleTypeId) => MODULE_TYPES[type].name.toLowerCase().replace(/ module$/, "");
 
 /** How each kind of demand is sized from the station: at, or a step beyond, what it meets. */
@@ -280,6 +293,35 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
       met,
     };
   },
+  payload: (demand, { cap, step }) => {
+    // Powered at a free port; kept cool a step below the set point's room, and linked to an antenna.
+    const celsius = Math.max(COLDEST_TARGET, 26 - 2 * step);
+    const ports = (cap.freePorts ?? 0) >= 1;
+    return {
+      holds: [
+        ...(demand.cooler ? [{ kind: "payloadCooler" as const, celsius }] : []),
+        { kind: "payloadPowered" },
+        ...(demand.linked ? [{ kind: "payloadLinked" as const }] : []),
+      ],
+      host: { kind: "payload" },
+      blanks: { celsius: String(celsius) },
+      difficulty: 1 + (ports ? 0 : 1.5) + (demand.cooler ? 1 + step : 0) + (demand.linked ? (cap.antenna ? 0.5 : 1.5) : 0),
+      met: false,
+    };
+  },
+  visitors: (demand, { cap, step, draw }) => {
+    // As many as spare beds allow, or a step more; at least 1, at most a capsule's 4 seats.
+    const spare = cap.spareBeds ?? 0;
+    const n = Math.min(4, Math.max(1, spare + step));
+    const wish = draw() < 0.5 ? demand.wishes[Math.floor(draw() * demand.wishes.length)] : undefined;
+    return {
+      hold: { kind: "housed" },
+      host: { kind: "visitors", visitors: n, ...(wish ? { wish } : {}) },
+      blanks: { visitors: n === 1 ? "1 visitor" : `${n} visitors` },
+      difficulty: 1 + 1.5 * Math.max(0, n - spare) + ((cap.freePorts ?? 0) >= 1 ? 0 : 1.5),
+      met: false,
+    };
+  },
   experiment: (demand, { step, between, flagship }) => {
     const hours = between(demand.rackHours);
     const drawn = between(demand.bandWidth);
@@ -305,6 +347,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   const holds: Hold[] = [];
   const goals: Goal[] = [];
   let experiment: Contract["experiment"];
+  let host: Sized["host"];
   let difficulty = 0;
   let alreadyMet = true;
   // A Build contract always asks for something the station doesn't have yet.
@@ -328,6 +371,8 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     const step = Math.max(least, draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) - scale.extraStep ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0);
     const sized = (SIZE[demand.kind] as (d: Demand, x: SizeContext) => Sized)(demand, { cap, step, draw, between, orbits, flagship: tier === "flagship" });
     if (sized.hold) holds.push(sized.hold);
+    if (sized.holds) holds.push(...sized.holds);
+    if (sized.host) host = sized.host;
     if (sized.goal) goals.push(sized.goal);
     if (sized.experiment) experiment = sized.experiment;
     Object.assign(blanks, sized.blanks);
@@ -379,10 +424,12 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     sponsor,
     title,
     brief,
-    orbits,
+    // A Host contract's length is its guests' stay, plus time for the sponsor's launch and docking (#147).
+    orbits: host ? orbits + HOSTING.slackOrbits : orbits,
     holds,
     goals,
     ...(experiment ? { experiment } : {}),
+    ...(host ? { host: { ...host, stay: orbits } as HostTerms } : {}),
     reward: { money, publicInterest },
     ...(rewardChoices ? { rewardChoices } : {}),
     ...(complication ? { complication } : {}),

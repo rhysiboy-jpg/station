@@ -32,11 +32,12 @@ import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, 
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
+import { sendGuestsHome, sponsorArrivals } from "./hosting";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
-import { bedsOf, crewOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** A contract met, by id and kind: chapter milestones count them by kind. */
@@ -249,7 +250,8 @@ const operatingCostFor = (station: Station) => {
 };
 
 /** Seats in the escape vehicles among these modules. */
-export const seatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+/** Escape seats for crew: a visitors' capsule's seats are theirs (#147). */
+export const seatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
 /** A sponsor met (#145): its tier, leaning and standing. */
 export interface SponsorReport extends Leaning {
   name: string;
@@ -267,7 +269,7 @@ function sponsorReports(c: CampaignState): SponsorReport[] {
 }
 
 /** In the campaign, crew can never outnumber beds, nor escape seats. */
-export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules), seatsOf(modules));
+export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules) - visitorsOf(modules), seatsOf(modules));
 
 /** What the campaign looks like now, or null in the sandbox. */
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
@@ -328,7 +330,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
   };
 }
 
-const foodPerOrbit = (station: Station) => (crewOf(station.modules) * CREW.foodPerDay) / ORBITS_PER_DAY;
+// Visitors eat too (#147).
+const foodPerOrbit = (station: Station) => (peopleOf(station.modules) * CREW.foodPerDay) / ORBITS_PER_DAY;
 
 /** kg of water in the tanks and the hold. */
 const waterAboard = (station: Station) => lifeSupportOf(station).water.stored + (station.campaign?.cargo.water ?? 0);
@@ -470,7 +473,9 @@ const contracts: Stage = (station, { before, after, power }) => {
   const c = campaignOfStation(withNewsAt(station, judged.complicated.map((r) => `${r.contract.sponsor} asks to change “${r.contract.title}”: ${r.contract.complication?.text ?? ""}`)));
   let ending: CampaignState = { ...c, contracts: judged.running, resting: c.resting.filter((r) => r.until > after.tick) };
   for (const end of judged.ended) ending = endContract(ending, end, after.tick);
-  return { ...station, campaign: ending };
+  // Host contracts' guests go home when they end (#147).
+  const hosts = judged.ended.flatMap((e) => (e.contract.host && e.runId !== undefined ? [e.runId] : []));
+  return sendGuestsHome({ ...station, campaign: ending }, hosts);
 };
 
 /** One new offer every orbit, the oldest untaken dropping off a full board (#123). */
@@ -480,7 +485,10 @@ const board: Stage = (station, { after }) => (after.tick % TICKS_PER_ORBIT === 0
  * Launches arriving wait in the dock queue, their cargo aboard: a crew launch
  * as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
  */
-const arrivals: Stage = (station, { after }) => {
+const arrivals: Stage = (before, { after }) => {
+  // Host contracts' guests, on their sponsors' launches (#147).
+  const sponsored = sponsorArrivals(before);
+  const station = withNewsAt(sponsored.station, sponsored.news);
   const c = campaignOfStation(station);
   const arriving = arrivingAt(c.launches, after.tick);
   if (arriving.length === 0) return station;
@@ -528,7 +536,7 @@ const docking: Stage = (station) => {
 /** Crew eat from the hold, and the hold tops up the tanks. */
 const supplies: Stage = (station, { before }) => {
   const hold = campaignOfStation(station).cargo;
-  const eaten = Math.min(hold.food, (crewOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
+  const eaten = Math.min(hold.food, (peopleOf(before.modules) * CREW.foodPerDay * SECONDS_PER_TICK) / 86_400);
   const poured = topUpTanks(station, hold.water);
   return withCampaign({ ...station, water: poured.water }, { cargo: { ...hold, food: hold.food - eaten, water: poured.hold } });
 };

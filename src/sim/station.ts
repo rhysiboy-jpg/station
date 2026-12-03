@@ -23,6 +23,10 @@ export interface PlacedModule extends Placement {
   crew: number;
   /** Absent once fully joined. */
   attachment?: Attachment;
+  /** The running contract it's here for, if it's a Host contract's payload or visitors' capsule (#147). */
+  hostFor?: number;
+  /** Visitors aboard: people who aren't crew. They need beds, air, food and water, but do no jobs (#147). */
+  visitors?: number;
 }
 
 /** A challenge in progress or finished on this station. */
@@ -134,6 +138,10 @@ export const offlineCutsNetworks = (station: Station) => DIFFICULTIES[station.di
 
 export const crewOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + m.crew, 0);
 export const bedsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].beds, 0);
+/** Visitors aboard (#147): they sleep, breathe, eat and drink, but aren't crew. */
+export const visitorsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.visitors ?? 0), 0);
+/** Everyone aboard who needs a bed, air, food and water: crew and visitors. */
+export const peopleOf = (modules: PlacedModule[]) => crewOf(modules) + visitorsOf(modules);
 
 /** A freshly built module with all its mounts empty. */
 export function newModule(id: ModuleId, placement: Placement): PlacedModule {

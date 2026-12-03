@@ -7,6 +7,8 @@ import {
   atLimitWords,
   BOARD,
   BONUS_WORDS,
+  holdLabel,
+  HOSTING,
   SPONSOR_TIERS,
   STORY_SPONSORS,
   MODULE_TYPES,
@@ -66,11 +68,21 @@ export interface OfferFace {
 }
 
 /** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
+/** A Need in an offer's detail, with its payback in words where a known purchase would meet it (#147). */
+export interface DetailNeed {
+  text: string;
+  met: boolean;
+  /** e.g. "a habitat: $200.0M · pays back in 4 visits". */
+  payback?: string;
+}
+
 export interface OfferDetail {
   /** A line in its sponsor's voice (#145). */
   pitch?: string;
   brief: string;
-  needs: Need[];
+  needs: DetailNeed[];
+  /** A Host contract's guests: how they come and how long they stay, and a visitors' wish (#147). */
+  host?: string[];
   /** Its length, and the fee or public interest at risk. */
   terms: string;
   /** Its sponsor's leaning bonus, if this contract can earn it (#145). */
@@ -160,6 +172,24 @@ function standingOf(sponsor: string, standing: Record<string, number>): Contract
 const WORK_WORDS: Record<Contract["work"], string> = { service: "Service", build: "Build", host: "Host", experiment: "Experiment" };
 const workTag = (k: Contract) => ({ text: WORK_WORDS[k.work], className: `work work-${k.work}` });
 
+/** Where a Host contract's guests are, their stay so far, and a visitors' wish (#147). */
+function hostLines(k: ContractProgress): CardLine[] {
+  const h = k.host;
+  if (!h) return [];
+  const who = h.kind === "visitors" ? "The visitors" : "The payload";
+  const at = h.moduleId === undefined ? {} : { moduleId: h.moduleId };
+  const state: CardLine =
+    h.state === "coming"
+      ? { text: `${who} arrive in ${h.orbitsToArrival.toFixed(1)} orbits, on the sponsor's launch`, tone: "", kind: "info" }
+      : h.state === "waiting"
+        ? { text: `${who} ${h.kind === "visitors" ? "are" : "is"} waiting to dock: choose a docking port. The clock is running.`, tone: "warn", kind: "info" }
+        : h.state === "docking"
+          ? { text: `${who} ${h.kind === "visitors" ? "are" : "is"} docking`, tone: "", kind: "info", ...at }
+          : { text: `${who} aboard: ${h.stayed.toFixed(1)} of ${h.stay} orbits' stay`, tone: "good", kind: "goal", progress: Math.min(1, h.stayed / h.stay), ...at };
+  const wish: CardLine[] = h.wish ? [{ text: `${h.wish.met ? "✓" : "✗"} Their wish: ${h.wish.label.toLowerCase()} (pays more if met at the end)`, tone: h.wish.met ? "good" : "", kind: "check" }] : [];
+  return [state, ...wish];
+}
+
 function runningCard(station: Station, report: CampaignReport, k: ContractProgress): ContractCard {
   const build = k.contract.work === "build";
   const lines: CardLine[] = [
@@ -179,6 +209,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
             },
     ),
     ...k.goals.map((g): CardLine => ({ text: `${g.label}: ${g.value.toFixed(1)} of ${g.target}`, tone: g.met ? "good" : "", kind: "goal", progress: Math.min(1, g.value / g.target) })),
+    ...hostLines(k),
   ];
   let rackPicker: RackPicker | undefined;
   const e = k.experiment;
@@ -268,6 +299,23 @@ function bonusWords(b: NonNullable<Contract["bonus"]>): string {
   return `${paid} more for ${BONUS_WORDS[b.for]}`;
 }
 
+/** A need's payback in words (#147): "a habitat: $200.0M · pays back in 4 visits". */
+export function paybackWords(p: NonNullable<Need["payback"]>, k: Contract): string {
+  const unit = k.host?.kind === "visitors" ? "visit" : "contract like this";
+  const units = p.contracts === 1 ? unit : k.host?.kind === "visitors" ? "visits" : "contracts like this";
+  return `${p.purchase}: ${money(p.price)} · pays back in ${p.contracts} ${units}`;
+}
+
+/** A Host offer's guests in words (#147): what comes, how, and for how long; and a visitors' wish. */
+function hostWords(k: Contract): string[] {
+  const h = k.host;
+  if (!h) return [];
+  const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own capsule` : "Their payload";
+  const lines = [`${who}: launched free at the next window, staying ${h.stay} orbits once docked.`];
+  if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(Math.max(0.5, Math.round(k.reward.money * HOSTING.wishBonus * 2) / 2))} more.`);
+  return lines;
+}
+
 /** One Needs verdict for an offer's face: ready, or how many needs to sort, naming the first. */
 export function verdictOf(needs: readonly Need[]): OfferFace["verdict"] {
   const unmet = needs.filter((n) => !n.met);
@@ -304,7 +352,8 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
     detail: {
       ...(k.pitch ? { pitch: k.pitch } : {}),
       brief: k.brief,
-      needs,
+      needs: needs.map((n) => ({ text: n.text, met: n.met, ...(n.payback ? { payback: paybackWords(n.payback, k) } : {}) })),
+      ...(k.host ? { host: hostWords(k) } : {}),
       terms: `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`,
       ...(k.bonus ? { bonus: bonusWords(k.bonus) } : {}),
     },

@@ -486,3 +486,30 @@ test("in a campaign, the Sponsors tab lists each sponsor met, with its tier, sta
   await contracts.getByRole("tab", { name: "Contracts" }).click();
   await expect(contracts.locator(".running", { hasText: "Sleep study" })).toBeVisible();
 });
+
+test("in a campaign, a Host offer for visitors shows their stay, and the payback of the beds it needs (#147)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const contract = {
+    ...contractById("sleep-study"),
+    id: "guests",
+    title: "Guest scientists",
+    work: "host" as const,
+    holds: [{ kind: "housed" as const }],
+    host: { kind: "visitors" as const, visitors: 4, stay: 3 },
+    orbits: 9,
+    reward: { money: 10, publicInterest: 0 },
+  };
+  await load(page, { ...base, campaign: { ...c, board: [{ offerId: 91, contract }] } }, "guests.json");
+  const contracts = await win(page, "contracts");
+  const offer = contracts.locator(".offer", { hasText: "Guest scientists" });
+  await expect(offer.locator(".work")).toHaveText("Host");
+  await offer.hover();
+  const detail = page.locator("#offer-detail");
+  await expect(detail.locator(".host")).toContainText("4 visitors, in their own capsule: launched free at the next window, staying 3 orbits once docked.");
+  await expect(detail.locator(".needs-list")).toContainText("✗ 4 spare beds for the visitors");
+  await expect(detail.locator(".payback")).toHaveText("a habitat: $200.0M · pays back in 20 visits");
+  // Accepted, its card says when the visitors arrive.
+  await offer.locator("button[data-accept]").first().click();
+  await expect(contracts.locator(".running", { hasText: "Guest scientists" })).toContainText(/The visitors arrive in \d\.\d orbits/);
+});

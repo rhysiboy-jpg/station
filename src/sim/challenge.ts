@@ -16,9 +16,10 @@ import {
   type ModuleTypeId,
 } from "./content";
 import { dataFlows } from "./data";
+import { hostedModule } from "./hosting";
 import { freeDockingPorts } from "./docking";
 import { powerReport, type PowerReport } from "./power";
-import { crewOf, type ChallengeRun, type ModuleId, type Station } from "./station";
+import { bedsOf, crewOf, peopleOf, type ChallengeRun, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 export interface HoldProgress {
@@ -84,7 +85,12 @@ type HoldOf<K extends Hold["kind"]> = Extract<Hold, { kind: K }>;
 const HOLD_KINDS: {
   [K in Hold["kind"]]: {
     label(hold: HoldOf<K>): string;
-    reading(station: Station, hold: HoldOf<K>, power: PowerReport): { value: number; met: boolean };
+    /**
+     * Its reading. A payload hold reads the Host contract's payload (`host`);
+     * with none docked yet, as on an offer, it reads whether the station could
+     * look after one now.
+     */
+    reading(station: Station, hold: HoldOf<K>, power: PowerReport, host?: ModuleId): { value: number; met: boolean };
     /** A reading's value in words, for panels. */
     valueText(value: number): string;
     /** A reading as it stands now, in a few words for a contract's line ("warmest 24.3 °C"). */
@@ -112,7 +118,7 @@ const HOLD_KINDS: {
     tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "crew", atLeast: hold.atLeast + 2 }, blanks: { crew: String(hold.atLeast + 2) } }),
   },
   racks: {
-    label: (hold) => `${hold.atLeast} lab racks working`,
+    label: (hold) => `${hold.atLeast} ${plural("lab rack", hold.atLeast)} working`,
     reading: (station, hold, power) => {
       const value = Object.values(dataFlows(station, power).modules).reduce((sum, m) => sum + m.racksWorking, 0);
       return { value, met: value >= hold.atLeast };
@@ -191,7 +197,67 @@ const HOLD_KINDS: {
     where: (station, hold) => warmestModule(station, station.modules.filter((m) => m.type === hold.module && !m.attachment)),
     fields: { module: "module", celsius: "number" },
   },
+  // A Host contract's payload (#147). Before it docks, a free docking port stands in.
+  payloadPowered: {
+    label: () => "The payload powered",
+    reading: (station, _hold, power, host) => {
+      if (host === undefined) return portReading(station);
+      const value = power.modules[host]?.powered ? 1 : 0;
+      return { value, met: value >= 1 };
+    },
+    valueText: String,
+    now: (value) => (value >= 1 ? "powered" : "unpowered"),
+    need: () => "a free docking port, powered, for the payload",
+    fields: {},
+  },
+  payloadCooler: {
+    label: (hold) => `The payload below ${hold.celsius} °C`,
+    reading: (station, hold, _power, host) => {
+      // Before it docks: whether the station keeps every module that cool now.
+      const value =
+        host === undefined
+          ? Math.max(...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE))
+          : (station.temperature[host] ?? NOMINAL_TEMPERATURE);
+      return { value, met: value < hold.celsius };
+    },
+    valueText: celsiusText,
+    now: celsiusText,
+    need: (hold) => `cooling to keep the payload below ${hold.celsius} °C`,
+    fields: { celsius: "number" },
+    tighten: (hold) => (hold.celsius - 2 < COLDEST_TARGET ? undefined : { hold: { kind: "payloadCooler", celsius: hold.celsius - 2 }, blanks: { celsius: String(hold.celsius - 2) } }),
+  },
+  payloadLinked: {
+    label: () => "The payload linked to an antenna",
+    reading: (station, _hold, power, host) => {
+      const flows = dataFlows(station, power);
+      // Before it docks: whether the station has an antenna sending at all.
+      const value = host === undefined ? (flows.downlink > 0 ? 1 : 0) : flows.networks.some((n) => n.moduleIds.includes(host) && n.downlink > 0) ? 1 : 0;
+      return { value, met: value >= 1 };
+    },
+    valueText: String,
+    now: (value) => (value >= 1 ? "linked" : "no link"),
+    need: () => "an antenna for the payload's data",
+    fields: {},
+  },
+  housed: {
+    label: () => "A bed for everyone aboard",
+    reading: (station) => {
+      // Spare beds: below zero, someone has none.
+      const value = bedsOf(station.modules) - peopleOf(station.modules);
+      return { value, met: value >= 0 };
+    },
+    valueText: String,
+    now: (value) => (value >= 0 ? `${value} beds spare` : `${-value} short of beds`),
+    need: () => "a bed for everyone aboard",
+    fields: {},
+  },
 };
+
+/** A free docking port, for a payload that hasn't docked yet. */
+function portReading(station: Station): { value: number; met: boolean } {
+  const value = freeDockingPorts(station);
+  return { value, met: value >= 1 };
+}
 
 function celsiusText(value: number): string {
   return Number.isFinite(value) ? `${value.toFixed(1)} °C` : "none joined";
@@ -217,7 +283,7 @@ export function warmestOf(station: Station, type: ModuleTypeId): number {
 
 const kindOf = (kind: Hold["kind"]) => HOLD_KINDS[kind] as unknown as {
   label(hold: Hold): string;
-  reading(station: Station, hold: Hold, power: PowerReport): { value: number; met: boolean };
+  reading(station: Station, hold: Hold, power: PowerReport, host?: ModuleId): { value: number; met: boolean };
   valueText(value: number): string;
   now(value: number): string;
   need(hold: Hold): string;
@@ -228,11 +294,16 @@ const kindOf = (kind: Hold["kind"]) => HOLD_KINDS[kind] as unknown as {
 
 // Shared with contracts, which use the same holds and goals.
 export const holdLabel = (hold: Hold): string => kindOf(hold.kind).label(hold);
-export const holdReading = (station: Station, hold: Hold, power: PowerReport) => kindOf(hold.kind).reading(station, hold, power);
+export const holdReading = (station: Station, hold: Hold, power: PowerReport, host?: ModuleId) => kindOf(hold.kind).reading(station, hold, power, host);
+/** Whether a hold is about a Host contract's payload, read only while it's docked (#147). */
+export const isPayloadHold = (hold: Hold) => hold.kind === "payloadPowered" || hold.kind === "payloadCooler" || hold.kind === "payloadLinked";
+/** A running contract's hold, read against its payload where it has one docked. */
+export const contractHoldReading = (station: Station, runId: number, hold: Hold, power: PowerReport) =>
+  holdReading(station, hold, power, isPayloadHold(hold) ? hostedModule(station, runId)?.id : undefined);
 /** A hold's reading now, in a few words, and the module it is about, if any (#120). */
-export const holdNow = (station: Station, hold: Hold, value: number): { now: string; moduleId?: ModuleId } => {
+export const holdNow = (station: Station, hold: Hold, value: number, host?: ModuleId): { now: string; moduleId?: ModuleId } => {
   const kind = kindOf(hold.kind);
-  const moduleId = kind.where?.(station, hold);
+  const moduleId = isPayloadHold(hold) ? host : kind.where?.(station, hold);
   return { now: kind.now(value), ...(moduleId === undefined ? {} : { moduleId }) };
 };
 /** What a hold asks of the station, in a few words (#124). */

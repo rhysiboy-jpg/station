@@ -335,7 +335,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       }
       for (const a of c.arrivals) {
         launches.push(
-          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
+          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
             `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
         );
       }
@@ -462,11 +462,16 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
   const d = card.detail;
   if (!d) return "";
   const needs = d.needs.map(
-    (n) => `<li class="need ${n.met ? "good" : "bad"}" title="${n.met ? "The station has this now" : "The station doesn't have this yet"}">${n.met ? "✓" : "✗"} ${n.text}</li>`,
+    (n) =>
+      `<li class="need ${n.met ? "good" : "bad"}" title="${n.met ? "The station has this now" : "The station doesn't have this yet"}">${n.met ? "✓" : "✗"} ${n.text}` +
+      // What would meet it, and how soon it pays for itself (#147).
+      (n.payback ? `<br /><small class="payback">${n.payback}</small>` : "") +
+      `</li>`,
   );
   return (
     `<header class="window-header"><h2>${card.title}</h2>${pinned ? `<button type="button" data-close-detail aria-label="Close">✕</button>` : ""}</header>` +
     `<p>${sponsorHtml(card)}</p>${d.pitch ? `<p class="pitch">“${d.pitch}”</p>` : ""}<p class="brief">${d.brief}</p>` +
+    (d.host ? d.host.map((line) => `<p class="host">${line}</p>`).join("") : "") +
     (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
     `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
     (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +

@@ -349,6 +349,29 @@ export const MODULE_TYPES = {
   },
   // A crew spacecraft that stays docked as the crew's ride home (campaign).
   // Never built: it arrives with its crew and docks itself.
+  // A sponsor's payload, visiting for a Host contract (#147): it docks, draws
+  // power, warms up and needs a data link, then leaves. Never built or ordered.
+  payload: {
+    name: "Visiting payload",
+    short: "PAY",
+    width: 1,
+    height: 1,
+    pressurised: false,
+    airlock: false,
+    seats: 0,
+    buildable: false,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 1,
+    capacity: { power: 2, heat: 1.5, air: 0 },
+    volume: 0,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 300,
+  },
   "crew-vehicle": {
     name: "Escape vehicle",
     short: "EV",
@@ -548,7 +571,15 @@ export type Hold =
   /** At least this many docking ports free for a visiting vehicle. */
   | { kind: "portsFree"; atLeast: number }
   /** Every module of this type below a temperature, in °C; the rest may run warmer. */
-  | { kind: "moduleCooler"; module: ModuleTypeId; celsius: number };
+  | { kind: "moduleCooler"; module: ModuleTypeId; celsius: number }
+  /** A Host contract's payload docked and powered (#147). */
+  | { kind: "payloadPowered" }
+  /** A Host contract's payload below a temperature, in °C. */
+  | { kind: "payloadCooler"; celsius: number }
+  /** A Host contract's payload linked to a working antenna, to send its data. */
+  | { kind: "payloadLinked" }
+  /** Everyone aboard, crew and visitors, has a bed. */
+  | { kind: "housed" };
 
 /** Something to reach before a challenge's time runs out. */
 export type Goal =
@@ -816,6 +847,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   "crew-vehicle": { mass: 7000, price: 70 },
   // Carries a cargo launch's cargo; its price is the launch's.
   "cargo-ship": { mass: 3000, price: 40 },
+  // What its sponsor pays to launch it: the player never does.
+  payload: { mass: 2000, price: 30 },
 };
 
 /** Supplies by the kg: the goods themselves; the launch price covers the ride. */
@@ -969,7 +1002,25 @@ export interface Contract {
   starter?: boolean;
   /** Offered only from this chapter on. */
   fromChapter?: number;
+  /** A Host contract's guests: a payload or visitors, and how long they stay (#147). */
+  host?: HostTerms;
 }
+
+/**
+ * What a Host contract brings aboard, launched free by its sponsor: a
+ * Visiting payload, or Visitors in their own capsule (with a wish, worth a
+ * bonus if it's met at the end of their stay). They stay `stay` orbits once
+ * docked; the contract's length adds `HOSTING.slackOrbits` to that.
+ */
+export type HostTerms = { stay: number } & ({ kind: "payload" } | { kind: "visitors"; visitors: number; wish?: Hold });
+
+/**
+ * Hosting (#147). A Host contract runs its stay plus `slackOrbits`: time for
+ * the sponsor's launch at the next window, its transit, and docking. Visitors
+ * pay `visitorPay` times a Service contract's rates; a met wish pays
+ * `wishBonus` of the reward more.
+ */
+export const HOSTING = { slackOrbits: LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS + 2, visitorPay: 2.5, wishBonus: 0.25 } as const;
 
 /**
  * Contracts as data. Commercial contracts pay money; missing one costs a fee.
