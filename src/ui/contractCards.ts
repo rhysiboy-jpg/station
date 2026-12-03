@@ -68,16 +68,16 @@ export interface ContractCard {
   complication?: { text: string; actions: CardAction[] };
   /** Several actions are a choice: one button each, in a row. */
   actions: CardAction[];
-  /** Offers on a held board only: taken off it, or new to it, since the window opened (#133). */
-  held?: "gone" | "fresh";
+  /** Offers on a held board only: withdrawn, or new to it, since the window opened (#133). */
+  held?: "withdrawn" | "fresh";
 }
 
-/** An offer as the board shows it: on a held board, marked if it's gone or new since the window opened. */
-export type ShownOffer = Offer & { held?: "gone" | "fresh" };
+/** An offer as the board shows it: on a held board, marked if it was withdrawn or is new since the window opened. */
+export type ShownOffer = Offer & { held?: "withdrawn" | "fresh" };
 
 /**
  * The board while the Contracts window stays open (#133): the offers shown
- * before keep their places, one taken off the board stays, marked gone, and a
+ * before keep their places, one withdrawn stays, marked so, and a
  * new one joins at the end, marked new. With nothing held (the window just
  * opened), the board as it is. Feed the result back in as the next `held`.
  */
@@ -87,7 +87,7 @@ export function heldBoard(held: readonly ShownOffer[] | null, live: readonly Off
   const now = new Map(live.map((o) => [o.offerId, o]));
   const kept = held.map((o): ShownOffer => {
     const current = now.get(o.offerId);
-    return current ? { ...current, ...(o.held === "fresh" ? { held: "fresh" as const } : {}) } : { ...o, held: "gone" };
+    return current ? { ...current, ...(o.held === "fresh" ? { held: "fresh" as const } : {}) } : { ...o, held: "withdrawn" };
   });
   const shown = new Set(held.map((o) => o.offerId));
   return [...kept, ...sorted.filter((o) => !shown.has(o.offerId)).map((o): ShownOffer => ({ ...o, held: "fresh" }))];
@@ -207,11 +207,11 @@ export function limitReached(report: CampaignReport): string | null {
   return `${running} contracts are running, the most at once.${more}`;
 }
 
-const GONE = "Taken off the board while you were looking";
+const WITHDRAWN = "Withdrawn by its sponsor while you were looking";
 
 function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): ContractCard {
   const k = offer.contract;
-  const full = offer.held === "gone" ? GONE : limitReached(report);
+  const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
     ? [{ label: "Accept", title: "Develop and dock a lab to take research contracts", command: null }]
@@ -226,7 +226,7 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
     sponsor: k.sponsor,
     standing: standingOf(k.sponsor, report.standing),
     tags: [
-      ...(offer.held === "gone" ? [{ text: "Taken off the board", className: "gone" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
+      ...(offer.held === "withdrawn" ? [{ text: "Withdrawn", className: "withdrawn" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
       ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
     ],
@@ -259,7 +259,7 @@ export function contractCards(station: Station, report: CampaignReport, held: re
     cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? []))],
     notes: [
       ...(report.board.length === 0 ? ["No offers right now."] : []),
-      `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest drops off.`,
+      `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest is withdrawn.`,
     ],
   };
 }

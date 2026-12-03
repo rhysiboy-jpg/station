@@ -76,7 +76,7 @@ describe("the contract board", () => {
     expect(next[2]?.offerId).toBeGreaterThan(Math.max(...kept.map((o) => o.offerId)));
   });
 
-  it("drops the oldest offer not taken when a new one arrives on a full board of 4", () => {
+  it("withdraws the oldest offer not taken when a new one arrives on a full board of 4", () => {
     const full = fullBoard();
     const ids = offersOf(full).map((o) => o.offerId);
     const next = offersOf(advance(full, TICKS_PER_ORBIT)).map((o) => o.offerId);

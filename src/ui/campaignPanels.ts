@@ -107,7 +107,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     if (!button) return;
     // Each button sends the command its card gave it.
     const command = button.dataset.action === undefined ? undefined : cardCommands[Number(button.dataset.action)];
-    // An offer taken leaves the board as accepted, not as gone.
+    // An offer taken leaves the board as accepted, not withdrawn.
     if (command?.type === "accept-contract") heldOffers = heldOffers?.filter((o) => o.offerId !== command.offerId) ?? null;
     if (command) actions.run(command);
   });

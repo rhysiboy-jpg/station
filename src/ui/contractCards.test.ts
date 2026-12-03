@@ -91,7 +91,7 @@ describe("contract cards", () => {
   it("says when the board is empty, how many are running of the limit, and how offers come", () => {
     expect(cardsOf(offering()).notes).toEqual([
       "No offers right now.",
-      "Running 0 of 3 at most. A new offer each orbit; on a full board of 4, the oldest drops off.",
+      "Running 0 of 3 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.",
     ]);
   });
 
@@ -113,7 +113,7 @@ describe("contract cards", () => {
     const full = [10, 11, 12].reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), offering(...studies));
     const offer = cardsOf(full).cards.find((c) => c.state === "offer");
     expect(offer?.actions).toEqual([{ label: "Accept", title: "3 contracts are running, the most at once. Mission control raises the limit to 5.", command: null }]);
-    expect(cardsOf(full).notes).toContain("Running 3 of 3 at most. A new offer each orbit; on a full board of 4, the oldest drops off.");
+    expect(cardsOf(full).notes).toContain("Running 3 of 3 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.");
   });
 });
 
@@ -136,24 +136,24 @@ describe("the board held while the Contracts window is open (#133)", () => {
     expect(ids(heldBoard(null, [study(1, true), study(2), study(3)]))).toEqual(["2", "3", "1"]);
   });
 
-  it("keeps each offer in its place, marks one taken off as gone and a new one as new, at the end", () => {
+  it("keeps each offer in its place, marks one withdrawn as such and a new one as new, at the end", () => {
     const opened = heldBoard(null, [study(1), study(2), study(3)]);
-    // An orbit passes: offer 1 drops off and offer 4 arrives.
+    // An orbit passes: offer 1 is withdrawn and offer 4 arrives.
     const later = heldBoard(opened, [study(2), study(3), study(4)]);
-    expect(ids(later)).toEqual(["1 gone", "2", "3", "4 fresh"]);
+    expect(ids(later)).toEqual(["1 withdrawn", "2", "3", "4 fresh"]);
     // Held again, it stays that way.
-    expect(ids(heldBoard(later, [study(2), study(3), study(4)]))).toEqual(["1 gone", "2", "3", "4 fresh"]);
+    expect(ids(heldBoard(later, [study(2), study(3), study(4)]))).toEqual(["1 withdrawn", "2", "3", "4 fresh"]);
   });
 
-  it("a gone offer reads as taken off the board and can't be accepted", () => {
+  it("a withdrawn offer says so and can't be accepted", () => {
     const station = offering(study(2));
     const report = campaignOf(station);
     if (!report) throw new Error("not a campaign");
     const shown = contractCards(station, report).offers;
     const { cards } = contractCards({ ...station, campaign: { ...campaign(station), board: [] } }, { ...report, board: [] }, [...shown, ...heldBoard(null, [study(9)])]);
-    const gone = cards.find((c) => c.title === "Study 2");
-    expect(gone).toMatchObject({ held: "gone", tags: expect.arrayContaining([expect.objectContaining({ text: "Taken off the board" })]) });
-    expect(gone?.actions.every((a) => a.command === null)).toBe(true);
+    const withdrawn = cards.find((c) => c.title === "Study 2");
+    expect(withdrawn).toMatchObject({ held: "withdrawn", tags: expect.arrayContaining([expect.objectContaining({ text: "Withdrawn" })]) });
+    expect(withdrawn?.actions.every((a) => a.command === null)).toBe(true);
   });
 
   it("shown again after closing, the board is as it is", () => {

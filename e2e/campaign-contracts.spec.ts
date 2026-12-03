@@ -145,7 +145,7 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await expect(open).toHaveCount(offered, { timeout: 30_000 });
 });
 
-test("in a campaign, the board holds still while Contracts is open: a dropped offer stays, greyed, and a new one joins at the end (#133)", async ({ page }) => {
+test("in a campaign, the board holds still while Contracts is open: a withdrawn offer stays, greyed, and a new one joins at the end (#133)", async ({ page }) => {
   test.setTimeout(60_000);
   // A full board of 4, a little before the orbit ends.
   const start = createCampaign(1);
@@ -158,13 +158,13 @@ test("in a campaign, the board holds still while Contracts is open: a dropped of
   const offers = contracts.locator(".offer");
   await expect(offers).toHaveCount(4);
   await page.locator('[data-speed="10"]').click();
-  // The orbit ends: Study 0, the oldest, is taken off the board but stays where it was; the new offer joins at the end.
+  // The orbit ends: Study 0, the oldest, is withdrawn but stays where it was; the new offer joins at the end.
   await expect(contracts.locator(".offer.fresh")).toHaveCount(1, { timeout: 30_000 });
   await page.locator('[data-speed="0"]').click();
   await expect(offers).toHaveCount(5);
   await expect(offers.first()).toContainText("Study 0");
-  await expect(offers.first()).toHaveClass(/gone/);
-  await expect(offers.first()).toContainText("Taken off the board");
+  await expect(offers.first()).toHaveClass(/withdrawn/);
+  await expect(offers.first()).toContainText("Withdrawn");
   await expect(offers.first().getByRole("button", { name: "Accept" })).toBeDisabled();
   await expect(offers.last()).toContainText("New");
 
@@ -172,7 +172,7 @@ test("in a campaign, the board holds still while Contracts is open: a dropped of
   await page.locator("#window-close").click();
   await win(page, "contracts");
   await expect(offers).toHaveCount(4);
-  await expect(contracts.locator(".offer.gone, .offer.fresh")).toHaveCount(0);
+  await expect(contracts.locator(".offer.withdrawn, .offer.fresh")).toHaveCount(0);
   await expect(contracts).not.toContainText("Study 0");
 });
 
