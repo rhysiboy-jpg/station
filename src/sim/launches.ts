@@ -44,6 +44,8 @@ export interface LaunchOrder {
   manifest: Manifest;
   /** What was paid, in $M: refunded in full if it's cancelled before its window. */
   paid: number;
+  /** The tick it was booked; changing it keeps this. Absent in saves from before #135. */
+  booked?: number;
 }
 
 export interface LaunchReport extends LaunchOrder {
@@ -53,8 +55,8 @@ export interface LaunchReport extends LaunchOrder {
   mass: number;
   status: "ordered" | "in-flight";
   /**
-   * How far along it is, 0 to 1: from the window before its own (the earliest
-   * it could have been ordered) to its arrival (#121).
+   * How far along it is, 0 to 1: from booking to arrival (#121, #135). A launch
+   * from an older save, with no booking time, counts from the window before its own.
    */
   progress: number;
 }
@@ -89,13 +91,16 @@ export function launchPrice(vehicle: LaunchVehicleId, m: Manifest): number {
   );
 }
 
+/** How far `now` is from `start` to `end`, 0 to 1. */
+const progressBetween = (start: number, end: number, now: number): number => (end <= start ? 1 : Math.min(1, Math.max(0, (now - start) / (end - start))));
+
 export function launchReport(station: Station, order: LaunchOrder): LaunchReport {
   return {
     ...order,
     arrives: order.window + TRANSIT_TICKS,
     mass: manifestMass(order.manifest),
     status: station.tick < order.window ? "ordered" : "in-flight",
-    progress: Math.min(1, Math.max(0, (station.tick - (order.window - WINDOW_TICKS)) / (order.window + TRANSIT_TICKS - (order.window - WINDOW_TICKS)))),
+    progress: progressBetween(order.booked ?? order.window - WINDOW_TICKS, order.window + TRANSIT_TICKS, station.tick),
   };
 }
 
@@ -233,7 +238,7 @@ export function bookLaunch(
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 
-  const order: LaunchOrder = { id: old?.id ?? c.nextLaunchId, vehicle, window, manifest, paid: price };
+  const order: LaunchOrder = { id: old?.id ?? c.nextLaunchId, vehicle, window, manifest, paid: price, booked: old ? (old.booked ?? station.tick) : station.tick };
   const launches = old ? c.launches.map((l) => (l.id === old.id ? order : l)) : [...c.launches, order];
   return {
     ok: true,

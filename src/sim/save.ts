@@ -57,7 +57,7 @@ import { holdFields, isHoldKind } from "./challenge";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
-import { bedsOf, crewOf, type Air, type Attachment, type ChallengeRun, type PlacedModule, type Station } from "./station";
+import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Attachment, type ChallengeRun, type PlacedModule, type Station } from "./station";
 
 /**
  * Bump when the format changes, and teach `loadStation` to upgrade older files.
@@ -119,14 +119,8 @@ function readFile(file: unknown): Station {
     offline: array(s.offline, "offline").map((v, i) => wholeNumber(v, `offline.${i}`)),
     abandoned: boolean(s.abandoned, "abandoned"),
     abandonedBecause:
-      s.abandonedBecause === null ||
-      s.abandonedBecause === "temperature" ||
-      s.abandonedBecause === "o2" ||
-      s.abandonedBecause === "co2" ||
-      s.abandonedBecause === "water" ||
-      s.abandonedBecause === "food" ||
-      s.abandonedBecause === "room"
-        ? s.abandonedBecause
+      s.abandonedBecause === null || (ABANDON_CAUSES as readonly unknown[]).includes(s.abandonedBecause)
+        ? (s.abandonedBecause as Station["abandonedBecause"])
         : fail("Part of the save is broken: abandonedBecause isn't valid."),
     difficulty:
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
@@ -563,6 +557,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       ...(m.rotation === true ? { rotation: true } : {}),
     },
     paid: amount(l.paid, `${field}.paid`),
+    ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
   };
 }
 

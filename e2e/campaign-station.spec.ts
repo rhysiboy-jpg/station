@@ -52,7 +52,7 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await planner.getByRole("button", { name: "More: Lab rack" }).click();
   await planner.getByRole("button", { name: "More: Food" }).click();
   await expect(planner).toContainText("510 / 3000 kg");
-  await expect(planner.locator("#planner-vehicle")).toHaveText("Flies on the light cargo vehicle: the cheapest that can carry it.");
+  await expect(planner.locator("#planner-vehicle")).toHaveText("Light cargo vehicle: the cheapest that can carry it.");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
   await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
@@ -106,7 +106,7 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await expect(planner.locator("h4").first()).toHaveText("Crew");
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: "More: Crew" }).click();
-  await expect(planner.locator("#planner-vehicle")).toContainText("crew capsule");
+  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew capsule: carries \d crew\.$/);
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
   await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
@@ -128,7 +128,7 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
   const module = planner.locator('select[data-field="module"]');
   // A module is chosen directly; the module carrier is picked for it.
   await module.selectOption("core-node");
-  await expect(planner.locator("#planner-vehicle")).toHaveText("Flies on the module carrier: the cheapest that can carry it.");
+  await expect(planner.locator("#planner-vehicle")).toHaveText(/^Module carrier: carries the /);
   // Vehicles that can't carry it are unavailable, saying why. (Playwright's toBeDisabled doesn't read an option's attribute.)
   await expect(vehicle.locator('option[value="light-cargo"]')).toHaveAttribute("disabled", "");
   await expect(vehicle.locator('option[value="light-cargo"]')).toHaveAttribute("title", /can't carry a module/);
@@ -148,7 +148,19 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
   await expect(planner.getByRole("button", { name: "Order" })).toBeDisabled();
   await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
 
+  // The stuck planner, as the spec names it: choose the module carrier and a module, close it,
+  // reopen it, choose a module again and order.
+  await vehicle.selectOption("module-carrier");
+  await expect(vehicle).toHaveValue("module-carrier");
   await module.selectOption("core-node");
+  await page.locator("#window-close").click();
+  await win(page, "launches");
+  await expect(vehicle).toHaveValue("module-carrier");
+  await expect(module).toHaveValue("core-node");
+  await module.selectOption("");
+  await module.selectOption("core-node");
+  await expect(module).toHaveValue("core-node");
+  await expect(planner.locator("#planner-vehicle")).toHaveText("Module carrier: as chosen.");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect(await win(page, "launches")).toContainText("Module carrier");
   await expect(module).toHaveValue("");

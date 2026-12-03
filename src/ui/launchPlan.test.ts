@@ -18,13 +18,26 @@ describe("the planner's sections", () => {
     expect(view.module.current).toBeNull();
     expect(view.module.options.find((o) => o.id === "core-node")).toMatchObject({ unlocked: true });
     expect(view.module.options.find((o) => o.id === "lab")).toMatchObject({ unlocked: false, label: "Lab (not unlocked)" });
-    expect(view.equipment.map((g) => g.title)).toEqual(["Power", "Cooling", "Life support", "Science and data"]);
+    expect(view.equipment.map((g) => g.title)).toEqual(["Power", "Cooling", "Life support", "Science", "Comms", "Records"]);
     expect(view.supplies.map((r) => r.item)).toEqual(["food", "water"]);
   });
 
   it("puts every kind of equipment in exactly one group", () => {
     const listed = EQUIPMENT_GROUPS.flatMap((g) => g.items);
     expect([...listed].sort()).toEqual(Object.keys(EQUIPMENT_TYPES).sort());
+  });
+
+  it("groups equipment by what it mainly does, not by name (#134)", () => {
+    const group = (id: string) => EQUIPMENT_GROUPS.find((g) => (g.items as string[]).includes(id))?.title;
+    expect([group("solar-panel"), group("battery"), group("radiator"), group("water-recycler"), group("lab-rack"), group("antenna"), group("data-storage")]).toEqual([
+      "Power",
+      "Power",
+      "Cooling",
+      "Life support",
+      "Science",
+      "Comms",
+      "Records",
+    ]);
   });
 });
 
@@ -39,10 +52,17 @@ describe("the vehicle a plan flies on", () => {
   it("picks the cheapest that fits, says so, and orders on it", () => {
     const view = planView(station, withBattery());
     expect(view.vehicle).toBe("light-cargo");
-    expect(view.vehicleWhy).toBe("Flies on the light cargo vehicle: the cheapest that can carry it.");
+    expect(view.vehicleWhy).toBe("Light cargo vehicle: the cheapest that can carry it.");
     expect(view.blockers).toEqual([]);
     expect(view.command).toMatchObject({ type: "order-launch", vehicle: "light-cargo", manifest: { equipment: { battery: 1 } } });
     expect(view.orderLabel).toMatch(/^Order for \$\d+\.\dM$/);
+  });
+
+  it("says what on the plan picked the vehicle: crew, a module, or mass (#134)", () => {
+    expect(planView(station, stepItem(emptyPlan(), "crew", 2)).vehicleWhy).toBe("Crew capsule: carries 2 crew.");
+    expect(planView(station, setModule(emptyPlan(), "core-node")).vehicleWhy).toBe("Module carrier: carries the core node.");
+    const heavy = { ...emptyPlan(), manifest: { equipment: {}, food: 3500, water: 0 } };
+    expect(planView(station, heavy).vehicleWhy).toBe("Medium cargo vehicle: 3,500 kg is more than the light cargo vehicle carries.");
   });
 
   it("a module is chosen directly, and the module carrier picked for it", () => {
@@ -70,7 +90,7 @@ describe("the vehicle a plan flies on", () => {
   it("lets the player choose another that can carry it, and go back to the cheapest", () => {
     const chosen = chooseVehicle(withBattery(), "medium-cargo");
     const view = planView(station, chosen);
-    expect(view).toMatchObject({ vehicle: "medium-cargo", chosen: true, vehicleWhy: "Flies on the medium cargo vehicle, as chosen." });
+    expect(view).toMatchObject({ vehicle: "medium-cargo", chosen: true, vehicleWhy: "Medium cargo vehicle: as chosen." });
     expect(view.command).toMatchObject({ vehicle: "medium-cargo" });
     expect(planView(station, chooseVehicle(chosen, null)).vehicle).toBe("light-cargo");
     // One that can't carry it isn't taken.

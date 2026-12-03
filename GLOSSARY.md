@@ -162,6 +162,14 @@ _Avoid_: Objective, target
 A request from a sponsor in the **Campaign**, offered on the contract board, that asks for specific capabilities or results within a number of **Orbits**. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Missing or abandoning one costs a penalty. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
+**Contract limit**:
+The most **Contracts** that can run at once: 3, or 5 with **Mission control**. An offer can't be accepted while that many are running.
+_Avoid_: Cap, slots
+
+**Needs**:
+What an offer on the contract board asks of the **Station** to be met, such as "a lab" or "2 crew", each shown as met or not as the station is now.
+_Avoid_: Requirements, prerequisites
+
 **Contract template**:
 One kind of real station work, as data: the sponsor who would ask, what it can demand as ranges, its length, titles, a few shapes of brief, and how its reward grows with difficulty. **Contracts** after the first board are generated from templates, sized to the station.
 _Avoid_: Contract type, mission template
@@ -227,7 +235,7 @@ The **Money** a **Station** costs to run each **Orbit**, set by its crew and **M
 _Avoid_: Upkeep, running cost, expenses
 
 **Ledger**:
-The record of the last few **Orbits**: **Funding** in, **Operating cost** out, and how far **Public interest** moved.
+The record of the last few **Orbits**: where each orbit's **Money** came from and went (**Funding**, **Contract** payouts and fees, **Launches**, developing **Unlocks**, crew and **Modules**), and how far **Public interest** moved.
 _Avoid_: Accounts, balance sheet
 
 **Job**:
@@ -261,6 +269,10 @@ _Avoid_: Independent, autonomous
 **Unlock**:
 A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by a **Contract**, **Chapter** or **Public interest**. It must then be developed for **Money** before it can be bought.
 _Avoid_: Tech, research (as a verb for this)
+
+**Mission control**:
+An **Unlock** in the second **Chapter** that raises the **Contract limit** from 3 to 5. Developed like any other, it has nothing to build or place.
+_Avoid_: Control room, ops centre
 
 **Funding**:
 The **Money** paid to the **Station** every **Orbit**, set by **Public interest**, on top of what **Contracts** pay.

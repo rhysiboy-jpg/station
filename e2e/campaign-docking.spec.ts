@@ -165,7 +165,7 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await page.locator('[data-speed="0"]').click();
   const planner = (await win(page, "launches")).locator("#planner");
   await planner.getByRole("button", { name: "More: Crew" }).click();
-  await expect(planner.locator("#planner-vehicle")).toContainText("crew capsule");
+  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew capsule: carries \d crew\.$/);
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
   await planner.getByRole("button", { name: "Clear" }).click();
 

@@ -2,7 +2,7 @@
 import { carries, MODULE_TYPES, type Resource } from "./content";
 import type { PlacedPort } from "./geometry";
 import { rememberedBy } from "./memo";
-import { linksFor } from "./placement";
+import { connectionsFor } from "./placement";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export interface Network {
@@ -29,7 +29,7 @@ function findNetworks(station: Station, resource: Resource): Network[] {
   );
   const memberIds = new Set(members.map((m) => m.id));
   const neighbours = new Map<ModuleId, ModuleId[]>(members.map((m) => [m.id, []]));
-  for (const { a, b } of linksFor(station, resource)) {
+  for (const { a, b } of connectionsFor(station, resource)) {
     if (memberIds.has(a.moduleId) && memberIds.has(b.moduleId)) {
       neighbours.get(a.moduleId)?.push(b.moduleId);
       neighbours.get(b.moduleId)?.push(a.moduleId);
@@ -74,7 +74,7 @@ export interface ConnectionLimit {
 export function connectionLimitsOf(station: Station, network: Network, resource: LimitedResource): ConnectionLimit[] {
   const members = new Set(network.moduleIds);
   const byId = new Map(station.modules.map((m) => [m.id, m]));
-  return linksFor(station, resource).flatMap(({ a, b }) => {
+  return connectionsFor(station, resource).flatMap(({ a, b }) => {
     if (!members.has(a.moduleId) || !members.has(b.moduleId)) return [];
     const typeA = MODULE_TYPES[(byId.get(a.moduleId) as PlacedModule).type];
     const typeB = MODULE_TYPES[(byId.get(b.moduleId) as PlacedModule).type];

@@ -20,6 +20,9 @@ export function levelBelow(value: number, limits: { yellow: number; red: number 
 
 export const worseLevel = (a: Level, b: Level): Level => (RANK[b] > RANK[a] ? b : a);
 
+/** Sorts levels most serious first. */
+export const moreSeriousFirst = (a: Level, b: Level): number => RANK[b] - RANK[a];
+
 /** A module's temperature, in °C: too hot is the danger. */
 export const temperatureLevel = (celsius: number): Level => levelAbove(celsius, TEMPERATURE_LIMITS);
 

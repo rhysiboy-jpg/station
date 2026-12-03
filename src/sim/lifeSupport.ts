@@ -11,7 +11,7 @@ import {
   type EquipmentType,
 } from "./content";
 import { networksOf } from "./networks";
-import { linksFor } from "./placement";
+import { connectionsFor } from "./placement";
 import type { PowerReport } from "./power";
 import {
   bedsOf,
@@ -177,7 +177,7 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
   const cut = offlineCutsNetworks(station);
   const deltas = new Map<ModuleId, Air>(pressurised.map((m) => [m.id, { o2: 0, co2: 0 }]));
   const volumes = new Map(pressurised.map((m) => [m.id, volumeOf(m)]));
-  for (const { a, b } of linksFor(station, "air")) {
+  for (const { a, b } of connectionsFor(station, "air")) {
     const airA = air[a.moduleId];
     const airB = air[b.moduleId];
     if (!airA || !airB) continue;

@@ -59,8 +59,33 @@ describe("launch windows", () => {
   });
 });
 
-describe("a launch on its way (#121)", () => {
-  it("is 0% along at the window before its own, and 100% on arrival", () => {
+describe("a launch on its way (#121, #135)", () => {
+  it("runs from booking to arrival, however far ahead it was booked", () => {
+    // Booked at tick 0 for the third window.
+    const ordered = accepted(applyCommand(createCampaign(1), order(3 * WINDOW)));
+    const arrives = 3 * WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
+    expect(report(ordered).launches[0]?.progress).toBeCloseTo(0, 6);
+    expect(report(advance(ordered, WINDOW)).launches[0]?.progress).toBeCloseTo(WINDOW / arrives, 3);
+    expect(report(advance(ordered, arrives - 1)).launches[0]?.progress).toBeGreaterThan(0.99);
+  });
+
+  it("keeps its booking time when changed", () => {
+    const ordered = accepted(applyCommand(createCampaign(1), order(3 * WINDOW)));
+    const later = advance(ordered, WINDOW);
+    const id = campaign(later).launches[0]?.id ?? -1;
+    const changed = accepted(applyCommand(later, { type: "change-launch", launchId: id, vehicle: "light-cargo", window: 3 * WINDOW, manifest: { ...manifest, food: 30 } }));
+    expect(campaign(changed).launches[0]?.booked).toBe(0);
+  });
+
+  it("from an older save, with no booking time, counts from the window before its own", () => {
+    const ordered = accepted(applyCommand(createCampaign(1), order(3 * WINDOW)));
+    const { booked: _booked, ...older } = campaign(ordered).launches[0] as NonNullable<ReturnType<typeof campaign>["launches"][number]>;
+    const loaded = loadStation(saveStation({ ...ordered, campaign: { ...campaign(ordered), launches: [older] } }));
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(report(advance(loaded.station, 2 * WINDOW)).launches[0]?.progress).toBeCloseTo(0, 6);
+  });
+
+  it("is 0% along when booked, and 100% on arrival", () => {
     // Ordered at tick 0 for the first window; it arrives two orbits after.
     const ordered = accepted(applyCommand(createCampaign(1), order()));
     const arrives = WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;

@@ -8,7 +8,7 @@ import { CARGO_SHIP, EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, ROBOTIC_ARM, SPAC
 import { hardpointsOf, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
-import { linksFor } from "./placement";
+import { connectionsFor } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export type JobKind = "install" | "removal" | "hook-up" | "unload";
@@ -171,7 +171,7 @@ function airNeighbours(station: Station): Map<ModuleId, ModuleId[]> {
   for (const network of networksOf(station, "air")) {
     const members = new Set(network.moduleIds);
     for (const id of members) neighbours.set(id, []);
-    for (const { a, b } of linksFor(station, "air")) {
+    for (const { a, b } of connectionsFor(station, "air")) {
       if (!members.has(a.moduleId) || !members.has(b.moduleId)) continue;
       neighbours.get(a.moduleId)?.push(b.moduleId);
       neighbours.get(b.moduleId)?.push(a.moduleId);
