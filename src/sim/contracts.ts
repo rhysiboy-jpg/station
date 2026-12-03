@@ -229,7 +229,7 @@ export type BoardFill = "first" | "fresh" | "orbit";
  * about one offer in four a story contract; the rest generated from templates
  * the station could meet. A fresh board fills to 3 to 4 and adds a teaser it
  * can't meet yet. An orbit keeps the board, makes a teaser it can now meet a
- * full offer, adds one new offer, drops the oldest untaken one past a full
+ * full offer, adds one new offer, withdraws the oldest untaken one past a full
  * board of 4, and adds a teaser if none is showing (#123). `chapter` is the
  * campaign's, unless a new chapter is starting.
  */
@@ -274,7 +274,7 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
     }
     takeOut(board, templates, stories);
   }
-  // Past a full board, the oldest offer not taken drops off; teasers aren't counted.
+  // Past a full board, the oldest offer not taken is withdrawn; teasers aren't counted.
   while (offers() > BOARD.max) {
     const oldest = board.reduce<Offer | undefined>((a, o) => (o.teaser || (a && a.offerId < o.offerId) ? a : o), undefined);
     board.splice(board.indexOf(oldest as Offer), 1);

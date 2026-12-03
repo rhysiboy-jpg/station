@@ -48,7 +48,7 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
 
 **The contract board:**
 - Each offer has a "Needs" line, each item ticked or crossed against the station as it is.
-- One new offer arrives every orbit; on a full board, the oldest one not taken drops off.
+- One new offer arrives every orbit; on a full board, the oldest one not taken is withdrawn.
 - At most 3 contracts run at once. A chapter 2 unlock, **Mission control**, raises the limit to 5.
 
 **Launches and the view:**
@@ -134,7 +134,7 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
 51. As a player, I want each need ticked if the station has it now and crossed if not, so that I know what I'd have to build or order.
 52. As a player, I want a teaser's missing needs crossed the same way, so that I see why it's greyed.
 53. As a player, I want one new offer every orbit, so that there's always something new to look at.
-54. As a player, I want the oldest offer I haven't taken to drop off when the board is full, so that the board keeps moving.
+54. As a player, I want the oldest offer I haven't taken to be withdrawn when the board is full, so that the board keeps moving.
 55. As a player, I want offers I'm looking at not to vanish mid-decision, so that the board is calm while a window is open.
 56. As a player, I want at most 3 contracts running at once, so that I choose which work to take.
 57. As a player, I want the board to say why I can't accept another at the limit, and how many are running, so that the limit is clear.
@@ -150,9 +150,9 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
     - A developed **Mission control** unlock (chapter 2) raises it to 5.
     - Accepting at the limit is refused with a reason. Contracts already running over the limit carry on.
   - **The board:**
-    - Every orbit, one new offer is added. If the board then holds more than `BOARD.max` (4) offers that aren't teasers, the oldest untaken one drops off.
+    - Every orbit, one new offer is added. If the board then holds more than `BOARD.max` (4) offers that aren't teasers, the oldest untaken one is withdrawn.
     - The periodic full redraw goes. Eligibility, teasers, resting and stories are unchanged.
-    - While the Contracts window is open, the window holds the board still (story 55, #133): offers keep their places, one taken off the board stays greyed and can't be accepted, and a new one joins at the end, marked new. This is view state; the core's board moves as above.
+    - While the Contracts window is open, the window holds the board still (story 55, #133): offers keep their places, one withdrawn stays greyed and can't be accepted, and a new one joins at the end, marked new. This is view state; the core's board moves as above.
     - Content rule C2 changes to match.
   - **Needs:** a reader lists an offer's needs, each with whether the station meets it now. Needs come from the offer's holds, goals and experiment (a lab, racks, crew, equipment fitted, a module online, docking ports free, a temperature), and use the same hold kinds table, so a new hold kind brings its need with it.
   - **Hold values:**
@@ -198,7 +198,7 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
     - An older save over the limit keeps its contracts running.
   - **The board:**
     - One new offer arrives each orbit.
-    - On a full board, the oldest untaken offer drops off.
+    - On a full board, the oldest untaken offer is withdrawn.
     - Teasers aren't counted.
   - **Needs:** for each hold kind, a goal and an experiment, met and unmet.
   - **Hold values:** as text, and the module at fault for each kind that has one.

@@ -59,14 +59,18 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   "sends-data": "Comms",
   "stores-data": "Records",
 };
-const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Other"];
+const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records"];
 
-/** Equipment by what it mainly does, in the order the planner lists it; empty groups left out (#134). */
+/**
+ * Equipment by what it mainly does, in the order the planner lists it; empty
+ * groups left out (#134). Every piece has a role (rule E1, tested), so every
+ * piece is in a group: there is no "other".
+ */
 export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = GROUP_ORDER.map((title) => ({
   title,
   items: (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
     const role = primaryRole(id);
-    return (role ? ROLE_GROUP[role] : "Other") === title;
+    return role !== undefined && ROLE_GROUP[role] === title;
   }),
 })).filter((g) => g.items.length > 0);
 
