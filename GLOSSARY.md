@@ -471,7 +471,7 @@ A stretch of several **Orbits**, starting without warning when a launch fails, w
 _Avoid_: Grounding (fine in news text), launch freeze, embargo
 
 **Reserve**:
-How many **Orbits** the **Station** could last with no launches at all: the shortest of its **Food**, water, **Spare parts** and **Extinguishers**, allowing for the **Wear** it can expect.
+How many **Orbits** the **Station** could last with no launches at all: the shortest of its food and water **Supplies**, **Spare parts** and **Extinguishers**, allowing for the **Wear** it can expect.
 _Avoid_: Buffer, stockpile, margin
 
 **Burst**:
