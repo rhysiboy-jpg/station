@@ -99,11 +99,48 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
 const refuse = (reason: LaunchRejection, message: string): Result => ({ ok: false, reason, message });
+
+/**
+ * Why this vehicle can't carry a manifest, or null if it can: a module needs a
+ * module carrier, crew need seats, a crewed vehicle flies with crew, and the
+ * mass must fit. Shared by booking and the vehicle pick (#126).
+ */
+export function vehicleCannotCarry(vehicle: LaunchVehicleId, manifest: Manifest): { reason: LaunchRejection; message: string } | null {
+  const type = LAUNCH_VEHICLES[vehicle];
+  const name = type.name.toLowerCase();
+  if (manifest.module && !type.carriesModule) return { reason: "no-module-room", message: `A ${name} can't carry a module. Choose a vehicle that can.` };
+  if (manifest.crew && manifest.crew > type.seats) {
+    return { reason: "no-seats", message: type.seats === 0 ? `A ${name} carries no crew.` : `A ${name} seats ${type.seats}.` };
+  }
+  if (type.seats > 0 && !manifest.crew) return { reason: "bad-manifest", message: `A ${name} flies with crew aboard.` };
+  const mass = manifestMass(manifest);
+  if (mass > type.massLimit) return { reason: "too-heavy", message: `That's ${Math.round(mass)} kg: a ${name} carries ${type.massLimit} kg at most.` };
+  return null;
+}
+
+/** The vehicle a plan flies on: the cheapest that can carry it, or why none can. */
+export type VehiclePick = { ok: true; vehicle: LaunchVehicleId } | { ok: false; reason: "empty-launch" | "nothing-fits"; message: string };
+
+/** The cheapest vehicle that can carry a manifest (#126); a manifest nothing can carry is refused with a reason. */
+export function cheapestVehicle(manifest: Manifest): VehiclePick {
+  if (manifestMass(manifest) === 0 && !manifest.crew) return { ok: false, reason: "empty-launch", message: "Put something on the launch first." };
+  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).sort((a, b) => LAUNCH_VEHICLES[a].price - LAUNCH_VEHICLES[b].price);
+  const fits = ids.find((id) => vehicleCannotCarry(id, manifest) === null);
+  if (fits) return { ok: true, vehicle: fits };
+  // Nothing fits: either nothing carries this kind of load, or it's too heavy for all that do.
+  const kind = ids.filter((id) => {
+    const why = vehicleCannotCarry(id, manifest);
+    return why === null || why.reason === "too-heavy";
+  });
+  if (kind.length === 0) return { ok: false, reason: "nothing-fits", message: "Crew and a module can't fly on one launch: book them as two." };
+  const most = Math.max(...kind.map((id) => LAUNCH_VEHICLES[id].massLimit));
+  return { ok: false, reason: "nothing-fits", message: `That's ${Math.round(manifestMass(manifest))} kg: no vehicle that can fly it carries more than ${most} kg. Split it into two launches.` };
+}
 
 /** A clean copy of a manifest, or why it can't fly. */
 function checkManifest(m: Manifest): Manifest | string {
@@ -152,13 +189,8 @@ export function bookLaunch(
   if (manifest.module && !moduleUnlocked(station, manifest.module)) {
     return refuse("not-unlocked", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} isn't unlocked yet. Develop it first.`);
   }
-  if (manifest.module && !type.carriesModule) {
-    return refuse("no-module-room", `A ${type.name.toLowerCase()} can't carry a module. Choose a vehicle that can.`);
-  }
-  if (manifest.crew && manifest.crew > type.seats) {
-    return refuse("no-seats", type.seats === 0 ? `A ${type.name.toLowerCase()} carries no crew.` : `A ${type.name.toLowerCase()} seats ${type.seats}.`);
-  }
-  if (type.seats > 0 && !manifest.crew) return refuse("bad-manifest", `A ${type.name.toLowerCase()} flies with crew aboard.`);
+  const cannot = vehicleCannotCarry(vehicle, manifest);
+  if (cannot) return refuse(cannot.reason, cannot.message);
   if (manifest.crew) {
     // Crew aboard and on the way, against beds and the seats of every escape vehicle there will be.
     // A rotation brings as many as go home, and one old escape vehicle leaves with them.
@@ -187,10 +219,6 @@ export function bookLaunch(
         `That would make ${crew} crew, but the station has ${beds} beds and there would be ${seats} escape seats. Build a habitat first.`,
       );
     }
-  }
-  const mass = manifestMass(manifest);
-  if (mass > type.massLimit) {
-    return refuse("too-heavy", `That's ${Math.round(mass)} kg: a ${type.name.toLowerCase()} carries ${type.massLimit} kg at most.`);
   }
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);

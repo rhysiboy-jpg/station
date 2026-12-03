@@ -1,0 +1,214 @@
+// The launch plan (#125, #126): what the player is putting together in the
+// Launches window, kept while the window is closed or another is open, until
+// it's ordered or cleared. It is view state, never saved. This module works
+// out everything the planner shows from the plan and the station: its
+// sections (crew, a module, equipment by role, supplies), the vehicle it flies
+// on (the cheapest that fits, or the player's choice) and why, and why it
+// can't be ordered yet. Pure: no DOM, tested directly.
+import {
+  applyCommand,
+  cheapestVehicle,
+  EQUIPMENT_COSTS,
+  EQUIPMENT_TYPES,
+  launchPrice,
+  LAUNCH_VEHICLES,
+  manifestMass,
+  MODULE_COSTS,
+  MODULE_TYPES,
+  moduleUnlocked,
+  stationReadings,
+  vehicleCannotCarry,
+  type Command,
+  type EquipmentTypeId,
+  type LaunchReport,
+  type LaunchVehicleId,
+  type Manifest,
+  type ModuleTypeId,
+  type Station,
+} from "../sim";
+import { money } from "./contractCards";
+
+export interface Plan {
+  /** An ordered launch being changed, or null for a new one. */
+  launchId: number | null;
+  /** The vehicle the player chose; null flies the cheapest that fits. */
+  vehicle: LaunchVehicleId | null;
+  /** The launch window chosen; null is the soonest. */
+  window: number | null;
+  manifest: Manifest;
+  /** What changed by itself at the last step, and why. */
+  note?: string;
+}
+
+export type PlanItem = "crew" | "food" | "water" | EquipmentTypeId;
+
+export const SUPPLY_STEP = 10;
+/** Most crew one launch can bring: the most seats any vehicle has. */
+const MOST_CREW = Math.max(...Object.values(LAUNCH_VEHICLES).map((v) => v.seats));
+
+/** Equipment by what it's for, in the order the planner lists it. */
+export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = [
+  { title: "Power", items: ["solar-panel", "battery"] },
+  { title: "Cooling", items: ["radiator"] },
+  { title: "Life support", items: ["oxygen-generator", "water-recycler"] },
+  { title: "Science and data", items: ["lab-rack", "data-storage", "antenna"] },
+];
+
+export const emptyPlan = (): Plan => ({ launchId: null, vehicle: null, window: null, manifest: { equipment: {}, food: 0, water: 0 } });
+
+/** A plan to change a launch already ordered: as it was booked. */
+export const planFor = (launch: LaunchReport): Plan => ({
+  launchId: launch.id,
+  vehicle: launch.vehicle,
+  window: launch.window,
+  manifest: structuredClone(launch.manifest),
+});
+
+/** A chosen vehicle that can't carry the new manifest goes back to the cheapest that fits, saying so. */
+function keepingFit(plan: Plan, manifest: Manifest): Plan {
+  const { note: _old, ...rest } = plan;
+  if (plan.vehicle && vehicleCannotCarry(plan.vehicle, manifest)) {
+    return { ...rest, vehicle: null, manifest, note: `Switched to the cheapest vehicle that fits: the ${LAUNCH_VEHICLES[plan.vehicle].name.toLowerCase()} can't carry that.` };
+  }
+  return { ...rest, manifest };
+}
+
+/** One more or one fewer of something: crew, supplies (in steps of 10 kg) or a piece of equipment. */
+export function stepItem(plan: Plan, item: PlanItem, step: number): Plan {
+  const m = structuredClone(plan.manifest);
+  if (item === "crew") {
+    const crew = Math.min(MOST_CREW, Math.max(0, (m.crew ?? 0) + step));
+    if (crew > 0) m.crew = crew;
+    else {
+      delete m.crew;
+      delete m.rotation;
+    }
+  } else if (item === "food" || item === "water") m[item] = Math.max(0, m[item] + step * SUPPLY_STEP);
+  else m.equipment[item] = Math.max(0, (m.equipment[item] ?? 0) + step);
+  return keepingFit(plan, m);
+}
+
+/** A module on the launch, or none: chosen directly, whatever vehicle it needs. */
+export function setModule(plan: Plan, module: ModuleTypeId | null): Plan {
+  const m = structuredClone(plan.manifest);
+  if (module) m.module = module;
+  else delete m.module;
+  return keepingFit(plan, m);
+}
+
+/** The player's choice of vehicle, or null for the cheapest that fits. A vehicle that can't carry the plan isn't chosen. */
+export function chooseVehicle(plan: Plan, vehicle: LaunchVehicleId | null): Plan {
+  const { note: _old, ...rest } = plan;
+  if (vehicle && vehicleCannotCarry(vehicle, plan.manifest)) return plan;
+  return { ...rest, vehicle };
+}
+
+export const chooseWindow = (plan: Plan, window: number): Plan => ({ ...plan, window });
+
+export interface PlanRow {
+  item: PlanItem;
+  name: string;
+  count: string;
+  note: string;
+}
+
+export interface VehicleOption {
+  id: LaunchVehicleId;
+  label: string;
+  /** Why it can't carry the plan; absent if it can. */
+  cannot?: string;
+}
+
+export interface PlanView {
+  title: string;
+  crew: PlanRow;
+  module: { current: ModuleTypeId | null; options: { id: ModuleTypeId; label: string; unlocked: boolean }[] };
+  equipment: { title: string; rows: PlanRow[] }[];
+  supplies: PlanRow[];
+  /** The vehicle it flies on, and why; null when nothing can carry it. */
+  vehicle: LaunchVehicleId | null;
+  vehicleWhy: string;
+  /** Whether the vehicle is the player's choice rather than the cheapest. */
+  chosen: boolean;
+  vehicles: VehicleOption[];
+  window: number;
+  mass: number;
+  massLimit: number | null;
+  price: number;
+  /** Already paid for the launch being changed. */
+  paid: number;
+  moneyAfter: number;
+  /** Why it can't be ordered yet; empty when it can. */
+  blockers: string[];
+  /** What the Order button sends; null while it can't be ordered. */
+  command: Command | null;
+  orderLabel: string;
+  note?: string;
+}
+
+/** Everything the planner shows for a plan, on this station now. */
+export function planView(station: Station, plan: Plan): PlanView {
+  const c = stationReadings(station).campaign;
+  const m = plan.manifest;
+  const windows = c?.windows ?? [];
+  // A window that has passed while planning moves to the soonest one.
+  const window = plan.window !== null && windows.includes(plan.window) ? plan.window : (windows[0] ?? 0);
+  const pick = cheapestVehicle(m);
+  const vehicle = plan.vehicle ?? (pick.ok ? pick.vehicle : null);
+  const vehicleWhy =
+    plan.vehicle !== null
+      ? `Flies on the ${LAUNCH_VEHICLES[plan.vehicle].name.toLowerCase()}, as chosen.`
+      : pick.ok
+        ? `Flies on the ${LAUNCH_VEHICLES[pick.vehicle].name.toLowerCase()}: the cheapest that can carry it.`
+        : pick.reason === "empty-launch"
+          ? "The cheapest vehicle that can carry it is picked once something is on it."
+          : pick.message;
+  const mass = manifestMass(m);
+  const price = vehicle ? launchPrice(vehicle, m) : 0;
+  const paid = plan.launchId === null ? 0 : (c?.launches.find((l) => l.id === plan.launchId)?.paid ?? 0);
+  const command: Command | null = vehicle
+    ? plan.launchId === null
+      ? { type: "order-launch", vehicle, window, manifest: m }
+      : { type: "change-launch", launchId: plan.launchId, vehicle, window, manifest: m }
+    : null;
+  // Booking checks everything; what it would say is why the order can't go.
+  const tried = command ? applyCommand(station, command) : null;
+  const blockers = !command ? [pick.ok ? "" : pick.message].filter(Boolean) : tried && !tried.ok ? [tried.message] : [];
+  const row = (item: PlanItem, name: string, count: string, note: string): PlanRow => ({ item, name, count, note });
+  return {
+    title: plan.launchId === null ? "Plan a launch" : "Change a launch",
+    crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew capsule that stays as their escape vehicle`),
+    module: {
+      current: m.module ?? null,
+      options: (Object.keys(MODULE_TYPES) as ModuleTypeId[])
+        .filter((id) => MODULE_TYPES[id].orderable)
+        .map((id) => {
+          const unlocked = moduleUnlocked(station, id);
+          return { id, unlocked, label: `${MODULE_TYPES[id].name}${unlocked ? ` · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}` : " (not unlocked)"}` };
+        }),
+    },
+    equipment: EQUIPMENT_GROUPS.map((g) => ({
+      title: g.title,
+      rows: g.items.map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
+    })),
+    supplies: [row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`), row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`)],
+    vehicle,
+    vehicleWhy,
+    chosen: plan.vehicle !== null,
+    vehicles: (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).map((id) => {
+      const cannot = vehicleCannotCarry(id, m);
+      const v = LAUNCH_VEHICLES[id];
+      return { id, label: `${v.name} · ${v.massLimit} kg · ${money(v.price)}`, ...(cannot ? { cannot: cannot.message } : {}) };
+    }),
+    window,
+    mass,
+    massLimit: vehicle ? LAUNCH_VEHICLES[vehicle].massLimit : null,
+    price,
+    paid,
+    moneyAfter: (c?.money ?? 0) + paid - price,
+    blockers,
+    command: blockers.length === 0 ? command : null,
+    orderLabel: plan.launchId === null ? (vehicle ? `Order for ${money(price)}` : "Order") : "Save changes",
+    ...(plan.note ? { note: plan.note } : {}),
+  };
+}

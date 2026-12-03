@@ -390,9 +390,18 @@ body:not(.campaign) .campaign-only,
 .job-bar span { display: block; height: 100%; background: var(--accent); }
 .job.waiting .job-bar span { background: var(--muted); }
 .job.paused .job-bar span { background: var(--warning); }
-.planner { width: min(420px, calc(100vw - 32px)); max-height: calc(100vh - 64px); overflow-y: auto; border-color: var(--line); text-align: left; }
-.planner h2 { color: inherit; text-align: center; }
+/* The launch planner, in the Launches window below the launch list (#125). */
+.planner { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); text-align: left; }
+.planner h3 { margin: 0 0 4px; font-size: 12px; }
+.planner h4 { margin: 8px 0 2px; font-size: 10px; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .planner .setting { margin-bottom: 6px; }
+.planner .manifest { margin: 2px 0; }
+.planner-actions { display: flex; gap: 6px; margin-top: 8px; }
+/* The window's column holds to its width: long notes wrap, long dropdowns shrink. */
+#launches { grid-template-columns: minmax(0, 1fr); }
+.planner .manifest li > span:first-child { min-width: 0; }
+.planner select { min-width: 0; max-width: 70%; }
+#planner-blockers { margin: 4px 0 0; }
 .manifest { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; font-size: 11px; }
 .manifest li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .manifest small { color: var(--muted); }

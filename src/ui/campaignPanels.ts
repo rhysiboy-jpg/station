@@ -1,31 +1,25 @@
-// The campaign's launches and jobs: the launch list and planner, and the job
+// The campaign's launches and jobs: the launch list and the planner beside it (#125), and the job
 // queue. Buttons are handled by delegation on each container, so the panels
 // can be patched in place every frame without losing clicks.
 import {
-  EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
-  launchPrice,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_VEHICLES,
-  manifestMass,
-  moduleUnlocked,
-  MODULE_COSTS,
   dockingPortsFreeAt,
   isSpacecraft,
   needsDockingPort,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
   type Command,
-  type EquipmentTypeId,
   type JobReport,
   type UnlockId,
   type LaunchVehicleId,
-  type Manifest,
   type ModuleTypeId,
   type Station,
   stationReadings,
 } from "../sim";
 import { contractCards, money, type CardAction, type CardLine, type ContractCard } from "./contractCards";
+import { chooseVehicle, chooseWindow, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { patch } from "./patch";
 
 const METHOD_KEY = "orbitwright.externalMethod";
@@ -60,22 +54,11 @@ export interface CampaignActions {
 }
 
 const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
-const SUPPLY_STEP = 10;
 
 function render(el: HTMLElement, html: string): void {
   const next = document.createElement("div");
   next.innerHTML = html;
   if (!patch(el, next)) el.replaceChildren(...next.childNodes);
-}
-
-/** The planner's draft: a new order, or changes to an existing one. */
-interface Draft {
-  launchId: number | null;
-  vehicle: LaunchVehicleId;
-  window: number;
-  manifest: Manifest;
-  /** What the planner dropped from the launch, and why, since the last change. */
-  note?: string;
 }
 
 /**
@@ -102,7 +85,6 @@ export function describeJob(job: JobReport, moduleName: string): string {
 }
 
 export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
-  const launchesEl = document.getElementById("launches") as HTMLElement;
   const jobsEl = document.getElementById("jobs") as HTMLElement;
   const developmentEl = document.getElementById("development") as HTMLElement;
   developmentEl.addEventListener("click", (e) => {
@@ -136,96 +118,48 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       rack: select.value && moduleId !== undefined && slot !== undefined ? { moduleId, slot } : null,
     });
   });
-  const planner = document.getElementById("planner") as HTMLElement;
-  const body = document.getElementById("planner-body") as HTMLElement;
-  const confirm = document.getElementById("planner-confirm") as HTMLButtonElement;
-  let draft: Draft | null = null;
-
-  const openPlanner = (next: Draft) => {
-    draft = next;
-    planner.hidden = false;
-    actions.changed();
-  };
-  const closePlanner = () => {
-    draft = null;
-    planner.hidden = true;
+  // The launch plan (#125): kept here while the window is closed or another is open, until ordered or cleared.
+  const listEl = document.getElementById("launches-list") as HTMLElement;
+  const plannerEl = document.getElementById("planner") as HTMLElement;
+  let plan: Plan = emptyPlan();
+  let orderCommand: Command | null = null;
+  const replan = (next: Plan) => {
+    plan = next;
     actions.changed();
   };
 
-  launchesEl.addEventListener("click", (e) => {
+  listEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
     const c = stationReadings(actions.current()).campaign;
     if (!button || !c) return;
-    if (button.dataset.plan !== undefined) {
-      openPlanner({ launchId: null, vehicle: "light-cargo", window: c.windows[0] ?? 0, manifest: { equipment: {}, food: 0, water: 0 } });
-    }
     const id = Number(button.dataset.launch);
     const launch = c.launches.find((l) => l.id === id);
     if (button.dataset.change !== undefined && launch) {
-      openPlanner({ launchId: id, vehicle: launch.vehicle, window: launch.window, manifest: structuredClone(launch.manifest) });
+      replan(planFor(launch));
+      plannerEl.scrollIntoView({ block: "nearest" });
     }
-    if (button.dataset.cancel !== undefined && launch) actions.run({ type: "cancel-launch", launchId: id });
+    if (button.dataset.cancel !== undefined && launch) {
+      if (actions.run({ type: "cancel-launch", launchId: id }) && plan.launchId === id) replan(emptyPlan());
+    }
     const arrival = c.arrivals.find((a) => a.id === Number(button.dataset.dock));
     if (arrival) actions.dock(arrival.id, arrival.module);
     if (button.dataset.decide !== undefined) actions.decide(Number(button.dataset.decide));
   });
 
-  body.addEventListener("click", (e) => {
+  plannerEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
-    if (!button || !draft) return;
-    const step = Number(button.dataset.step);
-    const item = button.dataset.item;
-    delete draft.note;
-    if (item === "crew") {
-      const crew = Math.max(0, (draft.manifest.crew ?? 0) + step);
-      if (crew > 0) draft.manifest.crew = crew;
-      else delete draft.manifest.crew;
-    } else if (item === "food" || item === "water") draft.manifest[item] = Math.max(0, draft.manifest[item] + step * SUPPLY_STEP);
-    else if (item) {
-      const id = item as EquipmentTypeId;
-      draft.manifest.equipment[id] = Math.max(0, (draft.manifest.equipment[id] ?? 0) + step);
-    }
-    actions.changed();
+    if (!button) return;
+    if (button.dataset.item !== undefined) replan(stepItem(plan, button.dataset.item as PlanItem, Number(button.dataset.step)));
+    // Ordered: the plan empties for the next one.
+    if (button.dataset.order !== undefined && orderCommand && actions.run(orderCommand)) replan(emptyPlan());
+    if (button.dataset.clear !== undefined) replan(emptyPlan());
   });
-  body.addEventListener("change", (e) => {
+  plannerEl.addEventListener("change", (e) => {
     const select = e.target as HTMLSelectElement;
-    if (!draft) return;
-    delete draft.note;
-    if (select.dataset.field === "vehicle") {
-      draft.vehicle = select.value as LaunchVehicleId;
-      const vehicle = LAUNCH_VEHICLES[draft.vehicle];
-      const dropped: string[] = [];
-      if (!vehicle.carriesModule && draft.manifest.module) {
-        dropped.push(`the ${MODULE_TYPES[draft.manifest.module].name.toLowerCase()}`);
-        delete draft.manifest.module;
-      }
-      if (vehicle.seats === 0 && draft.manifest.crew) {
-        dropped.push(draft.manifest.crew === 1 ? "1 crew member" : `${draft.manifest.crew} crew`);
-        delete draft.manifest.crew;
-      }
-      if (vehicle.seats === 0) delete draft.manifest.rotation;
-      if (dropped.length > 0) draft.note = `Took off ${dropped.join(" and ")}: the ${vehicle.name.toLowerCase()} can't carry ${dropped.length > 1 ? "them" : "it"}.`;
-    }
-    if (select.dataset.field === "rotation") {
-      if ((select as unknown as HTMLInputElement).checked) draft.manifest.rotation = true;
-      else delete draft.manifest.rotation;
-    }
-    if (select.dataset.field === "window") draft.window = Number(select.value);
-    if (select.dataset.field === "module") {
-      if (select.value) draft.manifest.module = select.value as ModuleTypeId;
-      else delete draft.manifest.module;
-    }
-    actions.changed();
+    if (select.dataset.field === "vehicle") replan(chooseVehicle(plan, select.value ? (select.value as LaunchVehicleId) : null));
+    if (select.dataset.field === "window") replan(chooseWindow(plan, Number(select.value)));
+    if (select.dataset.field === "module") replan(setModule(plan, select.value ? (select.value as ModuleTypeId) : null));
   });
-  confirm.addEventListener("click", () => {
-    if (!draft) return;
-    const command: Command =
-      draft.launchId === null
-        ? { type: "order-launch", vehicle: draft.vehicle, window: draft.window, manifest: draft.manifest }
-        : { type: "change-launch", launchId: draft.launchId, vehicle: draft.vehicle, window: draft.window, manifest: draft.manifest };
-    if (actions.run(command)) closePlanner();
-  });
-  document.getElementById("planner-cancel")?.addEventListener("click", closePlanner);
 
   jobsEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
@@ -236,59 +170,47 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   });
 
   function renderPlanner(station: Station): void {
-    const c = stationReadings(station).campaign;
-    if (!draft || !c) {
-      if (!planner.hidden) closePlanner();
-      return;
-    }
-    // A window that has passed while planning moves to the soonest one.
-    if (!c.windows.includes(draft.window)) draft.window = c.windows[0] ?? draft.window;
-    const vehicle = LAUNCH_VEHICLES[draft.vehicle];
-    const mass = manifestMass(draft.manifest);
-    const price = launchPrice(draft.vehicle, draft.manifest);
-    const paid = draft.launchId === null ? 0 : (c.launches.find((l) => l.id === draft?.launchId)?.paid ?? 0);
-    const after = c.money + paid - price;
-    const row = (item: string, name: string, count: string, note: string) =>
-      `<li><span>${name} <small>${note}</small></span><span class="stepper">` +
-      `<button type="button" data-item="${item}" data-step="-1" aria-label="Fewer: ${name}">−</button>${count}` +
-      `<button type="button" data-item="${item}" data-step="1" aria-label="More: ${name}">+</button></span></li>`;
+    const view = planView(station, plan);
+    orderCommand = view.command;
+    const row = (r: PlanRow) =>
+      `<li><span>${r.name} <small>${r.note}</small></span><span class="stepper">` +
+      `<button type="button" data-item="${r.item}" data-step="-1" aria-label="Fewer: ${r.name}">−</button>${r.count}` +
+      `<button type="button" data-item="${r.item}" data-step="1" aria-label="More: ${r.name}">+</button></span></li>`;
+    const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
     const html: string[] = [
-      `<label class="setting">Vehicle <select data-field="vehicle">` +
-        (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[])
-          .map((id) => `<option value="${id}"${id === draft?.vehicle ? " selected" : ""}>${LAUNCH_VEHICLES[id].name} · ${LAUNCH_VEHICLES[id].massLimit} kg · ${money(LAUNCH_VEHICLES[id].price)}</option>`)
-          .join("") +
-        `</select></label>`,
-      `<label class="setting">Window <select data-field="window">` +
-        c.windows.map((w) => `<option value="${w}"${w === draft?.window ? " selected" : ""}>Orbit ${orbitOfTick(w)}</option>`).join("") +
-        `</select></label>`,
-      `<label class="setting">Module <select data-field="module"${vehicle.carriesModule ? "" : " disabled title=\"This vehicle can't carry a module\""}>` +
-        `<option value=""${draft.manifest.module ? "" : " selected"}>None</option>` +
-        (Object.keys(MODULE_TYPES) as ModuleTypeId[])
-          .filter((id) => MODULE_TYPES[id].orderable)
-          .map((id) => {
-            const open = moduleUnlocked(station, id);
-            return `<option value="${id}"${id === draft?.manifest.module ? " selected" : ""}${open ? "" : " disabled"}>${MODULE_TYPES[id].name}${open ? ` · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}` : " (not unlocked)"}</option>`;
-          })
-          .join("") +
-        `</select></label>`,
-      ...(draft.note ? [`<p class="hint" role="status">${draft.note}</p>`] : []),
-      // Crew rotation is hidden until a later chapter gives crew a reason to go home (long-stay effects).
-      `<ul class="manifest">`,
-      ...(Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).map((id) =>
-        row(id, EQUIPMENT_TYPES[id].name, String(draft?.manifest.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`),
+      `<h3 id="planner-title">${view.title}</h3>`,
+      section("Crew", `<ul class="manifest">${row(view.crew)}</ul>`),
+      section(
+        "Module",
+        `<label class="setting">Module <select data-field="module">` +
+          `<option value=""${view.module.current ? "" : " selected"}>None</option>` +
+          view.module.options.map((o) => `<option value="${o.id}"${o.id === view.module.current ? " selected" : ""}${o.unlocked ? "" : " disabled"}>${o.label}</option>`).join("") +
+          `</select></label>`,
       ),
-      ...(vehicle.seats > 0 ? [row("crew", "Crew", String(draft.manifest.crew ?? 0), `up to ${vehicle.seats}; their capsule stays as an escape vehicle`)] : []),
-      row("food", "Food", `${draft.manifest.food} kg`, `±${SUPPLY_STEP} kg`),
-      row("water", "Water", `${draft.manifest.water} kg`, `±${SUPPLY_STEP} kg`),
-      `</ul>`,
+      ...view.equipment.map((g) => section(g.title, `<ul class="manifest">${g.rows.map(row).join("")}</ul>`)),
+      section("Supplies", `<ul class="manifest">${view.supplies.map(row).join("")}</ul>`),
+      section(
+        "Vehicle and window",
+        `<label class="setting">Vehicle <select data-field="vehicle">` +
+          `<option value=""${view.chosen ? "" : " selected"}>Cheapest that fits</option>` +
+          view.vehicles
+            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${v.cannot}"` : ""}>${v.label}${v.cannot ? " (can't carry this)" : ""}</option>`)
+            .join("") +
+          `</select></label>` +
+          `<p class="small" id="planner-vehicle">${view.vehicleWhy}</p>` +
+          (view.note ? `<p class="hint" role="status">${view.note}</p>` : "") +
+          `<label class="setting">Window <select data-field="window">` +
+          (stationReadings(station).campaign?.windows ?? []).map((w) => `<option value="${w}"${w === view.window ? " selected" : ""}>Orbit ${orbitOfTick(w)}</option>`).join("") +
+          `</select></label>`,
+      ),
       `<dl class="totals">`,
-      `<dt>Mass</dt><dd class="${mass > vehicle.massLimit ? "bad" : ""}">${Math.round(mass)} / ${vehicle.massLimit} kg</dd>`,
-      `<dt>Price</dt><dd>${money(price)}${paid > 0 ? ` <small>(${money(paid)} already paid)</small>` : ""}</dd>`,
-      `<dt>Money after</dt><dd class="${after < 0 ? "bad" : ""}">${money(after)}</dd>`,
-      `<dt>Arrives</dt><dd>orbit ${orbitOfTick(draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT)}</dd>`,
-      ...(needsDockingPort(draft.manifest)
+      `<dt>Mass</dt><dd class="${view.massLimit !== null && view.mass > view.massLimit ? "bad" : ""}">${Math.round(view.mass)}${view.massLimit === null ? "" : ` / ${view.massLimit}`} kg</dd>`,
+      `<dt>Price</dt><dd>${money(view.price)}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
+      `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
+      `<dt>Arrives</dt><dd>orbit ${orbitOfTick(view.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT)}</dd>`,
+      ...(needsDockingPort(plan.manifest)
         ? (() => {
-            const free = dockingPortsFreeAt(station, draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT, draft.launchId ?? undefined);
+            const free = dockingPortsFreeAt(station, view.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT, plan.launchId ?? undefined);
             return [
               `<dt>Docking ports free then</dt><dd class="${free === 0 ? "warn" : ""}" id="planner-ports">${free}</dd>`,
               ...(free === 0
@@ -298,11 +220,15 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
           })()
         : []),
       `</dl>`,
-      timeline(station.tick, draft.window, draft.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT),
+      timeline(station.tick, view.window, view.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT),
+      // Why it can't go, next to the button that would send it.
+      `<div class="planner-actions">` +
+        `<button type="button" data-order${view.command ? "" : " disabled"}>${view.orderLabel}</button>` +
+        `<button type="button" data-clear>${plan.launchId === null ? "Clear" : "Stop changing"}</button>` +
+        `</div>`,
+      ...(view.blockers.length > 0 ? [`<p class="bad small" id="planner-blockers">${view.blockers.join(" ")}</p>`] : []),
     ];
-    (document.getElementById("planner-title") as HTMLElement).textContent = draft.launchId === null ? "Plan a launch" : "Change a launch";
-    confirm.textContent = draft.launchId === null ? `Order for ${money(price)}` : "Save changes";
-    render(body, html.join(""));
+    render(plannerEl, html.join(""));
   }
 
   return {
@@ -335,8 +261,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         );
       }
       if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);
-      launches.push(`<button type="button" data-plan>Plan a launch…</button>`);
-      render(launchesEl, launches.join(""));
+      render(listEl, launches.join(""));
 
       const jobs: string[] = [];
       const name = (id: number) => {
