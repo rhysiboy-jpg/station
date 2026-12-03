@@ -102,9 +102,83 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   let cardCommands: Command[] = [];
   /** The offers shown while the window stays open, so the board holds still (#133); null while it's closed. */
   let heldOffers: ShownOffer[] | null = null;
-  contractsEl.addEventListener("click", (e) => {
+  // An offer's detail (#144): shown beside the window while an offer is hovered,
+  // pinned by a click (a tap on a touchscreen), and closed by its ✕ or another click.
+  const detailEl = document.getElementById("offer-detail") as HTMLElement;
+  let detailOffer: number | null = null;
+  let pinned = false;
+  const showDetail = (offerId: number | null, pin: boolean) => {
+    detailOffer = offerId;
+    pinned = offerId !== null && pin;
+    actions.changed();
+  };
+  const placeDetail = () => {
+    const card = contractsEl.querySelector<HTMLElement>(`.offer[data-offer="${detailOffer}"]`);
+    const win = contractsEl.closest<HTMLElement>(".window");
+    if (!card || !win || detailEl.hidden) return;
+    const w = win.getBoundingClientRect();
+    const c = card.getBoundingClientRect();
+    const width = detailEl.offsetWidth;
+    const height = detailEl.offsetHeight;
+    // Beside the window where there's room; otherwise over it, under the card.
+    const beside = w.right + 8 + width <= window.innerWidth - 8;
+    const left = beside ? w.right + 8 : Math.max(8, Math.min(w.left, window.innerWidth - width - 8));
+    const top = Math.max(8, Math.min(beside ? c.top : c.bottom + 4, window.innerHeight - height - 8));
+    detailEl.style.left = `${left}px`;
+    detailEl.style.top = `${top}px`;
+  };
+  // Hovering: a short grace before it hides, so the pointer can cross to the detail.
+  let hiding: number | undefined;
+  const keep = () => window.clearTimeout(hiding);
+  contractsEl.addEventListener("pointerover", (e) => {
+    if (e.pointerType !== "mouse" || pinned) return;
+    const card = (e.target as Element).closest<HTMLElement>(".offer[data-offer]");
+    if (!card) return;
+    keep();
+    if (Number(card.dataset.offer) !== detailOffer) showDetail(Number(card.dataset.offer), false);
+  });
+  const leaving = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || pinned || detailOffer === null) return;
+    const to = e.relatedTarget as Element | null;
+    if (to && (detailEl.contains(to) || to.closest(".offer[data-offer]"))) return;
+    keep();
+    hiding = window.setTimeout(() => {
+      if (!pinned) showDetail(null, false);
+    }, 300);
+  };
+  contractsEl.addEventListener("pointerout", (e) => {
+    if ((e.target as Element).closest(".offer[data-offer]")) leaving(e);
+  });
+  detailEl.addEventListener("pointerenter", keep);
+  detailEl.addEventListener("pointerleave", leaving);
+  detailEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
     if (!button) return;
+    if (button.dataset.closeDetail !== undefined) return showDetail(null, false);
+    const command = button.dataset.action === undefined ? undefined : cardCommands[Number(button.dataset.action)];
+    if (command?.type === "accept-contract") {
+      heldOffers = heldOffers?.filter((o) => o.offerId !== command.offerId) ?? null;
+      showDetail(null, false);
+    }
+    if (command) actions.run(command);
+  });
+  contractsEl.addEventListener("keydown", (e) => {
+    const card = (e.target as Element).closest<HTMLElement>(".offer[data-offer]");
+    if (!card || e.target !== card || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    card.click();
+  });
+  contractsEl.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    if (!button) {
+      // A click (or tap) on an offer pins its detail, or unpins it if pinned already.
+      const card = (e.target as Element).closest<HTMLElement>(".offer[data-offer]");
+      if (card) {
+        const id = Number(card.dataset.offer);
+        showDetail(pinned && detailOffer === id ? null : id, true);
+      }
+      return;
+    }
     // Each button sends the command its card gave it.
     const command = button.dataset.action === undefined ? undefined : cardCommands[Number(button.dataset.action)];
     // An offer taken leaves the board as accepted, not withdrawn.
@@ -318,33 +392,71 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       const { cards, notes, offers } = contractCards(station, c, open ? heldOffers : null);
       heldOffers = open ? offers : null;
       cardCommands = [];
-      const html = [...cards.map((card) => cardHtml(card, (command) => cardCommands.push(command) - 1)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
+      const toCommand = (command: Command) => cardCommands.push(command) - 1;
+      const html = [...cards.map((card) => cardHtml(card, toCommand, card.offerId === detailOffer, pinned)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
       render(contractsEl, html.join(""));
+      // The detail follows its offer while the window is open; it closes when the offer goes.
+      const shown = open ? cards.find((card) => card.offerId !== undefined && card.offerId === detailOffer) : undefined;
+      if (!shown) {
+        detailOffer = null;
+        pinned = false;
+      }
+      detailEl.hidden = !shown;
+      if (shown) {
+        render(detailEl, detailHtml(shown, toCommand, pinned));
+        placeDetail();
+      }
       renderPlanner(station);
     },
   };
 }
 
-/** An offer's Needs line: each item ticked or crossed against the station now (#124). */
-function needsHtml(card: ContractCard): string {
-  if (!card.needs || card.needs.length === 0) return "";
-  const items = card.needs.map((n) => `<span class="need ${n.met ? "good" : "bad"}" title="${n.met ? "The station has this now" : "The station doesn't have this yet"}">${n.met ? "✓" : "✗"} ${n.text}</span>`);
-  return `<br /><small class="needs-line">Needs: ${items.join(" · ")}</small>`;
+/** A card's button: it sends its command, or shows disabled with why. */
+function buttonHtml(a: CardAction, command: (c: Command) => number): string {
+  return a.command
+    ? `<button type="button" data-action="${command(a.command)}"${a.command.type === "accept-contract" ? " data-accept" : ""}${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`
+    : `<button type="button" disabled${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`;
+}
+const actionsHtml = (card: ContractCard, command: (c: Command) => number) =>
+  card.actions.length > 1
+    ? `<span class="reward-choices">${card.actions.map((a) => buttonHtml(a, command)).join("")}</span>`
+    : card.actions.map((a) => buttonHtml(a, command)).join("");
+const sponsorHtml = (card: ContractCard) =>
+  `<small>${card.sponsor}</small> <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+
+/**
+ * An offer's detail (#144): its brief, every Need ticked or crossed against
+ * the station now (#124), its length and what's at risk, and its actions.
+ */
+function detailHtml(card: ContractCard, command: (c: Command) => number, pinned: boolean): string {
+  const d = card.detail;
+  if (!d) return "";
+  const needs = d.needs.map(
+    (n) => `<li class="need ${n.met ? "good" : "bad"}" title="${n.met ? "The station has this now" : "The station doesn't have this yet"}">${n.met ? "✓" : "✗"} ${n.text}</li>`,
+  );
+  return (
+    `<header class="window-header"><h2>${card.title}</h2>${pinned ? `<button type="button" data-close-detail aria-label="Close">✕</button>` : ""}</header>` +
+    `<p>${sponsorHtml(card)}</p><p class="brief">${d.brief}</p>` +
+    (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
+    `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
+    `<div class="detail-actions">${actionsHtml(card, command)}</div>`
+  );
 }
 
 /** A contract card as markup: the card decides what it says and what its buttons send. */
-function cardHtml(card: ContractCard, command: (c: Command) => number): string {
-  const button = (a: CardAction) =>
-    a.command
-      ? `<button type="button" data-action="${command(a.command)}"${a.command.type === "accept-contract" ? " data-accept" : ""}${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`
-      : `<button type="button" disabled${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`;
-  const buttons = card.actions.length > 1 ? `<span class="reward-choices">${card.actions.map(button).join("")}</span>` : card.actions.map(button).join("");
-  const sponsor = `<small>${card.sponsor}</small> <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+function cardHtml(card: ContractCard, command: (c: Command) => number, detailed = false, pinned = false): string {
+  const button = (a: CardAction) => buttonHtml(a, command);
+  const buttons = actionsHtml(card, command);
+  const sponsor = sponsorHtml(card);
   const tags = card.tags.map((t) => ` <small class="${t.className}">${t.text}</small>`).join("");
   if (card.state !== "running") {
+    // The face (#144): title, sponsor and standing, flags, pay and one Needs verdict. A click or tap opens the detail.
+    const f = card.face;
+    const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${f.verdict.text}</small>` : "";
     return (
-      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}"><span><strong>${card.title}</strong> ${sponsor}${tags}<br />` +
-      `<small>${card.brief ?? ""}</small><br /><small>${card.terms}</small>${needsHtml(card)}</span>${buttons}</div>`
+      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
+      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}</span>` +
+      `<span class="face-actions">${buttons}</span></div>`
     );
   }
   const line = (l: CardLine) =>

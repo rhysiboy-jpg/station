@@ -52,17 +52,38 @@ export interface RackPicker {
   current: string;
 }
 
+/**
+ * An offer's face (#144): what a quick choice needs, at a glance. What it
+ * pays, and one Needs verdict: ready, or how many needs to sort, naming the
+ * first. The title, sponsor and flags are the card's own.
+ */
+export interface OfferFace {
+  pay: string;
+  verdict: { text: string; ready: boolean };
+}
+
+/** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
+export interface OfferDetail {
+  brief: string;
+  needs: Need[];
+  /** Its length, and the fee or public interest at risk. */
+  terms: string;
+}
+
 export interface ContractCard {
   state: "running" | "offer" | "teaser";
+  /** Offers only: which offer it is, so its detail can follow it. */
+  offerId?: number;
+  /** Offers only: the face and the detail (#144). */
+  face?: OfferFace;
+  detail?: OfferDetail;
   title: string;
   sponsor: string;
   standing: { level: number; word: string; title: string };
-  /** Small tags beside the title: Needs a lab, Story. */
+  /** Small tags beside the title, an offer's flags: its kind, New or Withdrawn, Needs a lab, Story. */
   tags: { text: string; className: string }[];
-  brief?: string;
-  terms: string;
-  /** Offers only: what it needs of the station, each ticked or crossed as it is now (#124). */
-  needs?: Need[];
+  /** Running only: its time left and pay. */
+  terms?: string;
   /** Running only: share of its length used. */
   elapsed?: { share: number; title: string };
   lines: CardLine[];
@@ -218,6 +239,21 @@ export function limitReached(report: CampaignReport): string | null {
 
 const WITHDRAWN = "Withdrawn by its sponsor while you were looking";
 
+/** What an offer pays, for its face. */
+function payWords(k: Contract): string {
+  if (k.kind === "research") return `up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality`;
+  if (k.rewardChoices) return `a choice of ${k.rewardChoices.length} rewards`;
+  return `pays ${money(k.reward.money)}`;
+}
+
+/** One Needs verdict for an offer's face: ready, or how many needs to sort, naming the first. */
+export function verdictOf(needs: readonly Need[]): OfferFace["verdict"] {
+  const unmet = needs.filter((n) => !n.met);
+  const [first] = unmet;
+  if (!first) return { text: "✓ Ready", ready: true };
+  return { text: `✗ ${unmet.length} to sort: ${first.text}`, ready: false };
+}
+
 function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): ContractCard {
   const k = offer.contract;
   const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
@@ -234,21 +270,19 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
     title: k.title,
     sponsor: k.sponsor,
     standing: standingOf(k.sponsor, report.standing),
+    offerId: offer.offerId,
     tags: [
       workTag(k),
       ...(offer.held === "withdrawn" ? [{ text: "Withdrawn", className: "withdrawn" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
       ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
     ],
-    brief: k.brief,
-    terms: `${k.orbits} orbits · ${
-      k.kind === "research"
-        ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
-        : k.rewardChoices
-          ? `choose a reward · fee ${money(k.penalty.money)}`
-          : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
-    }`,
-    needs,
+    face: { pay: payWords(k), verdict: verdictOf(needs) },
+    detail: {
+      brief: k.brief,
+      needs,
+      terms: `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`,
+    },
     lines: [],
     actions,
     ...(offer.held ? { held: offer.held } : {}),

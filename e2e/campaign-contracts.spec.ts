@@ -102,7 +102,8 @@ test("in a campaign, a layout-based contract is offered, accepted, and shows its
   await load(page, { ...base, campaign: { ...c, board: [{ offerId: 90, contract }] } }, "layout.json");
   const contracts = await win(page, "contracts");
   const offer = contracts.locator(".offer", { hasText: "Docking trial" });
-  await expect(offer).toContainText("1 docking port free");
+  await offer.hover();
+  await expect(page.locator("#offer-detail .needs-list")).toContainText("1 docking port free");
   await offer.locator("button[data-accept]").first().click();
   const hold = contracts.locator(".running", { hasText: "Docking trial" }).locator(".hold");
   await expect(hold).toContainText("1 docking port free");
@@ -132,9 +133,9 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await expect(teaser).toHaveCount(1);
   await expect(teaser).toContainText("Needs a lab");
   await expect(teaser.getByRole("button", { name: "Accept" })).toBeDisabled();
-  // Its Needs line crosses the lab it doesn't have (#124); every offer has one.
-  await expect(teaser.locator(".needs-line .need.bad", { hasText: "✗ a lab" }).first()).toBeVisible();
-  await expect(contracts.locator(".offer:not(.teaser) .needs-line").first()).toContainText("Needs: ");
+  // Its Needs verdict names the lab it doesn't have (#124, #144); every offer has one.
+  await expect(teaser.locator(".verdict.bad")).toContainText(/✗ \d+ to sort: a lab/);
+  await expect(contracts.locator(".offer:not(.teaser) .verdict").first()).toHaveText(/^(✓ Ready|✗ \d+ to sort: .+)$/);
 
   // Take one offer; within an orbit a new one takes its place.
   const open = contracts.locator(".offer:not(.teaser)");
@@ -376,9 +377,14 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   const generated = contracts.locator(".offer:not(.teaser)", { hasNotText: "Sleep study" }).first();
   await expect(generated).toBeVisible();
   const text = (await generated.textContent()) ?? "";
-  // A title and sponsor, a one-sentence brief ending in a full stop, and its terms.
-  expect(text).toMatch(/\d+ orbits · ((pays \$\d+(\.\d)?M|choose a reward) · fee \$\d+(\.\d)?M|research)/);
+  // A title and sponsor, what it pays, and a Needs verdict.
+  expect(text).toMatch(/pays \$\d+(\.\d)?M|a choice of \d rewards/);
   expect(text).not.toMatch(/[{}]/);
+  // Its detail, on hover: a one-sentence brief ending in a full stop, and its terms.
+  await generated.hover();
+  const detail = page.locator("#offer-detail");
+  await expect(detail.locator(".brief")).toHaveText(/^[A-Z][^{}]*\.$/);
+  await expect(detail.locator(".terms")).toContainText(/\d+ orbits · fee \$\d+(\.\d)?M if it's missed/);
   // Its kind of work, tagged.
   await expect(generated.locator(".work")).toHaveText(/^(Service|Build)$/);
   const title = (await generated.locator("strong").textContent()) ?? "";
@@ -386,4 +392,57 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   await generated.locator("button[data-accept]").first().click();
   await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
   await expect(contracts.locator(".running", { hasText: title }).locator(".work")).toHaveText(/^(Service|Build)$/);
+});
+
+test("in a campaign, hovering an offer shows its detail beside the window, and a click pins it (#144)", async ({ page }) => {
+  await load(page, atContractLimit(), "full.json");
+  const contracts = await win(page, "contracts");
+  const detail = page.locator("#offer-detail");
+  const offer = contracts.locator(".offer", { hasText: "Study 2" });
+  await expect(detail).toBeHidden();
+  // The face: pay and one Needs verdict, no brief.
+  await expect(offer.locator(".pay")).toHaveText("pays $4.0M");
+  await expect(offer.locator(".verdict")).toHaveText("✓ Ready");
+  await expect(offer).not.toContainText("wearable");
+
+  await offer.hover();
+  await expect(detail).toBeVisible();
+  await expect(detail.locator("h2")).toHaveText("Study 2");
+  await expect(detail.locator(".needs-list")).toContainText("✓ 2 crew");
+  await expect(detail.locator(".terms")).toContainText("20 orbits · fee $1.0M if it's missed");
+  // Beside the window, not over it.
+  const w = await page.locator("#window").boundingBox();
+  const d = await detail.boundingBox();
+  expect(d && w && d.x >= w.x + w.width).toBe(true);
+  // Moving away hides it.
+  await page.mouse.move(1300, 450);
+  await expect(detail).toBeHidden();
+
+  // A click pins it: it stays when the pointer leaves, until its ✕.
+  await offer.locator("strong").click();
+  await page.mouse.move(1300, 450);
+  await expect(detail).toBeVisible();
+  await expect(offer).toHaveAttribute("aria-expanded", "true");
+  await detail.getByRole("button", { name: "Close" }).click();
+  await expect(detail).toBeHidden();
+});
+
+test.describe("on a touchscreen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+
+  test("a tap opens an offer's detail, and Accept inside it takes the offer (#144)", async ({ page }) => {
+    await load(page, sleepStudyRunning(0, false), "touch.json");
+    const contracts = await win(page, "contracts");
+    const offer = contracts.locator(".offer:not(.teaser)").first();
+    const title = (await offer.locator("strong").textContent()) ?? "";
+    // Nothing is hover-only: Accept isn't on the face.
+    await expect(offer.locator("button[data-accept]").first()).toBeHidden();
+    await offer.locator("strong").tap();
+    const detail = page.locator("#offer-detail");
+    await expect(detail).toBeVisible();
+    await expect(detail.locator("h2")).toHaveText(title);
+    await detail.locator("button[data-accept]").first().tap();
+    await expect(detail).toBeHidden();
+    await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
+  });
 });
