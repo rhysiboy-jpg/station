@@ -1,6 +1,6 @@
 # Spec: contracts, take two
 
-_Status: specced. From the "Contracts, take two" design session (2026-12-03), which followed the contract variety playtest (2026-12-02): decisions in [design.md](../design.md#contracts-take-two-design-session-2026-12-03). Follows the [contract variety spec](contract-variety.md) and the [contract playtest follow-ups spec](contract-playtest-followups.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: specced ([issue #142](https://github.com/rhysiboy-jpg/station/issues/142)). From the "Contracts, take two" design session (2026-12-03), which followed the contract variety playtest (2026-12-02): decisions in [design.md](../design.md#contracts-take-two-design-session-2026-12-03). Follows the [contract variety spec](contract-variety.md) and the [contract playtest follow-ups spec](contract-playtest-followups.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 
