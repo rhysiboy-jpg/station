@@ -403,7 +403,7 @@ To put a launched part into service on the **Station**, which takes time and cre
 _Avoid_: Build, construct (in the **Campaign**; the **Sandbox** places instantly)
 
 **Spare parts**:
-**Supplies** used to repair **Equipment** worn out by **Wear** or damaged by a **Debris strike**. They arrive partway through the **Campaign**.
+**Supplies** used to patch a **Leak** and repair **Equipment** worn out by **Wear** or damaged by a **Debris strike**. The **Station** starts chapter 3 with a few; more come by launch, by the kg.
 _Avoid_: Spares, components
 
 **Wear**:
@@ -427,12 +427,16 @@ A forecast stretch when the **Station**'s orbit passes through a cloud of debris
 _Avoid_: Debris storm, meteor shower
 
 **Shielding**:
-Protection fitted to a **Module** that makes **Debris strikes** less likely to do damage. It matters most on the front of the **Station**.
+External **Equipment** fitted on one side of a **Module**, which makes **Debris strikes** on that side less likely to do damage. It matters most on the front of the **Station**.
 _Avoid_: Armour, whipple (fine in flavour text)
 
 **Leak**:
 A hole in a **Module** that lets its air out, faster the bigger it is. Crew must find it, then patch it with **Spare parts**; until then its **Hatches** can be closed.
 _Avoid_: Breach, puncture, depressurisation
+
+**Air pressure**:
+How much air a **Pressurised** **Module** holds, shown beside its air quality. A **Leak** lowers it across every module the leak's air **Network** reaches, so closing **Hatches** shows which side the hole is on.
+_Avoid_: Atmosphere, cabin pressure
 
 **Fire**:
 A **Module** burning: it uses oxygen, makes heat and smoke, and spreads through open **Hatches**. Crew put it out with extinguishers; sealing it off starves it, but leaves the module **Offline** until repaired.
