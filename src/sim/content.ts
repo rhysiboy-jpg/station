@@ -596,6 +596,24 @@ export const DEBRIS = {
 } as const;
 
 /**
+ * The Debris crossing (#160): forecast when chapter 3 opens, `afterOrbits`
+ * ahead, then `passes` passes `gapOrbits` apart, each `passOrbits` long with
+ * a seeded `strikes.min` to `strikes.max` strikes. Mission control's news grows
+ * more urgent at `newsAtOrbits` left; each pass is warned `warningOrbits`
+ * ahead, offering Shelter. The ISS sheltered in its capsules for the 2021
+ * debris cloud, for a few passes about 1½ hours apart.
+ */
+export const CROSSING = {
+  afterOrbits: 45,
+  passes: 3,
+  gapOrbits: 2,
+  passOrbits: 0.25,
+  strikes: { min: 4, max: 6 },
+  newsAtOrbits: [20, 10, 5, 1],
+  warningOrbits: 0.25,
+} as const;
+
+/**
  * kg of Spare parts to repair damaged external equipment (#158): 10 to 30,
  * more for bigger or costlier pieces. Shielding is never damaged (R7).
  */
@@ -1558,7 +1576,9 @@ export type Milestone =
   /** Every open front face that can take shielding has it, at the station's attitude (#159). */
   | { kind: "frontShielded"; label: string }
   /** Funding of at least this many $M an orbit (#159). */
-  | { kind: "funding"; atLeast: number; label: string };
+  | { kind: "funding"; atLeast: number; label: string }
+  /** Through the Debris crossing's last pass without being Abandoned (#160). */
+  | { kind: "throughCrossing"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1580,7 +1600,7 @@ export interface Chapter {
    * first small leak this many orbits in, with paced debris strikes held off
    * until it's patched.
    */
-  opening?: { spares: number; firstLeakOrbits: number };
+  opening?: { spares: number; firstLeakOrbits: number; crossing?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1636,6 +1656,7 @@ export const CHAPTERS: Chapter[] = [
       { kind: "firstLeakPatched", label: "Seal off and patch a first leak" },
       { kind: "frontShielded", label: "Shield the exposed front faces that can take it" },
       { kind: "funding", atLeast: 5, label: "Reach $5M an orbit of funding" },
+      { kind: "throughCrossing", label: "Come through the debris crossing without being abandoned" },
     ],
     publicInterest: 15,
     guide: [
@@ -1644,6 +1665,6 @@ export const CHAPTERS: Chapter[] = [
       { title: "Find the leak", text: "Click a module on the falling side and press Find leak in its inspector: crew search it in about a tenth of an orbit." },
       { title: "Patch it", text: "Once it's found, press Patch: crew use 20 kg of spare parts. Open the hatches again once it's patched." },
     ],
-    opening: { spares: 50, firstLeakOrbits: 3 },
+    opening: { spares: 50, firstLeakOrbits: 3, crossing: true },
   },
 ];

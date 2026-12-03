@@ -50,9 +50,15 @@ export function renderStatus(station: Station): void {
   const power = stationReadings(station).power;
 
   // Every headline row, from the one place that works them out.
-  for (const [id, line] of Object.entries(statusLines(station))) {
+  const lines = statusLines(station);
+  for (const [id, line] of Object.entries(lines)) {
     if (line.className === undefined) text(id, line.text);
     else status(id, line.text, line.className);
+  }
+  // The crossing's countdown shows only while one is coming (#160).
+  for (const id of ["crossing", "crossing-label"]) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = lines["crossing"] === undefined;
   }
   const phase = document.getElementById("phase-label");
   if (phase) {

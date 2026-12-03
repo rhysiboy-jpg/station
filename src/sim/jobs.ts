@@ -9,7 +9,7 @@ import { damageKey, isDamaged } from "./debris";
 import { hardpointsOf, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
-import { connectionsFor } from "./placement";
+import { connectionsFor, connectionsOf, hatchKey } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
@@ -152,11 +152,11 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
 
   const free = new Map(station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id)).map((m) => [m.id, m.crew]));
   const neighbours = airNeighbours(station);
-  const take = (start: ModuleId, count: number): ModuleId[] | undefined => {
+  const take = (start: ModuleId, count: number, through = neighbours): ModuleId[] | undefined => {
     const trial = new Map(free);
     const taken: ModuleId[] = [];
     while (taken.length < count) {
-      const from = nearest(start, neighbours, (id) => (trial.get(id) ?? 0) > 0);
+      const from = nearest(start, through, (id) => (trial.get(id) ?? 0) > 0);
       if (from === undefined) return undefined;
       trial.set(from, (trial.get(from) ?? 0) - 1);
       taken.push(from);
@@ -180,6 +180,9 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
         crew = take(airlock.id, SPACEWALK.crew);
         if (crew) break;
       }
+    } else if (leakWork(job)) {
+      // Leak work reaches a module sealed off behind its own hatches: crew go in suited and shut the hatch behind them.
+      crew = take(job.moduleId, 1, sealedInto(station, job.moduleId));
     } else {
       crew = take(job.moduleId, 1);
     }
@@ -188,6 +191,18 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
     workers.set(job.id, crew);
   }
   return { workers, busy };
+}
+
+/** Air neighbours as if the hatches around one module were open: the way in to work on its leak. */
+function sealedInto(station: Station, moduleId: ModuleId): Map<ModuleId, ModuleId[]> {
+  if (station.closedHatches.length === 0) return airNeighbours(station);
+  const around = new Set(
+    connectionsOf(station)
+      .filter(({ a, b }) => a.moduleId === moduleId || b.moduleId === moduleId)
+      .map(hatchKey),
+  );
+  const closedHatches = station.closedHatches.filter((k) => !around.has(k));
+  return closedHatches.length === station.closedHatches.length ? airNeighbours(station) : airNeighbours({ ...station, closedHatches });
 }
 
 /** Each module's neighbours across the air network's connections. */

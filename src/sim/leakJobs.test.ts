@@ -127,18 +127,30 @@ describe("patching a leak", () => {
     expect(recovered.offline).toEqual([]);
   });
 
-  it("goes ahead in a module offline for want of air: that's why crew are there", () => {
-    // Seal the life support module off with its large leak until it's offline, then open up and patch.
+  it("goes ahead in a module sealed off and offline for want of air: crew go in suited, shutting the hatch behind them", () => {
+    // Seal the life support module off with its large leak until it's offline.
     const station = withSpares(withLeak(createCampaign(1), LSS, "large"), 70);
     const hatch = hatchesOf(station).find(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(LSS));
     if (!hatch) throw new Error("no hatch");
     const sealed = advance(run(station, { type: "toggle-hatch", hatch: hatch.key, seal: LSS }), 600);
     expect(sealed.offline).toContain(LSS);
-    // Behind the closed hatch, the patch waits; opened, it goes ahead.
+    // The patch goes ahead with the hatch still shut, and the rest of the station keeps its air.
     const queued = run(sealed, { type: "queue-patch", moduleId: LSS });
-    expect(advance(queued, JOB_TICKS.patch + 5).leaks).toHaveLength(1);
-    const opened = run(queued, { type: "toggle-hatch", hatch: hatch.key });
-    expect(advance(opened, JOB_TICKS.patch + 5).leaks).toEqual([]);
+    const patched = advance(queued, JOB_TICKS.patch + 5);
+    expect(patched.leaks).toEqual([]);
+    expect(patched.closedHatches).toEqual([hatch.key]);
+    expect(pressureOf(patched, HAB)).toBe(NOMINAL_PRESSURE_KPA);
+  });
+
+  it("only reaches through the hatches around its own module", () => {
+    // The habitat sealed off from the hub: inside work elsewhere behind it waits, leak work in it doesn't.
+    const station = withSpares(withLeak(createCampaign(1), LSS, "small"), 70);
+    const hubSide = hatchesOf(station).find(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(HAB) && ![a.moduleId, b.moduleId].includes(LSS));
+    if (!hubSide) throw new Error("no hatch");
+    // Crew in the hub; the habitat and life support module beyond a closed hatch.
+    const moved = run(station, { type: "move-crew", from: HAB, to: 1 }, { type: "move-crew", from: HAB, to: 1 }, { type: "toggle-hatch", hatch: hubSide.key });
+    const searching = run(moved, { type: "queue-find-leak", moduleId: LSS });
+    expect(campaign(advance(searching, JOB_TICKS["find-leak"] + 5)).jobs).toHaveLength(1);
   });
 });
 

@@ -1,0 +1,181 @@
+// The Debris crossing and Shelter (#160): forecast 45 orbits into chapter 3,
+// with mission control's news growing urgent; three passes 2 orbits apart,
+// each a quarter orbit of 4 to 6 strikes; a warning before each offers
+// Shelter, which keeps crew from being stranded but stops their jobs; coming
+// through is the chapter's last milestone. All saved.
+import { describe, expect, it } from "vitest";
+import {
+  advance,
+  applyCommand,
+  campaignOf,
+  CHAPTERS,
+  createCampaign,
+  CROSSING,
+  hatchesOf,
+  crossingStatus,
+  loadStation,
+  saveStation,
+  TICKS_PER_ORBIT,
+  withLeak,
+  type Command,
+  type CommandResult,
+  type Station,
+} from "./index";
+import { stepChapters } from "./chapters";
+import { stepCrossing } from "./crossing";
+
+function accepted(result: CommandResult): Station {
+  if (!result.ok) throw new Error(`expected accepted, got ${result.reason}: ${result.message}`);
+  return result.station;
+}
+const run = (station: Station, ...commands: Command[]) => commands.reduce((s, c) => accepted(applyCommand(s, c)), station);
+const campaign = (station: Station) => station.campaign as NonNullable<Station["campaign"]>;
+const news = (station: Station) => campaign(station).news.map((n) => n.text);
+
+/** Chapter 3 just opened, with the east side forward. */
+function opened(): Station {
+  const s = createCampaign(1);
+  const finishing: Station = { ...s, campaign: { ...campaign(s), chapter: 2, milestonesMet: CHAPTERS[1]?.milestones.map((_, i) => i) ?? [] } };
+  return run(stepChapters(finishing), { type: "set-attitude", attitude: "east" });
+}
+
+/** The crossing brought forward to start `orbits` from now, so a test needn't play 45 orbits. */
+function soon(station: Station, orbits: number): Station {
+  const x = campaign(station).crossing;
+  if (!x) throw new Error("no crossing");
+  return { ...station, campaign: { ...campaign(station), crossing: { ...x, at: station.tick + orbits * TICKS_PER_ORBIT } } };
+}
+
+/** Steps the crossing alone, tick by tick, collecting its news with when it came. */
+function crossingOnly(station: Station, ticks: number): { station: Station; said: { tick: number; text: string }[] } {
+  let s = station;
+  const said: { tick: number; text: string }[] = [];
+  for (let i = 0; i < ticks; i++) {
+    const before = campaign(s).news.length;
+    s = stepCrossing({ ...s, tick: s.tick + 1 });
+    for (const n of campaign(s).news.slice(before)) said.push({ tick: n.tick, text: n.text });
+  }
+  return { station: s, said };
+}
+
+describe("the debris crossing", () => {
+  it("is forecast 45 orbits after chapter 3 opens", () => {
+    const s = opened();
+    expect(campaign(s).crossing?.at).toBe(s.tick + CROSSING.afterOrbits * TICKS_PER_ORBIT);
+    expect(crossingStatus(s)).toMatchObject({ phase: "coming", pass: 1, passes: 3, ticks: CROSSING.afterOrbits * TICKS_PER_ORBIT });
+  });
+
+  it("grows more urgent in the news at 20, 10, 5 and 1 orbits to go", () => {
+    const { said } = crossingOnly(soon(opened(), 21), 21 * TICKS_PER_ORBIT - 5);
+    const urgent = said.filter((n) => n.text.startsWith("Mission control:")).map((n) => n.text);
+    expect(urgent).toHaveLength(4);
+    expect(urgent[1]).toMatch(/^Mission control: 10 orbits to the debris crossing/);
+  });
+
+  it("is three passes 2 orbits apart, each a quarter orbit with 4 to 6 strikes, each warned a quarter orbit ahead", () => {
+    const start = soon(opened(), 1);
+    const at = campaign(start).crossing?.at as number;
+    const { station, said } = crossingOnly(start, 6 * TICKS_PER_ORBIT);
+    for (let pass = 0; pass < 3; pass++) {
+      const from = at + pass * 2 * TICKS_PER_ORBIT;
+      const warning = said.find((n) => n.text.startsWith(`Pass ${pass + 1} of 3 of the debris crossing begins`));
+      expect(warning?.tick).toBe(from - TICKS_PER_ORBIT / 4);
+      const strikes = said.filter((n) => n.text.startsWith("Debris") && n.tick >= from && n.tick < from + TICKS_PER_ORBIT / 4);
+      expect(strikes.length).toBeGreaterThanOrEqual(4);
+      expect(strikes.length).toBeLessThanOrEqual(6);
+    }
+    // No strikes from the crossing outside its passes.
+    expect(said.filter((n) => n.text.startsWith("Debris") && ![0, 1, 2].some((p) => n.tick >= at + p * 2 * TICKS_PER_ORBIT && n.tick < at + p * 2 * TICKS_PER_ORBIT + 300))).toEqual([]);
+    expect(crossingStatus(station)?.phase).toBe("through");
+    expect(campaign(station).crossing?.through).toBe(true);
+  });
+
+  it("comes through as the chapter's last milestone", () => {
+    const s = opened();
+    const through: Station = { ...s, campaign: { ...campaign(s), crossing: { ...(campaign(s).crossing as NonNullable<Station["campaign"]>["crossing"] & object), through: true, passesDone: 3 } } };
+    const milestones = campaignOf(advance(through, 1))?.milestones;
+    expect(milestones?.[3]).toMatchObject({ label: "Come through the debris crossing without being abandoned", met: true });
+  });
+
+  it("pauses paced strikes from its warning to its last pass", () => {
+    const s = soon(opened(), 1);
+    const released: Station = { ...s, campaign: { ...campaign(s), debris: { random: 5, nextAt: s.tick + TICKS_PER_ORBIT, firstLeak: "patched" } } };
+    const later = advance(released, TICKS_PER_ORBIT + 5);
+    // Its strike was due in the crossing, so it's put off until after the last pass.
+    expect(campaign(later).debris?.nextAt).toBeGreaterThan((campaign(later).crossing?.at as number) + 4 * TICKS_PER_ORBIT);
+  });
+});
+
+describe("shelter", () => {
+  it("can be ordered only once a pass is warned of", () => {
+    const s = soon(opened(), 1);
+    expect(applyCommand(s, { type: "shelter" })).toMatchObject({ ok: false, reason: "not-now" });
+    expect(applyCommand(createCampaign(1), { type: "shelter" })).toMatchObject({ ok: false, reason: "no-crossing" });
+    const warned = advance(s, TICKS_PER_ORBIT * 0.8);
+    expect(crossingStatus(warned)).toMatchObject({ phase: "warning", canShelter: true });
+    expect(applyCommand(warned, { type: "shelter" }).ok).toBe(true);
+  });
+
+  it("puts the crew in the escape vehicles with the hatches shut; they do no jobs, can't be stranded, and come back when the pass ends", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const sheltered = run(warned, { type: "shelter" });
+    const ev = sheltered.modules.find((m) => m.type === "crew-vehicle");
+    expect(ev?.crew).toBe(2);
+    expect(sheltered.modules.filter((m) => m.type !== "crew-vehicle").every((m) => m.crew === 0)).toBe(true);
+    expect(sheltered.closedHatches.length).toBeGreaterThan(0);
+    expect(crossingStatus(sheltered)).toMatchObject({ sheltered: 2, canShelter: false });
+    expect(applyCommand(sheltered, { type: "shelter" })).toMatchObject({ ok: false, reason: "sheltering" });
+    // A quiet pass: out again when it ends, with the hatches open.
+    const passOver = advance(sheltered, TICKS_PER_ORBIT * 0.55);
+    expect(passOver.abandoned).toBe(false);
+    expect(crossingStatus(passOver)).toMatchObject({ sheltered: 0 });
+    expect(passOver.closedHatches).toEqual([]);
+    expect(passOver.modules.find((m) => m.id === 3)?.crew).toBeGreaterThan(0);
+  });
+
+  it("keeps crew in the escape vehicles past the pass while the station's air isn't fit, until it is", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const sheltered = run(warned, { type: "shelter" });
+    // Two large holes in the habitat during the pass, and nothing else (the pass's own strikes taken out): the
+    // station goes red, but the crew are safe.
+    const inPass = advance(sheltered, TICKS_PER_ORBIT * 0.25);
+    const quiet: Station = { ...inPass, leaks: [], damaged: [], campaign: { ...campaign(inPass), crossing: { ...(campaign(inPass).crossing as NonNullable<Station["campaign"]>["crossing"] & object), strikes: [] } } };
+    const holed = withLeak(withLeak(quiet, 3, "large"), 3, "large");
+    const passOver = advance(holed, TICKS_PER_ORBIT * 0.3);
+    expect(passOver.abandoned).toBe(false);
+    expect(crossingStatus(passOver)).toMatchObject({ sheltered: 2 });
+    expect(passOver.closedHatches.length).toBeGreaterThan(0);
+    expect(news(passOver).join(" ")).toMatch(/2 crew stay in the escape vehicles/);
+    // Sealing off the holed habitat lets the rest fill back up; then they come back.
+    const around = hatchesOf(passOver).filter(({ closed, connection: { a, b } }) => !closed && (a.moduleId === 3 || b.moduleId === 3));
+    const sealed = run(passOver, ...around.map((h): Command => ({ type: "toggle-hatch", hatch: h.key, seal: 3 })));
+    const back = advance(sealed, TICKS_PER_ORBIT);
+    expect(back.abandoned).toBe(false);
+    expect(crossingStatus(back)).toMatchObject({ sheltered: 0 });
+    expect(news(back)).toContain("The station's air is fit again: the sheltering crew are back aboard.");
+  });
+
+  it("keeps crew from jobs while they shelter", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const searching = run(warned, { type: "queue-find-leak", moduleId: 3 }, { type: "shelter" });
+    const later = advance(searching, 100);
+    expect(campaign(later).jobs[0]?.progress).toBe(0);
+  });
+
+  it("unsheltered, crew keep working, and can be stranded", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const holed = withLeak(advance(warned, TICKS_PER_ORBIT * 0.25), 3, "large");
+    expect(advance(holed, TICKS_PER_ORBIT).abandoned).toBe(true);
+  });
+});
+
+describe("saves", () => {
+  it("keep the crossing's schedule and shelter, and carry on identically", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const sheltered = advance(run(warned, { type: "shelter" }), 200);
+    const loaded = loadStation(saveStation(sheltered));
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(campaign(loaded.station).crossing).toEqual(campaign(sheltered).crossing);
+    expect(news(advance(loaded.station, 400))).toEqual(news(advance(sheltered, 400)));
+  });
+});

@@ -378,6 +378,20 @@ const CAMPAIGN: Fields<Campaign> = {
       firstLeak: optional(oneOf("leaking", "patched")),
     }),
   ),
+  // The debris crossing (#160): none in older saves.
+  crossing: optional(
+    shape<NonNullable<Campaign["crossing"]>>({
+      at: wholeNumber,
+      passesDone: wholeNumber,
+      passesScheduled: wholeNumber,
+      strikes: list(wholeNumber),
+      warned: wholeNumber,
+      told: list(wholeNumber),
+      sheltered: list(shape<NonNullable<Campaign["crossing"]>["sheltered"][number]>({ from: wholeNumber, to: wholeNumber, crew: wholeNumber })),
+      shelterHatches: list(text),
+      through: optional((v) => v === true),
+    }),
+  ),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.

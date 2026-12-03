@@ -29,6 +29,7 @@ import { fillBoard, type Offer } from "./board";
 import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
+import { stepCrossing, type CrossingState } from "./crossing";
 import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
@@ -161,6 +162,8 @@ export interface CampaignState {
   manoeuvreUntil?: number;
   /** The threat budget pacing Debris strikes (#158), once they can come. */
   debris?: DebrisState;
+  /** The Debris crossing (#160), once forecast. */
+  crossing?: CrossingState;
 }
 
 /**
@@ -624,7 +627,7 @@ const jobs: Stage = (station, { before }) => stepJobs(before, withCampaign(stati
 const chapters: Stage = (station) => stepChapters(station);
 
 /** Debris strikes, paced by the threat budget (#158); damage on removed equipment is forgotten. */
-const debris: Stage = (station) => stepDebris(tidyDamage(station));
+const debris: Stage = (station) => stepDebris(stepCrossing(tidyDamage(station)));
 
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
 const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters];

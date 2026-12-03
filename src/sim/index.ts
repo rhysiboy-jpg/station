@@ -110,6 +110,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   ATTITUDE,
   DEBRIS,
   REPAIR_SPARES,
+  CROSSING,
 } from "./content";
 export type {
   ModuleType,
@@ -163,3 +164,4 @@ export { leakAlerts, pressureOf, withLeak, type LeakAlert } from "./leaks";
 export type { Leak } from "./station";
 export { ATTITUDES, exposureOf, facesOf, facingOf, frontShielding, manoeuvring, type Attitude, type FaceExposure, type Facing, type ModuleExposure } from "./attitude";
 export { damageKey, debrisStrike, isDamaged, stepDebris, type DebrisState, type Strike, type StrikeOutcome } from "./debris";
+export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";

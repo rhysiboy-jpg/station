@@ -1,12 +1,16 @@
 // Campaign station running: launches, cargo, jobs, development, the systems strip and readouts.
 import {
   advance,
+  applyCommand,
+  CHAPTERS,
   createCampaign,
+  TICKS_PER_ORBIT,
   hardpointsOf,
   saveStation,
   withLeak,
   type Station,
 } from "../src/sim";
+import { stepChapters } from "../src/sim/chapters";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
 
 test.use({ start: "start screen" });
@@ -385,4 +389,35 @@ test("damaged equipment shows in the inspector, with a Repair button that queues
   await expect(inspector).toContainText("Repair queued");
   const jobs = await win(page, "jobs");
   await expect(jobs).toContainText("Repair the solar panel on the truss segment");
+});
+
+test("the debris crossing counts down, and before a pass asks whether to shelter the crew (#160)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const finishing: Station = { ...start, campaign: { ...c, chapter: 2, milestonesMet: CHAPTERS[1]?.milestones.map((_, i) => i) ?? [] } };
+  const turned = applyCommand(stepChapters(finishing), { type: "set-attitude", attitude: "east" });
+  if (!turned.ok) throw new Error(turned.message);
+  const x = (turned.station.campaign as NonNullable<Station["campaign"]>).crossing;
+  if (!x) throw new Error("no crossing");
+  // The first pass 0.3 orbits away: its warning comes a twentieth of an orbit in.
+  const near: Station = { ...turned.station, campaign: { ...(turned.station.campaign as NonNullable<Station["campaign"]>), crossing: { ...x, at: turned.station.tick + 0.3 * TICKS_PER_ORBIT } } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator("#import-file").setInputFiles({ name: "crossing.json", mimeType: "application/json", buffer: Buffer.from(saveStation(near)) });
+  // A save from chapter 3 shows its briefing first; the prompt waits for it.
+  await closeBriefing(page);
+  await expect(page.locator("#crossing")).toHaveText("in 0.3 orbits");
+  await expect(page.locator("#crossing-label")).toBeVisible();
+
+  // At its warning the game pauses and asks.
+  await page.locator('[data-speed="10"]').click();
+  const prompt = page.getByRole("dialog", { name: "Debris crossing: pass 1 of 3" });
+  await expect(prompt).toBeVisible({ timeout: 20_000 });
+  await expect(prompt).toContainText("do no jobs until the pass is over");
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#crossing")).toHaveText(/^pass 1 of 3 in 0\.\d\d orbits$/);
+  await prompt.getByRole("button", { name: "Shelter crew" }).click();
+  await expect(prompt).toBeHidden();
+  await expect(page.locator("#message")).toContainText("sheltering in the escape vehicles");
+  await expect(page.locator("#crossing")).toContainText("crew sheltering");
 });

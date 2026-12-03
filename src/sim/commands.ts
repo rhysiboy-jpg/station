@@ -1,5 +1,6 @@
 import { pressureLevel, pressureOf } from "./leaks";
 import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
+import { shelterCrew, type ShelterRejection } from "./crossing";
 import { manoeuvring, setAttitude, type Attitude, type AttitudeRejection } from "./attitude";
 import { startChallenge } from "./challenge";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
@@ -76,6 +77,8 @@ export type Command =
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
   | { type: "set-attitude"; attitude: Attitude }
+  /** Shelter crew in the escape vehicles for a pass of the debris crossing (#160). */
+  | { type: "shelter" }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -105,6 +108,7 @@ export type RejectionReason =
   | MountRejection
   | HatchRejection
   | AttitudeRejection
+  | ShelterRejection
   | "sealed"
   | "depressurised";
 
@@ -220,6 +224,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "set-attitude":
       return withNothingDisplaced(setAttitude(station, command.attitude));
+    case "shelter":
+      return withNothingDisplaced(shelterCrew(station));
     case "undo":
       return undo(station);
   }

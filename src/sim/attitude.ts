@@ -108,7 +108,7 @@ export function frontShielding(station: Station): { open: number; shieldable: nu
   const front = facesOf(station, attitude).filter((f) => f.facing === "front" && f.open);
   const shieldable = front.filter((f) => f.shieldable).length;
   const shielded = front.filter((f) => f.shielded).length;
-  return { open: front.length, shieldable, shielded, all: shieldable > 0 && shielded === shieldable };
+  return { open: front.length, shieldable, shielded, all: shielded === shieldable };
 }
 
 /** Whether the station is turning to a new attitude now: no launches or dockings until it's done. */

@@ -42,6 +42,7 @@ import { pauseForDecisions } from "./ui/pause";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
+import { bindShelterPopup } from "./ui/shelterPopup";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -469,6 +470,7 @@ async function start(): Promise<void> {
     dockPopup.render(station);
     crewPopup.render(station);
     attitudePopup.render(station);
+    shelterPopup.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -714,6 +716,14 @@ const attitudePopup = bindAttitudePopup({
     const first = station.campaign?.attitude === undefined;
     if (!run({ type: "set-attitude", attitude })) return false;
     say(first ? `The station flies with its ${attitude} side forward. Shield the exposed faces there.` : `The station is turning its ${attitude} side forward: no launches or dockings for an orbit.`);
+    return true;
+  },
+});
+const shelterPopup = bindShelterPopup({
+  pause: () => setSpeed(0),
+  shelter: () => {
+    if (!run({ type: "shelter" })) return false;
+    say("The crew are sheltering in the escape vehicles until the pass is over.");
     return true;
   },
 });

@@ -14,6 +14,9 @@ import {
   NOMINAL_PRESSURE_KPA,
   temperatureLevel,
   foodLevel,
+  crossingStatus,
+  TICKS_PER_ORBIT,
+  type CrossingStatus,
   type Level,
   type Priority,
   type Station,
@@ -34,6 +37,16 @@ export const TIER_NAMES: Record<Priority, string> = {
 };
 
 const kw = (n: number) => `${n.toFixed(1)} kW`;
+
+/** The debris crossing's countdown (#160): orbits to go, then each pass, and whether the crew are sheltering. */
+export function crossingLine(x: CrossingStatus): StatusLine {
+  const orbits = x.ticks / TICKS_PER_ORBIT;
+  const shelter = x.sheltered > 0 ? " · crew sheltering" : "";
+  if (x.phase === "pass") return { text: `pass ${x.pass} of ${x.passes} under way${shelter}`, className: "bad" };
+  if (x.phase === "warning") return { text: `pass ${x.pass} of ${x.passes} in ${orbits.toFixed(2)} orbits${shelter}`, className: "bad" };
+  const text = x.phase === "between" ? `pass ${x.pass} of ${x.passes} in ${orbits.toFixed(1)} orbits` : `in ${orbits.toFixed(1)} orbits`;
+  return { text, className: orbits < 5 ? "warn" : "" };
+}
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
 
@@ -111,6 +124,9 @@ export function statusLines(station: Station): Record<string, StatusLine> {
       text: c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft),
       className: c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
     };
+    // The debris crossing's countdown (#160), until the station is through.
+    const x = crossingStatus(station);
+    if (x && x.phase !== "through") lines["crossing"] = crossingLine(x);
   }
   kept.set(station, lines);
   return lines;

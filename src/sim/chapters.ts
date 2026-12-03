@@ -6,6 +6,7 @@ import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./cont
 import { fillBoard } from "./board";
 import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
+import { newCrossing } from "./crossing";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -37,6 +38,8 @@ function meets(station: Station, m: Milestone): boolean {
       return c.debris?.firstLeak === "patched";
     case "frontShielded":
       return frontShielding(station)?.all ?? false;
+    case "throughCrossing":
+      return c.crossing?.through === true && !station.abandoned;
     case "funding":
       return CAMPAIGN_ECONOMY.funding.base + CAMPAIGN_ECONOMY.funding.perPoint * c.publicInterest >= m.atLeast - 1e-9;
   }
@@ -57,6 +60,7 @@ export function openChapter(station: Station, number: number): Station {
       ...c,
       cargo: { ...c.cargo, spares: (c.cargo.spares ?? 0) + opening.spares },
       debris: { ...newDebris(c.seed), held: true, firstLeakAt: station.tick + opening.firstLeakOrbits * TICKS_PER_ORBIT },
+      ...(opening.crossing ? { crossing: newCrossing(station.tick) } : {}),
     },
   };
 }

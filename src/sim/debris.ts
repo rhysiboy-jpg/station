@@ -5,7 +5,7 @@
 // nothing until a Repair spacewalk. A seeded threat budget paces them: one
 // every few orbits, from chapter 3, unless held off. Strikes have a generator
 // of their own, so contracts and the board don't shift them.
-import { ATTITUDE, CAMPAIGN_ECONOMY, DEBRIS, EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type Side } from "./content";
+import { ATTITUDE, CAMPAIGN_ECONOMY, CROSSING, DEBRIS, EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type Side } from "./content";
 import { exposedModules, facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
 import { hatchesOf, toggleHatch } from "./hatches";
 import { hardpointPositionsOf } from "./geometry";
@@ -172,6 +172,12 @@ export function stepDebris(station: Station): Station {
     return { ...station, campaign: { ...c, debris: { ...debris, random: state } } };
   }
   if (station.tick < debris.nextAt) return station;
+  // No paced strikes through the crossing, from its first warning to its last pass (#160).
+  const x = c.crossing;
+  if (x && !x.through && station.tick >= x.at - CROSSING.warningOrbits * TICKS_PER_ORBIT && station.tick < x.at + ((CROSSING.passes - 1) * CROSSING.gapOrbits + CROSSING.passOrbits) * TICKS_PER_ORBIT) {
+    const after = x.at + ((CROSSING.passes - 1) * CROSSING.gapOrbits + CROSSING.passOrbits) * TICKS_PER_ORBIT;
+    return { ...station, campaign: { ...c, debris: { ...debris, nextAt: after + gapTicks(draw()), random: state } } };
+  }
   const { station: struck, strike } = debrisStrike(station, draw);
   const nextAt = station.tick + gapTicks(draw());
   const sc = struck.campaign as NonNullable<Station["campaign"]>;
