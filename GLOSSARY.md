@@ -162,6 +162,18 @@ _Avoid_: Objective, target
 A request from a sponsor in the **Campaign**, offered on the contract board, that asks for specific capabilities or results within a number of **Orbits**. A **Commercial contract** pays **Money**; a **Research contract** earns **Public interest**. Missing or abandoning one costs a penalty. Either can grant tech unlocks.
 _Avoid_: Mission, order, job
 
+**Offer**:
+A **Contract** on the **Contract board** that hasn't been accepted yet. It shows its **Needs**, and is either accepted or **Withdrawn**.
+_Avoid_: Listing, proposal
+
+**Contract board**:
+The **Offers** a **Station** can choose from. One new offer arrives each **Orbit**; on a full board, the oldest is **Withdrawn**.
+_Avoid_: Job board, market
+
+**Withdrawn**:
+What an **Offer** is when its sponsor takes it back before it's accepted.
+_Avoid_: Dropped, expired, removed
+
 **Contract limit**:
 The most **Contracts** that can run at once: 3, or 5 with **Mission control**. An offer can't be accepted while that many are running.
 _Avoid_: Cap, slots
@@ -271,7 +283,7 @@ A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by
 _Avoid_: Tech, research (as a verb for this)
 
 **Mission control**:
-An **Unlock** in the second **Chapter** that raises the **Contract limit** from 3 to 5. Developed like any other, it has nothing to build or place.
+An **Unlock** in the second **Chapter** that raises the **Contract limit** from 3 to 5: a capability on Earth, developed like any other, never a **Module** on the **Station**. Not the Control centre, which is a module.
 _Avoid_: Control room, ops centre
 
 **Funding**:
