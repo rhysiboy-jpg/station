@@ -231,12 +231,20 @@ A prestigious result that helps people on Earth, such as a new medicine or techn
 _Avoid_: Discovery, achievement
 
 **Controversial contract**:
-A **Commercial contract** for work many people object to, such as weapons manufacture. It pays a great deal of **Money** but costs a great deal of **Public interest**, and is always optional.
+A **Commercial contract** for work many people object to, such as weapons manufacture. It pays a great deal of **Money** but costs a great deal of **Public interest**, and is always optional. The more public interest a station has, the more often they're offered: there's more to spend.
 _Avoid_: Evil contract, black-market job
 
 **Experiment**:
-A piece of science a **Contract** asks for: so many hours of lab work under conditions such as steady power and a set temperature. Its quality, from 0 to 100%, is how well those conditions held while it ran, and scales its reward. Its results still have to be sent to Earth.
+A piece of science a **Contract** asks for: so many hours of lab work under conditions such as steady power and a set temperature, free of **Disturbance**. Its quality, from 0 to 100%, is how well those conditions held while it ran, and scales its reward. Its results still have to be sent to Earth.
 _Avoid_: Research (for a single experiment), study
+
+**Disturbance**:
+Activity that spoils an **Experiment** while it lasts: a spacecraft docking or unloading at or beside its lab, a **Spacewalk** from a module beside it, or a crowded lab.
+_Avoid_: Vibration, noise, interference
+
+**Visiting payload**:
+A **Sponsor**'s small module or experiment that docks at a **Docking port** for a set number of **Orbits**, using the **Station**'s power, cooling and data, then leaves.
+_Avoid_: Guest module, cargo
 
 **Public interest**:
 How much the public cares about the **Station**. It rises with **Research contract** results, fades slowly without them, falls with failures, sets the **Funding**, and unlocks some upgrades.
