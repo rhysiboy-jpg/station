@@ -897,6 +897,35 @@ export interface Complication {
  */
 export type ContractWork = "service" | "build" | "host" | "experiment";
 
+/** How big a sponsor is (#145): Local always offers; the bigger tiers once public interest is high enough. */
+export type SponsorTier = "local" | "national" | "flagship";
+
+/**
+ * Sponsor tiers: the public interest each needs before it offers, how much
+ * more it pays, and how much more often it asks a step beyond the station.
+ */
+export const SPONSOR_TIERS: Record<SponsorTier, { name: string; publicInterest: number; pay: number; extraStep: number }> = {
+  local: { name: "Local", publicInterest: 0, pay: 1, extraStep: 0 },
+  national: { name: "National", publicInterest: 40, pay: 1.5, extraStep: 0.15 },
+  flagship: { name: "Flagship", publicInterest: 65, pay: 2.2, extraStep: 0.3 },
+};
+
+/** What a sponsor's leaning rewards: finishing early, a high-quality experiment, or holds that never lapse. */
+export type LeaningReward = "speed" | "quality" | "reliability";
+
+/**
+ * Leaning bonuses (#145): a share of the reward, for finishing with at least
+ * `early` of the time left (speed), an experiment at `quality` or better, or
+ * no hold ever lapsing (reliability).
+ */
+export const LEANING = { bonusShare: 0.15, early: 0.25, quality: 0.8 } as const;
+
+/** A sponsor's leaning: the kinds of work it offers most, and what it rewards. */
+export interface Leaning {
+  works: ContractWork[];
+  rewards: LeaningReward;
+}
+
 export interface Contract {
   id: string;
   /** How it pays: commercial work pays money; research pays mostly public interest. */
@@ -920,6 +949,12 @@ export interface Contract {
   rewardChoices?: RewardChoice[];
   /** A change partway through, offered as a choice; at most one. */
   complication?: Complication;
+  /** Its sponsor's tier; a story contract's sponsor is in STORY_SPONSORS. */
+  tier?: SponsorTier;
+  /** A bonus for meeting its sponsor's leaning, paid when it's met. */
+  bonus?: { for: LeaningReward; money: number; publicInterest: number };
+  /** A line in its sponsor's voice. */
+  pitch?: string;
   /** The template it was generated from, if it was; hand-written contracts have none. */
   template?: string;
   /** Always on the first board, so there's something to do straight away. */
@@ -1063,6 +1098,16 @@ export const CONTRACTS = [
 ] as const satisfies readonly Contract[];
 
 export type ContractId = (typeof CONTRACTS)[number]["id"];
+
+/** The story contracts' sponsors: their tier and leaning (#145). */
+export const STORY_SPONSORS: Record<string, { tier: SponsorTier } & Leaning> = {
+  "Halden Biomedical": { tier: "local", works: ["service"], rewards: "reliability" },
+  "Corvid Optics": { tier: "local", works: ["service"], rewards: "reliability" },
+  "Meridian Telecom": { tier: "local", works: ["service", "build"], rewards: "speed" },
+  "Pell Materials": { tier: "local", works: ["service"], rewards: "reliability" },
+  "Kestrel University": { tier: "local", works: ["experiment"], rewards: "quality" },
+  "Aurelian Space Agency": { tier: "national", works: ["experiment", "service"], rewards: "quality" },
+};
 
 /**
  * The contract board: min to max offers, redrawn every few orbits and topped

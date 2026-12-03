@@ -2,11 +2,11 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, CAMPAIGN_STAGES, createCampaign, waitingDecisions } from "./campaign";
-export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem } from "./campaign";
+export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { cheapestVehicle, launchPrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
-export { atLimitWords, contractById, endContract, runningLimit } from "./contracts";
+export { atLimitWords, BONUS_WORDS, contractById, endContract, runningLimit } from "./contracts";
 export { fillBoard } from "./board";
 export { offerNeeds, offersNeeds, type Need } from "./needs";
 export { spacewalkTicks } from "./jobs";
@@ -76,6 +76,9 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CONTRACTS,
   BOARD,
   STANDING,
+  SPONSOR_TIERS,
+  LEANING,
+  STORY_SPONSORS,
   EXPERIMENT_PASS,
   UNLOCKS,
   ROBOTIC_ARM,
@@ -109,6 +112,10 @@ export type {
   Contract,
   ContractId,
   ContractTerms,
+  ContractWork,
+  SponsorTier,
+  Leaning,
+  LeaningReward,
   RewardChoice,
   Complication,
   Experiment,
@@ -120,9 +127,9 @@ export type {
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";
-export { CONTRACT_TEMPLATES, SPONSOR_WORDS } from "./templates";
+export { CAST_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS } from "./templates";
 export type { ContractTemplate, Demand, SponsorKind } from "./templates";
-export { capabilityOf, generateContract, sponsorsFor } from "./generator";
+export { capabilityOf, generateContract, sponsorByName, sponsorName, sponsorsFor, tierOpen, type Sponsor } from "./generator";
 export type { Capability } from "./generator";
 export { stationReadings, type Readings } from "./readings";
 export { does, primaryRole, rolesOf, type EquipmentRole } from "./equipmentRoles";

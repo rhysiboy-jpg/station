@@ -446,3 +446,18 @@ test.describe("on a touchscreen", () => {
     await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
   });
 });
+
+test("in a campaign, the Sponsors tab lists each sponsor met, with its tier, standing, leaning and what each tier needs (#145)", async ({ page }) => {
+  await load(page, sleepStudyRunning(0), "sponsors.json");
+  const contracts = await win(page, "contracts");
+  await contracts.getByRole("tab", { name: "Sponsors" }).click();
+  const halden = contracts.locator(".sponsor", { hasText: "Halden Biomedical" });
+  await expect(halden).toContainText("Local");
+  await expect(halden.locator(".standing")).toHaveText("new");
+  await expect(halden).toContainText("Meet one more of their contracts to be trusted");
+  await expect(halden).toContainText("Offers mostly service work · rewards no lapses");
+  await expect(contracts.locator(".tiers-note")).toContainText("National ones from public interest 40");
+  // Back to the contracts.
+  await contracts.getByRole("tab", { name: "Contracts" }).click();
+  await expect(contracts.locator(".running", { hasText: "Sleep study" })).toBeVisible();
+});

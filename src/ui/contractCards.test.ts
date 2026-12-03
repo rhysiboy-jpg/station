@@ -12,7 +12,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, verdictOf } from "./contractCards";
+import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -148,6 +148,42 @@ describe("contract cards", () => {
     const offer = cardsOf(full).cards.find((c) => c.state === "offer");
     expect(offer?.actions).toEqual([{ label: "Accept", title: "2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.", command: null }]);
     expect(cardsOf(full).notes).toContain("Running 2 of 2 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.");
+  });
+});
+
+describe("sponsors (#145)", () => {
+  it("an offer shows its sponsor's tier, and its detail the pitch and the leaning's bonus", () => {
+    const contract: Contract = { ...contractById("sleep-study"), tier: "national", pitch: "Please quote the reference number in all correspondence.", bonus: { for: "reliability", money: 1, publicInterest: 0 } };
+    const [card] = cardsOf(offering({ offerId: 5, contract })).cards;
+    expect(card?.tier).toBe("National");
+    expect(card?.detail).toMatchObject({ pitch: "Please quote the reference number in all correspondence.", bonus: "$1.0M more for no lapses" });
+    // A story sponsor's tier is its own.
+    const [story] = cardsOf(offering({ offerId: 6, contract: contractById("bone-cells") })).cards;
+    expect(story?.tier).toBe("National");
+  });
+
+  it("the Sponsors tab: each sponsor met with tier, standing and progress, leaning and what it offers, and the tiers' thresholds", () => {
+    const page = sponsorsPage({
+      publicInterest: 45,
+      sponsors: [
+        { name: "Nordvik Space Agency", tier: "national", works: ["build", "service"], rewards: "speed", standing: 1 },
+        { name: "Linmouth College", tier: "local", works: ["experiment", "host"], rewards: "quality", standing: 0 },
+        { name: "Varga Telecom Global", tier: "flagship", works: ["service", "build"], rewards: "reliability", standing: 2 },
+      ],
+    });
+    expect(page.cards[0]).toEqual({
+      name: "Nordvik Space Agency",
+      tier: "National",
+      standing: { level: 1, word: "trusted", title: "Trusted: bigger offers, better paid" },
+      progress: "Meet one more of their contracts to be favoured",
+      leaning: "Offers mostly build and service work · rewards finishing early",
+      offers: "Bigger offers, paying 1.5× Local rates, 15% more for your standing",
+    });
+    expect(page.cards[1]).toMatchObject({ progress: "Meet one more of their contracts to be trusted", leaning: "Offers mostly experiment and hosting work · rewards 80% quality or better", offers: "Its usual offers, paying Local rates" });
+    expect(page.cards[2]).toMatchObject({ progress: "The highest standing", offers: "Its biggest offers, paying 2.2× Local rates, 30% more for your standing" });
+    expect(page.tiers).toBe("Local sponsors always offer; National ones from public interest 40; Flagship ones from 65. Public interest is 45, so Local and National sponsors offer.");
+    expect(page.empty).toBeNull();
+    expect(sponsorsPage({ publicInterest: 30, sponsors: [] }).empty).toMatch(/No sponsors met yet/);
   });
 });
 

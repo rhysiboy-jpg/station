@@ -18,7 +18,7 @@ import {
   type Station,
   stationReadings,
 } from "../sim";
-import { contractCards, money, type CardAction, type CardLine, type ContractCard, type ShownOffer } from "./contractCards";
+import { contractCards, money, sponsorsPage, type CardAction, type CardLine, type ContractCard, type ShownOffer } from "./contractCards";
 import { chooseVehicle, chooseWindow, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { patch } from "./patch";
 
@@ -102,6 +102,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   let cardCommands: Command[] = [];
   /** The offers shown while the window stays open, so the board holds still (#133); null while it's closed. */
   let heldOffers: ShownOffer[] | null = null;
+  /** The Contracts window's tab: the board and running contracts, or the sponsors met (#145). */
+  let contractsTab: "offers" | "sponsors" = "offers";
   // An offer's detail (#144): shown beside the window while an offer is hovered,
   // pinned by a click (a tap on a touchscreen), and closed by its ✕ or another click.
   const detailEl = document.getElementById("offer-detail") as HTMLElement;
@@ -170,6 +172,13 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   });
   contractsEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    const tab = button?.dataset.contractsTab;
+    if (tab === "offers" || tab === "sponsors") {
+      contractsTab = tab;
+      if (tab === "sponsors") showDetail(null, false);
+      else actions.changed();
+      return;
+    }
     if (!button) {
       // A click (or tap) on an offer pins its detail, or unpins it if pinned already.
       const card = (e.target as Element).closest<HTMLElement>(".offer[data-offer]");
@@ -393,10 +402,19 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       heldOffers = open ? offers : null;
       cardCommands = [];
       const toCommand = (command: Command) => cardCommands.push(command) - 1;
-      const html = [...cards.map((card) => cardHtml(card, toCommand, card.offerId === detailOffer, pinned)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
+      const tabs =
+        `<div class="tabs" role="tablist" aria-label="Contracts">` +
+        (["offers", "sponsors"] as const)
+          .map((t) => `<button type="button" role="tab" data-contracts-tab="${t}" aria-selected="${contractsTab === t}">${t === "offers" ? "Contracts" : "Sponsors"}</button>`)
+          .join("") +
+        `</div>`;
+      const html =
+        contractsTab === "sponsors"
+          ? [tabs, sponsorsHtml(c)]
+          : [tabs, ...cards.map((card) => cardHtml(card, toCommand, card.offerId === detailOffer, pinned)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
       render(contractsEl, html.join(""));
       // The detail follows its offer while the window is open; it closes when the offer goes.
-      const shown = open ? cards.find((card) => card.offerId !== undefined && card.offerId === detailOffer) : undefined;
+      const shown = open && contractsTab === "offers" ? cards.find((card) => card.offerId !== undefined && card.offerId === detailOffer) : undefined;
       if (!shown) {
         detailOffer = null;
         pinned = false;
@@ -411,6 +429,18 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   };
 }
 
+/** The Sponsors tab (#145): each sponsor met, and the public interest each tier needs. */
+function sponsorsHtml(report: Parameters<typeof sponsorsPage>[0]): string {
+  const page = sponsorsPage(report);
+  const cards = page.cards.map(
+    (s) =>
+      `<div class="contract sponsor"><span><strong>${s.name}</strong> <small class="tier">${s.tier}</small> ` +
+      `<small class="standing standing-${s.standing.level}" title="${s.standing.title}">${s.standing.word}</small><br />` +
+      `<small>${s.progress}</small><br /><small>${s.leaning}</small><br /><small>${s.offers}</small></span></div>`,
+  );
+  return [...(page.empty ? [`<p class="muted">${page.empty}</p>`] : []), ...cards, `<p class="muted tiers-note">${page.tiers}</p>`].join("");
+}
+
 /** A card's button: it sends its command, or shows disabled with why. */
 function buttonHtml(a: CardAction, command: (c: Command) => number): string {
   return a.command
@@ -422,7 +452,7 @@ const actionsHtml = (card: ContractCard, command: (c: Command) => number) =>
     ? `<span class="reward-choices">${card.actions.map((a) => buttonHtml(a, command)).join("")}</span>`
     : card.actions.map((a) => buttonHtml(a, command)).join("");
 const sponsorHtml = (card: ContractCard) =>
-  `<small>${card.sponsor}</small> <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+  `<small>${card.sponsor}</small>${card.tier ? ` <small class="tier">${card.tier}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
 
 /**
  * An offer's detail (#144): its brief, every Need ticked or crossed against
@@ -436,9 +466,10 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
   );
   return (
     `<header class="window-header"><h2>${card.title}</h2>${pinned ? `<button type="button" data-close-detail aria-label="Close">✕</button>` : ""}</header>` +
-    `<p>${sponsorHtml(card)}</p><p class="brief">${d.brief}</p>` +
+    `<p>${sponsorHtml(card)}</p>${d.pitch ? `<p class="pitch">“${d.pitch}”</p>` : ""}<p class="brief">${d.brief}</p>` +
     (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
     `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
+    (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +
     `<div class="detail-actions">${actionsHtml(card, command)}</div>`
   );
 }

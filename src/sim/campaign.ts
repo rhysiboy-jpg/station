@@ -26,6 +26,8 @@ import {
   type ContractRun,
 } from "./contracts";
 import { fillBoard, type Offer } from "./board";
+import { sponsorByName, sponsorsFor } from "./generator";
+import type { Leaning, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -197,6 +199,8 @@ export interface CampaignReport {
   resting: { contract: string; until: number }[];
   /** Most contracts that can run at once (#123). */
   runningLimit: number;
+  /** The sponsors met, by standing and then name (#145). */
+  sponsors: SponsorReport[];
   arrivals: Arrival[];
   /** Docked and docking cargo ships: what's aboard, how unloading is going, and when they leave. */
   cargoShips: CargoShipReport[];
@@ -246,6 +250,22 @@ const operatingCostFor = (station: Station) => {
 
 /** Seats in the escape vehicles among these modules. */
 export const seatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+/** A sponsor met (#145): its tier, leaning and standing. */
+export interface SponsorReport extends Leaning {
+  name: string;
+  tier: SponsorTier;
+  /** 0 new, 1 trusted, 2 favoured. */
+  standing: number;
+}
+
+/** The sponsors the station has worked for: highest standing first, then by name. A name the cast doesn't know is Local, with no leaning. */
+function sponsorReports(c: CampaignState): SponsorReport[] {
+  const cast = sponsorsFor(c.seed);
+  return Object.entries(c.standing)
+    .map(([name, standing]): SponsorReport => ({ name, standing, ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
+    .sort((a, b) => b.standing - a.standing || a.name.localeCompare(b.name));
+}
+
 /** In the campaign, crew can never outnumber beds, nor escape seats. */
 export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules), seatsOf(modules));
 
@@ -278,6 +298,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     completed: c.completed,
     resting: c.resting,
     runningLimit: runningLimit(station),
+    sponsors: sponsorReports(c),
     arrivals: c.arrivals,
     outcomes: c.outcomes,
     cargoShips: station.modules

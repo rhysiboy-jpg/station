@@ -6,6 +6,9 @@
 import {
   atLimitWords,
   BOARD,
+  BONUS_WORDS,
+  SPONSOR_TIERS,
+  STORY_SPONSORS,
   EXPERIMENT_PASS,
   MODULE_TYPES,
   offersNeeds,
@@ -20,6 +23,7 @@ import {
   type ContractProgress,
   type Need,
   type Offer,
+  type SponsorReport,
   type RewardChoice,
   type Station,
 } from "../sim";
@@ -64,10 +68,14 @@ export interface OfferFace {
 
 /** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
 export interface OfferDetail {
+  /** A line in its sponsor's voice (#145). */
+  pitch?: string;
   brief: string;
   needs: Need[];
   /** Its length, and the fee or public interest at risk. */
   terms: string;
+  /** Its sponsor's leaning bonus, if this contract can earn it (#145). */
+  bonus?: string;
 }
 
 export interface ContractCard {
@@ -79,6 +87,8 @@ export interface ContractCard {
   detail?: OfferDetail;
   title: string;
   sponsor: string;
+  /** Offers only: its sponsor's tier, in words (#145). */
+  tier?: string;
   standing: { level: number; word: string; title: string };
   /** Small tags beside the title, an offer's flags: its kind, New or Withdrawn, Needs a lab, Story. */
   tags: { text: string; className: string }[];
@@ -246,6 +256,12 @@ function payWords(k: Contract): string {
   return `pays ${money(k.reward.money)}`;
 }
 
+/** A leaning's bonus, in words: what it pays, and what for. */
+function bonusWords(b: NonNullable<Contract["bonus"]>): string {
+  const paid = [b.money > 0 ? money(b.money) : "", b.publicInterest > 0 ? `+${b.publicInterest} interest` : ""].filter((w) => w).join(" and ");
+  return `${paid} more for ${BONUS_WORDS[b.for]}`;
+}
+
 /** One Needs verdict for an offer's face: ready, or how many needs to sort, naming the first. */
 export function verdictOf(needs: readonly Need[]): OfferFace["verdict"] {
   const unmet = needs.filter((n) => !n.met);
@@ -277,11 +293,14 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
       ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
     ],
+    tier: SPONSOR_TIERS[k.tier ?? STORY_SPONSORS[k.sponsor]?.tier ?? "local"].name,
     face: { pay: payWords(k), verdict: verdictOf(needs) },
     detail: {
+      ...(k.pitch ? { pitch: k.pitch } : {}),
       brief: k.brief,
       needs,
       terms: `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`,
+      ...(k.bonus ? { bonus: bonusWords(k.bonus) } : {}),
     },
     lines: [],
     actions,
@@ -306,4 +325,46 @@ export function contractCards(station: Station, report: CampaignReport, held: re
       `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest is withdrawn.`,
     ],
   };
+}
+
+/** A sponsor met, for the Sponsors tab (#145): its tier, standing and progress, leaning, and what it offers now. */
+export interface SponsorCard {
+  name: string;
+  tier: string;
+  standing: ContractCard["standing"];
+  progress: string;
+  leaning: string;
+  offers: string;
+}
+
+const WORK_PLURAL: Record<Contract["work"], string> = { service: "service", build: "build", host: "hosting", experiment: "experiment" };
+
+/**
+ * The Sponsors tab (#145): each sponsor met, and a note of the public
+ * interest each tier needs, with which are open now.
+ */
+export function sponsorsPage(report: Pick<CampaignReport, "sponsors" | "publicInterest">): { tiers: string; cards: SponsorCard[]; empty: string | null } {
+  const pi = report.publicInterest;
+  const national = SPONSOR_TIERS.national.publicInterest;
+  const flagship = SPONSOR_TIERS.flagship.publicInterest;
+  const now = pi >= flagship ? "every tier offers" : pi >= national ? "Local and National sponsors offer" : "only Local sponsors offer";
+  const tiers = `Local sponsors always offer; National ones from public interest ${national}; Flagship ones from ${flagship}. Public interest is ${Math.round(pi)}, so ${now}.`;
+  const cards = report.sponsors.map((s: SponsorReport): SponsorCard => {
+    const t = SPONSOR_TIERS[s.tier];
+    const top = STANDING.levels.length - 1;
+    const next = STANDING.levels[s.standing + 1];
+    const better = Math.round(STANDING.rewardPerLevel * s.standing * 100);
+    return {
+      name: s.name,
+      tier: t.name,
+      standing: standingOf(s.name, { [s.name]: s.standing }),
+      progress: s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`,
+      leaning:
+        s.works.length === 0
+          ? "No leaning known"
+          : `Offers mostly ${s.works.map((w) => WORK_PLURAL[w]).join(" and ")} work · rewards ${BONUS_WORDS[s.rewards]}`,
+      offers: `${s.standing === 0 ? "Its usual offers" : s.standing === 1 ? "Bigger offers" : "Its biggest offers"}, paying ${t.pay === 1 ? "Local rates" : `${t.pay}× Local rates`}${better > 0 ? `, ${better}% more for your standing` : ""}`,
+    };
+  });
+  return { tiers, cards, empty: cards.length === 0 ? "No sponsors met yet: accept a contract to meet its sponsor." : null };
 }

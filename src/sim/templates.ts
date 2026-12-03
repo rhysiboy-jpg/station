@@ -3,7 +3,7 @@
 // ranges over the contract holds and goals), how long it runs, its titles and
 // several shapes of brief with blanks, and how its reward scales with
 // difficulty. The generator fills one in for the station as it is.
-import type { ContractWork, EquipmentTypeId, ModuleTypeId } from "./content";
+import type { ContractWork, EquipmentTypeId, ModuleTypeId, SponsorTier } from "./content";
 
 /** Who asks: a fictional organisation of this kind. Companies are named for their trade. */
 export type SponsorKind = "agency" | "company" | "university";
@@ -433,13 +433,60 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
 
 /**
  * Words that name a campaign's sponsors: a few of each kind are drawn once per
- * campaign from its seed, so the same names keep coming back. All fictional.
+ * campaign from its seed, so the same names keep coming back. The last word
+ * says the tier: a regional office, a national agency, a flagship directorate.
+ * A company is named for its trade, then its tier's word, if any ("Varga
+ * Telecom Group"). All fictional.
  */
-export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: string[] }> = {
-  agency: { first: ["Aurelian", "Nordvik", "Pacifica", "Andean", "Meridian", "Sahel"], last: ["Space Agency", "Research Council"] },
-  company: { first: ["Halden", "Corvid", "Pell", "Kestrel", "Varga", "Orrin", "Tamsin", "Brightwater"], last: [] },
-  university: { first: ["Kestrel", "Linmouth", "Aldbury", "Cairnhill", "Rosmund"], last: ["University", "Institute of Technology"] },
+export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: Record<SponsorTier, string[]> }> = {
+  agency: {
+    first: ["Aurelian", "Nordvik", "Pacifica", "Andean", "Meridian", "Sahel", "Boreal", "Cascadia"],
+    last: { local: ["Regional Space Office", "Orbital Society"], national: ["Space Agency", "Research Council"], flagship: ["Space Directorate", "Exploration Programme"] },
+  },
+  company: {
+    first: ["Halden", "Corvid", "Pell", "Kestrel", "Varga", "Orrin", "Tamsin", "Brightwater"],
+    last: { local: [""], national: ["Group"], flagship: ["Global"] },
+  },
+  university: {
+    first: ["Kestrel", "Linmouth", "Aldbury", "Cairnhill", "Rosmund", "Thornbury", "Westmarch", "Halloway"],
+    last: { local: ["College", "Polytechnic"], national: ["University"], flagship: ["Institute of Technology", "Institute for Advanced Study"] },
+  },
 };
 
-/** How many sponsors of each kind a campaign has. */
-export const SPONSORS_PER_KIND = 3;
+/** The tiers of a campaign's sponsors of each kind: three Local, two National and one Flagship. */
+export const CAST_TIERS: SponsorTier[] = ["local", "local", "local", "national", "national", "flagship"];
+
+/**
+ * How each tier of sponsor talks (#145): gentle humour about types of
+ * institution, never a real one. A pitch on each offer, and a word when one
+ * is met. Controversial work is never joked about (#150).
+ */
+export const SPONSOR_VOICES: Record<SponsorTier, { pitches: string[]; thanks: string[] }> = {
+  local: {
+    pitches: [
+      "We're a small team, so we'll be refreshing the tracker a lot.",
+      "Our budget is modest, but our enthusiasm is enormous.",
+      "This is the biggest thing we've ever done. No pressure.",
+      "Half our staff will be watching. The other half is the intern.",
+    ],
+    thanks: ["They've framed the telemetry.", "A thank-you card is on the next cargo ship."],
+  },
+  national: {
+    pitches: [
+      "Subject to the usual forms, attached in triplicate.",
+      "A committee has approved this. A second committee approved the first.",
+      "Please quote the reference number in all correspondence.",
+      "We have scheduled a review of how this review will go.",
+    ],
+    thanks: ["A letter of thanks follows, once it's approved.", "Your work has been noted, filed and cross-referenced."],
+  },
+  flagship: {
+    pitches: [
+      "History is watching, and so is our press office.",
+      "This one goes in the documentary. Do keep the station tidy.",
+      "Our board expects nothing less than excellence, on budget.",
+      "A great leap, as they say. Ours, specifically.",
+    ],
+    thanks: ["Their press release calls it historic.", "They call it a triumph of their vision."],
+  },
+};

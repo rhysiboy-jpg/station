@@ -15,6 +15,7 @@ import {
   loadStation,
   nextRandom,
   saveStation,
+  sponsorName,
   sponsorsFor,
   STANDING,
   TICKS_PER_ORBIT,
@@ -87,7 +88,7 @@ describe("a favoured sponsor's offers", () => {
   it("ask for more and pay better than a new sponsor's", () => {
     const base = capabilityOf(createCampaign(1));
     const cast = sponsorsFor(1);
-    const everyone = Object.fromEntries(Object.values(cast).flat().flatMap((n) => [n, ...CONTRACT_TEMPLATES.map((t) => `${n} ${t.trade ?? ""}`.trim())]).map((n) => [n, 2]));
+    const everyone = Object.fromEntries(cast.flatMap((sp) => CONTRACT_TEMPLATES.map((t) => sponsorName(sp, t.trade))).map((n) => [n, 2]));
     const offers = (standing: Record<string, number>) => {
       const made: Contract[] = [];
       for (const template of CONTRACT_TEMPLATES) {

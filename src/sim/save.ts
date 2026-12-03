@@ -421,7 +421,20 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.complication === undefined ? {} : { complication: readComplication(k.complication, `${field}.complication`, terms) }),
     ...(k.starter === true ? { starter: true } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
+    // Contracts saved before sponsor tiers (#145) have no tier, bonus or pitch.
+    ...(k.tier === undefined
+      ? {}
+      : { tier: k.tier === "local" || k.tier === "national" || k.tier === "flagship" ? k.tier : fail(`Part of the save is broken: ${field}.tier isn't a tier the game knows.`) }),
+    ...(k.bonus === undefined ? {} : { bonus: readBonus(k.bonus, `${field}.bonus`) }),
+    ...(k.pitch === undefined ? {} : { pitch: text(k.pitch, "pitch") }),
   };
+}
+
+/** A leaning's bonus on a contract (#145). */
+function readBonus(value: unknown, field: string): NonNullable<Contract["bonus"]> {
+  const b = object(value, field);
+  if (b.for !== "speed" && b.for !== "quality" && b.for !== "reliability") fail(`Part of the save is broken: ${field}.for isn't valid.`);
+  return { for: b.for, money: amount(b.money, `${field}.money`), publicInterest: amount(b.publicInterest, `${field}.publicInterest`) };
 }
 
 /** A contract's hold, of any kind the game knows. */
@@ -498,6 +511,7 @@ function readContractRun(value: unknown, field: string): ContractRun {
         ? { complication: r.complication }
         : fail(`Part of the save is broken: ${field}.complication isn't valid.`)),
     ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
+    ...(r.lapsed === true ? { lapsed: true as const } : {}),
   };
 }
 

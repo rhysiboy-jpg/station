@@ -10,9 +10,16 @@ import {
   EQUIPMENT_TYPES,
   COLDEST_TARGET,
   NOMINAL_TEMPERATURE,
+  LEANING,
+  SPONSOR_TIERS,
   STANDING,
+  STORY_SPONSORS,
   UNLOCKS,
   type Complication,
+  type ContractWork,
+  type Leaning,
+  type LeaningReward,
+  type SponsorTier,
   type Contract,
   type EquipmentType,
   type Goal,
@@ -30,7 +37,7 @@ import { freeDockingPorts } from "./docking";
 import { hardpointsOf } from "./equipment";
 import { crewOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
-import { CONTRACT_TEMPLATES, SPONSOR_WORDS, SPONSORS_PER_KIND, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
+import { CAST_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
 
 /** What the station can do now, for sizing demands. */
 export interface Capability {
@@ -57,6 +64,8 @@ export interface Capability {
   warmest?: Partial<Record<ModuleTypeId, number>>;
   /** Docking ports free for a visiting vehicle. */
   freePorts?: number;
+  /** Public interest now, which opens the bigger sponsor tiers. Absent is 0: Local sponsors only. */
+  publicInterest?: number;
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -87,6 +96,7 @@ export function capabilityOf(station: Station): Capability {
         !(c?.developing.some((d) => d.id === id) ?? false),
     ),
     standing: c?.standing ?? {},
+    publicInterest: c?.publicInterest ?? 0,
     ...layoutOf(station),
   };
 }
@@ -113,22 +123,69 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
   return { fitted, freeHardpoints, modules, warmest, freePorts: freeDockingPorts(station) };
 }
 
-/** A campaign's cast of sponsors: a few of each kind, drawn from its seed, the same every time. */
-export function sponsorsFor(seed: number): Record<SponsorKind, string[]> {
+/**
+ * A sponsor in a campaign's cast (#145): its kind, tier and leaning. A
+ * company's full name puts its trade between its first and last words.
+ */
+export interface Sponsor extends Leaning {
+  kind: SponsorKind;
+  tier: SponsorTier;
+  first: string;
+  last: string;
+}
+
+/** A sponsor's name, with a company's trade. */
+export const sponsorName = (s: Pick<Sponsor, "first" | "last">, trade?: string) => [s.first, trade, s.last].filter((w) => w).join(" ");
+
+const WORKS: ContractWork[] = ["service", "build", "host", "experiment"];
+/** What a leaning rewards follows the work a sponsor offers most. */
+const REWARDS: Record<ContractWork, LeaningReward> = { service: "reliability", build: "speed", host: "reliability", experiment: "quality" };
+
+/**
+ * A campaign's cast of sponsors: six of each kind (three Local, two
+ * National, one Flagship), each with a leaning, drawn from its seed, the same
+ * every time.
+ */
+export function sponsorsFor(seed: number): Sponsor[] {
   const { draw } = randomStream((seed ^ 0x5bd1e995) >>> 0);
-  const cast = {} as Record<SponsorKind, string[]>;
+  const pick = <T>(list: readonly T[]) => list[Math.floor(draw() * list.length)] as T;
+  const cast: Sponsor[] = [];
   for (const kind of Object.keys(SPONSOR_WORDS) as SponsorKind[]) {
     const words = SPONSOR_WORDS[kind];
     const pool = [...words.first];
-    const names: string[] = [];
-    while (names.length < SPONSORS_PER_KIND && pool.length > 0) {
+    for (const tier of CAST_TIERS) {
+      if (pool.length === 0) break;
       const [first] = pool.splice(Math.floor(draw() * pool.length), 1);
-      const last = words.last.length > 0 ? ` ${words.last[Math.floor(draw() * words.last.length)]}` : "";
-      names.push(`${first}${last}`);
+      const works = [...WORKS];
+      const main = works.splice(Math.floor(draw() * works.length), 1)[0] as ContractWork;
+      const second = works[Math.floor(draw() * works.length)] as ContractWork;
+      cast.push({ kind, tier, first: first as string, last: pick(words.last[tier]), works: [main, second], rewards: REWARDS[main] });
     }
-    cast[kind] = names;
   }
   return cast;
+}
+
+/** Whether public interest has opened a sponsor tier. */
+export const tierOpen = (tier: SponsorTier, publicInterest: number) => publicInterest >= SPONSOR_TIERS[tier].publicInterest;
+
+/**
+ * A sponsor by name: a story contract's, or one of the cast (a company by its
+ * first word, whatever its trade). Undefined for a name neither knows.
+ */
+export function sponsorByName(cast: Sponsor[], name: string): ({ tier: SponsorTier } & Leaning) | undefined {
+  const story = STORY_SPONSORS[name];
+  if (story) return story;
+  return (
+    cast.find((s) => s.kind !== "company" && sponsorName(s) === name) ??
+    cast.find((s) => s.kind === "company" && name.startsWith(`${s.first} `) && (s.last === "" ? name.split(" ").length === 2 : name.endsWith(` ${s.last}`)))
+  );
+}
+
+/** Whether a contract's work can earn what a leaning rewards: finishing early, an experiment's quality, or holds never lapsing. */
+function earns(rewards: LeaningReward, work: ContractWork, holds: Hold[], goals: Goal[]): boolean {
+  if (rewards === "quality") return work === "experiment";
+  if (rewards === "speed") return work === "build" || work === "experiment" || (goals.length > 0 && holds.length === 0);
+  return holds.length > 0 && work !== "build";
 }
 
 const roundTo = (n: number, step: number) => Math.round(n / step) * step;
@@ -237,7 +294,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
  * Fills a template in for the station. `draw` gives numbers in [0, 1) from the
  * campaign's seeded generator; `serial` makes the contract's id unique.
  */
-export function generateContract(template: ContractTemplate, cap: Capability, cast: Record<SponsorKind, string[]>, draw: () => number, serial: number): Contract {
+export function generateContract(template: ContractTemplate, cap: Capability, cast: Sponsor[], draw: () => number, serial: number): Contract {
   const between = ([lo, hi]: [number, number]) => lo + Math.floor(draw() * (hi - lo + 1));
   const orbits = between(template.orbits);
   const blanks: Record<string, string> = { orbits: String(orbits) };
@@ -248,16 +305,23 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   let alreadyMet = true;
   // A Build contract always asks for something the station doesn't have yet.
   const least = template.work === "build" ? 1 : 0;
-  // The sponsor first: standing with them shapes what they ask and pay.
-  const names = cast[template.sponsor];
-  const first = names[Math.floor(draw() * names.length)] ?? "Independent";
-  const sponsor = template.trade ? `${first} ${template.trade}` : first;
+  // The sponsor first: one of the template's kind, from a tier public
+  // interest has opened, most often one leaning to this kind of work. Its
+  // tier and standing with it shape what it asks and pays.
+  const pool = cast.filter((s) => s.kind === template.sponsor && tierOpen(s.tier, cap.publicInterest ?? 0));
+  const weights = pool.map((s) => (s.works.includes(template.work) ? 3 : 1));
+  let at = draw() * weights.reduce((a, b) => a + b, 0);
+  const chosen = pool.find((_, i) => (at -= weights[i] ?? 0) < 0) ?? pool[pool.length - 1];
+  const tier = chosen?.tier ?? "local";
+  const sponsor = chosen ? sponsorName(chosen, template.trade) : "Independent";
   const level = Math.min(STANDING.levels.length - 1, Math.max(0, cap.standing?.[sponsor] ?? 0));
+  const scale = SPONSOR_TIERS[tier];
 
   for (const demand of template.demands) {
     // A step beyond what it meets, half the time; more often for a trusted
     // sponsor, and a favoured one may ask two.
-    const step = Math.max(least, draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0);
+    // A bigger tier asks more, more often.
+    const step = Math.max(least, draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) - scale.extraStep ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0);
     const sized = (SIZE[demand.kind] as (d: Demand, x: SizeContext) => Sized)(demand, { cap, step, draw, between, orbits });
     if (sized.hold) holds.push(sized.hold);
     if (sized.goal) goals.push(sized.goal);
@@ -271,11 +335,11 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   const title = template.titles[Math.floor(draw() * template.titles.length)] as string;
   const brief = fill(template.briefs[Math.floor(draw() * template.briefs.length)] as string);
   const r = template.reward;
-  let money = halfMillion((r.base + r.perDifficulty * difficulty + r.perOrbit * orbits) * (1 + STANDING.rewardPerLevel * level));
+  let money = halfMillion((r.base + r.perDifficulty * difficulty + r.perOrbit * orbits) * (1 + STANDING.rewardPerLevel * level) * scale.pay);
   // A contract the station already meets pays little.
   if (alreadyMet) money = Math.min(money, 5);
   const publicInterest =
-    template.kind === "research" ? Math.round((r.publicInterest + difficulty) * (1 + STANDING.rewardPerLevel * level)) : r.publicInterest;
+    template.kind === "research" ? Math.round((r.publicInterest + difficulty) * (1 + STANDING.rewardPerLevel * level) * scale.pay) : r.publicInterest;
   // Some commercial work offers a choice of reward: its money, public interest, or money off an unlock.
   let rewardChoices: RewardChoice[] | undefined;
   if (template.kind === "commercial" && draw() < BOARD.rewardChoiceShare) {
@@ -289,11 +353,25 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     const pick = template.complications[Math.floor(draw() * template.complications.length)] as ComplicationTemplate;
     complication = complicate(pick, { orbits, holds, goals, experiment, money, publicInterest, kind: template.kind }, cap, draw);
   }
+  // Its sponsor's leaning, where this work can earn it, pays a bonus when met.
+  const bonus =
+    chosen && earns(chosen.rewards, template.work, holds, goals)
+      ? {
+          for: chosen.rewards,
+          money: template.kind === "research" ? 0 : halfMillion(money * LEANING.bonusShare),
+          publicInterest: template.kind === "research" ? Math.max(1, Math.round(publicInterest * LEANING.bonusShare)) : 0,
+        }
+      : undefined;
+  const voice = SPONSOR_VOICES[tier];
+  const pitch = voice.pitches[Math.floor(draw() * voice.pitches.length)] as string;
   return {
     id: `${template.id}#${serial}`,
     template: template.id,
     kind: template.kind,
     work: template.work,
+    tier,
+    ...(bonus ? { bonus } : {}),
+    pitch,
     sponsor,
     title,
     brief,

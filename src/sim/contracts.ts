@@ -10,6 +10,7 @@ import {
   CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
+  LEANING,
   UNLOCKS,
   type Contract,
   type ContractId,
@@ -21,6 +22,7 @@ import { complicationDue, type ComplicationState } from "./complications";
 import { refuse, type ContractResult } from "./contractResult";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { templateOf } from "./generator";
+import { SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
 import type { CampaignState } from "./campaign";
@@ -43,6 +45,8 @@ export interface ContractRun {
   experiment?: ExperimentRun;
   /** Its complication: come and waiting for the player, taken, or refused. Absent until it comes. */
   complication?: ComplicationState;
+  /** A hold has lapsed at least once, which loses a reliability bonus (#145). */
+  lapsed?: true;
 }
 
 export interface ContractProgress {
@@ -164,7 +168,14 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     ok: true,
     station: {
       ...station,
-      campaign: { ...c, board: c.board.filter((o) => o !== offer), contracts: [...c.contracts, run], nextContractId: c.nextContractId + 1 },
+      campaign: {
+        ...c,
+        board: c.board.filter((o) => o !== offer),
+        contracts: [...c.contracts, run],
+        nextContractId: c.nextContractId + 1,
+        // Its sponsor is met (#145): the Sponsors tab lists it from now on, at its standing.
+        standing: offer.contract.sponsor in c.standing ? c.standing : { ...c.standing, [offer.contract.sponsor]: 0 },
+      },
     },
   };
 }
@@ -255,6 +266,37 @@ function missed(contract: Contract, how: "missed" | "abandoned", reason?: string
   };
 }
 
+/** What a leaning's bonus is for, in words. */
+export const BONUS_WORDS = { speed: "finishing early", quality: "80% quality or better", reliability: "no lapses" } as const;
+
+/**
+ * A met contract's ending, with its sponsor's word of thanks (#145), and its
+ * leaning bonus if it earned it: met with a quarter of its time left (speed),
+ * an experiment at 80% or better (quality), or no hold ever lapsing
+ * (reliability).
+ */
+function metWithBonus(ending: ContractEnding, contract: Contract, run: ContractRun, tick: number, quality?: number): ContractEnding {
+  const thanks = contract.tier ? SPONSOR_VOICES[contract.tier].thanks : [];
+  const word = thanks.length > 0 ? ` ${thanks[run.id % thanks.length]}` : "";
+  const b = contract.bonus;
+  const length = contract.orbits * TICKS_PER_ORBIT;
+  const earned =
+    b &&
+    (b.for === "speed"
+      ? run.acceptedTick + length - tick >= LEANING.early * length
+      : b.for === "quality"
+        ? (quality ?? 0) >= LEANING.quality
+        : !run.lapsed);
+  if (!b || !earned) return { ...ending, text: `${ending.text}${word}` };
+  const paid = [b.money > 0 ? `$${b.money.toFixed(1)}M` : "", b.publicInterest > 0 ? `+${b.publicInterest} interest` : ""].filter((w) => w).join(" and ");
+  return {
+    ...ending,
+    text: `${ending.text} ${paid} more for ${BONUS_WORDS[b.for]}.${word}`,
+    money: ending.money + b.money,
+    publicInterest: ending.publicInterest + b.publicInterest,
+  };
+}
+
 /**
  * One tick of judging every running contract, from the tick's starting state.
  * Returns the contracts still running, and how each finished one ended.
@@ -270,7 +312,7 @@ export function judgeContracts(
   for (const run of runs) {
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
-      ended.push({ ...(ok ? met(contract, run.rewardChoice) : missed(contract, "missed", reason)), contract, met: ok });
+      ended.push({ ...(ok ? metWithBonus(met(contract, run.rewardChoice), contract, run, tick) : missed(contract, "missed", reason)), contract, met: ok });
     if (before.abandoned) {
       finish(false, "the station was abandoned");
       continue;
@@ -279,7 +321,7 @@ export function judgeContracts(
     if (contract.experiment && run.experiment) {
       const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp);
       if (step.kind === "running") running.push({ ...run, experiment: step.experiment });
-      else if (step.kind === "delivered") ended.push({ ...delivered(contract, step.quality), contract, met: true });
+      else if (step.kind === "delivered") ended.push({ ...metWithBonus(delivered(contract, step.quality), contract, run, tick, step.quality), contract, met: true });
       else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false });
       else finish(false, step.reason);
       continue;
@@ -304,7 +346,7 @@ export function judgeContracts(
     const short = goals.find((g) => !g.met);
     if (contract.goals.length > 0 && goalsMet) finish(true);
     else if (timeUp) finish(goalsMet, short ? `"${short.label}" reached only ${short.value.toFixed(1)} of ${short.target} in time` : undefined);
-    else running.push({ ...run, lapses });
+    else running.push({ ...run, lapses, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
   }
   // A complication comes partway through, and waits for the player; the old terms hold until then.
   const complicated: ContractRun[] = [];

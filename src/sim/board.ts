@@ -2,7 +2,7 @@
 // each orbit, the oldest untaken withdrawn from a full board, and a teaser of
 // what the station can't meet yet. Campaign only.
 import { BOARD, type Contract } from "./content";
-import { buildable, capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
+import { buildable, capabilityOf, generateContract, needsLab, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
 import { randomStream } from "./random";
 import type { ContractTemplate } from "./templates";
 import type { CampaignState } from "./campaign";
@@ -78,7 +78,9 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
   const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
   const open = templatesFor(ch).filter((t) => !away.has(t.id));
   const templates = open.filter((t) => (!needsLab(t) || cap.lab) && buildable(t, cap));
-  const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k));
+  // A story contract's sponsor, like any other, offers once public interest has opened its tier (#145).
+  const opened = (k: Contract) => tierOpen(sponsorByName(cast, k.sponsor)?.tier ?? "local", c.publicInterest);
+  const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k) && opened(k));
   takeOut(board, templates, stories);
   while (offers() < upTo && (templates.length > 0 || stories.length > 0)) {
     // About one offer in four is a hand-written story contract.
