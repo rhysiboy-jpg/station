@@ -26,8 +26,9 @@ import {
   type ContractRun,
 } from "./contracts";
 import { fillBoard, type Offer } from "./board";
-import { sponsorByName, sponsorsFor } from "./generator";
-import type { Leaning, SponsorTier } from "./content";
+import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
+import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
+import type { Leaning, ProgrammeId, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -145,6 +146,10 @@ export interface CampaignState {
   crewJoining: number;
   /** Standing with each sponsor, by name: 0 new, 1 trusted, 2 favoured. Absent is new. */
   standing: Record<string, number>;
+  /** Programmes under way, with the step offered or running (#149). */
+  programmes: ProgrammeRun[];
+  /** Programmes finished or ended, not offered again. */
+  programmesEnded: ProgrammeId[];
 }
 
 /**
@@ -428,6 +433,8 @@ export function createCampaign(seed: number): Station {
       launchCredit: 0,
       crewJoining: 0,
       standing: {},
+      programmes: [],
+      programmesEnded: [],
     },
   };
   const drawn = fillBoard(station, "first");
@@ -478,14 +485,21 @@ const contracts: Stage = (station, { before, after, power }) => {
   const judged = judgeContracts(before, power);
   const c = campaignOfStation(withNewsAt(station, judged.complicated.map((r) => `${r.contract.sponsor} asks to change “${r.contract.title}”: ${r.contract.complication?.text ?? ""}`)));
   let ending: CampaignState = { ...c, contracts: judged.running, resting: c.resting.filter((r) => r.until > after.tick) };
+  // A retainer's pay for the orbit (#149), as a contract payout.
+  for (const p of judged.paid) ending = moneyMoved(ending, { source: "payout", amount: p.money, title: p.title });
   for (const end of judged.ended) ending = endContract(ending, end, after.tick);
-  // Host contracts' guests go home when they end (#147).
+  // Host contracts' guests go home when they end (#147); a programme's step brings the next, or ends it (#149).
   const hosts = judged.ended.flatMap((e) => (e.contract.host && e.runId !== undefined ? [e.runId] : []));
-  return sendGuestsHome({ ...station, campaign: ending }, hosts);
+  const ended = sendGuestsHome({ ...station, campaign: ending }, hosts);
+  return judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
 };
 
 /** One new offer every orbit, the oldest untaken dropping off a full board (#123). */
-const board: Stage = (station, { after }) => (after.tick % TICKS_PER_ORBIT === 0 ? withCampaign(station, fillBoard(station, "orbit")) : station);
+const board: Stage = (before, { after }) => {
+  // Rush offers and a programme's waiting step run out (#149).
+  const station = expireOffers(before);
+  return after.tick % TICKS_PER_ORBIT === 0 ? withCampaign(station, fillBoard(station, "orbit")) : station;
+};
 
 /**
  * Launches arriving wait in the dock queue, their cargo aboard: a crew launch

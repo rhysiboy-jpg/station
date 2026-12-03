@@ -432,6 +432,10 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .tabs button { width: auto; padding: 2px 10px; }
 .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+/* Contract shapes (#149): a rush offer, a retainer, a programme's step. */
+.contract .rush { color: var(--warning); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; font-weight: bold; }
+.contract .retainer, .contract .programme { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.offer-detail .withdraw { color: var(--warning); }
 
 /* The campaign's chapter: milestones and mission control's briefing. */
 .chapter-title { margin: 0 0 4px; font-size: 12px; font-weight: bold; }

@@ -10,11 +10,14 @@ import {
   EQUIPMENT_TYPES,
   holdLabel,
   HOSTING,
+  RETAINER,
   SPONSOR_TIERS,
   STORY_SPONSORS,
   MODULE_TYPES,
   offersNeeds,
   STANDING,
+  programmeWords,
+  TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
   type CampaignReport,
@@ -88,6 +91,8 @@ export interface OfferDetail {
   terms: string;
   /** Its sponsor's leaning bonus, if this contract can earn it (#145). */
   bonus?: string;
+  /** When it's withdrawn, for a rush offer or a programme's waiting step (#149). */
+  withdraw?: string;
 }
 
 export interface ContractCard {
@@ -175,6 +180,19 @@ function standingOf(sponsor: string, standing: Record<string, number>): Contract
   return { level, word: STANDING.levels[level] ?? "new", title };
 }
 
+/** The orbit a tick falls in, numbered from 1 as the clock shows it. */
+const orbitOf = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
+
+/** A contract's flags beside its kind (#149): a rush offer, a retainer, a programme's step. */
+function shapeTags(k: Contract): ContractCard["tags"] {
+  const programme = programmeWords(k);
+  return [
+    ...(k.rush ? [{ text: "Rush", className: "rush" }] : []),
+    ...(k.retainer ? [{ text: "Retainer", className: "retainer" }] : []),
+    ...(programme ? [{ text: programme, className: "programme" }] : []),
+  ];
+}
+
 /** A contract's kind of work, as the tag on its card. */
 const WORK_WORDS: Record<Contract["work"], string> = { service: "Service", build: "Build", host: "Host", experiment: "Experiment" };
 const workTag = (k: Contract) => ({ text: WORK_WORDS[k.work], className: `work work-${k.work}` });
@@ -259,14 +277,27 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         : `pays ${money(k.contract.reward.money)}`;
   const left = Math.ceil(k.orbitsLeft);
   const comp = k.contract.complication;
+  const r = k.retainer;
+  // A Retainer (#149): paid each orbit, free to end once its minimum term is done; 2 lapses end it.
+  if (r) {
+    lines.push({
+      text: `Lapses: ${r.lapses} of ${RETAINER.lapsesToEnd} (a hold broken past its grace; ${RETAINER.lapsesToEnd} end it)`,
+      tone: r.lapses > 0 ? "warn" : "",
+      kind: "info",
+    });
+  }
   return {
     state: "running",
     title: k.contract.title,
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
-    tags: [workTag(k.contract)],
-    terms: `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
-    elapsed: { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used` },
+    tags: [workTag(k.contract), ...shapeTags(k.contract)],
+    terms: r
+      ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
+      : `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
+    elapsed: r
+      ? { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits}-orbit minimum term done` }
+      : { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used` },
     lines,
     ...(rackPicker ? { rackPicker } : {}),
     ...(comp && k.complication === "pending"
@@ -280,7 +311,15 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
           },
         }
       : {}),
-    actions: [{ label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } }],
+    actions: [
+      r
+        ? {
+            label: "End retainer",
+            title: r.free ? "Free now: its minimum term is done" : `Costs a ${money(k.contract.penalty.money)} fee until orbit ${orbitOf(r.freeFrom)}`,
+            command: { type: "abandon-contract", contractId: k.id },
+          }
+        : { label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } },
+    ],
   };
 }
 
@@ -297,6 +336,7 @@ const WITHDRAWN = "Withdrawn by its sponsor while you were looking";
 function payWords(k: Contract): string {
   if (k.kind === "research") return `up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality`;
   if (k.rewardChoices) return `a choice of ${k.rewardChoices.length} rewards`;
+  if (k.retainer) return `pays ${money(k.retainer.perOrbit)} each orbit`;
   return `pays ${money(k.reward.money)}`;
 }
 
@@ -331,8 +371,25 @@ export function verdictOf(needs: readonly Need[]): OfferFace["verdict"] {
   return { text: `✗ ${unmet.length} to sort: ${first.text}`, ready: false };
 }
 
-function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): ContractCard {
+/** An offer's length and what's at risk, in words; a Retainer's terms (#149). */
+function termsWords(k: Contract): string {
+  if (k.retainer) {
+    return `No end date · paid each orbit its holds are met · free to end after ${k.orbits} orbits; ending sooner costs ${money(k.penalty.money)} · ${RETAINER.lapsesToEnd} lapses end it`;
+  }
+  return `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`;
+}
+
+/** When an offer that runs out is withdrawn (#149): a rush offer, or a programme's waiting step. */
+function withdrawWords(offer: Offer, tick: number): string | undefined {
+  if (offer.withdrawAt === undefined) return undefined;
+  const orbits = Math.max(0, (offer.withdrawAt - tick) / TICKS_PER_ORBIT);
+  const when = orbits <= 1 ? "within the orbit" : `in ${Math.ceil(orbits)} orbits`;
+  return offer.contract.rush ? `A rush offer: withdrawn ${when} if it isn't taken.` : `Waits for you: withdrawn ${when}, ending the programme, if it isn't taken.`;
+}
+
+function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tick: number): ContractCard {
   const k = offer.contract;
+  const withdraw = withdrawWords(offer, tick);
   const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
@@ -350,6 +407,7 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
     offerId: offer.offerId,
     tags: [
       workTag(k),
+      ...shapeTags(k),
       ...(offer.held === "withdrawn" ? [{ text: "Withdrawn", className: "withdrawn" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
       ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
@@ -361,7 +419,8 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
       brief: k.brief,
       needs: needs.map((n) => ({ text: n.text, met: n.met, ...(n.payback ? { payback: paybackWords(n.payback, k) } : {}) })),
       ...(k.host ? { host: hostWords(k) } : {}),
-      terms: `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`,
+      terms: termsWords(k),
+      ...(withdraw ? { withdraw } : {}),
       ...(k.bonus ? { bonus: bonusWords(k.bonus) } : {}),
     },
     lines: [],
@@ -381,7 +440,7 @@ export function contractCards(station: Station, report: CampaignReport, held: re
   const needs = offersNeeds(station, offers.map((o) => o.contract));
   return {
     offers,
-    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? []))],
+    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? [], station.tick))],
     notes: [
       ...(report.board.length === 0 ? ["No offers right now."] : []),
       `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest is withdrawn.`,

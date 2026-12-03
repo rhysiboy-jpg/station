@@ -159,7 +159,8 @@ describe("contracts generated from templates", () => {
   it("are either commercial, paying more than they fine, or research with a sound experiment", () => {
     for (const { contract } of generated) {
       if (contract.kind === "commercial") {
-        expect(contract.reward.money).toBeGreaterThan(contract.penalty.money);
+        // A retainer's fee is a few orbits' pay: less than its minimum term pays (#149).
+        expect(contract.retainer ? contract.retainer.perOrbit * contract.orbits : contract.reward.money).toBeGreaterThan(contract.penalty.money);
         expect(contract.experiment).toBeUndefined();
       } else {
         const e = contract.experiment;

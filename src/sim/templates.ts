@@ -72,6 +72,8 @@ export interface ContractTemplate {
   penaltyShare: number;
   /** What can change partway through; one is picked for about a third of its contracts. */
   complications: ComplicationTemplate[];
+  /** A Retainer (#149): no end date, paid each orbit; its `orbits` size the pay per orbit. */
+  retainer?: true;
 }
 
 export const CONTRACT_TEMPLATES: ContractTemplate[] = [
@@ -96,6 +98,46 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
       { kind: "extension", at: [0.4, 0.6], orbits: [3, 5], payShare: 0.5, texts: ["The study is going well: keep the crew aboard {orbits} orbits longer, for more pay."] },
       { kind: "tighter", at: [0.3, 0.5], payShare: 0.6, texts: ["The sponsor wants a bigger sample: {crew} crew aboard from now on, for more pay."] },
     ],
+  },
+  // Retainers (#149): steady pay for keeping something running, with no end date.
+  {
+    id: "crew-retainer",
+    kind: "commercial",
+    work: "service",
+    fromChapter: 1,
+    sponsor: "agency",
+    demands: [{ kind: "crew" }],
+    orbits: [6, 6],
+    retainer: true,
+    titles: ["Crew readiness retainer", "Standing crew agreement", "Occupancy retainer"],
+    briefs: [
+      "Keep {crew} crew aboard, orbit after orbit, and we'll pay you every orbit they're there.",
+      "A standing deal: {crew} crew aboard at all times, paid each orbit it holds.",
+      "We want a crewed station on call: {crew} crew aboard, paid by the orbit.",
+    ],
+    reward: { base: 2, perDifficulty: 2, perOrbit: 0.6, publicInterest: 0 },
+    penaltyShare: 0.5,
+    complications: [],
+  },
+  {
+    id: "cold-retainer",
+    kind: "commercial",
+    work: "service",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Cryogenics",
+    demands: [{ kind: "coolerThan" }],
+    orbits: [6, 6],
+    retainer: true,
+    titles: ["Cold storage retainer", "Freezer space agreement", "Chilled hold retainer"],
+    briefs: [
+      "Keep every module below {celsius} °C for us, paid every orbit it holds.",
+      "Rent us a cold station: below {celsius} °C everywhere, paid by the orbit.",
+      "Our samples need it cold: every module under {celsius} °C, paid each orbit.",
+    ],
+    reward: { base: 2, perDifficulty: 2, perOrbit: 0.6, publicInterest: 0 },
+    penaltyShare: 0.5,
+    complications: [],
   },
   {
     id: "optics-coating",

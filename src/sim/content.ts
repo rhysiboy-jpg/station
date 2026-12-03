@@ -1080,6 +1080,16 @@ export interface Contract {
   fromChapter?: number;
   /** A Host contract's guests: a payload or visitors, and how long they stay (#147). */
   host?: HostTerms;
+  /**
+   * A Retainer (#149): no end date, paying `perOrbit` each orbit while its
+   * holds are met. Its `orbits` are its minimum term, and its penalty the fee
+   * for ending it within the term.
+   */
+  retainer?: { perOrbit: number };
+  /** A Rush offer (#149): short, well paid, and withdrawn after an orbit. */
+  rush?: true;
+  /** A step of a Programme (#149): which programme, and which of its steps (from 0). */
+  programme?: { id: ProgrammeId; step: number };
 }
 
 /**
@@ -1097,6 +1107,66 @@ export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-p
  * `wishBonus` of the reward more.
  */
 export const HOSTING = { slackOrbits: LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS + 2, visitorPay: 2.5, wishBonus: 0.25 } as const;
+
+/**
+ * Retainers (#149): a minimum term of `minOrbits`; ending within it costs
+ * `feeOrbits` orbits' pay. `lapsesToEnd` holds broken past their grace end it.
+ */
+export const RETAINER = { minOrbits: 6, feeOrbits: 3, lapsesToEnd: 2 } as const;
+
+/**
+ * Rush offers (#149): `share` of an orbit's new offers, `orbits` long, paying
+ * `pay` times as much, withdrawn `offerOrbits` after they're offered.
+ */
+export const RUSH = { share: 1 / 8, orbits: [2, 4] as [number, number], pay: 1.5, offerOrbits: 1 } as const;
+
+/** Programmes (#149): a met step's next waits `waitOrbits` on the board. */
+export const PROGRAMME = { waitOrbits: 4 } as const;
+
+/**
+ * A Programme (#149): 2 to 4 linked contracts of different kinds of work from
+ * one story sponsor, each offered once the last is met. Its steps are
+ * template ids; finishing pays `bonus` and raises standing a further level.
+ */
+export interface Programme {
+  name: string;
+  sponsor: string;
+  fromChapter: number;
+  steps: string[];
+  bonus: { money: number; publicInterest: number };
+}
+
+export const PROGRAMMES = {
+  "meridian-link": {
+    name: "Meridian Link",
+    sponsor: "Meridian Telecom",
+    fromChapter: 1,
+    steps: ["relay-mast", "ground-relay"],
+    bonus: { money: 8, publicInterest: 3 },
+  },
+  "halden-crew-health": {
+    name: "Halden Crew Health",
+    sponsor: "Halden Biomedical",
+    fromChapter: 1,
+    steps: ["crew-expansion", "crew-health"],
+    bonus: { money: 8, publicInterest: 3 },
+  },
+  "aurelian-outpost": {
+    name: "Aurelian Outpost",
+    sponsor: "Aurelian Space Agency",
+    fromChapter: 2,
+    steps: ["cooling-upgrade", "sensor-trial", "protein-crystals", "module-certification"],
+    bonus: { money: 25, publicInterest: 10 },
+  },
+  "orrery-deep-survey": {
+    name: "Orrery Deep Survey",
+    sponsor: "Orrery Foundation",
+    fromChapter: 2,
+    steps: ["detector-calibration", "combustion", "prototype-trial"],
+    bonus: { money: 40, publicInterest: 15 },
+  },
+} as const satisfies Record<string, Programme>;
+export type ProgrammeId = keyof typeof PROGRAMMES;
 
 /**
  * Contracts as data. Commercial contracts pay money; missing one costs a fee.
@@ -1263,6 +1333,8 @@ export const STORY_SPONSORS: Record<string, { tier: SponsorTier } & Leaning> = {
   "Pell Materials": { tier: "local", works: ["service"], rewards: "reliability" },
   "Kestrel University": { tier: "local", works: ["experiment"], rewards: "quality" },
   "Aurelian Space Agency": { tier: "national", works: ["experiment", "service"], rewards: "quality" },
+  // A billionaire's foundation with a taste for big science (#149).
+  "Orrery Foundation": { tier: "flagship", works: ["experiment", "host"], rewards: "quality" },
 };
 
 /**

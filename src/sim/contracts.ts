@@ -12,6 +12,7 @@ import {
   CONTRACTS,
   EQUIPMENT_TYPES,
   HOSTING,
+  RETAINER,
   MODULE_TYPES,
   LEANING,
   UNLOCKS,
@@ -26,8 +27,9 @@ import { canMeet } from "./board";
 import { complicationDue, type ComplicationState } from "./complications";
 import { refuse, type ContractResult } from "./contractResult";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
-import { templateOf } from "./generator";
+import { capabilityOf, templateOf } from "./generator";
 import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
+import { afterSteps } from "./programmes";
 import { SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
@@ -55,6 +57,8 @@ export interface ContractRun {
   lapsed?: true;
   /** A Host contract's guests: on their way, waiting for a port, or staying (#147). */
   host?: HostRun;
+  /** A Retainer's lapses so far: holds broken past their grace (#149). */
+  retainer?: { lapses: number };
 }
 
 /** Where a Host contract's guests are, and how their stay is going (#147). */
@@ -91,6 +95,8 @@ export interface ContractProgress {
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
   host: HostProgress | null;
+  /** A Retainer's terms and lapses (#149): free to end from this tick. */
+  retainer: { perOrbit: number; freeFrom: number; free: boolean; lapses: number } | null;
 }
 
 /** A hand-written contract, by its id. */
@@ -161,6 +167,14 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
     ...(run.complication === undefined ? {} : { complication: run.complication }),
     orbitsLeft: Math.max(0, (run.acceptedTick + contract.orbits * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT),
     elapsed: Math.min(1, Math.max(0, (station.tick - run.acceptedTick) / (contract.orbits * TICKS_PER_ORBIT))),
+    retainer: contract.retainer
+      ? {
+          perOrbit: contract.retainer.perOrbit,
+          freeFrom: run.acceptedTick + contract.orbits * TICKS_PER_ORBIT,
+          free: retainerFree(run, station.tick),
+          lapses: run.retainer?.lapses ?? 0,
+        }
+      : null,
     holds: contract.holds.map((hold, i) => {
       const reading = contractHoldReading(station, run.id, hold, power);
       // A Build contract's holds are targets, never broken; a Host contract's wait for its guests.
@@ -216,6 +230,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     acceptedTick: station.tick,
     downlinkedAtStart: station.downlinked,
     lapses: offer.contract.holds.map(() => 0),
+    ...(offer.contract.retainer ? { retainer: { lapses: 0 } } : {}),
     ...(offer.contract.experiment
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
       : {}),
@@ -238,16 +253,24 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   };
 }
 
-/** Abandoning costs the same as missing it. */
+/** Whether a Retainer is past its minimum term, so ending it is free (#149). */
+export const retainerFree = (run: Pick<ContractRun, "acceptedTick" | "contract">, tick: number) => tick - run.acceptedTick >= run.contract.orbits * TICKS_PER_ORBIT;
+
+/** Abandoning costs the same as missing it; a Retainer past its minimum term ends freely (#149). */
 export function abandonContract(station: Station, contractId: number): ContractResult {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
   const run = c.contracts.find((r) => r.id === contractId);
   if (!run) return refuse("no-such-contract", "There's no such contract running.");
   const left = { ...c, contracts: c.contracts.filter((r) => r !== run) };
-  // Its guests, if it's hosting any, go home.
-  const ended = { ...station, campaign: endContract(left, { ...missed(run.contract, "abandoned"), contract: run.contract, met: false }, station.tick) };
-  return { ok: true, station: sendGuestsHome(ended, [run.id]) };
+  // A retainer past its minimum term ends freely, as met (#149).
+  const free = run.contract.retainer && retainerFree(run, station.tick);
+  const ending: EndedContract = free
+    ? { text: `${run.contract.sponsor}: the retainer “${run.contract.title}” has ended, as agreed.`, money: 0, publicInterest: 0, contract: run.contract, met: true, runId: run.id }
+    : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id };
+  // Its guests, if it's hosting any, go home; a programme's step ends the programme.
+  const ended = sendGuestsHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
+  return { ok: true, station: run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended };
 }
 
 /** A contract that has ended, and what it pays or costs; `runId` is the running contract's, when it was running. */
@@ -411,10 +434,11 @@ function withWish(ending: ContractEnding, contract: Contract, station: Station, 
 export function judgeContracts(
   before: Station,
   power: PowerReport,
-): { running: ContractRun[]; ended: EndedContract[]; complicated: ContractRun[] } {
+): { running: ContractRun[]; ended: EndedContract[]; complicated: ContractRun[]; paid: { title: string; money: number }[] } {
   const runs = before.campaign?.contracts ?? [];
   const running: ContractRun[] = [];
   const ended: EndedContract[] = [];
+  const paid: { title: string; money: number }[] = [];
   const tick = before.tick + 1;
   for (const run of runs) {
     const contract = run.contract;
@@ -459,6 +483,29 @@ export function judgeContracts(
       else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
       continue;
     }
+    if (contract.retainer && run.retainer) {
+      // A Retainer (#149): no end date. Paid each orbit its holds are met; a hold broken past its grace is a lapse.
+      const reading = contract.holds.map((hold) => holdReading(before, hold, power).met);
+      const counted = contract.holds.map((_, i) => (reading[i] ? 0 : (run.lapses[i] ?? 0) + 1));
+      const lapsedNow = counted.some((l) => l > CHALLENGE_LAPSE_TICKS);
+      const lapses = run.retainer.lapses + (lapsedNow ? 1 : 0);
+      if (lapses >= RETAINER.lapsesToEnd) {
+        const inTerm = !retainerFree(run, tick);
+        ended.push({
+          reason: "it lapsed twice",
+          text: `${contract.sponsor} has ended the retainer “${contract.title}”: it lapsed twice.${inTerm ? ` A $${contract.penalty.money.toFixed(1)}M fee is due.` : ""}`,
+          ...(inTerm ? terms(contract.penalty, -1) : { money: 0, publicInterest: 0 }),
+          contract,
+          met: false,
+          runId: run.id,
+        });
+        continue;
+      }
+      if ((tick - run.acceptedTick) % TICKS_PER_ORBIT === 0 && reading.every((m) => m)) paid.push({ title: contract.title, money: contract.retainer.perOrbit });
+      // A lapse counted starts its hold's grace again.
+      running.push({ ...run, lapses: lapsedNow ? counted.map(() => 0) : counted, retainer: { lapses }, ...(run.lapsed || counted.some((l) => l > 0) ? { lapsed: true as const } : {}) });
+      continue;
+    }
     if (contract.work === "build") {
       // A Build contract's holds are targets: met the moment they all hold at once.
       const short = contract.holds.find((hold) => !holdReading(before, hold, power).met);
@@ -489,5 +536,5 @@ export function judgeContracts(
     complicated.push(next);
     return next;
   });
-  return { running: now, ended, complicated };
+  return { running: now, ended, complicated, paid };
 }

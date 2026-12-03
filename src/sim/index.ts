@@ -85,6 +85,11 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   FLAGSHIP_EXPERIMENT,
   HOSTING,
   REWARDS_IN_KIND,
+  RETAINER,
+  RUSH,
+  PROGRAMME,
+  PROGRAMMES,
+  type ProgrammeId,
   type HostTerms,
   passMarkOf,
   UNLOCKS,
@@ -136,7 +141,9 @@ export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";
 export { CAST_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS } from "./templates";
 export type { ContractTemplate, Demand, SponsorKind } from "./templates";
-export { capabilityOf, generateContract, sponsorByName, sponsorName, sponsorsFor, tierOpen, type Sponsor } from "./generator";
+export { capabilityOf, generateContract, rushContract, sponsorByName, sponsorName, sponsorsFor, tierOpen, type Sponsor } from "./generator";
 export type { Capability } from "./generator";
 export { stationReadings, type Readings } from "./readings";
 export { does, primaryRole, rolesOf, type EquipmentRole } from "./equipmentRoles";
+export { afterSteps, expireOffers, programmeStep, programmeWords, type ProgrammeRun } from "./programmes";
+export { retainerFree } from "./contracts";

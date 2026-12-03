@@ -12,6 +12,8 @@ import {
   FLAGSHIP_EXPERIMENT,
   HOSTING,
   REWARDS_IN_KIND,
+  RETAINER,
+  RUSH,
   type HostTerms,
   NOMINAL_TEMPERATURE,
   LEANING,
@@ -427,7 +429,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
       : undefined;
   const voice = SPONSOR_VOICES[tier];
   const pitch = voice.pitches[Math.floor(draw() * voice.pitches.length)] as string;
-  return {
+  const contract: Contract = {
     id: `${template.id}#${serial}`,
     template: template.id,
     kind: template.kind,
@@ -452,6 +454,34 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
         ? { money: 0, publicInterest: Math.max(1, Math.round(publicInterest * template.penaltyShare)) }
         : { money: halfMillion(money * template.penaltyShare), publicInterest: 0 },
   };
+  return template.retainer ? asRetainer(contract, orbits) : contract;
+}
+
+/**
+ * A Retainer (#149): its pay spread over the orbits it was sized for, paid each
+ * orbit with no end date. Its length is the minimum term and its penalty the
+ * fee for ending within it. No reward choice, complication or leaning bonus.
+ */
+function asRetainer(k: Contract, sizedFor: number): Contract {
+  const perOrbit = Math.max(0.5, halfMillion(k.reward.money / sizedFor));
+  const { rewardChoices: _r, complication: _c, bonus: _b, ...plain } = k;
+  return {
+    ...plain,
+    orbits: RETAINER.minOrbits,
+    retainer: { perOrbit },
+    reward: { money: perOrbit, publicInterest: 0 },
+    penalty: { money: halfMillion(perOrbit * RETAINER.feeOrbits), publicInterest: 0 },
+  };
+}
+
+/**
+ * A Rush offer (#149): a Service template's contract sized for RUSH.orbits,
+ * paying RUSH.pay times as much, with no choice of reward.
+ */
+export function rushContract(template: ContractTemplate, cap: Capability, cast: Sponsor[], draw: () => number, serial: number): Contract {
+  const k = generateContract({ ...template, orbits: RUSH.orbits }, cap, cast, draw, serial);
+  const { rewardChoices: _r, ...plain } = k;
+  return { ...plain, rush: true, reward: { ...k.reward, money: halfMillion(k.reward.money * RUSH.pay) } };
 }
 
 /**

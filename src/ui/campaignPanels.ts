@@ -475,6 +475,7 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
     (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
     `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
     (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +
+    (d.withdraw ? `<p class="withdraw">${d.withdraw}</p>` : "") +
     `<div class="detail-actions">${actionsHtml(card, command)}</div>`
   );
 }

@@ -1,8 +1,10 @@
 // The contract board (#123): offers drawn from the campaign's seed, a new one
 // each orbit, the oldest untaken withdrawn from a full board, and a teaser of
 // what the station can't meet yet. Campaign only.
-import { BOARD, type Contract } from "./content";
-import { buildable, capabilityOf, generateContract, needsLab, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
+import { BOARD, PROGRAMMES, RUSH, type Contract, type ProgrammeId } from "./content";
+import { buildable, capabilityOf, generateContract, needsLab, rushContract, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
+import { programmeStep, programmesOpen, stepTemplate } from "./programmes";
+import { TICKS_PER_ORBIT } from "./time";
 import { randomStream } from "./random";
 import type { ContractTemplate } from "./templates";
 import type { CampaignState } from "./campaign";
@@ -14,7 +16,12 @@ export interface Offer {
   contract: Contract;
   /** A contract the station can't meet yet, shown greyed to say what it opens up. It can't be accepted. */
   teaser?: boolean;
+  /** The tick it's withdrawn at: a rush offer's, or a programme's waiting step (#149). */
+  withdrawAt?: number;
 }
+
+/** A programme's later step waits its time out: never withdrawn as the oldest (#149). */
+const waiting = (o: Offer) => (o.contract.programme?.step ?? 0) > 0;
 
 /**
  * Whether the station could meet a contract with what it has or can order:
@@ -68,25 +75,42 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
           return offer;
         })
       : [];
-  const offer = (contract: Contract, teaser = false) => {
-    board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}) });
+  const offer = (contract: Contract, teaser = false, withdrawAt?: number) => {
+    board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}), ...(withdrawAt === undefined ? {} : { withdrawAt }) });
     serial += 1;
   };
   if (how === "first") for (const k of starters()) if (!away.has(k.id)) offer(k);
 
-  const offers = () => board.filter((o) => !o.teaser).length;
+  const offers = () => board.filter((o) => !o.teaser && !waiting(o)).length;
   const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
   const open = templatesFor(ch).filter((t) => !away.has(t.id));
   const templates = open.filter((t) => (!needsLab(t) || cap.lab) && buildable(t, cap));
   // A story contract's sponsor, like any other, offers once public interest has opened its tier (#145).
   const opened = (k: Contract) => tierOpen(sponsorByName(cast, k.sponsor)?.tier ?? "local", c.publicInterest);
-  const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k) && opened(k));
+  const stories: (Contract | ProgrammeId)[] = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k) && opened(k));
+  // A programme's first step is offered like a story contract (#149), if the station could take it on.
+  const sponsorOpen = (name: string) => tierOpen(sponsorByName(cast, name)?.tier ?? "local", c.publicInterest);
+  for (const id of programmesOpen(c, ch, sponsorOpen)) {
+    const t = stepTemplate(id, 0);
+    if (!away.has(t.id) && (!needsLab(t) || cap.lab) && buildable(t, cap)) stories.push(id);
+  }
   takeOut(board, templates, stories);
+  // About one orbit in eight, the new offer is a rush offer (#149): short, well paid, gone in an orbit.
+  if (how === "orbit" && draw() < RUSH.share) {
+    const quick = templates.filter((t) => t.work === "service" && !t.retainer);
+    const t = quick[Math.floor(draw() * quick.length)];
+    if (t) {
+      templates.splice(templates.indexOf(t), 1);
+      offer(retitled(rushContract(t, cap, cast, draw, serial), t, board), false, station.tick + RUSH.offerOrbits * TICKS_PER_ORBIT);
+      takeOut(board, templates, stories);
+    }
+  }
   while (offers() < upTo && (templates.length > 0 || stories.length > 0)) {
     // About one offer in four is a hand-written story contract.
     if (stories.length > 0 && (draw() < BOARD.storyShare || templates.length === 0)) {
       const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
-      if (k) offer(k);
+      if (typeof k === "string") offer(programmeStep(k, 0, cap, c.seed, serial));
+      else if (k) offer(k);
     } else {
       const [t] = templates.splice(Math.floor(draw() * templates.length), 1);
       if (t) offer(retitled(generateContract(t, cap, cast, draw, serial), t, board));
@@ -95,7 +119,7 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
   }
   // Past a full board, the oldest offer not taken is withdrawn; teasers aren't counted.
   while (offers() > BOARD.max) {
-    const oldest = board.reduce<Offer | undefined>((a, o) => (o.teaser || (a && a.offerId < o.offerId) ? a : o), undefined);
+    const oldest = board.reduce<Offer | undefined>((a, o) => (o.teaser || waiting(o) || (a && a.offerId < o.offerId) ? a : o), undefined);
     board.splice(board.indexOf(oldest as Offer), 1);
   }
   // The board shows one it can't meet yet, as a teaser of what's to come.
@@ -125,11 +149,15 @@ function retitled(contract: Contract, template: ContractTemplate, board: Offer[]
  * template can be the same kind of work, sharing a key; nor a story contract
  * whose title is already there.
  */
-function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[]): void {
+function takeOut(board: Offer[], templates: { id: string }[], stories: (Contract | ProgrammeId)[]): void {
   const keys = new Set(board.map((o) => templateOf(o.contract)));
   const titles = new Set(board.map((o) => o.contract.title));
-  for (const list of [templates, stories] as { id: string }[][]) {
-    for (let i = list.length - 1; i >= 0; i--) if (keys.has((list[i] as { id: string }).id)) list.splice(i, 1);
+  // A programme's key is its first step's template; one already offered or under way isn't offered twice.
+  const programmes = new Set(board.flatMap((o) => (o.contract.programme ? [o.contract.programme.id] : [])));
+  const keyOf = (k: Contract | ProgrammeId) => (typeof k === "string" ? (PROGRAMMES[k].steps[0] as string) : k.id);
+  for (let i = templates.length - 1; i >= 0; i--) if (keys.has((templates[i] as { id: string }).id)) templates.splice(i, 1);
+  for (let i = stories.length - 1; i >= 0; i--) {
+    const k = stories[i] as Contract | ProgrammeId;
+    if (keys.has(keyOf(k)) || (typeof k === "string" ? programmes.has(k) : titles.has(k.title))) stories.splice(i, 1);
   }
-  for (let i = stories.length - 1; i >= 0; i--) if (titles.has((stories[i] as Contract).title)) stories.splice(i, 1);
 }

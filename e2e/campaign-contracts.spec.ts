@@ -409,7 +409,8 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   await generated.hover();
   const detail = page.locator("#offer-detail");
   await expect(detail.locator(".brief")).toHaveText(/^[A-Z][^{}]*\.$/);
-  await expect(detail.locator(".terms")).toContainText(/\d+ orbits · fee \$\d+(\.\d)?M if it's missed/);
+  // A retainer (#149) has no end date: its terms say when it's free to end.
+  await expect(detail.locator(".terms")).toContainText(/\d+ orbits · fee \$\d+(\.\d)?M if it's missed|No end date · paid each orbit its holds are met/);
   // Its kind of work, tagged.
   await expect(generated.locator(".work")).toHaveText(/^(Service|Build)$/);
   const title = (await generated.locator("strong").textContent()) ?? "";
