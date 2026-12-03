@@ -35,8 +35,8 @@ Two aligned **Ports** joined together. Each has a capacity limit per **Network**
 _Avoid_: Link, joint, edge
 
 **Hatch**:
-A **Connection** between two **Pressurised** **Modules**: crew and air pass through it, as well as power, heat and data. Drawn as two thin lines across the gap.
-_Avoid_: Door, airlock (that's a module crew go outside from)
+A **Connection** between two **Pressurised** **Modules**: crew and air pass through it, as well as power, heat and data. Drawn as two thin lines across the gap. Closing it cuts the **Connection** out of the air **Network**, sealing off a **Leak** or a **Fire**.
+_Avoid_: Door, bulkhead, airlock (that's a module crew go outside from)
 
 **Part readout**:
 A small card that names whatever is under the pointer (a **Module**, a **Port** or a piece of **Equipment**) and its key figures in words, leading with the overlay showing.
@@ -417,10 +417,6 @@ _Avoid_: Impact, meteor
 **Shielding**:
 Protection fitted to a **Module** that makes **Debris strikes** less likely to do damage. It matters most on the front of the **Station**.
 _Avoid_: Armour, whipple (fine in flavour text)
-
-**Hatch**:
-The door on a **Connection** between two **Pressurised Modules**. Closing it cuts the **Connection** out of the air **Network**, sealing off a **Leak** or a **Fire**.
-_Avoid_: Door, bulkhead
 
 **Leak**:
 A hole in a **Module** that lets its air out, faster the bigger it is. Crew must find it, then patch it with **Spare parts**; until then its **Hatches** can be closed.
