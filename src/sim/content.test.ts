@@ -17,6 +17,8 @@ import {
   FOOD_LOW_ORBITS,
   ORBITS_PER_DAY,
   EQUIPMENT_COSTS,
+  DEBRIS,
+  REPAIR_SPARES,
   MODULE_COSTS,
   LAUNCH_VEHICLES,
   SUPPLY_COSTS,
@@ -234,6 +236,26 @@ describe("supplies (rule R5)", () => {
     const perOrbit = (CAMPAIGN_START.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
     expect(FOOD_LOW_ORBITS).toBeGreaterThanOrEqual(5);
     expect(CAMPAIGN_START.cargo.food / perOrbit).toBeGreaterThan(FOOD_LOW_ORBITS * 3);
+  });
+});
+
+describe("debris strikes (rule R7)", () => {
+  it("weigh sides and outcomes in data, each summing to 1, most strikes from the front and most making small leaks", () => {
+    const { sides, outcomes } = DEBRIS;
+    expect(sides.front + 2 * sides.flank + sides.rear).toBeCloseTo(1, 9);
+    expect(outcomes.small + outcomes.large + outcomes.equipment).toBeCloseTo(1, 9);
+    expect(sides.front).toBeGreaterThan(0.5);
+    expect(outcomes.small).toBeGreaterThan(Math.max(outcomes.large, outcomes.equipment));
+  });
+
+  it("repairs take 10 to 30 kg of spare parts, for every piece of external equipment but shielding", () => {
+    for (const [id, type] of equipment) {
+      const kg = REPAIR_SPARES[id as keyof typeof REPAIR_SPARES];
+      if (type.mount === "external" && id !== "shielding") {
+        expect(kg).toBeGreaterThanOrEqual(10);
+        expect(kg).toBeLessThanOrEqual(30);
+      } else expect(kg).toBeUndefined();
+    }
   });
 });
 

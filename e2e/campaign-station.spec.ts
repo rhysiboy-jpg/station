@@ -361,3 +361,22 @@ test("in chapter 3, the station asks which side faces forward, previewing each m
   await turn.locator('[data-attitude="north"]').click();
   await expect(page.locator("#message")).toContainText("no launches or dockings for an orbit");
 });
+
+test("damaged equipment shows in the inspector, with a Repair button that queues a spacewalk (#158)", async ({ page }) => {
+  const start = createCampaign(1);
+  const truss = start.modules.find((m) => m.type === "truss");
+  if (!truss) throw new Error("no truss");
+  const index = truss.hardpoints.findIndex((e) => e === "solar-panel");
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const damaged: Station = { ...start, damaged: [`${truss.id}:${index}`], campaign: { ...c, cargo: { ...c.cargo, spares: 50 } } };
+  await load(page, damaged, "damaged.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 0, -2);
+  const inspector = page.locator("#inspector");
+  await expect(inspector).toContainText("Damaged: does nothing until repaired (20 kg of spare parts, a spacewalk)");
+  await inspector.getByRole("button", { name: "Repair" }).click();
+  await expect(page.locator("#message")).toContainText("crew will repair it on a spacewalk");
+  await expect(inspector).toContainText("Repair queued");
+  const jobs = await win(page, "jobs");
+  await expect(jobs).toContainText("Repair the solar panel on the truss segment");
+});

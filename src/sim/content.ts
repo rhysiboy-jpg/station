@@ -583,6 +583,30 @@ export const AIR_LIMITS = {
  */
 export const ATTITUDE = { fromChapter: 3, changePrice: 8, manoeuvreOrbits: 1 } as const;
 
+/**
+ * Debris strikes (#158): which side a strike comes from, relative to the
+ * attitude (each flank has its own 15%), and what it does to an unshielded
+ * face. Paced by the threat budget: one strike every `gapOrbits` (a seeded
+ * pick between the two), the gap itself the quiet spell after each.
+ */
+export const DEBRIS = {
+  sides: { front: 0.6, flank: 0.15, rear: 0.1 },
+  outcomes: { small: 0.6, large: 0.1, equipment: 0.3 },
+  gapOrbits: { min: 4, max: 6 },
+} as const;
+
+/**
+ * kg of Spare parts to repair damaged external equipment (#158): 10 to 30,
+ * more for bigger or costlier pieces. Shielding is never damaged (R7).
+ */
+export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
+  antenna: 10,
+  radiator: 15,
+  "solar-panel": 20,
+  "deployable-radiator": 25,
+  "roll-out-solar": 30,
+};
+
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
 

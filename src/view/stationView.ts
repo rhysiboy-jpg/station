@@ -6,6 +6,7 @@ import {
   EQUIPMENT_TYPES,
   footprintOf,
   hardpointsOf,
+  isDamaged,
   isSpacecraft,
   MODULE_TYPES,
   portsOf,
@@ -126,7 +127,15 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     }
     if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module));
     for (const hardpoint of hardpointsOf(station, module)) {
-      if (hardpoint.equipment) layer.addChild(drawExternal(hardpoint, hardpoint.equipment));
+      if (hardpoint.equipment) {
+        const piece = drawExternal(hardpoint, hardpoint.equipment);
+        layer.addChild(piece);
+        // Damaged by debris (#158): dimmed, with a red cross until repaired.
+        if (isDamaged(station, module.id, hardpoint.index)) {
+          piece.alpha = 0.45;
+          layer.addChild(drawDamage(hardpoint));
+        }
+      }
       else if (hardpoint.blocked || hardpoint.taken) layer.addChild(drawBlocked(hardpoint));
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
@@ -401,6 +410,22 @@ function drawAirlockMark(placement: Placement): Graphics {
 function drawEmptyHardpoint(hardpoint: PlacedPort, highlight: boolean): Graphics {
   const g = new Graphics().poly(outwardRect(hardpoint, 0, 3, 10));
   return highlight ? g.fill({ color: palette.valid }) : g.fill({ color: palette.hardpointFree });
+}
+
+/** Damaged equipment (#158): a red cross over the cell it hangs in. */
+function drawDamage(hardpoint: PlacedPort): Graphics {
+  const f = edgeFrame(hardpoint);
+  const s = CELL * 0.18;
+  const cx = f.x + f.out[0] * CELL * 0.4;
+  const cy = f.y + f.out[1] * CELL * 0.4;
+  const g = new Graphics()
+    .moveTo(cx - s, cy - s)
+    .lineTo(cx + s, cy + s)
+    .moveTo(cx + s, cy - s)
+    .lineTo(cx - s, cy + s)
+    .stroke({ width: 3, color: palette.danger });
+  g.label = "Damaged";
+  return g;
 }
 
 function drawBlocked(hardpoint: PlacedPort): Graphics {

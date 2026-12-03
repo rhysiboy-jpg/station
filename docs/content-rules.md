@@ -57,6 +57,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R6. Spare parts** (#156) are a supply by the kg, launched like food and water and kept in the **Cargo hold**. Crew use them on a job: patching a **Leak** (more for a large one) and, later, repairing damaged **Equipment**. A job takes its spares from the hold when it's queued, and gives them back if it's cancelled, as an install does its equipment. They cost more per kg than food or water (they're machined parts, not bulk goods), but mass is the real limit: spares compete with **Shielding** and equipment for room on a launch. **[tested]**
 
+**R7. Debris strikes** (#158) are paced and weighted in data (`DEBRIS`), never in code. A strike's side is weighted by the **Attitude** (front, each flank, rear), and its outcome (a small **Leak**, a large one, or damaged external equipment) by weights that each sum to 1. Most are small leaks: the hunt is the game, and a large leak or lost panel is the bad day. Repairing damaged external equipment takes a spacewalk and 10 to 30 kg of **Spare parts** (`REPAIR_SPARES`), more for bigger or costlier pieces. **Shielding** is never damaged: it took the strike. **[tested]**
+
 ## Modules
 
 | Rule | |

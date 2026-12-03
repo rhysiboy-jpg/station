@@ -424,6 +424,11 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
   - Each picks a side of the station (front 60%, each flank 15%, rear 10%), then a module face exposed on that side.
   - Most make a small leak, a few a large one, and some damage external equipment on that face, which stops working until a "Repair" **Spacewalk** (about a third of an orbit, 10 to 30 kg of spares) fixes it.
   - They're paced by a seeded **threat budget**, like RimWorld's storyteller: about one strike every 4 to 6 orbits, with quiet spells, outside the crossing.
+  - Decided while building #158:
+    - A small leak's news names only the side it came from ("a small leak on the station's front"), not the module, so the hunt still matters; a large leak or damaged equipment names the module.
+    - Strikes have a generator of their own, so the board and contracts don't shift them, and start once an attitude is chosen.
+    - A strike rolled as equipment damage on a face with nothing to damage makes a small leak instead (a truss face with nothing on it just glances off); a leak rolled on a truss damages its equipment instead.
+    - Shielding is never damaged: it took the hit. Damaged equipment taken off rather than repaired is scrapped, not kept, so repairing is the way to keep it.
   - A first small leak comes a few orbits into the chapter, never in the hub and always in a module that can be sealed off, with guided first steps. Paced strikes start after it's patched.
 - **Attitude:** the direction of travel shows as a faint arrow from chapter 1, as flavour. When chapter 3 opens the player picks which side faces forward, with a preview shading each module by exposure. Changing it later costs $8M and an orbit of manoeuvring with no launches or dockings.
   - Decided while building #157: a module face is **open** (strikes from that side can reach it) when nothing of the station stands beyond any cell of it along that line, so modules shade those behind them. A module's exposure in the preview is its worst open, unshielded face. Visiting spacecraft and escape vehicles aren't hit. The first choice is free. A turn is refused while a booked launch would lift off during it (move or cancel the launch first), and the arrow points east until an attitude is chosen.

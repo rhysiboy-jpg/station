@@ -36,6 +36,8 @@ import {
   TICKS_PER_ORBIT,
   type LeakAlert,
   PATCH_SPARES,
+  REPAIR_SPARES,
+  isDamaged,
 } from "../sim";
 
 
@@ -184,6 +186,8 @@ export interface InspectorActions {
   sendHome(moduleId: ModuleId): void;
   /** Queue crew to search a module for a leak, or to patch a found one (#156). */
   leakJob(moduleId: ModuleId, job: "find-leak" | "patch"): void;
+  /** Queue repairing damaged equipment on a hardpoint (#158). */
+  repair(moduleId: ModuleId, hardpoint: number): void;
   /** Say why something can't be done, next to the control the player tried. */
   explain(near: Element, text: string): void;
   close(): void;
@@ -348,6 +352,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
         if (j.kind === "find-leak") return "searching for a leak";
         if (j.kind === "patch") return "patching a leak";
+        if (j.kind === "repair") return `spacewalk: repairing ${j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment"}`;
         if (j.kind === "unload") return "unloading a cargo ship";
         const equipment = j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment";
         return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "install" ? "installing" : "removing"} ${equipment}`;
@@ -446,7 +451,19 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push("<ul>");
     for (const h of hardpoints) {
       const where = `${sideName[h.side]} face`;
-      if (h.equipment) {
+      if (h.equipment && isDamaged(station, module.id, h.index)) {
+        // Damaged by debris (#158): repair it on a spacewalk with spare parts, or take it off (scrapped).
+        const needed = REPAIR_SPARES[h.equipment] ?? 0;
+        const held = station.campaign?.cargo.spares ?? 0;
+        const queued = station.campaign?.jobs.some((j) => j.kind === "repair" && j.moduleId === module.id && j.mount?.index === h.index);
+        html.push(
+          `<li class="bad"><span>${EQUIPMENT_TYPES[h.equipment].name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, a spacewalk)</small> <small>${where}</small></span>` +
+            (queued
+              ? `<small>Repair queued</small>`
+              : `<button type="button" data-repair="${h.index}" ${held < needed ? attrs({ why: `Repairing it takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Repair</button>`) +
+            `</li>`,
+        );
+      } else if (h.equipment) {
         html.push(
           `<li><span>${EQUIPMENT_TYPES[h.equipment].name}${equipmentNote(h.equipment, power, power?.running.hardpoints[h.index])} <small>${where}</small></span><button type="button" data-unfit="hardpoint:${h.index}">Remove</button></li>`,
         );
@@ -491,6 +508,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
     button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
+  }
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-repair]:not([data-why])")) {
+    button.addEventListener("click", () => actions.repair(module.id, Number(button.dataset.repair)));
   }
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
     const [kind, index] = (button.dataset.unfit ?? "").split(":");

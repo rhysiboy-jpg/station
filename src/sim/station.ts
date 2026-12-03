@@ -106,6 +106,8 @@ export interface Station {
   leaks: Leak[];
   /** Hatches the player has closed (#154), by their connection's name: no air or crew passes them. */
   closedHatches: string[];
+  /** External equipment damaged by Debris strikes (#158), by hardpoint ("module:index"): it does nothing until repaired. */
+  damaged: string[];
   difficulty: Difficulty;
   /** Campaign state, or null in the sandbox. */
   campaign: CampaignState | null;
@@ -135,6 +137,7 @@ export function createStation(): Station {
     pressure: {},
     leaks: [],
     closedHatches: [],
+    damaged: [],
     difficulty: "standard",
     campaign: null,
     history: [],

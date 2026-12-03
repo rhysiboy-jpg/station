@@ -498,6 +498,9 @@ async function start(): Promise<void> {
         }
       },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
+      repair: (moduleId, hardpoint) => {
+        if (run({ type: "queue-repair", moduleId, hardpoint })) say("Queued: crew will repair it on a spacewalk.");
+      },
       leakJob: (moduleId, job) => {
         if (run({ type: job === "patch" ? "queue-patch" : "queue-find-leak", moduleId })) say(job === "patch" ? "Queued: crew will patch the leak." : "Queued: crew will search it for the leak.");
       },

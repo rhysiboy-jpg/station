@@ -133,6 +133,8 @@ function readFile(file: unknown): Station {
     leaks: s.leaks === undefined ? [] : array(s.leaks, "leaks").map((v, i) => readLeak(v, `leaks.${i}`)),
     // Saves before hatches (#154): all open.
     closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
+    // Saves before debris strikes (#158): nothing damaged.
+    damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
     difficulty:
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
         ? (s.difficulty as Station["difficulty"])
@@ -364,6 +366,8 @@ const CAMPAIGN: Fields<Campaign> = {
   // Attitude (#157): none in older saves, and no manoeuvre under way.
   attitude: optional(oneOf("north", "east", "south", "west")),
   manoeuvreUntil: optional(wholeNumber),
+  // The threat budget (#158): none in older saves; it starts when strikes can.
+  debris: optional(shape<NonNullable<Campaign["debris"]>>({ random: wholeNumber, nextAt: optional(wholeNumber), held: optional((v) => v === true) })),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.
@@ -631,7 +635,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -651,6 +655,8 @@ function readJob(value: unknown, field: string): Job {
     equipment: j.equipment as EquipmentTypeId,
     // Jobs saved before durations were stored are inside work.
     duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
+    // A repair keeps the spares it took (#158).
+    ...(kind === "repair" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
   };
 }
 

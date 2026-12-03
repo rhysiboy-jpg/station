@@ -28,6 +28,7 @@ import {
 import { fillBoard, type Offer } from "./board";
 import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
+import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
@@ -158,6 +159,8 @@ export interface CampaignState {
   attitude?: Side;
   /** The tick a change of attitude finishes: no launches or dockings until then. */
   manoeuvreUntil?: number;
+  /** The threat budget pacing Debris strikes (#158), once they can come. */
+  debris?: DebrisState;
 }
 
 /**
@@ -620,8 +623,11 @@ const jobs: Stage = (station, { before }) => stepJobs(before, withCampaign(stati
 /** A chapter whose milestones are all met finishes, and the next begins. */
 const chapters: Stage = (station) => stepChapters(station);
 
+/** Debris strikes, paced by the threat budget (#158); damage on removed equipment is forgotten. */
+const debris: Stage = (station) => stepDebris(tidyDamage(station));
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, chapters];
+const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -635,4 +641,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, chapters } as const;
+export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters } as const;

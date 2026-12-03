@@ -18,7 +18,7 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueRepair, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -70,6 +70,8 @@ export type Command =
   | { type: "queue-find-leak"; moduleId: ModuleId }
   /** Send crew to patch a found leak, with Spare parts (#156). */
   | { type: "queue-patch"; moduleId: ModuleId }
+  /** Queue repairing damaged external equipment on a hardpoint (#158). */
+  | { type: "queue-repair"; moduleId: ModuleId; hardpoint: number }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
@@ -212,6 +214,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(queueFindLeak(station, command.moduleId));
     case "queue-patch":
       return withNothingDisplaced(queuePatch(station, command.moduleId));
+    case "queue-repair":
+      return withNothingDisplaced(queueRepair(station, command.moduleId, command.hardpoint));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "set-attitude":
