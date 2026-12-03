@@ -414,6 +414,14 @@ _Avoid_: Degradation, decay
 Space debris hitting a **Module**, damaging its **Equipment** or making a **Leak**. Most comes from the **Station**'s front, the direction of travel. **Shielding** reduces the risk.
 _Avoid_: Impact, meteor
 
+**Attitude**:
+Which way the **Station** points as it flies: which of its four sides faces forward, into most **Debris strikes**. The player picks it when chapter 3 opens; changing it later is a manoeuvre that costs **Money** and takes an **Orbit**.
+_Avoid_: Orientation, heading, rotation (that's how a single module is turned)
+
+**Shelter**:
+Crew waiting out a pass of a **Debris crossing** in the **Escape vehicles**. Sheltered crew can't be stranded, but do no **Jobs** until they come out.
+_Avoid_: Hide, safe room
+
 **Debris crossing**:
 A forecast stretch when the **Station**'s orbit passes through a cloud of debris, several times over a few **Orbits**, with far more **Debris strikes** than usual. Mission control warns of it well ahead, so the station can prepare.
 _Avoid_: Debris storm, meteor shower
