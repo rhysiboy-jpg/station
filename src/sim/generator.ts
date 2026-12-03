@@ -11,6 +11,7 @@ import {
   COLDEST_TARGET,
   FLAGSHIP_EXPERIMENT,
   HOSTING,
+  REWARDS_IN_KIND,
   type HostTerms,
   NOMINAL_TEMPERATURE,
   LEANING,
@@ -303,9 +304,9 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
         { kind: "payloadPowered" },
         ...(demand.linked ? [{ kind: "payloadLinked" as const }] : []),
       ],
-      host: { kind: "payload" },
+      host: demand.demanding ? { kind: "payload", module: "large-payload" } : { kind: "payload" },
       blanks: { celsius: String(celsius) },
-      difficulty: 1 + (ports ? 0 : 1.5) + (demand.cooler ? 1 + step : 0) + (demand.linked ? (cap.antenna ? 0.5 : 1.5) : 0),
+      difficulty: 1 + (ports ? 0 : 1.5) + (demand.cooler ? 1 + step : 0) + (demand.linked ? (cap.antenna ? 0.5 : 1.5) : 0) + (demand.demanding ? 2 : 0),
       met: false,
     };
   },
@@ -395,6 +396,19 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     rewardChoices = [{ kind: "money", money }, { kind: "interest", publicInterest: Math.max(1, Math.round(money / 2)) }];
     const unlock = cap.unlocks[Math.floor(draw() * cap.unlocks.length)];
     if (unlock) rewardChoices.push({ kind: "discount", unlock, money: halfMillion(Math.min(UNLOCKS[unlock].price, money * 1.5)) });
+    // And one in kind, where it makes sense (#148): supplies; a launch credit on bigger pay; a crew member with a bed spare.
+    const inKind: RewardChoice[] = [
+      { kind: "supplies", ...REWARDS_IN_KIND.supplies },
+      ...(money >= REWARDS_IN_KIND.minMoneyForLaunch ? [{ kind: "launch" as const, credit: REWARDS_IN_KIND.launchCredit }] : []),
+      ...((cap.spareBeds ?? 0) >= 1 ? [{ kind: "crew" as const }] : []),
+    ];
+    rewardChoices.push(inKind[Math.floor(draw() * inKind.length)] as RewardChoice);
+  }
+  // A demanding payload from a trusted National or Flagship sponsor may be kept as a Prototype (#148).
+  if (host?.kind === "payload" && host.module === "large-payload" && tier !== "local" && level >= 1) {
+    const prototypes = (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((e) => (EQUIPMENT_TYPES[e] as EquipmentType).prototype);
+    const equipment = prototypes[Math.floor(draw() * prototypes.length)] as EquipmentTypeId;
+    rewardChoices = [{ kind: "money", money }, { kind: "prototype", equipment, money }];
   }
   // About a third carry a complication, partway through.
   let complication: Complication | undefined;

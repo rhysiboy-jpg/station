@@ -349,6 +349,52 @@ export const MODULE_TYPES = {
   },
   // A crew spacecraft that stays docked as the crew's ride home (campaign).
   // Never built: it arrives with its crew and docks itself.
+  // A demanding payload (#148): more power, more heat. A Prototype may be kept from one.
+  "large-payload": {
+    name: "Large payload",
+    short: "LPAY",
+    width: 1,
+    height: 1,
+    pressurised: false,
+    airlock: false,
+    seats: 0,
+    buildable: false,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 2,
+    capacity: { power: 3, heat: 2.5, air: 0 },
+    volume: 0,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 300,
+  },
+  // An inflatable module, like the ISS's BEAM: tested as a visiting payload,
+  // then kept as storage and re-berthed at a module port by the robotic arm
+  // (#148). Never ordered: only the BEAM story contract gives one.
+  expandable: {
+    name: "Expandable module",
+    short: "BEAM",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "west" }],
+    slots: 2,
+    hardpoints: [],
+    draw: 0.1,
+    capacity: { power: 4, heat: 3, air: 0.07 },
+    volume: 16,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 300,
+  },
   // A sponsor's payload, visiting for a Host contract (#147): it docks, draws
   // power, warms up and needs a data link, then leaves. Never built or ordered.
   payload: {
@@ -443,6 +489,8 @@ export interface EquipmentType {
   downlinkPerHour?: number;
   /** Data storage: GB it holds. */
   dataStorage?: number;
+  /** A Prototype (#148): never ordered, only won, and better than the part it's like (E10). */
+  prototype?: true;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -457,6 +505,10 @@ export const EQUIPMENT_TYPES = {
   radiator: { name: "Radiator", short: "RAD", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
   // Data rates are stylised round numbers (see balance changes): one antenna keeps up with three racks.
   antenna: { name: "Antenna", short: "ANT", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
+  // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
+  // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
+  "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
+  "deployable-radiator": { name: "Deployable radiator", short: "DRAD", mount: "external", draw: 0.2, priority: 3, rejects: 4.5, prototype: true },
   // A lithium-ion battery pack, roughly the size of one ISS battery unit.
   battery: { name: "Battery", short: "BAT", mount: "internal", draw: 0, priority: 1, storage: 5 },
   // Enough for 4 crew: 4 x 0.84 kg O2 and 4 x 1 kg CO2 a day, with some headroom.
@@ -819,6 +871,9 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "solar-panel": { mass: 350, price: 4 },
   radiator: { mass: 250, price: 2 },
   antenna: { mass: 100, price: 1.5 },
+  // Prototypes: what they'd cost, though no one sells them yet.
+  "roll-out-solar": { mass: 300, price: 12 },
+  "deployable-radiator": { mass: 250, price: 8 },
   // About one ISS lithium-ion battery unit.
   battery: { mass: 200, price: 2 },
   // The ISS oxygen generation assembly is about 680 kg.
@@ -849,6 +904,9 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   "cargo-ship": { mass: 3000, price: 40 },
   // What its sponsor pays to launch it: the player never does.
   payload: { mass: 2000, price: 30 },
+  "large-payload": { mass: 4000, price: 60 },
+  // BEAM was about 1.4 tonnes.
+  expandable: { mass: 1400, price: 20 },
 };
 
 /** Supplies by the kg: the goods themselves; the launch price covers the ride. */
@@ -905,7 +963,25 @@ export const passMarkOf = (e: Experiment) => e.pass ?? EXPERIMENT_PASS;
 export type RewardChoice =
   | { kind: "money"; money: number }
   | { kind: "interest"; publicInterest: number }
-  | { kind: "discount"; unlock: UnlockId; money: number };
+  | { kind: "discount"; unlock: UnlockId; money: number }
+  /** Food and water, in kg, to the cargo hold (#148). */
+  | { kind: "supplies"; food: number; water: number }
+  /** $M off the next launch's vehicle. */
+  | { kind: "launch"; credit: number }
+  /** A crew member who joins the next crew launch. */
+  | { kind: "crew" }
+  /** Keep the payload as a Prototype after a clean stay; `money` is paid instead otherwise. */
+  | { kind: "prototype"; equipment: EquipmentTypeId; money: number }
+  /** Keep the payload, a whole module, after a clean stay; `money` is paid instead otherwise. */
+  | { kind: "module"; module: ModuleTypeId; money: number };
+
+/**
+ * Rewards in kind (#148): supplies to the hold; a launch credit worth a light
+ * cargo vehicle, offered only on contracts paying at least
+ * `minMoneyForLaunch`; or a crew member. When a commercial contract offers a
+ * choice, it adds one of them, where it makes sense.
+ */
+export const REWARDS_IN_KIND = { supplies: { food: 40, water: 80 }, launchCredit: 40, minMoneyForLaunch: 15 } as const;
 
 /**
  * A change partway through a contract, offered as a choice: take the new
@@ -1012,7 +1088,7 @@ export interface Contract {
  * bonus if it's met at the end of their stay). They stay `stay` orbits once
  * docked; the contract's length adds `HOSTING.slackOrbits` to that.
  */
-export type HostTerms = { stay: number } & ({ kind: "payload" } | { kind: "visitors"; visitors: number; wish?: Hold });
+export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-payload" } | { kind: "visitors"; visitors: number; wish?: Hold });
 
 /**
  * Hosting (#147). A Host contract runs its stay plus `slackOrbits`: time for
@@ -1153,6 +1229,27 @@ export const CONTRACTS = [
     experiment: { rackHours: 8, minC: 20, maxC: 22, dataGB: 2 },
     reward: { money: 4, publicInterest: 10 },
     penalty: { money: 0, publicInterest: 5 },
+  },
+  // Like NASA's BEAM on the ISS (#148): an inflatable module tested for its
+  // stay, then kept on as storage if the player chooses it.
+  {
+    id: "beam-test",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "Aurelian Space Agency",
+    title: "Inflatable module test",
+    brief: "Dock our folded inflatable module for 6 orbits and keep it powered and below 26 °C while it's tested.",
+    orbits: 6 + HOSTING.slackOrbits,
+    holds: [{ kind: "payloadCooler", celsius: 26 }, { kind: "payloadPowered" }],
+    goals: [],
+    host: { kind: "payload", stay: 6 },
+    reward: { money: 10, publicInterest: 0 },
+    penalty: { money: 3, publicInterest: 0 },
+    rewardChoices: [
+      { kind: "money", money: 10 },
+      { kind: "module", module: "expandable", money: 10 },
+    ],
   },
 ] as const satisfies readonly Contract[];
 

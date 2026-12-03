@@ -7,6 +7,7 @@ import {
   atLimitWords,
   BOARD,
   BONUS_WORDS,
+  EQUIPMENT_TYPES,
   holdLabel,
   HOSTING,
   SPONSOR_TIERS,
@@ -144,7 +145,13 @@ const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}
 export function rewardWords(r: RewardChoice): string {
   if (r.kind === "money") return money(r.money);
   if (r.kind === "interest") return `+${r.publicInterest} interest`;
-  return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
+  if (r.kind === "discount") return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
+  // Rewards in kind (#148).
+  if (r.kind === "supplies") return `${r.food} kg food, ${r.water} kg water`;
+  if (r.kind === "launch") return `${money(r.credit)} off a launch`;
+  if (r.kind === "crew") return "a crew member";
+  if (r.kind === "prototype") return `the ${EQUIPMENT_TYPES[r.equipment].name.toLowerCase()} (prototype)`;
+  return `the ${MODULE_TYPES[r.module].name.toLowerCase()}`;
 }
 
 /** A complication's new terms in words, with what more they pay. */

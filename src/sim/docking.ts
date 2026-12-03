@@ -8,7 +8,7 @@
 // the hold; so does a module's or crew capsule's equipment. A cargo ship's
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
-import { CARGO_SHIP, DOCKING_TICKS, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
 import { facingCell, opposite, portsOf, type GridCell, type Rotation } from "./geometry";
 import { withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
@@ -36,6 +36,8 @@ export interface Arrival {
   hostFor?: number;
   /** Visitors aboard a Host contract's capsule. */
   visitors?: number;
+  /** A kept payload module (BEAM, #148): the robotic arm re-berths it at a module port, slowly. */
+  reberth?: true;
 }
 
 /**
@@ -74,7 +76,7 @@ export const equipmentMass = (equipment: Cargo["equipment"]) =>
 export const unloadTicks = (equipment: Cargo["equipment"]) =>
   Math.max(CARGO_SHIP.minUnloadTicks, Math.round(equipmentMass(equipment) * CARGO_SHIP.unloadTicksPerKg));
 
-export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | Extract<PlacementCheck, { ok: false }>["reason"];
+export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | Extract<PlacementCheck, { ok: false }>["reason"];
 type Result = { ok: true; station: Station } | { ok: false; reason: DockRejection; message: string };
 
 export function dockModule(station: Station, arrivalId: number, position: GridCell, rotation: Rotation): Result {
@@ -85,6 +87,9 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   if (station.modules.some((m) => m.attachment?.stage === "docking")) {
     return { ok: false, reason: "docking-busy", message: "Another module is docking. Wait for it to finish." };
   }
+  if (arrival.reberth && !c.developed.includes("robotic-arm")) {
+    return { ok: false, reason: "no-arm", message: `Re-berthing the ${MODULE_TYPES[arrival.module].name.toLowerCase()} needs the robotic arm: develop it first. It waits safely till then.` };
+  }
   const placement = { type: arrival.module, position, rotation };
   const check = checkPlacement(station, placement);
   if (!check.ok) return check;
@@ -93,7 +98,8 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
     crew: arrival.crew ?? 0,
     ...(arrival.hostFor === undefined ? {} : { hostFor: arrival.hostFor }),
     ...(arrival.visitors ? { visitors: arrival.visitors } : {}),
-    attachment: { stage: "docking" as const, until: station.tick + DOCKING_TICKS },
+    // The robotic arm re-berths a kept module more slowly than a spacecraft docks itself.
+    attachment: { stage: "docking" as const, until: station.tick + DOCKING_TICKS * (arrival.reberth ? ROBOTIC_ARM.slowdown : 1) },
   };
   return {
     ok: true,
@@ -249,7 +255,7 @@ export function departShips(station: Station): { station: Station; news: string[
     },
     news: leaving.map((d) => {
       const m = station.modules.find((x) => x.id === d.moduleId);
-      if (m?.type === "payload") return "The visiting payload has left, freeing its docking port.";
+      if (m?.type === "payload" || m?.type === "large-payload") return "The visiting payload has left, freeing its docking port.";
       if (m?.hostFor !== undefined) return "The visitors have gone home in their capsule, freeing its docking port.";
       return "The cargo ship has left, freeing its docking port.";
     }),

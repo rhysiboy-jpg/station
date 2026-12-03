@@ -26,7 +26,7 @@ export const hostArrival = (tick: number): number => (launchWindowsAfter(tick, 1
 export const hostedModule = (station: Station, runId: number): PlacedModule | undefined => station.modules.find((m) => m.hostFor === runId);
 
 /** What a Host contract's guests arrive in. */
-const vehicleOf = (k: Contract) => (k.host?.kind === "visitors" ? ("crew-vehicle" as const) : ("payload" as const));
+const vehicleOf = (k: Contract) => (k.host?.kind === "visitors" ? ("crew-vehicle" as const) : (k.host?.module ?? ("payload" as const)));
 
 /** Guests whose launch has reached the station join the dock queue, with news. */
 export function sponsorArrivals(station: Station): { station: Station; news: string[] } {

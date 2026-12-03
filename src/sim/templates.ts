@@ -29,7 +29,7 @@ export type Demand =
   /** One of these modules kept below a temperature: one the station has, if it has any. */
   | { kind: "moduleCooler"; modules: ModuleTypeId[] }
   /** A Host contract's payload, kept powered, and maybe kept cool and linked to an antenna, for its stay (#147). */
-  | { kind: "payload"; cooler: boolean; linked: boolean }
+  | { kind: "payload"; cooler: boolean; linked: boolean; demanding?: true }
   /** A Host contract's visitors: as many as spare beds allow, or a step more; half the time with one of these wishes. */
   | { kind: "visitors"; wishes: Hold[] };
 
@@ -515,6 +515,29 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     complications: [
       { kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.4, texts: ["The results are good: keep the payload {orbits} orbits longer, for more pay."] },
       { kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The students' payload is running warm: below {celsius} °C from now on, for more pay."] },
+    ],
+  },
+  // A demanding payload (#148): a large one, cool and linked. A trusted National
+  // or Flagship sponsor may let the station keep it as a Prototype.
+  {
+    id: "prototype-trial",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "company",
+    trade: "Aerospace",
+    demands: [{ kind: "payload", cooler: true, linked: true, demanding: true }],
+    orbits: [5, 8],
+    titles: ["Prototype trial", "Flight qualification", "Hardware shakedown"],
+    briefs: [
+      "Host our new hardware for {orbits} orbits: it's hungry for power, must stay under {celsius} °C, and talks a lot.",
+      "Qualify our prototype in orbit: {orbits} orbits powered, linked to Earth and below {celsius} °C.",
+      "A big payload for {orbits} orbits, needing real power, cooling below {celsius} °C and a data link.",
+    ],
+    reward: { base: 6, perDifficulty: 4, perOrbit: 0.8, publicInterest: 0 },
+    penaltyShare: 0.35,
+    complications: [
+      { kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The hardware runs hot: keep it below {celsius} °C from now on, for more pay."] },
     ],
   },
   // Visitors pay HOSTING.visitorPay times a Service contract's rates (crew-health's).

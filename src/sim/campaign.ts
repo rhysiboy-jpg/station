@@ -139,6 +139,10 @@ export interface CampaignState {
   developed: UnlockId[];
   /** Money off developing unlocks, won as contract rewards and spent when it's developed. */
   discounts: { unlock: UnlockId; money: number }[];
+  /** $M off the next launch's vehicle, won as a contract reward (#148). */
+  launchCredit: number;
+  /** Crew won as contract rewards, who join the next crew launch (#148). */
+  crewJoining: number;
   /** Standing with each sponsor, by name: 0 new, 1 trusted, 2 favoured. Absent is new. */
   standing: Record<string, number>;
 }
@@ -421,6 +425,8 @@ export function createCampaign(seed: number): Station {
       developing: [],
       developed: [],
       discounts: [],
+      launchCredit: 0,
+      crewJoining: 0,
       standing: {},
     },
   };
@@ -494,16 +500,18 @@ const arrivals: Stage = (before, { after }) => {
   if (arriving.length === 0) return station;
   let { arrivals: queue, nextArrivalId } = c;
   const news: string[] = [];
+  let crewJoining = c.crewJoining;
   for (const launch of arriving) {
     const { food, water, equipment } = launch.manifest;
     const cargo: Cargo = { food, water, equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
-    queue = [
-      ...queue,
-      { id: nextArrivalId, module, ...(launch.manifest.crew ? { crew: launch.manifest.crew } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo },
-    ];
+    // Crew won as a reward ride along on a crew launch, in its spare seats (#148).
+    const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
+    crewJoining -= joining;
+    const crew = (launch.manifest.crew ?? 0) + joining;
+    queue = [...queue, { id: nextArrivalId, module, ...(crew ? { crew } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo }];
     nextArrivalId += 1;
-    const n = launch.manifest.crew ?? 0;
+    const n = crew;
     news.push(
       n
         ? `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a docking port for their capsule.`
@@ -516,6 +524,7 @@ const arrivals: Stage = (before, { after }) => {
     withCampaign(station, {
       arrivals: queue,
       nextArrivalId,
+      crewJoining,
       launches: c.launches.filter((l) => !arriving.includes(l)),
       record: { ...c.record, launchesArrived: c.record.launchesArrived + arriving.length },
     }),

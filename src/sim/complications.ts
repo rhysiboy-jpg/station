@@ -65,7 +65,10 @@ function withComplication(station: Station, run: ContractRun, comp: Complication
           rewardChoices: k.rewardChoices.map((r): RewardChoice => {
             if (r.kind === "money") return { ...r, money: r.money + extra.money };
             if (r.kind === "interest") return { ...r, publicInterest: r.publicInterest + Math.max(1, Math.round(extra.money / 2)) };
-            return { ...r, money: Math.min(UNLOCKS[r.unlock].price, r.money + extra.money) };
+            if (r.kind === "discount") return { ...r, money: Math.min(UNLOCKS[r.unlock].price, r.money + extra.money) };
+            // A kept payload's money, paid if the stay isn't clean, grows too; things in kind stay as they are.
+            if (r.kind === "prototype" || r.kind === "module") return { ...r, money: r.money + extra.money };
+            return r;
           }),
         }
       : {}),

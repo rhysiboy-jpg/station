@@ -292,7 +292,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       ),
       `<dl class="totals">`,
       `<dt>Mass</dt><dd class="${view.massLimit !== null && view.mass > view.massLimit ? "bad" : ""}">${Math.round(view.mass)}${view.massLimit === null ? "" : ` / ${view.massLimit}`} kg</dd>`,
-      `<dt>Price</dt><dd>${money(view.price)}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
+      `<dt>Price</dt><dd>${money(view.price)}${view.credit > 0 ? ` <small>(${money(view.credit)} launch credit off)</small>` : ""}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
       `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
       `<dt>Arrives</dt><dd>orbit ${orbitOfTick(view.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT)}</dd>`,
       ...(needsDockingPort(plan.manifest)

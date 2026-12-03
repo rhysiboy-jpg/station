@@ -65,13 +65,13 @@ There are five resources. Each moves through its own **Network** of connected mo
 | **M4** **[tested]** | Water tanks and beds only in pressurised modules. Beds never exceed the module's crew room. |
 | **M5** **[tested]** | Thermal mass is 300 kJ/°C per grid cell. |
 | **M6** **[tested]** | Port ratings are positive, and heat never exceeds power. Guide: heat ≈ ⅔ of power. Truss is the trunk (15 kW / 10 kW), corridors are narrow (6 / 4), working modules sit between (8 to 12 / 6 to 8). |
-| **M7** **[tested]** | Its own systems draw no more than 0.2 kW per cell, except a **Visiting payload**'s, which is its sponsor's experiment and draws up to 2 kW. Guide: about 0.1 kW per pressurised cell; hubs with avionics may draw more (core node 0.2 kW in one cell); corridors and truss draw little or nothing. |
+| **M7** **[tested]** | Its own systems draw no more than 0.2 kW per cell, except a **Visiting payload**'s (either size), which is its sponsor's experiment and draws up to 2 kW. Guide: about 0.1 kW per pressurised cell; hubs with avionics may draw more (core node 0.2 kW in one cell); corridors and truss draw little or nothing. |
 | M8 | Volume about 20 m³ per pressurised cell (corridors about 10). |
 | M9 | Crew room by purpose: 2 for small and passing-through modules (core node, corridor, life support module), about one person per 20 m³ for working space (lab 4), more for living space (habitat 6). |
 | M10 | Slots and hardpoints create the trade-off: more of either makes a module more useful but competes with packing it tightly. Give each module a clear job: living (beds), working (slots for racks), life support (slots and a tank), connecting (ports), or structure (hardpoints). |
 | M11 | Port ratings, tanks, beds and crew room go in the module's data, never as special cases in code. |
 | **M12** **[tested]** | A port is a module port unless it's marked as a **Docking port**. A spacecraft (escape vehicle, and later cargo ships) has exactly one port, a docking port. A module with docking ports (the docking hub) also has module ports, so it can join the station. New parts join only at ports of their own kind, and nothing may stand in front of a free docking port. |
-| **M13** **[tested]** | Every module is orderable in the campaign except spacecraft (they arrive by themselves) and the **Docking hub** (the campaign's start). Every module is in the sandbox's build palette except the docking hub, the cargo ship and the **Visiting payload**; the **Escape vehicle** is there, placed at a **Docking port**, and once one is placed its seats cap the crew as in the campaign. |
+| **M13** **[tested]** | Every module is orderable in the campaign except spacecraft (they arrive by themselves), the **Docking hub** (the campaign's start) and a module only a story contract gives (the **Expandable module**, kept from the BEAM contract). Every module is in the sandbox's build palette except the docking hub, the cargo ship and the **Visiting payload** (either size); the **Escape vehicle** is there, placed at a **Docking port**, and once one is placed its seats cap the crew as in the campaign. |
 
 ## Equipment
 
@@ -100,6 +100,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | E6 | Every piece of equipment makes heat equal to the power it draws. No special heat values. |
 | E7 | Recovery below 100% always. Recycling loses something, so resupply or better parts matter later. |
 | E8 | Crew-tended equipment states its crew ratio (lab racks: one crew member tends `RACKS_PER_CREW` = 2). |
+| **E10** **[tested]** | A **Prototype** is marked `prototype`: it can't be ordered on a launch, and comes only as a reward, to the cargo hold. It does what an orderable part does (the same role), better (a bigger figure). |
 | E9 | Ratios between partner parts are deliberate and written next to the data. Today: 1 antenna keeps up with 3 lab racks; 1 radiator (3 kW) rejects a little over half a solar panel (5.4 kW); 20 GB of storage is about 5 hours of a full lab. |
 
 ## Naming (N1) **[tested]**
@@ -124,6 +125,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 - A Host contract brings a **Visiting payload** or **Visitors**, launched free by its sponsor at the first launch window after it's accepted. They dock at a port the player picks, stay for its stay (`host.stay` orbits), then leave, freeing the port. Its holds are judged only while they're docked; its length is the stay plus `HOSTING.slackOrbits` for the launch and docking, so a payload with no port to dock at lets time run. **[tested]**
   - A payload is judged by the payload holds: powered, below a temperature, and linked to a working antenna.
   - Visitors need a bed, air, food and water like crew, but do no jobs, tend no racks and don't raise the **Contract limit**. They're judged by everyone aboard having a bed. A visitor template pays `HOSTING.visitorPay` (2 to 3) times a Service template's rates; a **Wish** met at the end of the stay pays `HOSTING.wishBonus` (25%) more. **[tested]**
+- A **Reward choice** is money, public interest, money off an unlock, or something in kind (`REWARDS_IN_KIND`): supplies to the cargo hold, a launch credit (off the next launch's vehicle, offered only on contracts paying at least `minMoneyForLaunch`), or a crew member who joins the next crew launch (offered only with a bed spare). **[tested]**
+- Keeping the payload as a **Prototype** is offered only by National and Flagship sponsors with standing trusted or better, on demanding payloads (a large payload, kept cool and linked). It's kept only after a clean stay, with no hold ever lapsing; otherwise its money is paid. **[tested]**
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
 - A contract the starting station already meets pays at most $5M. **[tested]**
 - Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
@@ -151,7 +154,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 ## Unlocks (U2) **[tested]**
 
 - An unlock says what it gives in a sentence, which chapter makes it available, and what developing it costs in money and orbits. Either both are zero (ready as soon as it's available) or both are positive.
-- Every module the campaign doesn't start with is behind an unlock (the escape vehicle arrives with its crew instead). The core node is orderable from chapter 1, as a junction to branch the station.
+- Every module the campaign doesn't start with is behind an unlock (the escape vehicle arrives with its crew instead; visiting payloads come with their contracts; the expandable module is a story contract's reward). The core node is orderable from chapter 1, as a junction to branch the station.
 
 ## Costs and launches (L1) **[tested]**
 

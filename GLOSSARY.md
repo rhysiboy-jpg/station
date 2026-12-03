@@ -191,12 +191,16 @@ A hand-written **Contract**, with its own sponsor and words, offered alongside g
 _Avoid_: Special contract, scripted mission
 
 **Reward choice**:
-A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, money off developing an unlock, or keeping a **Visiting payload** as a **Prototype**. It is paid as chosen when the contract is met.
+A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, money off developing an unlock, a reward in kind (supplies, money off a launch, or a crew member), or keeping a **Visiting payload** as a **Prototype**. It is paid as chosen when the contract is met; a kept payload needs a stay with no **Hold** ever broken.
 _Avoid_: Bonus, reward option
 
 **Prototype**:
 **Equipment** kept from a **Visiting payload**: a part that can't be bought yet, or a better one than can. Hard to earn, and never the easy choice early on.
 _Avoid_: Loot, prize, sample
+
+**Expandable module**:
+A small inflatable storage module, kept from a story **Host contract** that tested it. It can't be ordered; the robotic arm berths it at a module port.
+_Avoid_: BEAM (in the game's words), inflatable
 
 **Complication**:
 A change to a **Contract** partway through, offered as a choice: run it longer, meet a tighter demand, or send more data in a hurry, each for more pay. The old terms hold until the player takes the new ones or carries on. A contract has at most one.

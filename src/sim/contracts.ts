@@ -10,12 +10,16 @@ import {
   CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
+  EQUIPMENT_TYPES,
   HOSTING,
+  MODULE_TYPES,
   LEANING,
   UNLOCKS,
   type Contract,
   type ContractId,
   type ContractTerms,
+  type EquipmentTypeId,
+  type ModuleTypeId,
   type UnlockId,
 } from "./content";
 import { canMeet } from "./board";
@@ -103,6 +107,8 @@ export interface ContractEnding {
   reason?: string;
   /** Money off developing an unlock, when that was the reward chosen. */
   discount?: { unlock: UnlockId; money: number };
+  /** A reward in kind, when that was chosen (#148): supplies, launch credit, crew, a Prototype or a whole module. */
+  inKind?: { food?: number; water?: number; launchCredit?: number; crew?: number; equipment?: EquipmentTypeId; module?: ModuleTypeId };
 }
 
 /** How a contract ended, kept for its outcome notice. */
@@ -269,8 +275,23 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
   const moved = publicInterest - c.publicInterest;
   const shifted = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
+  const kind = end.inKind;
+  const equipment = kind?.equipment;
   return {
     ...money,
+    // Rewards in kind (#148): to the hold, off the next launch, onto the next crew launch, or a module to re-berth.
+    ...(kind
+      ? {
+          cargo: {
+            food: c.cargo.food + (kind.food ?? 0),
+            water: c.cargo.water + (kind.water ?? 0),
+            equipment: equipment ? { ...c.cargo.equipment, [equipment]: (c.cargo.equipment[equipment] ?? 0) + 1 } : c.cargo.equipment,
+          },
+          launchCredit: c.launchCredit + (kind.launchCredit ?? 0),
+          crewJoining: c.crewJoining + (kind.crew ?? 0),
+          ...(kind.module ? { arrivals: [...c.arrivals, { id: c.nextArrivalId, module: kind.module, reberth: true as const }], nextArrivalId: c.nextArrivalId + 1 } : {}),
+        }
+      : {}),
     publicInterest,
     discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
     standing: shifted.standing,
@@ -296,9 +317,33 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
 
 const terms = (t: ContractTerms, sign: 1 | -1) => ({ money: sign * t.money, publicInterest: sign * t.publicInterest });
 
-function met(contract: Contract, choice?: number): ContractEnding {
+/**
+ * A met contract's reward, as chosen. A kept payload (a Prototype or a whole
+ * module) needs a clean stay, with no hold ever lapsing; otherwise its money
+ * is paid instead (#148).
+ */
+function met(contract: Contract, choice?: number, clean = true): ContractEnding {
   const chosen = choice === undefined ? undefined : contract.rewardChoices?.[choice];
   const done = `${contract.sponsor}: “${contract.title}” is complete.`;
+  if (chosen?.kind === "supplies") {
+    return { text: `${done} ${chosen.food} kg of food and ${chosen.water} kg of water are in the hold, as chosen.`, money: 0, publicInterest: 0, inKind: { food: chosen.food, water: chosen.water } };
+  }
+  if (chosen?.kind === "launch") {
+    return { text: `${done} $${chosen.credit.toFixed(1)}M off your next launch, as chosen.`, money: 0, publicInterest: 0, inKind: { launchCredit: chosen.credit } };
+  }
+  if (chosen?.kind === "crew") return { text: `${done} A new crew member will join your next crew launch, as chosen.`, money: 0, publicInterest: 0, inKind: { crew: 1 } };
+  if (chosen?.kind === "prototype" || chosen?.kind === "module") {
+    const name = chosen.kind === "prototype" ? EQUIPMENT_TYPES[chosen.equipment].name.toLowerCase() : MODULE_TYPES[chosen.module].name.toLowerCase();
+    if (!clean) return { text: `${done} The stay wasn't clean, so they keep the ${name}: $${chosen.money.toFixed(1)}M paid instead.`, money: chosen.money, publicInterest: 0 };
+    return chosen.kind === "prototype"
+      ? { text: `${done} The ${name} is yours to keep: it's in the cargo hold.`, money: 0, publicInterest: 0, inKind: { equipment: chosen.equipment } }
+      : {
+          text: `${done} The ${name} is yours to keep: re-berth it at a module port with the robotic arm.`,
+          money: 0,
+          publicInterest: 0,
+          inKind: { module: chosen.module },
+        };
+  }
   if (chosen?.kind === "interest") return { text: `${done} +${chosen.publicInterest} public interest, as chosen.`, money: 0, publicInterest: chosen.publicInterest };
   if (chosen?.kind === "discount") {
     return {
@@ -375,7 +420,7 @@ export function judgeContracts(
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
       ended.push({
-        ...(ok ? metWithBonus(withWish(met(contract, run.rewardChoice), contract, before, power), contract, run, tick) : missed(contract, "missed", reason)),
+        ...(ok ? metWithBonus(withWish(met(contract, run.rewardChoice, !run.lapsed), contract, before, power), contract, run, tick) : missed(contract, "missed", reason)),
         contract,
         met: ok,
         runId: run.id,

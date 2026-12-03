@@ -296,6 +296,8 @@ const CAMPAIGN: Fields<Campaign> = {
         // Host contracts' guests (#147); older saves have none.
         hostFor: optional(wholeNumber),
         visitors: optional(wholeNumber),
+        // A kept module to re-berth (#148).
+        reberth: flag,
       }),
     ),
     () => [],
@@ -344,6 +346,9 @@ const CAMPAIGN: Fields<Campaign> = {
   developed: absentAs(list(unlockId), () => []),
   // Campaigns saved before reward choices have no money off.
   discounts: absentAs(list(shape<Campaign["discounts"][number]>({ unlock: unlockId, money: amount })), () => []),
+  // Campaigns saved before rewards in kind (#148) have no launch credit and no crew joining.
+  launchCredit: absentAs(amount, () => 0),
+  crewJoining: absentAs(wholeNumber, () => 0),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.
@@ -454,7 +459,10 @@ function readContract(value: unknown, field: string): Contract {
 function readHost(value: unknown, field: string): HostTerms {
   const h = object(value, field);
   const stay = wholeNumber(h.stay, `${field}.stay`);
-  if (h.kind === "payload") return { kind: "payload", stay };
+  if (h.kind === "payload") {
+    if (h.module !== undefined && h.module !== "large-payload") fail(`Part of the save is broken: ${field}.module isn't a payload the game knows.`);
+    return { kind: "payload", stay, ...(h.module === "large-payload" ? { module: "large-payload" as const } : {}) };
+  }
   if (h.kind === "visitors") {
     return {
       kind: "visitors",
@@ -517,6 +525,14 @@ function readRewardChoice(value: unknown, field: string): RewardChoice {
   if (r.kind === "money") return { kind: "money", money: amount(r.money, `${field}.money`) };
   if (r.kind === "interest") return { kind: "interest", publicInterest: amount(r.publicInterest, `${field}.publicInterest`) };
   if (r.kind === "discount") return { kind: "discount", unlock: unlockIdOf(r.unlock, `${field}.unlock`), money: amount(r.money, `${field}.money`) };
+  if (r.kind === "supplies") return { kind: "supplies", food: amount(r.food, `${field}.food`), water: amount(r.water, `${field}.water`) };
+  if (r.kind === "launch") return { kind: "launch", credit: amount(r.credit, `${field}.credit`) };
+  if (r.kind === "crew") return { kind: "crew" };
+  if (r.kind === "prototype") {
+    if (typeof r.equipment !== "string" || !(r.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+    return { kind: "prototype", equipment: r.equipment as EquipmentTypeId, money: amount(r.money, `${field}.money`) };
+  }
+  if (r.kind === "module") return { kind: "module", module: moduleTypeOf(r.module, `${field}.module`), money: amount(r.money, `${field}.money`) };
   return fail(`Part of the save is broken: ${field} isn't a reward the game knows.`);
 }
 
@@ -626,6 +642,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     },
     paid: amount(l.paid, `${field}.paid`),
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
+    ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
   };
 }
 
