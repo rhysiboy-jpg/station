@@ -333,15 +333,21 @@ test("once found, Patch says why it can't go ahead without spare parts (#156)", 
   await expect(page.locator("#inspector")).toContainText("A small leak is here.");
 });
 
-test("in chapter 3, the station asks which side faces forward, previewing each module's exposure; it can turn later (#157)", async ({ page }) => {
+test("chapter 3 opens with its briefing, then asks which side faces forward, previewing each module's exposure; it can turn later (#157, #159)", async ({ page }) => {
   const start = createCampaign(1);
   const chapter3: Station = { ...start, campaign: { ...(start.campaign as NonNullable<Station["campaign"]>), chapter: 3 } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator("#import-file").setInputFiles({ name: "chapter3.json", mimeType: "application/json", buffer: Buffer.from(saveStation(chapter3)) });
 
+  // The chapter's briefing comes first (#159), warning of the crossing; the attitude pop-up waits for it.
+  const briefing = page.getByRole("dialog", { name: "Chapter 3: Open for business" });
+  await expect(briefing).toContainText("about 45 orbits");
   const popup = page.getByRole("dialog", { name: "Which side faces forward?" });
+  await expect(popup).toBeHidden();
+  await closeBriefing(page);
   await expect(popup).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chapter guide" })).toContainText("Choose the front");
   // Each of the four choices has a plan shaded by exposure, and no way to put it off.
   await expect(popup.locator(".attitude-choice")).toHaveCount(4);
   await expect(popup.locator('[data-attitude="east"] .attitude-plan rect.exposure-front').first()).toBeAttached();

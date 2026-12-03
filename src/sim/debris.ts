@@ -6,7 +6,8 @@
 // every few orbits, from chapter 3, unless held off. Strikes have a generator
 // of their own, so contracts and the board don't shift them.
 import { ATTITUDE, CAMPAIGN_ECONOMY, DEBRIS, EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type Side } from "./content";
-import { facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
+import { exposedModules, facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
+import { hatchesOf, toggleHatch } from "./hatches";
 import { hardpointPositionsOf } from "./geometry";
 import { withLeak } from "./leaks";
 import { nextRandom } from "./random";
@@ -27,6 +28,10 @@ export interface DebrisState {
   nextAt?: number;
   /** Held off: no paced strikes (until the first leak is patched). */
   held?: boolean;
+  /** When a chapter's first leak comes (#159), until it has. */
+  firstLeakAt?: number;
+  /** The chapter's first leak: letting air out, then patched. */
+  firstLeak?: "leaking" | "patched";
 }
 
 /** What a strike did, for its news and for tests. */
@@ -137,13 +142,31 @@ export function stepDebris(station: Station): Station {
   const c = station.campaign;
   if (!c || c.chapter < ATTITUDE.fromChapter || !c.attitude) return station;
   let debris = c.debris ?? newDebris(c.seed);
-  if (debris.held) return station;
   let state = debris.random;
   const draw = () => {
     const r = nextRandom(state);
     state = r.state;
     return r.value;
   };
+  const news = (s: Station, text: string, d: DebrisState): Station => {
+    const sc = s.campaign as NonNullable<Station["campaign"]>;
+    return { ...s, campaign: { ...sc, debris: { ...d, random: state }, news: [...sc.news, { tick: station.tick, text, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept) } };
+  };
+  // The chapter's first leak (#159), with guided steps; paced strikes wait until it's patched.
+  if (debris.firstLeakAt !== undefined && station.tick >= debris.firstLeakAt) {
+    const { firstLeakAt: _due, ...rest } = debris;
+    const id = firstLeakModule(station, draw);
+    if (id === undefined) return news(station, "Mission control: a debris strike missed the station. Strikes will come, though: be ready.", { ...rest, firstLeak: "patched", held: false });
+    return news(
+      withLeak(station, id, "small"),
+      "Mission control: something small hit the station, and it's losing air. A small leak, somewhere. Close hatches to find which side it's on.",
+      { ...rest, firstLeak: "leaking" },
+    );
+  }
+  if (debris.firstLeak === "leaking" && station.leaks.length === 0) {
+    return news(station, "Mission control: the first leak is patched. Well done. Debris will keep coming, mostly from the front: shield what faces it.", { ...debris, firstLeak: "patched", held: false });
+  }
+  if (debris.held) return station;
   if (debris.nextAt === undefined) {
     debris = { ...debris, nextAt: station.tick + gapTicks(draw()) };
     return { ...station, campaign: { ...c, debris: { ...debris, random: state } } };
@@ -160,6 +183,27 @@ export function stepDebris(station: Station): Station {
       news: [...sc.news, { tick: station.tick, text: strike.text, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept),
     },
   };
+}
+
+/**
+ * Where a chapter's first leak goes (#159): a pressurised module, never the
+ * hub or a visiting spacecraft, whose hatches can all be closed around it
+ * (crew there have somewhere to go), picked by the seeded generator.
+ */
+function firstLeakModule(station: Station, draw: () => number): ModuleId | undefined {
+  const candidates = exposedModules(station).filter((m) => {
+    if (!MODULE_TYPES[m.type].pressurised || m.type === "docking-hub" || m.attachment) return false;
+    const around = hatchesOf(station).filter(({ connection: { a, b } }) => a.moduleId === m.id || b.moduleId === m.id);
+    if (around.length === 0) return false;
+    let s: Station = station;
+    for (const h of around) {
+      const closed = toggleHatch(s, h.key, m.id);
+      if (!closed.ok) return false;
+      s = closed.station;
+    }
+    return true;
+  });
+  return candidates[Math.floor(draw() * candidates.length)]?.id;
 }
 
 /** Damage on hardpoints that no longer hold equipment is forgotten. */

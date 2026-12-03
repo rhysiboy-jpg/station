@@ -1552,7 +1552,13 @@ export type Milestone =
   /** A module of this type, fully joined (docked and hooked up). */
   | { kind: "moduleJoined"; module: ModuleTypeId; label: string }
   /** At least this many crew aboard. */
-  | { kind: "crew"; atLeast: number; label: string };
+  | { kind: "crew"; atLeast: number; label: string }
+  /** The chapter's first leak found and patched (#159). */
+  | { kind: "firstLeakPatched"; label: string }
+  /** Every open front face that can take shielding has it, at the station's attitude (#159). */
+  | { kind: "frontShielded"; label: string }
+  /** Funding of at least this many $M an orbit (#159). */
+  | { kind: "funding"; atLeast: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1569,6 +1575,12 @@ export interface Chapter {
   publicInterest: number;
   /** Guided first steps (see the campaign guide in the UI). */
   guide: GuideStep[];
+  /**
+   * What opening the chapter brings (#159): spare parts into the hold, and a
+   * first small leak this many orbits in, with paced debris strikes held off
+   * until it's patched.
+   */
+  opening?: { spares: number; firstLeakOrbits: number };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1611,5 +1623,27 @@ export const CHAPTERS: Chapter[] = [
       { title: "Dock it", text: "When it arrives, press Dock… on the notice (or in Launches) and pick a free port. A hook-up spacewalk follows." },
       { title: "Run an experiment", text: "Accept a research contract, fit a lab rack in the lab, and choose the rack in the contract. Keep the lab in its temperature band." },
     ],
+  },
+  {
+    title: "Open for business",
+    briefing: [
+      "The station works, and people are watching. Now it has to keep working when things go wrong.",
+      "Your orbit crosses a lot of debris, and most of it comes from the direction of travel. Choose which side of the station faces forward: shielding on the exposed front faces stops most strikes. Strikes from the flanks and rear are rarer, but they come.",
+      "A strike can hole a module. Air pressure falls across everything its open hatches reach, so close hatches to seal off the leak and find it, then patch it with spare parts. You have 50 kg in the hold; order more on launches.",
+      "Mission control is tracking a debris cloud your orbit will cross in about 45 orbits. Be ready for it.",
+    ],
+    milestones: [
+      { kind: "firstLeakPatched", label: "Seal off and patch a first leak" },
+      { kind: "frontShielded", label: "Shield the exposed front faces that can take it" },
+      { kind: "funding", atLeast: 5, label: "Reach $5M an orbit of funding" },
+    ],
+    publicInterest: 15,
+    guide: [
+      { title: "Choose the front", text: "Pick which side of the station faces forward. Red modules would face debris head-on; shielding goes on their exposed faces." },
+      { title: "Seal it off", text: "The station is losing air: the alert says how long until it's red. Click a hatch to close it, then watch the pressure gauges: the side that keeps falling has the leak." },
+      { title: "Find the leak", text: "Click a module on the falling side and press Find leak in its inspector: crew search it in about a tenth of an orbit." },
+      { title: "Patch it", text: "Once it's found, press Patch: crew use 20 kg of spare parts. Open the hatches again once it's patched." },
+    ],
+    opening: { spares: 50, firstLeakOrbits: 3 },
   },
 ];

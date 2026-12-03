@@ -96,13 +96,19 @@ export function exposureOf(station: Station, attitude: Attitude): ModuleExposure
   });
 }
 
-/** The open front faces at the station's attitude, and how many are shielded; null with no attitude yet. */
-export function frontShielding(station: Station): { open: number; shielded: number; all: boolean } | null {
+/**
+ * The open front faces at the station's attitude: how many there are, how
+ * many can take shielding (have a hardpoint), and how many have it. `all` is
+ * every one that can take shielding having it, and at least one. Null with no
+ * attitude yet.
+ */
+export function frontShielding(station: Station): { open: number; shieldable: number; shielded: number; all: boolean } | null {
   const attitude = station.campaign?.attitude;
   if (!attitude) return null;
   const front = facesOf(station, attitude).filter((f) => f.facing === "front" && f.open);
+  const shieldable = front.filter((f) => f.shieldable).length;
   const shielded = front.filter((f) => f.shielded).length;
-  return { open: front.length, shielded, all: front.length > 0 && shielded === front.length };
+  return { open: front.length, shieldable, shielded, all: shieldable > 0 && shielded === shieldable };
 }
 
 /** Whether the station is turning to a new attitude now: no launches or dockings until it's done. */

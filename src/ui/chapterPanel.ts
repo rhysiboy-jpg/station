@@ -40,6 +40,13 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
     (s) => s.modules.some((m) => m.type === "lab"),
     (s) => s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false,
   ],
+  // Chapter 3 (#159): choose the front, then the first leak: seal it off, find it, patch it.
+  [
+    (s) => s.campaign?.attitude !== undefined,
+    (s) => s.closedHatches.length > 0 || s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
+    (s) => s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
+    (s) => s.campaign?.debris?.firstLeak === "patched",
+  ],
 ];
 
 export interface ChapterPanel {

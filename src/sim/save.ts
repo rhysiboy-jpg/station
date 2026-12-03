@@ -1,6 +1,7 @@
 // Saves: a station as versioned JSON, and back. Loading checks everything, so
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
+import { openingIfMissed } from "./chapters";
 import type { MoneyLine } from "./money";
 import {
   UNLOCKS,
@@ -94,7 +95,8 @@ export function loadStation(text: string): LoadResult {
     return { ok: false, message: "That isn't a station file: it couldn't be read as JSON." };
   }
   try {
-    return { ok: true, station: readFile(file) };
+    // A campaign saved in chapter 3 before it existed gets its opening now (#159).
+    return { ok: true, station: openingIfMissed(readFile(file)) };
   } catch (error) {
     if (error instanceof SaveError) return { ok: false, message: error.message };
     throw error;
@@ -367,7 +369,15 @@ const CAMPAIGN: Fields<Campaign> = {
   attitude: optional(oneOf("north", "east", "south", "west")),
   manoeuvreUntil: optional(wholeNumber),
   // The threat budget (#158): none in older saves; it starts when strikes can.
-  debris: optional(shape<NonNullable<Campaign["debris"]>>({ random: wholeNumber, nextAt: optional(wholeNumber), held: optional((v) => v === true) })),
+  debris: optional(
+    shape<NonNullable<Campaign["debris"]>>({
+      random: wholeNumber,
+      nextAt: optional(wholeNumber),
+      held: optional((v) => v === true),
+      firstLeakAt: optional(wholeNumber),
+      firstLeak: optional(oneOf("leaking", "patched")),
+    }),
+  ),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.

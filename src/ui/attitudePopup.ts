@@ -90,7 +90,9 @@ export function bindAttitudePopup(actions: AttitudePopupActions): AttitudePopup 
     // The first choice is asked for as soon as chapter 3 opens.
     const first = c !== undefined && c.chapter >= ATTITUDE.fromChapter && c.attitude === undefined;
     if (!c || c.chapter < ATTITUDE.fromChapter) return close();
-    if (first && popup.hidden) {
+    // It waits for the chapter's briefing to be read.
+    const briefing = document.getElementById("briefing");
+    if (first && popup.hidden && (!briefing || briefing.hidden)) {
       popup.hidden = false;
       actions.pause();
     }
