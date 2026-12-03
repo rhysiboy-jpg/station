@@ -7,6 +7,7 @@ import {
   BOARD,
   EXPERIMENT_PASS,
   MODULE_TYPES,
+  offersNeeds,
   STANDING,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
@@ -15,6 +16,7 @@ import {
   type Complication,
   type ContractOutcome,
   type ContractProgress,
+  type Need,
   type Offer,
   type RewardChoice,
   type Station,
@@ -57,6 +59,8 @@ export interface ContractCard {
   tags: { text: string; className: string }[];
   brief?: string;
   terms: string;
+  /** Offers only: what it needs of the station, each ticked or crossed as it is now (#124). */
+  needs?: Need[];
   /** Running only: share of its length used. */
   elapsed?: { share: number; title: string };
   lines: CardLine[];
@@ -180,7 +184,7 @@ export function limitReached(report: CampaignReport): string | null {
   return `${running} contracts are running, the most at once.${more}`;
 }
 
-function offerCard(report: CampaignReport, offer: Offer): ContractCard {
+function offerCard(report: CampaignReport, offer: Offer, needs: Need[]): ContractCard {
   const k = offer.contract;
   const full = limitReached(report);
   // A choice of reward is picked by the button that accepts it.
@@ -205,6 +209,7 @@ function offerCard(report: CampaignReport, offer: Offer): ContractCard {
           ? `choose a reward · fee ${money(k.penalty.money)}`
           : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
     }`,
+    needs,
     lines: [],
     actions,
   };
@@ -216,8 +221,9 @@ function offerCard(report: CampaignReport, offer: Offer): ContractCard {
  */
 export function contractCards(station: Station, report: CampaignReport): { cards: ContractCard[]; notes: string[] } {
   const offers = [...report.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false));
+  const needs = offersNeeds(station, offers.map((o) => o.contract));
   return {
-    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o) => offerCard(report, o))],
+    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? []))],
     notes: [
       ...(report.board.length === 0 ? ["No offers right now."] : []),
       `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest drops off.`,

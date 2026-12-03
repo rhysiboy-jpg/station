@@ -131,6 +131,9 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await expect(teaser).toHaveCount(1);
   await expect(teaser).toContainText("Needs a lab");
   await expect(teaser.getByRole("button", { name: "Accept" })).toBeDisabled();
+  // Its Needs line crosses the lab it doesn't have (#124); every offer has one.
+  await expect(teaser.locator(".needs-line .need.bad", { hasText: "✗ a lab" }).first()).toBeVisible();
+  await expect(contracts.locator(".offer:not(.teaser) .needs-line").first()).toContainText("Needs: ");
 
   // Take one offer; within an orbit a new one takes its place.
   const open = contracts.locator(".offer:not(.teaser)");

@@ -612,6 +612,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* A contract the station can't meet yet: shown greyed, to say what it opens up. */
 .contract.teaser { opacity: 0.55; }
 .contract.teaser .needs { color: var(--warning); }
+.needs-line .need { white-space: nowrap; }
 
 /* Contract progress: time used, a light per hold, goals as bars. */
 .contract-bar { margin-top: 4px; }

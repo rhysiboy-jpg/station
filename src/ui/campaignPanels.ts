@@ -394,6 +394,13 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   };
 }
 
+/** An offer's Needs line: each item ticked or crossed against the station now (#124). */
+function needsHtml(card: ContractCard): string {
+  if (!card.needs || card.needs.length === 0) return "";
+  const items = card.needs.map((n) => `<span class="need ${n.met ? "good" : "bad"}" title="${n.met ? "The station has this now" : "The station doesn't have this yet"}">${n.met ? "✓" : "✗"} ${n.text}</span>`);
+  return `<br /><small class="needs-line">Needs: ${items.join(" · ")}</small>`;
+}
+
 /** A contract card as markup: the card decides what it says and what its buttons send. */
 function cardHtml(card: ContractCard, command: (c: Command) => number): string {
   const button = (a: CardAction) =>
@@ -406,7 +413,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number): string {
   if (card.state !== "running") {
     return (
       `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}"><span><strong>${card.title}</strong> ${sponsor}${tags}<br />` +
-      `<small>${card.brief ?? ""}</small><br /><small>${card.terms}</small></span>${buttons}</div>`
+      `<small>${card.brief ?? ""}</small><br /><small>${card.terms}</small>${needsHtml(card)}</span>${buttons}</div>`
     );
   }
   const line = (l: CardLine) =>
