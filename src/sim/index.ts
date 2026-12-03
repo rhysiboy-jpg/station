@@ -6,7 +6,8 @@ export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decisio
 export { nextRandom } from "./random";
 export { cheapestVehicle, launchPrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
-export { contractById, endContract, fillBoard, runningLimit } from "./contracts";
+export { contractById, endContract, runningLimit } from "./contracts";
+export { fillBoard } from "./board";
 export { offerNeeds, offersNeeds, type Need } from "./needs";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
@@ -14,7 +15,9 @@ export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, nee
 export { moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
-export type { BoardFill, ContractOutcome, ContractProgress, ContractRun, EndedContract, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
+export type { ContractOutcome, ContractProgress, ContractRun, EndedContract } from "./contracts";
+export type { BoardFill, Offer } from "./board";
+export type { ExperimentProgress, ExperimentRun, RackRef } from "./experiments";
 export type { LaunchOrder, LaunchRejection, LaunchReport, Manifest, VehiclePick } from "./launches";
 export type { MoneyLine, MoneySource } from "./money";
 export { powerOf } from "./power";

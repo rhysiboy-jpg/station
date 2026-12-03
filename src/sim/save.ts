@@ -50,7 +50,9 @@ import {
   type Fields,
   type Reader,
 } from "./schema";
-import { contractById, type ContractRun, type ExperimentRun, type Offer } from "./contracts";
+import { contractById, type ContractRun } from "./contracts";
+import type { Offer } from "./board";
+import type { ExperimentRun } from "./experiments";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { holdFields, isHoldKind } from "./challenge";

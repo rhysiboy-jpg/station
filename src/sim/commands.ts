@@ -11,7 +11,10 @@ import {
 import type { GridCell, Rotation } from "./geometry";
 import { decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
 import { developUnlock, type UnlockRejection } from "./unlocks";
-import { abandonContract, acceptContract, assignExperiment, decideComplication, type ContractRejection, type RackRef } from "./contracts";
+import { abandonContract, acceptContract } from "./contracts";
+import { decideComplication } from "./complications";
+import type { ContractRejection } from "./contractResult";
+import { assignExperiment, type RackRef } from "./experiments";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";

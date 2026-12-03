@@ -1,0 +1,133 @@
+// The contract board (#123): offers drawn from the campaign's seed, a new one
+// each orbit, the oldest untaken withdrawn from a full board, and a teaser of
+// what the station can't meet yet. Campaign only.
+import { BOARD, type Contract } from "./content";
+import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
+import { randomStream } from "./random";
+import type { ContractTemplate } from "./templates";
+import type { CampaignState } from "./campaign";
+import type { Station } from "./station";
+
+export interface Offer {
+  offerId: number;
+  /** The contract itself, carried in full (not an id into a fixed list), so contracts can be generated. */
+  contract: Contract;
+  /** A contract the station can't meet yet, shown greyed to say what it opens up. It can't be accepted. */
+  teaser?: boolean;
+}
+
+/**
+ * Whether the station could meet a contract with what it has or can order:
+ * an experiment needs a lab, joined, docking, waiting to dock or on a launch.
+ * Everything else can be ordered.
+ */
+export function canMeet(station: Station, contract: Contract): boolean {
+  if (!contract.experiment) return true;
+  const c = station.campaign;
+  return (
+    station.modules.some((m) => m.type === "lab") ||
+    (c?.arrivals.some((a) => a.module === "lab") ?? false) ||
+    (c?.launches.some((l) => l.manifest.module === "lab") ?? false)
+  );
+}
+
+/** What a contract still needs before it can be met, in words, for a teaser. */
+export const needsOf = (contract: Contract): string => (contract.experiment ? "Needs a lab" : "");
+
+/**
+ * How a board is filled: the campaign's first (with the starters), a fresh
+ * board for a new chapter, or an orbit's one new offer, keeping what's there.
+ */
+export type BoardFill = "first" | "fresh" | "orbit";
+
+/**
+ * Fills the contract board for the station as it is, by one set of rules: no
+ * two offers of one kind of work or one title; nothing running or resting;
+ * about one offer in four a story contract; the rest generated from templates
+ * the station could meet. A fresh board fills to 3 to 4 and adds a teaser it
+ * can't meet yet. An orbit keeps the board, makes a teaser it can now meet a
+ * full offer, adds one new offer, withdraws the oldest untaken one past a full
+ * board of 4, and adds a teaser if none is showing (#123). `chapter` is the
+ * campaign's, unless a new chapter is starting.
+ */
+export function fillBoard(station: Station, how: BoardFill, chapter?: number): Pick<CampaignState, "board" | "random" | "nextOfferId"> {
+  const c = station.campaign as CampaignState;
+  const ch = chapter ?? c.chapter;
+  const random = randomStream(c.random);
+  const draw = random.draw;
+  const cap = capabilityOf(station);
+  const cast = sponsorsFor(c.seed);
+  // Running or resting: left off the board.
+  const away = new Set([...c.contracts.map((r) => templateOf(r.contract)), ...c.resting.map((r) => r.contract)]);
+  let serial = c.nextOfferId;
+  const board: Offer[] =
+    how === "orbit"
+      ? c.board.map((o) => {
+          if (!o.teaser || !canMeet(station, o.contract)) return o;
+          const { teaser: _no, ...offer } = o;
+          return offer;
+        })
+      : [];
+  const offer = (contract: Contract, teaser = false) => {
+    board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}) });
+    serial += 1;
+  };
+  if (how === "first") for (const k of starters()) if (!away.has(k.id)) offer(k);
+
+  const offers = () => board.filter((o) => !o.teaser).length;
+  const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
+  const open = templatesFor(ch).filter((t) => !away.has(t.id));
+  const templates = open.filter((t) => !needsLab(t) || cap.lab);
+  const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k));
+  takeOut(board, templates, stories);
+  while (offers() < upTo && (templates.length > 0 || stories.length > 0)) {
+    // About one offer in four is a hand-written story contract.
+    if (stories.length > 0 && (draw() < BOARD.storyShare || templates.length === 0)) {
+      const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
+      if (k) offer(k);
+    } else {
+      const [t] = templates.splice(Math.floor(draw() * templates.length), 1);
+      if (t) offer(retitled(generateContract(t, cap, cast, draw, serial), t, board));
+    }
+    takeOut(board, templates, stories);
+  }
+  // Past a full board, the oldest offer not taken is withdrawn; teasers aren't counted.
+  while (offers() > BOARD.max) {
+    const oldest = board.reduce<Offer | undefined>((a, o) => (o.teaser || (a && a.offerId < o.offerId) ? a : o), undefined);
+    board.splice(board.indexOf(oldest as Offer), 1);
+  }
+  // The board shows one it can't meet yet, as a teaser of what's to come.
+  if (!board.some((o) => o.teaser)) {
+    const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
+    for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
+      const [t] = out.splice(Math.floor(draw() * out.length), 1);
+      if (t) offer(retitled(generateContract(t, { ...cap, lab: true }, cast, draw, serial), t, board), true);
+    }
+  }
+  return { board, random: random.state(), nextOfferId: serial };
+}
+
+/**
+ * A generated contract whose title is already on the board (a story contract
+ * can share one with a template) takes another of its template's titles.
+ */
+function retitled(contract: Contract, template: ContractTemplate, board: Offer[]): Contract {
+  const taken = new Set(board.map((o) => o.contract.title));
+  if (!taken.has(contract.title)) return contract;
+  const title = template.titles.find((t) => !taken.has(t));
+  return title ? { ...contract, title } : contract;
+}
+
+/**
+ * Leaves out of the pools what the board already has: a story contract and a
+ * template can be the same kind of work, sharing a key; nor a story contract
+ * whose title is already there.
+ */
+function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[]): void {
+  const keys = new Set(board.map((o) => templateOf(o.contract)));
+  const titles = new Set(board.map((o) => o.contract.title));
+  for (const list of [templates, stories] as { id: string }[][]) {
+    for (let i = list.length - 1; i >= 0; i--) if (keys.has((list[i] as { id: string }).id)) list.splice(i, 1);
+  }
+  for (let i = stories.length - 1; i >= 0; i--) if (titles.has((stories[i] as Contract).title)) stories.splice(i, 1);
+}

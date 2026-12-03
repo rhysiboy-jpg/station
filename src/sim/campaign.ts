@@ -19,14 +19,13 @@ import type { Placement } from "./geometry";
 import {
   contractProgress,
   endContract,
-  fillBoard,
   runningLimit,
   judgeContracts,
   type ContractOutcome,
   type ContractProgress,
   type ContractRun,
-  type Offer,
 } from "./contracts";
+import { fillBoard, type Offer } from "./board";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";

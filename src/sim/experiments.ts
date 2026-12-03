@@ -1,0 +1,159 @@
+// Experiments (C3): a research contract's lab work, run in a lab rack. Its
+// quality is the share of its running time in which the rack was powered,
+// tended and its lab in the temperature band. Campaign only.
+import {
+  EQUIPMENT_TYPES,
+  EXPERIMENT_PASS,
+  NOMINAL_TEMPERATURE,
+  RACKS_PER_CREW,
+  type Contract,
+  type Experiment,
+} from "./content";
+import { refuse, type ContractResult } from "./contractResult";
+import type { ContractEnding } from "./contracts";
+import { crewTending } from "./jobs";
+import type { PowerReport } from "./power";
+import type { ModuleId, Station } from "./station";
+import { SECONDS_PER_TICK } from "./time";
+
+const TICKS_PER_HOUR = 3600 / SECONDS_PER_TICK;
+
+/** Where an experiment runs: a lab rack's slot. */
+export interface RackRef {
+  moduleId: ModuleId;
+  slot: number;
+}
+
+/** A research contract's experiment, as it runs. */
+export interface ExperimentRun {
+  /** The rack it's assigned to, or null while unassigned or paused. */
+  rack: RackRef | null;
+  /** Ticks assigned to a rack: the quality's denominator. */
+  runTicks: number;
+  /** Ticks in which every condition held. */
+  goodTicks: number;
+  /** Ticks the rack was working on it (powered and tended). */
+  progressTicks: number;
+  /** Once passed: GB sent when it finished, so delivery counts only what comes after. */
+  downlinkedAtFinish: number | null;
+}
+
+export interface ExperimentProgress {
+  rack: RackRef | null;
+  rackHours: number;
+  hoursDone: number;
+  /** Share of run time with every condition held, or null before it has run. */
+  quality: number | null;
+  /** Unassigned; running; waiting (assigned, but the rack isn't working); sending (passed, data on its way). */
+  stage: "unassigned" | "running" | "waiting" | "sending";
+  conditions: { powered: boolean; tended: boolean; temperature: { value: number; min: number; max: number; met: boolean } };
+  dataSent: number;
+  dataGB: number;
+}
+
+/** Whether a rack is powered and tended now, and its lab's temperature against a band. */
+export function rackConditions(station: Station, power: PowerReport, rack: RackRef | null, e: Experiment) {
+  const module = rack && station.modules.find((m) => m.id === rack.moduleId);
+  const value = module ? (station.temperature[module.id] ?? NOMINAL_TEMPERATURE) : NOMINAL_TEMPERATURE;
+  const temperature = { value, min: e.minC, max: e.maxC, met: value >= e.minC && value <= e.maxC };
+  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, temperature };
+  const running = power.modules[module.id]?.running.slots ?? [];
+  const powered = running[rack.slot] === true;
+  // Crew tend a module's working racks in slot order (as data does).
+  const before = module.slots.filter((s, i) => i < rack.slot && s === "lab-rack" && running[i]).length;
+  const tended = powered && before < crewTending(station, module) * RACKS_PER_CREW;
+  return { powered, tended, temperature };
+}
+
+export function experimentProgress(station: Station, power: PowerReport, run: ExperimentRun, e: Experiment): ExperimentProgress {
+  const conditions = rackConditions(station, power, run.rack, e);
+  const sending = run.downlinkedAtFinish !== null;
+  return {
+    rack: run.rack,
+    rackHours: e.rackHours,
+    hoursDone: run.progressTicks / TICKS_PER_HOUR,
+    quality: run.runTicks > 0 ? run.goodTicks / run.runTicks : null,
+    stage: sending ? "sending" : !run.rack ? "unassigned" : conditions.powered && conditions.tended ? "running" : "waiting",
+    conditions,
+    dataSent: sending ? Math.max(0, station.downlinked - (run.downlinkedAtFinish ?? 0)) : 0,
+    dataGB: e.dataGB,
+  };
+}
+
+/** Puts a research contract's experiment in a lab rack, moves it, or pauses it (null), keeping its progress. */
+export function assignExperiment(station: Station, contractId: number, rack: RackRef | null): ContractResult {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Experiments are part of the campaign.");
+  const run = c.contracts.find((r) => r.id === contractId);
+  if (!run) return refuse("no-such-contract", "There's no such contract running.");
+  if (!run.experiment || run.experiment.downlinkedAtFinish !== null) return refuse("no-experiment", "That contract has no experiment left to run.");
+  if (rack) {
+    const module = station.modules.find((m) => m.id === rack.moduleId);
+    if (!module || module.slots[rack.slot] !== "lab-rack") return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
+    if (module.type !== "lab") return refuse("not-in-lab", "Experiments run in lab racks fitted in a lab.");
+    const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
+    if (busy) return refuse("rack-busy", "That rack is already running another experiment.");
+  }
+  const experiment = { ...run.experiment, rack };
+  return { ok: true, station: { ...station, campaign: { ...c, contracts: c.contracts.map((r) => (r === run ? { ...r, experiment } : r)) } } };
+}
+
+/** A passed experiment's reward scales with its quality. */
+export function delivered(contract: Contract, quality: number): ContractEnding {
+  const money = contract.reward.money * quality;
+  return {
+    text: `${contract.sponsor}: “${contract.title}” is delivered at ${Math.round(quality * 100)}% quality. $${money.toFixed(1)}M paid.`,
+    money,
+    publicInterest: contract.reward.publicInterest * quality,
+  };
+}
+
+/** A finished experiment below the pass mark: it costs the contract's penalty. */
+export function failedQuality(contract: Contract, quality: number): ContractEnding {
+  return {
+    text: `${contract.sponsor}: “${contract.title}” failed at ${Math.round(quality * 100)}% quality, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed.`,
+    reason: `its quality was ${Math.round(quality * 100)}%, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed`,
+    money: -contract.penalty.money,
+    publicInterest: -contract.penalty.publicInterest,
+  };
+}
+
+/** What one tick does to an experiment: it runs on, is delivered, fails its quality, or runs out of time. */
+export type ExperimentStep =
+  | { kind: "running"; experiment: ExperimentRun }
+  | { kind: "delivered"; quality: number }
+  | { kind: "failed"; quality: number }
+  | { kind: "missed"; reason: string };
+
+/**
+ * One tick of an experiment, from the tick's starting state: while it runs, a
+ * tick in a working rack counts towards its hours, and towards its quality if
+ * every condition held. Passed, it sends its results; once they're all sent,
+ * it's delivered.
+ */
+export function stepExperiment(before: Station, power: PowerReport, e: ExperimentRun, experiment: Experiment, timeUp: boolean): ExperimentStep {
+  const quality = e.runTicks > 0 ? e.goodTicks / e.runTicks : 0;
+  if (e.downlinkedAtFinish !== null) {
+    if (before.downlinked - e.downlinkedAtFinish >= experiment.dataGB) return { kind: "delivered", quality };
+    if (timeUp) return { kind: "missed", reason: "its results didn't reach Earth in time" };
+    return { kind: "running", experiment: e };
+  }
+  let next = e;
+  if (e.rack) {
+    const at = rackConditions(before, power, e.rack, experiment);
+    const working = at.powered && at.tended;
+    next = {
+      ...e,
+      runTicks: e.runTicks + 1,
+      progressTicks: e.progressTicks + (working ? 1 : 0),
+      goodTicks: e.goodTicks + (working && at.temperature.met ? 1 : 0),
+    };
+  }
+  if (next.progressTicks >= experiment.rackHours * TICKS_PER_HOUR) {
+    const q = next.goodTicks / next.runTicks;
+    if (q < EXPERIMENT_PASS) return { kind: "failed", quality: q };
+    return { kind: "running", experiment: { ...next, rack: null, downlinkedAtFinish: before.downlinked } };
+  }
+  if (timeUp) return { kind: "missed", reason: "the experiment didn't finish in time" };
+  return { kind: "running", experiment: next };
+}
