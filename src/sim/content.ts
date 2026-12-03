@@ -890,9 +890,19 @@ export interface Complication {
   reward: ContractTerms;
 }
 
+/**
+ * A contract's kind of work: keep something running for its length (service),
+ * have something done by its deadline (build), take a payload or visitors
+ * aboard (host), or run an experiment in a lab rack (experiment).
+ */
+export type ContractWork = "service" | "build" | "host" | "experiment";
+
 export interface Contract {
   id: string;
+  /** How it pays: commercial work pays money; research pays mostly public interest. */
   kind: "commercial" | "research";
+  /** Its kind of work. A Build contract's holds are targets, met the moment they all hold at once. */
+  work: ContractWork;
   /** Who is asking: a fictional company or agency. */
   sponsor: string;
   title: string;
@@ -926,6 +936,7 @@ export const CONTRACTS = [
   {
     id: "sleep-study",
     kind: "commercial",
+    work: "service",
     sponsor: "Halden Biomedical",
     title: "Sleep study",
     brief: "Keep 2 crew aboard for 6 orbits while a wearable tracks how they sleep.",
@@ -939,6 +950,7 @@ export const CONTRACTS = [
   {
     id: "thermal-soak",
     kind: "commercial",
+    work: "service",
     sponsor: "Corvid Optics",
     title: "Thermal soak",
     brief: "Keep every module below 23 °C for 8 orbits: their mirror coatings are sensitive to heat.",
@@ -951,6 +963,7 @@ export const CONTRACTS = [
   {
     id: "relay-test",
     kind: "commercial",
+    work: "service",
     sponsor: "Meridian Telecom",
     title: "Relay test",
     brief: "Send 5 GB to Earth within 20 orbits to prove a new ground relay.",
@@ -963,6 +976,7 @@ export const CONTRACTS = [
   {
     id: "furnace-time",
     kind: "commercial",
+    work: "service",
     sponsor: "Pell Materials",
     title: "Furnace time",
     brief: "Keep 2 lab racks working for 5 orbits for an alloy furnace run.",
@@ -975,6 +989,7 @@ export const CONTRACTS = [
   {
     id: "long-stay",
     kind: "commercial",
+    work: "service",
     sponsor: "Halden Biomedical",
     title: "Long-stay study",
     brief: "Keep 2 crew aboard for 15 orbits while bone density is measured.",
@@ -987,6 +1002,7 @@ export const CONTRACTS = [
   {
     id: "detector-calibration",
     kind: "commercial",
+    work: "service",
     sponsor: "Corvid Optics",
     title: "Detector calibration",
     brief: "Keep a lab rack working and every module below 23 °C for 6 orbits.",
@@ -1002,6 +1018,7 @@ export const CONTRACTS = [
   {
     id: "protein-crystals",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "Aurelian Space Agency",
     title: "Protein crystals",
@@ -1016,6 +1033,7 @@ export const CONTRACTS = [
   {
     id: "cool-flames",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "Kestrel University",
     title: "Cool flames",
@@ -1030,6 +1048,7 @@ export const CONTRACTS = [
   {
     id: "bone-cells",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "Aurelian Space Agency",
     title: "Bone cell culture",
@@ -1045,11 +1064,6 @@ export const CONTRACTS = [
 
 export type ContractId = (typeof CONTRACTS)[number]["id"];
 
-/** The contract board: how many offers it shows, and how often it's redrawn. */
-/**
- * The contract board: how many offers it shows, how often it's redrawn, and
- * how long a contract rests after it's met before it can be offered again.
- */
 /**
  * The contract board: min to max offers, redrawn every few orbits and topped
  * up to min every orbit with contracts the station could meet; at most
@@ -1062,9 +1076,10 @@ export const BOARD = {
   /** A first board, and a new chapter's, holds min to max offers; max is a full board, teasers aside. */
   min: 3,
   max: 4,
-  /** Most contracts running at once, and with Mission control developed. */
-  running: 3,
-  runningWithMissionControl: 5,
+  /** The contract limit: this many, plus one for every `crewPerContract` crew aboard, plus `missionControlContracts` with Mission control. */
+  limitBase: 1,
+  crewPerContract: 2,
+  missionControlContracts: 2,
   restOrbits: 12,
   teasers: 1,
   storyShare: 0.25,
@@ -1140,7 +1155,7 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
   },
   "mission-control": {
     name: "Mission control",
-    description: `A bigger team on the ground: up to ${BOARD.runningWithMissionControl} contracts can run at once instead of ${BOARD.running}.`,
+    description: `A bigger team on the ground: ${BOARD.missionControlContracts} more contracts can run at once.`,
     chapter: 2,
     price: 25,
     orbits: 4,

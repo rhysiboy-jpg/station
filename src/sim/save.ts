@@ -388,9 +388,14 @@ function readContract(value: unknown, field: string): Contract {
     return fail(`Part of the save is broken: ${field}.goals.${i} isn't a goal the game knows.`);
   });
   const e = k.experiment === undefined ? undefined : object(k.experiment, `${field}.experiment`);
+  // Contracts saved before kinds of work: an experiment makes it an Experiment contract, otherwise Service.
+  const works = ["service", "build", "host", "experiment"] as const;
+  const work = k.work === undefined ? (k.experiment === undefined ? "service" : "experiment") : works.find((w) => w === k.work);
+  if (!work) fail(`Part of the save is broken: ${field}.work isn't a kind of work the game knows.`);
   return {
     id: text(k.id, "id"),
     kind: k.kind,
+    work,
     sponsor: text(k.sponsor, "sponsor"),
     title: text(k.title, "title"),
     brief: text(k.brief, "brief"),

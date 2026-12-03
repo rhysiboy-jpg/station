@@ -4,6 +4,7 @@
 // decided here from the campaign report, so the window only draws them. The
 // contract notices use the same wording. Pure: no DOM, tested directly.
 import {
+  atLimitWords,
   BOARD,
   EXPERIMENT_PASS,
   MODULE_TYPES,
@@ -14,6 +15,7 @@ import {
   type CampaignReport,
   type Command,
   type Complication,
+  type Contract,
   type ContractOutcome,
   type ContractProgress,
   type Need,
@@ -124,12 +126,20 @@ function standingOf(sponsor: string, standing: Record<string, number>): Contract
   return { level, word: STANDING.levels[level] ?? "new", title };
 }
 
+/** A contract's kind of work, as the tag on its card. */
+const WORK_WORDS: Record<Contract["work"], string> = { service: "Service", build: "Build", host: "Host", experiment: "Experiment" };
+const workTag = (k: Contract) => ({ text: WORK_WORDS[k.work], className: `work work-${k.work}` });
+
 function runningCard(station: Station, report: CampaignReport, k: ContractProgress): ContractCard {
+  const build = k.contract.work === "build";
   const lines: CardLine[] = [
     // A light per hold: green while held; red with how long it's been broken and how long until it fails.
+    // A Build contract's are targets: done or not yet.
     ...k.holds.map(
       (h): CardLine =>
-        h.met
+        build
+          ? { text: `${h.met ? "✓" : "✗"} ${h.label} · now ${h.now}`, tone: h.met ? "good" : "", kind: "hold", ...(h.moduleId === undefined ? {} : { moduleId: h.moduleId }) }
+          : h.met
           ? { text: `${h.label} · now ${h.now}`, tone: "good", kind: "hold", ...(h.moduleId === undefined ? {} : { moduleId: h.moduleId }) }
           : {
               text: `${h.label} · now ${h.now} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}`,
@@ -179,7 +189,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     title: k.contract.title,
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
-    tags: [],
+    tags: [workTag(k.contract)],
     terms: `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
     elapsed: { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used` },
     lines,
@@ -203,8 +213,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
 export function limitReached(report: CampaignReport): string | null {
   const running = report.contracts.length;
   if (running < report.runningLimit) return null;
-  const more = report.runningLimit < BOARD.runningWithMissionControl ? ` Mission control raises the limit to ${BOARD.runningWithMissionControl}.` : "";
-  return `${running} contracts are running, the most at once.${more}`;
+  return atLimitWords(running, report.unlocks.filter((u) => u.status === "developed").map((u) => u.id));
 }
 
 const WITHDRAWN = "Withdrawn by its sponsor while you were looking";
@@ -226,6 +235,7 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
     sponsor: k.sponsor,
     standing: standingOf(k.sponsor, report.standing),
     tags: [
+      workTag(k),
       ...(offer.held === "withdrawn" ? [{ text: "Withdrawn", className: "withdrawn" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
       ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),

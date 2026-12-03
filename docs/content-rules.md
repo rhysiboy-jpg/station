@@ -119,15 +119,17 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 - A contract names a fictional sponsor and says what's needed and why in one sentence (120 characters at most).
 - It uses the challenges' holds and goals, timed from acceptance, with a length in orbits.
+- It has a kind of work as well as its payment (commercial or research): **Service** (keep something running for its length), **Build** (have something done by its deadline), **Host** (take a payload or visitors aboard) or **Experiment** (run one in a lab rack). An experiment makes it an Experiment contract. **[tested]**
+- A Build contract's holds are targets: it's met the moment they all hold at once, and fails only at its deadline. A Build template is offered only when the station doesn't meet it yet. **[tested]**
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
 - A contract the starting station already meets pays at most $5M. **[tested]**
 - Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
 - The board offers only contracts the station could meet with what it has or can order (an experiment needs a lab, joined or on its way), plus at most `BOARD.teasers` it can't meet yet, shown greyed and not acceptable. **[tested]**
 - The first board, and each new chapter's, holds `BOARD.min` to `BOARD.max` offers (3 to 4). After that one new offer arrives every orbit; when the board then holds more than `BOARD.max` that aren't teasers, the oldest one not taken is withdrawn. **[tested]**
-- At most `BOARD.running` contracts run at once (3); the Mission control unlock raises it to `BOARD.runningWithMissionControl` (5). Contracts already running over the limit carry on. **[tested]**
+- The **Contract limit** is `BOARD.limitBase` (1), plus one for every `BOARD.crewPerContract` (2) crew aboard, plus `BOARD.missionControlContracts` (2) with the Mission control unlock. Contracts already running over the limit carry on. **[tested]**
 - There are more contracts than a full board holds, and at least one starter for the first board.
 - Contracts after the first board are generated from **Contract templates** (`src/sim/templates.ts`), and every generated contract obeys these rules. **[tested]** A template:
-  - is one kind of real station work (a sleep study, cool flames, Earth imaging), with a fictional **Sponsor** of the right kind; a company is named for its trade;
+  - is one kind of real station work (a sleep study, cool flames, Earth imaging), with a fictional **Sponsor** of the right kind; a company is named for its trade. It declares its kind of work; Service and Build templates are offered from chapter 1;
   - demands only the shared holds and goals or an experiment, as ranges the generator sizes from the station: at, or a step beyond, what it meets, never past what it can order. A temperature is never colder than `COLDEST_TARGET` (22 °C, 1 °C above the set point cooling holds modules at), and a complication never tightens one past it. Holds: crew, racks, cooler than; and, from the layout, equipment fitted (what it has, plus one or two where it has free hardpoints), a module online and one module cooler than (each a module it has, if it has any of those asked about), and docking ports free (one, or two if it has them). Goals: data sent;
   - has at least three brief shapes and two titles; a brief is one sentence of 120 characters or less once its blanks are filled ({crew}, {racks}, {celsius}, {gb}, {orbits}, {hours}, {min}, {max}, {count}, {equipment}, {module}, {ports});
   - pays a base, plus a rate per point of difficulty and per orbit; a penalty is a share of the reward (under 1 for commercial work);

@@ -1,4 +1,5 @@
-// A limit on running contracts (#123): 3 at once, 5 with Mission control.
+// The contract limit (#123, #143): one, plus one for every 2 crew aboard, plus
+// 2 with Mission control.
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -21,47 +22,56 @@ const ok = (result: CommandResult): Station => {
   return result.station;
 };
 
-/** The first campaign with `count` long, distinct offers on its board, and Mission control developed or not. */
-function offering(count: number, missionControl = false): Station {
+/** The first campaign with `crew` aboard, `count` long, distinct offers on its board, and Mission control developed or not. */
+function offering(count: number, crew: number, missionControl = false): Station {
   const base = createCampaign(1);
   const board = Array.from({ length: count }, (_, i) => ({
     offerId: 100 + i,
-    contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, orbits: 20 },
+    contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, holds: [], orbits: 20 },
   }));
-  return { ...base, campaign: { ...campaign(base), board, developed: missionControl ? ["mission-control"] : [] } };
+  const modules = base.modules.map((m) => (m.type === "habitat" ? { ...m, crew } : m));
+  return { ...base, modules, campaign: { ...campaign(base), board, developed: missionControl ? ["mission-control"] : [] } };
 }
 const acceptAll = (station: Station, ids: number[]) => ids.reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), station);
 
-describe("the running limit", () => {
-  it("runs at most 3 contracts at once, refusing a fourth with how many are running", () => {
-    const three = acceptAll(offering(4), [100, 101, 102]);
-    expect(campaign(three).contracts).toHaveLength(BOARD.running);
-    expect(campaignOf(three)?.runningLimit).toBe(3);
-
-    const fourth = applyCommand(three, { type: "accept-contract", offerId: 103 });
-    expect(fourth).toMatchObject({ ok: false, reason: "at-limit" });
-    if (!fourth.ok) expect(fourth.message).toBe("3 contracts are running, the most at once. Mission control raises the limit to 5.");
+describe("the contract limit", () => {
+  it("is one, plus one for every 2 crew aboard", () => {
+    expect(BOARD).toMatchObject({ limitBase: 1, crewPerContract: 2, missionControlContracts: 2 });
+    expect(campaignOf(offering(1, 0))?.runningLimit).toBe(1);
+    expect(campaignOf(offering(1, 1))?.runningLimit).toBe(1);
+    expect(campaignOf(offering(1, 2))?.runningLimit).toBe(2);
+    expect(campaignOf(offering(1, 5))?.runningLimit).toBe(3);
+    expect(campaignOf(offering(1, 6))?.runningLimit).toBe(4);
   });
 
-  it("runs 5 with Mission control developed", () => {
-    const five = acceptAll(offering(6, true), [100, 101, 102, 103, 104]);
-    expect(campaign(five).contracts).toHaveLength(BOARD.runningWithMissionControl);
-    expect(campaignOf(five)?.runningLimit).toBe(5);
+  it("refuses one past the limit, saying how many are running and what raises it", () => {
+    const two = acceptAll(offering(3, 2), [100, 101]);
+    expect(campaign(two).contracts).toHaveLength(2);
 
-    const sixth = applyCommand(five, { type: "accept-contract", offerId: 105 });
-    expect(sixth).toMatchObject({ ok: false, reason: "at-limit", message: "5 contracts are running, the most at once." });
+    const third = applyCommand(two, { type: "accept-contract", offerId: 102 });
+    expect(third).toMatchObject({ ok: false, reason: "at-limit" });
+    if (!third.ok) expect(third.message).toBe("2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
   });
 
-  it("Mission control is a chapter 2 unlock with something to develop", () => {
+  it("adds 2 with Mission control developed", () => {
+    const four = acceptAll(offering(5, 2, true), [100, 101, 102, 103]);
+    expect(campaignOf(four)?.runningLimit).toBe(4);
+
+    const fifth = applyCommand(four, { type: "accept-contract", offerId: 104 });
+    expect(fifth).toMatchObject({ ok: false, reason: "at-limit", message: "4 contracts are running, the most at once. Every 2 crew aboard raise the limit by one." });
+  });
+
+  it("Mission control is a chapter 2 unlock with something to develop, described by what it adds", () => {
     expect(UNLOCKS["mission-control"]).toMatchObject({ name: "Mission control", chapter: 2 });
     expect(UNLOCKS["mission-control"].price).toBeGreaterThan(0);
+    expect(UNLOCKS["mission-control"].description).toContain("2 more contracts");
   });
 
-  it("an older save running more than the limit carries on with all of them", () => {
-    // Four running, as a save from before the limit could have.
-    const four = acceptAll(offering(5, true), [100, 101, 102, 103]);
-    const older = { ...four, campaign: { ...campaign(four), developed: [] } };
-    const loaded = loadStation(saveStation(older));
+  it("contracts running over a new, lower limit carry on", () => {
+    // Four running with 6 crew; then the crew drop to 2.
+    const four = acceptAll(offering(5, 6), [100, 101, 102, 103]);
+    const fewer = { ...four, modules: four.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 2 } : m)) };
+    const loaded = loadStation(saveStation(fewer));
     if (!loaded.ok) throw new Error(loaded.message);
 
     const later = advance(loaded.station, TICKS_PER_ORBIT);

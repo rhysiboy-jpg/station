@@ -24,7 +24,7 @@ import { templateOf } from "./generator";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
 import type { CampaignState } from "./campaign";
-import type { ModuleId, Station } from "./station";
+import { crewOf, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** An accepted contract in progress. */
@@ -110,8 +110,9 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
         label: holdLabel(hold),
         ...reading,
         ...holdNow(station, hold, reading.value),
-        ticksToFail: reading.met ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
-        brokenTicks: reading.met ? 0 : (run.lapses[i] ?? 0),
+        // A Build contract's holds are targets, never broken.
+        ticksToFail: reading.met || contract.work === "build" ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
+        brokenTicks: reading.met || contract.work === "build" ? 0 : (run.lapses[i] ?? 0),
       };
     }),
     goals: contract.goals.map((goal) => goalReading(station, run, goal)),
@@ -119,9 +120,19 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
   };
 }
 
-/** Most contracts that can run at once: more with Mission control developed (#123). */
-export function runningLimit(c: Pick<CampaignState, "developed">): number {
-  return c.developed.includes("mission-control") ? BOARD.runningWithMissionControl : BOARD.running;
+/**
+ * The contract limit: the most contracts that can run at once. One, plus one
+ * for every 2 crew aboard, plus 2 with Mission control developed (#143).
+ */
+export function runningLimit(station: Station): number {
+  const missionControl = station.campaign?.developed.includes("mission-control") ?? false;
+  return BOARD.limitBase + Math.floor(crewOf(station.modules) / BOARD.crewPerContract) + (missionControl ? BOARD.missionControlContracts : 0);
+}
+
+/** Why no more contracts can be accepted: how many are running, and what would raise the limit. */
+export function atLimitWords(running: number, developed: readonly UnlockId[]): string {
+  const more = developed.includes("mission-control") ? "" : ` Mission control adds ${BOARD.missionControlContracts}.`;
+  return `${running} contracts are running, the most at once. Every ${BOARD.crewPerContract} crew aboard raise the limit by one.${more}`;
 }
 
 export function acceptContract(station: Station, offerId: number, reward?: number): ContractResult {
@@ -132,11 +143,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   if (offer.teaser && !canMeet(station, offer.contract)) {
     return refuse("not-yet", `${offer.contract.title} needs a lab: develop and dock one first.`);
   }
-  const limit = runningLimit(c);
-  if (c.contracts.length >= limit) {
-    const more = limit < BOARD.runningWithMissionControl ? ` Mission control raises the limit to ${BOARD.runningWithMissionControl}.` : "";
-    return refuse("at-limit", `${c.contracts.length} contracts are running, the most at once.${more}`);
-  }
+  if (c.contracts.length >= runningLimit(station)) return refuse("at-limit", atLimitWords(c.contracts.length, c.developed));
   const choices = offer.contract.rewardChoices;
   if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
     return refuse("no-such-reward", "That isn't one of the rewards on offer.");
@@ -275,6 +282,14 @@ export function judgeContracts(
       else if (step.kind === "delivered") ended.push({ ...delivered(contract, step.quality), contract, met: true });
       else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false });
       else finish(false, step.reason);
+      continue;
+    }
+    if (contract.work === "build") {
+      // A Build contract's holds are targets: met the moment they all hold at once.
+      const short = contract.holds.find((hold) => !holdReading(before, hold, power).met);
+      if (!short) finish(true);
+      else if (timeUp) finish(false, `"${holdLabel(short)}" wasn't done in time`);
+      else running.push(run);
       continue;
     }
     const lapses = contract.holds.map((hold, i) => (holdReading(before, hold, power).met ? 0 : (run.lapses[i] ?? 0) + 1));

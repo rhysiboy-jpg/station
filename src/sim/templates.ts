@@ -3,7 +3,7 @@
 // ranges over the contract holds and goals), how long it runs, its titles and
 // several shapes of brief with blanks, and how its reward scales with
 // difficulty. The generator fills one in for the station as it is.
-import type { EquipmentTypeId, ModuleTypeId } from "./content";
+import type { ContractWork, EquipmentTypeId, ModuleTypeId } from "./content";
 
 /** Who asks: a fictional organisation of this kind. Companies are named for their trade. */
 export type SponsorKind = "agency" | "company" | "university";
@@ -43,6 +43,8 @@ export type ComplicationTemplate =
 export interface ContractTemplate {
   id: string;
   kind: "commercial" | "research";
+  /** Its kind of work. A Build template's demands are targets, sized a step beyond what the station meets. */
+  work: ContractWork;
   /** Offered only from this chapter on. */
   fromChapter: number;
   sponsor: SponsorKind;
@@ -71,6 +73,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "crew-health",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Biomedical",
@@ -92,6 +95,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "optics-coating",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Optics",
@@ -113,6 +117,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "ground-relay",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Telecom",
@@ -134,6 +139,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "alloy-furnace",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Materials",
@@ -155,6 +161,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "earth-imaging",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "agency",
     demands: [{ kind: "crew" }, { kind: "downlinked" }],
@@ -175,6 +182,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "detector-calibration",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Instruments",
@@ -196,6 +204,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "protein-crystals",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "agency",
     demands: [{ kind: "experiment", rackHours: [4, 8], bandWidth: [3, 5], dataGB: [2, 3] }],
@@ -215,6 +224,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "combustion",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "university",
     demands: [{ kind: "experiment", rackHours: [3, 6], bandWidth: [4, 7], dataGB: [2, 4] }],
@@ -234,6 +244,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "cell-culture",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "university",
     demands: [{ kind: "experiment", rackHours: [6, 10], bandWidth: [2, 4], dataGB: [2, 3] }],
@@ -253,6 +264,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "broadcast-relay",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Broadcast",
@@ -271,6 +283,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "solar-cells",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Energy",
@@ -289,6 +302,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "module-certification",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "agency",
     demands: [{ kind: "online", modules: ["life-support", "habitat", "lab"] }, { kind: "crew" }],
@@ -306,6 +320,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "visiting-vehicle",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "agency",
     demands: [{ kind: "portsFree" }],
@@ -323,6 +338,7 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
   {
     id: "cold-store",
     kind: "commercial",
+    work: "service",
     fromChapter: 1,
     sponsor: "company",
     trade: "Pharma",
@@ -337,6 +353,81 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     reward: { base: 3, perDifficulty: 5, perOrbit: 0.4, publicInterest: 0 },
     penaltyShare: 0.35,
     complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 4], payShare: 0.5, texts: ["More samples are on the way: keep them cold {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    id: "relay-mast",
+    kind: "commercial",
+    work: "build",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Telecom",
+    demands: [{ kind: "fitted", equipment: "antenna" }],
+    orbits: [6, 10],
+    titles: ["Relay mast", "Antenna upgrade", "Network node"],
+    briefs: [
+      "Have {count} {equipment} fitted and working within {orbits} orbits, to join a new relay network.",
+      "A new network wants a node in orbit: {count} {equipment} fitted and working within {orbits} orbits.",
+      "Fit the station out with {count} working {equipment} within {orbits} orbits, for a relay service.",
+    ],
+    reward: { base: 4, perDifficulty: 4, perOrbit: 0.2, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The relay network is growing: {count} {equipment} fitted and working by the deadline, for more pay."] }],
+  },
+  {
+    id: "power-upgrade",
+    kind: "commercial",
+    work: "build",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Energy",
+    demands: [{ kind: "fitted", equipment: "solar-panel" }],
+    orbits: [6, 10],
+    titles: ["Power upgrade", "Array extension", "New panel trial"],
+    briefs: [
+      "Have {count} {equipment} fitted and working within {orbits} orbits, to trial a new panel mount.",
+      "Extend the arrays: {count} {equipment} fitted and working within {orbits} orbits.",
+      "A panel maker wants its mounts proven: {count} working {equipment} within {orbits} orbits.",
+    ],
+    reward: { base: 4, perDifficulty: 4, perOrbit: 0.2, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The panel trial is going well: they want {count} {equipment} fitted and working by the deadline, for more pay."] }],
+  },
+  {
+    id: "cooling-upgrade",
+    kind: "commercial",
+    work: "build",
+    fromChapter: 1,
+    sponsor: "company",
+    trade: "Thermal",
+    demands: [{ kind: "fitted", equipment: "radiator" }],
+    orbits: [6, 10],
+    titles: ["Cooling upgrade", "Radiator trial", "Heat rejection test"],
+    briefs: [
+      "Have {count} {equipment} fitted and working within {orbits} orbits, to test a new coolant loop.",
+      "A radiator maker wants its panels flown: {count} working {equipment} within {orbits} orbits.",
+      "Shed more heat: {count} {equipment} fitted and working within {orbits} orbits.",
+    ],
+    reward: { base: 4, perDifficulty: 4, perOrbit: 0.2, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The coolant loop needs more area: {count} {equipment} fitted and working by the deadline, for more pay."] }],
+  },
+  {
+    id: "crew-expansion",
+    kind: "commercial",
+    work: "build",
+    fromChapter: 1,
+    sponsor: "agency",
+    demands: [{ kind: "crew" }],
+    orbits: [8, 14],
+    titles: ["Crew expansion", "Bigger crew", "Staffing up"],
+    briefs: [
+      "Have {crew} crew aboard within {orbits} orbits, ready for a longer programme of work.",
+      "The agency wants a bigger team in orbit: {crew} crew aboard within {orbits} orbits.",
+      "Grow the crew to {crew} within {orbits} orbits, with beds and seats for them all.",
+    ],
+    reward: { base: 5, perDifficulty: 5, perOrbit: 0.2, publicInterest: 1 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "tighter", at: [0.3, 0.5], payShare: 0.5, texts: ["The programme is growing: {crew} crew aboard by the deadline, for more pay."] }],
   },
 ];
 

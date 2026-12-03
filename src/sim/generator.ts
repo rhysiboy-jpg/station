@@ -246,6 +246,8 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   let experiment: Contract["experiment"];
   let difficulty = 0;
   let alreadyMet = true;
+  // A Build contract always asks for something the station doesn't have yet.
+  const least = template.work === "build" ? 1 : 0;
   // The sponsor first: standing with them shapes what they ask and pay.
   const names = cast[template.sponsor];
   const first = names[Math.floor(draw() * names.length)] ?? "Independent";
@@ -255,7 +257,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
   for (const demand of template.demands) {
     // A step beyond what it meets, half the time; more often for a trusted
     // sponsor, and a favoured one may ask two.
-    const step = draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0;
+    const step = Math.max(least, draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0);
     const sized = (SIZE[demand.kind] as (d: Demand, x: SizeContext) => Sized)(demand, { cap, step, draw, between, orbits });
     if (sized.hold) holds.push(sized.hold);
     if (sized.goal) goals.push(sized.goal);
@@ -291,6 +293,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     id: `${template.id}#${serial}`,
     template: template.id,
     kind: template.kind,
+    work: template.work,
     sponsor,
     title,
     brief,
@@ -362,6 +365,15 @@ export const starters = (): Contract[] => CONTRACTS.filter((k) => "starter" in k
 
 /** Story contracts: the hand-written ones, offered in their chapter (or any, without one). */
 export const storiesFor = (chapter: number): Contract[] => CONTRACTS.filter((k) => !("fromChapter" in k) || k.fromChapter <= chapter);
+
+/**
+ * Whether the station has room to do a Build template's work: a step beyond
+ * what it meets, never past what it could order. Other templates always fit.
+ */
+export function buildable(t: ContractTemplate, cap: Capability): boolean {
+  if (t.work !== "build") return true;
+  return t.demands.every((d) => (d.kind === "crew" ? cap.crew < 8 : d.kind === "fitted" ? (cap.freeHardpoints ?? 0) > 0 : true));
+}
 
 /** Whether a template's contracts need a lab (an experiment). */
 export const needsLab = (t: ContractTemplate) => t.demands.some((d) => d.kind === "experiment");

@@ -277,7 +277,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     contracts: c.contracts.map((run) => contractProgress(station, run, power ?? powerReport(station, false))),
     completed: c.completed,
     resting: c.resting,
-    runningLimit: runningLimit(c),
+    runningLimit: runningLimit(station),
     arrivals: c.arrivals,
     outcomes: c.outcomes,
     cargoShips: station.modules

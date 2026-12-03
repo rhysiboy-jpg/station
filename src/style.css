@@ -422,6 +422,7 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .contract .standing { text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .contract .standing-1 { color: var(--good); }
 .contract .standing-2 { color: var(--sun); }
+.contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 
 /* The campaign's chapter: milestones and mission control's briefing. */

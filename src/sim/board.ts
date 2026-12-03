@@ -2,7 +2,7 @@
 // each orbit, the oldest untaken withdrawn from a full board, and a teaser of
 // what the station can't meet yet. Campaign only.
 import { BOARD, type Contract } from "./content";
-import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
+import { buildable, capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
 import { randomStream } from "./random";
 import type { ContractTemplate } from "./templates";
 import type { CampaignState } from "./campaign";
@@ -77,7 +77,7 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
   const offers = () => board.filter((o) => !o.teaser).length;
   const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
   const open = templatesFor(ch).filter((t) => !away.has(t.id));
-  const templates = open.filter((t) => !needsLab(t) || cap.lab);
+  const templates = open.filter((t) => (!needsLab(t) || cap.lab) && buildable(t, cap));
   const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k));
   takeOut(board, templates, stories);
   while (offers() < upTo && (templates.length > 0 || stories.length > 0)) {

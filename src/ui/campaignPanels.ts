@@ -368,7 +368,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number): string {
     ? `<div class="complication"><small>${card.complication.text}</small><span class="reward-choices">${card.complication.actions.map(button).join("")}</span></div>`
     : "";
   return (
-    `<div class="contract running"><span><strong>${card.title}</strong> ${sponsor}<br /><small>${card.terms}</small></span>${buttons}` +
+    `<div class="contract running"><span><strong>${card.title}</strong> ${sponsor}${card.tags.map((t) => ` <small class="${t.className}">${t.text}</small>`).join("")}<br /><small>${card.terms}</small></span>${buttons}` +
     `<span class="job-bar contract-bar" title="${card.elapsed?.title ?? ""}"><span style="width:${share}%"></span></span>` +
     `<ul class="conditions">${[...tracked, ...picker, ...rest].join("")}</ul>${comp}</div>`
   );

@@ -148,6 +148,11 @@ const HOLD_KINDS: {
     valueText: String,
     now: String,
     need: (hold) => `${hold.atLeast} ${plural(EQUIPMENT_TYPES[hold.equipment].name.toLowerCase(), hold.atLeast)}`,
+    // One more: a Build contract's sponsor wanting another.
+    tighten: (hold) => ({
+      hold: { kind: "fitted", equipment: hold.equipment, atLeast: hold.atLeast + 1 },
+      blanks: { count: String(hold.atLeast + 1), equipment: plural(EQUIPMENT_TYPES[hold.equipment].name.toLowerCase(), hold.atLeast + 1) },
+    }),
     fields: { equipment: "equipment", atLeast: "whole" },
   },
   online: {

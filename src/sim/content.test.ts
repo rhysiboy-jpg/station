@@ -27,6 +27,7 @@ import {
   EXPERIMENT_PASS,
   UNLOCKS,
   CHAPTERS,
+  CONTRACT_TEMPLATES,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -276,6 +277,19 @@ describe("contracts (rule C2)", () => {
     expect(c.holds.length + c.goals.length + ("experiment" in c ? 1 : 0)).toBeGreaterThan(0);
     expect(c.penalty.money + c.penalty.publicInterest).toBeGreaterThan(0);
     if (c.kind === "commercial") expect(c.reward.money).toBeGreaterThan(c.penalty.money);
+  });
+
+  it("each has a kind of work: an experiment makes it an Experiment contract", () => {
+    for (const c of [...CONTRACTS, ...CONTRACT_TEMPLATES]) {
+      expect(["service", "build", "host", "experiment"], c.id).toContain(c.work);
+      const experiment = "experiment" in c || ("demands" in c && c.demands.some((d) => d.kind === "experiment"));
+      expect(c.work === "experiment", c.id).toBe(experiment);
+    }
+  });
+
+  it("Service and Build templates are offered from chapter 1", () => {
+    for (const work of ["service", "build"] as const) expect(CONTRACT_TEMPLATES.some((t) => t.work === work && t.fromChapter === 1), work).toBe(true);
+    expect(CONTRACT_TEMPLATES.filter((t) => t.work === "build").length).toBeGreaterThanOrEqual(4);
   });
 
   it("there are enough for a full board, and a starter for the first one", () => {

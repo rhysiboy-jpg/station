@@ -192,14 +192,14 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(page.locator("#window")).toBeVisible();
 });
 
-test("in a campaign, at 3 running contracts an offer can't be accepted, and the board says why (#123)", async ({ page }) => {
+test("in a campaign, at the contract limit an offer can't be accepted, and the board says why (#123, #143)", async ({ page }) => {
   await load(page, atContractLimit(), "full.json");
   const contracts = await win(page, "contracts");
-  const offer = contracts.locator(".offer", { hasText: "Study 3" });
+  const offer = contracts.locator(".offer", { hasText: "Study 2" });
   const accept = offer.getByRole("button", { name: "Accept" });
   await expect(accept).toBeDisabled();
-  await expect(accept).toHaveAttribute("title", "3 contracts are running, the most at once. Mission control raises the limit to 5.");
-  await expect(contracts).toContainText("Running 3 of 3 at most.");
+  await expect(accept).toHaveAttribute("title", "2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
+  await expect(contracts).toContainText("Running 2 of 2 at most.");
 });
 
 test("in a campaign, the Money window breaks each orbit's money down, a payout and funding included (#122)", async ({ page }) => {
@@ -379,8 +379,11 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   // A title and sponsor, a one-sentence brief ending in a full stop, and its terms.
   expect(text).toMatch(/\d+ orbits · ((pays \$\d+(\.\d)?M|choose a reward) · fee \$\d+(\.\d)?M|research)/);
   expect(text).not.toMatch(/[{}]/);
+  // Its kind of work, tagged.
+  await expect(generated.locator(".work")).toHaveText(/^(Service|Build)$/);
   const title = (await generated.locator("strong").textContent()) ?? "";
   // Accept, or its first reward if it offers a choice.
   await generated.locator("button[data-accept]").first().click();
   await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
+  await expect(contracts.locator(".running", { hasText: title }).locator(".work")).toHaveText(/^(Service|Build)$/);
 });
