@@ -414,6 +414,10 @@ _Avoid_: Degradation, decay
 Space debris hitting a **Module**, damaging its **Equipment** or making a **Leak**. Most comes from the **Station**'s front, the direction of travel. **Shielding** reduces the risk.
 _Avoid_: Impact, meteor
 
+**Debris crossing**:
+A forecast stretch when the **Station**'s orbit passes through a cloud of debris, several times over a few **Orbits**, with far more **Debris strikes** than usual. Mission control warns of it well ahead, so the station can prepare.
+_Avoid_: Debris storm, meteor shower
+
 **Shielding**:
 Protection fitted to a **Module** that makes **Debris strikes** less likely to do damage. It matters most on the front of the **Station**.
 _Avoid_: Armour, whipple (fine in flavour text)
