@@ -1,5 +1,6 @@
 // Campaign contracts: the board, accepting, progress, outcomes, rewards, complications and standing.
 import {
+  advance,
   capabilityOf,
   CONTRACT_TEMPLATES,
   contractById,
@@ -144,6 +145,37 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await expect(open).toHaveCount(offered, { timeout: 30_000 });
 });
 
+test("in a campaign, the board holds still while Contracts is open: a dropped offer stays, greyed, and a new one joins at the end (#133)", async ({ page }) => {
+  test.setTimeout(60_000);
+  // A full board of 4, a little before the orbit ends.
+  const start = createCampaign(1);
+  const base = advance(start, TICKS_PER_ORBIT - (start.tick % TICKS_PER_ORBIT) - 120);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const board = [0, 1, 2, 3].map((i) => ({ offerId: c.nextOfferId + i, contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}` } }));
+  await load(page, { ...base, campaign: { ...c, board, nextOfferId: c.nextOfferId + 4 } }, "full.json");
+
+  const contracts = await win(page, "contracts");
+  const offers = contracts.locator(".offer");
+  await expect(offers).toHaveCount(4);
+  await page.locator('[data-speed="10"]').click();
+  // The orbit ends: Study 0, the oldest, is taken off the board but stays where it was; the new offer joins at the end.
+  await expect(contracts.locator(".offer.fresh")).toHaveCount(1, { timeout: 30_000 });
+  await page.locator('[data-speed="0"]').click();
+  await expect(offers).toHaveCount(5);
+  await expect(offers.first()).toContainText("Study 0");
+  await expect(offers.first()).toHaveClass(/gone/);
+  await expect(offers.first()).toContainText("Taken off the board");
+  await expect(offers.first().getByRole("button", { name: "Accept" })).toBeDisabled();
+  await expect(offers.last()).toContainText("New");
+
+  // Closed and opened again, it shows the board as it is.
+  await page.locator("#window-close").click();
+  await win(page, "contracts");
+  await expect(offers).toHaveCount(4);
+  await expect(contracts.locator(".offer.gone, .offer.fresh")).toHaveCount(0);
+  await expect(contracts).not.toContainText("Study 0");
+});
+
 test("in a campaign, a running contract shows its time used, a light per hold, and a met contract's notice", async ({ page }) => {
   // Sleep study: 6 orbits, nearly all used.
   await load(page, sleepStudyRunning(6 * TICKS_PER_ORBIT - 300), "sleep.json");
@@ -208,19 +240,21 @@ test("in a campaign, the Contracts button fills for the contract closest to fini
   await expect(fill).toHaveClass(/alert/);
 });
 
-test("in a campaign, a met contract's card fades after about 8 seconds, and stays while hovered (#120)", async ({ page }) => {
+test("in a campaign, a met contract's card fades after about 8 seconds, pausing while hovered (#120, #136)", async ({ page }) => {
   await load(page, sleepStudyRunning(6 * TICKS_PER_ORBIT - 300), "sleep.json");
   await page.locator('[data-speed="10"]').click();
   const notice = page.locator(".notice.outcome.met");
   await expect(notice).toBeVisible({ timeout: 15_000 });
   await expect(notice).toHaveAttribute("data-fades", "8000");
-  // Hovered, it stays past its time.
+  // Five of its eight seconds go by, then hovered, it stays past its time.
+  await page.waitForTimeout(5_000);
   await notice.hover();
   await page.waitForTimeout(9_000);
   await expect(notice).toBeVisible();
-  // Left alone, it goes.
+  // Left alone, it goes with the time it had left, not a fresh 8 seconds.
   await page.mouse.move(5, 450);
-  await expect(notice).toBeHidden({ timeout: 10_000 });
+  await expect(notice).toBeVisible();
+  await expect(notice).toBeHidden({ timeout: 6_000 });
 });
 
 test("in a campaign, a failing hold shows its reading now, and hovering it points out the module (#120)", async ({ page }) => {

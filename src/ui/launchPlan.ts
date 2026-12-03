@@ -16,9 +16,11 @@ import {
   MODULE_COSTS,
   MODULE_TYPES,
   moduleUnlocked,
+  primaryRole,
   stationReadings,
   vehicleCannotCarry,
   type Command,
+  type EquipmentRole,
   type EquipmentTypeId,
   type LaunchReport,
   type LaunchVehicleId,
@@ -46,13 +48,42 @@ export const SUPPLY_STEP = 10;
 /** Most crew one launch can bring: the most seats any vehicle has. */
 const MOST_CREW = Math.max(...Object.values(LAUNCH_VEHICLES).map((v) => v.seats));
 
-/** Equipment by what it's for, in the order the planner lists it. */
-export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = [
-  { title: "Power", items: ["solar-panel", "battery"] },
-  { title: "Cooling", items: ["radiator"] },
-  { title: "Life support", items: ["oxygen-generator", "water-recycler"] },
-  { title: "Science and data", items: ["lab-rack", "data-storage", "antenna"] },
-];
+/** The planner's group for each role a piece of equipment can mainly have (#107). */
+const ROLE_GROUP: Record<EquipmentRole, string> = {
+  "makes-power": "Power",
+  "stores-power": "Power",
+  "rejects-heat": "Cooling",
+  "makes-air": "Life support",
+  "recycles-water": "Life support",
+  "makes-data": "Science",
+  "sends-data": "Comms",
+  "stores-data": "Records",
+};
+const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Other"];
+
+/** Equipment by what it mainly does, in the order the planner lists it; empty groups left out (#134). */
+export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = GROUP_ORDER.map((title) => ({
+  title,
+  items: (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
+    const role = primaryRole(id);
+    return (role ? ROLE_GROUP[role] : "Other") === title;
+  }),
+})).filter((g) => g.items.length > 0);
+
+const lower = (vehicle: LaunchVehicleId) => LAUNCH_VEHICLES[vehicle].name.toLowerCase();
+
+/** Why the cheapest vehicle that fits is that one: what on the plan needs it (#134). */
+function whyPicked(vehicle: LaunchVehicleId, m: Manifest): string {
+  const name = LAUNCH_VEHICLES[vehicle].name;
+  if (m.crew) return `${name}: carries ${m.crew} crew.`;
+  if (m.module) return `${name}: carries the ${MODULE_TYPES[m.module].name.toLowerCase()}.`;
+  // The nearest cheaper vehicle that would have flown it but for its mass.
+  const tooSmall = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[])
+    .filter((id) => LAUNCH_VEHICLES[id].price < LAUNCH_VEHICLES[vehicle].price && vehicleCannotCarry(id, m)?.reason === "too-heavy")
+    .sort((a, b) => LAUNCH_VEHICLES[b].price - LAUNCH_VEHICLES[a].price)[0];
+  if (tooSmall) return `${name}: ${Math.round(manifestMass(m)).toLocaleString("en")} kg is more than the ${lower(tooSmall)} carries.`;
+  return `${name}: the cheapest that can carry it.`;
+}
 
 export const emptyPlan = (): Plan => ({ launchId: null, vehicle: null, window: null, manifest: { equipment: {}, food: 0, water: 0 } });
 
@@ -68,7 +99,7 @@ export const planFor = (launch: LaunchReport): Plan => ({
 function keepingFit(plan: Plan, manifest: Manifest): Plan {
   const { note: _old, ...rest } = plan;
   if (plan.vehicle && vehicleCannotCarry(plan.vehicle, manifest)) {
-    return { ...rest, vehicle: null, manifest, note: `Switched to the cheapest vehicle that fits: the ${LAUNCH_VEHICLES[plan.vehicle].name.toLowerCase()} can't carry that.` };
+    return { ...rest, vehicle: null, manifest, note: `Switched to the cheapest vehicle that fits: the ${lower(plan.vehicle)} can't carry that.` };
   }
   return { ...rest, manifest };
 }
@@ -157,9 +188,9 @@ export function planView(station: Station, plan: Plan): PlanView {
   const vehicle = plan.vehicle ?? (pick.ok ? pick.vehicle : null);
   const vehicleWhy =
     plan.vehicle !== null
-      ? `Flies on the ${LAUNCH_VEHICLES[plan.vehicle].name.toLowerCase()}, as chosen.`
+      ? `${LAUNCH_VEHICLES[plan.vehicle].name}: as chosen.`
       : pick.ok
-        ? `Flies on the ${LAUNCH_VEHICLES[pick.vehicle].name.toLowerCase()}: the cheapest that can carry it.`
+        ? whyPicked(pick.vehicle, m)
         : pick.reason === "empty-launch"
           ? "The cheapest vehicle that can carry it is picked once something is on it."
           : pick.message;

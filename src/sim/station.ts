@@ -44,6 +44,10 @@ export interface Air {
   co2: number;
 }
 
+/** What can drive the crew out of the last module they had to leave: a reading gone red, or no room fit to hold them. The one list of them. */
+export const ABANDON_CAUSES = ["temperature", "o2", "co2", "water", "food", "room"] as const;
+export type AbandonCause = (typeof ABANDON_CAUSES)[number];
+
 export interface Station {
   orbit: OrbitType;
   /** Ticks run since the station was created. */
@@ -83,7 +87,7 @@ export interface Station {
   /** Everyone has left. The only game over. */
   abandoned: boolean;
   /** What drove the crew out of the last module they had to leave, once abandoned. */
-  abandonedBecause: "temperature" | "o2" | "co2" | "water" | "food" | "room" | null;
+  abandonedBecause: AbandonCause | null;
   difficulty: Difficulty;
   /** Campaign state, or null in the sandbox. */
   campaign: CampaignState | null;

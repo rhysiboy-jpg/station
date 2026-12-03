@@ -23,7 +23,7 @@ import {
   type EquipmentTypeId,
   type ModuleTypeId,
 } from "./content";
-import { nextRandom } from "./random";
+import { randomStream } from "./random";
 import { tightenHold, warmestOf } from "./challenge";
 import { does } from "./equipmentRoles";
 import { freeDockingPorts } from "./docking";
@@ -115,12 +115,7 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
 
 /** A campaign's cast of sponsors: a few of each kind, drawn from its seed, the same every time. */
 export function sponsorsFor(seed: number): Record<SponsorKind, string[]> {
-  let state = (seed ^ 0x5bd1e995) >>> 0;
-  const draw = () => {
-    const r = nextRandom(state);
-    state = r.state;
-    return r.value;
-  };
+  const { draw } = randomStream((seed ^ 0x5bd1e995) >>> 0);
   const cast = {} as Record<SponsorKind, string[]>;
   for (const kind of Object.keys(SPONSOR_WORDS) as SponsorKind[]) {
     const words = SPONSOR_WORDS[kind];

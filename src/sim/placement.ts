@@ -121,7 +121,7 @@ export interface Connection {
  * The connections a resource passes through: none to a module still docking,
  * and only air to one waiting for its hook-up spacewalk.
  */
-export function linksFor(station: Station, resource: Resource): Connection[] {
+export function connectionsFor(station: Station, resource: Resource): Connection[] {
   const stage = new Map(station.modules.map((m) => [m.id, m.attachment?.stage]));
   const passes = (id: ModuleId) => {
     const s = stage.get(id);

@@ -18,7 +18,7 @@ import {
   type Station,
   stationReadings,
 } from "../sim";
-import { contractCards, money, type CardAction, type CardLine, type ContractCard } from "./contractCards";
+import { contractCards, money, type CardAction, type CardLine, type ContractCard, type ShownOffer } from "./contractCards";
 import { chooseVehicle, chooseWindow, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { patch } from "./patch";
 
@@ -100,11 +100,15 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   const contractsEl = document.getElementById("contracts") as HTMLElement;
   /** The commands the contracts window's buttons send, by their data-action index. */
   let cardCommands: Command[] = [];
+  /** The offers shown while the window stays open, so the board holds still (#133); null while it's closed. */
+  let heldOffers: ShownOffer[] | null = null;
   contractsEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
     if (!button) return;
     // Each button sends the command its card gave it.
     const command = button.dataset.action === undefined ? undefined : cardCommands[Number(button.dataset.action)];
+    // An offer taken leaves the board as accepted, not as gone.
+    if (command?.type === "accept-contract") heldOffers = heldOffers?.filter((o) => o.offerId !== command.offerId) ?? null;
     if (command) actions.run(command);
   });
   // Choosing the rack an experiment runs in ("" pauses it).
@@ -310,7 +314,9 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         });
       render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
 
-      const { cards, notes } = contractCards(station, c);
+      const open = contractsEl.closest("[hidden]") === null;
+      const { cards, notes, offers } = contractCards(station, c, open ? heldOffers : null);
+      heldOffers = open ? offers : null;
       cardCommands = [];
       const html = [...cards.map((card) => cardHtml(card, (command) => cardCommands.push(command) - 1)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
       render(contractsEl, html.join(""));
@@ -337,7 +343,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number): string {
   const tags = card.tags.map((t) => ` <small class="${t.className}">${t.text}</small>`).join("");
   if (card.state !== "running") {
     return (
-      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}"><span><strong>${card.title}</strong> ${sponsor}${tags}<br />` +
+      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}"><span><strong>${card.title}</strong> ${sponsor}${tags}<br />` +
       `<small>${card.brief ?? ""}</small><br /><small>${card.terms}</small>${needsHtml(card)}</span>${buttons}</div>`
     );
   }

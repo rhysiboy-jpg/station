@@ -12,7 +12,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { complicationWords, contractCards, outcomeWords, rewardWords } from "./contractCards";
+import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -125,5 +125,41 @@ describe("contract wording, shared with the notices", () => {
     expect(outcomeWords({ ...base, met: true, reason: null, money: 4 })).toBe("✓ Sleep study met: +$4.0M.");
     expect(outcomeWords({ ...base, met: false, reason: "abandoned", money: -1 })).toBe("✕ Sleep study abandoned: −$1.0M.");
     expect(outcomeWords({ ...base, met: false, reason: "time ran out", money: -1, publicInterest: -2 })).toBe("✕ Sleep study failed: time ran out. −$1.0M, −2 interest.");
+  });
+});
+
+describe("the board held while the Contracts window is open (#133)", () => {
+  const study = (offerId: number, teaser?: true) => ({ offerId, contract: { ...contractById("sleep-study"), id: `study-${offerId}`, title: `Study ${offerId}` }, ...(teaser ? { teaser } : {}) });
+  const ids = (offers: { offerId: number; held?: string }[]) => offers.map((o) => `${o.offerId}${o.held ? ` ${o.held}` : ""}`);
+
+  it("just opened, shows the board as it is, teasers last", () => {
+    expect(ids(heldBoard(null, [study(1, true), study(2), study(3)]))).toEqual(["2", "3", "1"]);
+  });
+
+  it("keeps each offer in its place, marks one taken off as gone and a new one as new, at the end", () => {
+    const opened = heldBoard(null, [study(1), study(2), study(3)]);
+    // An orbit passes: offer 1 drops off and offer 4 arrives.
+    const later = heldBoard(opened, [study(2), study(3), study(4)]);
+    expect(ids(later)).toEqual(["1 gone", "2", "3", "4 fresh"]);
+    // Held again, it stays that way.
+    expect(ids(heldBoard(later, [study(2), study(3), study(4)]))).toEqual(["1 gone", "2", "3", "4 fresh"]);
+  });
+
+  it("a gone offer reads as taken off the board and can't be accepted", () => {
+    const station = offering(study(2));
+    const report = campaignOf(station);
+    if (!report) throw new Error("not a campaign");
+    const shown = contractCards(station, report).offers;
+    const { cards } = contractCards({ ...station, campaign: { ...campaign(station), board: [] } }, { ...report, board: [] }, [...shown, ...heldBoard(null, [study(9)])]);
+    const gone = cards.find((c) => c.title === "Study 2");
+    expect(gone).toMatchObject({ held: "gone", tags: expect.arrayContaining([expect.objectContaining({ text: "Taken off the board" })]) });
+    expect(gone?.actions.every((a) => a.command === null)).toBe(true);
+  });
+
+  it("shown again after closing, the board is as it is", () => {
+    const station = offering(study(2), study(3));
+    const report = campaignOf(station);
+    if (!report) throw new Error("not a campaign");
+    expect(contractCards(station, report, null).offers.every((o) => o.held === undefined)).toBe(true);
   });
 });

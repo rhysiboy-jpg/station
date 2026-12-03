@@ -68,6 +68,29 @@ export interface ContractCard {
   complication?: { text: string; actions: CardAction[] };
   /** Several actions are a choice: one button each, in a row. */
   actions: CardAction[];
+  /** Offers on a held board only: taken off it, or new to it, since the window opened (#133). */
+  held?: "gone" | "fresh";
+}
+
+/** An offer as the board shows it: on a held board, marked if it's gone or new since the window opened. */
+export type ShownOffer = Offer & { held?: "gone" | "fresh" };
+
+/**
+ * The board while the Contracts window stays open (#133): the offers shown
+ * before keep their places, one taken off the board stays, marked gone, and a
+ * new one joins at the end, marked new. With nothing held (the window just
+ * opened), the board as it is. Feed the result back in as the next `held`.
+ */
+export function heldBoard(held: readonly ShownOffer[] | null, live: readonly Offer[]): ShownOffer[] {
+  const sorted = [...live].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false));
+  if (!held) return sorted;
+  const now = new Map(live.map((o) => [o.offerId, o]));
+  const kept = held.map((o): ShownOffer => {
+    const current = now.get(o.offerId);
+    return current ? { ...current, ...(o.held === "fresh" ? { held: "fresh" as const } : {}) } : { ...o, held: "gone" };
+  });
+  const shown = new Set(held.map((o) => o.offerId));
+  return [...kept, ...sorted.filter((o) => !shown.has(o.offerId)).map((o): ShownOffer => ({ ...o, held: "fresh" }))];
 }
 
 export const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
@@ -184,9 +207,11 @@ export function limitReached(report: CampaignReport): string | null {
   return `${running} contracts are running, the most at once.${more}`;
 }
 
-function offerCard(report: CampaignReport, offer: Offer, needs: Need[]): ContractCard {
+const GONE = "Taken off the board while you were looking";
+
+function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): ContractCard {
   const k = offer.contract;
-  const full = limitReached(report);
+  const full = offer.held === "gone" ? GONE : limitReached(report);
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
     ? [{ label: "Accept", title: "Develop and dock a lab to take research contracts", command: null }]
@@ -200,7 +225,11 @@ function offerCard(report: CampaignReport, offer: Offer, needs: Need[]): Contrac
     title: k.title,
     sponsor: k.sponsor,
     standing: standingOf(k.sponsor, report.standing),
-    tags: [...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []), ...(k.template === undefined ? [{ text: "Story", className: "story" }] : [])],
+    tags: [
+      ...(offer.held === "gone" ? [{ text: "Taken off the board", className: "gone" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
+      ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
+      ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
+    ],
     brief: k.brief,
     terms: `${k.orbits} orbits · ${
       k.kind === "research"
@@ -212,17 +241,21 @@ function offerCard(report: CampaignReport, offer: Offer, needs: Need[]): Contrac
     needs,
     lines: [],
     actions,
+    ...(offer.held ? { held: offer.held } : {}),
   };
 }
 
 /**
  * The contracts window as cards: running contracts first, then offers the
- * station can meet, then a teaser it can't meet yet; and its footnotes.
+ * station can meet, then a teaser it can't meet yet; and its footnotes. With
+ * `held` (the offers shown last, while the window stays open), the board
+ * holds still (#133); `offers` is what to hold next.
  */
-export function contractCards(station: Station, report: CampaignReport): { cards: ContractCard[]; notes: string[] } {
-  const offers = [...report.board].sort((a, b) => Number(a.teaser ?? false) - Number(b.teaser ?? false));
+export function contractCards(station: Station, report: CampaignReport, held: readonly ShownOffer[] | null = null): { cards: ContractCard[]; notes: string[]; offers: ShownOffer[] } {
+  const offers = heldBoard(held, report.board);
   const needs = offersNeeds(station, offers.map((o) => o.contract));
   return {
+    offers,
     cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? []))],
     notes: [
       ...(report.board.length === 0 ? ["No offers right now."] : []),

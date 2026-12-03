@@ -2,7 +2,7 @@
 // warnings. A module that stays red goes offline, its crew move somewhere fit,
 // and it recovers once its readings are back below yellow. If crew must move
 // and nowhere fit is reachable, the station is abandoned.
-import { co2Level, foodLevel, o2Level, powerLevel, temperatureLevel, waterLevel, type Level } from "./levels";
+import { co2Level, foodLevel, moreSeriousFirst, o2Level, powerLevel, temperatureLevel, waterLevel, worseLevel, type Level } from "./levels";
 import {
   CREW,
   MODULE_TYPES,
@@ -10,15 +10,15 @@ import {
   OFFLINE_AFTER_TICKS,
 } from "./content";
 import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
-import { linksFor } from "./placement";
+import { connectionsFor } from "./placement";
 import { powerOf, type PowerReport } from "./power";
-import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
+import { isOffline, offlineCutsNetworks, type AbandonCause, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY } from "./time";
 
 export type { Level } from "./levels";
 
 /** What a warning is about. Power warns but never takes a module offline on its own. */
-export type Condition = "temperature" | "o2" | "co2" | "water" | "food" | "power";
+export type Condition = Exclude<AbandonCause, "room"> | "power";
 
 export interface Warning {
   moduleId: ModuleId;
@@ -44,8 +44,6 @@ export interface FailureReport {
   abandoned: boolean;
   abandonedBecause: Station["abandonedBecause"];
 }
-
-const RANK: Record<Level, number> = { ok: 0, yellow: 1, red: 2 };
 
 interface Readings {
   power: PowerReport;
@@ -102,10 +100,8 @@ function counts(warning: Warning, crewed: boolean): boolean {
   return crewed;
 }
 
-/** The more serious of two levels. */
-
-const worst = (warnings: Warning[]): Level =>
-  warnings.reduce<Level>((level, w) => (RANK[w.level] > RANK[level] ? w.level : level), "ok");
+/** The most serious level among some warnings. */
+const worst = (warnings: Warning[]): Level => warnings.reduce<Level>((level, w) => worseLevel(level, w.level), "ok");
 
 function readingsOf(station: Station, power?: PowerReport): Readings {
   return { power: power ?? powerOf(station), life: lifeSupportOf(station) };
@@ -127,7 +123,7 @@ export function failureOf(station: Station, power?: PowerReport): FailureReport 
   }
   const warnings = Object.values(modules)
     .flatMap((s) => s.warnings)
-    .sort((a, b) => RANK[b.level] - RANK[a.level]);
+    .sort((a, b) => moreSeriousFirst(a.level, b.level));
   return { modules, warnings, abandoned: station.abandoned, abandonedBecause: station.abandonedBecause };
 }
 
@@ -203,7 +199,7 @@ function fitRefuges(station: Station, from: ModuleId, readings: Readings): Modul
     return m !== undefined && MODULE_TYPES[m.type].pressurised;
   };
   const neighbours = new Map<ModuleId, ModuleId[]>();
-  for (const { a, b } of linksFor(station, "air")) {
+  for (const { a, b } of connectionsFor(station, "air")) {
     if (!pressurised(a.moduleId) || !pressurised(b.moduleId)) continue;
     neighbours.set(a.moduleId, [...(neighbours.get(a.moduleId) ?? []), b.moduleId]);
     neighbours.set(b.moduleId, [...(neighbours.get(b.moduleId) ?? []), a.moduleId]);

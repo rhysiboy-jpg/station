@@ -11,7 +11,7 @@ import {
 } from "./content";
 import { addLimits, FlowGraph, limitFlows } from "./flow";
 import { connectionLimitsOf, networksOf } from "./networks";
-import { linksFor } from "./placement";
+import { connectionsFor } from "./placement";
 import { powerOf, type ConnectionFlow, type PowerReport } from "./power";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
@@ -170,7 +170,7 @@ export function heatFlows(station: Station, power: PowerReport): HeatReport {
     };
   });
 
-  for (const { a, b } of linksFor(station, "heat")) {
+  for (const { a, b } of connectionsFor(station, "heat")) {
     const heatA = modules[a.moduleId] as ModuleHeat;
     const heatB = modules[b.moduleId] as ModuleHeat;
     const flow = HEAT_LEAK_KW_PER_C * (heatA.temperature - heatB.temperature);

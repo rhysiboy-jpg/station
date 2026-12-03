@@ -20,6 +20,7 @@ import {
   TICKS_PER_SECOND_AT_1X,
   type EquipmentType,
   type EquipmentTypeId,
+  type ModuleId,
   type ModulePower,
   type Priority,
   type MountRef,
@@ -97,7 +98,7 @@ export function warningText(w: Warning): string {
 }
 
 export interface AlertActions {
-  select(moduleId: number): void;
+  select(moduleId: ModuleId): void;
 }
 
 /** The alerts list: every current warning and offline module, red first. */
@@ -148,12 +149,12 @@ function status(id: string, value: string, className: string): void {
 }
 
 export interface InspectorActions {
-  unfit(moduleId: number, mount: MountRef): void;
+  unfit(moduleId: ModuleId, mount: MountRef): void;
   /** Add (positive) or remove (negative) crew, from the current headcount. */
-  changeCrew(moduleId: number, delta: number): void;
+  changeCrew(moduleId: ModuleId, delta: number): void;
   moveCrew(from: number, to: number): void;
   /** Send a docked cargo ship home early. */
-  sendHome(moduleId: number): void;
+  sendHome(moduleId: ModuleId): void;
   /** Say why something can't be done, next to the control the player tried. */
   explain(near: Element, text: string): void;
   close(): void;

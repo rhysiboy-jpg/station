@@ -620,6 +620,9 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 
 /* A contract the station can't meet yet: shown greyed, to say what it opens up. */
 .contract.teaser { opacity: 0.55; }
+.contract.gone { opacity: 0.5; }
+.contract .gone { color: var(--muted); }
+.contract .new { color: var(--good); }
 .contract.teaser .needs { color: var(--warning); }
 .needs-line .need { white-space: nowrap; }
 

@@ -36,7 +36,7 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
 - **The Power chip:** the charge becomes a thin bar under the number, coloured by how much is being shed. The shedding floors move to the power detail, each labelled with what goes off there.
 - **The bottom buttons:**
   - Contracts fills for the running contract closest to finishing, with a count badge that turns red while any contract is failing.
-  - Launches does the same for the next arrival.
+  - Launches does the same for the next arrival. While an arrival waits for a port or a decision waits for the player, its badge turns red and counts those instead (as built).
   - Hovering either button lists every running contract or launch, each with its own bar.
 - **Contract cards:**
   - A met contract's card fades after about 8 seconds; a failed one still stays until dismissed.
@@ -152,6 +152,7 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
   - **The board:**
     - Every orbit, one new offer is added. If the board then holds more than `BOARD.max` (4) offers that aren't teasers, the oldest untaken one drops off.
     - The periodic full redraw goes. Eligibility, teasers, resting and stories are unchanged.
+    - While the Contracts window is open, the window holds the board still (story 55, #133): offers keep their places, one taken off the board stays greyed and can't be accepted, and a new one joins at the end, marked new. This is view state; the core's board moves as above.
     - Content rule C2 changes to match.
   - **Needs:** a reader lists an offer's needs, each with whether the station meets it now. Needs come from the offer's holds, goals and experiment (a lab, racks, crew, equipment fitted, a module online, docking ports free, a temperature), and use the same hold kinds table, so a new hold kind brings its need with it.
   - **Hold values:**
@@ -170,10 +171,10 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
   - **The launch plan:**
     - The planner's draft becomes a small module: the plan, its sections (crew, module, equipment by role, supplies), the chosen or overridden vehicle, and why each vehicle can or can't carry it. It is kept across the window closing.
     - The planner's markup always sets each dropdown's value from the plan, fixing the stale dropdown. The page patcher learns to set form values.
-    - Switching vehicle drops anything the new vehicle can't carry, and says so.
+    - A vehicle that can't carry the plan is shown as unavailable, with why, and can't be chosen. When a change to the plan means the chosen vehicle can't carry it any more, the plan goes back to the cheapest vehicle that fits, and says so (as built; this replaces dropping what the new vehicle can't carry).
   - **Gestures:**
     - A small state machine turns pointer events into click, pan or pinch. One pointer: a movement past a few pixels is a pan, otherwise a click (a tap counts as one). Two pointers: pinch-zoom about their midpoint, plus pan.
-    - Right-button behaviour is unchanged. It replaces the canvas's hand-written handlers.
+    - Right-button behaviour is unchanged. A middle-button drag pans too (as built). It replaces the canvas's hand-written handlers.
   - **The Power chip:** the chip's markup changes from a filled background with floor lines to a number over a thin bar. The power detail's bar labels each floor with the tier it sheds, from the content table's tiers.
   - **Bottom-button progress:** a module turns the contract and launch readers into each button's fill, count, alert state and hover list.
   - **Outcome cards:** a met card's timer runs in real time, pauses while hovered, and isn't affected by game speed or pause. Failures don't time out.
@@ -217,7 +218,7 @@ The contract variety playtest (2026-12-02) found the campaign's pace and money r
     - sections in order, with equipment grouped by role;
     - the vehicle picked and why;
     - overriding the vehicle;
-    - switching vehicle dropping a module;
+    - a vehicle that can't carry the plan unavailable, and a change the chosen vehicle can't carry going back to the cheapest, saying so;
     - the plan kept until ordered or cleared.
   - **Gestures:**
     - a click, a drag past the threshold, a tap, a two-finger pinch's zoom and centre;

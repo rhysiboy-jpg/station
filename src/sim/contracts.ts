@@ -27,7 +27,7 @@ import {
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
 import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
-import { nextRandom } from "./random";
+import { randomStream } from "./random";
 import type { ContractTemplate } from "./templates";
 import type { CampaignState } from "./campaign";
 import type { ModuleId, Station } from "./station";
@@ -236,12 +236,8 @@ export type BoardFill = "first" | "fresh" | "orbit";
 export function fillBoard(station: Station, how: BoardFill, chapter?: number): Pick<CampaignState, "board" | "random" | "nextOfferId"> {
   const c = station.campaign as CampaignState;
   const ch = chapter ?? c.chapter;
-  let state = c.random;
-  const draw = () => {
-    const r = nextRandom(state);
-    state = r.state;
-    return r.value;
-  };
+  const random = randomStream(c.random);
+  const draw = random.draw;
   const cap = capabilityOf(station);
   const cast = sponsorsFor(c.seed);
   // Running or resting: left off the board.
@@ -291,7 +287,7 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
       if (t) offer(retitled(generateContract(t, { ...cap, lab: true }, cast, draw, serial), t, board), true);
     }
   }
-  return { board, random: state, nextOfferId: serial };
+  return { board, random: random.state(), nextOfferId: serial };
 }
 
 /**

@@ -80,15 +80,22 @@ export function bindNotices(actions: NoticeActions): Notices {
     el.append(close);
     stack.append(el);
     // A notice that offers an action, or a failure, waits for the player; others fade, or
-    // fade after `fadeMs` even with a button. Hovering holds a fading notice; leaving restarts its time.
+    // fade after `fadeMs` even with a button. Hovering pauses a fading notice; leaving resumes
+    // it with the time it had left (#136). Real time: game speed and pause don't touch it.
     const fadeMs = options.fadeMs ?? (!button && !options.sticky ? NOTICE_MS : undefined);
     if (fadeMs !== undefined) {
-      let timer = setTimeout(remove, fadeMs);
+      let left = fadeMs;
+      let started = performance.now();
+      let timer = setTimeout(remove, left);
       el.dataset.fades = String(fadeMs);
-      el.addEventListener("pointerenter", () => clearTimeout(timer));
+      el.addEventListener("pointerenter", () => {
+        clearTimeout(timer);
+        left = Math.max(0, left - (performance.now() - started));
+      });
       el.addEventListener("pointerleave", () => {
         clearTimeout(timer);
-        timer = setTimeout(remove, fadeMs);
+        started = performance.now();
+        timer = setTimeout(remove, left);
       });
     }
     return el;
