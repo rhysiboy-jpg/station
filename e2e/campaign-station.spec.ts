@@ -48,13 +48,14 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await page.locator("[data-speed=\"0\"]").click();
 
   // Plan a launch with a lab rack and some food, and order it.
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  const planner = (await win(page, "launches")).locator("#planner");
   await planner.getByRole("button", { name: "More: Lab rack" }).click();
   await planner.getByRole("button", { name: "More: Food" }).click();
   await expect(planner).toContainText("510 / 3000 kg");
+  await expect(planner.locator("#planner-vehicle")).toHaveText("Flies on the light cargo vehicle: the cheapest that can carry it.");
   await planner.getByRole("button", { name: /^Order for/ }).click();
-  await expect(planner).toBeHidden();
+  // Ordered: the plan empties for the next one.
+  await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
   await expect(page.locator("#money")).toHaveText("$55.0M");
   await expect((await win(page, "launches"))).toContainText("lifts off orbit 3");
 
@@ -100,19 +101,19 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await page.locator('[data-speed="0"]').click();
   await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
 
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  const planner = page.getByRole("dialog", { name: "Plan a launch" });
-  await planner.locator('select[data-field="vehicle"]').selectOption("crew-capsule");
+  const planner = (await win(page, "launches")).locator("#planner");
+  // Crew first in the planner; the crew capsule is picked for them.
+  await expect(planner.locator("h4").first()).toHaveText("Crew");
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: "More: Crew" }).click();
+  await expect(planner.locator("#planner-vehicle")).toContainText("crew capsule");
   await planner.getByRole("button", { name: /^Order for/ }).click();
-  await expect(planner).toBeHidden();
+  // Ordered: the plan empties for the next one.
+  await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
   await expect((await win(page, "launches"))).toContainText("Crew capsule");
 });
 
-test("in a campaign, the planner shows what it will order after closing and reopening (#116)", async ({ page }) => {
-  // The playtest's bug: after closing and reopening the planner, its dropdowns kept the
-  // last vehicle and module while the plan had reset, so a module couldn't be launched.
+test("in a campaign, the launch plan stays while Contracts is open or the window is closed, until it's ordered or cleared (#125, #126)", async ({ page }) => {
   const base = createCampaign(3);
   const rich = { ...base, campaign: { ...(base.campaign as NonNullable<typeof base.campaign>), money: 300 } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
@@ -122,32 +123,35 @@ test("in a campaign, the planner shows what it will order after closing and reop
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
 
-  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  const planner = (await win(page, "launches")).locator("#planner");
   const vehicle = planner.locator('select[data-field="vehicle"]');
   const module = planner.locator('select[data-field="module"]');
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  await vehicle.selectOption("module-carrier");
+  // A module is chosen directly; the module carrier is picked for it.
   await module.selectOption("core-node");
-  await planner.getByRole("button", { name: "Close" }).click();
+  await expect(planner.locator("#planner-vehicle")).toHaveText("Flies on the module carrier: the cheapest that can carry it.");
+  // Vehicles that can't carry it are unavailable, saying why. (Playwright's toBeDisabled doesn't read an option's attribute.)
+  await expect(vehicle.locator('option[value="light-cargo"]')).toHaveAttribute("disabled", "");
+  await expect(vehicle.locator('option[value="light-cargo"]')).toHaveAttribute("title", /can't carry a module/);
 
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  await expect(vehicle).toHaveValue("light-cargo");
-  await expect(module).toHaveValue("");
-  await expect(module).toBeDisabled();
-
-  // Switching to a vehicle that can't carry the module takes it off, and says so.
-  await vehicle.selectOption("module-carrier");
-  await module.selectOption("core-node");
-  await vehicle.selectOption("medium-cargo");
-  await expect(module).toHaveValue("");
-  await expect(planner.getByRole("status")).toContainText("Took off the core node");
-
-  await vehicle.selectOption("module-carrier");
-  await module.selectOption("core-node");
-  await expect(planner.getByRole("status")).toHaveCount(0);
-  await planner.getByRole("button", { name: /^Order for/ }).click();
+  // Contracts swaps windows cleanly, and the plan is still there after it, and after closing the window.
+  await win(page, "contracts");
+  await expect(page.locator("#contracts")).toBeVisible();
   await expect(planner).toBeHidden();
+  await page.locator("#window-close").click();
+  await win(page, "launches");
+  await expect(module).toHaveValue("core-node");
+  await expect(planner.getByRole("button", { name: /^Order for/ })).toBeEnabled();
+
+  // Clear empties it, saying why it can't go, beside the Order button.
+  await planner.getByRole("button", { name: "Clear" }).click();
+  await expect(module).toHaveValue("");
+  await expect(planner.getByRole("button", { name: "Order" })).toBeDisabled();
+  await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
+
+  await module.selectOption("core-node");
+  await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect(await win(page, "launches")).toContainText("Module carrier");
+  await expect(module).toHaveValue("");
 });
 
 test("in a campaign, develops the airlock module", async ({ page }) => {
@@ -178,9 +182,7 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
   // (Its first accept button: Accept, or the first reward if it offers a choice.)
   await (await win(page, "contracts")).locator(".offer").first().locator("button[data-accept]").first().click();
   await expect((await win(page, "contracts")).locator(".running")).toHaveCount(1);
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  const planner = page.getByRole("dialog", { name: "Plan a launch" });
-  await planner.locator('select[data-field="vehicle"]').selectOption("module-carrier");
+  const planner = (await win(page, "launches")).locator("#planner");
   await planner.locator('select[data-field="module"]').selectOption("corridor");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect((await win(page, "launches"))).toContainText("Module carrier");

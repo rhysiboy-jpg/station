@@ -1,0 +1,129 @@
+// The launch plan (#125, #126), worked out without a browser.
+import { describe, expect, it } from "vitest";
+import { applyCommand, createCampaign, EQUIPMENT_TYPES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Station } from "../sim";
+import { chooseVehicle, chooseWindow, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, stepItem, type Plan } from "./launchPlan";
+
+const station = createCampaign(1);
+const campaign = (s: Station) => s.campaign as NonNullable<Station["campaign"]>;
+const ok = (result: CommandResult): Station => {
+  if (!result.ok) throw new Error(result.message);
+  return result.station;
+};
+const withBattery = (plan = emptyPlan()) => stepItem(plan, "battery", 1);
+
+describe("the planner's sections", () => {
+  it("lists crew first, then a module, then equipment by role, then supplies", () => {
+    const view = planView(station, emptyPlan());
+    expect(view.crew).toMatchObject({ item: "crew", name: "Crew", count: "0" });
+    expect(view.module.current).toBeNull();
+    expect(view.module.options.find((o) => o.id === "core-node")).toMatchObject({ unlocked: true });
+    expect(view.module.options.find((o) => o.id === "lab")).toMatchObject({ unlocked: false, label: "Lab (not unlocked)" });
+    expect(view.equipment.map((g) => g.title)).toEqual(["Power", "Cooling", "Life support", "Science and data"]);
+    expect(view.supplies.map((r) => r.item)).toEqual(["food", "water"]);
+  });
+
+  it("puts every kind of equipment in exactly one group", () => {
+    const listed = EQUIPMENT_GROUPS.flatMap((g) => g.items);
+    expect([...listed].sort()).toEqual(Object.keys(EQUIPMENT_TYPES).sort());
+  });
+});
+
+describe("the vehicle a plan flies on", () => {
+  it("picks nothing for an empty plan, and says what's missing", () => {
+    const view = planView(station, emptyPlan());
+    expect(view.vehicle).toBeNull();
+    expect(view.command).toBeNull();
+    expect(view.blockers).toEqual(["Put something on the launch first."]);
+  });
+
+  it("picks the cheapest that fits, says so, and orders on it", () => {
+    const view = planView(station, withBattery());
+    expect(view.vehicle).toBe("light-cargo");
+    expect(view.vehicleWhy).toBe("Flies on the light cargo vehicle: the cheapest that can carry it.");
+    expect(view.blockers).toEqual([]);
+    expect(view.command).toMatchObject({ type: "order-launch", vehicle: "light-cargo", manifest: { equipment: { battery: 1 } } });
+    expect(view.orderLabel).toMatch(/^Order for \$\d+\.\dM$/);
+  });
+
+  it("a module is chosen directly, and the module carrier picked for it", () => {
+    const view = planView(station, setModule(emptyPlan(), "core-node"));
+    expect(view.vehicle).toBe("module-carrier");
+    expect(view.module.current).toBe("core-node");
+  });
+
+  it("crew fly in the crew capsule; crew and a module can't fly together, saying why", () => {
+    const crew = stepItem(emptyPlan(), "crew", 1);
+    expect(planView(station, crew).vehicle).toBe("crew-capsule");
+    const both = planView(station, setModule(crew, "core-node"));
+    expect(both.vehicle).toBeNull();
+    expect(both.command).toBeNull();
+    expect(both.blockers).toEqual(["Crew and a module can't fly on one launch: book them as two."]);
+  });
+
+  it("shows every vehicle, those that can't carry the plan unavailable with why", () => {
+    const vehicles = planView(station, withBattery()).vehicles;
+    expect(vehicles.map((v) => v.id)).toEqual(["light-cargo", "medium-cargo", "module-carrier", "crew-capsule"]);
+    expect(vehicles.find((v) => v.id === "medium-cargo")?.cannot).toBeUndefined();
+    expect(vehicles.find((v) => v.id === "crew-capsule")?.cannot).toBe("A crew capsule flies with crew aboard.");
+  });
+
+  it("lets the player choose another that can carry it, and go back to the cheapest", () => {
+    const chosen = chooseVehicle(withBattery(), "medium-cargo");
+    const view = planView(station, chosen);
+    expect(view).toMatchObject({ vehicle: "medium-cargo", chosen: true, vehicleWhy: "Flies on the medium cargo vehicle, as chosen." });
+    expect(view.command).toMatchObject({ vehicle: "medium-cargo" });
+    expect(planView(station, chooseVehicle(chosen, null)).vehicle).toBe("light-cargo");
+    // One that can't carry it isn't taken.
+    expect(chooseVehicle(withBattery(), "crew-capsule")).toEqual(withBattery());
+  });
+
+  it("goes back to the cheapest that fits, saying so, when the chosen one can't carry a change", () => {
+    const chosen = chooseVehicle(withBattery(), "light-cargo");
+    const moved = setModule(chosen, "core-node");
+    expect(moved.vehicle).toBeNull();
+    expect(moved.note).toBe("Switched to the cheapest vehicle that fits: the light cargo vehicle can't carry that.");
+    expect(planView(station, moved).vehicle).toBe("module-carrier");
+  });
+});
+
+describe("why an order can't go", () => {
+  it("money: says what it costs and what there is", () => {
+    const poor = { ...station, campaign: { ...campaign(station), money: 1 } };
+    const view = planView(poor, withBattery());
+    expect(view.command).toBeNull();
+    expect(view.blockers).toEqual([expect.stringMatching(/^That costs \$\d+\.\dM, and you have \$1\.0M\.$/)]);
+  });
+
+  it("mass: a chosen vehicle stays, and the plan says it's too heavy only when nothing fits", () => {
+    const heavy = { ...emptyPlan(), manifest: { equipment: {}, food: 20000, water: 0 } };
+    expect(planView(station, heavy).blockers).toEqual([expect.stringContaining("no vehicle that can fly it carries more than")]);
+  });
+});
+
+describe("keeping a plan", () => {
+  it("is plain data the planner keeps: working it out changes nothing", () => {
+    const plan: Plan = withBattery();
+    const before = structuredClone(plan);
+    planView(station, plan);
+    expect(plan).toEqual(before);
+  });
+
+  it("a window that has passed moves to the soonest", () => {
+    const plan = chooseWindow(withBattery(), LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT);
+    const later = { ...station, tick: LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT + 1 };
+    expect(planView(later, plan).window).toBeGreaterThan(LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT);
+  });
+
+  it("changing an ordered launch starts from it as booked, and saves on its vehicle", () => {
+    const command = planView(station, withBattery()).command;
+    if (!command) throw new Error("no command");
+    const ordered = ok(applyCommand(station, command));
+    const launch = ordered.campaign?.launches[0];
+    if (!launch) throw new Error("not ordered");
+    const report = { ...launch, arrives: 0, mass: 0, status: "ordered" as const, progress: 0 };
+    const view = planView(ordered, stepItem(planFor(report), "battery", 1));
+    expect(view.title).toBe("Change a launch");
+    expect(view.orderLabel).toBe("Save changes");
+    expect(view.command).toMatchObject({ type: "change-launch", launchId: launch.id, vehicle: "light-cargo", manifest: { equipment: { battery: 2 } } });
+  });
+});

@@ -136,8 +136,7 @@ test("in a campaign, with every docking port taken: the planner warns, and a car
   await expect(popup).toContainText("No docking port is free");
   await popup.getByRole("button", { name: "Later" }).click();
 
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  const planner = page.getByRole("dialog", { name: "Plan a launch" });
+  const planner = (await win(page, "launches")).locator("#planner");
   await planner.getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-ports")).toHaveText("0");
   await expect(planner).toContainText("None will be free");
@@ -164,11 +163,11 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
-  await (await win(page, "launches")).getByRole("button", { name: "Plan a launch…" }).click();
-  const planner = page.getByRole("dialog", { name: "Plan a launch" });
-  await planner.locator('select[data-field="vehicle"]').selectOption("crew-capsule");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await expect(planner.locator("#planner-vehicle")).toContainText("crew capsule");
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
-  await planner.getByRole("button", { name: "Close" }).click();
+  await planner.getByRole("button", { name: "Clear" }).click();
 
   // A rotation launch moments from arriving.
   const base = createCampaign(7);
