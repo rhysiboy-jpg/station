@@ -242,6 +242,26 @@ _Avoid_: Hosting job
 A **Contract** to run an **Experiment** in a lab rack and send its results.
 _Avoid_: Lab contract
 
+**Programme**:
+Two to four linked **Contracts** of different kinds from one **Sponsor**, each offered once the last is met. Finishing the whole chain pays a bonus and raises **Standing**.
+_Avoid_: Campaign (that's the whole game), quest chain, series
+
+**Rush offer**:
+An **Offer** flagged urgent: short, well paid, and **Withdrawn** after one **Orbit** if not taken.
+_Avoid_: Urgent contract, emergency job
+
+**Retainer**:
+A **Service contract** that pays a little every **Orbit** while its **Holds** are met, with no end date. Ending it early costs a fee; after its minimum term, either side can end it freely.
+_Avoid_: Subscription, standing order
+
+**Visitor**:
+A person a **Host contract** brings for a few **Orbits**, such as a researcher, a journalist or a tourist. They need a bed, air and food like crew, but do no **Jobs**, and leave in their own spacecraft. They pay well, because housing them costs.
+_Avoid_: Guest, tourist (for all visitors), passenger
+
+**Leaning**:
+What a **Sponsor** prefers: the kinds of **Contract** it offers most, and whether it rewards speed, quality or reliability.
+_Avoid_: Personality, preference, trait
+
 **Commercial contract**:
 A **Contract** from private industry that pays **Money** on delivery: experiments for companies, testing new parts, hosting payloads.
 _Avoid_: Private contract
