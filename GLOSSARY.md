@@ -462,6 +462,14 @@ _Avoid_: Fire suppressant, foam
 A **Module** whose **Fire** was starved by sealing it off: **Offline**, with the **Equipment** inside **Damaged**, until crew refit it with **Spare parts**.
 _Avoid_: Gutted, destroyed
 
+**Refit**:
+Crew bringing a **Burnt out** **Module** back into service: a long **Job** using **Spare parts**, which also repairs the **Damaged** **Equipment** inside it.
+_Avoid_: Rebuild, restore
+
+**Launch stand-down**:
+A forecast stretch of several **Orbits** when every launch is grounded after a launch failure, so the **Station** must get by on what it already has aboard.
+_Avoid_: Grounding (fine in news text), launch freeze, embargo
+
 **Burst**:
 The rare, sudden failure of a battery, likelier when it's worn or hot, which leaves it **Damaged** and starts a **Fire** in its **Module**.
 _Avoid_: Explosion, rupture, blast
