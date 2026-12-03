@@ -127,8 +127,13 @@ export function connectionsFor(station: Station, resource: Resource): Connection
     const s = stage.get(id);
     return s === undefined || (s === "hook-up" && resource === "air");
   };
-  return connectionsOf(station).filter(({ a, b }) => passes(a.moduleId) && passes(b.moduleId));
+  // A closed Hatch stops air, and with it crew (#154); power, heat and data pass through its frame.
+  const closed = resource === "air" && station.closedHatches.length > 0 ? new Set(station.closedHatches) : null;
+  return connectionsOf(station).filter(({ a, b }) => passes(a.moduleId) && passes(b.moduleId) && !closed?.has(hatchKey({ a, b })));
 }
+
+/** A Connection's name, the same from either side: its two ports. A Hatch is closed by this name. */
+export const hatchKey = (c: Connection): string => [portKey(c.a.port), portKey(c.b.port)].sort().join("|");
 
 /** Every Connection on the station, each listed once. Worked out once per layout. */
 export function connectionsOf(station: Station): Connection[] {

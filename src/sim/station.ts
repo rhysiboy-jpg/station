@@ -92,6 +92,8 @@ export interface Station {
   abandoned: boolean;
   /** What drove the crew out of the last module they had to leave, once abandoned. */
   abandonedBecause: AbandonCause | null;
+  /** Hatches the player has closed (#154), by their connection's name: no air or crew passes them. */
+  closedHatches: string[];
   difficulty: Difficulty;
   /** Campaign state, or null in the sandbox. */
   campaign: CampaignState | null;
@@ -118,6 +120,7 @@ export function createStation(): Station {
     offline: [],
     abandoned: false,
     abandonedBecause: null,
+    closedHatches: [],
     difficulty: "standard",
     campaign: null,
     history: [],

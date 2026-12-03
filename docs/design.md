@@ -100,7 +100,7 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 |---|---|---|
 | 1. Seed | Keep the 2 starting crew safe for 3 orbits; get a first launch to the station, then install something from it; finish a first commercial contract | Money, launches, installing, contracts |
 | 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
-| 3. Open for business | Reach a level of funding; host a commercial payload | **Wear**, **Debris strikes**, **Spare parts**, **Shielding**; damage (**Leaks**, **Fires**, **Hatches**); **Controversial contracts** start |
+| 3. Open for business | Seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding; come through the **Debris crossing** without being **Abandoned** | **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude**; then **Wear** and **Fires**; **Controversial contracts** start |
 | 4. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
 | 5. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
 
@@ -151,7 +151,7 @@ _From chapter 3, with **Wear** and **Debris strikes**. Real precedents: the Mir 
 - **Fires** burn oxygen and make heat and smoke, a new air warning with its own limits like CO2. They spread to attached modules through open **Hatches**. Crew put them out with extinguishers, a supply. Closing the hatches instead starves the fire, but the module burns out: **Offline** until repaired.
 - **Hatches** on any **Connection** between pressurised modules can be closed, cutting it out of the air network. That's the main emergency response, and a layout puzzle: a module at the end of a branch is easy to seal off, a leaking hub cuts the station in two.
 - **Causes**: **Wear** (worn equipment can catch fire), **Debris strikes** (leaks and damaged equipment), docking mishaps, and rare **Bursts** of a battery or pressure tank, which start a fire or a leak. Causes come from the campaign's seed, so a campaign stays deterministic.
-- **The front matters**: most debris comes from the direction of travel, so the station has a front edge. What faces forward and where **Shielding** goes are layout choices.
+- **The front matters**: most debris comes from the direction of travel. The player picks the station's **Attitude** (which side faces forward) when chapter 3 opens, so what faces forward and where **Shielding** goes are layout choices.
 - **No one dies.** Crew always leave a damaged module through an open hatch, as in evacuation today. If they can't get out, the station is **Abandoned**.
 - Easy has no damage; Hard has more. A sandbox switch for damage, and a damage challenge, can come later.
 
@@ -395,7 +395,42 @@ The session answered the playtest's four questions (what keeps contracts differe
 - **A Sponsors tab** in the Contracts window shows each sponsor's tier, standing, progress to the next level, leaning, and any cooling after controversial work.
 - **Variety becomes a test:** at least 3 kinds in any 10 orbits, no template repeated within its rest, and at least 12 sponsors over 100 orbits of the autopilot.
 
-Next: chapter 3's design session picks up where it left off (hatches and leaks first). The contracts module is split first ([issue #140](https://github.com/rhysiboy-jpg/station/issues/140)).
+Next: chapter 3's design session (below).
+
+## Chapter 3 (design session, 2026-12-03)
+
+Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad things get), RimWorld (a storyteller paces events), Frostpunk (a storm announced in advance) and Kerbal Space Program (crew roles). The real precedent for the finale is November 2021, when an anti-satellite test made a debris cloud and the ISS crew sheltered in their capsules each time the station crossed it. Decided:
+
+- **Three slices, each its own spec:**
+  - **3a, "Seal it off":** **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude** and the **Debris crossing**. Specced in [chapter 3a](specs/chapter-3a-seal-it-off.md).
+  - **3b, "Wear and fire":** **Wear**, **Fires**, **Bursts** and extinguishers.
+  - **3c, "Run it harder":** the **Control centre** (Normal, Boost, Economy) and crew roles.
+
+  3b and 3c get their own design sessions once 3a has been played.
+- **The finale is a forecast Debris crossing**, about 45 orbits after chapter 3 opens, with a countdown on the HUD and mission control's news growing more urgent. It's 3 passes about 2 orbits apart, each about a quarter orbit, with 4 to 6 strikes each.
+- **Milestones:** seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding (public interest 70, which controversial work pulls against); come through the crossing without being **Abandoned**.
+- **Hatches:**
+  - The player closes or opens a **Hatch** with a click, at once, even while paused.
+  - A closed hatch stops air (the fans) and crew movement; power, heat and data still pass. [ADR 0005](adr/0005-per-module-air.md) gets an amendment; [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md) is untouched.
+  - Closing a hatch seals off the side the player clicked beside. Crew there move out through it first; it won't close if they'd have no way out. (Decided while building #154: a size-based rule moved crew into the side the player meant to seal.)
+- **Leaks and Air pressure:**
+  - Each pressurised module has an **Air pressure**, shown beside air quality and as a gauge on its drawing. A leak lowers it across every module its open air network reaches.
+  - A small leak takes a three-module network to yellow in about half an orbit and red in about 1½. A large one reaches red in about a quarter orbit.
+  - At red, crew leave and won't enter, and the module goes offline after the usual quarter orbit. A red module pulses on the build view.
+  - The alert says "Air is being lost: red in about N orbits" for the part of the network affected, updating as hatches change it.
+  - A small leak's module is hidden. The player hunts it by closing hatches and watching which side keeps falling, then a "Find leak" **Job** (about a tenth of an orbit per module) confirms or rules out a module. A large leak's module shows at once.
+  - A "Patch" Job (about a fifth of an orbit) uses **Spare parts**: 20 kg for a small leak, 60 kg for a large one. A patched module fills back up over about half an orbit, free.
+- **Debris strikes:**
+  - Each picks a side of the station (front 60%, each flank 15%, rear 10%), then a module face exposed on that side.
+  - Most make a small leak, a few a large one, and some damage external equipment on that face, which stops working until a "Repair" **Spacewalk** (about a third of an orbit, 10 to 30 kg of spares) fixes it.
+  - They're paced by a seeded **threat budget**, like RimWorld's storyteller: about one strike every 4 to 6 orbits, with quiet spells, outside the crossing.
+  - A first small leak comes a few orbits into the chapter, never in the hub and always in a module that can be sealed off, with guided first steps. Paced strikes start after it's patched.
+- **Attitude:** the direction of travel shows as a faint arrow from chapter 1, as flavour. When chapter 3 opens the player picks which side faces forward, with a preview shading each module by exposure. Changing it later costs $8M and an orbit of manoeuvring with no launches or dockings.
+- **Shielding** is external equipment covering one exposed face of a module and its equipment on that face. It stops three-quarters of strikes from doing damage, weighs 300 kg, costs $3M, and is fitted by spacewalk.
+- **Spare parts** are a supply launched by the kg at $0.02M per kg. Chapter 3 starts with 50 kg.
+- **Shelter:** a pass's warning offers "Shelter crew". Sheltered crew wait in the **Escape vehicles**, can't be stranded and do no jobs, and come out when the pass ends.
+- **Saves already in chapter 3** get the opening when they next load: the attitude choice, a fresh 45-orbit countdown and the starting spares.
+- **Easy and Hard** wait for the difficulty work after chapter 3.
 
 ## Deferred
 

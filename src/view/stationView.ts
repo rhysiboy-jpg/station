@@ -2,6 +2,7 @@
 import { Container, Graphics, Text } from "pixi.js";
 import {
   connectionsOf,
+  hatchKey,
   EQUIPMENT_TYPES,
   footprintOf,
   hardpointsOf,
@@ -81,8 +82,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   // modules (crew and air pass), or a truss joint (power, heat and data only).
   const pressurised = new Map(station.modules.map((m) => [m.id, MODULE_TYPES[m.type].pressurised]));
   const joints = new Map<string, Joint>();
+  const closed = new Set(station.closedHatches);
   for (const c of connectionsOf(station)) {
-    const joint: Joint = pressurised.get(c.a.moduleId) && pressurised.get(c.b.moduleId) ? "hatch" : "truss";
+    const joint: Joint = pressurised.get(c.a.moduleId) && pressurised.get(c.b.moduleId) ? (closed.has(hatchKey(c)) ? "closed-hatch" : "hatch") : "truss";
     joints.set(portKey(c.a.port), joint);
     joints.set(portKey(c.b.port), joint);
   }
@@ -334,7 +336,8 @@ function drawPulse(port: PlacedModulePort, pulse: number): Graphics {
 }
 
 /** What a joined port's connection carries: a hatch passes crew and air too; a truss joint doesn't. */
-type Joint = "hatch" | "truss";
+/** A closed hatch (#154) is drawn shut: a solid bar across the gap, in the warning colour. */
+type Joint = "hatch" | "closed-hatch" | "truss";
 
 /**
  * A docking port, kept for spacecraft, is a pink ring (filled faintly once
@@ -350,6 +353,7 @@ function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphi
     if (joint) g.circle(x, y, DOCKING_RING).fill({ color: colour, alpha: 0.35 });
     return g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
   }
+  if (joint === "closed-hatch") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
   if (joint === "hatch") return g.poly(outwardRect(port, 1, 2.5, PORT_LENGTH + 2)).fill({ color: colour });
   if (joint === "truss") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH)).fill({ color: colour });
   return g.poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });

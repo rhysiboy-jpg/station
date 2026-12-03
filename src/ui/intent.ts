@@ -11,6 +11,7 @@ import {
   facingCell,
   footprintOf,
   hardpointsOf,
+  hatchAt,
   lockedFor,
   MODULE_TYPES,
   ROBOTIC_ARM,
@@ -100,9 +101,24 @@ export function toolHint(tool: Tool): string {
 const lower = (name: string) => name.toLowerCase();
 
 /** What pointing at a cell with a tool means. */
-export function intentAt(station: Station, tool: Tool, cell: GridCell | null, rotation: Rotation, method: ExternalMethod): Intent {
+export function intentAt(station: Station, tool: Tool, cell: GridCell | null, rotation: Rotation, method: ExternalMethod, side?: string): Intent {
   if (!cell) return {};
-  if (!tool) return { select: moduleAt(station, cell)?.id ?? null };
+  if (!tool) {
+    // Near a Hatch, a click closes or opens it (#154), at once, even while paused.
+    const hatch = side === undefined ? undefined : hatchAt(station, cell, side);
+    if (hatch) {
+      // Closing seals off the side clicked beside: crew there move out through it.
+      const beside = moduleAt(station, cell);
+      const command: Command = { type: "toggle-hatch", hatch: hatch.key, ...(beside ? { seal: beside.id } : {}) };
+      const tried = applyCommand(station, command);
+      if (!tried.ok) return { refusal: tried.message, hint: { text: tried.message, bad: true } };
+      return {
+        hint: { text: hatch.closed ? "Hatch, closed: click to open it." : `Hatch: click to close it, sealing off the ${beside ? lower(MODULE_TYPES[beside.type].name) : "module"}'s side from air and crew.` },
+        click: { command, after: { say: hatch.closed ? "Hatch opened." : "Hatch closed: no air or crew pass it.", endTool: false } },
+      };
+    }
+    return { select: moduleAt(station, cell)?.id ?? null };
+  }
 
   if (tool.kind === "place" || tool.kind === "dock") {
     const placement = placementAt(tool.module, cell, rotation);

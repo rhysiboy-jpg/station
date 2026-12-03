@@ -6,3 +6,7 @@
 
 - Air readings and future air **Warnings** are per module, not per network.
 - Connection bottlenecks (#9) can later scale the fan exchange per connection rather than cap a pooled flow.
+
+## Amendment (2026-12-03): hatches
+
+From chapter 3 ([#154](https://github.com/rhysiboy-jpg/station/issues/154)), the player can close a **Hatch**. A closed hatch takes its **Connection** out of the air exchange: fans stop across it, and crew can't pass it. Power, heat and data still pass, through the cables and pipes in the hatch frame, so [ADR 0003](0003-shared-networks-not-routed-conduits.md)'s other networks are untouched. Air now also carries **Air pressure** ([#155](https://github.com/rhysiboy-jpg/station/issues/155)), which fans even out across open hatches as they mix O2 and CO2. Closing a hatch seals off the side the player clicked beside; crew there move out through it first, and it won't close if they'd have nowhere to go.

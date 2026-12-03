@@ -282,3 +282,21 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
   await expect(chip.locator(".chip-value")).toHaveClass(/bad/);
   await expect(bar).toHaveClass(/bad/);
 });
+
+test("clicking a hatch closes it, sealing off that side, and clicking again opens it (#154)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  // Let the welcome message clear.
+  await page.waitForTimeout(3100);
+  // The hatch between the docking hub (0, 0) and the habitat below it: click just inside the habitat's top edge.
+  await pointAt(page, 0, 1, 0, -20);
+  await expect(page.locator("#message")).toHaveText(/Hatch: click to close it, sealing off the habitat's side/);
+  await clickCell(page, 0, 1, 0, -20);
+  await expect(page.locator("#message")).toHaveText(/Hatch closed/);
+  await page.waitForTimeout(3100);
+  await pointAt(page, 0, 1, 0, -21);
+  await expect(page.locator("#message")).toHaveText(/Hatch, closed: click to open it/);
+  await clickCell(page, 0, 1, 0, -21);
+  await expect(page.locator("#message")).toHaveText(/Hatch opened/);
+});

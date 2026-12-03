@@ -8,6 +8,7 @@ import {
   temperatureLevel,
   moduleWaitsOf,
   cutOffFromAirOf,
+  sealedOff,
   BATTERY_FLOORS,
   TEMPERATURE_LIMITS,
   EQUIPMENT_TYPES,
@@ -197,7 +198,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     }
     html.push(`</dl>`);
   }
-  if (cutOffFromAirOf(station).includes(module.id)) {
+  if (sealedOff(station, module.id)) {
+    html.push(`<p class="warn small">Sealed off from the station's air by a closed hatch. Click the hatch to open it.</p>`);
+  } else if (cutOffFromAirOf(station).includes(module.id)) {
     html.push(
       `<p class="warn small">Cut off from the station's air: it's joined only through truss, which carries no air. Join it to a pressurised module.</p>`,
     );

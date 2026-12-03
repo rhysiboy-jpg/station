@@ -41,9 +41,9 @@ export const test = base.extend<{ start: Start; firstVisit: boolean }>({
 
 export { expect };
 
-/** Clicks the centre of grid cell (x, y), at the current camera and zoom. */
-export async function clickCell(page: Page, x: number, y: number): Promise<void> {
-  const point = await screenPoint(page, x, y);
+/** Clicks the centre of grid cell (x, y), or an offset in pixels from it, at the current camera and zoom. */
+export async function clickCell(page: Page, x: number, y: number, dx = 0, dy = 0): Promise<void> {
+  const point = await screenPoint(page, x, y, dx, dy);
   await page.mouse.click(point.x, point.y);
 }
 
