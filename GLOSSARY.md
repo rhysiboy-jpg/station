@@ -175,7 +175,7 @@ What an **Offer** is when its sponsor takes it back before it's accepted.
 _Avoid_: Dropped, expired, removed
 
 **Contract limit**:
-The most **Contracts** that can run at once: 3, or 5 with **Mission control**. An offer can't be accepted while that many are running.
+The most **Contracts** that can run at once: one, plus one for every two crew aboard, plus two with **Mission control**. An offer can't be accepted while that many are running.
 _Avoid_: Cap, slots
 
 **Needs**:
@@ -202,6 +202,10 @@ _Avoid_: Twist, event, mid-contract change
 The fictional agency, company or university a **Contract** is for. A campaign has its own small cast, drawn once from its seed, so the same names keep coming back.
 _Avoid_: Client, customer
 
+**Sponsor tier**:
+How big a **Sponsor** is: **Local** (small firms and universities), **National** (agencies and big companies) or **Flagship** (prestige programmes). The bigger tiers only offer once **Public interest** is high enough, and pay the most.
+_Avoid_: Sponsor level, rank (that's **Standing**)
+
 **Standing**:
 How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of their **Contracts** raises it a level; failing or abandoning one lowers it. A trusted or favoured sponsor offers bigger contracts, better paid. Later, a **Partner**'s standing also decides what else it offers, and some contracts raise one partner's standing and lower a rival's.
 _Avoid_: Reputation, relationship, relations, loyalty
@@ -217,6 +221,22 @@ _Avoid_: Result popup, toast
 **Partner**:
 A **Sponsor** that offers more than **Contracts**: launch vehicles and **Unlocks** too, decided by its **Standing**, with rivals among the other partners. A later addition, in later **Chapters**.
 _Avoid_: Faction, nation
+
+**Service contract**:
+A **Contract** to keep something true for a number of **Orbits**, judged by its **Holds**.
+_Avoid_: Hold contract, maintenance contract
+
+**Build contract**:
+A **Contract** to have something done by a deadline, such as two antennas fitted and working. It's met the moment it's done, and what was built stays.
+_Avoid_: Construction contract, delivery contract
+
+**Host contract**:
+A **Contract** to look after a **Visiting payload** while it's docked: keeping it powered, cool and in touch with Earth.
+_Avoid_: Hosting job
+
+**Experiment contract**:
+A **Contract** to run an **Experiment** in a lab rack and send its results.
+_Avoid_: Lab contract
 
 **Commercial contract**:
 A **Contract** from private industry that pays **Money** on delivery: experiments for companies, testing new parts, hosting payloads.
@@ -291,7 +311,7 @@ A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by
 _Avoid_: Tech, research (as a verb for this)
 
 **Mission control**:
-An **Unlock** in the second **Chapter** that raises the **Contract limit** from 3 to 5: a capability on Earth, developed like any other, never a **Module** on the **Station**. Not the Control centre, which is a module.
+An **Unlock** in the second **Chapter** that raises the **Contract limit** by two: a capability on Earth, developed like any other, never a **Module** on the **Station**. Not the Control centre, which is a module.
 _Avoid_: Control room, ops centre
 
 **Funding**:
