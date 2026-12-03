@@ -491,6 +491,10 @@ export interface EquipmentType {
   dataStorage?: number;
   /** A Prototype (#148): never ordered, only won, and better than the part it's like (E10). */
   prototype?: true;
+  /** Shielding (#157): the share of Debris strikes on the face it covers that it stops doing damage. */
+  shields?: number;
+  /** The chapter it's first orderable in, if not from the start (E11). */
+  chapter?: number;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -534,6 +538,9 @@ export const EQUIPMENT_TYPES = {
   },
   "lab-rack": { name: "Lab rack", short: "LAB", mount: "internal", draw: 1, priority: 4, dataPerHour: 1 },
   "data-storage": { name: "Data storage", short: "DATA", mount: "internal", draw: 0.05, priority: 4, dataStorage: 20 },
+  // A whipple panel set (#157): layered sheets that break up debris before it
+  // reaches the hull. Passive, so it draws nothing and never sheds (E4, E11).
+  shielding: { name: "Shielding", short: "SHLD", mount: "external", draw: 0, priority: 1, shields: 0.75, chapter: 3 },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -568,6 +575,13 @@ export const AIR_LIMITS = {
   co2: { yellow: 0.53, red: 1.0 },
 };
 
+
+/**
+ * Attitude (#157): it matters from chapter 3, when debris starts to hit. The
+ * first choice is free; turning the station later costs money and an orbit of
+ * manoeuvring with no launches or dockings.
+ */
+export const ATTITUDE = { fromChapter: 3, changePrice: 8, manoeuvreOrbits: 1 } as const;
 
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
@@ -904,6 +918,8 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   // An ISS standard payload rack, outfitted.
   "lab-rack": { mass: 500, price: 5 },
   "data-storage": { mass: 30, price: 0.5 },
+  // ISS micrometeoroid panels run to a few hundred kg a module (E11).
+  shielding: { mass: 300, price: 3 },
 };
 
 /** Modules arrive on vehicles that can carry them (later). */

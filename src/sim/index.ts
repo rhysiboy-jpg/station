@@ -107,6 +107,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   PATCH_SPARES,
   PRESSURE_LIMITS,
   LEAKS,
+  ATTITUDE,
 } from "./content";
 export type {
   ModuleType,
@@ -158,3 +159,4 @@ export { hatchAt, hatchesOf, sealedApart, sealedOff, type Hatch, type HatchRejec
 export { hatchKey } from "./placement";
 export { leakAlerts, pressureOf, withLeak, type LeakAlert } from "./leaks";
 export type { Leak } from "./station";
+export { ATTITUDES, exposureOf, facesOf, facingOf, frontShielding, manoeuvring, type Attitude, type FaceExposure, type Facing, type ModuleExposure } from "./attitude";

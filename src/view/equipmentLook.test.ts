@@ -26,6 +26,9 @@ describe("equipment looks", () => {
       // Prototypes (#148) look like the piece whose job they do.
       "roll-out-solar": network.power,
       "deployable-radiator": network.heat,
+      // Shielding (#157) serves no network: hull grey, drawn as a plate.
+      shielding: 0xb8c2cf,
     });
+    expect(equipmentLook("shielding").shape).toBe("plate");
   });
 });

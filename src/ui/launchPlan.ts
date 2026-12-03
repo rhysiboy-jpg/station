@@ -59,8 +59,9 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   "makes-data": "Science",
   "sends-data": "Comms",
   "stores-data": "Records",
+  protects: "Protection",
 };
-const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records"];
+const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Protection"];
 
 /**
  * Equipment by what it mainly does, in the order the planner lists it; empty
@@ -238,8 +239,9 @@ export function planView(station: Station, plan: Plan): PlanView {
     },
     equipment: EQUIPMENT_GROUPS.map((g) => ({
       title: g.title,
-      rows: g.items.map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
-    })),
+      // Equipment that comes with a later chapter (E11) is left out until then.
+      rows: g.items.filter((id) => ((EQUIPMENT_TYPES[id] as { chapter?: number }).chapter ?? 1) <= (c?.chapter ?? 1) || (m.equipment[id] ?? 0) > 0).map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
+    })).filter((g) => g.rows.length > 0),
     supplies: [
       row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`),
       row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`),

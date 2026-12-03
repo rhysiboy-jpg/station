@@ -44,6 +44,7 @@ const ROLES = {
   science: { fields: ["dataPerHour"], mount: "internal", priority: 4 },
   comms: { fields: ["downlinkPerHour"], mount: "external", priority: 4 },
   records: { fields: ["dataStorage"], mount: "internal", priority: 4 },
+  protection: { fields: ["shields"], mount: "external", priority: 1 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {
@@ -168,8 +169,23 @@ describe.each(equipment)("equipment %s", (_id, type) => {
   });
 
   it("E4: draws power unless it is a source or a store", () => {
-    const passive = roleOf(type) === "power" || roleOf(type) === "storage";
+    const passive = roleOf(type) === "power" || roleOf(type) === "storage" || roleOf(type) === "protection";
     expect(type.draw === 0).toBe(passive);
+  });
+});
+
+describe("shielding (rule E11)", () => {
+  it("stops three-quarters of strikes, weighs 300 kg, costs $3M and comes with chapter 3", () => {
+    expect(EQUIPMENT_TYPES.shielding.shields).toBe(0.75);
+    expect(EQUIPMENT_COSTS.shielding).toEqual({ mass: 300, price: 3 });
+    expect(EQUIPMENT_TYPES.shielding.chapter).toBe(3);
+  });
+
+  it("only shielding names a chapter, and every chapter named is a real one", () => {
+    for (const [id, type] of equipment) {
+      const chapter = (type as { chapter?: number }).chapter;
+      if (chapter !== undefined) expect(CHAPTERS.length >= chapter - 1 && id === "shielding").toBe(true);
+    }
   });
 });
 

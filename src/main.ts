@@ -41,6 +41,7 @@ import { bindNotices } from "./ui/notices";
 import { pauseForDecisions } from "./ui/pause";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
+import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -436,6 +437,8 @@ async function start(): Promise<void> {
         status: stationReadings(station).failure.modules,
         pressure: pressureGauges(station),
         redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
+        // The direction of travel (#157): east until the player picks an attitude in chapter 3.
+        travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
         waits: station.campaign ? moduleWaitsOf(station) : undefined,
         pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
         labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
@@ -465,6 +468,7 @@ async function start(): Promise<void> {
     notices.render(station);
     dockPopup.render(station);
     crewPopup.render(station);
+    attitudePopup.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -639,7 +643,14 @@ async function start(): Promise<void> {
   });
 }
 
-const chapterPanel = bindChapterPanel({ pause: () => setSpeed(0), resume: () => setSpeed(1) });
+const chapterPanel = bindChapterPanel({
+  pause: () => setSpeed(0),
+  resume: () => setSpeed(1),
+  turn: () => {
+    toolbar.close();
+    attitudePopup.open();
+  },
+});
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
@@ -690,6 +701,16 @@ const crewPopup = bindCrewPopup({
           ? "Both escape vehicles stay docked."
           : "The old escape vehicle is going home empty. Its docking port is free.",
     );
+    return true;
+  },
+});
+const attitudePopup = bindAttitudePopup({
+  current: () => station,
+  pause: () => setSpeed(0),
+  choose: (attitude) => {
+    const first = station.campaign?.attitude === undefined;
+    if (!run({ type: "set-attitude", attitude })) return false;
+    say(first ? `The station flies with its ${attitude} side forward. Shield the exposed faces there.` : `The station is turning its ${attitude} side forward: no launches or dockings for an orbit.`);
     return true;
   },
 });

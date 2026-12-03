@@ -22,6 +22,7 @@ describe("equipment roles", () => {
       "data-storage": ["stores-data"],
       "roll-out-solar": ["makes-power"],
       "deployable-radiator": ["rejects-heat"],
+      shielding: ["protects"],
     });
   });
 

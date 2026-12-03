@@ -77,6 +77,8 @@ export interface StationDrawOptions {
   pressure?: Record<number, { share: number; level: "ok" | "yellow" | "red" }>;
   /** 0 to 1: modules in red pulse with it (#155), while any is red. */
   redPulse?: number;
+  /** The direction of travel (#157): a faint arrow beyond the station on that side. Campaign only. */
+  travel?: "north" | "east" | "south" | "west";
 }
 
 /** The station in grid space: (0, 0) is the corner of grid cell (0, 0). */
@@ -86,6 +88,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   // modules (crew and air pass), or a truss joint (power, heat and data only).
   const pressurised = new Map(station.modules.map((m) => [m.id, MODULE_TYPES[m.type].pressurised]));
   const joints = new Map<string, Joint>();
+  if (options.travel) layer.addChild(drawTravelArrow(station, options.travel));
   const closed = new Set(station.closedHatches);
   for (const c of connectionsOf(station)) {
     const joint: Joint = pressurised.get(c.a.moduleId) && pressurised.get(c.b.moduleId) ? (closed.has(hatchKey(c)) ? "closed-hatch" : "hatch") : "truss";
@@ -413,6 +416,38 @@ function drawBlocked(hardpoint: PlacedPort): Graphics {
     .stroke({ width: 1.5, color: palette.invalid });
 }
 
+/**
+ * The direction of travel (#157): a faint arrow just beyond the station on the
+ * side that faces forward, as flavour until chapter 3 makes it matter.
+ */
+function drawTravelArrow(station: Station, side: "north" | "east" | "south" | "west"): Graphics {
+  const cells = station.modules.flatMap((m) => footprintOf(m));
+  const xs = cells.map((c) => c.x);
+  const ys = cells.map((c) => c.y);
+  const [minX, maxX, minY, maxY] = cells.length ? [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1] : [0, 1, 0, 1];
+  const gap = CELL * 1.6;
+  const length = CELL * 1.4;
+  const head = CELL * 0.35;
+  const dir = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[side] as [number, number];
+  const start =
+    side === "north" ? { x: ((minX + maxX) / 2) * CELL, y: minY * CELL - gap }
+    : side === "south" ? { x: ((minX + maxX) / 2) * CELL, y: maxY * CELL + gap }
+    : side === "east" ? { x: maxX * CELL + gap, y: ((minY + maxY) / 2) * CELL }
+    : { x: minX * CELL - gap, y: ((minY + maxY) / 2) * CELL };
+  const tip = { x: start.x + dir[0] * length, y: start.y + dir[1] * length };
+  // Perpendicular, for the arrowhead.
+  const [px, py] = [-dir[1], dir[0]];
+  const g = new Graphics()
+    .moveTo(start.x, start.y)
+    .lineTo(tip.x, tip.y)
+    .moveTo(tip.x - dir[0] * head + px * head * 0.7, tip.y - dir[1] * head + py * head * 0.7)
+    .lineTo(tip.x, tip.y)
+    .lineTo(tip.x - dir[0] * head - px * head * 0.7, tip.y - dir[1] * head - py * head * 0.7)
+    .stroke({ width: 2, color: palette.label, alpha: 0.3 });
+  g.label = "Direction of travel";
+  return g;
+}
+
 function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphics {
   const g = new Graphics();
   const { colour, shape } = equipmentLook(equipment);
@@ -437,6 +472,9 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
       g.moveTo((fin[0] as number) + ox, (fin[1] as number) + oy).lineTo((fin[2] as number) + ox, (fin[3] as number) + oy);
     }
     g.stroke({ width: 1, color: palette.background, alpha: 0.5 });
+  } else if (shape === "plate") {
+    // Shielding (#157): a panel standing off the face, along its whole cell edge.
+    g.poly(outwardRect(hardpoint, 3, 5, CELL * 0.96)).fill({ color: colour, alpha: 0.9 }).stroke({ width: 1, color: palette.trussOutline });
   } else {
     const tip = { x: f.x + f.out[0] * CELL * 0.45, y: f.y + f.out[1] * CELL * 0.45 };
     g.moveTo(f.x, f.y).lineTo(tip.x, tip.y).stroke({ width: 1.5, color: colour });

@@ -199,6 +199,9 @@ export function bookLaunch(
   if (typeof manifest === "string") return refuse("bad-manifest", manifest);
   if (manifestMass(manifest) === 0 && !manifest.crew) return refuse("empty-launch", "Put something on the launch first.");
   const type = LAUNCH_VEHICLES[vehicle];
+  // Equipment that comes with a later chapter, such as shielding (E11).
+  const early = (Object.keys(manifest.equipment) as EquipmentTypeId[]).find((id) => ((EQUIPMENT_TYPES[id] as EquipmentType).chapter ?? 1) > c.chapter);
+  if (early) return refuse("bad-manifest", `${EQUIPMENT_TYPES[early].name} comes with chapter ${(EQUIPMENT_TYPES[early] as EquipmentType).chapter}.`);
   if (manifest.module && !MODULE_TYPES[manifest.module].orderable) {
     return refuse("bad-manifest", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} can't be ordered.`);
   }
@@ -240,6 +243,10 @@ export function bookLaunch(
   }
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);
+  }
+  // No launch lifts off while the station turns to a new attitude (#157).
+  if (c.manoeuvreUntil !== undefined && window < c.manoeuvreUntil) {
+    return refuse("no-window", "The station is turning then: pick a later launch window.");
   }
   const old = replacing === undefined ? undefined : c.launches.find((l) => l.id === replacing);
   if (replacing !== undefined) {

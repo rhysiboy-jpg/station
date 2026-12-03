@@ -6,7 +6,7 @@ import { network } from "./palette";
 
 export interface EquipmentLook {
   /** Outside a module: solar wings, radiator fins, or a dish. */
-  shape: "panel" | "fins" | "dish";
+  shape: "panel" | "fins" | "dish" | "plate";
   colour: number;
 }
 
@@ -20,12 +20,14 @@ const ROLE_COLOUR: Record<EquipmentRole, number> = {
   "makes-data": network.data,
   "stores-data": 0xa46cf0,
   "sends-data": 0xdcc2ff,
+  // Shielding (#157) serves no network: a plain hull grey.
+  protects: 0xb8c2cf,
 };
 
 export function equipmentLook(id: EquipmentTypeId): EquipmentLook {
   const role = primaryRole(id);
   return {
-    shape: role === "makes-power" ? "panel" : role === "rejects-heat" ? "fins" : "dish",
+    shape: role === "makes-power" ? "panel" : role === "rejects-heat" ? "fins" : role === "protects" ? "plate" : "dish",
     colour: role ? ROLE_COLOUR[role] : network.data,
   };
 }

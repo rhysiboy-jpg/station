@@ -332,3 +332,32 @@ test("once found, Patch says why it can't go ahead without spare parts (#156)", 
   await expect(patch).toHaveAttribute("data-why", /takes 20 kg of spare parts, and the hold has 0 kg/);
   await expect(page.locator("#inspector")).toContainText("A small leak is here.");
 });
+
+test("in chapter 3, the station asks which side faces forward, previewing each module's exposure; it can turn later (#157)", async ({ page }) => {
+  const start = createCampaign(1);
+  const chapter3: Station = { ...start, campaign: { ...(start.campaign as NonNullable<Station["campaign"]>), chapter: 3 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator("#import-file").setInputFiles({ name: "chapter3.json", mimeType: "application/json", buffer: Buffer.from(saveStation(chapter3)) });
+
+  const popup = page.getByRole("dialog", { name: "Which side faces forward?" });
+  await expect(popup).toBeVisible();
+  // Each of the four choices has a plan shaded by exposure, and no way to put it off.
+  await expect(popup.locator(".attitude-choice")).toHaveCount(4);
+  await expect(popup.locator('[data-attitude="east"] .attitude-plan rect.exposure-front').first()).toBeAttached();
+  await expect(popup.locator('[data-attitude="east"]')).toContainText(/modules? face debris head-on/);
+  await expect(page.locator("#attitude-popup-later")).toBeHidden();
+  await popup.locator('[data-attitude="east"]').click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator("#message")).toContainText("east side forward");
+
+  // Later, turning it is a paid manoeuvre, from Mission.
+  const mission = await win(page, "chapter");
+  await expect(mission).toContainText("Attitude: the east side faces forward.");
+  await mission.getByRole("button", { name: "Turn the station…" }).click();
+  const turn = page.getByRole("dialog", { name: "Turn the station" });
+  await expect(turn).toContainText("costs $8M and takes an orbit");
+  await expect(turn.locator('[data-attitude="east"]')).toBeDisabled();
+  await turn.locator('[data-attitude="north"]').click();
+  await expect(page.locator("#message")).toContainText("no launches or dockings for an orbit");
+});

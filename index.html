@@ -171,6 +171,14 @@
       <div class="dock-ports" id="crew-choices"></div>
       <div class="dock-popup-actions"><button type="button" id="crew-popup-later" title="Both stay docked. Decide from Launches.">Later</button></div>
     </section>
+    <!-- Which side of the station faces forward, into most debris (#157): each choice previews each module's exposure. -->
+    <section class="panel dock-popup attitude-popup" id="attitude-popup" role="dialog" aria-labelledby="attitude-popup-title" hidden>
+      <h2 id="attitude-popup-title">Which side faces forward?</h2>
+      <p class="small" id="attitude-popup-text"></p>
+      <div class="dock-ports attitude-choices" id="attitude-choices"></div>
+      <p class="small muted attitude-key"><span class="key exposure-front"></span> head-on <span class="key exposure-flank"></span> from the side <span class="key exposure-rear"></span> from behind <span class="key exposure-covered"></span> covered or shielded</p>
+      <div class="dock-popup-actions"><button type="button" id="attitude-popup-later">Keep it as it is</button></div>
+    </section>
     <div class="tool-chip" id="tool-chip" hidden><span id="tool-chip-text"></span><button type="button" id="tool-chip-cancel">Cancel</button></div>
     <p id="message" class="message" role="status" aria-live="polite"></p>
     <div class="panel banner" id="challenge-result" hidden role="alertdialog" aria-labelledby="challenge-result-title">

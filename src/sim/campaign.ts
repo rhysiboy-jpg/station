@@ -28,7 +28,7 @@ import {
 import { fillBoard, type Offer } from "./board";
 import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
-import type { Leaning, ProgrammeId, SponsorTier } from "./content";
+import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -154,6 +154,10 @@ export interface CampaignState {
   programmesEnded: ProgrammeId[];
   /** Flagship sponsors who cooled on the station after controversial work (#150). */
   cooled: string[];
+  /** Which side of the station faces forward (#157); none until chapter 3 opens. */
+  attitude?: Side;
+  /** The tick a change of attitude finishes: no launches or dockings until then. */
+  manoeuvreUntil?: number;
 }
 
 /**

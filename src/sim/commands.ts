@@ -1,5 +1,6 @@
 import { pressureLevel, pressureOf } from "./leaks";
 import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
+import { manoeuvring, setAttitude, type Attitude, type AttitudeRejection } from "./attitude";
 import { startChallenge } from "./challenge";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
 import {
@@ -71,6 +72,8 @@ export type Command =
   | { type: "queue-patch"; moduleId: ModuleId }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
+  /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
+  | { type: "set-attitude"; attitude: Attitude }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -99,6 +102,7 @@ export type RejectionReason =
   | "docking"
   | MountRejection
   | HatchRejection
+  | AttitudeRejection
   | "sealed"
   | "depressurised";
 
@@ -179,6 +183,7 @@ export function applyCommand(station: Station, command: Command): CommandResult 
     case "move-job":
       return withNothingDisplaced(moveJob(station, command.jobId, command.to));
     case "dock":
+      if (manoeuvring(station)) return { ok: false, reason: "manoeuvring", message: "The station is turning: nothing can dock until it's done." };
       return withNothingDisplaced(dockModule(station, command.arrivalId, command.position, command.rotation));
     case "send-home":
       return withNothingDisplaced(sendShipHome(station, command.moduleId));
@@ -209,6 +214,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(queuePatch(station, command.moduleId));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
+    case "set-attitude":
+      return withNothingDisplaced(setAttitude(station, command.attitude));
     case "undo":
       return undo(station);
   }

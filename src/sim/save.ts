@@ -258,7 +258,7 @@ type Campaign = CampaignState;
  */
 /** One line of an orbit's money (#122). */
 const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
-  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development"),
+  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres"),
   amount: finite,
   title: optional(text),
   base: optional(finite),
@@ -361,6 +361,9 @@ const CAMPAIGN: Fields<Campaign> = {
   programmesEnded: absentAs(list(programmeId), () => []),
   // Campaigns saved before controversial work (#150): no sponsor has cooled.
   cooled: absentAs(list(text), () => []),
+  // Attitude (#157): none in older saves, and no manoeuvre under way.
+  attitude: optional(oneOf("north", "east", "south", "west")),
+  manoeuvreUntil: optional(wholeNumber),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.
