@@ -1,15 +1,16 @@
 // Experiments (C3): a research contract's lab work, run in a lab rack. Its
 // quality is the share of its running time in which the rack was powered,
-// tended and its lab in the temperature band. Campaign only.
+// tended and its lab in the temperature band and undisturbed. Campaign only.
 import {
   EQUIPMENT_TYPES,
-  EXPERIMENT_PASS,
   NOMINAL_TEMPERATURE,
+  passMarkOf,
   RACKS_PER_CREW,
   type Contract,
   type Experiment,
 } from "./content";
 import { refuse, type ContractResult } from "./contractResult";
+import { labDisturbance, type Disturbance } from "./disturbance";
 import type { ContractEnding } from "./contracts";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
@@ -46,23 +47,26 @@ export interface ExperimentProgress {
   quality: number | null;
   /** Unassigned; running; waiting (assigned, but the rack isn't working); sending (passed, data on its way). */
   stage: "unassigned" | "running" | "waiting" | "sending";
-  conditions: { powered: boolean; tended: boolean; temperature: { value: number; min: number; max: number; met: boolean } };
+  conditions: { powered: boolean; tended: boolean; temperature: { value: number; min: number; max: number; met: boolean }; disturbed: Disturbance | null };
+  /** The quality it needs to pass. */
+  pass: number;
   dataSent: number;
   dataGB: number;
 }
 
-/** Whether a rack is powered and tended now, and its lab's temperature against a band. */
+/** Whether a rack is powered and tended now, its lab's temperature against a band, and whether the lab is disturbed (#146). */
 export function rackConditions(station: Station, power: PowerReport, rack: RackRef | null, e: Experiment) {
   const module = rack && station.modules.find((m) => m.id === rack.moduleId);
   const value = module ? (station.temperature[module.id] ?? NOMINAL_TEMPERATURE) : NOMINAL_TEMPERATURE;
   const temperature = { value, min: e.minC, max: e.maxC, met: value >= e.minC && value <= e.maxC };
-  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, temperature };
+  const disturbed = module ? labDisturbance(station, module.id) : null;
+  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, temperature, disturbed };
   const running = power.modules[module.id]?.running.slots ?? [];
   const powered = running[rack.slot] === true;
   // Crew tend a module's working racks in slot order (as data does).
   const before = module.slots.filter((s, i) => i < rack.slot && s === "lab-rack" && running[i]).length;
   const tended = powered && before < crewTending(station, module) * RACKS_PER_CREW;
-  return { powered, tended, temperature };
+  return { powered, tended, temperature, disturbed };
 }
 
 export function experimentProgress(station: Station, power: PowerReport, run: ExperimentRun, e: Experiment): ExperimentProgress {
@@ -75,6 +79,7 @@ export function experimentProgress(station: Station, power: PowerReport, run: Ex
     quality: run.runTicks > 0 ? run.goodTicks / run.runTicks : null,
     stage: sending ? "sending" : !run.rack ? "unassigned" : conditions.powered && conditions.tended ? "running" : "waiting",
     conditions,
+    pass: passMarkOf(e),
     dataSent: sending ? Math.max(0, station.downlinked - (run.downlinkedAtFinish ?? 0)) : 0,
     dataGB: e.dataGB,
   };
@@ -108,11 +113,12 @@ export function delivered(contract: Contract, quality: number): ContractEnding {
   };
 }
 
-/** A finished experiment below the pass mark: it costs the contract's penalty. */
+/** A finished experiment below its pass mark: it costs the contract's penalty. */
 export function failedQuality(contract: Contract, quality: number): ContractEnding {
+  const needed = Math.round((contract.experiment ? passMarkOf(contract.experiment) : 0) * 100);
   return {
-    text: `${contract.sponsor}: “${contract.title}” failed at ${Math.round(quality * 100)}% quality, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed.`,
-    reason: `its quality was ${Math.round(quality * 100)}%, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed`,
+    text: `${contract.sponsor}: “${contract.title}” failed at ${Math.round(quality * 100)}% quality, below the ${needed}% it needed.`,
+    reason: `its quality was ${Math.round(quality * 100)}%, below the ${needed}% it needed`,
     money: -contract.penalty.money,
     publicInterest: -contract.penalty.publicInterest,
   };
@@ -128,7 +134,7 @@ export type ExperimentStep =
 /**
  * One tick of an experiment, from the tick's starting state: while it runs, a
  * tick in a working rack counts towards its hours, and towards its quality if
- * every condition held. Passed, it sends its results; once they're all sent,
+ * every condition held and its lab wasn't disturbed. Passed, it sends its results; once they're all sent,
  * it's delivered.
  */
 export function stepExperiment(before: Station, power: PowerReport, e: ExperimentRun, experiment: Experiment, timeUp: boolean): ExperimentStep {
@@ -146,12 +152,13 @@ export function stepExperiment(before: Station, power: PowerReport, e: Experimen
       ...e,
       runTicks: e.runTicks + 1,
       progressTicks: e.progressTicks + (working ? 1 : 0),
-      goodTicks: e.goodTicks + (working && at.temperature.met ? 1 : 0),
+      // A disturbed tick is a bad tick, like one without power (#146).
+      goodTicks: e.goodTicks + (working && at.temperature.met && !at.disturbed ? 1 : 0),
     };
   }
   if (next.progressTicks >= experiment.rackHours * TICKS_PER_HOUR) {
     const q = next.goodTicks / next.runTicks;
-    if (q < EXPERIMENT_PASS) return { kind: "failed", quality: q };
+    if (q < passMarkOf(experiment)) return { kind: "failed", quality: q };
     return { kind: "running", experiment: { ...next, rack: null, downlinkedAtFinish: before.downlinked } };
   }
   if (timeUp) return { kind: "missed", reason: "the experiment didn't finish in time" };

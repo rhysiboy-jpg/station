@@ -9,6 +9,7 @@ import {
   CONTRACTS,
   EQUIPMENT_TYPES,
   COLDEST_TARGET,
+  FLAGSHIP_EXPERIMENT,
   NOMINAL_TEMPERATURE,
   LEANING,
   SPONSOR_TIERS,
@@ -198,6 +199,8 @@ interface SizeContext {
   draw: () => number;
   between: (range: [number, number]) => number;
   orbits: number;
+  /** A Flagship sponsor's: research with a narrower band and a higher pass mark (#146). */
+  flagship: boolean;
 }
 
 /** A demand sized for the station: what it adds to the contract, how hard it is, and whether it's met already. */
@@ -277,12 +280,13 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
       met,
     };
   },
-  experiment: (demand, { step, between }) => {
+  experiment: (demand, { step, between, flagship }) => {
     const hours = between(demand.rackHours);
-    const width = between(demand.bandWidth);
+    const drawn = between(demand.bandWidth);
+    const width = flagship ? FLAGSHIP_EXPERIMENT.bandWidth : drawn;
     const min = NOMINAL_TEMPERATURE - Math.floor(width / 2);
     return {
-      experiment: { rackHours: hours, minC: min, maxC: min + width, dataGB: between(demand.dataGB) },
+      experiment: { rackHours: hours, minC: min, maxC: min + width, dataGB: between(demand.dataGB), ...(flagship ? { pass: FLAGSHIP_EXPERIMENT.pass } : {}) },
       blanks: { hours: String(hours), min: String(min), max: String(min + width) },
       difficulty: Math.max(0, (hours - 3) / 3) + Math.max(0, (5 - width) / 2) + step,
       met: false,
@@ -322,7 +326,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     // sponsor, and a favoured one may ask two.
     // A bigger tier asks more, more often.
     const step = Math.max(least, draw() >= 1 - (STANDING.stepChance[level] ?? 0.5) - scale.extraStep ? (level >= 2 && draw() >= 0.5 ? 2 : 1) : 0);
-    const sized = (SIZE[demand.kind] as (d: Demand, x: SizeContext) => Sized)(demand, { cap, step, draw, between, orbits });
+    const sized = (SIZE[demand.kind] as (d: Demand, x: SizeContext) => Sized)(demand, { cap, step, draw, between, orbits, flagship: tier === "flagship" });
     if (sized.hold) holds.push(sized.hold);
     if (sized.goal) goals.push(sized.goal);
     if (sized.experiment) experiment = sized.experiment;

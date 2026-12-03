@@ -9,7 +9,6 @@ import {
   BONUS_WORDS,
   SPONSOR_TIERS,
   STORY_SPONSORS,
-  EXPERIMENT_PASS,
   MODULE_TYPES,
   offersNeeds,
   STANDING,
@@ -186,7 +185,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
   if (e) {
     const check = (met: boolean, label: string): CardLine => ({ text: `${met ? "✓" : "✗"} ${label}`, tone: met ? "good" : "warn", kind: "check" });
     const quality = e.quality === null ? "–" : `${Math.round(e.quality * 100)}%`;
-    const passing = e.quality === null || e.quality >= EXPERIMENT_PASS;
+    const passing = e.quality === null || e.quality >= e.pass;
     if (e.stage === "sending") {
       lines.push({ text: `✓ Passed at ${quality}. Sending results: ${e.dataSent.toFixed(1)} / ${e.dataGB} GB`, tone: "good", kind: "check" });
     } else {
@@ -199,10 +198,17 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
         current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
       };
-      lines.push({ text: `Quality ${quality} (needs ${Math.round(EXPERIMENT_PASS * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
       if (e.rack) {
         const t = e.conditions.temperature;
-        lines.push(check(e.conditions.powered, "Rack powered"), check(e.conditions.tended, "Rack tended by crew"), check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`));
+        const d = e.conditions.disturbed;
+        lines.push(
+          check(e.conditions.powered, "Rack powered"),
+          check(e.conditions.tended, "Rack tended by crew"),
+          check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
+          // What's disturbing the lab, so the player knows what to fix (#146).
+          check(!d, d ? `Disturbed: ${d.text}` : "Lab undisturbed"),
+        );
       }
     }
   }

@@ -141,7 +141,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 ## Experiments (C3) **[tested]**
 
 - A research contract carries an experiment instead of holds or goals: rack-hours, a temperature band around the 21 °C set point, and GB of results to send. It runs only in a lab rack fitted in a lab.
-- Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at `EXPERIMENT_PASS` (60%).
+- Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at its own pass mark: `EXPERIMENT_PASS` (60%), or a Flagship sponsor's `FLAGSHIP_EXPERIMENT` (a 2 °C band and 70%). **[tested]**
+- A tick counts towards quality only if the rack is powered and tended, its lab is in the band, and the lab isn't **Disturbed**: by a spacecraft docking, unloading or waiting to undock at a port on the lab or a module joined to it; by a spacewalk going out from the lab or a module joined to it; or by a crowded lab (its crew room full). **[tested]**
 - Its rack-hours fit in under half its deadline, leaving time to set up and send the data.
 
 ## Unlocks (U2) **[tested]**

@@ -411,6 +411,8 @@ function readContract(value: unknown, field: string): Contract {
             minC: finite(e.minC, `${field}.experiment.minC`),
             maxC: finite(e.maxC, `${field}.experiment.maxC`),
             dataGB: amount(e.dataGB, `${field}.experiment.dataGB`),
+            // Experiments saved before pass marks were their own (#146) pass at EXPERIMENT_PASS.
+            ...(e.pass === undefined ? {} : { pass: amount(e.pass, `${field}.experiment.pass`) }),
           },
         }
       : {}),

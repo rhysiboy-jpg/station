@@ -42,8 +42,33 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
   await contracts.getByLabel("Rack for Cool flames").selectOption({ index: 1 });
   await expect(contracts).toContainText("Rack tended by crew");
+  await expect(contracts).toContainText("✓ Lab undisturbed");
   await page.locator('[data-speed="10"]').click();
   await expect(contracts).toContainText(/Quality 100%/);
+});
+
+test("in a campaign, an experiment card names what's disturbing its lab (#146)", async ({ page }) => {
+  // The lab below the life support module, with all 4 crew in it: its crew room is full.
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const lab = {
+    id: base.nextModuleId,
+    type: "lab" as const,
+    position: { x: 1, y: 6 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
+    hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
+    crew: 4,
+  };
+  const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
+  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract: contractById("cool-flames") }] } };
+  await load(page, ready, "crowded.json");
+  const contracts = await win(page, "contracts");
+  await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
+  await contracts.getByLabel("Rack for Cool flames").selectOption({ index: 1 });
+  await expect(contracts.locator(".running li.warn", { hasText: "Disturbed" })).toHaveText("✗ Disturbed: the lab is crowded: 4 of 4 crew");
+  await page.locator('[data-speed="10"]').click();
+  await expect(contracts).toContainText(/Quality 0%/);
 });
 
 test("in a campaign, picks a reward when accepting a contract that offers a choice", async ({ page }) => {

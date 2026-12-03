@@ -852,10 +852,18 @@ export interface Experiment {
   maxC: number;
   /** GB of results to send to Earth once it's done. */
   dataGB: number;
+  /** The quality it needs to pass, if not `EXPERIMENT_PASS`: a Flagship sponsor asks more (#146). */
+  pass?: number;
 }
 
 /** The quality an experiment needs to pass. */
 export const EXPERIMENT_PASS = 0.6;
+
+/** A Flagship sponsor's research (#146): a narrower temperature band, in °C, and a higher pass mark. */
+export const FLAGSHIP_EXPERIMENT = { bandWidth: 2, pass: 0.7 } as const;
+
+/** The quality an experiment needs to pass: its own pass mark, or `EXPERIMENT_PASS`. */
+export const passMarkOf = (e: Experiment) => e.pass ?? EXPERIMENT_PASS;
 
 /**
  * A reward offered as a choice when a contract is accepted: its money, public

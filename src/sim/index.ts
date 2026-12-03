@@ -4,6 +4,7 @@ export { advance } from "./simulation";
 export { campaignOf, CAMPAIGN_STAGES, createCampaign, waitingDecisions } from "./campaign";
 export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
+export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
 export { cheapestVehicle, launchPrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { atLimitWords, BONUS_WORDS, contractById, endContract, runningLimit } from "./contracts";
@@ -80,6 +81,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   LEANING,
   STORY_SPONSORS,
   EXPERIMENT_PASS,
+  FLAGSHIP_EXPERIMENT,
+  passMarkOf,
   UNLOCKS,
   ROBOTIC_ARM,
   CHAPTERS,
