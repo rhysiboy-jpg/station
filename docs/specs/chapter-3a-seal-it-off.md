@@ -1,6 +1,6 @@
 # Spec: chapter 3a, "Seal it off"
 
-_Status: specced. From the chapter 3 design session (2026-12-03): decisions in [design.md](../design.md#chapter-3-design-session-2026-12-03). Follows [contracts, take two](contracts-take-two.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: specced ([issue #153](https://github.com/rhysiboy-jpg/station/issues/153)). From the chapter 3 design session (2026-12-03): decisions in [design.md](../design.md#chapter-3-design-session-2026-12-03). Follows [contracts, take two](contracts-take-two.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 
