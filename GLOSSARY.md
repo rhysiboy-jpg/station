@@ -191,8 +191,12 @@ A hand-written **Contract**, with its own sponsor and words, offered alongside g
 _Avoid_: Special contract, scripted mission
 
 **Reward choice**:
-A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, or money off developing an unlock. It is paid as chosen when the contract is met.
+A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, money off developing an unlock, or keeping a **Visiting payload** as a **Prototype**. It is paid as chosen when the contract is met.
 _Avoid_: Bonus, reward option
+
+**Prototype**:
+**Equipment** kept from a **Visiting payload**: a part that can't be bought yet, or a better one than can. Hard to earn, and never the easy choice early on.
+_Avoid_: Loot, prize, sample
 
 **Complication**:
 A change to a **Contract** partway through, offered as a choice: run it longer, meet a tighter demand, or send more data in a hurry, each for more pay. The old terms hold until the player takes the new ones or carries on. A contract has at most one.
