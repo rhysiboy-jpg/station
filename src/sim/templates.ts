@@ -6,7 +6,7 @@
 import type { ContractWork, EquipmentTypeId, Hold, ModuleTypeId, SponsorTier } from "./content";
 
 /** Who asks: a fictional organisation of this kind. Companies are named for their trade. */
-export type SponsorKind = "agency" | "company" | "university";
+export type SponsorKind = "agency" | "company" | "university" | "contractor";
 
 /** What a template can demand. Numbers are sized from the station when it's filled in. */
 export type Demand =
@@ -74,6 +74,8 @@ export interface ContractTemplate {
   complications: ComplicationTemplate[];
   /** A Retainer (#149): no end date, paid each orbit; its `orbits` size the pay per orbit. */
   retainer?: true;
+  /** Controversial work (#150): offered from chapter 3 at a share rising with public interest, by a contractor. */
+  controversial?: true;
 }
 
 export const CONTRACT_TEMPLATES: ContractTemplate[] = [
@@ -98,6 +100,64 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
       { kind: "extension", at: [0.4, 0.6], orbits: [3, 5], payShare: 0.5, texts: ["The study is going well: keep the crew aboard {orbits} orbits longer, for more pay."] },
       { kind: "tighter", at: [0.3, 0.5], payShare: 0.6, texts: ["The sponsor wants a bigger sample: {crew} crew aboard from now on, for more pay."] },
     ],
+  },
+  // Controversial work (#150): defence and surveillance, straight-faced.
+  {
+    id: "targeting-sensor",
+    kind: "commercial",
+    work: "service",
+    fromChapter: 3,
+    sponsor: "contractor",
+    controversial: true,
+    demands: [{ kind: "coolerThan" }, { kind: "crew" }],
+    orbits: [5, 8],
+    titles: ["Targeting sensor trial", "Missile-warning sensor test", "Tracking sensor qualification"],
+    briefs: [
+      "Keep every module below {celsius} °C and {crew} crew aboard for {orbits} orbits while we test a targeting sensor.",
+      "Our weapons-tracking sensor needs {orbits} orbits in orbit: every module under {celsius} °C, {crew} crew aboard.",
+      "A military sensor trial: {orbits} orbits with {crew} crew aboard and every module below {celsius} °C.",
+    ],
+    reward: { base: 6, perDifficulty: 4, perOrbit: 1, publicInterest: 0 },
+    penaltyShare: 0.4,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.5, texts: ["The trial is extended by {orbits} orbits, for more pay."] }],
+  },
+  {
+    id: "surveillance-imaging",
+    kind: "commercial",
+    work: "service",
+    fromChapter: 3,
+    sponsor: "contractor",
+    controversial: true,
+    demands: [{ kind: "crew" }, { kind: "downlinked" }],
+    orbits: [5, 9],
+    titles: ["Surveillance imaging", "Border watch imaging", "Persistent surveillance"],
+    briefs: [
+      "Image the regions we name for {orbits} orbits and send us {gb} GB, with {crew} crew aboard to run the cameras.",
+      "Watch a border for {orbits} orbits: {crew} crew aboard, and {gb} GB of high-resolution images sent to us.",
+      "Persistent surveillance of chosen sites: {gb} GB of imagery in {orbits} orbits, with {crew} crew aboard.",
+    ],
+    reward: { base: 6, perDifficulty: 4, perOrbit: 1, publicInterest: 0 },
+    penaltyShare: 0.4,
+    complications: [{ kind: "addon", at: [0.3, 0.5], payShare: 0.5, texts: ["More sites are added: send {gb} GB more before the end, for more pay."] }],
+  },
+  {
+    id: "signals-collection",
+    kind: "commercial",
+    work: "service",
+    fromChapter: 3,
+    sponsor: "contractor",
+    controversial: true,
+    demands: [{ kind: "fitted", equipment: "antenna" }],
+    orbits: [5, 8],
+    titles: ["Signals collection", "Communications intercept", "Listening post"],
+    briefs: [
+      "Keep {count} {equipment} fitted and working for {orbits} orbits to collect communications for us.",
+      "Intercept radio traffic for {orbits} orbits with {count} {equipment} fitted and working; the data is ours alone.",
+      "Act as a listening post for {orbits} orbits: {count} {equipment} fitted and working throughout.",
+    ],
+    reward: { base: 6, perDifficulty: 4, perOrbit: 1, publicInterest: 0 },
+    penaltyShare: 0.4,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.5, texts: ["Collection continues {orbits} orbits longer, for more pay."] }],
   },
   // Retainers (#149): steady pay for keeping something running, with no end date.
   {
@@ -661,10 +721,22 @@ export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: Record<
     first: ["Kestrel", "Linmouth", "Aldbury", "Cairnhill", "Rosmund", "Thornbury", "Westmarch", "Halloway"],
     last: { local: ["College", "Polytechnic"], national: ["University"], flagship: ["Institute of Technology", "Institute for Advanced Study"] },
   },
+  // Defence and surveillance contractors (#150): National only, and never comic.
+  contractor: {
+    first: ["Halberd", "Greystone", "Ironvale", "Stonegate"],
+    last: { local: [], national: ["Defence Systems", "Security Group"], flagship: [] },
+  },
 };
 
-/** The tiers of a campaign's sponsors of each kind: three Local, two National and one Flagship. */
+/** The tiers of a campaign's sponsors of each kind: three Local, two National and one Flagship; contractors, two National. */
 export const CAST_TIERS: SponsorTier[] = ["local", "local", "local", "national", "national", "flagship"];
+export const KIND_TIERS: Partial<Record<SponsorKind, SponsorTier[]>> = { contractor: ["national", "national"] };
+
+/** How a contractor speaks (#150): plainly. Controversial work carries no joke. */
+export const CONTRACTOR_VOICE: { pitches: string[]; thanks: string[] } = {
+  pitches: ["Discretion is part of the contract.", "Details are shared on a need-to-know basis.", "Payment is prompt. Questions are not encouraged."],
+  thanks: ["Payment has been made.", "The work is noted."],
+};
 
 /**
  * How each tier of sponsor talks (#145): gentle humour about types of

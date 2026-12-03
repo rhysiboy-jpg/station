@@ -283,7 +283,7 @@ A prestigious result that helps people on Earth, such as a new medicine or techn
 _Avoid_: Discovery, achievement
 
 **Controversial contract**:
-A **Commercial contract** for work many people object to, such as weapons manufacture. It pays a great deal of **Money** but costs a great deal of **Public interest**, and is always optional. The more public interest a station has, the more often they're offered: there's more to spend.
+A **Commercial contract** for work many people object to, such as weapons testing or surveillance, from a defence or surveillance **Sponsor**. It pays a great deal of **Money**, but accepting it costs **Public interest** and **Standing** with every Flagship sponsor. It's always optional. The more public interest a station has, the more often they're offered: there's more to spend.
 _Avoid_: Evil contract, black-market job
 
 **Experiment**:

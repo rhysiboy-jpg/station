@@ -13,6 +13,7 @@ import {
   HOSTING,
   REWARDS_IN_KIND,
   RETAINER,
+  CONTROVERSIAL,
   RUSH,
   type HostTerms,
   NOMINAL_TEMPERATURE,
@@ -43,7 +44,7 @@ import { freeDockingPorts } from "./docking";
 import { hardpointsOf } from "./equipment";
 import { bedsOf, crewOf, peopleOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
-import { CAST_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
+import { CAST_TIERS, CONTRACTOR_VOICE, KIND_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
 
 /** What the station can do now, for sizing demands. */
 export interface Capability {
@@ -165,7 +166,7 @@ export function sponsorsFor(seed: number): Sponsor[] {
   for (const kind of Object.keys(SPONSOR_WORDS) as SponsorKind[]) {
     const words = SPONSOR_WORDS[kind];
     const pool = [...words.first];
-    for (const tier of CAST_TIERS) {
+    for (const tier of KIND_TIERS[kind] ?? CAST_TIERS) {
       if (pool.length === 0) break;
       const [first] = pool.splice(Math.floor(draw() * pool.length), 1);
       const works = [...WORKS];
@@ -427,7 +428,8 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
           publicInterest: template.kind === "research" ? Math.max(1, Math.round(publicInterest * LEANING.bonusShare)) : 0,
         }
       : undefined;
-  const voice = SPONSOR_VOICES[tier];
+  // Controversial work is spoken of plainly (#150).
+  const voice = template.controversial ? CONTRACTOR_VOICE : SPONSOR_VOICES[tier];
   const pitch = voice.pitches[Math.floor(draw() * voice.pitches.length)] as string;
   const contract: Contract = {
     id: `${template.id}#${serial}`,
@@ -454,6 +456,15 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
         ? { money: 0, publicInterest: Math.max(1, Math.round(publicInterest * template.penaltyShare)) }
         : { money: halfMillion(money * template.penaltyShare), publicInterest: 0 },
   };
+  if (template.controversial) {
+    // Controversial work (#150): 2 to 3 times the money, and public interest on accepting.
+    const [lo, hi] = CONTROVERSIAL.pay;
+    const [plo, phi] = CONTROVERSIAL.publicInterest;
+    const paid = halfMillion(contract.reward.money * (lo + draw() * (hi - lo)));
+    const cost = between([plo, phi]);
+    const { rewardChoices: _r, ...plain } = contract;
+    return { ...plain, controversial: { publicInterest: cost }, reward: { ...contract.reward, money: paid }, penalty: { ...contract.penalty, money: halfMillion(paid * template.penaltyShare) } };
+  }
   return template.retainer ? asRetainer(contract, orbits) : contract;
 }
 

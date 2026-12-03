@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  BOARD,
   applyCommand,
   campaignOf,
   checkPlacement,
@@ -105,8 +106,11 @@ function decide(station: Station, options = { launches: true }): Station {
   let s = station;
   const c = report(s);
 
+  // A retainer past its minimum term is ended, freeing its slot (#149), as a player chasing bigger work would.
+  for (const k of c.contracts) if (k.retainer?.free) s = tryRun(s, { type: "abandon-contract", contractId: k.id });
+
   // Contracts it can meet.
-  for (const offer of c.board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
+  for (const offer of report(s).board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
 
   // One launch at a time, for the soonest window.
   const window = report(s).windows[0] ?? 0;
@@ -243,6 +247,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // story contracts came back to the board beside them; orbit 116 with $123.0M with complications
     // (the reshuffled draws: the autopilot never answers them); orbit 111 with $74.2M with sponsor standing;
     // orbit 119 with $85.5M once layout-based contracts joined the board (the autopilot leaves those).
+    // Orbit 127 with $38.7M on 2026-12-03 with contracts, take two: the contract limit, Host work, retainers
+    // (the autopilot ends them after their term), rush offers, programmes and a board that mixes kinds.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 
@@ -254,6 +260,46 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(report(later).decisions).toEqual([]);
     expect(later.modules.filter((m) => m.type === "crew-vehicle")).toHaveLength(1);
     expect(dockingPortsFreeAt(later, later.tick)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("offers variety (#150): from chapter 2, 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {
+    const kinds: Set<string>[] = [];
+    const chapters: number[] = [];
+    const sponsors = new Set<string>();
+    const metAt = new Map<string, number>();
+    const repeats: string[] = [];
+    let running = new Map<string, string>();
+    const watch = (s: Station): Station => {
+      const c = report(s);
+      const orbit = Math.floor(s.tick / TICKS_PER_ORBIT);
+      const seen = (kinds[orbit] ??= new Set());
+      chapters[orbit] = c.chapter;
+      for (const o of c.board) {
+        if (o.teaser) continue;
+        seen.add(o.contract.work);
+        sponsors.add(o.contract.sponsor);
+        const key = o.contract.template ?? o.contract.id;
+        const met = metAt.get(key);
+        if (met !== undefined && s.tick < met + BOARD.restOrbits * TICKS_PER_ORBIT) repeats.push(`${key} at orbit ${orbit}`);
+      }
+      // Contracts met since the last look start their rest.
+      const now = new Map(c.contracts.map((k) => [k.contract.title, k.contract.template ?? k.contract.id]));
+      for (const [title, key] of running) {
+        if (!now.has(title) && c.outcomes.some((x) => x.title === title && x.met && x.tick <= s.tick)) metAt.set(key, s.tick);
+      }
+      running = now;
+      return decide(s);
+    };
+    await play(1, () => false, 100, watch);
+    // From chapter 2: chapter 1 offers only Service and Build work, by rule C2.
+    const windows = Array.from({ length: kinds.length - 9 }, (_, i) => i)
+      .filter((i) => (chapters[i] ?? 1) >= 2)
+      .map((i) => new Set(kinds.slice(i, i + 10).flatMap((k) => [...(k ?? [])])).size);
+    expect(windows.length).toBeGreaterThan(50);
+    console.log(`Variety: kinds per 10 orbits ${Math.min(...windows)} to ${Math.max(...windows)}; ${sponsors.size} sponsors; repeats ${repeats.length}.`);
+    expect(Math.min(...windows)).toBeGreaterThanOrEqual(3);
+    expect(repeats).toEqual([]);
+    expect(sponsors.size).toBeGreaterThanOrEqual(12);
   });
 
   it("chapter 1 can't be finished without ordering a launch", async () => {

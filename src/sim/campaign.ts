@@ -150,6 +150,8 @@ export interface CampaignState {
   programmes: ProgrammeRun[];
   /** Programmes finished or ended, not offered again. */
   programmesEnded: ProgrammeId[];
+  /** Flagship sponsors who cooled on the station after controversial work (#150). */
+  cooled: string[];
 }
 
 /**
@@ -267,13 +269,15 @@ export interface SponsorReport extends Leaning {
   tier: SponsorTier;
   /** 0 new, 1 trusted, 2 favoured. */
   standing: number;
+  /** It cooled on the station after controversial work (#150). */
+  cooled: boolean;
 }
 
 /** The sponsors the station has worked for: highest standing first, then by name. A name the cast doesn't know is Local, with no leaning. */
 function sponsorReports(c: CampaignState): SponsorReport[] {
   const cast = sponsorsFor(c.seed);
   return Object.entries(c.standing)
-    .map(([name, standing]): SponsorReport => ({ name, standing, ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
+    .map(([name, standing]): SponsorReport => ({ name, standing, cooled: c.cooled.includes(name), ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
     .sort((a, b) => b.standing - a.standing || a.name.localeCompare(b.name));
 }
 
@@ -435,6 +439,7 @@ export function createCampaign(seed: number): Station {
       standing: {},
       programmes: [],
       programmesEnded: [],
+      cooled: [],
     },
   };
   const drawn = fillBoard(station, "first");

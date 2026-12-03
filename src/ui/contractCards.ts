@@ -187,6 +187,7 @@ const orbitOf = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 function shapeTags(k: Contract): ContractCard["tags"] {
   const programme = programmeWords(k);
   return [
+    ...(k.controversial ? [{ text: "Controversial", className: "controversial" }] : []),
     ...(k.rush ? [{ text: "Rush", className: "rush" }] : []),
     ...(k.retainer ? [{ text: "Retainer", className: "retainer" }] : []),
     ...(programme ? [{ text: programme, className: "programme" }] : []),
@@ -337,6 +338,8 @@ function payWords(k: Contract): string {
   if (k.kind === "research") return `up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality`;
   if (k.rewardChoices) return `a choice of ${k.rewardChoices.length} rewards`;
   if (k.retainer) return `pays ${money(k.retainer.perOrbit)} each orbit`;
+  // A controversial offer's cost is on its face (#150).
+  if (k.controversial) return `pays ${money(k.reward.money)} · costs ${k.controversial.publicInterest} interest`;
   return `pays ${money(k.reward.money)}`;
 }
 
@@ -376,7 +379,10 @@ function termsWords(k: Contract): string {
   if (k.retainer) {
     return `No end date · paid each orbit its holds are met · free to end after ${k.orbits} orbits; ending sooner costs ${money(k.penalty.money)} · ${RETAINER.lapsesToEnd} lapses end it`;
   }
-  return `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`;
+  const terms = `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`;
+  // Controversial work (#150): what accepting costs, at once.
+  if (k.controversial) return `${terms} · accepting costs ${k.controversial.publicInterest} public interest, and a level of standing with every Flagship sponsor`;
+  return terms;
 }
 
 /** When an offer that runs out is withdrawn (#149): a rush offer, or a programme's waiting step. */
@@ -479,7 +485,7 @@ export function sponsorsPage(report: Pick<CampaignReport, "sponsors" | "publicIn
       name: s.name,
       tier: t.name,
       standing: standingOf(s.name, { [s.name]: s.standing }),
-      progress: s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`,
+      progress: `${s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`}${s.cooled ? " · Cooled after your controversial work" : ""}`,
       leaning:
         s.works.length === 0
           ? "No leaning known"

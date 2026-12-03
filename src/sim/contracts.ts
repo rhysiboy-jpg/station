@@ -27,10 +27,10 @@ import { canMeet } from "./board";
 import { complicationDue, type ComplicationState } from "./complications";
 import { refuse, type ContractResult } from "./contractResult";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
-import { capabilityOf, templateOf } from "./generator";
+import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
 import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
 import { afterSteps } from "./programmes";
-import { SPONSOR_VOICES } from "./templates";
+import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
 import type { CampaignState } from "./campaign";
@@ -237,19 +237,38 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     // Its sponsor launches its guests, free, at the next window (#147).
     ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
   };
+  const taken: CampaignState = {
+    ...c,
+    board: c.board.filter((o) => o !== offer),
+    contracts: [...c.contracts, run],
+    nextContractId: c.nextContractId + 1,
+    // Its sponsor is met (#145): the Sponsors tab lists it from now on, at its standing.
+    standing: offer.contract.sponsor in c.standing ? c.standing : { ...c.standing, [offer.contract.sponsor]: 0 },
+  };
+  return { ok: true, station: { ...station, campaign: offer.contract.controversial ? controversy(taken, offer.contract, station.tick) : taken } };
+}
+
+/**
+ * Accepting a Controversial contract (#150): its public interest goes, with
+ * news, and every Flagship sponsor met thinks less of the station, by a level.
+ */
+function controversy(c: CampaignState, k: Contract, tick: number): CampaignState {
+  const cost = k.controversial?.publicInterest ?? 0;
+  const publicInterest = Math.max(0, c.publicInterest - cost);
+  const cast = sponsorsFor(c.seed);
+  const flagships = Object.keys(c.standing).filter((name) => sponsorByName(cast, name)?.tier === "flagship");
+  let standing = c.standing;
+  for (const name of flagships) standing = shiftStanding(standing, name, -1).standing;
+  const word = flagships.length > 0 ? ` ${flagships.join(", ")} ${flagships.length === 1 ? "has" : "have"} cooled on the station.` : "";
   return {
-    ok: true,
-    station: {
-      ...station,
-      campaign: {
-        ...c,
-        board: c.board.filter((o) => o !== offer),
-        contracts: [...c.contracts, run],
-        nextContractId: c.nextContractId + 1,
-        // Its sponsor is met (#145): the Sponsors tab lists it from now on, at its standing.
-        standing: offer.contract.sponsor in c.standing ? c.standing : { ...c.standing, [offer.contract.sponsor]: 0 },
-      },
-    },
+    ...c,
+    publicInterest,
+    standing,
+    cooled: [...new Set([...c.cooled, ...flagships])],
+    news: [
+      ...c.news,
+      { tick, text: `The station has taken on “${k.title}” for ${k.sponsor}. The news has not been kind.${word}`, change: publicInterest - c.publicInterest },
+    ].slice(-CAMPAIGN_ECONOMY.newsKept),
   };
 }
 
@@ -398,7 +417,8 @@ export const BONUS_WORDS = { speed: "finishing early", quality: "80% quality or 
  * (reliability).
  */
 function metWithBonus(ending: ContractEnding, contract: Contract, run: ContractRun, tick: number, quality?: number): ContractEnding {
-  const thanks = contract.tier ? SPONSOR_VOICES[contract.tier].thanks : [];
+  // Controversial work is thanked plainly (#150).
+  const thanks = contract.controversial ? CONTRACTOR_VOICE.thanks : contract.tier ? SPONSOR_VOICES[contract.tier].thanks : [];
   const word = thanks.length > 0 ? ` ${thanks[run.id % thanks.length]}` : "";
   const b = contract.bonus;
   const length = contract.orbits * TICKS_PER_ORBIT;

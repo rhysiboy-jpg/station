@@ -354,6 +354,8 @@ const CAMPAIGN: Fields<Campaign> = {
   // Campaigns saved before programmes (#149) have none under way.
   programmes: absentAs(list(readProgrammeStep), () => []),
   programmesEnded: absentAs(list(programmeId), () => []),
+  // Campaigns saved before controversial work (#150): no sponsor has cooled.
+  cooled: absentAs(list(text), () => []),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.
@@ -461,6 +463,9 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.retainer === undefined ? {} : { retainer: { perOrbit: amount(object(k.retainer, `${field}.retainer`).perOrbit, `${field}.retainer.perOrbit`) } }),
     ...(k.rush === true ? { rush: true as const } : {}),
     ...(k.programme === undefined ? {} : { programme: readProgrammeStep(k.programme, `${field}.programme`) }),
+    ...(k.controversial === undefined
+      ? {}
+      : { controversial: { publicInterest: amount(object(k.controversial, `${field}.controversial`).publicInterest, `${field}.controversial.publicInterest`) } }),
   };
 }
 

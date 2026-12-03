@@ -18,6 +18,7 @@ import {
   saveStation,
   SPONSOR_TIERS,
   SPONSOR_VOICES,
+  CONTRACTOR_VOICE,
   SPONSOR_WORDS,
   sponsorByName,
   sponsorName,
@@ -53,8 +54,8 @@ function made(publicInterest: number, cast: Sponsor[] = sponsorsFor(1)): Contrac
 describe("a campaign's cast of sponsors", () => {
   const cast = sponsorsFor(1);
 
-  it("has six of each kind: three Local, two National and one Flagship", () => {
-    for (const kind of Object.keys(SPONSOR_WORDS)) expect(cast.filter((s) => s.kind === kind).map((s) => s.tier)).toEqual(CAST_TIERS);
+  it("has six of each kind: three Local, two National and one Flagship; and two National contractors (#150)", () => {
+    for (const kind of Object.keys(SPONSOR_WORDS)) expect(cast.filter((s) => s.kind === kind).map((s) => s.tier)).toEqual(kind === "contractor" ? ["national", "national"] : CAST_TIERS);
     expect(new Set(cast.map((s) => sponsorName(s))).size).toBe(cast.length);
   });
 
@@ -175,7 +176,8 @@ describe("a sponsor's leaning", () => {
 
 describe("a sponsor's voice", () => {
   it("is drawn from its tier's words, in data", () => {
-    for (const k of made(100)) expect(SPONSOR_VOICES[k.tier ?? "local"].pitches, k.id).toContain(k.pitch);
+    // Controversial work speaks plainly (#150).
+    for (const k of made(100)) expect((k.controversial ? CONTRACTOR_VOICE : SPONSOR_VOICES[k.tier ?? "local"]).pitches, k.id).toContain(k.pitch);
   });
 
   it("never names a real organisation", () => {

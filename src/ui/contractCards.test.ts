@@ -166,9 +166,9 @@ describe("sponsors (#145)", () => {
     const page = sponsorsPage({
       publicInterest: 45,
       sponsors: [
-        { name: "Nordvik Space Agency", tier: "national", works: ["build", "service"], rewards: "speed", standing: 1 },
-        { name: "Linmouth College", tier: "local", works: ["experiment", "host"], rewards: "quality", standing: 0 },
-        { name: "Varga Telecom Global", tier: "flagship", works: ["service", "build"], rewards: "reliability", standing: 2 },
+        { name: "Nordvik Space Agency", tier: "national", works: ["build", "service"], rewards: "speed", standing: 1, cooled: false },
+        { name: "Linmouth College", tier: "local", works: ["experiment", "host"], rewards: "quality", standing: 0, cooled: false },
+        { name: "Varga Telecom Global", tier: "flagship", works: ["service", "build"], rewards: "reliability", standing: 2, cooled: false },
       ],
     });
     expect(page.cards[0]).toEqual({

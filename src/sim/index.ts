@@ -87,6 +87,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   REWARDS_IN_KIND,
   RETAINER,
   RUSH,
+  CONTROVERSIAL,
+  controversialShare,
   PROGRAMME,
   PROGRAMMES,
   type ProgrammeId,
@@ -139,7 +141,7 @@ export type {
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";
-export { CAST_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS } from "./templates";
+export { CAST_TIERS, CONTRACTOR_VOICE, CONTRACT_TEMPLATES, KIND_TIERS, SPONSOR_VOICES, SPONSOR_WORDS } from "./templates";
 export type { ContractTemplate, Demand, SponsorKind } from "./templates";
 export { capabilityOf, generateContract, rushContract, sponsorByName, sponsorName, sponsorsFor, tierOpen, type Sponsor } from "./generator";
 export type { Capability } from "./generator";

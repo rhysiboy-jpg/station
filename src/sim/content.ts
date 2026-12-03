@@ -1090,6 +1090,8 @@ export interface Contract {
   rush?: true;
   /** A step of a Programme (#149): which programme, and which of its steps (from 0). */
   programme?: { id: ProgrammeId; step: number };
+  /** A Controversial contract (#150): the public interest accepting it costs. */
+  controversial?: { publicInterest: number };
 }
 
 /**
@@ -1119,6 +1121,30 @@ export const RETAINER = { minOrbits: 6, feeOrbits: 3, lapsesToEnd: 2 } as const;
  * `pay` times as much, withdrawn `offerOrbits` after they're offered.
  */
 export const RUSH = { share: 1 / 8, orbits: [2, 4] as [number, number], pay: 1.5, offerOrbits: 1 } as const;
+
+/**
+ * Controversial contracts (#150): defence and surveillance work, from
+ * `fromChapter`. A generated offer is one at `share(publicInterest)`: none
+ * below `minInterest`, `atMin` there, rising to `atMax` at `maxInterest`. It
+ * pays `pay` times the money and costs `publicInterest` on accepting.
+ */
+export const CONTROVERSIAL = {
+  fromChapter: 3,
+  minInterest: 40,
+  maxInterest: 80,
+  atMin: 0.1,
+  atMax: 0.25,
+  pay: [2, 3] as [number, number],
+  publicInterest: [8, 14] as [number, number],
+} as const;
+
+/** The share of generated offers that are controversial at this public interest. */
+export const controversialShare = (publicInterest: number): number => {
+  const c = CONTROVERSIAL;
+  if (publicInterest < c.minInterest) return 0;
+  const t = Math.min(1, (publicInterest - c.minInterest) / (c.maxInterest - c.minInterest));
+  return c.atMin + t * (c.atMax - c.atMin);
+};
 
 /** Programmes (#149): a met step's next waits `waitOrbits` on the board. */
 export const PROGRAMME = { waitOrbits: 4 } as const;
