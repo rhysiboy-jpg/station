@@ -1,3 +1,4 @@
+import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
 import { startChallenge } from "./challenge";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
 import {
@@ -63,6 +64,8 @@ export type Command =
   | { type: "abandon-contract"; contractId: number }
   /** Campaign: answer a contract's complication, taking the new terms or carrying on with the old. */
   | { type: "decide-complication"; contractId: number; take: boolean }
+  /** Close an open Hatch or open a closed one, by its connection's name (#154). */
+  | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -89,7 +92,9 @@ export type RejectionReason =
   | SendHomeRejection
   | UnlockRejection
   | "docking"
-  | MountRejection;
+  | MountRejection
+  | HatchRejection
+  | "sealed";
 
 export type CommandResult =
   | {
@@ -192,6 +197,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       };
     case "difficulty":
       return { ok: true, station: { ...station, difficulty: command.difficulty }, displaced: [] };
+    case "toggle-hatch":
+      return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "undo":
       return undo(station);
   }
@@ -329,6 +336,9 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   }
   if (to.attachment?.stage === "docking") {
     return { ok: false, reason: "docking", message: "It's still docking. Crew can go aboard once it has docked." };
+  }
+  if (sealedApart(station, from.id, to.id)) {
+    return { ok: false, reason: "sealed", message: "A closed hatch is in the way. Open it to let crew through." };
   }
   if (to.crew + (to.visitors ?? 0) + 1 > type.maxCrew) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };

@@ -411,13 +411,13 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   await expect(detail.locator(".brief")).toHaveText(/^[A-Z][^{}]*\.$/);
   // A retainer (#149) has no end date: its terms say when it's free to end.
   await expect(detail.locator(".terms")).toContainText(/\d+ orbits · fee \$\d+(\.\d)?M if it's missed|No end date · paid each orbit its holds are met/);
-  // Its kind of work, tagged.
-  await expect(generated.locator(".work")).toHaveText(/^(Service|Build)$/);
+  // Its kind of work, tagged: chapter 1 offers Service, Build and the student payload Host.
+  await expect(generated.locator(".work")).toHaveText(/^(Service|Build|Host)$/);
   const title = (await generated.locator("strong").textContent()) ?? "";
   // Accept, or its first reward if it offers a choice.
   await generated.locator("button[data-accept]").first().click();
   await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
-  await expect(contracts.locator(".running", { hasText: title }).locator(".work")).toHaveText(/^(Service|Build)$/);
+  await expect(contracts.locator(".running", { hasText: title }).locator(".work")).toHaveText(/^(Service|Build|Host)$/);
 });
 
 test("in a campaign, hovering an offer shows its detail beside the window, and a click pins it (#144)", async ({ page }) => {

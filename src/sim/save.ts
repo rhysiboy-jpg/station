@@ -128,6 +128,8 @@ function readFile(file: unknown): Station {
       s.abandonedBecause === null || (ABANDON_CAUSES as readonly unknown[]).includes(s.abandonedBecause)
         ? (s.abandonedBecause as Station["abandonedBecause"])
         : fail("Part of the save is broken: abandonedBecause isn't valid."),
+    // Saves before hatches (#154): all open.
+    closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
     difficulty:
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
         ? (s.difficulty as Station["difficulty"])

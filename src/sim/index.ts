@@ -149,3 +149,6 @@ export { stationReadings, type Readings } from "./readings";
 export { does, primaryRole, rolesOf, type EquipmentRole } from "./equipmentRoles";
 export { afterSteps, expireOffers, programmeStep, programmeWords, type ProgrammeRun } from "./programmes";
 export { retainerFree } from "./contracts";
+
+export { hatchAt, hatchesOf, sealedApart, sealedOff, type Hatch, type HatchRejection } from "./hatches";
+export { hatchKey } from "./placement";

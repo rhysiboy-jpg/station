@@ -363,7 +363,7 @@ function toggleOverlay(kind: OverlayKind): void {
 }
 
 function click(): void {
-  const intent = intentAt(station, tool, hover, rotation, externalMethod(station));
+  const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
   if (intent.select !== undefined) {
     selectedId = intent.select;
     dirty = true;
@@ -434,7 +434,7 @@ async function start(): Promise<void> {
     );
 
     // What pointing here with the tool in hand would do: its preview and hint.
-    const intent = intentAt(station, tool, hover, rotation, externalMethod(station));
+    const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
     const ghost = intent.ghost;
     if (ghost?.kind === "module") world.addChild(drawGhost(ghost.placement, ghost.ok));
     else if (ghost?.kind === "equipment") world.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));

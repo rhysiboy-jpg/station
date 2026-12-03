@@ -37,6 +37,8 @@ export interface JobReport extends Job {
   state: "working" | "waiting" | "paused";
   /** The modules the crew working on it came from, one entry per crew member. */
   workersFrom: ModuleId[];
+  /** Waiting only because a closed hatch keeps crew from it (#154). */
+  behindHatch: boolean;
 }
 
 export type JobRejection =
@@ -221,10 +223,13 @@ export function crewTending(station: Station, module: PlacedModule): number {
 
 export function jobReports(station: Station): JobReport[] {
   const { workers } = jobAssignments(station);
+  // With every hatch open, who would work: a waiting job they'd reach is waiting behind a hatch.
+  const open = station.closedHatches.length > 0 ? jobAssignments({ ...station, closedHatches: [] }).workers : workers;
   return (station.campaign?.jobs ?? []).map((job) => {
     const crew = workers.get(job.id);
     const stopped = isOffline(station, job.moduleId) || (isSpacewalk(job) && airlocksFor(station, job).length === 0);
-    return { ...job, spacewalk: isSpacewalk(job), state: crew ? "working" : stopped ? "paused" : "waiting", workersFrom: crew ?? [] };
+    const state = crew ? "working" : stopped ? "paused" : "waiting";
+    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], behindHatch: state === "waiting" && open.has(job.id) };
   });
 }
 

@@ -412,7 +412,7 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
 - **Hatches:**
   - The player closes or opens a **Hatch** with a click, at once, even while paused.
   - A closed hatch stops air (the fans) and crew movement; power, heat and data still pass. [ADR 0005](adr/0005-per-module-air.md) gets an amendment; [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md) is untouched.
-  - Closing a hatch with crew behind it moves them out first. It won't close if they'd have no way out.
+  - Closing a hatch seals off the side the player clicked beside. Crew there move out through it first; it won't close if they'd have no way out. (Decided while building #154: a size-based rule moved crew into the side the player meant to seal.)
 - **Leaks and Air pressure:**
   - Each pressurised module has an **Air pressure**, shown beside air quality and as a gauge on its drawing. A leak lowers it across every module its open air network reaches.
   - A small leak takes a three-module network to yellow in about half an orbit and red in about 1½. A large one reaches red in about a quarter orbit.
