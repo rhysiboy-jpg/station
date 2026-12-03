@@ -89,6 +89,8 @@ const HOLD_KINDS: {
     valueText(value: number): string;
     /** A reading as it stands now, in a few words for a contract's line ("warmest 24.3 °C"). */
     now(value: number): string;
+    /** What it asks of the station, in a few words for an offer's Needs line ("2 antennas") (#124). */
+    need(hold: HoldOf<K>): string;
     /** The module the hold is about, where there is one: the warmest, or the one that must be online. */
     where?(station: Station, hold: HoldOf<K>): ModuleId | undefined;
     /** Its fields besides `kind`, as a save keeps them. */
@@ -105,6 +107,7 @@ const HOLD_KINDS: {
     },
     valueText: String,
     now: String,
+    need: (hold) => `${hold.atLeast} crew`,
     fields: { atLeast: "whole" },
     tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "crew", atLeast: hold.atLeast + 2 }, blanks: { crew: String(hold.atLeast + 2) } }),
   },
@@ -116,6 +119,7 @@ const HOLD_KINDS: {
     },
     valueText: String,
     now: String,
+    need: (hold) => `${hold.atLeast} ${plural("lab rack", hold.atLeast)} working`,
     fields: { atLeast: "whole" },
     tighten: (hold) => (hold.atLeast + 2 > 8 ? undefined : { hold: { kind: "racks", atLeast: hold.atLeast + 2 }, blanks: { racks: String(hold.atLeast + 2) } }),
   },
@@ -127,6 +131,7 @@ const HOLD_KINDS: {
     },
     valueText: celsiusText,
     now: (value) => `warmest ${celsiusText(value)}`,
+    need: (hold) => `every module below ${hold.celsius} °C`,
     where: (station) => warmestModule(station, station.modules),
     fields: { celsius: "number" },
     tighten: (hold) => (hold.celsius - 2 < COLDEST_TARGET ? undefined : { hold: { kind: "coolerThan", celsius: hold.celsius - 2 }, blanks: { celsius: String(hold.celsius - 2) } }),
@@ -142,6 +147,7 @@ const HOLD_KINDS: {
     },
     valueText: String,
     now: String,
+    need: (hold) => `${hold.atLeast} ${plural(EQUIPMENT_TYPES[hold.equipment].name.toLowerCase(), hold.atLeast)}`,
     fields: { equipment: "equipment", atLeast: "whole" },
   },
   online: {
@@ -152,6 +158,7 @@ const HOLD_KINDS: {
     },
     valueText: String,
     now: (value) => (value >= 1 ? "online" : "offline"),
+    need: (hold) => `the ${MODULE_TYPES[hold.module].name.toLowerCase()} online`,
     where: (station, hold) => station.modules.find((m) => m.type === hold.module && !m.attachment)?.id,
     fields: { module: "module" },
   },
@@ -163,6 +170,7 @@ const HOLD_KINDS: {
     },
     valueText: String,
     now: String,
+    need: (hold) => `${hold.atLeast} docking ${hold.atLeast === 1 ? "port" : "ports"} free`,
     fields: { atLeast: "whole" },
   },
   moduleCooler: {
@@ -174,6 +182,7 @@ const HOLD_KINDS: {
     },
     valueText: celsiusText,
     now: celsiusText,
+    need: (hold) => `the ${MODULE_TYPES[hold.module].name.toLowerCase()} below ${hold.celsius} °C`,
     where: (station, hold) => warmestModule(station, station.modules.filter((m) => m.type === hold.module && !m.attachment)),
     fields: { module: "module", celsius: "number" },
   },
@@ -206,6 +215,7 @@ const kindOf = (kind: Hold["kind"]) => HOLD_KINDS[kind] as unknown as {
   reading(station: Station, hold: Hold, power: PowerReport): { value: number; met: boolean };
   valueText(value: number): string;
   now(value: number): string;
+  need(hold: Hold): string;
   where?(station: Station, hold: Hold): ModuleId | undefined;
   fields: Record<string, HoldField>;
   tighten?(hold: Hold): { hold: Hold; blanks: Record<string, string> } | undefined;
@@ -220,6 +230,8 @@ export const holdNow = (station: Station, hold: Hold, value: number): { now: str
   const moduleId = kind.where?.(station, hold);
   return { now: kind.now(value), ...(moduleId === undefined ? {} : { moduleId }) };
 };
+/** What a hold asks of the station, in a few words (#124). */
+export const holdNeed = (hold: Hold): string => kindOf(hold.kind).need(hold);
 /** A hold's reading in words, for panels. */
 export const holdValueText = (kind: Hold["kind"], value: number): string => kindOf(kind).valueText(value);
 /** Every kind of hold the game knows. */

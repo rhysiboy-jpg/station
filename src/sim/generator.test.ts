@@ -202,7 +202,7 @@ describe("a board of generated contracts", () => {
       const keys = first.map((k) => k.template ?? k.id);
       expect(new Set(keys).size).toBe(keys.length);
       // Later boards too.
-      const later = board(advance(createCampaign(seed), BOARD.refreshOrbits * TICKS_PER_ORBIT));
+      const later = board(advance(createCampaign(seed), BOARD.max * TICKS_PER_ORBIT));
       const laterKeys = later.map((k) => k.template ?? k.id);
       expect(new Set(laterKeys).size).toBe(laterKeys.length);
     }
@@ -211,7 +211,7 @@ describe("a board of generated contracts", () => {
   it("sizes offers to the station it's drawn for", () => {
     const station = createCampaign(1);
     const cap = capabilityOf(station);
-    for (const k of board(advance(station, BOARD.refreshOrbits * TICKS_PER_ORBIT))) {
+    for (const k of board(advance(station, BOARD.max * TICKS_PER_ORBIT))) {
       for (const h of k.holds) if (h.kind === "crew") expect(h.atLeast).toBeLessThanOrEqual(Math.max(2, cap.crew) + 2);
     }
   });

@@ -88,8 +88,32 @@ describe("contract cards", () => {
     });
   });
 
-  it("says when the board is empty and when the next comes", () => {
-    expect(cardsOf(offering()).notes).toEqual(["No offers right now.", expect.stringMatching(/^More offers each orbit; a fresh board at orbit \d+\.$/)]);
+  it("says when the board is empty, how many are running of the limit, and how offers come", () => {
+    expect(cardsOf(offering()).notes).toEqual([
+      "No offers right now.",
+      "Running 0 of 3 at most. A new offer each orbit; on a full board of 4, the oldest drops off.",
+    ]);
+  });
+
+  it("an offer and a teaser each have a Needs line, ticked or crossed against the station (#124)", () => {
+    const research = { ...contractById("sleep-study"), id: "r", title: "Research", holds: [{ kind: "crew" as const, atLeast: 2 }], experiment: { rackHours: 6, minC: 19, maxC: 23, dataGB: 2 } };
+    const crewy = { ...contractById("sleep-study"), id: "c", title: "Crewy", holds: [{ kind: "crew" as const, atLeast: 4 }] };
+    const cards = cardsOf(offering({ offerId: 1, contract: crewy }, { offerId: 2, contract: research, teaser: true })).cards;
+    expect(cards.find((c) => c.title === "Crewy")?.needs).toEqual([{ text: "4 crew", met: false }]);
+    expect(cards.find((c) => c.state === "teaser")?.needs).toEqual([
+      { text: "a lab", met: false },
+      { text: "a lab rack in it", met: false },
+      { text: "the lab at 19–23 °C", met: false },
+      { text: "2 crew", met: true },
+    ]);
+  });
+
+  it("at the running limit, an offer's Accept is disabled, saying why (#123)", () => {
+    const studies = Array.from({ length: 4 }, (_, i) => ({ offerId: 10 + i, contract: { ...contractById("sleep-study"), id: `s${i}`, title: `Study ${i}`, orbits: 20 } }));
+    const full = [10, 11, 12].reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), offering(...studies));
+    const offer = cardsOf(full).cards.find((c) => c.state === "offer");
+    expect(offer?.actions).toEqual([{ label: "Accept", title: "3 contracts are running, the most at once. Mission control raises the limit to 5.", command: null }]);
+    expect(cardsOf(full).notes).toContain("Running 3 of 3 at most. A new offer each orbit; on a full board of 4, the oldest drops off.");
   });
 });
 

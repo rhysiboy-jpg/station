@@ -41,10 +41,10 @@ describe("campaign stages, one at a time", () => {
     expect(out.cargo.food).toBeLessThan(campaign(s).cargo.food);
   });
 
-  it("the board is redrawn on its schedule, and left alone between", () => {
+  it("the board gains one offer at an orbit's end, and is left alone between", () => {
     const base = createCampaign(1);
     const fresh = { ...base, tick: 4 * TICKS_PER_ORBIT, campaign: { ...campaign(base), board: [] } };
-    expect(campaign(CAMPAIGN_STAGES.board(fresh, at(fresh))).board.length).toBeGreaterThanOrEqual(3);
+    expect(campaign(CAMPAIGN_STAGES.board(fresh, at(fresh))).board.filter((o) => !o.teaser)).toHaveLength(1);
     const between = { ...fresh, tick: fresh.tick + 1 };
     expect(CAMPAIGN_STAGES.board(between, at(between))).toBe(between);
   });

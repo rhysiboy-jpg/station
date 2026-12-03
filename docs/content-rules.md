@@ -122,7 +122,9 @@ There are five resources. Each moves through its own **Network** of connected mo
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
 - A contract the starting station already meets pays at most $5M. **[tested]**
 - Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
-- The board offers only contracts the station could meet with what it has or can order (an experiment needs a lab, joined or on its way), topped up every orbit to `BOARD.min`, plus at most `BOARD.teasers` it can't meet yet, shown greyed and not acceptable. **[tested]**
+- The board offers only contracts the station could meet with what it has or can order (an experiment needs a lab, joined or on its way), plus at most `BOARD.teasers` it can't meet yet, shown greyed and not acceptable. **[tested]**
+- The first board, and each new chapter's, holds `BOARD.min` to `BOARD.max` offers (3 to 4). After that one new offer arrives every orbit; when the board then holds more than `BOARD.max` that aren't teasers, the oldest one not taken drops off. **[tested]**
+- At most `BOARD.running` contracts run at once (3); the Mission control unlock raises it to `BOARD.runningWithMissionControl` (5). Contracts already running over the limit carry on. **[tested]**
 - There are more contracts than a full board holds, and at least one starter for the first board.
 - Contracts after the first board are generated from **Contract templates** (`src/sim/templates.ts`), and every generated contract obeys these rules. **[tested]** A template:
   - is one kind of real station work (a sleep study, cool flames, Earth imaging), with a fictional **Sponsor** of the right kind; a company is named for its trade;

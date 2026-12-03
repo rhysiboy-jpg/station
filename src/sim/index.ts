@@ -6,7 +6,8 @@ export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decisio
 export { nextRandom } from "./random";
 export { launchPrice, launchWindowsAfter, manifestMass } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
-export { contractById, endContract, fillBoard } from "./contracts";
+export { contractById, endContract, fillBoard, runningLimit } from "./contracts";
+export { offerNeeds, offersNeeds, type Need } from "./needs";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, needsDockingPort, unloadTicks } from "./docking";

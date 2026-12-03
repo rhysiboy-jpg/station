@@ -1,9 +1,9 @@
 // Campaign contracts: the board, accepting, progress, outcomes, rewards, complications and standing.
 import {
-  advance,
   capabilityOf,
   CONTRACT_TEMPLATES,
   contractById,
+  fillBoard,
   generateContract,
   sponsorsFor,
   createCampaign,
@@ -12,7 +12,7 @@ import {
   type Station,
 } from "../src/sim";
 import { closeBriefing, expect, load, pressed, test, win } from "./helpers";
-import { complicationSoon, sleepStudyRunning, twoComplicationsSoon, warmHabitatContract } from "./scenarios";
+import { atContractLimit, complicationSoon, sleepStudyRunning, twoComplicationsSoon, warmHabitatContract } from "./scenarios";
 
 test.use({ start: "start screen" });
 
@@ -110,14 +110,15 @@ test("in a campaign, a layout-based contract is offered, accepted, and shows its
 
 // A board the station can meet (#71).
 
-test("in a campaign, in chapter 2 before a lab, research shows as one greyed teaser, and the board tops up each orbit", async ({ page }) => {
+test("in a campaign, in chapter 2 before a lab, research shows as one greyed teaser, and a new offer arrives each orbit", async ({ page }) => {
   test.setTimeout(90_000);
-  // A chapter 2 campaign just after a full redraw that included a teaser.
+  // A chapter 2 campaign with the chapter's fresh board, which included a teaser.
   let ready: Station | undefined;
   for (const seed of [1, 2, 3, 4, 5, 6]) {
     const base = createCampaign(seed);
-    const two = advance({ ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), chapter: 2 } }, 4 * TICKS_PER_ORBIT);
-    if (two.campaign?.board.some((o) => o.teaser)) {
+    const chapterTwo = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), chapter: 2 } };
+    const two = { ...chapterTwo, campaign: { ...chapterTwo.campaign, ...fillBoard(chapterTwo, "fresh") } };
+    if (two.campaign.board.some((o) => o.teaser)) {
       ready = two;
       break;
     }
@@ -130,12 +131,17 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await expect(teaser).toHaveCount(1);
   await expect(teaser).toContainText("Needs a lab");
   await expect(teaser.getByRole("button", { name: "Accept" })).toBeDisabled();
+  // Its Needs line crosses the lab it doesn't have (#124); every offer has one.
+  await expect(teaser.locator(".needs-line .need.bad", { hasText: "✗ a lab" }).first()).toBeVisible();
+  await expect(contracts.locator(".offer:not(.teaser) .needs-line").first()).toContainText("Needs: ");
 
-  // Take every offer it can meet; within an orbit the board is topped up again.
+  // Take one offer; within an orbit a new one takes its place.
   const open = contracts.locator(".offer:not(.teaser)");
-  while ((await open.count()) > 0) await open.first().locator("button[data-accept]").first().click();
+  const offered = await open.count();
+  await open.first().locator("button[data-accept]").first().click();
+  await expect(open).toHaveCount(offered - 1);
   await page.locator('[data-speed="10"]').click();
-  await expect(open.first()).toBeVisible({ timeout: 30_000 });
+  await expect(open).toHaveCount(offered, { timeout: 30_000 });
 });
 
 test("in a campaign, a running contract shows its time used, a light per hold, and a met contract's notice", async ({ page }) => {
@@ -152,6 +158,16 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(notice).toContainText("Sleep study met: +$", { timeout: 15_000 });
   await notice.getByRole("button", { name: "Contracts" }).click();
   await expect(page.locator("#window")).toBeVisible();
+});
+
+test("in a campaign, at 3 running contracts an offer can't be accepted, and the board says why (#123)", async ({ page }) => {
+  await load(page, atContractLimit(), "full.json");
+  const contracts = await win(page, "contracts");
+  const offer = contracts.locator(".offer", { hasText: "Study 3" });
+  const accept = offer.getByRole("button", { name: "Accept" });
+  await expect(accept).toBeDisabled();
+  await expect(accept).toHaveAttribute("title", "3 contracts are running, the most at once. Mission control raises the limit to 5.");
+  await expect(contracts).toContainText("Running 3 of 3 at most.");
 });
 
 test("in a campaign, the Money window breaks each orbit's money down, a payout and funding included (#122)", async ({ page }) => {

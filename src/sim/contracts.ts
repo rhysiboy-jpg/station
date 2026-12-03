@@ -219,18 +219,19 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
 
 /**
  * How a board is filled: the campaign's first (with the starters), a fresh
- * board every few orbits, or a top-up every orbit that keeps what's there.
+ * board for a new chapter, or an orbit's one new offer, keeping what's there.
  */
-export type BoardFill = "first" | "fresh" | "top-up";
+export type BoardFill = "first" | "fresh" | "orbit";
 
 /**
  * Fills the contract board for the station as it is, by one set of rules: no
  * two offers of one kind of work or one title; nothing running or resting;
  * about one offer in four a story contract; the rest generated from templates
- * the station could meet. A fresh board fills to 3 to 5 and adds a teaser it
- * can't meet yet; a top-up keeps the board, makes a teaser it can now meet a
- * full offer, and fills to the minimum. `chapter` is the campaign's, unless a
- * new chapter is starting.
+ * the station could meet. A fresh board fills to 3 to 4 and adds a teaser it
+ * can't meet yet. An orbit keeps the board, makes a teaser it can now meet a
+ * full offer, adds one new offer, drops the oldest untaken one past a full
+ * board of 4, and adds a teaser if none is showing (#123). `chapter` is the
+ * campaign's, unless a new chapter is starting.
  */
 export function fillBoard(station: Station, how: BoardFill, chapter?: number): Pick<CampaignState, "board" | "random" | "nextOfferId"> {
   const c = station.campaign as CampaignState;
@@ -247,7 +248,7 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
   const away = new Set([...c.contracts.map((r) => templateOf(r.contract)), ...c.resting.map((r) => r.contract)]);
   let serial = c.nextOfferId;
   const board: Offer[] =
-    how === "top-up"
+    how === "orbit"
       ? c.board.map((o) => {
           if (!o.teaser || !canMeet(station, o.contract)) return o;
           const { teaser: _no, ...offer } = o;
@@ -260,12 +261,13 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
   };
   if (how === "first") for (const k of starters()) if (!away.has(k.id)) offer(k);
 
-  const upTo = how === "top-up" ? BOARD.min : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
+  const offers = () => board.filter((o) => !o.teaser).length;
+  const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
   const open = templatesFor(ch).filter((t) => !away.has(t.id));
   const templates = open.filter((t) => !needsLab(t) || cap.lab);
   const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k));
   takeOut(board, templates, stories);
-  while (board.filter((o) => !o.teaser).length < upTo && (templates.length > 0 || stories.length > 0)) {
+  while (offers() < upTo && (templates.length > 0 || stories.length > 0)) {
     // About one offer in four is a hand-written story contract.
     if (stories.length > 0 && (draw() < BOARD.storyShare || templates.length === 0)) {
       const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
@@ -276,8 +278,13 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
     }
     takeOut(board, templates, stories);
   }
-  // A fresh board shows one it can't meet yet, as a teaser of what's to come.
-  if (how !== "top-up") {
+  // Past a full board, the oldest offer not taken drops off; teasers aren't counted.
+  while (offers() > BOARD.max) {
+    const oldest = board.reduce<Offer | undefined>((a, o) => (o.teaser || (a && a.offerId < o.offerId) ? a : o), undefined);
+    board.splice(board.indexOf(oldest as Offer), 1);
+  }
+  // The board shows one it can't meet yet, as a teaser of what's to come.
+  if (!board.some((o) => o.teaser)) {
     const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
     for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
       const [t] = out.splice(Math.floor(draw() * out.length), 1);
@@ -312,9 +319,14 @@ function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[
   for (let i = stories.length - 1; i >= 0; i--) if (titles.has((stories[i] as Contract).title)) stories.splice(i, 1);
 }
 
-export type ContractRejection = "sandbox" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
+export type ContractRejection = "sandbox" | "at-limit" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
 type Result = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
 const refuse = (reason: ContractRejection, message: string): Result => ({ ok: false, reason, message });
+
+/** Most contracts that can run at once: more with Mission control developed (#123). */
+export function runningLimit(c: Pick<CampaignState, "developed">): number {
+  return c.developed.includes("mission-control") ? BOARD.runningWithMissionControl : BOARD.running;
+}
 
 export function acceptContract(station: Station, offerId: number, reward?: number): Result {
   const c = station.campaign;
@@ -323,6 +335,11 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   if (!offer) return refuse("no-such-offer", "That offer isn't on the board any more.");
   if (offer.teaser && !canMeet(station, offer.contract)) {
     return refuse("not-yet", `${offer.contract.title} needs a lab: develop and dock one first.`);
+  }
+  const limit = runningLimit(c);
+  if (c.contracts.length >= limit) {
+    const more = limit < BOARD.runningWithMissionControl ? ` Mission control raises the limit to ${BOARD.runningWithMissionControl}.` : "";
+    return refuse("at-limit", `${c.contracts.length} contracts are running, the most at once.${more}`);
   }
   const choices = offer.contract.rewardChoices;
   if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
