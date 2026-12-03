@@ -74,6 +74,8 @@ export interface CargoHold {
   food: number;
   /** Water not yet in a tank: it tops the tanks up as they empty. */
   water: number;
+  /** Spare parts, kg (#156), for patching leaks and repairs; none if absent. */
+  spares?: number;
   /** Pieces of each type of equipment. */
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
@@ -521,8 +523,8 @@ const arrivals: Stage = (before, { after }) => {
   const news: string[] = [];
   let crewJoining = c.crewJoining;
   for (const launch of arriving) {
-    const { food, water, equipment } = launch.manifest;
-    const cargo: Cargo = { food, water, equipment: { ...equipment } };
+    const { food, water, spares, equipment } = launch.manifest;
+    const cargo: Cargo = { food, water, ...(spares ? { spares } : {}), equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
     // Crew won as a reward ride along on a crew launch, in its spare seats (#148).
     const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;

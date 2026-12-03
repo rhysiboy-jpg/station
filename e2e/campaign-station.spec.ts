@@ -312,3 +312,23 @@ test("a leak shows in the alerts with its time to red, and in the module's press
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector")).toContainText(/Pressure\s*\d+\.\d kPa/);
 });
+
+test("the inspector of a module with a hidden leak offers Find leak (#156)", async ({ page }) => {
+  const leaking = withLeak(createCampaign(1), 4, "small");
+  await load(page, leaking, "hidden-leak.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 1, 4);
+  await page.locator("#inspector").getByRole("button", { name: "Find leak" }).click();
+  await expect(page.locator("#inspector")).toContainText("Crew are queued to search it.");
+});
+
+test("once found, Patch says why it can't go ahead without spare parts (#156)", async ({ page }) => {
+  const leaking = withLeak(createCampaign(1), 4, "small");
+  const found: Station = { ...leaking, leaks: leaking.leaks.map((l) => ({ ...l, found: true })) };
+  await load(page, found, "found-leak.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 1, 4);
+  const patch = page.locator("#inspector").getByRole("button", { name: "Patch" });
+  await expect(patch).toHaveAttribute("data-why", /takes 20 kg of spare parts, and the hold has 0 kg/);
+  await expect(page.locator("#inspector")).toContainText("A small leak is here.");
+});

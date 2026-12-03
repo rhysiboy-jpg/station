@@ -17,7 +17,7 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -65,6 +65,10 @@ export type Command =
   | { type: "abandon-contract"; contractId: number }
   /** Campaign: answer a contract's complication, taking the new terms or carrying on with the old. */
   | { type: "decide-complication"; contractId: number; take: boolean }
+  /** Send crew to search a module for a hidden leak (#156). */
+  | { type: "queue-find-leak"; moduleId: ModuleId }
+  /** Send crew to patch a found leak, with Spare parts (#156). */
+  | { type: "queue-patch"; moduleId: ModuleId }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   | { type: "undo" };
@@ -199,6 +203,10 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       };
     case "difficulty":
       return { ok: true, station: { ...station, difficulty: command.difficulty }, displaced: [] };
+    case "queue-find-leak":
+      return withNothingDisplaced(queueFindLeak(station, command.moduleId));
+    case "queue-patch":
+      return withNothingDisplaced(queuePatch(station, command.moduleId));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "undo":

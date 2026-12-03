@@ -393,7 +393,8 @@ function readEquipmentCounts(value: unknown, field: string): Partial<Record<Equi
 function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
   const c = object(value, field);
   const equipment = readEquipmentCounts(c.equipment, `${field}.equipment`);
-  return { food: amount(c.food, `${field}.food`), water: amount(c.water, `${field}.water`), equipment };
+  // Spare parts (#156): none in older saves.
+  return { food: amount(c.food, `${field}.food`), water: amount(c.water, `${field}.water`), ...(c.spares === undefined ? {} : { spares: amount(c.spares, `${field}.spares`) }), equipment };
 }
 
 function contractIdOf(value: unknown, field: string): ContractId {
@@ -627,7 +628,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -635,7 +636,9 @@ function readJob(value: unknown, field: string): Job {
     progress: wholeNumber(j.progress, `${field}.progress`),
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
-  if (kind === "hook-up" || kind === "unload") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
+  if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
+  // A patch keeps the spares it took (#156).
+  if (kind === "patch") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
@@ -670,6 +673,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       equipment: readEquipmentCounts(m.equipment, `${field}.manifest.equipment`),
       food: amount(m.food, `${field}.manifest.food`),
       water: amount(m.water, `${field}.manifest.water`),
+      ...(m.spares === undefined ? {} : { spares: amount(m.spares, `${field}.manifest.spares`) }),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
       ...(m.rotation === true ? { rotation: true } : {}),
@@ -683,7 +687,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
 function readLeak(value: unknown, field: string): Leak {
   const l = object(value, field);
   const size = l.size === "small" || l.size === "large" ? l.size : fail(`Part of the save is broken: ${field}.size isn't valid.`);
-  return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size };
+  return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size, found: l.found === undefined ? size === "large" : boolean(l.found, `${field}.found`) };
 }
 
 function readAir(value: unknown, field: string): Air {

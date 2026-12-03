@@ -55,6 +55,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R5. Supplies.** Food and water bought in the campaign wait in the **Cargo hold**. Food isn't a networked resource: every crewed module shares the hold, so a shortage warns everywhere at once (yellow under `FOOD_LOW_ORBITS` orbits left, red at none) and fails like water. Water in the hold tops up the tanks as they empty. **[tested]**
 
+**R6. Spare parts** (#156) are a supply by the kg, launched like food and water and kept in the **Cargo hold**. Crew use them on a job: patching a **Leak** (more for a large one) and, later, repairing damaged **Equipment**. A job takes its spares from the hold when it's queued, and gives them back if it's cancelled, as an install does its equipment. They cost more per kg than food or water (they're machined parts, not bulk goods), but mass is the real limit: spares compete with **Shielding** and equipment for room on a launch. **[tested]**
+
 ## Modules
 
 | Rule | |

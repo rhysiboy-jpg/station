@@ -20,6 +20,7 @@ import {
   MODULE_COSTS,
   LAUNCH_VEHICLES,
   SUPPLY_COSTS,
+  PATCH_SPARES,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
@@ -217,6 +218,15 @@ describe("supplies (rule R5)", () => {
     const perOrbit = (CAMPAIGN_START.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
     expect(FOOD_LOW_ORBITS).toBeGreaterThanOrEqual(5);
     expect(CAMPAIGN_START.cargo.food / perOrbit).toBeGreaterThan(FOOD_LOW_ORBITS * 3);
+  });
+});
+
+describe("spare parts (rule R6)", () => {
+  it("cost more per kg than food or water, and a large leak takes more to patch than a small one", () => {
+    expect(SUPPLY_COSTS.spares.pricePerKg).toBeGreaterThan(SUPPLY_COSTS.food.pricePerKg);
+    expect(SUPPLY_COSTS.spares.pricePerKg).toBeGreaterThan(SUPPLY_COSTS.water.pricePerKg);
+    expect(PATCH_SPARES.large).toBeGreaterThan(PATCH_SPARES.small);
+    expect(PATCH_SPARES.small).toBeGreaterThan(0);
   });
 });
 

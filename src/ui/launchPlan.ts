@@ -27,6 +27,7 @@ import {
   type Manifest,
   type ModuleTypeId,
   type Station,
+  SUPPLY_COSTS,
 } from "../sim";
 import { money } from "./contractCards";
 
@@ -42,7 +43,7 @@ export interface Plan {
   note?: string;
 }
 
-export type PlanItem = "crew" | "food" | "water" | EquipmentTypeId;
+export type PlanItem = "crew" | "food" | "water" | "spares" | EquipmentTypeId;
 
 export const SUPPLY_STEP = 10;
 /** Most crew one launch can bring: the most seats any vehicle has. */
@@ -121,6 +122,11 @@ export function stepItem(plan: Plan, item: PlanItem, step: number): Plan {
       delete m.rotation;
     }
   } else if (item === "food" || item === "water") m[item] = Math.max(0, m[item] + step * SUPPLY_STEP);
+  else if (item === "spares") {
+    const spares = Math.max(0, (m.spares ?? 0) + step * SUPPLY_STEP);
+    if (spares > 0) m.spares = spares;
+    else delete m.spares;
+  }
   else m.equipment[item] = Math.max(0, (m.equipment[item] ?? 0) + step);
   return keepingFit(plan, m);
 }
@@ -234,7 +240,12 @@ export function planView(station: Station, plan: Plan): PlanView {
       title: g.title,
       rows: g.items.map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
     })),
-    supplies: [row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`), row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`)],
+    supplies: [
+      row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`),
+      row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`),
+      // Spare parts (#156) from chapter 3, when leaks begin.
+      ...((c?.chapter ?? 0) >= 3 || (m.spares ?? 0) > 0 ? [row("spares", "Spare parts", `${m.spares ?? 0} kg`, `±${SUPPLY_STEP} kg · ${money(SUPPLY_STEP * SUPPLY_COSTS.spares.pricePerKg)}`)] : []),
+    ],
     vehicle,
     vehicleWhy,
     chosen: plan.vehicle !== null,

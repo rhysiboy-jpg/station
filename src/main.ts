@@ -494,6 +494,9 @@ async function start(): Promise<void> {
         }
       },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
+      leakJob: (moduleId, job) => {
+        if (run({ type: job === "patch" ? "queue-patch" : "queue-find-leak", moduleId })) say(job === "patch" ? "Queued: crew will patch the leak." : "Queued: crew will search it for the leak.");
+      },
       sendHome: (moduleId) => {
         if (run({ type: "send-home", moduleId })) {
           selectedId = null;

@@ -19,6 +19,8 @@ import { TICKS_PER_ORBIT } from "./time";
 export interface Cargo {
   food: number;
   water: number;
+  /** Spare parts, kg (#156); none if absent. */
+  spares?: number;
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
 
@@ -162,7 +164,8 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
 const addTo = (hold: Cargo, cargo: Partial<Cargo>): Cargo => {
   const equipment = { ...hold.equipment };
   for (const [id, n] of Object.entries(cargo.equipment ?? {}) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
-  return { food: hold.food + (cargo.food ?? 0), water: hold.water + (cargo.water ?? 0), equipment };
+  const spares = (hold.spares ?? 0) + (cargo.spares ?? 0);
+  return { food: hold.food + (cargo.food ?? 0), water: hold.water + (cargo.water ?? 0), ...(spares > 0 ? { spares } : {}), equipment };
 };
 
 /**
@@ -199,13 +202,13 @@ export function finishDocking(station: Station): { station: Station; news: strin
       const rest: Delivery = { moduleId: m.id, cargo: { food: 0, water: 0, equipment: cargo.equipment }, ...(unload ? {} : { leavesAt: station.tick + CARGO_SHIP.leaveTicks }) };
       next = {
         ...next,
-        campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
+        campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
       };
       if (unload) next = withUnload(next, m.id, unloadTicks(cargo.equipment));
       news.push(
         unload
-          ? "The cargo ship has docked: its food and water are in the hold, and its equipment is waiting to be unloaded."
-          : "The cargo ship has docked: its food and water are in the hold. It will leave shortly.",
+          ? `The cargo ship has docked: its ${cargo.spares ? "food, water and spare parts are" : "food and water are"} in the hold, and its equipment is waiting to be unloaded.`
+          : `The cargo ship has docked: its ${cargo.spares ? "food, water and spare parts are" : "food and water are"} in the hold. It will leave shortly.`,
       );
       continue;
     }

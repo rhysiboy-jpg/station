@@ -72,7 +72,7 @@ export interface LeakAlert {
   pressure: number;
   /** Ticks until it falls to red at the current rate; 0 if it already has. */
   ticksToRed: number;
-  /** The modules whose leak is known (a large one is heard at once). */
+  /** The leaks on it, found or not. */
   leaks: Leak[];
 }
 
@@ -90,5 +90,5 @@ export function leakAlerts(station: Station): LeakAlert[] {
 
 /** A station with a new leak in a module (a strike makes these; tests and the debug hook start them directly). */
 export function withLeak(station: Station, moduleId: ModuleId, size: Leak["size"]): Station {
-  return { ...station, leaks: [...station.leaks, { moduleId, size }] };
+  return { ...station, leaks: [...station.leaks, { moduleId, size, found: size === "large" }] };
 }

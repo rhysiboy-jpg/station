@@ -35,6 +35,7 @@ import {
   pressureOf,
   TICKS_PER_ORBIT,
   type LeakAlert,
+  PATCH_SPARES,
 } from "../sim";
 
 
@@ -115,7 +116,7 @@ export function timeToRed(ticks: number): string {
 /** A leak's row in the alerts: the part of the station losing air, and its time to red. */
 function leakRow(station: Station, leak: LeakAlert): string {
   // A known leak points at its module; an unknown one at the part of the station it's in.
-  const known = leak.leaks[0]?.size === "large" ? leak.leaks[0].moduleId : undefined;
+  const known = leak.leaks.find((l) => l.found)?.moduleId;
   const where = known !== undefined ? MODULE_TYPES[station.modules.find((m) => m.id === known)?.type ?? "core-node"].name : `${leak.moduleIds.length} module${leak.moduleIds.length === 1 ? "" : "s"}`;
   const level = leak.ticksToRed <= 0 || leak.ticksToRed < TICKS_PER_ORBIT / 2 ? "red" : "yellow";
   return `<li class="${level} leak"><button type="button" data-module="${known ?? leak.moduleIds[0]}"><span>Air is being lost: ${where}</span><span>${timeToRed(leak.ticksToRed)}</span></button></li>`;
@@ -181,6 +182,8 @@ export interface InspectorActions {
   moveCrew(from: number, to: number): void;
   /** Send a docked cargo ship home early. */
   sendHome(moduleId: ModuleId): void;
+  /** Queue crew to search a module for a leak, or to patch a found one (#156). */
+  leakJob(moduleId: ModuleId, job: "find-leak" | "patch"): void;
   /** Say why something can't be done, next to the control the player tried. */
   explain(near: Element, text: string): void;
   close(): void;
@@ -229,6 +232,26 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(
       `<p class="warn small">Cut off from the station's air: it's joined only through truss, which carries no air. Join it to a pressurised module.</p>`,
     );
+  }
+  // Leaks (#156): a found leak can be patched; while any leak is still hidden, any module can be searched.
+  const campaign = station.campaign;
+  if (campaign && MODULE_TYPES[module.type].pressurised && station.leaks.length > 0) {
+    const found = station.leaks.find((l) => l.moduleId === module.id && l.found);
+    const queued = (kind: string) => campaign.jobs.some((j) => j.moduleId === module.id && j.kind === kind);
+    html.push(`<h3>Leak</h3>`);
+    if (found) {
+      const needed = PATCH_SPARES[found.size];
+      const held = campaign.cargo.spares ?? 0;
+      html.push(`<p class="bad small">A ${found.size} leak is here. Patching it takes ${needed} kg of spare parts (${Math.floor(held)} kg in the hold).</p>`);
+      html.push(
+        queued("patch")
+          ? `<p class="small">Crew are queued to patch it.</p>`
+          : `<button type="button" data-leak-job="patch" ${held < needed ? attrs({ why: `It takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Patch</button>`,
+      );
+    } else if (station.leaks.some((l) => !l.found)) {
+      html.push(`<p class="small">Air is being lost somewhere. Crew can search this module: about a tenth of an orbit.</p>`);
+      html.push(queued("find-leak") ? `<p class="small">Crew are queued to search it.</p>` : `<button type="button" data-leak-job="find-leak">Find leak</button>`);
+    } else html.pop();
   }
   const ship = stationReadings(station).campaign?.cargoShips.find((x) => x.moduleId === module.id);
   if (ship) {
@@ -323,6 +346,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       const tending = module.crew - working.length;
       const doing = working.map((j) => {
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
+        if (j.kind === "find-leak") return "searching for a leak";
+        if (j.kind === "patch") return "patching a leak";
+        if (j.kind === "unload") return "unloading a cargo ship";
         const equipment = j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment";
         return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "install" ? "installing" : "removing"} ${equipment}`;
       });
@@ -463,6 +489,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
   }
   panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
+    button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
+  }
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
     const [kind, index] = (button.dataset.unfit ?? "").split(":");
     button.addEventListener("click", () =>

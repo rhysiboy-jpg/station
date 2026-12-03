@@ -774,7 +774,7 @@ export const CAMPAIGN_START = {
    * water tops up the tanks for a long while. Enough to learn the game before
    * the first resupply has to arrive.
    */
-  cargo: { food: 15, water: 20 },
+  cargo: { food: 15, water: 20, spares: 0 },
 } as const;
 
 /**
@@ -935,13 +935,18 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
 export const SUPPLY_COSTS = {
   food: { pricePerKg: 0.002 },
   water: { pricePerKg: 0.001 },
+  // Spare parts (#156): machined parts, dearer than bulk goods.
+  spares: { pricePerKg: 0.02 },
 } as const;
 
 /**
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240 } as const;
+
+/** kg of Spare parts a patch uses (#156): more for a large hole. */
+export const PATCH_SPARES = { small: 20, large: 60 } as const;
 
 /** What a contract pays when it's met, or costs when it's missed or abandoned. */
 export interface ContractTerms {

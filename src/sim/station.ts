@@ -55,6 +55,8 @@ export const ABANDON_CAUSES = ["temperature", "o2", "co2", "pressure", "water", 
 export interface Leak {
   moduleId: ModuleId;
   size: "small" | "large";
+  /** Whether crew know which module it's in (#156): a large one is heard at once; a small one must be found. */
+  found: boolean;
 }
 export type AbandonCause = (typeof ABANDON_CAUSES)[number];
 

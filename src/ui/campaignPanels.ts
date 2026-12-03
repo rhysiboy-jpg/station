@@ -80,6 +80,8 @@ function timeline(now: number, liftoff: number, arrival: number): string {
 export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "hook-up") return `Hook up ${moduleName}`;
   if (job.kind === "unload") return `Unload ${moduleName}`;
+  if (job.kind === "find-leak") return `Search the ${moduleName} for a leak`;
+  if (job.kind === "patch") return `Patch the leak in the ${moduleName}`;
   const equipment = job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment";
   return `${job.kind === "install" ? "Install" : "Remove"} ${equipment}`;
 }
