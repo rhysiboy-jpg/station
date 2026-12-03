@@ -17,9 +17,12 @@ import {
   FOOD_LOW_ORBITS,
   ORBITS_PER_DAY,
   EQUIPMENT_COSTS,
+  DEBRIS,
+  REPAIR_SPARES,
   MODULE_COSTS,
   LAUNCH_VEHICLES,
   SUPPLY_COSTS,
+  PATCH_SPARES,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
@@ -43,6 +46,7 @@ const ROLES = {
   science: { fields: ["dataPerHour"], mount: "internal", priority: 4 },
   comms: { fields: ["downlinkPerHour"], mount: "external", priority: 4 },
   records: { fields: ["dataStorage"], mount: "internal", priority: 4 },
+  protection: { fields: ["shields"], mount: "external", priority: 1 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {
@@ -167,8 +171,23 @@ describe.each(equipment)("equipment %s", (_id, type) => {
   });
 
   it("E4: draws power unless it is a source or a store", () => {
-    const passive = roleOf(type) === "power" || roleOf(type) === "storage";
+    const passive = roleOf(type) === "power" || roleOf(type) === "storage" || roleOf(type) === "protection";
     expect(type.draw === 0).toBe(passive);
+  });
+});
+
+describe("shielding (rule E11)", () => {
+  it("stops three-quarters of strikes, weighs 300 kg, costs $3M and comes with chapter 3", () => {
+    expect(EQUIPMENT_TYPES.shielding.shields).toBe(0.75);
+    expect(EQUIPMENT_COSTS.shielding).toEqual({ mass: 300, price: 3 });
+    expect(EQUIPMENT_TYPES.shielding.chapter).toBe(3);
+  });
+
+  it("only shielding names a chapter, and every chapter named is a real one", () => {
+    for (const [id, type] of equipment) {
+      const chapter = (type as { chapter?: number }).chapter;
+      if (chapter !== undefined) expect(CHAPTERS.length >= chapter - 1 && id === "shielding").toBe(true);
+    }
   });
 });
 
@@ -217,6 +236,35 @@ describe("supplies (rule R5)", () => {
     const perOrbit = (CAMPAIGN_START.crew * CREW.foodPerDay) / ORBITS_PER_DAY;
     expect(FOOD_LOW_ORBITS).toBeGreaterThanOrEqual(5);
     expect(CAMPAIGN_START.cargo.food / perOrbit).toBeGreaterThan(FOOD_LOW_ORBITS * 3);
+  });
+});
+
+describe("debris strikes (rule R7)", () => {
+  it("weigh sides and outcomes in data, each summing to 1, most strikes from the front and most making small leaks", () => {
+    const { sides, outcomes } = DEBRIS;
+    expect(sides.front + 2 * sides.flank + sides.rear).toBeCloseTo(1, 9);
+    expect(outcomes.small + outcomes.large + outcomes.equipment).toBeCloseTo(1, 9);
+    expect(sides.front).toBeGreaterThan(0.5);
+    expect(outcomes.small).toBeGreaterThan(Math.max(outcomes.large, outcomes.equipment));
+  });
+
+  it("repairs take 10 to 30 kg of spare parts, for every piece of external equipment but shielding", () => {
+    for (const [id, type] of equipment) {
+      const kg = REPAIR_SPARES[id as keyof typeof REPAIR_SPARES];
+      if (type.mount === "external" && id !== "shielding") {
+        expect(kg).toBeGreaterThanOrEqual(10);
+        expect(kg).toBeLessThanOrEqual(30);
+      } else expect(kg).toBeUndefined();
+    }
+  });
+});
+
+describe("spare parts (rule R6)", () => {
+  it("cost more per kg than food or water, and a large leak takes more to patch than a small one", () => {
+    expect(SUPPLY_COSTS.spares.pricePerKg).toBeGreaterThan(SUPPLY_COSTS.food.pricePerKg);
+    expect(SUPPLY_COSTS.spares.pricePerKg).toBeGreaterThan(SUPPLY_COSTS.water.pricePerKg);
+    expect(PATCH_SPARES.large).toBeGreaterThan(PATCH_SPARES.small);
+    expect(PATCH_SPARES.small).toBeGreaterThan(0);
   });
 });
 

@@ -27,6 +27,8 @@ import {
   type Station,
   waitingDecisions,
   stationReadings,
+  NOMINAL_PRESSURE_KPA,
+  pressureLevel,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -39,6 +41,8 @@ import { bindNotices } from "./ui/notices";
 import { pauseForDecisions } from "./ui/pause";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
+import { bindAttitudePopup } from "./ui/attitudePopup";
+import { bindShelterPopup } from "./ui/shelterPopup";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -279,6 +283,11 @@ function fitStation(): void {
 }
 
 /** Whether a spacecraft waits in orbit for a docking port. */
+/** Modules below nominal air pressure (#155): a gauge each, by share of nominal and level. */
+const pressureGauges = (s: Station) =>
+  Object.fromEntries(Object.entries(s.pressure).map(([id, p]) => [id, { share: p / NOMINAL_PRESSURE_KPA, level: pressureLevel(p) }]));
+/** Whether any module is in red and counting down to offline: those pulse. */
+const anyRed = (s: Station) => Object.values(stationReadings(s).failure.modules).some((m) => m.ticksToOffline !== null);
 const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecraft(a.module)) ?? false;
 
 /**
@@ -427,6 +436,10 @@ async function start(): Promise<void> {
         showFreeHardpoints: external,
         overlay: overlay ? overlayFor(overlay, station) : undefined,
         status: stationReadings(station).failure.modules,
+        pressure: pressureGauges(station),
+        redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
+        // The direction of travel (#157): east until the player picks an attitude in chapter 3.
+        travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
         waits: station.campaign ? moduleWaitsOf(station) : undefined,
         pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
         labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
@@ -456,6 +469,8 @@ async function start(): Promise<void> {
     notices.render(station);
     dockPopup.render(station);
     crewPopup.render(station);
+    attitudePopup.render(station);
+    shelterPopup.render(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -485,6 +500,12 @@ async function start(): Promise<void> {
         }
       },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
+      repair: (moduleId, hardpoint) => {
+        if (run({ type: "queue-repair", moduleId, hardpoint })) say("Queued: crew will repair it on a spacewalk.");
+      },
+      leakJob: (moduleId, job) => {
+        if (run({ type: job === "patch" ? "queue-patch" : "queue-find-leak", moduleId })) say(job === "patch" ? "Queued: crew will patch the leak." : "Queued: crew will search it for the leak.");
+      },
       sendHome: (moduleId) => {
         if (run({ type: "send-home", moduleId })) {
           selectedId = null;
@@ -619,7 +640,7 @@ async function start(): Promise<void> {
       dirty = true;
     }
     // Free docking ports pulse while a spacecraft waits: keep drawing.
-    if (spacecraftWaiting()) dirty = true;
+    if (spacecraftWaiting() || anyRed(station)) dirty = true;
     if (dirty) render();
   });
   app.renderer.on("resize", () => {
@@ -627,7 +648,14 @@ async function start(): Promise<void> {
   });
 }
 
-const chapterPanel = bindChapterPanel({ pause: () => setSpeed(0), resume: () => setSpeed(1) });
+const chapterPanel = bindChapterPanel({
+  pause: () => setSpeed(0),
+  resume: () => setSpeed(1),
+  turn: () => {
+    toolbar.close();
+    attitudePopup.open();
+  },
+});
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
@@ -678,6 +706,24 @@ const crewPopup = bindCrewPopup({
           ? "Both escape vehicles stay docked."
           : "The old escape vehicle is going home empty. Its docking port is free.",
     );
+    return true;
+  },
+});
+const attitudePopup = bindAttitudePopup({
+  current: () => station,
+  pause: () => setSpeed(0),
+  choose: (attitude) => {
+    const first = station.campaign?.attitude === undefined;
+    if (!run({ type: "set-attitude", attitude })) return false;
+    say(first ? `The station flies with its ${attitude} side forward. Shield the exposed faces there.` : `The station is turning its ${attitude} side forward: no launches or dockings for an orbit.`);
+    return true;
+  },
+});
+const shelterPopup = bindShelterPopup({
+  pause: () => setSpeed(0),
+  shelter: () => {
+    if (!run({ type: "shelter" })) return false;
+    say("The crew are sheltering in the escape vehicles until the pass is over.");
     return true;
   },
 });

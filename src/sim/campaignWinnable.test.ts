@@ -1,23 +1,32 @@
-// The first campaign build is winnable: chapters 1 and 2 played through on
+// The first campaign build is winnable: chapters 1 to 3 played through on
 // Standard from a fresh campaign, using only commands and ticks, the way each
 // challenge has a winnable test. A small autopilot makes the decisions a
 // player would: take contracts it can meet, order what it needs as money
 // allows, dock arrivals, install what arrives, and run experiments (pausing
-// them through eclipse, when lab racks are shed to save the batteries).
+// them through eclipse, when lab racks are shed to save the batteries). In
+// chapter 3 it also chooses the front, shields it, seals off and patches
+// leaks, repairs damage, and shelters the crew for each pass of the crossing.
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  ATTITUDES,
   BOARD,
   applyCommand,
   campaignOf,
   checkPlacement,
   createCampaign,
   crewSourceFor,
+  crossingStatus,
+  facesOf,
+  frontShielding,
   holdReading,
   powerOf,
+  PRESSURE_LIMITS,
+  pressureOf,
   dockingPortsFreeAt,
   dockingSpots,
   hardpointsOf,
+  hatchesOf,
   isSpacecraft,
   LAUNCH_VEHICLES,
   MODULE_COSTS,
@@ -26,6 +35,7 @@ import {
   portsOf,
   TICKS_PER_ORBIT,
   type Command,
+  type Attitude,
   type Contract,
   type EquipmentTypeId,
   type ModuleTypeId,
@@ -99,7 +109,9 @@ function canMeet(station: Station, k: Contract): boolean {
 }
 
 /** What the autopilot has done, to check it really docked and decided. */
-const tally = { cargoShipsDocked: 0, crewDecisions: 0 };
+const tally = { cargoShipsDocked: 0, crewDecisions: 0, shelters: 0 };
+/** Hatches the chapter 3 autopilot closed to seal off a leak, to open again for the patch. */
+const sealed = new Set<string>();
 
 /** What the autopilot does this step. */
 function decide(station: Station, options = { launches: true }): Station {
@@ -155,6 +167,8 @@ function decide(station: Station, options = { launches: true }): Station {
 
   // Install what's in the hold: racks and storage in the habitat, external equipment on free hardpoints.
   for (const [id, n] of Object.entries(report(s).cargo.equipment) as [EquipmentTypeId, number][]) {
+    // Shielding goes on the front, by the chapter 3 autopilot.
+    if (id === "shielding") continue;
     for (let i = 0; i < n; i++) {
       const queued = (moduleId: number, kind: "slot" | "hardpoint", index: number) =>
         report(s).jobs.some((j) => j.moduleId === moduleId && j.mount?.kind === kind && j.mount.index === index);
@@ -218,6 +232,93 @@ function decide(station: Station, options = { launches: true }): Station {
   return s;
 }
 
+/** A hardpoint on each open front face still unshielded: where shielding goes, once anything there is taken off. */
+function frontHardpoints(station: Station): { moduleId: number; index: number; occupied: boolean }[] {
+  const attitude = station.campaign?.attitude;
+  if (!attitude) return [];
+  const queued = (moduleId: number, index: number) => report(station).jobs.some((j) => j.moduleId === moduleId && j.mount?.kind === "hardpoint" && j.mount.index === index);
+  return facesOf(station, attitude)
+    .filter((f) => f.facing === "front" && f.open && f.shieldable && !f.shielded)
+    .flatMap((f): { moduleId: number; index: number; occupied: boolean }[] => {
+      const m = station.modules.find((x) => x.id === f.moduleId);
+      if (!m) return [];
+      if (report(station).jobs.some((j) => j.moduleId === m.id && j.equipment === "shielding")) return [];
+      const onFace = hardpointsOf(station, m).filter((h) => h.side === f.side && !h.blocked && !h.taken);
+      const free = onFace.find((h) => !h.equipment && !queued(m.id, h.index));
+      if (free) return [{ moduleId: m.id, index: free.index, occupied: false }];
+      const fitted = onFace.find((h) => h.equipment);
+      return fitted ? [{ moduleId: m.id, index: fitted.index, occupied: true }] : [];
+    });
+}
+
+/** What a chapter 3 player does on top: chooses the front, deals with leaks and damage, shields the front, shelters for each pass. */
+function decide3(station: Station): Station {
+  let s = station;
+  if (report(s).chapter < 3) return decide(s);
+  // The front with the fewest open faces.
+  if (!s.campaign?.attitude) {
+    // The front with the fewest open faces that can't be shielded, then the fewest open faces.
+    const cost = (a: Attitude) => {
+      const front = facesOf(s, a).filter((f) => f.facing === "front" && f.open);
+      return front.filter((f) => !f.shieldable).length * 10 + front.length;
+    };
+    const best = [...ATTITUDES].sort((a, b) => cost(a) - cost(b))[0] as Attitude;
+    s = tryRun(s, { type: "set-attitude", attitude: best });
+  }
+  // Shelter for each pass of the crossing.
+  if (crossingStatus(s)?.canShelter) {
+    const next = tryRun(s, { type: "shelter" });
+    if (next !== s) tally.shelters += 1;
+    s = next;
+  }
+  // Leaks: a player closes hatches to find the side; the autopilot peeks. It seals each leaking module off
+  // behind its hatches, so the rest keeps its air, searches and patches it from outside, then opens it again.
+  for (const id of new Set(s.leaks.map((l) => l.moduleId))) {
+    for (const h of hatchesOf(s).filter(({ closed, connection: { a, b } }) => !closed && (a.moduleId === id || b.moduleId === id))) {
+      const next = tryRun(s, { type: "toggle-hatch", hatch: h.key, seal: id });
+      if (next !== s) sealed.add(h.key);
+      s = next;
+    }
+  }
+  for (const leak of s.leaks) {
+    s = leak.found ? tryRun(s, { type: "queue-patch", moduleId: leak.moduleId }) : tryRun(s, { type: "queue-find-leak", moduleId: leak.moduleId });
+  }
+  const leaking = new Set(s.leaks.map((l) => l.moduleId));
+  for (const h of hatchesOf(s)) {
+    const { a, b } = h.connection;
+    if (!h.closed || !sealed.has(h.key) || leaking.has(a.moduleId) || leaking.has(b.moduleId)) continue;
+    // Once the patched module has filled back up, so opening it doesn't drag the rest down.
+    if (Math.min(pressureOf(s, a.moduleId), pressureOf(s, b.moduleId)) < PRESSURE_LIMITS.yellow) continue;
+    s = tryRun(s, { type: "toggle-hatch", hatch: h.key });
+    sealed.delete(h.key);
+  }
+  // Damaged equipment: repaired on a spacewalk.
+  for (const key of s.damaged) {
+    const [moduleId, index] = key.split(":").map(Number) as [number, number];
+    if (!report(s).jobs.some((j) => j.kind === "repair" && j.moduleId === moduleId && j.mount?.index === index)) {
+      s = tryRun(s, { type: "queue-repair", moduleId, hardpoint: index });
+    }
+  }
+  // Shielding in the hold goes on the front, taking off whatever's on a face with no hardpoint free.
+  const shielding = report(s).cargo.equipment.shielding ?? 0;
+  for (const spot of frontHardpoints(s).slice(0, shielding)) {
+    s = spot.occupied
+      ? tryRun(s, { type: "queue-removal", moduleId: spot.moduleId, mount: { kind: "hardpoint", index: spot.index } })
+      : tryRun(s, { type: "queue-install", moduleId: spot.moduleId, mount: { kind: "hardpoint", index: spot.index }, equipment: "shielding" });
+  }
+  // Spare parts and shielding on the next launch, as money allows.
+  const r = report(s);
+  if (r.launches.length === 0) {
+    const shields = Math.max(0, Math.min(4, frontHardpoints(s).length - (r.cargo.equipment.shielding ?? 0)));
+    const spares = (r.cargo.spares ?? 0) < 60 ? 100 : 0;
+    const vehicle = shields > 0 && r.money > LAUNCH_VEHICLES["medium-cargo"].price + 10 ? "medium-cargo" : "light-cargo";
+    if ((spares > 0 || vehicle === "medium-cargo") && r.money > LAUNCH_VEHICLES[vehicle].price + 5) {
+      s = tryRun(s, { type: "order-launch", vehicle, window: r.windows[0] ?? 0, manifest: { equipment: vehicle === "medium-cargo" ? { shielding: shields } : {}, food: 60, water: 20, spares } });
+    }
+  }
+  return decide(s);
+}
+
 /**
  * Plays from a fresh campaign, deciding every tenth of an orbit, until `done`
  * or the orbit budget runs out. Yields every orbit: a long synchronous run
@@ -233,9 +334,13 @@ async function play(seed: number, done: (s: Station) => boolean, orbits: number,
   return s;
 }
 
+/** Chapters 1 and 2, played once and shared. */
+let chapters12: Promise<Station> | undefined;
+const throughChapter2 = () => (chapters12 ??= play(1, (s) => report(s).chapter > 2, 400));
+
 describe("the first campaign build", { timeout: 300_000 }, () => {
   it("is winnable: chapters 1 and 2 played through on Standard", async () => {
-    const end = await play(1, (s) => report(s).chapter > 2, 400);
+    const end = await throughChapter2();
 
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(3);
@@ -249,6 +354,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // orbit 119 with $85.5M once layout-based contracts joined the board (the autopilot leaves those).
     // Orbit 127 with $38.7M on 2026-12-03 with contracts, take two: the contract limit, Host work, retainers
     // (the autopilot ends them after their term), rush offers, programmes and a board that mixes kinds.
+    // Orbit 119 with $19.9M later on 2026-12-03, with chapter 3 (#154 to #160) in the build.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 
@@ -260,6 +366,20 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(report(later).decisions).toEqual([]);
     expect(later.modules.filter((m) => m.type === "crew-vehicle")).toHaveLength(1);
     expect(dockingPortsFreeAt(later, later.tick)).toBeGreaterThanOrEqual(1);
+  });
+
+  it("is winnable through chapter 3: the first leak patched, the front shielded, $5M an orbit, and through the crossing", async () => {
+    const start = await throughChapter2();
+    const end = await play(1, (s) => report(s).chapter > 3, 150, decide3, start);
+    // How long it took, for balancing: 45 orbits to the crossing, and three passes 2 orbits apart.
+    // Orbit 168 with $190.2M on 2026-12-03, 49 orbits after chapter 2: the front with fewest faces that can't
+    // be shielded, every leak sealed off and patched through its hatches, and the crew sheltered for each pass.
+    console.log(`Chapter 3 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
+    expect(end.abandoned).toBe(false);
+    expect(report(end).chapter).toBe(4);
+    expect(frontShielding(end)).toMatchObject({ all: true, shielded: expect.any(Number) });
+    expect(frontShielding(end)?.shielded).toBeGreaterThan(0);
+    expect(tally.shelters).toBe(3);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

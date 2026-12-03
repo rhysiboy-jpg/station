@@ -11,6 +11,7 @@ import {
   type EquipmentType,
 } from "./content";
 import { networksOf } from "./networks";
+import { pressureOf } from "./leaks";
 import { connectionsFor } from "./placement";
 import type { PowerReport } from "./power";
 import {
@@ -40,6 +41,8 @@ export interface ModuleAir {
   o2: number;
   /** CO2 partial pressure, in kPa. */
   co2: number;
+  /** Air pressure, in kPa (#155). */
+  pressure: number;
 }
 
 export interface WaterNetwork {
@@ -97,6 +100,7 @@ function lifeSupportReport(station: Station): LifeSupportReport {
       crew: module.crew,
       o2: (air.o2 / volume) * KPA_PER_DENSITY.o2,
       co2: (air.co2 / volume) * KPA_PER_DENSITY.co2,
+      pressure: pressureOf(station, module.id),
     };
   }
   const networks = networksOf(station, "water").map((network): WaterNetwork => {

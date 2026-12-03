@@ -1,4 +1,7 @@
+import { pressureLevel, pressureOf } from "./leaks";
 import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
+import { shelterCrew, type ShelterRejection } from "./crossing";
+import { manoeuvring, setAttitude, type Attitude, type AttitudeRejection } from "./attitude";
 import { startChallenge } from "./challenge";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
 import {
@@ -16,7 +19,7 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueRepair, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -64,8 +67,18 @@ export type Command =
   | { type: "abandon-contract"; contractId: number }
   /** Campaign: answer a contract's complication, taking the new terms or carrying on with the old. */
   | { type: "decide-complication"; contractId: number; take: boolean }
+  /** Send crew to search a module for a hidden leak (#156). */
+  | { type: "queue-find-leak"; moduleId: ModuleId }
+  /** Send crew to patch a found leak, with Spare parts (#156). */
+  | { type: "queue-patch"; moduleId: ModuleId }
+  /** Queue repairing damaged external equipment on a hardpoint (#158). */
+  | { type: "queue-repair"; moduleId: ModuleId; hardpoint: number }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
+  /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
+  | { type: "set-attitude"; attitude: Attitude }
+  /** Shelter crew in the escape vehicles for a pass of the debris crossing (#160). */
+  | { type: "shelter" }
   | { type: "undo" };
 
 export type RejectionReason =
@@ -94,7 +107,10 @@ export type RejectionReason =
   | "docking"
   | MountRejection
   | HatchRejection
-  | "sealed";
+  | AttitudeRejection
+  | ShelterRejection
+  | "sealed"
+  | "depressurised";
 
 export type CommandResult =
   | {
@@ -173,6 +189,7 @@ export function applyCommand(station: Station, command: Command): CommandResult 
     case "move-job":
       return withNothingDisplaced(moveJob(station, command.jobId, command.to));
     case "dock":
+      if (manoeuvring(station)) return { ok: false, reason: "manoeuvring", message: "The station is turning: nothing can dock until it's done." };
       return withNothingDisplaced(dockModule(station, command.arrivalId, command.position, command.rotation));
     case "send-home":
       return withNothingDisplaced(sendShipHome(station, command.moduleId));
@@ -197,8 +214,18 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       };
     case "difficulty":
       return { ok: true, station: { ...station, difficulty: command.difficulty }, displaced: [] };
+    case "queue-find-leak":
+      return withNothingDisplaced(queueFindLeak(station, command.moduleId));
+    case "queue-patch":
+      return withNothingDisplaced(queuePatch(station, command.moduleId));
+    case "queue-repair":
+      return withNothingDisplaced(queueRepair(station, command.moduleId, command.hardpoint));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
+    case "set-attitude":
+      return withNothingDisplaced(setAttitude(station, command.attitude));
+    case "shelter":
+      return withNothingDisplaced(shelterCrew(station));
     case "undo":
       return undo(station);
   }
@@ -336,6 +363,9 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   }
   if (to.attachment?.stage === "docking") {
     return { ok: false, reason: "docking", message: "It's still docking. Crew can go aboard once it has docked." };
+  }
+  if (pressureLevel(pressureOf(station, to.id)) === "red") {
+    return { ok: false, reason: "depressurised", message: "Its air pressure is too low. Crew won't go in until it's back up." };
   }
   if (sealedApart(station, from.id, to.id)) {
     return { ok: false, reason: "sealed", message: "A closed hatch is in the way. Open it to let crew through." };

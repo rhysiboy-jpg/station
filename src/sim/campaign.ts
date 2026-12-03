@@ -28,7 +28,9 @@ import {
 import { fillBoard, type Offer } from "./board";
 import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
-import type { Leaning, ProgrammeId, SponsorTier } from "./content";
+import { stepDebris, tidyDamage, type DebrisState } from "./debris";
+import { stepCrossing, type CrossingState } from "./crossing";
+import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -74,6 +76,8 @@ export interface CargoHold {
   food: number;
   /** Water not yet in a tank: it tops the tanks up as they empty. */
   water: number;
+  /** Spare parts, kg (#156), for patching leaks and repairs; none if absent. */
+  spares?: number;
   /** Pieces of each type of equipment. */
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
@@ -152,6 +156,14 @@ export interface CampaignState {
   programmesEnded: ProgrammeId[];
   /** Flagship sponsors who cooled on the station after controversial work (#150). */
   cooled: string[];
+  /** Which side of the station faces forward (#157); none until chapter 3 opens. */
+  attitude?: Side;
+  /** The tick a change of attitude finishes: no launches or dockings until then. */
+  manoeuvreUntil?: number;
+  /** The threat budget pacing Debris strikes (#158), once they can come. */
+  debris?: DebrisState;
+  /** The Debris crossing (#160), once forecast. */
+  crossing?: CrossingState;
 }
 
 /**
@@ -521,8 +533,8 @@ const arrivals: Stage = (before, { after }) => {
   const news: string[] = [];
   let crewJoining = c.crewJoining;
   for (const launch of arriving) {
-    const { food, water, equipment } = launch.manifest;
-    const cargo: Cargo = { food, water, equipment: { ...equipment } };
+    const { food, water, spares, equipment } = launch.manifest;
+    const cargo: Cargo = { food, water, ...(spares ? { spares } : {}), equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
     // Crew won as a reward ride along on a crew launch, in its spare seats (#148).
     const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
@@ -614,8 +626,11 @@ const jobs: Stage = (station, { before }) => stepJobs(before, withCampaign(stati
 /** A chapter whose milestones are all met finishes, and the next begins. */
 const chapters: Stage = (station) => stepChapters(station);
 
+/** Debris strikes, paced by the threat budget (#158); damage on removed equipment is forgotten. */
+const debris: Stage = (station) => stepDebris(stepCrossing(tidyDamage(station)));
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, chapters];
+const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -629,4 +644,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, chapters } as const;
+export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters } as const;

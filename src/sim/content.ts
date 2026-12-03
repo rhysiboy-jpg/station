@@ -491,6 +491,10 @@ export interface EquipmentType {
   dataStorage?: number;
   /** A Prototype (#148): never ordered, only won, and better than the part it's like (E10). */
   prototype?: true;
+  /** Shielding (#157): the share of Debris strikes on the face it covers that it stops doing damage. */
+  shields?: number;
+  /** The chapter it's first orderable in, if not from the start (E11). */
+  chapter?: number;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -534,6 +538,9 @@ export const EQUIPMENT_TYPES = {
   },
   "lab-rack": { name: "Lab rack", short: "LAB", mount: "internal", draw: 1, priority: 4, dataPerHour: 1 },
   "data-storage": { name: "Data storage", short: "DATA", mount: "internal", draw: 0.05, priority: 4, dataStorage: 20 },
+  // A whipple panel set (#157): layered sheets that break up debris before it
+  // reaches the hull. Passive, so it draws nothing and never sheds (E4, E11).
+  shielding: { name: "Shielding", short: "SHLD", mount: "external", draw: 0, priority: 1, shields: 0.75, chapter: 3 },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -568,6 +575,77 @@ export const AIR_LIMITS = {
   co2: { yellow: 0.53, red: 1.0 },
 };
 
+
+/**
+ * Attitude (#157): it matters from chapter 3, when debris starts to hit. The
+ * first choice is free; turning the station later costs money and an orbit of
+ * manoeuvring with no launches or dockings.
+ */
+export const ATTITUDE = { fromChapter: 3, changePrice: 8, manoeuvreOrbits: 1 } as const;
+
+/**
+ * Debris strikes (#158): which side a strike comes from, relative to the
+ * attitude (each flank has its own 15%), and what it does to an unshielded
+ * face. Paced by the threat budget: one strike every `gapOrbits` (a seeded
+ * pick between the two), the gap itself the quiet spell after each.
+ */
+export const DEBRIS = {
+  sides: { front: 0.6, flank: 0.15, rear: 0.1 },
+  outcomes: { small: 0.6, large: 0.1, equipment: 0.3 },
+  gapOrbits: { min: 4, max: 6 },
+} as const;
+
+/**
+ * The Debris crossing (#160): forecast when chapter 3 opens, `afterOrbits`
+ * ahead, then `passes` passes `gapOrbits` apart, each `passOrbits` long with
+ * a seeded `strikes.min` to `strikes.max` strikes. Mission control's news grows
+ * more urgent at `newsAtOrbits` left; each pass is warned `warningOrbits`
+ * ahead, offering Shelter. The ISS sheltered in its capsules for the 2021
+ * debris cloud, for a few passes about 1½ hours apart.
+ */
+export const CROSSING = {
+  afterOrbits: 45,
+  passes: 3,
+  gapOrbits: 2,
+  passOrbits: 0.25,
+  strikes: { min: 4, max: 6 },
+  newsAtOrbits: [20, 10, 5, 1],
+  warningOrbits: 0.25,
+} as const;
+
+/**
+ * kg of Spare parts to repair damaged external equipment (#158): 10 to 30,
+ * more for bigger or costlier pieces. Shielding is never damaged (R7).
+ */
+export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
+  antenna: 10,
+  radiator: 15,
+  "solar-panel": 20,
+  "deployable-radiator": 25,
+  "roll-out-solar": 30,
+};
+
+/** Cabin air pressure at sea level, in kPa (#155). */
+export const NOMINAL_PRESSURE_KPA = 101.3;
+
+/**
+ * Air pressure warning limits, in kPa (#155): about 90% and 73% of nominal,
+ * so a leak's yellow comes at a third of the time to red.
+ */
+export const PRESSURE_LIMITS = { yellow: 91, red: 74 };
+
+/**
+ * Leaks (#155): the air a hole lets out, in m³ of cabin air a second at
+ * nominal pressure (less as pressure falls, so pressure falls exponentially).
+ * A small leak takes a three-module network (about 180 m³) to red in about
+ * 1½ orbits; a large one, in about a quarter orbit. A network with no leak
+ * fills back up at `refillKpaPerTick`, red to nominal in about half an orbit.
+ */
+export const LEAKS = {
+  small: 0.0069,
+  large: 0.041,
+  refillKpaPerTick: (101.3 - 74) / 540,
+} as const;
 
 /** Comfortable cabin temperature, in °C. Cooling loops pull modules back towards it. */
 export const NOMINAL_TEMPERATURE = 21;
@@ -752,7 +830,7 @@ export const CAMPAIGN_START = {
    * water tops up the tanks for a long while. Enough to learn the game before
    * the first resupply has to arrive.
    */
-  cargo: { food: 15, water: 20 },
+  cargo: { food: 15, water: 20, spares: 0 },
 } as const;
 
 /**
@@ -882,6 +960,8 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   // An ISS standard payload rack, outfitted.
   "lab-rack": { mass: 500, price: 5 },
   "data-storage": { mass: 30, price: 0.5 },
+  // ISS micrometeoroid panels run to a few hundred kg a module (E11).
+  shielding: { mass: 300, price: 3 },
 };
 
 /** Modules arrive on vehicles that can carry them (later). */
@@ -913,13 +993,18 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
 export const SUPPLY_COSTS = {
   food: { pricePerKg: 0.002 },
   water: { pricePerKg: 0.001 },
+  // Spare parts (#156): machined parts, dearer than bulk goods.
+  spares: { pricePerKg: 0.02 },
 } as const;
 
 /**
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240 } as const;
+
+/** kg of Spare parts a patch uses (#156): more for a large hole. */
+export const PATCH_SPARES = { small: 20, large: 60 } as const;
 
 /** What a contract pays when it's met, or costs when it's missed or abandoned. */
 export interface ContractTerms {
@@ -1485,7 +1570,15 @@ export type Milestone =
   /** A module of this type, fully joined (docked and hooked up). */
   | { kind: "moduleJoined"; module: ModuleTypeId; label: string }
   /** At least this many crew aboard. */
-  | { kind: "crew"; atLeast: number; label: string };
+  | { kind: "crew"; atLeast: number; label: string }
+  /** The chapter's first leak found and patched (#159). */
+  | { kind: "firstLeakPatched"; label: string }
+  /** Every open front face that can take shielding has it, at the station's attitude (#159). */
+  | { kind: "frontShielded"; label: string }
+  /** Funding of at least this many $M an orbit (#159). */
+  | { kind: "funding"; atLeast: number; label: string }
+  /** Through the Debris crossing's last pass without being Abandoned (#160). */
+  | { kind: "throughCrossing"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1502,6 +1595,12 @@ export interface Chapter {
   publicInterest: number;
   /** Guided first steps (see the campaign guide in the UI). */
   guide: GuideStep[];
+  /**
+   * What opening the chapter brings (#159): spare parts into the hold, and a
+   * first small leak this many orbits in, with paced debris strikes held off
+   * until it's patched.
+   */
+  opening?: { spares: number; firstLeakOrbits: number; crossing?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1544,5 +1643,28 @@ export const CHAPTERS: Chapter[] = [
       { title: "Dock it", text: "When it arrives, press Dock… on the notice (or in Launches) and pick a free port. A hook-up spacewalk follows." },
       { title: "Run an experiment", text: "Accept a research contract, fit a lab rack in the lab, and choose the rack in the contract. Keep the lab in its temperature band." },
     ],
+  },
+  {
+    title: "Open for business",
+    briefing: [
+      "The station works, and people are watching. Now it has to keep working when things go wrong.",
+      "Your orbit crosses a lot of debris, and most of it comes from the direction of travel. Choose which side of the station faces forward: shielding on the exposed front faces stops most strikes. Strikes from the flanks and rear are rarer, but they come.",
+      "A strike can hole a module. Air pressure falls across everything its open hatches reach, so close hatches to seal off the leak and find it, then patch it with spare parts. You have 50 kg in the hold; order more on launches.",
+      "Mission control is tracking a debris cloud your orbit will cross in about 45 orbits. Be ready for it.",
+    ],
+    milestones: [
+      { kind: "firstLeakPatched", label: "Seal off and patch a first leak" },
+      { kind: "frontShielded", label: "Shield the exposed front faces that can take it" },
+      { kind: "funding", atLeast: 5, label: "Reach $5M an orbit of funding" },
+      { kind: "throughCrossing", label: "Come through the debris crossing without being abandoned" },
+    ],
+    publicInterest: 15,
+    guide: [
+      { title: "Choose the front", text: "Pick which side of the station faces forward. Red modules would face debris head-on; shielding goes on their exposed faces." },
+      { title: "Seal it off", text: "The station is losing air: the alert says how long until it's red. Click a hatch to close it, then watch the pressure gauges: the side that keeps falling has the leak." },
+      { title: "Find the leak", text: "Click a module on the falling side and press Find leak in its inspector: crew search it in about a tenth of an orbit." },
+      { title: "Patch it", text: "Once it's found, press Patch: crew use 20 kg of spare parts. Open the hatches again once it's patched." },
+    ],
+    opening: { spares: 50, firstLeakOrbits: 3, crossing: true },
   },
 ];

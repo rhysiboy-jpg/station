@@ -76,6 +76,7 @@
           <dt>Money</dt><dd id="money">–</dd>
           <dt title="Funding paid, and operating cost taken, at the end of each orbit">In / out per orbit</dt><dd id="money-flow">–</dd>
           <dt title="Sets funding. Fades slowly; rises with results, falls with failures">Public interest</dt><dd id="public-interest">–</dd>
+          <dt id="crossing-label" title="Mission control's forecast: three passes through a debris cloud, each a quarter orbit of strikes" hidden>Debris crossing</dt><dd id="crossing" hidden>–</dd>
         </dl>
         <p class="campaign-only bad small" id="debt-note" hidden>In debt: no purchases until money is back above zero.</p>
         <!-- One chip per system, coloured by its state; the selected one's detail below. -->
@@ -170,6 +171,20 @@
       <p class="small" id="crew-popup-text"></p>
       <div class="dock-ports" id="crew-choices"></div>
       <div class="dock-popup-actions"><button type="button" id="crew-popup-later" title="Both stay docked. Decide from Launches.">Later</button></div>
+    </section>
+    <!-- Which side of the station faces forward, into most debris (#157): each choice previews each module's exposure. -->
+    <section class="panel dock-popup attitude-popup" id="attitude-popup" role="dialog" aria-labelledby="attitude-popup-title" hidden>
+      <h2 id="attitude-popup-title">Which side faces forward?</h2>
+      <p class="small" id="attitude-popup-text"></p>
+      <div class="dock-ports attitude-choices" id="attitude-choices"></div>
+      <p class="small muted attitude-key"><span class="key exposure-front"></span> head-on <span class="key exposure-flank"></span> from the side <span class="key exposure-rear"></span> from behind <span class="key exposure-covered"></span> covered or shielded</p>
+      <div class="dock-popup-actions"><button type="button" id="attitude-popup-later">Keep it as it is</button></div>
+    </section>
+    <!-- Before each pass of the debris crossing (#160): shelter the crew, or keep them working. -->
+    <section class="panel dock-popup" id="shelter-popup" role="dialog" aria-labelledby="shelter-popup-title" hidden>
+      <h2 id="shelter-popup-title">Debris crossing</h2>
+      <p class="small" id="shelter-popup-text"></p>
+      <div class="dock-popup-actions"><button type="button" id="shelter-popup-work">Keep working</button> <button type="button" id="shelter-popup-shelter">Shelter crew</button></div>
     </section>
     <div class="tool-chip" id="tool-chip" hidden><span id="tool-chip-text"></span><button type="button" id="tool-chip-cancel">Cancel</button></div>
     <p id="message" class="message" role="status" aria-live="polite"></p>

@@ -4,6 +4,9 @@
 // next chapter opens with a fresh contract board. Play carries on after the last.
 import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
 import { fillBoard } from "./board";
+import { frontShielding } from "./attitude";
+import { newDebris } from "./debris";
+import { newCrossing } from "./crossing";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -31,7 +34,42 @@ function meets(station: Station, m: Milestone): boolean {
       return station.modules.some((x) => x.type === m.module && !x.attachment);
     case "crew":
       return crewOf(station.modules) >= m.atLeast;
+    case "firstLeakPatched":
+      return c.debris?.firstLeak === "patched";
+    case "frontShielded":
+      return frontShielding(station)?.all ?? false;
+    case "throughCrossing":
+      return c.crossing?.through === true && !station.abandoned;
+    case "funding":
+      return CAMPAIGN_ECONOMY.funding.base + CAMPAIGN_ECONOMY.funding.perPoint * c.publicInterest >= m.atLeast - 1e-9;
   }
+}
+
+/**
+ * What opening a chapter brings (#159): its spare parts, and a first leak
+ * scheduled a few orbits in, with paced debris strikes held off until it's
+ * patched. A chapter with no opening brings nothing.
+ */
+export function openChapter(station: Station, number: number): Station {
+  const c = station.campaign;
+  const opening = chapterOf(number)?.opening;
+  if (!c || !opening) return station;
+  return {
+    ...station,
+    campaign: {
+      ...c,
+      cargo: { ...c.cargo, spares: (c.cargo.spares ?? 0) + opening.spares },
+      debris: { ...newDebris(c.seed), held: true, firstLeakAt: station.tick + opening.firstLeakOrbits * TICKS_PER_ORBIT },
+      ...(opening.crossing ? { crossing: newCrossing(station.tick) } : {}),
+    },
+  };
+}
+
+/** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */
+export function openingIfMissed(station: Station): Station {
+  const c = station.campaign;
+  if (!c || c.debris !== undefined || !chapterOf(c.chapter)?.opening) return station;
+  return openChapter(station, c.chapter);
 }
 
 export function milestoneProgress(station: Station): MilestoneProgress[] {
@@ -56,10 +94,11 @@ export function stepChapters(station: Station): Station {
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
   const fresh = fillBoard(station, "fresh", c.chapter + 1);
+  const opened = openChapter(station, c.chapter + 1);
   return {
-    ...station,
+    ...opened,
     campaign: {
-      ...c,
+      ...(opened.campaign ?? c),
       chapter: c.chapter + 1,
       chapterStartTick: station.tick,
       milestonesMet: [],

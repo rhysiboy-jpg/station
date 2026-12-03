@@ -1,6 +1,7 @@
 // Saves: a station as versioned JSON, and back. Loading checks everything, so
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
+import { openingIfMissed } from "./chapters";
 import type { MoneyLine } from "./money";
 import {
   UNLOCKS,
@@ -63,7 +64,7 @@ import { holdFields, isHoldKind } from "./challenge";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
-import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Attachment, type ChallengeRun, type PlacedModule, type Station } from "./station";
+import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Attachment, type Leak, type ChallengeRun, type PlacedModule, type Station } from "./station";
 
 /**
  * Bump when the format changes, and teach `loadStation` to upgrade older files.
@@ -94,7 +95,8 @@ export function loadStation(text: string): LoadResult {
     return { ok: false, message: "That isn't a station file: it couldn't be read as JSON." };
   }
   try {
-    return { ok: true, station: readFile(file) };
+    // A campaign saved in chapter 3 before it existed gets its opening now (#159).
+    return { ok: true, station: openingIfMissed(readFile(file)) };
   } catch (error) {
     if (error instanceof SaveError) return { ok: false, message: error.message };
     throw error;
@@ -128,8 +130,13 @@ function readFile(file: unknown): Station {
       s.abandonedBecause === null || (ABANDON_CAUSES as readonly unknown[]).includes(s.abandonedBecause)
         ? (s.abandonedBecause as Station["abandonedBecause"])
         : fail("Part of the save is broken: abandonedBecause isn't valid."),
+    // Saves before pressure and leaks (#155): every module at nominal, no holes.
+    pressure: s.pressure === undefined ? {} : record(s.pressure, "pressure", (v, k) => amount(v, `pressure.${k}`)),
+    leaks: s.leaks === undefined ? [] : array(s.leaks, "leaks").map((v, i) => readLeak(v, `leaks.${i}`)),
     // Saves before hatches (#154): all open.
     closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
+    // Saves before debris strikes (#158): nothing damaged.
+    damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
     difficulty:
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
         ? (s.difficulty as Station["difficulty"])
@@ -255,7 +262,7 @@ type Campaign = CampaignState;
  */
 /** One line of an orbit's money (#122). */
 const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
-  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development"),
+  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres"),
   amount: finite,
   title: optional(text),
   base: optional(finite),
@@ -358,6 +365,33 @@ const CAMPAIGN: Fields<Campaign> = {
   programmesEnded: absentAs(list(programmeId), () => []),
   // Campaigns saved before controversial work (#150): no sponsor has cooled.
   cooled: absentAs(list(text), () => []),
+  // Attitude (#157): none in older saves, and no manoeuvre under way.
+  attitude: optional(oneOf("north", "east", "south", "west")),
+  manoeuvreUntil: optional(wholeNumber),
+  // The threat budget (#158): none in older saves; it starts when strikes can.
+  debris: optional(
+    shape<NonNullable<Campaign["debris"]>>({
+      random: wholeNumber,
+      nextAt: optional(wholeNumber),
+      held: optional((v) => v === true),
+      firstLeakAt: optional(wholeNumber),
+      firstLeak: optional(oneOf("leaking", "patched")),
+    }),
+  ),
+  // The debris crossing (#160): none in older saves.
+  crossing: optional(
+    shape<NonNullable<Campaign["crossing"]>>({
+      at: wholeNumber,
+      passesDone: wholeNumber,
+      passesScheduled: wholeNumber,
+      strikes: list(wholeNumber),
+      warned: wholeNumber,
+      told: list(wholeNumber),
+      sheltered: list(shape<NonNullable<Campaign["crossing"]>["sheltered"][number]>({ from: wholeNumber, to: wholeNumber, crew: wholeNumber })),
+      shelterHatches: list(text),
+      through: optional((v) => v === true),
+    }),
+  ),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.
@@ -390,7 +424,8 @@ function readEquipmentCounts(value: unknown, field: string): Partial<Record<Equi
 function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
   const c = object(value, field);
   const equipment = readEquipmentCounts(c.equipment, `${field}.equipment`);
-  return { food: amount(c.food, `${field}.food`), water: amount(c.water, `${field}.water`), equipment };
+  // Spare parts (#156): none in older saves.
+  return { food: amount(c.food, `${field}.food`), water: amount(c.water, `${field}.water`), ...(c.spares === undefined ? {} : { spares: amount(c.spares, `${field}.spares`) }), equipment };
 }
 
 function contractIdOf(value: unknown, field: string): ContractId {
@@ -624,7 +659,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -632,7 +667,9 @@ function readJob(value: unknown, field: string): Job {
     progress: wholeNumber(j.progress, `${field}.progress`),
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
-  if (kind === "hook-up" || kind === "unload") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
+  if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
+  // A patch keeps the spares it took (#156).
+  if (kind === "patch") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
@@ -642,6 +679,8 @@ function readJob(value: unknown, field: string): Job {
     equipment: j.equipment as EquipmentTypeId,
     // Jobs saved before durations were stored are inside work.
     duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
+    // A repair keeps the spares it took (#158).
+    ...(kind === "repair" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
   };
 }
 
@@ -667,6 +706,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       equipment: readEquipmentCounts(m.equipment, `${field}.manifest.equipment`),
       food: amount(m.food, `${field}.manifest.food`),
       water: amount(m.water, `${field}.manifest.water`),
+      ...(m.spares === undefined ? {} : { spares: amount(m.spares, `${field}.manifest.spares`) }),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
       ...(m.rotation === true ? { rotation: true } : {}),
@@ -675,6 +715,12 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
     ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
   };
+}
+
+function readLeak(value: unknown, field: string): Leak {
+  const l = object(value, field);
+  const size = l.size === "small" || l.size === "large" ? l.size : fail(`Part of the save is broken: ${field}.size isn't valid.`);
+  return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size, found: l.found === undefined ? size === "large" : boolean(l.found, `${field}.found`) };
 }
 
 function readAir(value: unknown, field: string): Air {

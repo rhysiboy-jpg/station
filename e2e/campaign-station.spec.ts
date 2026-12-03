@@ -1,11 +1,16 @@
 // Campaign station running: launches, cargo, jobs, development, the systems strip and readouts.
 import {
   advance,
+  applyCommand,
+  CHAPTERS,
   createCampaign,
+  TICKS_PER_ORBIT,
   hardpointsOf,
   saveStation,
+  withLeak,
   type Station,
 } from "../src/sim";
+import { stepChapters } from "../src/sim/chapters";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
 
 test.use({ start: "start screen" });
@@ -299,4 +304,120 @@ test("clicking a hatch closes it, sealing off that side, and clicking again open
   await expect(page.locator("#message")).toHaveText(/Hatch, closed: click to open it/);
   await clickCell(page, 0, 1, 0, -21);
   await expect(page.locator("#message")).toHaveText(/Hatch opened/);
+});
+
+test("a leak shows in the alerts with its time to red, and in the module's pressure reading (#155)", async ({ page }) => {
+  // The life support module (4) has had a small leak for 700 ticks: the whole station is losing air, and is yellow.
+  await load(page, advance(withLeak(createCampaign(1), 4, "small"), 700), "leak.json");
+  const alerts = page.locator("#alerts");
+  await expect(alerts).toContainText("Air is being lost: 4 modules");
+  await expect(alerts).toContainText(/red in about \d\.\d orbits?/);
+  await expect(page.locator('[data-system="air"] .chip-value')).toHaveText("Leaking");
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#inspector")).toContainText(/Pressure\s*\d+\.\d kPa/);
+});
+
+test("the inspector of a module with a hidden leak offers Find leak (#156)", async ({ page }) => {
+  const leaking = withLeak(createCampaign(1), 4, "small");
+  await load(page, leaking, "hidden-leak.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 1, 4);
+  await page.locator("#inspector").getByRole("button", { name: "Find leak" }).click();
+  await expect(page.locator("#inspector")).toContainText("Crew are queued to search it.");
+});
+
+test("once found, Patch says why it can't go ahead without spare parts (#156)", async ({ page }) => {
+  const leaking = withLeak(createCampaign(1), 4, "small");
+  const found: Station = { ...leaking, leaks: leaking.leaks.map((l) => ({ ...l, found: true })) };
+  await load(page, found, "found-leak.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 1, 4);
+  const patch = page.locator("#inspector").getByRole("button", { name: "Patch" });
+  await expect(patch).toHaveAttribute("data-why", /takes 20 kg of spare parts, and the hold has 0 kg/);
+  await expect(page.locator("#inspector")).toContainText("A small leak is here.");
+});
+
+test("chapter 3 opens with its briefing, then asks which side faces forward, previewing each module's exposure; it can turn later (#157, #159)", async ({ page }) => {
+  const start = createCampaign(1);
+  const chapter3: Station = { ...start, campaign: { ...(start.campaign as NonNullable<Station["campaign"]>), chapter: 3 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator("#import-file").setInputFiles({ name: "chapter3.json", mimeType: "application/json", buffer: Buffer.from(saveStation(chapter3)) });
+
+  // The chapter's briefing comes first (#159), warning of the crossing; the attitude pop-up waits for it.
+  const briefing = page.getByRole("dialog", { name: "Chapter 3: Open for business" });
+  await expect(briefing).toContainText("about 45 orbits");
+  const popup = page.getByRole("dialog", { name: "Which side faces forward?" });
+  await expect(popup).toBeHidden();
+  await closeBriefing(page);
+  await expect(popup).toBeVisible();
+  await expect(page.getByRole("region", { name: "Chapter guide" })).toContainText("Choose the front");
+  // Each of the four choices has a plan shaded by exposure, and no way to put it off.
+  await expect(popup.locator(".attitude-choice")).toHaveCount(4);
+  await expect(popup.locator('[data-attitude="east"] .attitude-plan rect.exposure-front').first()).toBeAttached();
+  await expect(popup.locator('[data-attitude="east"]')).toContainText(/modules? face debris head-on/);
+  await expect(page.locator("#attitude-popup-later")).toBeHidden();
+  await popup.locator('[data-attitude="east"]').click();
+  await expect(popup).toBeHidden();
+  await expect(page.locator("#message")).toContainText("east side forward");
+
+  // Later, turning it is a paid manoeuvre, from Mission.
+  const mission = await win(page, "chapter");
+  await expect(mission).toContainText("Attitude: the east side faces forward.");
+  await mission.getByRole("button", { name: "Turn the station…" }).click();
+  const turn = page.getByRole("dialog", { name: "Turn the station" });
+  await expect(turn).toContainText("costs $8M and takes an orbit");
+  await expect(turn.locator('[data-attitude="east"]')).toBeDisabled();
+  await turn.locator('[data-attitude="north"]').click();
+  await expect(page.locator("#message")).toContainText("no launches or dockings for an orbit");
+});
+
+test("damaged equipment shows in the inspector, with a Repair button that queues a spacewalk (#158)", async ({ page }) => {
+  const start = createCampaign(1);
+  const truss = start.modules.find((m) => m.type === "truss");
+  if (!truss) throw new Error("no truss");
+  const index = truss.hardpoints.findIndex((e) => e === "solar-panel");
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const damaged: Station = { ...start, damaged: [`${truss.id}:${index}`], campaign: { ...c, cargo: { ...c.cargo, spares: 50 } } };
+  await load(page, damaged, "damaged.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 0, -2);
+  const inspector = page.locator("#inspector");
+  await expect(inspector).toContainText("Damaged: does nothing until repaired (20 kg of spare parts, a spacewalk)");
+  await inspector.getByRole("button", { name: "Repair" }).click();
+  await expect(page.locator("#message")).toContainText("crew will repair it on a spacewalk");
+  await expect(inspector).toContainText("Repair queued");
+  const jobs = await win(page, "jobs");
+  await expect(jobs).toContainText("Repair the solar panel on the truss segment");
+});
+
+test("the debris crossing counts down, and before a pass asks whether to shelter the crew (#160)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const finishing: Station = { ...start, campaign: { ...c, chapter: 2, milestonesMet: CHAPTERS[1]?.milestones.map((_, i) => i) ?? [] } };
+  const turned = applyCommand(stepChapters(finishing), { type: "set-attitude", attitude: "east" });
+  if (!turned.ok) throw new Error(turned.message);
+  const x = (turned.station.campaign as NonNullable<Station["campaign"]>).crossing;
+  if (!x) throw new Error("no crossing");
+  // The first pass 0.3 orbits away: its warning comes a twentieth of an orbit in.
+  const near: Station = { ...turned.station, campaign: { ...(turned.station.campaign as NonNullable<Station["campaign"]>), crossing: { ...x, at: turned.station.tick + 0.3 * TICKS_PER_ORBIT } } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator("#import-file").setInputFiles({ name: "crossing.json", mimeType: "application/json", buffer: Buffer.from(saveStation(near)) });
+  // A save from chapter 3 shows its briefing first; the prompt waits for it.
+  await closeBriefing(page);
+  await expect(page.locator("#crossing")).toHaveText("in 0.3 orbits");
+  await expect(page.locator("#crossing-label")).toBeVisible();
+
+  // At its warning the game pauses and asks.
+  await page.locator('[data-speed="10"]').click();
+  const prompt = page.getByRole("dialog", { name: "Debris crossing: pass 1 of 3" });
+  await expect(prompt).toBeVisible({ timeout: 20_000 });
+  await expect(prompt).toContainText("do no jobs until the pass is over");
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#crossing")).toHaveText(/^pass 1 of 3 in 0\.\d\d orbits$/);
+  await prompt.getByRole("button", { name: "Shelter crew" }).click();
+  await expect(prompt).toBeHidden();
+  await expect(page.locator("#message")).toContainText("sheltering in the escape vehicles");
+  await expect(page.locator("#crossing")).toContainText("crew sheltering");
 });

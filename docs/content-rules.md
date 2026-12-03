@@ -55,6 +55,10 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R5. Supplies.** Food and water bought in the campaign wait in the **Cargo hold**. Food isn't a networked resource: every crewed module shares the hold, so a shortage warns everywhere at once (yellow under `FOOD_LOW_ORBITS` orbits left, red at none) and fails like water. Water in the hold tops up the tanks as they empty. **[tested]**
 
+**R6. Spare parts** (#156) are a supply by the kg, launched like food and water and kept in the **Cargo hold**. Crew use them on a job: patching a **Leak** (more for a large one) and, later, repairing damaged **Equipment**. A job takes its spares from the hold when it's queued, and gives them back if it's cancelled, as an install does its equipment. They cost more per kg than food or water (they're machined parts, not bulk goods), but mass is the real limit: spares compete with **Shielding** and equipment for room on a launch. **[tested]**
+
+**R7. Debris strikes** (#158) are paced and weighted in data (`DEBRIS`), never in code. A strike's side is weighted by the **Attitude** (front, each flank, rear), and its outcome (a small **Leak**, a large one, or damaged external equipment) by weights that each sum to 1. Most are small leaks: the hunt is the game, and a large leak or lost panel is the bad day. Repairing damaged external equipment takes a spacewalk and 10 to 30 kg of **Spare parts** (`REPAIR_SPARES`), more for bigger or costlier pieces. **Shielding** is never damaged: it took the strike. **[tested]**
+
 ## Modules
 
 | Rule | |
@@ -89,18 +93,20 @@ There are five resources. Each moves through its own **Network** of connected mo
 | science | `dataPerHour` (GB/h) | internal | 4 | lab rack |
 | comms | `downlinkPerHour` (GB/h) | external | 4 | antenna |
 | records | `dataStorage` (GB) | internal | 4 | data storage |
+| protection | `shields` (share of **Debris strikes** it stops doing damage, 0 to 1) | external | 1 | shielding |
 
 | Rule | |
 |---|---|
 | **E2** **[tested]** | It mounts where its role needs: **external** (a hardpoint) for anything that needs sunlight, open space to shed heat, or a view of Earth; **internal** (a slot) otherwise. |
 | E2a | External equipment takes up the grid cell it faces: no two pieces can share one cell, and placing a module in that cell knocks the equipment off. Draw external equipment within that cell. |
 | **E3** **[tested]** | It sheds at its role's priority tier ([ADR 0004](adr/0004-power-shortages-shed-by-priority.md)): 1 keeps the crew breathing, 2 is life support that can wait, 3 is cooling, 4 is science and comms. A module's own systems are tier 1. |
-| **E4** **[tested]** | It draws power unless it is a source or a store. Anything active (pumps, electronics, electrolysis) draws. |
+| **E4** **[tested]** | It draws power unless it is a source, a store or protection. Anything active (pumps, electronics, electrolysis) draws; shielding is a passive layered panel and draws nothing, so it never sheds (tier 1 only to fit E3). |
 | **E5** **[tested]** | Life support is sized for one habitat's beds (4 crew), with at most 15% headroom. This keeps "one habitat, one life support set" as the unit players reason in. |
 | E6 | Every piece of equipment makes heat equal to the power it draws. No special heat values. |
 | E7 | Recovery below 100% always. Recycling loses something, so resupply or better parts matter later. |
 | E8 | Crew-tended equipment states its crew ratio (lab racks: one crew member tends `RACKS_PER_CREW` = 2). |
 | **E10** **[tested]** | A **Prototype** is marked `prototype`: it can't be ordered on a launch, and comes only as a reward, to the cargo hold. It does what an orderable part does (the same role), better (a bigger figure). |
+| **E11** **[tested]** | **Shielding** (#157) covers the whole face of the **Module** its hardpoint is on, and the external equipment on that face: so a face with no hardpoint can't be shielded, and that's a layout choice. Equipment can name the chapter it's first orderable in (`chapter`); shielding comes with chapter 3, when **Debris strikes** begin. It's heavy for its size (300 kg, a whipple panel set) and costs $3M: two to four of them are a launch's worth. |
 | E9 | Ratios between partner parts are deliberate and written next to the data. Today: 1 antenna keeps up with 3 lab racks; 1 radiator (3 kW) rejects a little over half a solar panel (5.4 kW); 20 GB of storage is about 5 hours of a full lab. |
 
 ## Naming (N1) **[tested]**

@@ -40,13 +40,20 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
     (s) => s.modules.some((m) => m.type === "lab"),
     (s) => s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false,
   ],
+  // Chapter 3 (#159): choose the front, then the first leak: seal it off, find it, patch it.
+  [
+    (s) => s.campaign?.attitude !== undefined,
+    (s) => s.closedHatches.length > 0 || s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
+    (s) => s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
+    (s) => s.campaign?.debris?.firstLeak === "patched",
+  ],
 ];
 
 export interface ChapterPanel {
   render(station: Station): void;
 }
 
-export function bindChapterPanel(actions: { pause(): void; resume(): void }): ChapterPanel {
+export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(): void }): ChapterPanel {
   const panel = document.getElementById("chapter") as HTMLElement;
   const dialog = document.getElementById("briefing") as HTMLElement;
   const card = document.createElement("section");
@@ -79,6 +86,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void }): Ch
   });
   panel.addEventListener("click", (e) => {
     if ((e.target as Element).closest("[data-briefing]") && current) showBriefing(current);
+    if ((e.target as Element).closest("[data-turn]")) actions.turn();
   });
   card.addEventListener("click", (e) => {
     if (!(e.target as Element).closest("[data-skip]") || !current) return;
@@ -96,11 +104,15 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void }): Ch
         return;
       }
       // The chapter and its milestones.
-      const html = c.chapterTitle
+      const html = (c.chapterTitle
         ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
           c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}</li>`).join("") +
           `</ul><button type="button" data-briefing>Briefing</button>`
-        : `<p class="muted">Every chapter in this build is complete. The station carries on: keep it running, and take contracts.</p>`;
+        : `<p class="muted">Every chapter in this build is complete. The station carries on: keep it running, and take contracts.</p>`) +
+        // Attitude (#157), once chosen: which side faces forward, and turning the station.
+        (station.campaign?.attitude
+          ? `<p class="small">Attitude: the ${station.campaign.attitude} side faces forward${(station.campaign.manoeuvreUntil ?? -1) > station.tick ? " (turning)" : ""}.</p><button type="button" data-turn>Turn the station…</button>`
+          : "");
       const next = document.createElement("div");
       next.innerHTML = html;
       if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);

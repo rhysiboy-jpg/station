@@ -33,7 +33,7 @@ export type { LoadResult } from "./save";
 export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
 export { failureOf } from "./failure";
-export { airLevel, co2Level, foodLevel, levelAbove, levelBelow, o2Level, powerLevel, temperatureLevel, waterLevel, worseLevel } from "./levels";
+export { airLevel, co2Level, foodLevel, levelAbove, levelBelow, o2Level, powerLevel, pressureLevel, temperatureLevel, waterLevel, worseLevel } from "./levels";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
 export { heatOf } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
@@ -103,6 +103,14 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   HANDOVER_TICKS,
   isSpacecraft,
   PUBLIC_INTEREST_EVENTS,
+  NOMINAL_PRESSURE_KPA,
+  PATCH_SPARES,
+  PRESSURE_LIMITS,
+  LEAKS,
+  ATTITUDE,
+  DEBRIS,
+  REPAIR_SPARES,
+  CROSSING,
 } from "./content";
 export type {
   ModuleType,
@@ -152,3 +160,8 @@ export { retainerFree } from "./contracts";
 
 export { hatchAt, hatchesOf, sealedApart, sealedOff, type Hatch, type HatchRejection } from "./hatches";
 export { hatchKey } from "./placement";
+export { leakAlerts, pressureOf, withLeak, type LeakAlert } from "./leaks";
+export type { Leak } from "./station";
+export { ATTITUDES, exposureOf, facesOf, facingOf, frontShielding, manoeuvring, type Attitude, type FaceExposure, type Facing, type ModuleExposure } from "./attitude";
+export { damageKey, debrisStrike, isDamaged, stepDebris, type DebrisState, type Strike, type StrikeOutcome } from "./debris";
+export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";

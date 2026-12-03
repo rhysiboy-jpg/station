@@ -25,6 +25,8 @@ export interface Manifest {
   equipment: Partial<Record<EquipmentTypeId, number>>;
   food: number;
   water: number;
+  /** Spare parts, kg (#156). */
+  spares?: number;
   /** One whole module, on a vehicle that can carry one. */
   module?: ModuleTypeId;
   /** New crew, on a crew vehicle: they keep it docked as their escape vehicle. */
@@ -80,7 +82,7 @@ const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTy
 
 export function manifestMass(m: Manifest): number {
   return (
-    equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].mass * n, 0) + m.food + m.water + (m.module ? MODULE_COSTS[m.module].mass : 0)
+    equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].mass * n, 0) + m.food + m.water + (m.spares ?? 0) + (m.module ? MODULE_COSTS[m.module].mass : 0)
   );
 }
 
@@ -91,6 +93,7 @@ export function launchPrice(vehicle: LaunchVehicleId, m: Manifest): number {
     equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].price * n, 0) +
     m.food * SUPPLY_COSTS.food.pricePerKg +
     m.water * SUPPLY_COSTS.water.pricePerKg +
+    (m.spares ?? 0) * SUPPLY_COSTS.spares.pricePerKg +
     (m.module ? MODULE_COSTS[m.module].price : 0)
   );
 }
@@ -162,7 +165,8 @@ function checkManifest(m: Manifest): Manifest | string {
     if (!Number.isInteger(n) || n < 0) return "Equipment comes in whole pieces.";
     equipment[id as EquipmentTypeId] = n;
   }
-  if (!Number.isFinite(m.food) || !Number.isFinite(m.water) || m.food < 0 || m.water < 0) return "Supplies come in kg, zero or more.";
+  const spares = m.spares ?? 0;
+  if (!Number.isFinite(m.food) || !Number.isFinite(m.water) || !Number.isFinite(spares) || m.food < 0 || m.water < 0 || spares < 0) return "Supplies come in kg, zero or more.";
   if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
   if (m.crew !== undefined && (!Number.isInteger(m.crew) || m.crew < 1)) return "A crew launch carries at least one crew member.";
   if (m.rotation && !m.crew) return "A crew rotation brings new crew to replace the old.";
@@ -170,6 +174,7 @@ function checkManifest(m: Manifest): Manifest | string {
     equipment,
     food: m.food,
     water: m.water,
+    ...(spares > 0 ? { spares } : {}),
     ...(m.module ? { module: m.module } : {}),
     ...(m.crew ? { crew: m.crew } : {}),
     ...(m.rotation ? { rotation: true } : {}),
@@ -194,6 +199,9 @@ export function bookLaunch(
   if (typeof manifest === "string") return refuse("bad-manifest", manifest);
   if (manifestMass(manifest) === 0 && !manifest.crew) return refuse("empty-launch", "Put something on the launch first.");
   const type = LAUNCH_VEHICLES[vehicle];
+  // Equipment that comes with a later chapter, such as shielding (E11).
+  const early = (Object.keys(manifest.equipment) as EquipmentTypeId[]).find((id) => ((EQUIPMENT_TYPES[id] as EquipmentType).chapter ?? 1) > c.chapter);
+  if (early) return refuse("bad-manifest", `${EQUIPMENT_TYPES[early].name} comes with chapter ${(EQUIPMENT_TYPES[early] as EquipmentType).chapter}.`);
   if (manifest.module && !MODULE_TYPES[manifest.module].orderable) {
     return refuse("bad-manifest", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} can't be ordered.`);
   }
@@ -235,6 +243,10 @@ export function bookLaunch(
   }
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);
+  }
+  // No launch lifts off while the station turns to a new attitude (#157).
+  if (c.manoeuvreUntil !== undefined && window < c.manoeuvreUntil) {
+    return refuse("no-window", "The station is turning then: pick a later launch window.");
   }
   const old = replacing === undefined ? undefined : c.launches.find((l) => l.id === replacing);
   if (replacing !== undefined) {

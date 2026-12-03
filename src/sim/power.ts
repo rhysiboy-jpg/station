@@ -1,5 +1,6 @@
 // Power: solar panels make it in Day, batteries store it, everything powered draws it.
 // In a shortage, equipment is shed by priority (ADR 0004).
+import { isDamaged } from "./debris";
 import { remembered, rememberedBy } from "./memo";
 import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, MODULE_TYPES, type Priority } from "./content";
 import { addLimits, FlowGraph, limitFlows, type ArcHandle } from "./flow";
@@ -113,8 +114,9 @@ interface Pack {
  */
 function loadsOf(station: Station, module: PlacedModule): Load[] {
   if (isOffline(station, module.id)) return [];
+  // Damaged external equipment (#158) draws nothing and does nothing until repaired.
   const fitted = (list: (keyof typeof EQUIPMENT_TYPES | null)[], kind: MountRef["kind"]): Load[] =>
-    list.flatMap((e, index) => (e ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : []));
+    list.flatMap((e, index) => (e && !(kind === "hardpoint" && isDamaged(station, module.id, index)) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : []));
   const equipment = [...fitted(module.slots, "slot"), ...fitted(module.hardpoints, "hardpoint")];
   // A stable sort keeps slot-then-hardpoint order within each tier.
   equipment.sort((a, b) => a.priority - b.priority);
@@ -133,8 +135,8 @@ function packsOf(station: Station, module: PlacedModule): Pack[] {
 
 function solarOf(station: Station, module: PlacedModule, sunlit: boolean): number {
   if (!sunlit || isOffline(station, module.id)) return 0;
-  return [...module.slots, ...module.hardpoints].reduce(
-    (sum, e) => sum + ((e ? (EQUIPMENT_TYPES[e] as { solar?: number }).solar : undefined) ?? 0),
+  return module.hardpoints.reduce(
+    (sum, e, i) => sum + ((e && !isDamaged(station, module.id, i) ? (EQUIPMENT_TYPES[e] as { solar?: number }).solar : undefined) ?? 0),
     0,
   );
 }

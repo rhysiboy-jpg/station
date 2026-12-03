@@ -2,12 +2,14 @@
 // how long until the batteries shed the next tier, how far along each timed
 // wait on a module is (docking, hook-up, unloading, a rotation's handover),
 // and the part readout: whatever is at a grid cell, described in words.
+import { isDamaged } from "./debris";
 import { BATTERY_FLOORS, DOCKING_TICKS, EQUIPMENT_TYPES, HANDOVER_TICKS, MODULE_TYPES, NOMINAL_TEMPERATURE, type EquipmentType, type Priority } from "./content";
 import { hardpointsOf } from "./equipment";
 import { facingCell, footprintOf, portsOf, type GridCell } from "./geometry";
 import { lifeSupportOf } from "./lifeSupport";
 import { cutOffFromAirOf } from "./networks";
 import { sealedOff } from "./hatches";
+import { pressureOf } from "./leaks";
 import { connectionsOf } from "./placement";
 import { powerOf, type PowerReport } from "./power";
 import type { ModuleId, Station } from "./station";
@@ -124,7 +126,7 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
     const lines: ReadoutLine[] = [{ text: `${(station.temperature[module.id] ?? NOMINAL_TEMPERATURE).toFixed(1)} °C`, net: "heat" }];
     if (power) lines.push({ text: `Uses ${kw(power.draw)}${power.production > 0 ? `, makes ${kw(power.production)}` : ""}${power.capacity > 0 ? ` · battery ${power.stored.toFixed(2)} / ${power.capacity} kWh` : ""}`, net: "power" });
     if (type.pressurised) lines.push({ text: `Crew ${module.crew} / ${type.maxCrew}`, net: "air" });
-    if (air) lines.push({ text: `O₂ ${air.o2.toFixed(1)} kPa · CO₂ ${air.co2.toFixed(2)} kPa`, net: "air" });
+    if (air) lines.push({ text: `O₂ ${air.o2.toFixed(1)} kPa · CO₂ ${air.co2.toFixed(2)} kPa · pressure ${pressureOf(station, module.id).toFixed(1)} kPa`, net: "air" });
     if (sealedOff(station, module.id)) lines.push({ text: "Sealed off from the station's air by a closed hatch.", net: "air" });
     else if (cutOffFromAirOf(station).includes(module.id)) lines.push({ text: "Cut off from the station's air: joined only through truss.", net: "air" });
     if (type.waterTank > 0) lines.push({ text: `Water tank ${(station.water[module.id] ?? type.waterTank).toFixed(1)} / ${type.waterTank} kg`, net: "water" });
@@ -141,6 +143,12 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
     if (type.solar) lines.push({ text: `Makes up to ${kw(type.solar)} in sunlight.`, net: "power" });
     if (type.rejects) lines.push({ text: `Rejects up to ${kw(type.rejects)} of heat.`, net: "heat" });
     if (type.downlinkPerHour) lines.push({ text: `Sends up to ${type.downlinkPerHour} GB/h to Earth.`, net: "data" });
+    if (type.shields) lines.push({ text: `Stops ${Math.round(type.shields * 100)}% of debris strikes on this face from doing damage.` });
+    if (isDamaged(station, m.id, hardpoint.index)) {
+      // Damaged by debris (#158): it does nothing, so no running line.
+      lines.push({ text: "Damaged by debris: does nothing until crew repair it on a spacewalk." });
+      return { kind: "equipment", title: type.name, lines };
+    }
     if (type.draw > 0) lines.push({ text: running ? `Running · draws ${kw(type.draw)}` : "Shed: not running", net: "power" });
     return { kind: "equipment", title: type.name, lines };
   }
