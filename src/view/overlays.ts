@@ -6,6 +6,7 @@ import {
   NOMINAL_TEMPERATURE,
   waterLevel,
   airLevel,
+  NOMINAL_PRESSURE_KPA,
   temperatureLevel,
   type ConnectionFlow,
   type ModuleId,
@@ -97,7 +98,8 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
         const co2Closer = a.co2 / AIR_LIMITS.co2.yellow > (21 - a.o2) / (21 - AIR_LIMITS.o2.yellow);
         overlay[Number(id)] = {
           tint: levelColour(level, palette.air),
-          figure: co2Closer ? `CO₂ ${a.co2.toFixed(2)}` : `O₂ ${a.o2.toFixed(1)}`,
+          // Low pressure (#155) shows first: a leak is the emergency.
+          figure: a.pressure < NOMINAL_PRESSURE_KPA - 0.05 ? `${a.pressure.toFixed(1)} kPa` : co2Closer ? `CO₂ ${a.co2.toFixed(2)}` : `O₂ ${a.o2.toFixed(1)}`,
           figureColour: levelColour(level, palette.label),
         };
       }

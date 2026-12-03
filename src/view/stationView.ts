@@ -73,6 +73,10 @@ export interface StationDrawOptions {
   labels?: number;
   /** Warning level and offline state per module, drawn as a ring whatever the overlay. */
   status?: Record<number, { level: "ok" | "yellow" | "red"; offline: boolean }>;
+  /** Air pressure below nominal (#155), per module: its share of nominal and its level, drawn as a thin gauge. */
+  pressure?: Record<number, { share: number; level: "ok" | "yellow" | "red" }>;
+  /** 0 to 1: modules in red pulse with it (#155), while any is red. */
+  redPulse?: number;
 }
 
 /** The station in grid space: (0, 0) is the corner of grid cell (0, 0). */
@@ -99,9 +103,14 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if ((options.overlay && !options.overlay.modules[module.id]) || status?.offline) body.alpha = 0.35;
     if (module.attachment) body.alpha = module.attachment.stage === "docking" ? 0.3 : 0.6;
     if (status && (status.offline || status.level !== "ok")) {
-      layer.addChild(drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning)));
+      const ring = drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning));
+      // A module in red pulses while it counts down to offline (#155).
+      if (!status.offline && status.level === "red" && options.redPulse !== undefined) ring.alpha = 0.35 + 0.65 * Math.abs(Math.sin(options.redPulse * Math.PI));
+      layer.addChild(ring);
     }
     layer.addChild(body);
+    const pressure = options.pressure?.[module.id];
+    if (pressure) layer.addChild(drawPressureGauge(module, pressure.share, levelColour(pressure.level, palette.portJoined)));
     const wait = options.waits?.find((w) => w.moduleId === module.id);
     const from = wait ? sideJoined(station, module) : undefined;
     if (wait) layer.addChild(drawFill(module, wait.progress, from ?? "west"));
@@ -316,6 +325,18 @@ function sideJoined(station: Station, module: PlacedModule): Side | undefined {
 }
 
 /** A timed wait filling its module with colour, growing from its docking side. */
+/** A thin gauge along a module's bottom edge (#155): its air pressure as a share of nominal, draining as it falls. */
+function drawPressureGauge(placement: Placement, share: number, colour: number): Graphics {
+  const { left, top, width, height } = bounds(placement);
+  const y = top + height - 6;
+  const w = width - 8;
+  return new Graphics()
+    .rect(left + 4, y, w, 3)
+    .fill({ color: palette.offline, alpha: 0.5 })
+    .rect(left + 4, y, w * Math.max(0, Math.min(1, share)), 3)
+    .fill({ color: colour });
+}
+
 function drawFill(placement: Placement, progress: number, from: Side): Graphics {
   const { left, top, width, height } = bounds(placement);
   const p = Math.max(0, Math.min(1, progress));

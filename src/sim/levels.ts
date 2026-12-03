@@ -2,7 +2,7 @@
 // so they live here once; the warnings, the status lines, the overlays and the
 // inspector all ask them, so a reading can't count as low in one place and
 // fine in another. How a level looks (colour, words) is the view's business.
-import { AIR_LIMITS, FOOD_LOW_ORBITS, TEMPERATURE_LIMITS, WATER_LOW_FRACTION } from "./content";
+import { AIR_LIMITS, PRESSURE_LIMITS, FOOD_LOW_ORBITS, TEMPERATURE_LIMITS, WATER_LOW_FRACTION } from "./content";
 
 export type Level = "ok" | "yellow" | "red";
 
@@ -32,8 +32,12 @@ export const o2Level = (kPa: number): Level => levelBelow(kPa, AIR_LIMITS.o2);
 /** Carbon dioxide, in kPa: too much is the danger. */
 export const co2Level = (kPa: number): Level => levelAbove(kPa, AIR_LIMITS.co2);
 
-/** A module's air: the worse of its two gases. */
-export const airLevel = (air: { o2: number; co2: number }): Level => worseLevel(o2Level(air.o2), co2Level(air.co2));
+/** Air pressure, in kPa (#155): too little is the danger. */
+export const pressureLevel = (kPa: number): Level => levelBelow(kPa, PRESSURE_LIMITS);
+
+/** A module's air: the worst of its two gases and, where known, its pressure. */
+export const airLevel = (air: { o2: number; co2: number; pressure?: number }): Level =>
+  worseLevel(worseLevel(o2Level(air.o2), co2Level(air.co2)), air.pressure === undefined ? "ok" : pressureLevel(air.pressure));
 
 /** Water in a network's tanks, in kg: red when empty, yellow when low. */
 export const waterLevel = (stored: number, capacity: number): Level =>

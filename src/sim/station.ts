@@ -49,7 +49,13 @@ export interface Air {
 }
 
 /** What can drive the crew out of the last module they had to leave: a reading gone red, or no room fit to hold them. The one list of them. */
-export const ABANDON_CAUSES = ["temperature", "o2", "co2", "water", "food", "room"] as const;
+export const ABANDON_CAUSES = ["temperature", "o2", "co2", "pressure", "water", "food", "room"] as const;
+
+/** A hole in a Module letting its air out (#155). */
+export interface Leak {
+  moduleId: ModuleId;
+  size: "small" | "large";
+}
 export type AbandonCause = (typeof ABANDON_CAUSES)[number];
 
 export interface Station {
@@ -92,6 +98,10 @@ export interface Station {
   abandoned: boolean;
   /** What drove the crew out of the last module they had to leave, once abandoned. */
   abandonedBecause: AbandonCause | null;
+  /** Air pressure in each pressurised module below nominal, in kPa (#155); a module not listed is at nominal. */
+  pressure: Record<ModuleId, number>;
+  /** Holes letting air out (#155). */
+  leaks: Leak[];
   /** Hatches the player has closed (#154), by their connection's name: no air or crew passes them. */
   closedHatches: string[];
   difficulty: Difficulty;
@@ -120,6 +130,8 @@ export function createStation(): Station {
     offline: [],
     abandoned: false,
     abandonedBecause: null,
+    pressure: {},
+    leaks: [],
     closedHatches: [],
     difficulty: "standard",
     campaign: null,

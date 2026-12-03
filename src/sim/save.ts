@@ -63,7 +63,7 @@ import { holdFields, isHoldKind } from "./challenge";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
-import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Attachment, type ChallengeRun, type PlacedModule, type Station } from "./station";
+import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Attachment, type Leak, type ChallengeRun, type PlacedModule, type Station } from "./station";
 
 /**
  * Bump when the format changes, and teach `loadStation` to upgrade older files.
@@ -128,6 +128,9 @@ function readFile(file: unknown): Station {
       s.abandonedBecause === null || (ABANDON_CAUSES as readonly unknown[]).includes(s.abandonedBecause)
         ? (s.abandonedBecause as Station["abandonedBecause"])
         : fail("Part of the save is broken: abandonedBecause isn't valid."),
+    // Saves before pressure and leaks (#155): every module at nominal, no holes.
+    pressure: s.pressure === undefined ? {} : record(s.pressure, "pressure", (v, k) => amount(v, `pressure.${k}`)),
+    leaks: s.leaks === undefined ? [] : array(s.leaks, "leaks").map((v, i) => readLeak(v, `leaks.${i}`)),
     // Saves before hatches (#154): all open.
     closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
     difficulty:
@@ -675,6 +678,12 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
     ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
   };
+}
+
+function readLeak(value: unknown, field: string): Leak {
+  const l = object(value, field);
+  const size = l.size === "small" || l.size === "large" ? l.size : fail(`Part of the save is broken: ${field}.size isn't valid.`);
+  return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size };
 }
 
 function readAir(value: unknown, field: string): Air {

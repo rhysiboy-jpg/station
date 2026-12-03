@@ -30,6 +30,11 @@ import {
   type PlacedModule,
   type Station,
   stationReadings,
+  leakAlerts,
+  pressureLevel,
+  pressureOf,
+  TICKS_PER_ORBIT,
+  type LeakAlert,
 } from "../sim";
 
 
@@ -89,6 +94,8 @@ export function warningText(w: Warning): string {
       return `Low O₂: ${w.value.toFixed(1)} kPa`;
     case "co2":
       return `High CO₂: ${w.value.toFixed(2)} kPa`;
+    case "pressure":
+      return `Low pressure: ${w.value.toFixed(1)} kPa`;
     case "water":
       return w.value <= 0 ? "No water" : `Water low: ${w.value.toFixed(1)} kg`;
     case "food":
@@ -96,6 +103,22 @@ export function warningText(w: Warning): string {
     case "power":
       return w.level === "red" ? "No power" : "Shedding equipment";
   }
+}
+
+/** How long a leak leaves, in words: "red in about 1.4 orbits". */
+export function timeToRed(ticks: number): string {
+  if (ticks <= 0) return "red now";
+  const orbits = ticks / TICKS_PER_ORBIT;
+  return orbits < 0.1 ? "red in moments" : `red in about ${orbits.toFixed(1)} orbit${orbits.toFixed(1) === "1.0" ? "" : "s"}`;
+}
+
+/** A leak's row in the alerts: the part of the station losing air, and its time to red. */
+function leakRow(station: Station, leak: LeakAlert): string {
+  // A known leak points at its module; an unknown one at the part of the station it's in.
+  const known = leak.leaks[0]?.size === "large" ? leak.leaks[0].moduleId : undefined;
+  const where = known !== undefined ? MODULE_TYPES[station.modules.find((m) => m.id === known)?.type ?? "core-node"].name : `${leak.moduleIds.length} module${leak.moduleIds.length === 1 ? "" : "s"}`;
+  const level = leak.ticksToRed <= 0 || leak.ticksToRed < TICKS_PER_ORBIT / 2 ? "red" : "yellow";
+  return `<li class="${level} leak"><button type="button" data-module="${known ?? leak.moduleIds[0]}"><span>Air is being lost: ${where}</span><span>${timeToRed(leak.ticksToRed)}</span></button></li>`;
 }
 
 export interface AlertActions {
@@ -112,6 +135,8 @@ export function renderAlerts(station: Station, actions: AlertActions): void {
     return module ? MODULE_TYPES[module.type].name : "Module";
   };
   const rows: string[] = [];
+  // A part of the station losing air (#155): how long until it's red, which closing hatches changes.
+  for (const leak of leakAlerts(station)) rows.push(leakRow(station, leak));
   for (const [id, s] of Object.entries(failure.modules)) {
     if (s.offline) rows.push(`<li class="offline"><button type="button" data-module="${id}"><span>${name(Number(id))}</span><span>Offline</span></button></li>`);
   }
@@ -306,6 +331,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     if (type.beds > 0) html.push(`<dt>Beds</dt><dd>${type.beds}</dd>`);
     html.push(`<dt>O₂</dt><dd class="${LEVEL_CLASS[o2Level(air.o2)]}">${air.o2.toFixed(2)} kPa</dd>`);
     html.push(`<dt>CO₂</dt><dd class="${LEVEL_CLASS[co2Level(air.co2)]}">${air.co2.toFixed(2)} kPa</dd>`);
+    const pressure = pressureOf(station, module.id);
+    html.push(`<dt>Pressure</dt><dd class="${LEVEL_CLASS[pressureLevel(pressure)]}">${pressure.toFixed(1)} kPa</dd>`);
     const network = life.water.networks.find((n) => n.moduleIds.includes(module.id));
     if (network) {
       html.push(

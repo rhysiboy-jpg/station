@@ -2,7 +2,7 @@
 // warnings. A module that stays red goes offline, its crew move somewhere fit,
 // and it recovers once its readings are back below yellow. If crew must move
 // and nowhere fit is reachable, the station is abandoned.
-import { co2Level, foodLevel, moreSeriousFirst, o2Level, powerLevel, temperatureLevel, waterLevel, worseLevel, type Level } from "./levels";
+import { co2Level, foodLevel, pressureLevel, moreSeriousFirst, o2Level, powerLevel, temperatureLevel, waterLevel, worseLevel, type Level } from "./levels";
 import {
   CREW,
   MODULE_TYPES,
@@ -10,6 +10,7 @@ import {
   OFFLINE_AFTER_TICKS,
 } from "./content";
 import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
+import { pressureOf } from "./leaks";
 import { connectionsFor } from "./placement";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, offlineCutsNetworks, type AbandonCause, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -24,7 +25,7 @@ export interface Warning {
   moduleId: ModuleId;
   condition: Condition;
   level: Exclude<Level, "ok">;
-  /** The reading: °C, kPa, kg of water on its network or of food in the hold, or 0 for power. */
+  /** The reading: °C, kPa (gas or pressure), kg of water on its network or of food in the hold, or 0 for power. */
   value: number;
 }
 
@@ -69,6 +70,9 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
   if (air) {
     add("o2", o2Level(air.o2), air.o2);
     add("co2", co2Level(air.co2), air.co2);
+    // Air pressure (#155): a leak's warning.
+    const pressure = pressureOf(station, module.id);
+    add("pressure", pressureLevel(pressure), pressure);
   }
 
   if (crewed && MODULE_TYPES[module.type].pressurised) {
@@ -93,10 +97,10 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
   return warnings;
 }
 
-/** Conditions that count towards going offline: temperature always; air and water only with crew aboard. */
+/** Conditions that count towards going offline: temperature and pressure always; air and water only with crew aboard. */
 function counts(warning: Warning, crewed: boolean): boolean {
   if (warning.condition === "power") return false;
-  if (warning.condition === "temperature") return true;
+  if (warning.condition === "temperature" || warning.condition === "pressure") return true;
   return crewed;
 }
 

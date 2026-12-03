@@ -4,6 +4,7 @@ import {
   createCampaign,
   hardpointsOf,
   saveStation,
+  withLeak,
   type Station,
 } from "../src/sim";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
@@ -299,4 +300,15 @@ test("clicking a hatch closes it, sealing off that side, and clicking again open
   await expect(page.locator("#message")).toHaveText(/Hatch, closed: click to open it/);
   await clickCell(page, 0, 1, 0, -21);
   await expect(page.locator("#message")).toHaveText(/Hatch opened/);
+});
+
+test("a leak shows in the alerts with its time to red, and in the module's pressure reading (#155)", async ({ page }) => {
+  // The life support module (4) has had a small leak for 700 ticks: the whole station is losing air, and is yellow.
+  await load(page, advance(withLeak(createCampaign(1), 4, "small"), 700), "leak.json");
+  const alerts = page.locator("#alerts");
+  await expect(alerts).toContainText("Air is being lost: 4 modules");
+  await expect(alerts).toContainText(/red in about \d\.\d orbits?/);
+  await expect(page.locator('[data-system="air"] .chip-value')).toHaveText("Leaking");
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#inspector")).toContainText(/Pressure\s*\d+\.\d kPa/);
 });

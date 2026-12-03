@@ -5,6 +5,7 @@ import { stepData } from "./data";
 import { stepFailure } from "./failure";
 import { stepHeat } from "./heat";
 import { stepLifeSupport } from "./lifeSupport";
+import { stepPressure } from "./leaks";
 import { powerReport, stepPower } from "./power";
 import type { Station } from "./station";
 
@@ -22,6 +23,7 @@ function step(station: Station): Station {
     ...station,
     ...stepPower(station),
     ...stepLifeSupport(station, power),
+    ...stepPressure(station),
     ...stepHeat(station, power),
     ...stepData(station, power),
     ...stepFailure(station, power),

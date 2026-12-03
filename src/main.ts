@@ -27,6 +27,8 @@ import {
   type Station,
   waitingDecisions,
   stationReadings,
+  NOMINAL_PRESSURE_KPA,
+  pressureLevel,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -279,6 +281,11 @@ function fitStation(): void {
 }
 
 /** Whether a spacecraft waits in orbit for a docking port. */
+/** Modules below nominal air pressure (#155): a gauge each, by share of nominal and level. */
+const pressureGauges = (s: Station) =>
+  Object.fromEntries(Object.entries(s.pressure).map(([id, p]) => [id, { share: p / NOMINAL_PRESSURE_KPA, level: pressureLevel(p) }]));
+/** Whether any module is in red and counting down to offline: those pulse. */
+const anyRed = (s: Station) => Object.values(stationReadings(s).failure.modules).some((m) => m.ticksToOffline !== null);
 const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecraft(a.module)) ?? false;
 
 /**
@@ -427,6 +434,8 @@ async function start(): Promise<void> {
         showFreeHardpoints: external,
         overlay: overlay ? overlayFor(overlay, station) : undefined,
         status: stationReadings(station).failure.modules,
+        pressure: pressureGauges(station),
+        redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
         waits: station.campaign ? moduleWaitsOf(station) : undefined,
         pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
         labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
@@ -619,7 +628,7 @@ async function start(): Promise<void> {
       dirty = true;
     }
     // Free docking ports pulse while a spacecraft waits: keep drawing.
-    if (spacecraftWaiting()) dirty = true;
+    if (spacecraftWaiting() || anyRed(station)) dirty = true;
     if (dirty) render();
   });
   app.renderer.on("resize", () => {

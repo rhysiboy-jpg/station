@@ -8,6 +8,7 @@ import { facingCell, footprintOf, portsOf, type GridCell } from "./geometry";
 import { lifeSupportOf } from "./lifeSupport";
 import { cutOffFromAirOf } from "./networks";
 import { sealedOff } from "./hatches";
+import { pressureOf } from "./leaks";
 import { connectionsOf } from "./placement";
 import { powerOf, type PowerReport } from "./power";
 import type { ModuleId, Station } from "./station";
@@ -124,7 +125,7 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
     const lines: ReadoutLine[] = [{ text: `${(station.temperature[module.id] ?? NOMINAL_TEMPERATURE).toFixed(1)} °C`, net: "heat" }];
     if (power) lines.push({ text: `Uses ${kw(power.draw)}${power.production > 0 ? `, makes ${kw(power.production)}` : ""}${power.capacity > 0 ? ` · battery ${power.stored.toFixed(2)} / ${power.capacity} kWh` : ""}`, net: "power" });
     if (type.pressurised) lines.push({ text: `Crew ${module.crew} / ${type.maxCrew}`, net: "air" });
-    if (air) lines.push({ text: `O₂ ${air.o2.toFixed(1)} kPa · CO₂ ${air.co2.toFixed(2)} kPa`, net: "air" });
+    if (air) lines.push({ text: `O₂ ${air.o2.toFixed(1)} kPa · CO₂ ${air.co2.toFixed(2)} kPa · pressure ${pressureOf(station, module.id).toFixed(1)} kPa`, net: "air" });
     if (sealedOff(station, module.id)) lines.push({ text: "Sealed off from the station's air by a closed hatch.", net: "air" });
     else if (cutOffFromAirOf(station).includes(module.id)) lines.push({ text: "Cut off from the station's air: joined only through truss.", net: "air" });
     if (type.waterTank > 0) lines.push({ text: `Water tank ${(station.water[module.id] ?? type.waterTank).toFixed(1)} / ${type.waterTank} kg`, net: "water" });

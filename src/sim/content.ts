@@ -569,6 +569,28 @@ export const AIR_LIMITS = {
 };
 
 
+/** Cabin air pressure at sea level, in kPa (#155). */
+export const NOMINAL_PRESSURE_KPA = 101.3;
+
+/**
+ * Air pressure warning limits, in kPa (#155): about 90% and 73% of nominal,
+ * so a leak's yellow comes at a third of the time to red.
+ */
+export const PRESSURE_LIMITS = { yellow: 91, red: 74 };
+
+/**
+ * Leaks (#155): the air a hole lets out, in m³ of cabin air a second at
+ * nominal pressure (less as pressure falls, so pressure falls exponentially).
+ * A small leak takes a three-module network (about 180 m³) to red in about
+ * 1½ orbits; a large one, in about a quarter orbit. A network with no leak
+ * fills back up at `refillKpaPerTick`, red to nominal in about half an orbit.
+ */
+export const LEAKS = {
+  small: 0.0069,
+  large: 0.041,
+  refillKpaPerTick: (101.3 - 74) / 540,
+} as const;
+
 /** Comfortable cabin temperature, in °C. Cooling loops pull modules back towards it. */
 export const NOMINAL_TEMPERATURE = 21;
 

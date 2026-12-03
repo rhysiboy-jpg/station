@@ -33,7 +33,9 @@ const CHIPS: SystemChip[] = [
     label: "Air",
     overlay: "air",
     headline: "air-worst",
-    short: (_text, level) => (level.includes("bad") ? "Unsafe" : level.includes("warn") ? "Stale" : "Good"),
+    // Low pressure (#155) leads the headline: then the air isn't stale, it's leaking.
+    short: (text, level) =>
+      /^\d+(\.\d)? kPa/.test(text) && (level.includes("bad") || level.includes("warn")) ? "Leaking" : level.includes("bad") ? "Unsafe" : level.includes("warn") ? "Stale" : "Good",
   },
   // Water as how full the tanks are; data as the rate sent to Earth.
   {

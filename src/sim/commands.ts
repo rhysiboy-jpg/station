@@ -1,3 +1,4 @@
+import { pressureLevel, pressureOf } from "./leaks";
 import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
 import { startChallenge } from "./challenge";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
@@ -94,7 +95,8 @@ export type RejectionReason =
   | "docking"
   | MountRejection
   | HatchRejection
-  | "sealed";
+  | "sealed"
+  | "depressurised";
 
 export type CommandResult =
   | {
@@ -336,6 +338,9 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   }
   if (to.attachment?.stage === "docking") {
     return { ok: false, reason: "docking", message: "It's still docking. Crew can go aboard once it has docked." };
+  }
+  if (pressureLevel(pressureOf(station, to.id)) === "red") {
+    return { ok: false, reason: "depressurised", message: "Its air pressure is too low. Crew won't go in until it's back up." };
   }
   if (sealedApart(station, from.id, to.id)) {
     return { ok: false, reason: "sealed", message: "A closed hatch is in the way. Open it to let crew through." };
