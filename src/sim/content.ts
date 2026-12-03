@@ -349,6 +349,75 @@ export const MODULE_TYPES = {
   },
   // A crew spacecraft that stays docked as the crew's ride home (campaign).
   // Never built: it arrives with its crew and docks itself.
+  // A demanding payload (#148): more power, more heat. A Prototype may be kept from one.
+  "large-payload": {
+    name: "Large payload",
+    short: "LPAY",
+    width: 1,
+    height: 1,
+    pressurised: false,
+    airlock: false,
+    seats: 0,
+    buildable: false,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 2,
+    capacity: { power: 3, heat: 2.5, air: 0 },
+    volume: 0,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 300,
+  },
+  // An inflatable module, like the ISS's BEAM: tested as a visiting payload,
+  // then kept as storage and re-berthed at a module port by the robotic arm
+  // (#148). Never ordered: only the BEAM story contract gives one.
+  expandable: {
+    name: "Expandable module",
+    short: "BEAM",
+    width: 1,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "west" }],
+    slots: 2,
+    hardpoints: [],
+    draw: 0.1,
+    capacity: { power: 4, heat: 3, air: 0.07 },
+    volume: 16,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 300,
+  },
+  // A sponsor's payload, visiting for a Host contract (#147): it docks, draws
+  // power, warms up and needs a data link, then leaves. Never built or ordered.
+  payload: {
+    name: "Visiting payload",
+    short: "PAY",
+    width: 1,
+    height: 1,
+    pressurised: false,
+    airlock: false,
+    seats: 0,
+    buildable: false,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 1,
+    capacity: { power: 2, heat: 1.5, air: 0 },
+    volume: 0,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 300,
+  },
   "crew-vehicle": {
     name: "Escape vehicle",
     short: "EV",
@@ -420,6 +489,8 @@ export interface EquipmentType {
   downlinkPerHour?: number;
   /** Data storage: GB it holds. */
   dataStorage?: number;
+  /** A Prototype (#148): never ordered, only won, and better than the part it's like (E10). */
+  prototype?: true;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -434,6 +505,10 @@ export const EQUIPMENT_TYPES = {
   radiator: { name: "Radiator", short: "RAD", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
   // Data rates are stylised round numbers (see balance changes): one antenna keeps up with three racks.
   antenna: { name: "Antenna", short: "ANT", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
+  // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
+  // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
+  "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
+  "deployable-radiator": { name: "Deployable radiator", short: "DRAD", mount: "external", draw: 0.2, priority: 3, rejects: 4.5, prototype: true },
   // A lithium-ion battery pack, roughly the size of one ISS battery unit.
   battery: { name: "Battery", short: "BAT", mount: "internal", draw: 0, priority: 1, storage: 5 },
   // Enough for 4 crew: 4 x 0.84 kg O2 and 4 x 1 kg CO2 a day, with some headroom.
@@ -548,7 +623,15 @@ export type Hold =
   /** At least this many docking ports free for a visiting vehicle. */
   | { kind: "portsFree"; atLeast: number }
   /** Every module of this type below a temperature, in °C; the rest may run warmer. */
-  | { kind: "moduleCooler"; module: ModuleTypeId; celsius: number };
+  | { kind: "moduleCooler"; module: ModuleTypeId; celsius: number }
+  /** A Host contract's payload docked and powered (#147). */
+  | { kind: "payloadPowered" }
+  /** A Host contract's payload below a temperature, in °C. */
+  | { kind: "payloadCooler"; celsius: number }
+  /** A Host contract's payload linked to a working antenna, to send its data. */
+  | { kind: "payloadLinked" }
+  /** Everyone aboard, crew and visitors, has a bed. */
+  | { kind: "housed" };
 
 /** Something to reach before a challenge's time runs out. */
 export type Goal =
@@ -788,6 +871,9 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "solar-panel": { mass: 350, price: 4 },
   radiator: { mass: 250, price: 2 },
   antenna: { mass: 100, price: 1.5 },
+  // Prototypes: what they'd cost, though no one sells them yet.
+  "roll-out-solar": { mass: 300, price: 12 },
+  "deployable-radiator": { mass: 250, price: 8 },
   // About one ISS lithium-ion battery unit.
   battery: { mass: 200, price: 2 },
   // The ISS oxygen generation assembly is about 680 kg.
@@ -816,6 +902,11 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   "crew-vehicle": { mass: 7000, price: 70 },
   // Carries a cargo launch's cargo; its price is the launch's.
   "cargo-ship": { mass: 3000, price: 40 },
+  // What its sponsor pays to launch it: the player never does.
+  payload: { mass: 2000, price: 30 },
+  "large-payload": { mass: 4000, price: 60 },
+  // BEAM was about 1.4 tonnes.
+  expandable: { mass: 1400, price: 20 },
 };
 
 /** Supplies by the kg: the goods themselves; the launch price covers the ride. */
@@ -852,10 +943,18 @@ export interface Experiment {
   maxC: number;
   /** GB of results to send to Earth once it's done. */
   dataGB: number;
+  /** The quality it needs to pass, if not `EXPERIMENT_PASS`: a Flagship sponsor asks more (#146). */
+  pass?: number;
 }
 
 /** The quality an experiment needs to pass. */
 export const EXPERIMENT_PASS = 0.6;
+
+/** A Flagship sponsor's research (#146): a narrower temperature band, in °C, and a higher pass mark. */
+export const FLAGSHIP_EXPERIMENT = { bandWidth: 2, pass: 0.7 } as const;
+
+/** The quality an experiment needs to pass: its own pass mark, or `EXPERIMENT_PASS`. */
+export const passMarkOf = (e: Experiment) => e.pass ?? EXPERIMENT_PASS;
 
 /**
  * A reward offered as a choice when a contract is accepted: its money, public
@@ -864,7 +963,25 @@ export const EXPERIMENT_PASS = 0.6;
 export type RewardChoice =
   | { kind: "money"; money: number }
   | { kind: "interest"; publicInterest: number }
-  | { kind: "discount"; unlock: UnlockId; money: number };
+  | { kind: "discount"; unlock: UnlockId; money: number }
+  /** Food and water, in kg, to the cargo hold (#148). */
+  | { kind: "supplies"; food: number; water: number }
+  /** $M off the next launch's vehicle. */
+  | { kind: "launch"; credit: number }
+  /** A crew member who joins the next crew launch. */
+  | { kind: "crew" }
+  /** Keep the payload as a Prototype after a clean stay; `money` is paid instead otherwise. */
+  | { kind: "prototype"; equipment: EquipmentTypeId; money: number }
+  /** Keep the payload, a whole module, after a clean stay; `money` is paid instead otherwise. */
+  | { kind: "module"; module: ModuleTypeId; money: number };
+
+/**
+ * Rewards in kind (#148): supplies to the hold; a launch credit worth a light
+ * cargo vehicle, offered only on contracts paying at least
+ * `minMoneyForLaunch`; or a crew member. When a commercial contract offers a
+ * choice, it adds one of them, where it makes sense.
+ */
+export const REWARDS_IN_KIND = { supplies: { food: 40, water: 80 }, launchCredit: 40, minMoneyForLaunch: 15 } as const;
 
 /**
  * A change partway through a contract, offered as a choice: take the new
@@ -890,9 +1007,48 @@ export interface Complication {
   reward: ContractTerms;
 }
 
+/**
+ * A contract's kind of work: keep something running for its length (service),
+ * have something done by its deadline (build), take a payload or visitors
+ * aboard (host), or run an experiment in a lab rack (experiment).
+ */
+export type ContractWork = "service" | "build" | "host" | "experiment";
+
+/** How big a sponsor is (#145): Local always offers; the bigger tiers once public interest is high enough. */
+export type SponsorTier = "local" | "national" | "flagship";
+
+/**
+ * Sponsor tiers: the public interest each needs before it offers, how much
+ * more it pays, and how much more often it asks a step beyond the station.
+ */
+export const SPONSOR_TIERS: Record<SponsorTier, { name: string; publicInterest: number; pay: number; extraStep: number }> = {
+  local: { name: "Local", publicInterest: 0, pay: 1, extraStep: 0 },
+  national: { name: "National", publicInterest: 40, pay: 1.5, extraStep: 0.15 },
+  flagship: { name: "Flagship", publicInterest: 65, pay: 2.2, extraStep: 0.3 },
+};
+
+/** What a sponsor's leaning rewards: finishing early, a high-quality experiment, or holds that never lapse. */
+export type LeaningReward = "speed" | "quality" | "reliability";
+
+/**
+ * Leaning bonuses (#145): a share of the reward, for finishing with at least
+ * `early` of the time left (speed), an experiment at `quality` or better, or
+ * no hold ever lapsing (reliability).
+ */
+export const LEANING = { bonusShare: 0.15, early: 0.25, quality: 0.8 } as const;
+
+/** A sponsor's leaning: the kinds of work it offers most, and what it rewards. */
+export interface Leaning {
+  works: ContractWork[];
+  rewards: LeaningReward;
+}
+
 export interface Contract {
   id: string;
+  /** How it pays: commercial work pays money; research pays mostly public interest. */
   kind: "commercial" | "research";
+  /** Its kind of work. A Build contract's holds are targets, met the moment they all hold at once. */
+  work: ContractWork;
   /** Who is asking: a fictional company or agency. */
   sponsor: string;
   title: string;
@@ -910,13 +1066,133 @@ export interface Contract {
   rewardChoices?: RewardChoice[];
   /** A change partway through, offered as a choice; at most one. */
   complication?: Complication;
+  /** Its sponsor's tier; a story contract's sponsor is in STORY_SPONSORS. */
+  tier?: SponsorTier;
+  /** A bonus for meeting its sponsor's leaning, paid when it's met. */
+  bonus?: { for: LeaningReward; money: number; publicInterest: number };
+  /** A line in its sponsor's voice. */
+  pitch?: string;
   /** The template it was generated from, if it was; hand-written contracts have none. */
   template?: string;
   /** Always on the first board, so there's something to do straight away. */
   starter?: boolean;
   /** Offered only from this chapter on. */
   fromChapter?: number;
+  /** A Host contract's guests: a payload or visitors, and how long they stay (#147). */
+  host?: HostTerms;
+  /**
+   * A Retainer (#149): no end date, paying `perOrbit` each orbit while its
+   * holds are met. Its `orbits` are its minimum term, and its penalty the fee
+   * for ending it within the term.
+   */
+  retainer?: { perOrbit: number };
+  /** A Rush offer (#149): short, well paid, and withdrawn after an orbit. */
+  rush?: true;
+  /** A step of a Programme (#149): which programme, and which of its steps (from 0). */
+  programme?: { id: ProgrammeId; step: number };
+  /** A Controversial contract (#150): the public interest accepting it costs. */
+  controversial?: { publicInterest: number };
 }
+
+/**
+ * What a Host contract brings aboard, launched free by its sponsor: a
+ * Visiting payload, or Visitors in their own capsule (with a wish, worth a
+ * bonus if it's met at the end of their stay). They stay `stay` orbits once
+ * docked; the contract's length adds `HOSTING.slackOrbits` to that.
+ */
+export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-payload" } | { kind: "visitors"; visitors: number; wish?: Hold });
+
+/**
+ * Hosting (#147). A Host contract runs its stay plus `slackOrbits`: time for
+ * the sponsor's launch at the next window, its transit, and docking. Visitors
+ * pay `visitorPay` times a Service contract's rates; a met wish pays
+ * `wishBonus` of the reward more.
+ */
+export const HOSTING = { slackOrbits: LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS + 2, visitorPay: 2.5, wishBonus: 0.25 } as const;
+
+/**
+ * Retainers (#149): a minimum term of `minOrbits`; ending within it costs
+ * `feeOrbits` orbits' pay. `lapsesToEnd` holds broken past their grace end it.
+ */
+export const RETAINER = { minOrbits: 6, feeOrbits: 3, lapsesToEnd: 2 } as const;
+
+/**
+ * Rush offers (#149): `share` of an orbit's new offers, `orbits` long, paying
+ * `pay` times as much, withdrawn `offerOrbits` after they're offered.
+ */
+export const RUSH = { share: 1 / 8, orbits: [2, 4] as [number, number], pay: 1.5, offerOrbits: 1 } as const;
+
+/**
+ * Controversial contracts (#150): defence and surveillance work, from
+ * `fromChapter`. A generated offer is one at `share(publicInterest)`: none
+ * below `minInterest`, `atMin` there, rising to `atMax` at `maxInterest`. It
+ * pays `pay` times the money and costs `publicInterest` on accepting.
+ */
+export const CONTROVERSIAL = {
+  fromChapter: 3,
+  minInterest: 40,
+  maxInterest: 80,
+  atMin: 0.1,
+  atMax: 0.25,
+  pay: [2, 3] as [number, number],
+  publicInterest: [8, 14] as [number, number],
+} as const;
+
+/** The share of generated offers that are controversial at this public interest. */
+export const controversialShare = (publicInterest: number): number => {
+  const c = CONTROVERSIAL;
+  if (publicInterest < c.minInterest) return 0;
+  const t = Math.min(1, (publicInterest - c.minInterest) / (c.maxInterest - c.minInterest));
+  return c.atMin + t * (c.atMax - c.atMin);
+};
+
+/** Programmes (#149): a met step's next waits `waitOrbits` on the board. */
+export const PROGRAMME = { waitOrbits: 4 } as const;
+
+/**
+ * A Programme (#149): 2 to 4 linked contracts of different kinds of work from
+ * one story sponsor, each offered once the last is met. Its steps are
+ * template ids; finishing pays `bonus` and raises standing a further level.
+ */
+export interface Programme {
+  name: string;
+  sponsor: string;
+  fromChapter: number;
+  steps: string[];
+  bonus: { money: number; publicInterest: number };
+}
+
+export const PROGRAMMES = {
+  "meridian-link": {
+    name: "Meridian Link",
+    sponsor: "Meridian Telecom",
+    fromChapter: 1,
+    steps: ["relay-mast", "ground-relay"],
+    bonus: { money: 8, publicInterest: 3 },
+  },
+  "halden-crew-health": {
+    name: "Halden Crew Health",
+    sponsor: "Halden Biomedical",
+    fromChapter: 1,
+    steps: ["crew-expansion", "crew-health"],
+    bonus: { money: 8, publicInterest: 3 },
+  },
+  "aurelian-outpost": {
+    name: "Aurelian Outpost",
+    sponsor: "Aurelian Space Agency",
+    fromChapter: 2,
+    steps: ["cooling-upgrade", "sensor-trial", "protein-crystals", "module-certification"],
+    bonus: { money: 25, publicInterest: 10 },
+  },
+  "orrery-deep-survey": {
+    name: "Orrery Deep Survey",
+    sponsor: "Orrery Foundation",
+    fromChapter: 2,
+    steps: ["detector-calibration", "combustion", "prototype-trial"],
+    bonus: { money: 40, publicInterest: 15 },
+  },
+} as const satisfies Record<string, Programme>;
+export type ProgrammeId = keyof typeof PROGRAMMES;
 
 /**
  * Contracts as data. Commercial contracts pay money; missing one costs a fee.
@@ -926,6 +1202,7 @@ export const CONTRACTS = [
   {
     id: "sleep-study",
     kind: "commercial",
+    work: "service",
     sponsor: "Halden Biomedical",
     title: "Sleep study",
     brief: "Keep 2 crew aboard for 6 orbits while a wearable tracks how they sleep.",
@@ -939,6 +1216,7 @@ export const CONTRACTS = [
   {
     id: "thermal-soak",
     kind: "commercial",
+    work: "service",
     sponsor: "Corvid Optics",
     title: "Thermal soak",
     brief: "Keep every module below 23 °C for 8 orbits: their mirror coatings are sensitive to heat.",
@@ -951,6 +1229,7 @@ export const CONTRACTS = [
   {
     id: "relay-test",
     kind: "commercial",
+    work: "service",
     sponsor: "Meridian Telecom",
     title: "Relay test",
     brief: "Send 5 GB to Earth within 20 orbits to prove a new ground relay.",
@@ -963,6 +1242,7 @@ export const CONTRACTS = [
   {
     id: "furnace-time",
     kind: "commercial",
+    work: "service",
     sponsor: "Pell Materials",
     title: "Furnace time",
     brief: "Keep 2 lab racks working for 5 orbits for an alloy furnace run.",
@@ -975,6 +1255,7 @@ export const CONTRACTS = [
   {
     id: "long-stay",
     kind: "commercial",
+    work: "service",
     sponsor: "Halden Biomedical",
     title: "Long-stay study",
     brief: "Keep 2 crew aboard for 15 orbits while bone density is measured.",
@@ -987,6 +1268,7 @@ export const CONTRACTS = [
   {
     id: "detector-calibration",
     kind: "commercial",
+    work: "service",
     sponsor: "Corvid Optics",
     title: "Detector calibration",
     brief: "Keep a lab rack working and every module below 23 °C for 6 orbits.",
@@ -1002,6 +1284,7 @@ export const CONTRACTS = [
   {
     id: "protein-crystals",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "Aurelian Space Agency",
     title: "Protein crystals",
@@ -1016,6 +1299,7 @@ export const CONTRACTS = [
   {
     id: "cool-flames",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "Kestrel University",
     title: "Cool flames",
@@ -1030,6 +1314,7 @@ export const CONTRACTS = [
   {
     id: "bone-cells",
     kind: "research",
+    work: "experiment",
     fromChapter: 2,
     sponsor: "Aurelian Space Agency",
     title: "Bone cell culture",
@@ -1041,15 +1326,43 @@ export const CONTRACTS = [
     reward: { money: 4, publicInterest: 10 },
     penalty: { money: 0, publicInterest: 5 },
   },
+  // Like NASA's BEAM on the ISS (#148): an inflatable module tested for its
+  // stay, then kept on as storage if the player chooses it.
+  {
+    id: "beam-test",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 2,
+    sponsor: "Aurelian Space Agency",
+    title: "Inflatable module test",
+    brief: "Dock our folded inflatable module for 6 orbits and keep it powered and below 26 °C while it's tested.",
+    orbits: 6 + HOSTING.slackOrbits,
+    holds: [{ kind: "payloadCooler", celsius: 26 }, { kind: "payloadPowered" }],
+    goals: [],
+    host: { kind: "payload", stay: 6 },
+    reward: { money: 10, publicInterest: 0 },
+    penalty: { money: 3, publicInterest: 0 },
+    rewardChoices: [
+      { kind: "money", money: 10 },
+      { kind: "module", module: "expandable", money: 10 },
+    ],
+  },
 ] as const satisfies readonly Contract[];
 
 export type ContractId = (typeof CONTRACTS)[number]["id"];
 
-/** The contract board: how many offers it shows, and how often it's redrawn. */
-/**
- * The contract board: how many offers it shows, how often it's redrawn, and
- * how long a contract rests after it's met before it can be offered again.
- */
+/** The story contracts' sponsors: their tier and leaning (#145). */
+export const STORY_SPONSORS: Record<string, { tier: SponsorTier } & Leaning> = {
+  "Halden Biomedical": { tier: "local", works: ["service"], rewards: "reliability" },
+  "Corvid Optics": { tier: "local", works: ["service"], rewards: "reliability" },
+  "Meridian Telecom": { tier: "local", works: ["service", "build"], rewards: "speed" },
+  "Pell Materials": { tier: "local", works: ["service"], rewards: "reliability" },
+  "Kestrel University": { tier: "local", works: ["experiment"], rewards: "quality" },
+  "Aurelian Space Agency": { tier: "national", works: ["experiment", "service"], rewards: "quality" },
+  // A billionaire's foundation with a taste for big science (#149).
+  "Orrery Foundation": { tier: "flagship", works: ["experiment", "host"], rewards: "quality" },
+};
+
 /**
  * The contract board: min to max offers, redrawn every few orbits and topped
  * up to min every orbit with contracts the station could meet; at most
@@ -1062,9 +1375,10 @@ export const BOARD = {
   /** A first board, and a new chapter's, holds min to max offers; max is a full board, teasers aside. */
   min: 3,
   max: 4,
-  /** Most contracts running at once, and with Mission control developed. */
-  running: 3,
-  runningWithMissionControl: 5,
+  /** The contract limit: this many, plus one for every `crewPerContract` crew aboard, plus `missionControlContracts` with Mission control. */
+  limitBase: 1,
+  crewPerContract: 2,
+  missionControlContracts: 2,
   restOrbits: 12,
   teasers: 1,
   storyShare: 0.25,
@@ -1140,7 +1454,7 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
   },
   "mission-control": {
     name: "Mission control",
-    description: `A bigger team on the ground: up to ${BOARD.runningWithMissionControl} contracts can run at once instead of ${BOARD.running}.`,
+    description: `A bigger team on the ground: ${BOARD.missionControlContracts} more contracts can run at once.`,
     chapter: 2,
     price: 25,
     orbits: 4,

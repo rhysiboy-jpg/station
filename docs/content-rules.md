@@ -65,13 +65,13 @@ There are five resources. Each moves through its own **Network** of connected mo
 | **M4** **[tested]** | Water tanks and beds only in pressurised modules. Beds never exceed the module's crew room. |
 | **M5** **[tested]** | Thermal mass is 300 kJ/°C per grid cell. |
 | **M6** **[tested]** | Port ratings are positive, and heat never exceeds power. Guide: heat ≈ ⅔ of power. Truss is the trunk (15 kW / 10 kW), corridors are narrow (6 / 4), working modules sit between (8 to 12 / 6 to 8). |
-| **M7** **[tested]** | Its own systems draw no more than 0.2 kW per cell. Guide: about 0.1 kW per pressurised cell; hubs with avionics may draw more (core node 0.2 kW in one cell); corridors and truss draw little or nothing. |
+| **M7** **[tested]** | Its own systems draw no more than 0.2 kW per cell, except a **Visiting payload**'s (either size), which is its sponsor's experiment and draws up to 2 kW. Guide: about 0.1 kW per pressurised cell; hubs with avionics may draw more (core node 0.2 kW in one cell); corridors and truss draw little or nothing. |
 | M8 | Volume about 20 m³ per pressurised cell (corridors about 10). |
 | M9 | Crew room by purpose: 2 for small and passing-through modules (core node, corridor, life support module), about one person per 20 m³ for working space (lab 4), more for living space (habitat 6). |
 | M10 | Slots and hardpoints create the trade-off: more of either makes a module more useful but competes with packing it tightly. Give each module a clear job: living (beds), working (slots for racks), life support (slots and a tank), connecting (ports), or structure (hardpoints). |
 | M11 | Port ratings, tanks, beds and crew room go in the module's data, never as special cases in code. |
 | **M12** **[tested]** | A port is a module port unless it's marked as a **Docking port**. A spacecraft (escape vehicle, and later cargo ships) has exactly one port, a docking port. A module with docking ports (the docking hub) also has module ports, so it can join the station. New parts join only at ports of their own kind, and nothing may stand in front of a free docking port. |
-| **M13** **[tested]** | Every module is orderable in the campaign except spacecraft (they arrive by themselves) and the **Docking hub** (the campaign's start). Every module is in the sandbox's build palette except the docking hub and the cargo ship; the **Escape vehicle** is there, placed at a **Docking port**, and once one is placed its seats cap the crew as in the campaign. |
+| **M13** **[tested]** | Every module is orderable in the campaign except spacecraft (they arrive by themselves), the **Docking hub** (the campaign's start) and a module only a story contract gives (the **Expandable module**, kept from the BEAM contract). Every module is in the sandbox's build palette except the docking hub, the cargo ship and the **Visiting payload** (either size); the **Escape vehicle** is there, placed at a **Docking port**, and once one is placed its seats cap the crew as in the campaign. |
 
 ## Equipment
 
@@ -100,6 +100,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | E6 | Every piece of equipment makes heat equal to the power it draws. No special heat values. |
 | E7 | Recovery below 100% always. Recycling loses something, so resupply or better parts matter later. |
 | E8 | Crew-tended equipment states its crew ratio (lab racks: one crew member tends `RACKS_PER_CREW` = 2). |
+| **E10** **[tested]** | A **Prototype** is marked `prototype`: it can't be ordered on a launch, and comes only as a reward, to the cargo hold. It does what an orderable part does (the same role), better (a bigger figure). |
 | E9 | Ratios between partner parts are deliberate and written next to the data. Today: 1 antenna keeps up with 3 lab racks; 1 radiator (3 kW) rejects a little over half a solar panel (5.4 kW); 20 GB of storage is about 5 hours of a full lab. |
 
 ## Naming (N1) **[tested]**
@@ -119,15 +120,30 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 - A contract names a fictional sponsor and says what's needed and why in one sentence (120 characters at most).
 - It uses the challenges' holds and goals, timed from acceptance, with a length in orbits.
+- It has a kind of work as well as its payment (commercial or research): **Service** (keep something running for its length), **Build** (have something done by its deadline), **Host** (take a payload or visitors aboard) or **Experiment** (run one in a lab rack). An experiment makes it an Experiment contract. **[tested]**
+- A Build contract's holds are targets: it's met the moment they all hold at once, and fails only at its deadline. A Build template is offered only when the station doesn't meet it yet. **[tested]**
+- A Host contract brings a **Visiting payload** or **Visitors**, launched free by its sponsor at the first launch window after it's accepted. They dock at a port the player picks, stay for its stay (`host.stay` orbits), then leave, freeing the port. Its holds are judged only while they're docked; its length is the stay plus `HOSTING.slackOrbits` for the launch and docking, so a payload with no port to dock at lets time run. **[tested]**
+  - A payload is judged by the payload holds: powered, below a temperature, and linked to a working antenna.
+  - Visitors need a bed, air, food and water like crew, but do no jobs, tend no racks and don't raise the **Contract limit**. They're judged by everyone aboard having a bed. A visitor template pays `HOSTING.visitorPay` (2 to 3) times a Service template's rates; a **Wish** met at the end of the stay pays `HOSTING.wishBonus` (25%) more. **[tested]**
+- A **Reward choice** is money, public interest, money off an unlock, or something in kind (`REWARDS_IN_KIND`): supplies to the cargo hold, a launch credit (off the next launch's vehicle, offered only on contracts paying at least `minMoneyForLaunch`), or a crew member who joins the next crew launch (offered only with a bed spare). **[tested]**
+- Keeping the payload as a **Prototype** is offered only by National and Flagship sponsors with standing trusted or better, on demanding payloads (a large payload, kept cool and linked). It's kept only after a clean stay, with no hold ever lapsing; otherwise its money is paid. **[tested]**
 - It has terms: a reward when met, and a penalty when missed or abandoned. A commercial contract pays more than it fines.
+- A **Retainer** is a Service template marked `retainer`: holds only, no goals, complications, reward choices or leaning bonus. It has no end date: it pays `perOrbit` at each orbit of its run while its holds are met, its length is its minimum term (`RETAINER.minOrbits`, 6), and its fee is `RETAINER.feeOrbits` (3) orbits' pay. Ending it within the term costs the fee; after it, ending is free and counts as met. A hold breaking past its grace is a lapse; `RETAINER.lapsesToEnd` (2) lapses end it, with the fee only within the term. **[tested]**
+- A **Rush offer** is, at `RUSH.share` (1 in 8) of an orbit's new offers, a Service template's contract sized for `RUSH.orbits` (2 to 4), paying `RUSH.pay` (1.5) times as much, with no reward choice. It's withdrawn `RUSH.offerOrbits` (1) after it's offered. **[tested]**
+- A **Programme** (`PROGRAMMES`) is 2 to 4 templates of different kinds of work for one story sponsor, offered from its chapter once its tier is open, its first step like a story contract. A met step brings the next onto the board, waiting `PROGRAMME.waitOrbits` (4) and never withdrawn as the oldest; letting it expire, or failing a step, ends the programme with no other cost. The last step met pays the programme's bonus and raises standing a further level. Each tier has 1 or 2. **[tested]**
 - A contract the starting station already meets pays at most $5M. **[tested]**
 - Once met, a contract rests off the board for `BOARD.restOrbits` (12 orbits).
+- Every **Sponsor** has a **Sponsor tier** (`SPONSOR_TIERS`): **Local** always offers, **National** from public interest 40, **Flagship** from 65. A bigger tier pays more (`pay`) and steps beyond the station more often (`extraStep`). A story contract's sponsor is listed in `STORY_SPONSORS` with its tier. **[tested]**
+- Every sponsor has a **Leaning**: the kinds of work it offers most, and what it rewards: speed (met with at least a quarter of its time left), quality (an experiment at 80% or better) or reliability (no hold ever lapsing). A generated contract whose work can earn it carries a bonus of `LEANING.bonusShare` of its reward. **[tested]**
+- Sponsors speak in their tier's voice (`SPONSOR_VOICES`): a pitch on each generated offer, and a word when one is met. The humour is gentle, about types of institution; never a real organisation, named or thinly disguised. A sponsor's name comes from `SPONSOR_WORDS`, by kind and tier. **[tested]**
+- A **Controversial contract** comes from a template marked `controversial`: defence or surveillance work, offered from chapter 3 by a National **contractor** sponsor. A generated offer is controversial at `CONTROVERSIAL.share`, which rises with public interest: none below 40, 0.1 at 40, up to 0.25 at 80. It pays `CONTROVERSIAL.pay` (2 to 3) times the money. Accepting it costs its public interest (`CONTROVERSIAL.publicInterest`, 8 to 14), with news, and lowers standing with every Flagship sponsor by a level; the card shows that cost. Its words are straight: no voice, no jokes. **[tested]**
+- A new offer prefers a kind of work the board isn't showing. **[tested]**
 - The board offers only contracts the station could meet with what it has or can order (an experiment needs a lab, joined or on its way), plus at most `BOARD.teasers` it can't meet yet, shown greyed and not acceptable. **[tested]**
 - The first board, and each new chapter's, holds `BOARD.min` to `BOARD.max` offers (3 to 4). After that one new offer arrives every orbit; when the board then holds more than `BOARD.max` that aren't teasers, the oldest one not taken is withdrawn. **[tested]**
-- At most `BOARD.running` contracts run at once (3); the Mission control unlock raises it to `BOARD.runningWithMissionControl` (5). Contracts already running over the limit carry on. **[tested]**
+- The **Contract limit** is `BOARD.limitBase` (1), plus one for every `BOARD.crewPerContract` (2) crew aboard, plus `BOARD.missionControlContracts` (2) with the Mission control unlock. Contracts already running over the limit carry on. **[tested]**
 - There are more contracts than a full board holds, and at least one starter for the first board.
 - Contracts after the first board are generated from **Contract templates** (`src/sim/templates.ts`), and every generated contract obeys these rules. **[tested]** A template:
-  - is one kind of real station work (a sleep study, cool flames, Earth imaging), with a fictional **Sponsor** of the right kind; a company is named for its trade;
+  - is one kind of real station work (a sleep study, cool flames, Earth imaging), with a fictional **Sponsor** of the right kind; a company is named for its trade. It declares its kind of work; Service and Build templates are offered from chapter 1, Host and Experiment templates from chapter 2;
   - demands only the shared holds and goals or an experiment, as ranges the generator sizes from the station: at, or a step beyond, what it meets, never past what it can order. A temperature is never colder than `COLDEST_TARGET` (22 °C, 1 °C above the set point cooling holds modules at), and a complication never tightens one past it. Holds: crew, racks, cooler than; and, from the layout, equipment fitted (what it has, plus one or two where it has free hardpoints), a module online and one module cooler than (each a module it has, if it has any of those asked about), and docking ports free (one, or two if it has them). Goals: data sent;
   - has at least three brief shapes and two titles; a brief is one sentence of 120 characters or less once its blanks are filled ({crew}, {racks}, {celsius}, {gb}, {orbits}, {hours}, {min}, {max}, {count}, {equipment}, {module}, {ports});
   - pays a base, plus a rate per point of difficulty and per orbit; a penalty is a share of the reward (under 1 for commercial work);
@@ -136,13 +152,14 @@ There are five resources. Each moves through its own **Network** of connected mo
 ## Experiments (C3) **[tested]**
 
 - A research contract carries an experiment instead of holds or goals: rack-hours, a temperature band around the 21 °C set point, and GB of results to send. It runs only in a lab rack fitted in a lab.
-- Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at `EXPERIMENT_PASS` (60%).
+- Its reward is mostly **Public interest**, scaled by quality; its penalty is public interest. It passes at its own pass mark: `EXPERIMENT_PASS` (60%), or a Flagship sponsor's `FLAGSHIP_EXPERIMENT` (a 2 °C band and 70%). **[tested]**
+- A tick counts towards quality only if the rack is powered and tended, its lab is in the band, and the lab isn't **Disturbed**: by a spacecraft docking, unloading or waiting to undock at a port on the lab or a module joined to it; by a spacewalk going out from the lab or a module joined to it; or by a crowded lab (its crew room full). **[tested]**
 - Its rack-hours fit in under half its deadline, leaving time to set up and send the data.
 
 ## Unlocks (U2) **[tested]**
 
 - An unlock says what it gives in a sentence, which chapter makes it available, and what developing it costs in money and orbits. Either both are zero (ready as soon as it's available) or both are positive.
-- Every module the campaign doesn't start with is behind an unlock (the escape vehicle arrives with its crew instead). The core node is orderable from chapter 1, as a junction to branch the station.
+- Every module the campaign doesn't start with is behind an unlock (the escape vehicle arrives with its crew instead; visiting payloads come with their contracts; the expandable module is a story contract's reward). The core node is orderable from chapter 1, as a junction to branch the station.
 
 ## Costs and launches (L1) **[tested]**
 

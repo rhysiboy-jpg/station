@@ -4,20 +4,31 @@
 // decided here from the campaign report, so the window only draws them. The
 // contract notices use the same wording. Pure: no DOM, tested directly.
 import {
+  atLimitWords,
   BOARD,
-  EXPERIMENT_PASS,
+  BONUS_WORDS,
+  EQUIPMENT_TYPES,
+  holdLabel,
+  HOSTING,
+  RETAINER,
+  SPONSOR_TIERS,
+  STORY_SPONSORS,
   MODULE_TYPES,
   offersNeeds,
   STANDING,
+  programmeWords,
+  TICKS_PER_ORBIT,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
   type CampaignReport,
   type Command,
   type Complication,
+  type Contract,
   type ContractOutcome,
   type ContractProgress,
   type Need,
   type Offer,
+  type SponsorReport,
   type RewardChoice,
   type Station,
 } from "../sim";
@@ -50,17 +61,56 @@ export interface RackPicker {
   current: string;
 }
 
+/**
+ * An offer's face (#144): what a quick choice needs, at a glance. What it
+ * pays, and one Needs verdict: ready, or how many needs to sort, naming the
+ * first. The title, sponsor and flags are the card's own.
+ */
+export interface OfferFace {
+  pay: string;
+  verdict: { text: string; ready: boolean };
+}
+
+/** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
+/** A Need in an offer's detail, with its payback in words where a known purchase would meet it (#147). */
+export interface DetailNeed {
+  text: string;
+  met: boolean;
+  /** e.g. "a habitat: $200.0M · pays back in 4 visits". */
+  payback?: string;
+}
+
+export interface OfferDetail {
+  /** A line in its sponsor's voice (#145). */
+  pitch?: string;
+  brief: string;
+  needs: DetailNeed[];
+  /** A Host contract's guests: how they come and how long they stay, and a visitors' wish (#147). */
+  host?: string[];
+  /** Its length, and the fee or public interest at risk. */
+  terms: string;
+  /** Its sponsor's leaning bonus, if this contract can earn it (#145). */
+  bonus?: string;
+  /** When it's withdrawn, for a rush offer or a programme's waiting step (#149). */
+  withdraw?: string;
+}
+
 export interface ContractCard {
   state: "running" | "offer" | "teaser";
+  /** Offers only: which offer it is, so its detail can follow it. */
+  offerId?: number;
+  /** Offers only: the face and the detail (#144). */
+  face?: OfferFace;
+  detail?: OfferDetail;
   title: string;
   sponsor: string;
+  /** Offers only: its sponsor's tier, in words (#145). */
+  tier?: string;
   standing: { level: number; word: string; title: string };
-  /** Small tags beside the title: Needs a lab, Story. */
+  /** Small tags beside the title, an offer's flags: its kind, New or Withdrawn, Needs a lab, Story. */
   tags: { text: string; className: string }[];
-  brief?: string;
-  terms: string;
-  /** Offers only: what it needs of the station, each ticked or crossed as it is now (#124). */
-  needs?: Need[];
+  /** Running only: its time left and pay. */
+  terms?: string;
   /** Running only: share of its length used. */
   elapsed?: { share: number; title: string };
   lines: CardLine[];
@@ -100,7 +150,13 @@ const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}
 export function rewardWords(r: RewardChoice): string {
   if (r.kind === "money") return money(r.money);
   if (r.kind === "interest") return `+${r.publicInterest} interest`;
-  return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
+  if (r.kind === "discount") return `${money(r.money)} off the ${UNLOCKS[r.unlock].name.toLowerCase()}`;
+  // Rewards in kind (#148).
+  if (r.kind === "supplies") return `${r.food} kg food, ${r.water} kg water`;
+  if (r.kind === "launch") return `${money(r.credit)} off a launch`;
+  if (r.kind === "crew") return "a crew member";
+  if (r.kind === "prototype") return `the ${EQUIPMENT_TYPES[r.equipment].name.toLowerCase()} (prototype)`;
+  return `the ${MODULE_TYPES[r.module].name.toLowerCase()}`;
 }
 
 /** A complication's new terms in words, with what more they pay. */
@@ -124,12 +180,52 @@ function standingOf(sponsor: string, standing: Record<string, number>): Contract
   return { level, word: STANDING.levels[level] ?? "new", title };
 }
 
+/** The orbit a tick falls in, numbered from 1 as the clock shows it. */
+const orbitOf = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
+
+/** A contract's flags beside its kind (#149): a rush offer, a retainer, a programme's step. */
+function shapeTags(k: Contract): ContractCard["tags"] {
+  const programme = programmeWords(k);
+  return [
+    ...(k.controversial ? [{ text: "Controversial", className: "controversial" }] : []),
+    ...(k.rush ? [{ text: "Rush", className: "rush" }] : []),
+    ...(k.retainer ? [{ text: "Retainer", className: "retainer" }] : []),
+    ...(programme ? [{ text: programme, className: "programme" }] : []),
+  ];
+}
+
+/** A contract's kind of work, as the tag on its card. */
+const WORK_WORDS: Record<Contract["work"], string> = { service: "Service", build: "Build", host: "Host", experiment: "Experiment" };
+const workTag = (k: Contract) => ({ text: WORK_WORDS[k.work], className: `work work-${k.work}` });
+
+/** Where a Host contract's guests are, their stay so far, and a visitors' wish (#147). */
+function hostLines(k: ContractProgress): CardLine[] {
+  const h = k.host;
+  if (!h) return [];
+  const who = h.kind === "visitors" ? "The visitors" : "The payload";
+  const at = h.moduleId === undefined ? {} : { moduleId: h.moduleId };
+  const state: CardLine =
+    h.state === "coming"
+      ? { text: `${who} arrive in ${h.orbitsToArrival.toFixed(1)} orbits, on the sponsor's launch`, tone: "", kind: "info" }
+      : h.state === "waiting"
+        ? { text: `${who} ${h.kind === "visitors" ? "are" : "is"} waiting to dock: choose a docking port. The clock is running.`, tone: "warn", kind: "info" }
+        : h.state === "docking"
+          ? { text: `${who} ${h.kind === "visitors" ? "are" : "is"} docking`, tone: "", kind: "info", ...at }
+          : { text: `${who} aboard: ${h.stayed.toFixed(1)} of ${h.stay} orbits' stay`, tone: "good", kind: "goal", progress: Math.min(1, h.stayed / h.stay), ...at };
+  const wish: CardLine[] = h.wish ? [{ text: `${h.wish.met ? "✓" : "✗"} Their wish: ${h.wish.label.toLowerCase()} (pays more if met at the end)`, tone: h.wish.met ? "good" : "", kind: "check" }] : [];
+  return [state, ...wish];
+}
+
 function runningCard(station: Station, report: CampaignReport, k: ContractProgress): ContractCard {
+  const build = k.contract.work === "build";
   const lines: CardLine[] = [
     // A light per hold: green while held; red with how long it's been broken and how long until it fails.
+    // A Build contract's are targets: done or not yet.
     ...k.holds.map(
       (h): CardLine =>
-        h.met
+        build
+          ? { text: `${h.met ? "✓" : "✗"} ${h.label} · now ${h.now}`, tone: h.met ? "good" : "", kind: "hold", ...(h.moduleId === undefined ? {} : { moduleId: h.moduleId }) }
+          : h.met
           ? { text: `${h.label} · now ${h.now}`, tone: "good", kind: "hold", ...(h.moduleId === undefined ? {} : { moduleId: h.moduleId }) }
           : {
               text: `${h.label} · now ${h.now} · broken ${seconds(h.brokenTicks)}${h.ticksToFail !== null ? `, fails in ${seconds(h.ticksToFail)}` : ""}`,
@@ -139,13 +235,14 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
             },
     ),
     ...k.goals.map((g): CardLine => ({ text: `${g.label}: ${g.value.toFixed(1)} of ${g.target}`, tone: g.met ? "good" : "", kind: "goal", progress: Math.min(1, g.value / g.target) })),
+    ...hostLines(k),
   ];
   let rackPicker: RackPicker | undefined;
   const e = k.experiment;
   if (e) {
     const check = (met: boolean, label: string): CardLine => ({ text: `${met ? "✓" : "✗"} ${label}`, tone: met ? "good" : "warn", kind: "check" });
     const quality = e.quality === null ? "–" : `${Math.round(e.quality * 100)}%`;
-    const passing = e.quality === null || e.quality >= EXPERIMENT_PASS;
+    const passing = e.quality === null || e.quality >= e.pass;
     if (e.stage === "sending") {
       lines.push({ text: `✓ Passed at ${quality}. Sending results: ${e.dataSent.toFixed(1)} / ${e.dataGB} GB`, tone: "good", kind: "check" });
     } else {
@@ -158,10 +255,17 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
         current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
       };
-      lines.push({ text: `Quality ${quality} (needs ${Math.round(EXPERIMENT_PASS * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
       if (e.rack) {
         const t = e.conditions.temperature;
-        lines.push(check(e.conditions.powered, "Rack powered"), check(e.conditions.tended, "Rack tended by crew"), check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`));
+        const d = e.conditions.disturbed;
+        lines.push(
+          check(e.conditions.powered, "Rack powered"),
+          check(e.conditions.tended, "Rack tended by crew"),
+          check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
+          // What's disturbing the lab, so the player knows what to fix (#146).
+          check(!d, d ? `Disturbed: ${d.text}` : "Lab undisturbed"),
+        );
       }
     }
   }
@@ -174,14 +278,27 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         : `pays ${money(k.contract.reward.money)}`;
   const left = Math.ceil(k.orbitsLeft);
   const comp = k.contract.complication;
+  const r = k.retainer;
+  // A Retainer (#149): paid each orbit, free to end once its minimum term is done; 2 lapses end it.
+  if (r) {
+    lines.push({
+      text: `Lapses: ${r.lapses} of ${RETAINER.lapsesToEnd} (a hold broken past its grace; ${RETAINER.lapsesToEnd} end it)`,
+      tone: r.lapses > 0 ? "warn" : "",
+      kind: "info",
+    });
+  }
   return {
     state: "running",
     title: k.contract.title,
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
-    tags: [],
-    terms: `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
-    elapsed: { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used` },
+    tags: [workTag(k.contract), ...shapeTags(k.contract)],
+    terms: r
+      ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
+      : `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
+    elapsed: r
+      ? { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits}-orbit minimum term done` }
+      : { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits} orbits used` },
     lines,
     ...(rackPicker ? { rackPicker } : {}),
     ...(comp && k.complication === "pending"
@@ -195,7 +312,15 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
           },
         }
       : {}),
-    actions: [{ label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } }],
+    actions: [
+      r
+        ? {
+            label: "End retainer",
+            title: r.free ? "Free now: its minimum term is done" : `Costs a ${money(k.contract.penalty.money)} fee until orbit ${orbitOf(r.freeFrom)}`,
+            command: { type: "abandon-contract", contractId: k.id },
+          }
+        : { label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } },
+    ],
   };
 }
 
@@ -203,14 +328,74 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
 export function limitReached(report: CampaignReport): string | null {
   const running = report.contracts.length;
   if (running < report.runningLimit) return null;
-  const more = report.runningLimit < BOARD.runningWithMissionControl ? ` Mission control raises the limit to ${BOARD.runningWithMissionControl}.` : "";
-  return `${running} contracts are running, the most at once.${more}`;
+  return atLimitWords(running, report.unlocks.filter((u) => u.status === "developed").map((u) => u.id));
 }
 
 const WITHDRAWN = "Withdrawn by its sponsor while you were looking";
 
-function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): ContractCard {
+/** What an offer pays, for its face. */
+function payWords(k: Contract): string {
+  if (k.kind === "research") return `up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality`;
+  if (k.rewardChoices) return `a choice of ${k.rewardChoices.length} rewards`;
+  if (k.retainer) return `pays ${money(k.retainer.perOrbit)} each orbit`;
+  // A controversial offer's cost is on its face (#150).
+  if (k.controversial) return `pays ${money(k.reward.money)} · costs ${k.controversial.publicInterest} interest`;
+  return `pays ${money(k.reward.money)}`;
+}
+
+/** A leaning's bonus, in words: what it pays, and what for. */
+function bonusWords(b: NonNullable<Contract["bonus"]>): string {
+  const paid = [b.money > 0 ? money(b.money) : "", b.publicInterest > 0 ? `+${b.publicInterest} interest` : ""].filter((w) => w).join(" and ");
+  return `${paid} more for ${BONUS_WORDS[b.for]}`;
+}
+
+/** A need's payback in words (#147): "a habitat: $200.0M · pays back in 4 visits". */
+export function paybackWords(p: NonNullable<Need["payback"]>, k: Contract): string {
+  const unit = k.host?.kind === "visitors" ? "visit" : "contract like this";
+  const units = p.contracts === 1 ? unit : k.host?.kind === "visitors" ? "visits" : "contracts like this";
+  return `${p.purchase}: ${money(p.price)} · pays back in ${p.contracts} ${units}`;
+}
+
+/** A Host offer's guests in words (#147): what comes, how, and for how long; and a visitors' wish. */
+function hostWords(k: Contract): string[] {
+  const h = k.host;
+  if (!h) return [];
+  const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own capsule` : "Their payload";
+  const lines = [`${who}: launched free at the next window, staying ${h.stay} orbits once docked.`];
+  if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(Math.max(0.5, Math.round(k.reward.money * HOSTING.wishBonus * 2) / 2))} more.`);
+  return lines;
+}
+
+/** One Needs verdict for an offer's face: ready, or how many needs to sort, naming the first. */
+export function verdictOf(needs: readonly Need[]): OfferFace["verdict"] {
+  const unmet = needs.filter((n) => !n.met);
+  const [first] = unmet;
+  if (!first) return { text: "✓ Ready", ready: true };
+  return { text: `✗ ${unmet.length} to sort: ${first.text}`, ready: false };
+}
+
+/** An offer's length and what's at risk, in words; a Retainer's terms (#149). */
+function termsWords(k: Contract): string {
+  if (k.retainer) {
+    return `No end date · paid each orbit its holds are met · free to end after ${k.orbits} orbits; ending sooner costs ${money(k.penalty.money)} · ${RETAINER.lapsesToEnd} lapses end it`;
+  }
+  const terms = `${k.orbits} orbits · ${k.kind === "research" ? `−${k.penalty.publicInterest} interest if it fails` : `fee ${money(k.penalty.money)} if it's missed`}`;
+  // Controversial work (#150): what accepting costs, at once.
+  if (k.controversial) return `${terms} · accepting costs ${k.controversial.publicInterest} public interest, and a level of standing with every Flagship sponsor`;
+  return terms;
+}
+
+/** When an offer that runs out is withdrawn (#149): a rush offer, or a programme's waiting step. */
+function withdrawWords(offer: Offer, tick: number): string | undefined {
+  if (offer.withdrawAt === undefined) return undefined;
+  const orbits = Math.max(0, (offer.withdrawAt - tick) / TICKS_PER_ORBIT);
+  const when = orbits <= 1 ? "within the orbit" : `in ${Math.ceil(orbits)} orbits`;
+  return offer.contract.rush ? `A rush offer: withdrawn ${when} if it isn't taken.` : `Waits for you: withdrawn ${when}, ending the programme, if it isn't taken.`;
+}
+
+function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tick: number): ContractCard {
   const k = offer.contract;
+  const withdraw = withdrawWords(offer, tick);
   const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
@@ -225,20 +410,25 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[]): Co
     title: k.title,
     sponsor: k.sponsor,
     standing: standingOf(k.sponsor, report.standing),
+    offerId: offer.offerId,
     tags: [
+      workTag(k),
+      ...shapeTags(k),
       ...(offer.held === "withdrawn" ? [{ text: "Withdrawn", className: "withdrawn" }] : offer.held === "fresh" ? [{ text: "New", className: "new" }] : []),
       ...(offer.teaser ? [{ text: "Needs a lab", className: "needs" }] : []),
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
     ],
-    brief: k.brief,
-    terms: `${k.orbits} orbits · ${
-      k.kind === "research"
-        ? `research: up to ${money(k.reward.money)} and +${k.reward.publicInterest} interest, by quality · −${k.penalty.publicInterest} interest if it fails`
-        : k.rewardChoices
-          ? `choose a reward · fee ${money(k.penalty.money)}`
-          : `pays ${money(k.reward.money)} · fee ${money(k.penalty.money)}`
-    }`,
-    needs,
+    tier: SPONSOR_TIERS[k.tier ?? STORY_SPONSORS[k.sponsor]?.tier ?? "local"].name,
+    face: { pay: payWords(k), verdict: verdictOf(needs) },
+    detail: {
+      ...(k.pitch ? { pitch: k.pitch } : {}),
+      brief: k.brief,
+      needs: needs.map((n) => ({ text: n.text, met: n.met, ...(n.payback ? { payback: paybackWords(n.payback, k) } : {}) })),
+      ...(k.host ? { host: hostWords(k) } : {}),
+      terms: termsWords(k),
+      ...(withdraw ? { withdraw } : {}),
+      ...(k.bonus ? { bonus: bonusWords(k.bonus) } : {}),
+    },
     lines: [],
     actions,
     ...(offer.held ? { held: offer.held } : {}),
@@ -256,10 +446,52 @@ export function contractCards(station: Station, report: CampaignReport, held: re
   const needs = offersNeeds(station, offers.map((o) => o.contract));
   return {
     offers,
-    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? []))],
+    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? [], station.tick))],
     notes: [
       ...(report.board.length === 0 ? ["No offers right now."] : []),
       `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest is withdrawn.`,
     ],
   };
+}
+
+/** A sponsor met, for the Sponsors tab (#145): its tier, standing and progress, leaning, and what it offers now. */
+export interface SponsorCard {
+  name: string;
+  tier: string;
+  standing: ContractCard["standing"];
+  progress: string;
+  leaning: string;
+  offers: string;
+}
+
+const WORK_PLURAL: Record<Contract["work"], string> = { service: "service", build: "build", host: "hosting", experiment: "experiment" };
+
+/**
+ * The Sponsors tab (#145): each sponsor met, and a note of the public
+ * interest each tier needs, with which are open now.
+ */
+export function sponsorsPage(report: Pick<CampaignReport, "sponsors" | "publicInterest">): { tiers: string; cards: SponsorCard[]; empty: string | null } {
+  const pi = report.publicInterest;
+  const national = SPONSOR_TIERS.national.publicInterest;
+  const flagship = SPONSOR_TIERS.flagship.publicInterest;
+  const now = pi >= flagship ? "every tier offers" : pi >= national ? "Local and National sponsors offer" : "only Local sponsors offer";
+  const tiers = `Local sponsors always offer; National ones from public interest ${national}; Flagship ones from ${flagship}. Public interest is ${Math.round(pi)}, so ${now}.`;
+  const cards = report.sponsors.map((s: SponsorReport): SponsorCard => {
+    const t = SPONSOR_TIERS[s.tier];
+    const top = STANDING.levels.length - 1;
+    const next = STANDING.levels[s.standing + 1];
+    const better = Math.round(STANDING.rewardPerLevel * s.standing * 100);
+    return {
+      name: s.name,
+      tier: t.name,
+      standing: standingOf(s.name, { [s.name]: s.standing }),
+      progress: `${s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`}${s.cooled ? " · Cooled after your controversial work" : ""}`,
+      leaning:
+        s.works.length === 0
+          ? "No leaning known"
+          : `Offers mostly ${s.works.map((w) => WORK_PLURAL[w]).join(" and ")} work · rewards ${BONUS_WORDS[s.rewards]}`,
+      offers: `${s.standing === 0 ? "Its usual offers" : s.standing === 1 ? "Bigger offers" : "Its biggest offers"}, paying ${t.pay === 1 ? "Local rates" : `${t.pay}× Local rates`}${better > 0 ? `, ${better}% more for your standing` : ""}`,
+    };
+  });
+  return { tiers, cards, empty: cards.length === 0 ? "No sponsors met yet: accept a contract to meet its sponsor." : null };
 }

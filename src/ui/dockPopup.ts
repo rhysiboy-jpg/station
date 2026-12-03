@@ -69,7 +69,14 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
     shown = key;
     const cargo = arrival.cargo;
     const pieces = cargo ? equipmentCount(cargo.equipment) : 0;
-    if (arrival.crew) {
+    if (arrival.visitors) {
+      // A Host contract's visitors (#147).
+      title.textContent = "Dock the visitors' capsule";
+      text.textContent = `${arrival.visitors} ${arrival.visitors === 1 ? "visitor is" : "visitors are"} waiting in orbit. Their stay starts once they've docked, and they leave in their capsule when it's done, freeing the port. The contract's clock is running.`;
+    } else if (arrival.module === "payload") {
+      title.textContent = "Dock the payload";
+      text.textContent = "A sponsor's payload is waiting in orbit. Dock it where it can be powered, cooled and linked to an antenna: its stay starts once it has docked, and it leaves when it's done, freeing the port. The contract's clock is running.";
+    } else if (arrival.crew) {
       title.textContent = "Dock the crew capsule";
       text.textContent = `${arrival.crew} new crew are waiting in orbit. Their capsule stays docked as their escape vehicle, so it keeps its docking port.`;
     } else {

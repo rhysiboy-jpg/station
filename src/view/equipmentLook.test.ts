@@ -23,6 +23,9 @@ describe("equipment looks", () => {
       "lab-rack": network.data,
       "data-storage": 0xa46cf0,
       antenna: 0xdcc2ff,
+      // Prototypes (#148) look like the piece whose job they do.
+      "roll-out-solar": network.power,
+      "deployable-radiator": network.heat,
     });
   });
 });

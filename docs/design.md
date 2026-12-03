@@ -341,12 +341,61 @@ Chapters 1 and 2 again, with the checklist's sections 7 to 9. The briefing, laun
 
 1. **Playtest follow-ups**: a spec and tickets for everything above, the three bugs first (pinch, the stuck planner, cold targets).
 2. **Contracts, take two**: a design session, which can run while the follow-ups are built.
-3. **Chapter 3, "Open for business"**, designed before it's built (a design session, then a spec, then tickets), as the campaign and docking were. It's the biggest change to the simulation since the prototype: new failure states, and closed hatches cutting the air network (which touches [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md)). The first slice is **Hatches** and **Leaks**: sealing off a module is the layout puzzle at its sharpest. Fires, wear, debris, spare parts and shielding build on them; controversial contracts stand apart. The same session designs:
+3. **Chapter 3, "Open for business"**, designed before it's built (a design session, then a spec, then tickets), as the campaign and docking were. It's the biggest change to the simulation since the prototype: new failure states, and closed hatches cutting the air network (which touches [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md)). The first slice is **Hatches** and **Leaks**: sealing off a module is the layout puzzle at its sharpest. Fires, wear, debris, spare parts and shielding build on them; controversial contracts were designed with contracts, take two (below). The same session designs:
    - a **Control centre**, reaching what its data network reaches, that sets each system to Normal, Boost or Economy: boosted radiators reject more, draw more and wear faster (so one module can be run colder), and economy saves power at lower output;
    - **crew roles** to run it, such as commander, engineer and scientist (as in Kerbal Space Program), where an experienced engineer boosts further or with less wear. They would also give crew rotation a reason, bringing up the roles a station needs.
 4. **Easy and Hard** after chapter 3: [ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md) already settles what they change, and they're best tuned once damage exists (Easy has none, Hard more).
 
 Partners, other orbits, chapters 4 and 5, and long-stay crew effects follow.
+
+## Contracts, take two (design session, 2026-12-03)
+
+The session answered the playtest's four questions (what keeps contracts different, what public interest should do, where the limit comes from, how experiments get harder) and took in **Controversial contracts** from chapter 3. Specced in [contracts, take two](specs/contracts-take-two.md). Decided:
+
+- **Four kinds of contract**, alongside commercial or research:
+  - **Service:** keep something true.
+  - **Build:** have something done by a deadline; met the moment it's done, and what's built stays.
+  - **Host:** look after a **Visiting payload** or **Visitors** while docked.
+  - **Experiment.**
+
+  Service and Build contracts come from chapter 1, Experiment and Host contracts from chapter 2.
+- **Sponsor tiers:**
+  - **Local** offer always, **National** from public interest 40, **Flagship** from 65.
+  - Bigger tiers pay more and ask more. Flagship experiments have a 2 °C band and a 70% pass mark.
+  - This is what public interest visibly does, besides funding.
+- **Each sponsor has a Leaning:**
+  - the kinds it offers most;
+  - whether it rewards speed, quality or reliability, with a bonus when met;
+  - a voice of its own.
+
+  The tone is gentle satire of types of institution (the billionaire's rocket company, the energy-drink brand, the agency that wants everything in triplicate), never of real ones, and never on controversial work: closer to Kerbal Space Program's warmth with a serious undertone.
+- **New shapes:**
+  - **Programmes:** 2 to 4 linked contracts. The next step waits 4 orbits, and finishing pays a bonus and raises standing.
+  - **Rush offers:** about one orbit in eight. They're short, pay 1.5 times the usual, and are withdrawn after one orbit.
+  - **Retainers:** paid every orbit, with a 6-orbit minimum term. Ending early costs 3 orbits' pay; after the term it's free.
+  - **Visitors:**
+    - They need beds, air and food, and come in their own capsule.
+    - They pay 2 to 3 times a Service contract of the same length, plus 25% for a wish met.
+    - Their offers show the investment and when it pays back.
+- **New rewards:**
+  - **Supplies, a free launch, or a crew member.**
+  - **Keeping a hosted payload as a Prototype,** a part that can't be bought yet or is better than one that can. It's hard to earn: offered only by trusted National and Flagship sponsors, only on demanding payloads, and kept only after a clean stay.
+  - **A whole module,** like BEAM, from one story contract.
+- **Controversial contracts:**
+  - **When:** from chapter 3 and public interest 40, offered more often the higher it is (about 1 offer in 10 at 40, 1 in 4 at 80).
+  - **What they pay:** 2 to 3 times the money.
+  - **What they cost:** on accepting, public interest and a level of standing with every Flagship sponsor.
+- **Experiments are disturbed** by docking, undocking or unloading at or next to the lab, a spacewalk next door, or a crowded lab. Disturbed time counts against quality, and the card names the cause.
+- **The contract limit** is one, plus one for every 2 crew, plus 2 with Mission control. Everything counts against it.
+- **The board and its cards:**
+  - **Mix:** the board prefers a kind it isn't showing.
+  - **The face:** an offer card shows title, sponsor, pay, flags and one Needs verdict.
+  - **The detail:** the full Needs, payback, terms and leaning open on hover (pinned by a click) or a tap on touch, never hover-only.
+  - **Running cards** stay as they are.
+- **A Sponsors tab** in the Contracts window shows each sponsor's tier, standing, progress to the next level, leaning, and any cooling after controversial work.
+- **Variety becomes a test:** at least 3 kinds in any 10 orbits, no template repeated within its rest, and at least 12 sponsors over 100 orbits of the autopilot.
+
+Next: chapter 3's design session picks up where it left off (hatches and leaks first). The contracts module is split first ([issue #140](https://github.com/rhysiboy-jpg/station/issues/140)).
 
 ## Deferred
 

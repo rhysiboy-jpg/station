@@ -2,11 +2,13 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, CAMPAIGN_STAGES, createCampaign, waitingDecisions } from "./campaign";
-export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem } from "./campaign";
+export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
+export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
 export { cheapestVehicle, launchPrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
-export { contractById, endContract, fillBoard, runningLimit } from "./contracts";
+export { atLimitWords, BONUS_WORDS, contractById, endContract, runningLimit } from "./contracts";
+export { fillBoard } from "./board";
 export { offerNeeds, offersNeeds, type Need } from "./needs";
 export { spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
@@ -14,7 +16,10 @@ export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, nee
 export { moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
-export type { BoardFill, ContractOutcome, ContractProgress, ContractRun, EndedContract, ExperimentProgress, ExperimentRun, Offer, RackRef } from "./contracts";
+export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
+export { hostArrival, hostedModule, type HostRun } from "./hosting";
+export type { BoardFill, Offer } from "./board";
+export type { ExperimentProgress, ExperimentRun, RackRef } from "./experiments";
 export type { LaunchOrder, LaunchRejection, LaunchReport, Manifest, VehiclePick } from "./launches";
 export type { MoneyLine, MoneySource } from "./money";
 export { powerOf } from "./power";
@@ -73,7 +78,22 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CONTRACTS,
   BOARD,
   STANDING,
+  SPONSOR_TIERS,
+  LEANING,
+  STORY_SPONSORS,
   EXPERIMENT_PASS,
+  FLAGSHIP_EXPERIMENT,
+  HOSTING,
+  REWARDS_IN_KIND,
+  RETAINER,
+  RUSH,
+  CONTROVERSIAL,
+  controversialShare,
+  PROGRAMME,
+  PROGRAMMES,
+  type ProgrammeId,
+  type HostTerms,
+  passMarkOf,
   UNLOCKS,
   ROBOTIC_ARM,
   CHAPTERS,
@@ -106,6 +126,10 @@ export type {
   Contract,
   ContractId,
   ContractTerms,
+  ContractWork,
+  SponsorTier,
+  Leaning,
+  LeaningReward,
   RewardChoice,
   Complication,
   Experiment,
@@ -117,9 +141,11 @@ export type {
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";
-export { CONTRACT_TEMPLATES, SPONSOR_WORDS } from "./templates";
+export { CAST_TIERS, CONTRACTOR_VOICE, CONTRACT_TEMPLATES, KIND_TIERS, SPONSOR_VOICES, SPONSOR_WORDS } from "./templates";
 export type { ContractTemplate, Demand, SponsorKind } from "./templates";
-export { capabilityOf, generateContract, sponsorsFor } from "./generator";
+export { capabilityOf, generateContract, rushContract, sponsorByName, sponsorName, sponsorsFor, tierOpen, type Sponsor } from "./generator";
 export type { Capability } from "./generator";
 export { stationReadings, type Readings } from "./readings";
 export { does, primaryRole, rolesOf, type EquipmentRole } from "./equipmentRoles";
+export { afterSteps, expireOffers, programmeStep, programmeWords, type ProgrammeRun } from "./programmes";
+export { retainerFree } from "./contracts";

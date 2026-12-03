@@ -56,15 +56,17 @@ describe("complications, generated", () => {
     return r.value;
   };
   const cap = capabilityOf(createCampaign(1));
+  // Retainers have no end date, so nothing to complicate (#149).
+  const complicable = CONTRACT_TEMPLATES.filter((t) => !t.retainer);
   const made = Array.from({ length: 3000 }, (_, i) =>
-    generateContract(CONTRACT_TEMPLATES[i % CONTRACT_TEMPLATES.length] as (typeof CONTRACT_TEMPLATES)[number], cap, sponsorsFor(1), draw, i),
+    generateContract(complicable[i % complicable.length] as (typeof CONTRACT_TEMPLATES)[number], cap, sponsorsFor(1), draw, i),
   );
 
   it("come with about a third of contracts, from every template", () => {
     const share = made.filter((k) => k.complication).length / made.length;
     expect(share).toBeGreaterThan(BOARD.complicationShare - 0.06);
     expect(share).toBeLessThan(BOARD.complicationShare + 0.04);
-    for (const t of CONTRACT_TEMPLATES) expect(made.some((k) => k.template === t.id && k.complication), t.id).toBe(true);
+    for (const t of complicable) expect(made.some((k) => k.template === t.id && k.complication), t.id).toBe(true);
   });
 
   it("come partway through, in a filled-in sentence, and pay more", () => {

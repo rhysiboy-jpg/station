@@ -95,6 +95,19 @@ export function spacewalkTicks(station: Station, moduleId: ModuleId, hardpoint: 
   return ticksFrom(airlocksNear(station, worksiteOf(station, moduleId, hardpoint))[0]);
 }
 
+/** The airlocks spacewalks are going out from now: one per spacewalk crew are working on (#146). */
+export function activeSpacewalkAirlocks(station: Station): ModuleId[] {
+  const jobs = (station.campaign?.jobs ?? []).filter(isSpacewalk);
+  if (jobs.length === 0) return [];
+  const { workers } = jobAssignments(station);
+  return jobs.flatMap((job) => {
+    if (!workers.has(job.id)) return [];
+    const hardpoint = job.mount?.kind === "hardpoint" ? job.mount.index : undefined;
+    const airlock = airlocksNear(station, worksiteOf(station, job.moduleId, hardpoint))[0];
+    return airlock ? [airlock.id] : [];
+  });
+}
+
 /** Queues the hook-up spacewalk for a newly docked module (campaign settling does this). */
 export function withHookUp(station: Station, moduleId: ModuleId): Station {
   const c = station.campaign;

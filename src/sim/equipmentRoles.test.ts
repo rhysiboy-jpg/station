@@ -20,6 +20,8 @@ describe("equipment roles", () => {
       "water-recycler": ["recycles-water"],
       "lab-rack": ["makes-data"],
       "data-storage": ["stores-data"],
+      "roll-out-solar": ["makes-power"],
+      "deployable-radiator": ["rejects-heat"],
     });
   });
 

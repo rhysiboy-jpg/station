@@ -1,85 +1,41 @@
-// Contracts: a board of offers drawn from the campaign's seed, refreshed every
-// few orbits. An accepted contract runs like a challenge timed from acceptance:
-// its holds must last its length (with the same grace), its goals must be met
-// within it. Met, it pays; missed or abandoned, it costs. Campaign only.
+// Running contracts: an accepted contract runs like a challenge timed from
+// acceptance: its holds must last its length (with the same grace), its goals
+// must be met within it, and a research contract's experiment must pass. Met,
+// it pays; missed or abandoned, it costs. The board, experiments,
+// complications and standing each have their own module. Campaign only.
 import { moneyMoved } from "./money";
-import { holdLabel, holdNow, holdReading, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
+import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
-  STANDING,
   BOARD,
   CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
   EQUIPMENT_TYPES,
-  EXPERIMENT_PASS,
-  NOMINAL_TEMPERATURE,
-  RACKS_PER_CREW,
+  HOSTING,
+  RETAINER,
+  MODULE_TYPES,
+  LEANING,
   UNLOCKS,
-  type Experiment,
   type Contract,
   type ContractId,
   type ContractTerms,
+  type EquipmentTypeId,
+  type ModuleTypeId,
   type UnlockId,
-  type Complication,
-  type Goal,
-  type RewardChoice,
 } from "./content";
-import { crewTending } from "./jobs";
+import { canMeet } from "./board";
+import { complicationDue, type ComplicationState } from "./complications";
+import { refuse, type ContractResult } from "./contractResult";
+import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
+import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
+import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
+import { afterSteps } from "./programmes";
+import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
-import { capabilityOf, generateContract, needsLab, sponsorsFor, starters, storiesFor, templateOf, templatesFor } from "./generator";
-import { randomStream } from "./random";
-import type { ContractTemplate } from "./templates";
+import { shiftStanding } from "./standing";
 import type { CampaignState } from "./campaign";
-import type { ModuleId, Station } from "./station";
-import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
-
-const TICKS_PER_HOUR = 3600 / SECONDS_PER_TICK;
-
-export interface Offer {
-  offerId: number;
-  /** The contract itself, carried in full (not an id into a fixed list), so contracts can be generated. */
-  contract: Contract;
-  /** A contract the station can't meet yet, shown greyed to say what it opens up. It can't be accepted. */
-  teaser?: boolean;
-}
-
-/**
- * Whether the station could meet a contract with what it has or can order:
- * an experiment needs a lab, joined, docking, waiting to dock or on a launch.
- * Everything else can be ordered.
- */
-export function canMeet(station: Station, contract: Contract): boolean {
-  if (!contract.experiment) return true;
-  const c = station.campaign;
-  return (
-    station.modules.some((m) => m.type === "lab") ||
-    (c?.arrivals.some((a) => a.module === "lab") ?? false) ||
-    (c?.launches.some((l) => l.manifest.module === "lab") ?? false)
-  );
-}
-
-/** What a contract still needs before it can be met, in words, for a teaser. */
-export const needsOf = (contract: Contract): string => (contract.experiment ? "Needs a lab" : "");
-
-/** Where an experiment runs: a lab rack's slot. */
-export interface RackRef {
-  moduleId: ModuleId;
-  slot: number;
-}
-
-/** A research contract's experiment, as it runs. */
-export interface ExperimentRun {
-  /** The rack it's assigned to, or null while unassigned or paused. */
-  rack: RackRef | null;
-  /** Ticks assigned to a rack: the quality's denominator. */
-  runTicks: number;
-  /** Ticks in which every condition held. */
-  goodTicks: number;
-  /** Ticks the rack was working on it (powered and tended). */
-  progressTicks: number;
-  /** Once passed: GB sent when it finished, so delivery counts only what comes after. */
-  downlinkedAtFinish: number | null;
-}
+import { crewOf, type ModuleId, type Station } from "./station";
+import { TICKS_PER_ORBIT } from "./time";
 
 /** An accepted contract in progress. */
 export interface ContractRun {
@@ -97,21 +53,29 @@ export interface ContractRun {
   experiment?: ExperimentRun;
   /** Its complication: come and waiting for the player, taken, or refused. Absent until it comes. */
   complication?: ComplicationState;
+  /** A hold has lapsed at least once, which loses a reliability bonus (#145). */
+  lapsed?: true;
+  /** A Host contract's guests: on their way, waiting for a port, or staying (#147). */
+  host?: HostRun;
+  /** A Retainer's lapses so far: holds broken past their grace (#149). */
+  retainer?: { lapses: number };
 }
 
-export type ComplicationState = "pending" | "taken" | "refused";
-
-export interface ExperimentProgress {
-  rack: RackRef | null;
-  rackHours: number;
-  hoursDone: number;
-  /** Share of run time with every condition held, or null before it has run. */
-  quality: number | null;
-  /** Unassigned; running; waiting (assigned, but the rack isn't working); sending (passed, data on its way). */
-  stage: "unassigned" | "running" | "waiting" | "sending";
-  conditions: { powered: boolean; tended: boolean; temperature: { value: number; min: number; max: number; met: boolean } };
-  dataSent: number;
-  dataGB: number;
+/** Where a Host contract's guests are, and how their stay is going (#147). */
+export interface HostProgress {
+  kind: "payload" | "visitors";
+  /** Coming on the sponsor's launch; waiting in the dock queue; docking; docked and staying; or leaving. */
+  state: "coming" | "waiting" | "docking" | "staying";
+  /** Orbits until they arrive, while they're coming. */
+  orbitsToArrival: number;
+  /** Orbits of their stay done, and its length. */
+  stayed: number;
+  stay: number;
+  visitors: number;
+  /** A visitors' wish and whether it's met now: met at the end of their stay, it pays a bonus. */
+  wish: { label: string; met: boolean } | null;
+  /** Their module, once it's at a port. */
+  moduleId?: ModuleId;
 }
 
 export interface ContractProgress {
@@ -130,35 +94,9 @@ export interface ContractProgress {
   holds: (HoldProgress & { brokenTicks: number; now: string; moduleId?: ModuleId })[];
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
-}
-
-/** Whether a rack is powered and tended now, and its lab's temperature against a band. */
-function rackConditions(station: Station, power: PowerReport, rack: RackRef | null, e: Experiment) {
-  const module = rack && station.modules.find((m) => m.id === rack.moduleId);
-  const value = module ? (station.temperature[module.id] ?? NOMINAL_TEMPERATURE) : NOMINAL_TEMPERATURE;
-  const temperature = { value, min: e.minC, max: e.maxC, met: value >= e.minC && value <= e.maxC };
-  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, temperature };
-  const running = power.modules[module.id]?.running.slots ?? [];
-  const powered = running[rack.slot] === true;
-  // Crew tend a module's working racks in slot order (as data does).
-  const before = module.slots.filter((s, i) => i < rack.slot && s === "lab-rack" && running[i]).length;
-  const tended = powered && before < crewTending(station, module) * RACKS_PER_CREW;
-  return { powered, tended, temperature };
-}
-
-function experimentProgress(station: Station, power: PowerReport, run: ExperimentRun, e: Experiment): ExperimentProgress {
-  const conditions = rackConditions(station, power, run.rack, e);
-  const sending = run.downlinkedAtFinish !== null;
-  return {
-    rack: run.rack,
-    rackHours: e.rackHours,
-    hoursDone: run.progressTicks / TICKS_PER_HOUR,
-    quality: run.runTicks > 0 ? run.goodTicks / run.runTicks : null,
-    stage: sending ? "sending" : !run.rack ? "unassigned" : conditions.powered && conditions.tended ? "running" : "waiting",
-    conditions,
-    dataSent: sending ? Math.max(0, station.downlinked - (run.downlinkedAtFinish ?? 0)) : 0,
-    dataGB: e.dataGB,
-  };
+  host: HostProgress | null;
+  /** A Retainer's terms and lapses (#149): free to end from this tick. */
+  retainer: { perOrbit: number; freeFrom: number; free: boolean; lapses: number } | null;
 }
 
 /** A hand-written contract, by its id. */
@@ -175,6 +113,8 @@ export interface ContractEnding {
   reason?: string;
   /** Money off developing an unlock, when that was the reward chosen. */
   discount?: { unlock: UnlockId; money: number };
+  /** A reward in kind, when that was chosen (#148): supplies, launch credit, crew, a Prototype or a whole module. */
+  inKind?: { food?: number; water?: number; launchCredit?: number; crew?: number; equipment?: EquipmentTypeId; module?: ModuleTypeId };
 }
 
 /** How a contract ended, kept for its outcome notice. */
@@ -192,8 +132,34 @@ export interface ContractOutcome {
   publicInterest: number;
 }
 
+/** Whether a Host contract's guests are docked and joined, so their holds are judged and their stay counts. */
+const guestsAboard = (station: Station, run: ContractRun) => {
+  const m = hostedModule(station, run.id);
+  return m !== undefined && !m.attachment;
+};
+
+function hostProgress(station: Station, run: ContractRun, power: PowerReport): HostProgress | null {
+  const host = run.contract.host;
+  if (!host || !run.host) return null;
+  const m = hostedModule(station, run.id);
+  const state = m ? (m.attachment ? "docking" : "staying") : run.host.arrived ? "waiting" : "coming";
+  return {
+    kind: host.kind,
+    state,
+    orbitsToArrival: Math.max(0, (run.host.arrives - station.tick) / TICKS_PER_ORBIT),
+    stayed: run.host.stayed / TICKS_PER_ORBIT,
+    stay: host.stay,
+    visitors: host.kind === "visitors" ? host.visitors : 0,
+    wish: host.kind === "visitors" && host.wish ? { label: holdLabel(host.wish), met: holdReading(station, host.wish, power).met } : null,
+    ...(m ? { moduleId: m.id } : {}),
+  };
+}
+
 export function contractProgress(station: Station, run: ContractRun, power: PowerReport): ContractProgress {
   const contract = run.contract;
+  // A Host contract's holds wait for its guests: nothing is judged until they've docked.
+  const waiting = contract.host !== undefined && !guestsAboard(station, run);
+  const host = hostedModule(station, run.id)?.id;
   return {
     id: run.id,
     contract,
@@ -201,130 +167,49 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
     ...(run.complication === undefined ? {} : { complication: run.complication }),
     orbitsLeft: Math.max(0, (run.acceptedTick + contract.orbits * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT),
     elapsed: Math.min(1, Math.max(0, (station.tick - run.acceptedTick) / (contract.orbits * TICKS_PER_ORBIT))),
+    retainer: contract.retainer
+      ? {
+          perOrbit: contract.retainer.perOrbit,
+          freeFrom: run.acceptedTick + contract.orbits * TICKS_PER_ORBIT,
+          free: retainerFree(run, station.tick),
+          lapses: run.retainer?.lapses ?? 0,
+        }
+      : null,
     holds: contract.holds.map((hold, i) => {
-      const reading = holdReading(station, hold, power);
+      const reading = contractHoldReading(station, run.id, hold, power);
+      // A Build contract's holds are targets, never broken; a Host contract's wait for its guests.
+      const unjudged = reading.met || contract.work === "build" || waiting;
       return {
         kind: hold.kind,
         label: holdLabel(hold),
         ...reading,
-        ...holdNow(station, hold, reading.value),
-        ticksToFail: reading.met ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
-        brokenTicks: reading.met ? 0 : (run.lapses[i] ?? 0),
+        ...holdNow(station, hold, reading.value, isPayloadHold(hold) ? host : undefined),
+        ticksToFail: unjudged ? null : CHALLENGE_LAPSE_TICKS - (run.lapses[i] ?? 0),
+        brokenTicks: unjudged ? 0 : (run.lapses[i] ?? 0),
       };
     }),
     goals: contract.goals.map((goal) => goalReading(station, run, goal)),
     experiment: run.experiment && contract.experiment ? experimentProgress(station, power, run.experiment, contract.experiment) : null,
+    host: hostProgress(station, run, power),
   };
 }
 
 /**
- * How a board is filled: the campaign's first (with the starters), a fresh
- * board for a new chapter, or an orbit's one new offer, keeping what's there.
+ * The contract limit: the most contracts that can run at once. One, plus one
+ * for every 2 crew aboard, plus 2 with Mission control developed (#143).
  */
-export type BoardFill = "first" | "fresh" | "orbit";
-
-/**
- * Fills the contract board for the station as it is, by one set of rules: no
- * two offers of one kind of work or one title; nothing running or resting;
- * about one offer in four a story contract; the rest generated from templates
- * the station could meet. A fresh board fills to 3 to 4 and adds a teaser it
- * can't meet yet. An orbit keeps the board, makes a teaser it can now meet a
- * full offer, adds one new offer, withdraws the oldest untaken one past a full
- * board of 4, and adds a teaser if none is showing (#123). `chapter` is the
- * campaign's, unless a new chapter is starting.
- */
-export function fillBoard(station: Station, how: BoardFill, chapter?: number): Pick<CampaignState, "board" | "random" | "nextOfferId"> {
-  const c = station.campaign as CampaignState;
-  const ch = chapter ?? c.chapter;
-  const random = randomStream(c.random);
-  const draw = random.draw;
-  const cap = capabilityOf(station);
-  const cast = sponsorsFor(c.seed);
-  // Running or resting: left off the board.
-  const away = new Set([...c.contracts.map((r) => templateOf(r.contract)), ...c.resting.map((r) => r.contract)]);
-  let serial = c.nextOfferId;
-  const board: Offer[] =
-    how === "orbit"
-      ? c.board.map((o) => {
-          if (!o.teaser || !canMeet(station, o.contract)) return o;
-          const { teaser: _no, ...offer } = o;
-          return offer;
-        })
-      : [];
-  const offer = (contract: Contract, teaser = false) => {
-    board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}) });
-    serial += 1;
-  };
-  if (how === "first") for (const k of starters()) if (!away.has(k.id)) offer(k);
-
-  const offers = () => board.filter((o) => !o.teaser).length;
-  const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
-  const open = templatesFor(ch).filter((t) => !away.has(t.id));
-  const templates = open.filter((t) => !needsLab(t) || cap.lab);
-  const stories = storiesFor(ch).filter((k) => !away.has(k.id) && canMeet(station, k));
-  takeOut(board, templates, stories);
-  while (offers() < upTo && (templates.length > 0 || stories.length > 0)) {
-    // About one offer in four is a hand-written story contract.
-    if (stories.length > 0 && (draw() < BOARD.storyShare || templates.length === 0)) {
-      const [k] = stories.splice(Math.floor(draw() * stories.length), 1);
-      if (k) offer(k);
-    } else {
-      const [t] = templates.splice(Math.floor(draw() * templates.length), 1);
-      if (t) offer(retitled(generateContract(t, cap, cast, draw, serial), t, board));
-    }
-    takeOut(board, templates, stories);
-  }
-  // Past a full board, the oldest offer not taken is withdrawn; teasers aren't counted.
-  while (offers() > BOARD.max) {
-    const oldest = board.reduce<Offer | undefined>((a, o) => (o.teaser || (a && a.offerId < o.offerId) ? a : o), undefined);
-    board.splice(board.indexOf(oldest as Offer), 1);
-  }
-  // The board shows one it can't meet yet, as a teaser of what's to come.
-  if (!board.some((o) => o.teaser)) {
-    const out = open.filter((t) => needsLab(t) && !cap.lab && !board.some((o) => templateOf(o.contract) === t.id));
-    for (let n = 0; n < BOARD.teasers && out.length > 0; n++) {
-      const [t] = out.splice(Math.floor(draw() * out.length), 1);
-      if (t) offer(retitled(generateContract(t, { ...cap, lab: true }, cast, draw, serial), t, board), true);
-    }
-  }
-  return { board, random: random.state(), nextOfferId: serial };
+export function runningLimit(station: Station): number {
+  const missionControl = station.campaign?.developed.includes("mission-control") ?? false;
+  return BOARD.limitBase + Math.floor(crewOf(station.modules) / BOARD.crewPerContract) + (missionControl ? BOARD.missionControlContracts : 0);
 }
 
-/**
- * A generated contract whose title is already on the board (a story contract
- * can share one with a template) takes another of its template's titles.
- */
-function retitled(contract: Contract, template: ContractTemplate, board: Offer[]): Contract {
-  const taken = new Set(board.map((o) => o.contract.title));
-  if (!taken.has(contract.title)) return contract;
-  const title = template.titles.find((t) => !taken.has(t));
-  return title ? { ...contract, title } : contract;
+/** Why no more contracts can be accepted: how many are running, and what would raise the limit. */
+export function atLimitWords(running: number, developed: readonly UnlockId[]): string {
+  const more = developed.includes("mission-control") ? "" : ` Mission control adds ${BOARD.missionControlContracts}.`;
+  return `${running} contracts are running, the most at once. Every ${BOARD.crewPerContract} crew aboard raise the limit by one.${more}`;
 }
 
-/**
- * Leaves out of the pools what the board already has: a story contract and a
- * template can be the same kind of work, sharing a key; nor a story contract
- * whose title is already there.
- */
-function takeOut(board: Offer[], templates: { id: string }[], stories: Contract[]): void {
-  const keys = new Set(board.map((o) => templateOf(o.contract)));
-  const titles = new Set(board.map((o) => o.contract.title));
-  for (const list of [templates, stories] as { id: string }[][]) {
-    for (let i = list.length - 1; i >= 0; i--) if (keys.has((list[i] as { id: string }).id)) list.splice(i, 1);
-  }
-  for (let i = stories.length - 1; i >= 0; i--) if (titles.has((stories[i] as Contract).title)) stories.splice(i, 1);
-}
-
-export type ContractRejection = "sandbox" | "at-limit" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
-type Result = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
-const refuse = (reason: ContractRejection, message: string): Result => ({ ok: false, reason, message });
-
-/** Most contracts that can run at once: more with Mission control developed (#123). */
-export function runningLimit(c: Pick<CampaignState, "developed">): number {
-  return c.developed.includes("mission-control") ? BOARD.runningWithMissionControl : BOARD.running;
-}
-
-export function acceptContract(station: Station, offerId: number, reward?: number): Result {
+export function acceptContract(station: Station, offerId: number, reward?: number): ContractResult {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
   const offer = c.board.find((o) => o.offerId === offerId);
@@ -332,11 +217,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   if (offer.teaser && !canMeet(station, offer.contract)) {
     return refuse("not-yet", `${offer.contract.title} needs a lab: develop and dock one first.`);
   }
-  const limit = runningLimit(c);
-  if (c.contracts.length >= limit) {
-    const more = limit < BOARD.runningWithMissionControl ? ` Mission control raises the limit to ${BOARD.runningWithMissionControl}.` : "";
-    return refuse("at-limit", `${c.contracts.length} contracts are running, the most at once.${more}`);
-  }
+  if (c.contracts.length >= runningLimit(station)) return refuse("at-limit", atLimitWords(c.contracts.length, c.developed));
   const choices = offer.contract.rewardChoices;
   if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
     return refuse("no-such-reward", "That isn't one of the rewards on offer.");
@@ -349,131 +230,70 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     acceptedTick: station.tick,
     downlinkedAtStart: station.downlinked,
     lapses: offer.contract.holds.map(() => 0),
+    ...(offer.contract.retainer ? { retainer: { lapses: 0 } } : {}),
     ...(offer.contract.experiment
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
       : {}),
+    // Its sponsor launches its guests, free, at the next window (#147).
+    ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
   };
-  return {
-    ok: true,
-    station: {
-      ...station,
-      campaign: { ...c, board: c.board.filter((o) => o !== offer), contracts: [...c.contracts, run], nextContractId: c.nextContractId + 1 },
-    },
+  const taken: CampaignState = {
+    ...c,
+    board: c.board.filter((o) => o !== offer),
+    contracts: [...c.contracts, run],
+    nextContractId: c.nextContractId + 1,
+    // Its sponsor is met (#145): the Sponsors tab lists it from now on, at its standing.
+    standing: offer.contract.sponsor in c.standing ? c.standing : { ...c.standing, [offer.contract.sponsor]: 0 },
   };
-}
-
-/** Puts a research contract's experiment in a lab rack, moves it, or pauses it (null), keeping its progress. */
-export function assignExperiment(station: Station, contractId: number, rack: RackRef | null): Result {
-  const c = station.campaign;
-  if (!c) return refuse("sandbox", "Experiments are part of the campaign.");
-  const run = c.contracts.find((r) => r.id === contractId);
-  if (!run) return refuse("no-such-contract", "There's no such contract running.");
-  if (!run.experiment || run.experiment.downlinkedAtFinish !== null) return refuse("no-experiment", "That contract has no experiment left to run.");
-  if (rack) {
-    const module = station.modules.find((m) => m.id === rack.moduleId);
-    if (!module || module.slots[rack.slot] !== "lab-rack") return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
-    if (module.type !== "lab") return refuse("not-in-lab", "Experiments run in lab racks fitted in a lab.");
-    const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
-    if (busy) return refuse("rack-busy", "That rack is already running another experiment.");
-  }
-  const experiment = { ...run.experiment, rack };
-  return { ok: true, station: { ...station, campaign: { ...c, contracts: c.contracts.map((r) => (r === run ? { ...r, experiment } : r)) } } };
-}
-
-/** Abandoning costs the same as missing it. */
-/**
- * Answers a contract's complication: take the new terms (longer, tighter, or
- * more to send, for more pay), or carry on with the old.
- */
-export function decideComplication(station: Station, contractId: number, take: boolean): Result {
-  const c = station.campaign;
-  if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
-  const run = c.contracts.find((r) => r.id === contractId);
-  if (!run) return refuse("no-such-contract", "There's no such contract running.");
-  const comp = run.contract.complication;
-  if (!comp || run.complication !== "pending") return refuse("no-complication", "That contract has no change waiting for an answer.");
-  const next: ContractRun = take
-    ? { ...run, complication: "taken", contract: withComplication(station, run, comp) }
-    : { ...run, complication: "refused" };
-  const k = run.contract;
-  return {
-    ok: true,
-    station: {
-      ...station,
-      campaign: {
-        ...c,
-        contracts: c.contracts.map((r) => (r === run ? next : r)),
-        news: [...c.news, { tick: station.tick, text: `${k.sponsor}: “${k.title}” ${take ? "takes on the new terms" : "carries on as agreed"}.`, change: 0 }].slice(
-          -CAMPAIGN_ECONOMY.newsKept,
-        ),
-      },
-    },
-  };
-}
-
-/** A contract with its complication's new terms, and more pay. */
-function withComplication(station: Station, run: ContractRun, comp: Complication): Contract {
-  const k = run.contract;
-  const goals: Goal[] = [...k.goals];
-  if (comp.downlinkGB !== undefined) {
-    const i = goals.findIndex((g) => g.kind === "downlinked");
-    const sent = station.downlinked - run.downlinkedAtStart;
-    const goal = goals[i];
-    if (goal) goals[i] = { ...goal, atLeast: goal.atLeast + comp.downlinkGB };
-    else goals.push({ kind: "downlinked", atLeast: Math.round((sent + comp.downlinkGB) * 10) / 10 });
-  }
-  const extra = comp.reward;
-  return {
-    ...k,
-    orbits: k.orbits + comp.orbits,
-    holds: comp.hold ? k.holds.map((h) => (h.kind === comp.hold?.kind ? comp.hold : h)) : k.holds,
-    goals,
-    ...(k.experiment && comp.rackHours ? { experiment: { ...k.experiment, rackHours: k.experiment.rackHours + comp.rackHours } } : {}),
-    reward: { money: k.reward.money + extra.money, publicInterest: k.reward.publicInterest + extra.publicInterest },
-    // A choice of reward grows with it: more money, more interest, or more off the unlock.
-    ...(k.rewardChoices
-      ? {
-          rewardChoices: k.rewardChoices.map((r): RewardChoice => {
-            if (r.kind === "money") return { ...r, money: r.money + extra.money };
-            if (r.kind === "interest") return { ...r, publicInterest: r.publicInterest + Math.max(1, Math.round(extra.money / 2)) };
-            return { ...r, money: Math.min(UNLOCKS[r.unlock].price, r.money + extra.money) };
-          }),
-        }
-      : {}),
-  };
-}
-
-/** Whether a run's complication comes this tick: it has one, it hasn't come, and the contract is far enough through. */
-function complicationDue(run: ContractRun, tick: number): boolean {
-  const comp = run.contract.complication;
-  return comp !== undefined && run.complication === undefined && tick - run.acceptedTick >= comp.at * run.contract.orbits * TICKS_PER_ORBIT;
+  return { ok: true, station: { ...station, campaign: offer.contract.controversial ? controversy(taken, offer.contract, station.tick) : taken } };
 }
 
 /**
- * Standing with a sponsor moved a level up or down, within new to favoured,
- * and news when it changes.
+ * Accepting a Controversial contract (#150): its public interest goes, with
+ * news, and every Flagship sponsor met thinks less of the station, by a level.
  */
-export function shiftStanding(standing: Record<string, number>, sponsor: string, by: 1 | -1): { standing: Record<string, number>; news: string | null } {
-  const was = standing[sponsor] ?? 0;
-  const now = Math.min(STANDING.levels.length - 1, Math.max(0, was + by));
-  if (now === was) return { standing, news: null };
+function controversy(c: CampaignState, k: Contract, tick: number): CampaignState {
+  const cost = k.controversial?.publicInterest ?? 0;
+  const publicInterest = Math.max(0, c.publicInterest - cost);
+  const cast = sponsorsFor(c.seed);
+  const flagships = Object.keys(c.standing).filter((name) => sponsorByName(cast, name)?.tier === "flagship");
+  let standing = c.standing;
+  for (const name of flagships) standing = shiftStanding(standing, name, -1).standing;
+  const word = flagships.length > 0 ? ` ${flagships.join(", ")} ${flagships.length === 1 ? "has" : "have"} cooled on the station.` : "";
   return {
-    standing: { ...standing, [sponsor]: now },
-    news: now > was ? `${sponsor} now counts the station as ${STANDING.levels[now]}: bigger offers, better paid.` : `${sponsor} trusts the station less after that.`,
+    ...c,
+    publicInterest,
+    standing,
+    cooled: [...new Set([...c.cooled, ...flagships])],
+    news: [
+      ...c.news,
+      { tick, text: `The station has taken on “${k.title}” for ${k.sponsor}. The news has not been kind.${word}`, change: publicInterest - c.publicInterest },
+    ].slice(-CAMPAIGN_ECONOMY.newsKept),
   };
 }
 
-export function abandonContract(station: Station, contractId: number): Result {
+/** Whether a Retainer is past its minimum term, so ending it is free (#149). */
+export const retainerFree = (run: Pick<ContractRun, "acceptedTick" | "contract">, tick: number) => tick - run.acceptedTick >= run.contract.orbits * TICKS_PER_ORBIT;
+
+/** Abandoning costs the same as missing it; a Retainer past its minimum term ends freely (#149). */
+export function abandonContract(station: Station, contractId: number): ContractResult {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Contracts are part of the campaign.");
   const run = c.contracts.find((r) => r.id === contractId);
   if (!run) return refuse("no-such-contract", "There's no such contract running.");
   const left = { ...c, contracts: c.contracts.filter((r) => r !== run) };
-  return { ok: true, station: { ...station, campaign: endContract(left, { ...missed(run.contract, "abandoned"), contract: run.contract, met: false }, station.tick) } };
+  // A retainer past its minimum term ends freely, as met (#149).
+  const free = run.contract.retainer && retainerFree(run, station.tick);
+  const ending: EndedContract = free
+    ? { text: `${run.contract.sponsor}: the retainer “${run.contract.title}” has ended, as agreed.`, money: 0, publicInterest: 0, contract: run.contract, met: true, runId: run.id }
+    : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id };
+  // Its guests, if it's hosting any, go home; a programme's step ends the programme.
+  const ended = sendGuestsHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
+  return { ok: true, station: run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended };
 }
 
-/** A contract that has ended, and what it pays or costs. */
-export type EndedContract = ContractEnding & { contract: Contract; met: boolean };
+/** A contract that has ended, and what it pays or costs; `runId` is the running contract's, when it was running. */
+export type EndedContract = ContractEnding & { contract: Contract; met: boolean; runId?: number };
 
 /** Outcomes kept for notices: enough for several orbits of endings. */
 const OUTCOMES_KEPT = 10;
@@ -497,8 +317,23 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
   const moved = publicInterest - c.publicInterest;
   const shifted = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
+  const kind = end.inKind;
+  const equipment = kind?.equipment;
   return {
     ...money,
+    // Rewards in kind (#148): to the hold, off the next launch, onto the next crew launch, or a module to re-berth.
+    ...(kind
+      ? {
+          cargo: {
+            food: c.cargo.food + (kind.food ?? 0),
+            water: c.cargo.water + (kind.water ?? 0),
+            equipment: equipment ? { ...c.cargo.equipment, [equipment]: (c.cargo.equipment[equipment] ?? 0) + 1 } : c.cargo.equipment,
+          },
+          launchCredit: c.launchCredit + (kind.launchCredit ?? 0),
+          crewJoining: c.crewJoining + (kind.crew ?? 0),
+          ...(kind.module ? { arrivals: [...c.arrivals, { id: c.nextArrivalId, module: kind.module, reberth: true as const }], nextArrivalId: c.nextArrivalId + 1 } : {}),
+        }
+      : {}),
     publicInterest,
     discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
     standing: shifted.standing,
@@ -524,9 +359,33 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
 
 const terms = (t: ContractTerms, sign: 1 | -1) => ({ money: sign * t.money, publicInterest: sign * t.publicInterest });
 
-function met(contract: Contract, choice?: number): ContractEnding {
+/**
+ * A met contract's reward, as chosen. A kept payload (a Prototype or a whole
+ * module) needs a clean stay, with no hold ever lapsing; otherwise its money
+ * is paid instead (#148).
+ */
+function met(contract: Contract, choice?: number, clean = true): ContractEnding {
   const chosen = choice === undefined ? undefined : contract.rewardChoices?.[choice];
   const done = `${contract.sponsor}: “${contract.title}” is complete.`;
+  if (chosen?.kind === "supplies") {
+    return { text: `${done} ${chosen.food} kg of food and ${chosen.water} kg of water are in the hold, as chosen.`, money: 0, publicInterest: 0, inKind: { food: chosen.food, water: chosen.water } };
+  }
+  if (chosen?.kind === "launch") {
+    return { text: `${done} $${chosen.credit.toFixed(1)}M off your next launch, as chosen.`, money: 0, publicInterest: 0, inKind: { launchCredit: chosen.credit } };
+  }
+  if (chosen?.kind === "crew") return { text: `${done} A new crew member will join your next crew launch, as chosen.`, money: 0, publicInterest: 0, inKind: { crew: 1 } };
+  if (chosen?.kind === "prototype" || chosen?.kind === "module") {
+    const name = chosen.kind === "prototype" ? EQUIPMENT_TYPES[chosen.equipment].name.toLowerCase() : MODULE_TYPES[chosen.module].name.toLowerCase();
+    if (!clean) return { text: `${done} The stay wasn't clean, so they keep the ${name}: $${chosen.money.toFixed(1)}M paid instead.`, money: chosen.money, publicInterest: 0 };
+    return chosen.kind === "prototype"
+      ? { text: `${done} The ${name} is yours to keep: it's in the cargo hold.`, money: 0, publicInterest: 0, inKind: { equipment: chosen.equipment } }
+      : {
+          text: `${done} The ${name} is yours to keep: re-berth it at a module port with the robotic arm.`,
+          money: 0,
+          publicInterest: 0,
+          inKind: { module: chosen.module },
+        };
+  }
   if (chosen?.kind === "interest") return { text: `${done} +${chosen.publicInterest} public interest, as chosen.`, money: 0, publicInterest: chosen.publicInterest };
   if (chosen?.kind === "discount") {
     return {
@@ -540,30 +399,52 @@ function met(contract: Contract, choice?: number): ContractEnding {
   return { text: `${done} $${money.toFixed(1)}M paid.`, money, publicInterest: contract.reward.publicInterest };
 }
 
-/** A passed experiment's reward scales with its quality. */
-function delivered(contract: Contract, quality: number): ContractEnding {
-  const money = contract.reward.money * quality;
-  return {
-    text: `${contract.sponsor}: “${contract.title}” is delivered at ${Math.round(quality * 100)}% quality. $${money.toFixed(1)}M paid.`,
-    money,
-    publicInterest: contract.reward.publicInterest * quality,
-  };
-}
-
-function failedQuality(contract: Contract, quality: number): ContractEnding {
-  return {
-    text: `${contract.sponsor}: “${contract.title}” failed at ${Math.round(quality * 100)}% quality, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed.`,
-    reason: `its quality was ${Math.round(quality * 100)}%, below the ${Math.round(EXPERIMENT_PASS * 100)}% it needed`,
-    ...terms(contract.penalty, -1),
-  };
-}
-
 function missed(contract: Contract, how: "missed" | "abandoned", reason?: string): ContractEnding {
   return {
     reason: reason ?? how,
     text: `${contract.sponsor}: “${contract.title}” was ${how}. A $${contract.penalty.money.toFixed(1)}M fee is due.`,
     ...terms(contract.penalty, -1),
   };
+}
+
+/** What a leaning's bonus is for, in words. */
+export const BONUS_WORDS = { speed: "finishing early", quality: "80% quality or better", reliability: "no lapses" } as const;
+
+/**
+ * A met contract's ending, with its sponsor's word of thanks (#145), and its
+ * leaning bonus if it earned it: met with a quarter of its time left (speed),
+ * an experiment at 80% or better (quality), or no hold ever lapsing
+ * (reliability).
+ */
+function metWithBonus(ending: ContractEnding, contract: Contract, run: ContractRun, tick: number, quality?: number): ContractEnding {
+  // Controversial work is thanked plainly (#150).
+  const thanks = contract.controversial ? CONTRACTOR_VOICE.thanks : contract.tier ? SPONSOR_VOICES[contract.tier].thanks : [];
+  const word = thanks.length > 0 ? ` ${thanks[run.id % thanks.length]}` : "";
+  const b = contract.bonus;
+  const length = contract.orbits * TICKS_PER_ORBIT;
+  const earned =
+    b &&
+    (b.for === "speed"
+      ? run.acceptedTick + length - tick >= LEANING.early * length
+      : b.for === "quality"
+        ? (quality ?? 0) >= LEANING.quality
+        : !run.lapsed);
+  if (!b || !earned) return { ...ending, text: `${ending.text}${word}` };
+  const paid = [b.money > 0 ? `$${b.money.toFixed(1)}M` : "", b.publicInterest > 0 ? `+${b.publicInterest} interest` : ""].filter((w) => w).join(" and ");
+  return {
+    ...ending,
+    text: `${ending.text} ${paid} more for ${BONUS_WORDS[b.for]}.${word}`,
+    money: ending.money + b.money,
+    publicInterest: ending.publicInterest + b.publicInterest,
+  };
+}
+
+/** A visitors' wish met at the end of their stay pays `HOSTING.wishBonus` more (#147). */
+function withWish(ending: ContractEnding, contract: Contract, station: Station, power: PowerReport): ContractEnding {
+  const host = contract.host;
+  if (host?.kind !== "visitors" || !host.wish || !holdReading(station, host.wish, power).met) return ending;
+  const bonus = Math.max(0.5, Math.round(contract.reward.money * HOSTING.wishBonus * 2) / 2);
+  return { ...ending, text: `${ending.text} $${bonus.toFixed(1)}M more for “${holdLabel(host.wish)}”, as they wished.`, money: ending.money + bonus };
 }
 
 /**
@@ -573,53 +454,84 @@ function missed(contract: Contract, how: "missed" | "abandoned", reason?: string
 export function judgeContracts(
   before: Station,
   power: PowerReport,
-): { running: ContractRun[]; ended: EndedContract[]; complicated: ContractRun[] } {
+): { running: ContractRun[]; ended: EndedContract[]; complicated: ContractRun[]; paid: { title: string; money: number }[] } {
   const runs = before.campaign?.contracts ?? [];
   const running: ContractRun[] = [];
   const ended: EndedContract[] = [];
+  const paid: { title: string; money: number }[] = [];
   const tick = before.tick + 1;
   for (const run of runs) {
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
-      ended.push({ ...(ok ? met(contract, run.rewardChoice) : missed(contract, "missed", reason)), contract, met: ok });
+      ended.push({
+        ...(ok ? metWithBonus(withWish(met(contract, run.rewardChoice, !run.lapsed), contract, before, power), contract, run, tick) : missed(contract, "missed", reason)),
+        contract,
+        met: ok,
+        runId: run.id,
+      });
     if (before.abandoned) {
       finish(false, "the station was abandoned");
       continue;
     }
     const timeUp = tick - run.acceptedTick >= contract.orbits * TICKS_PER_ORBIT;
     if (contract.experiment && run.experiment) {
-      const e = run.experiment;
-      const quality = e.runTicks > 0 ? e.goodTicks / e.runTicks : 0;
-      if (e.downlinkedAtFinish !== null) {
-        if (before.downlinked - e.downlinkedAtFinish >= contract.experiment.dataGB) {
-          ended.push({ ...delivered(contract, quality), contract, met: true });
-        } else if (timeUp) finish(false, "its results didn't reach Earth in time");
+      const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp);
+      if (step.kind === "running") running.push({ ...run, experiment: step.experiment });
+      else if (step.kind === "delivered") ended.push({ ...metWithBonus(delivered(contract, step.quality), contract, run, tick, step.quality), contract, met: true, runId: run.id });
+      else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false, runId: run.id });
+      else finish(false, step.reason);
+      continue;
+    }
+    if (contract.host && run.host) {
+      // A Host contract (#147): judged only while its guests are docked, until their stay is done.
+      const guests = contract.host.kind === "visitors" ? "the visitors" : "the payload";
+      if (!guestsAboard(before, run)) {
+        if (timeUp) finish(false, `${guests} never docked for their stay`);
         else running.push(run);
         continue;
       }
-      let next = e;
-      if (e.rack) {
-        const at = rackConditions(before, power, e.rack, contract.experiment);
-        const working = at.powered && at.tended;
-        next = {
-          ...e,
-          runTicks: e.runTicks + 1,
-          progressTicks: e.progressTicks + (working ? 1 : 0),
-          goodTicks: e.goodTicks + (working && at.temperature.met ? 1 : 0),
-        };
-      }
-      if (next.progressTicks >= contract.experiment.rackHours * TICKS_PER_HOUR) {
-        const q = next.goodTicks / next.runTicks;
-        if (q < EXPERIMENT_PASS) {
-          ended.push({ ...failedQuality(contract, q), contract, met: false });
-          continue;
-        }
-        next = { ...next, rack: null, downlinkedAtFinish: before.downlinked };
-      } else if (timeUp) {
-        finish(false, "the experiment didn't finish in time");
+      const lapses = contract.holds.map((hold, i) => (contractHoldReading(before, run.id, hold, power).met ? 0 : (run.lapses[i] ?? 0) + 1));
+      const broken = contract.holds.findIndex((_, i) => (lapses[i] ?? 0) > CHALLENGE_LAPSE_TICKS);
+      const hold = contract.holds[broken];
+      if (hold) {
+        finish(false, `"${holdLabel(hold)}" broke for too long`);
         continue;
       }
-      running.push({ ...run, experiment: next });
+      const stayed = run.host.stayed + 1;
+      if (stayed >= contract.host.stay * TICKS_PER_ORBIT) finish(true);
+      else if (timeUp) finish(false, `${guests}' stay wasn't over in time`);
+      else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
+      continue;
+    }
+    if (contract.retainer && run.retainer) {
+      // A Retainer (#149): no end date. Paid each orbit its holds are met; a hold broken past its grace is a lapse.
+      const reading = contract.holds.map((hold) => holdReading(before, hold, power).met);
+      const counted = contract.holds.map((_, i) => (reading[i] ? 0 : (run.lapses[i] ?? 0) + 1));
+      const lapsedNow = counted.some((l) => l > CHALLENGE_LAPSE_TICKS);
+      const lapses = run.retainer.lapses + (lapsedNow ? 1 : 0);
+      if (lapses >= RETAINER.lapsesToEnd) {
+        const inTerm = !retainerFree(run, tick);
+        ended.push({
+          reason: "it lapsed twice",
+          text: `${contract.sponsor} has ended the retainer “${contract.title}”: it lapsed twice.${inTerm ? ` A $${contract.penalty.money.toFixed(1)}M fee is due.` : ""}`,
+          ...(inTerm ? terms(contract.penalty, -1) : { money: 0, publicInterest: 0 }),
+          contract,
+          met: false,
+          runId: run.id,
+        });
+        continue;
+      }
+      if ((tick - run.acceptedTick) % TICKS_PER_ORBIT === 0 && reading.every((m) => m)) paid.push({ title: contract.title, money: contract.retainer.perOrbit });
+      // A lapse counted starts its hold's grace again.
+      running.push({ ...run, lapses: lapsedNow ? counted.map(() => 0) : counted, retainer: { lapses }, ...(run.lapsed || counted.some((l) => l > 0) ? { lapsed: true as const } : {}) });
+      continue;
+    }
+    if (contract.work === "build") {
+      // A Build contract's holds are targets: met the moment they all hold at once.
+      const short = contract.holds.find((hold) => !holdReading(before, hold, power).met);
+      if (!short) finish(true);
+      else if (timeUp) finish(false, `"${holdLabel(short)}" wasn't done in time`);
+      else running.push(run);
       continue;
     }
     const lapses = contract.holds.map((hold, i) => (holdReading(before, hold, power).met ? 0 : (run.lapses[i] ?? 0) + 1));
@@ -634,7 +546,7 @@ export function judgeContracts(
     const short = goals.find((g) => !g.met);
     if (contract.goals.length > 0 && goalsMet) finish(true);
     else if (timeUp) finish(goalsMet, short ? `"${short.label}" reached only ${short.value.toFixed(1)} of ${short.target} in time` : undefined);
-    else running.push({ ...run, lapses });
+    else running.push({ ...run, lapses, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
   }
   // A complication comes partway through, and waits for the player; the old terms hold until then.
   const complicated: ContractRun[] = [];
@@ -644,5 +556,5 @@ export function judgeContracts(
     complicated.push(next);
     return next;
   });
-  return { running: now, ended, complicated };
+  return { running: now, ended, complicated, paid };
 }

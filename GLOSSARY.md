@@ -35,8 +35,8 @@ Two aligned **Ports** joined together. Each has a capacity limit per **Network**
 _Avoid_: Link, joint, edge
 
 **Hatch**:
-A **Connection** between two **Pressurised** **Modules**: crew and air pass through it, as well as power, heat and data. Drawn as two thin lines across the gap.
-_Avoid_: Door, airlock (that's a module crew go outside from)
+A **Connection** between two **Pressurised** **Modules**: crew and air pass through it, as well as power, heat and data. Drawn as two thin lines across the gap. Closing it cuts the **Connection** out of the air **Network**, sealing off a **Leak** or a **Fire**.
+_Avoid_: Door, bulkhead, airlock (that's a module crew go outside from)
 
 **Part readout**:
 A small card that names whatever is under the pointer (a **Module**, a **Port** or a piece of **Equipment**) and its key figures in words, leading with the overlay showing.
@@ -175,7 +175,7 @@ What an **Offer** is when its sponsor takes it back before it's accepted.
 _Avoid_: Dropped, expired, removed
 
 **Contract limit**:
-The most **Contracts** that can run at once: 3, or 5 with **Mission control**. An offer can't be accepted while that many are running.
+The most **Contracts** that can run at once: one, plus one for every two crew aboard, plus two with **Mission control**. An offer can't be accepted while that many are running.
 _Avoid_: Cap, slots
 
 **Needs**:
@@ -191,8 +191,16 @@ A hand-written **Contract**, with its own sponsor and words, offered alongside g
 _Avoid_: Special contract, scripted mission
 
 **Reward choice**:
-A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, or money off developing an unlock. It is paid as chosen when the contract is met.
+A choice some **Contracts** offer when they're accepted: their **Money**, **Public interest** instead, money off developing an unlock, a reward in kind (supplies, money off a launch, or a crew member), or keeping a **Visiting payload** as a **Prototype**. It is paid as chosen when the contract is met; a kept payload needs a stay with no **Hold** ever broken.
 _Avoid_: Bonus, reward option
+
+**Prototype**:
+**Equipment** kept from a **Visiting payload**: a part that can't be bought yet, or a better one than can. Hard to earn, and never the easy choice early on.
+_Avoid_: Loot, prize, sample
+
+**Expandable module**:
+A small inflatable storage module, kept from a story **Host contract** that tested it. It can't be ordered; the robotic arm berths it at a module port.
+_Avoid_: BEAM (in the game's words), inflatable
 
 **Complication**:
 A change to a **Contract** partway through, offered as a choice: run it longer, meet a tighter demand, or send more data in a hurry, each for more pay. The old terms hold until the player takes the new ones or carries on. A contract has at most one.
@@ -201,6 +209,10 @@ _Avoid_: Twist, event, mid-contract change
 **Sponsor**:
 The fictional agency, company or university a **Contract** is for. A campaign has its own small cast, drawn once from its seed, so the same names keep coming back.
 _Avoid_: Client, customer
+
+**Sponsor tier**:
+How big a **Sponsor** is: **Local** (small firms and universities), **National** (agencies and big companies) or **Flagship** (prestige programmes). The bigger tiers only offer once **Public interest** is high enough, and pay the most.
+_Avoid_: Sponsor level, rank (that's **Standing**)
 
 **Standing**:
 How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of their **Contracts** raises it a level; failing or abandoning one lowers it. A trusted or favoured sponsor offers bigger contracts, better paid. Later, a **Partner**'s standing also decides what else it offers, and some contracts raise one partner's standing and lower a rival's.
@@ -218,6 +230,46 @@ _Avoid_: Result popup, toast
 A **Sponsor** that offers more than **Contracts**: launch vehicles and **Unlocks** too, decided by its **Standing**, with rivals among the other partners. A later addition, in later **Chapters**.
 _Avoid_: Faction, nation
 
+**Service contract**:
+A **Contract** to keep something true for a number of **Orbits**, judged by its **Holds**.
+_Avoid_: Hold contract, maintenance contract
+
+**Build contract**:
+A **Contract** to have something done by a deadline, such as two antennas fitted and working. It's met the moment it's done, and what was built stays.
+_Avoid_: Construction contract, delivery contract
+
+**Host contract**:
+A **Contract** to look after a **Visiting payload** or **Visitors** while they're docked: keeping a payload powered, cool and in touch with Earth, or giving visitors a bed each. Its sponsor launches them free.
+_Avoid_: Hosting job
+
+**Experiment contract**:
+A **Contract** to run an **Experiment** in a lab rack and send its results.
+_Avoid_: Lab contract
+
+**Programme**:
+Two to four linked **Contracts** of different kinds from one **Sponsor**, each offered once the last is met. Finishing the whole chain pays a bonus and raises **Standing**.
+_Avoid_: Campaign (that's the whole game), quest chain, series
+
+**Rush offer**:
+An **Offer** flagged urgent: short, well paid, and **Withdrawn** after one **Orbit** if not taken.
+_Avoid_: Urgent contract, emergency job
+
+**Retainer**:
+A **Service contract** that pays a little every **Orbit** while its **Holds** are met, with no end date. Ending it early costs a fee; after its minimum term, either side can end it freely.
+_Avoid_: Subscription, standing order
+
+**Visitor**:
+A person a **Host contract** brings for a few **Orbits**, such as a researcher, a journalist or a tourist. They need a bed, air and food like crew, but do no **Jobs**, and leave in their own spacecraft. They pay well, because housing them costs.
+_Avoid_: Guest, tourist (for all visitors), passenger
+
+**Wish**:
+Something **Visitors** would love, such as a working lab: met at the end of their stay, it pays a bonus. Never required.
+_Avoid_: Request, demand
+
+**Leaning**:
+What a **Sponsor** prefers: the kinds of **Contract** it offers most, and whether it rewards speed, quality or reliability.
+_Avoid_: Personality, preference, trait
+
 **Commercial contract**:
 A **Contract** from private industry that pays **Money** on delivery: experiments for companies, testing new parts, hosting payloads.
 _Avoid_: Private contract
@@ -231,12 +283,20 @@ A prestigious result that helps people on Earth, such as a new medicine or techn
 _Avoid_: Discovery, achievement
 
 **Controversial contract**:
-A **Commercial contract** for work many people object to, such as weapons manufacture. It pays a great deal of **Money** but costs a great deal of **Public interest**, and is always optional.
+A **Commercial contract** for work many people object to, such as weapons testing or surveillance, from a defence or surveillance **Sponsor**. It pays a great deal of **Money**, but accepting it costs **Public interest** and **Standing** with every Flagship sponsor. It's always optional. The more public interest a station has, the more often they're offered: there's more to spend.
 _Avoid_: Evil contract, black-market job
 
 **Experiment**:
-A piece of science a **Contract** asks for: so many hours of lab work under conditions such as steady power and a set temperature. Its quality, from 0 to 100%, is how well those conditions held while it ran, and scales its reward. Its results still have to be sent to Earth.
+A piece of science a **Contract** asks for: so many hours of lab work under conditions such as steady power and a set temperature, free of **Disturbance**. Its quality, from 0 to 100%, is how well those conditions held while it ran, and scales its reward. Its results still have to be sent to Earth.
 _Avoid_: Research (for a single experiment), study
+
+**Disturbance**:
+Activity that spoils an **Experiment** while it lasts: a spacecraft docking or unloading at or beside its lab, a **Spacewalk** from a module beside it, or a crowded lab.
+_Avoid_: Vibration, noise, interference
+
+**Visiting payload**:
+A **Sponsor**'s small module or experiment that docks at a **Docking port** for a set number of **Orbits**, using the **Station**'s power, cooling and data, then leaves.
+_Avoid_: Guest module, cargo
 
 **Public interest**:
 How much the public cares about the **Station**. It rises with **Research contract** results, fades slowly without them, falls with failures, sets the **Funding**, and unlocks some upgrades.
@@ -283,7 +343,7 @@ A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by
 _Avoid_: Tech, research (as a verb for this)
 
 **Mission control**:
-An **Unlock** in the second **Chapter** that raises the **Contract limit** from 3 to 5: a capability on Earth, developed like any other, never a **Module** on the **Station**. Not the Control centre, which is a module.
+An **Unlock** in the second **Chapter** that raises the **Contract limit** by two: a capability on Earth, developed like any other, never a **Module** on the **Station**. Not the Control centre, which is a module.
 _Avoid_: Control room, ops centre
 
 **Funding**:
@@ -357,10 +417,6 @@ _Avoid_: Impact, meteor
 **Shielding**:
 Protection fitted to a **Module** that makes **Debris strikes** less likely to do damage. It matters most on the front of the **Station**.
 _Avoid_: Armour, whipple (fine in flavour text)
-
-**Hatch**:
-The door on a **Connection** between two **Pressurised Modules**. Closing it cuts the **Connection** out of the air **Network**, sealing off a **Leak** or a **Fire**.
-_Avoid_: Door, bulkhead
 
 **Leak**:
 A hole in a **Module** that lets its air out, faster the bigger it is. Crew must find it, then patch it with **Spare parts**; until then its **Hatches** can be closed.

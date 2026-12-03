@@ -241,8 +241,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   const life = stationReadings(station).lifeSupport;
   const air = life.modules[module.id];
   if (air) {
-    const bedsFree = life.beds - life.crew;
-    const roomFree = type.maxCrew - module.crew;
+    // Visitors take beds and room too (#147).
+    const bedsFree = life.beds - life.crew - life.visitors;
+    const roomFree = type.maxCrew - module.crew - (module.visitors ?? 0);
     const name = type.name.toLowerCase();
     const nameOf = (id: number) => {
       const m = station.modules.find((x) => x.id === id);
@@ -278,6 +279,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         `<button type="button" ${plus} aria-label="One more crew">+</button>` +
         `</span></dd>`,
     );
+    if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}: guests, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.
     const others = station.modules.filter((m) => m.id !== module.id && m.crew > 0);
     if (others.length > 0 && roomFree > 0) {

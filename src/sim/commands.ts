@@ -11,7 +11,10 @@ import {
 import type { GridCell, Rotation } from "./geometry";
 import { decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
 import { developUnlock, type UnlockRejection } from "./unlocks";
-import { abandonContract, acceptContract, assignExperiment, decideComplication, type ContractRejection, type RackRef } from "./contracts";
+import { abandonContract, acceptContract } from "./contracts";
+import { decideComplication } from "./complications";
+import type { ContractRejection } from "./contractResult";
+import { assignExperiment, type RackRef } from "./experiments";
 import { cancelJob, moveJob, queueInstall, queueRemoval, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
@@ -327,7 +330,7 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (to.attachment?.stage === "docking") {
     return { ok: false, reason: "docking", message: "It's still docking. Crew can go aboard once it has docked." };
   }
-  if (to.crew + 1 > type.maxCrew) {
+  if (to.crew + (to.visitors ?? 0) + 1 > type.maxCrew) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
   }
   const modules = station.modules.map((m) =>

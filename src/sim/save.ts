@@ -6,9 +6,12 @@ import {
   UNLOCKS,
   type UnlockId,
   CONTRACTS,
+  PROGRAMMES,
+  type ProgrammeId,
   type Contract,
   type Goal,
   type Hold,
+  type HostTerms,
   type RewardChoice,
   type Complication,
   type ContractId,
@@ -50,7 +53,10 @@ import {
   type Fields,
   type Reader,
 } from "./schema";
-import { contractById, type ContractRun, type ExperimentRun, type Offer } from "./contracts";
+import { contractById, type ContractRun } from "./contracts";
+import type { Offer } from "./board";
+import type { ExperimentRun } from "./experiments";
+import type { HostRun } from "./hosting";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { holdFields, isHoldKind } from "./challenge";
@@ -169,6 +175,9 @@ function readModule(value: unknown, index: number): PlacedModule {
     hardpoints: mounts("hardpoints", moduleType.hardpoints.length, "external"),
     crew: wholeNumber(m.crew, `modules.${index}.crew`),
     ...(m.attachment === undefined ? {} : { attachment: readAttachment(m.attachment, `modules.${index}.attachment`) }),
+    // A Host contract's payload or visitors' capsule (#147); older saves have none.
+    ...(m.hostFor === undefined ? {} : { hostFor: wholeNumber(m.hostFor, `modules.${index}.hostFor`) }),
+    ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
   };
 }
 
@@ -279,7 +288,20 @@ const CAMPAIGN: Fields<Campaign> = {
   nextContractId: absentAs(wholeNumber, () => 1),
   // Campaigns saved before docking have no arrivals waiting.
   arrivals: absentAs(
-    list(shape<Campaign["arrivals"][number]>({ id: wholeNumber, module: moduleType, crew: optional(wholeNumber), cargo: optional(readCargoAt), rotation: flag })),
+    list(
+      shape<Campaign["arrivals"][number]>({
+        id: wholeNumber,
+        module: moduleType,
+        crew: optional(wholeNumber),
+        cargo: optional(readCargoAt),
+        rotation: flag,
+        // Host contracts' guests (#147); older saves have none.
+        hostFor: optional(wholeNumber),
+        visitors: optional(wholeNumber),
+        // A kept module to re-berth (#148).
+        reberth: flag,
+      }),
+    ),
     () => [],
   ),
   nextArrivalId: absentAs(wholeNumber, () => 1),
@@ -326,6 +348,14 @@ const CAMPAIGN: Fields<Campaign> = {
   developed: absentAs(list(unlockId), () => []),
   // Campaigns saved before reward choices have no money off.
   discounts: absentAs(list(shape<Campaign["discounts"][number]>({ unlock: unlockId, money: amount })), () => []),
+  // Campaigns saved before rewards in kind (#148) have no launch credit and no crew joining.
+  launchCredit: absentAs(amount, () => 0),
+  crewJoining: absentAs(wholeNumber, () => 0),
+  // Campaigns saved before programmes (#149) have none under way.
+  programmes: absentAs(list(readProgrammeStep), () => []),
+  programmesEnded: absentAs(list(programmeId), () => []),
+  // Campaigns saved before controversial work (#150): no sponsor has cooled.
+  cooled: absentAs(list(text), () => []),
   // Campaigns saved before sponsor standing: every sponsor is new.
   standing: absentAs(recordOf(wholeNumber), () => ({})),
   // Campaigns saved before contracts rested have none resting.
@@ -386,9 +416,14 @@ function readContract(value: unknown, field: string): Contract {
     return fail(`Part of the save is broken: ${field}.goals.${i} isn't a goal the game knows.`);
   });
   const e = k.experiment === undefined ? undefined : object(k.experiment, `${field}.experiment`);
+  // Contracts saved before kinds of work: an experiment makes it an Experiment contract, otherwise Service.
+  const works = ["service", "build", "host", "experiment"] as const;
+  const work = k.work === undefined ? (k.experiment === undefined ? "service" : "experiment") : works.find((w) => w === k.work);
+  if (!work) fail(`Part of the save is broken: ${field}.work isn't a kind of work the game knows.`);
   return {
     id: text(k.id, "id"),
     kind: k.kind,
+    work,
     sponsor: text(k.sponsor, "sponsor"),
     title: text(k.title, "title"),
     brief: text(k.brief, "brief"),
@@ -404,6 +439,8 @@ function readContract(value: unknown, field: string): Contract {
             minC: finite(e.minC, `${field}.experiment.minC`),
             maxC: finite(e.maxC, `${field}.experiment.maxC`),
             dataGB: amount(e.dataGB, `${field}.experiment.dataGB`),
+            // Experiments saved before pass marks were their own (#146) pass at EXPERIMENT_PASS.
+            ...(e.pass === undefined ? {} : { pass: amount(e.pass, `${field}.experiment.pass`) }),
           },
         }
       : {}),
@@ -414,7 +451,61 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.complication === undefined ? {} : { complication: readComplication(k.complication, `${field}.complication`, terms) }),
     ...(k.starter === true ? { starter: true } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
+    // Contracts saved before sponsor tiers (#145) have no tier, bonus or pitch.
+    ...(k.tier === undefined
+      ? {}
+      : { tier: k.tier === "local" || k.tier === "national" || k.tier === "flagship" ? k.tier : fail(`Part of the save is broken: ${field}.tier isn't a tier the game knows.`) }),
+    ...(k.bonus === undefined ? {} : { bonus: readBonus(k.bonus, `${field}.bonus`) }),
+    ...(k.pitch === undefined ? {} : { pitch: text(k.pitch, "pitch") }),
+    // Contracts saved before hosting (#147) host nothing.
+    ...(k.host === undefined ? {} : { host: readHost(k.host, `${field}.host`) }),
+    // Contracts saved before #149 aren't retainers, rush offers or programme steps.
+    ...(k.retainer === undefined ? {} : { retainer: { perOrbit: amount(object(k.retainer, `${field}.retainer`).perOrbit, `${field}.retainer.perOrbit`) } }),
+    ...(k.rush === true ? { rush: true as const } : {}),
+    ...(k.programme === undefined ? {} : { programme: readProgrammeStep(k.programme, `${field}.programme`) }),
+    ...(k.controversial === undefined
+      ? {}
+      : { controversial: { publicInterest: amount(object(k.controversial, `${field}.controversial`).publicInterest, `${field}.controversial.publicInterest`) } }),
   };
+}
+
+function programmeId(v: unknown, field: string): ProgrammeId {
+  return typeof v === "string" && v in PROGRAMMES ? (v as ProgrammeId) : fail(`Part of the save is broken: ${field} isn't a programme the game knows.`);
+}
+
+/** A programme and its step (#149). */
+function readProgrammeStep(value: unknown, field: string): { id: ProgrammeId; step: number } {
+  const p = object(value, field);
+  const id = programmeId(p.id, `${field}.id`);
+  const step = wholeNumber(p.step, `${field}.step`);
+  if (step >= PROGRAMMES[id].steps.length) fail(`Part of the save is broken: ${field}.step is past the programme's end.`);
+  return { id, step };
+}
+
+/** A Host contract's guests: a payload, or visitors with a wish (#147). */
+function readHost(value: unknown, field: string): HostTerms {
+  const h = object(value, field);
+  const stay = wholeNumber(h.stay, `${field}.stay`);
+  if (h.kind === "payload") {
+    if (h.module !== undefined && h.module !== "large-payload") fail(`Part of the save is broken: ${field}.module isn't a payload the game knows.`);
+    return { kind: "payload", stay, ...(h.module === "large-payload" ? { module: "large-payload" as const } : {}) };
+  }
+  if (h.kind === "visitors") {
+    return {
+      kind: "visitors",
+      stay,
+      visitors: wholeNumber(h.visitors, `${field}.visitors`),
+      ...(h.wish === undefined ? {} : { wish: readHold(h.wish, `${field}.wish`) }),
+    };
+  }
+  return fail(`Part of the save is broken: ${field}.kind isn't something to host the game knows.`);
+}
+
+/** A leaning's bonus on a contract (#145). */
+function readBonus(value: unknown, field: string): NonNullable<Contract["bonus"]> {
+  const b = object(value, field);
+  if (b.for !== "speed" && b.for !== "quality" && b.for !== "reliability") fail(`Part of the save is broken: ${field}.for isn't valid.`);
+  return { for: b.for, money: amount(b.money, `${field}.money`), publicInterest: amount(b.publicInterest, `${field}.publicInterest`) };
 }
 
 /** A contract's hold, of any kind the game knows. */
@@ -461,6 +552,14 @@ function readRewardChoice(value: unknown, field: string): RewardChoice {
   if (r.kind === "money") return { kind: "money", money: amount(r.money, `${field}.money`) };
   if (r.kind === "interest") return { kind: "interest", publicInterest: amount(r.publicInterest, `${field}.publicInterest`) };
   if (r.kind === "discount") return { kind: "discount", unlock: unlockIdOf(r.unlock, `${field}.unlock`), money: amount(r.money, `${field}.money`) };
+  if (r.kind === "supplies") return { kind: "supplies", food: amount(r.food, `${field}.food`), water: amount(r.water, `${field}.water`) };
+  if (r.kind === "launch") return { kind: "launch", credit: amount(r.credit, `${field}.credit`) };
+  if (r.kind === "crew") return { kind: "crew" };
+  if (r.kind === "prototype") {
+    if (typeof r.equipment !== "string" || !(r.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+    return { kind: "prototype", equipment: r.equipment as EquipmentTypeId, money: amount(r.money, `${field}.money`) };
+  }
+  if (r.kind === "module") return { kind: "module", module: moduleTypeOf(r.module, `${field}.module`), money: amount(r.money, `${field}.money`) };
   return fail(`Part of the save is broken: ${field} isn't a reward the game knows.`);
 }
 
@@ -470,6 +569,7 @@ function readOffer(value: unknown, field: string): Offer {
     offerId: wholeNumber(o.offerId, `${field}.offerId`),
     contract: readContract(o.contract, `${field}.contract`),
     ...(o.teaser === true ? { teaser: true } : {}),
+    ...(o.withdrawAt === undefined ? {} : { withdrawAt: wholeNumber(o.withdrawAt, `${field}.withdrawAt`) }),
   };
 }
 
@@ -491,6 +591,19 @@ function readContractRun(value: unknown, field: string): ContractRun {
         ? { complication: r.complication }
         : fail(`Part of the save is broken: ${field}.complication isn't valid.`)),
     ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
+    ...(r.lapsed === true ? { lapsed: true as const } : {}),
+    ...(r.host === undefined ? {} : { host: readHostRun(r.host, `${field}.host`) }),
+    ...(r.retainer === undefined ? {} : { retainer: { lapses: wholeNumber(object(r.retainer, `${field}.retainer`).lapses, `${field}.retainer.lapses`) } }),
+  };
+}
+
+/** A Host contract's guests on their way, waiting or staying (#147). */
+function readHostRun(value: unknown, field: string): HostRun {
+  const h = object(value, field);
+  return {
+    arrives: wholeNumber(h.arrives, `${field}.arrives`),
+    stayed: wholeNumber(h.stayed, `${field}.stayed`),
+    ...(h.arrived === true ? { arrived: true as const } : {}),
   };
 }
 
@@ -558,6 +671,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     },
     paid: amount(l.paid, `${field}.paid`),
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
+    ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
   };
 }
 

@@ -27,6 +27,7 @@ import {
   EXPERIMENT_PASS,
   UNLOCKS,
   CHAPTERS,
+  CONTRACT_TEMPLATES,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -140,15 +141,15 @@ describe.each(modules)("module %s", (_id, type) => {
     expect(type.seats > 0 ? spacecraft : true).toBe(true);
   });
 
-  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub or a cargo ship", () => {
+  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub, a cargo ship or a visiting payload", () => {
     const spacecraft = type.ports.every((p) => "kind" in p && p.kind === "docking");
-    expect(type.orderable).toBe(!spacecraft && type.name !== "Docking hub");
-    expect(type.buildable).toBe(type.name !== "Docking hub" && type.name !== "Cargo ship");
+    expect(type.orderable).toBe(!spacecraft && !["Docking hub", "Expandable module"].includes(type.name));
+    expect(type.buildable).toBe(!["Docking hub", "Cargo ship", "Visiting payload", "Large payload"].includes(type.name));
   });
 
-  it("M7: its own systems draw no more than 0.2 kW per cell", () => {
+  it("M7: its own systems draw no more than 0.2 kW per cell; a visiting payload, up to 2 kW", () => {
     expect(type.draw).toBeGreaterThanOrEqual(0);
-    expect(type.draw).toBeLessThanOrEqual(0.2 * cells + 1e-9);
+    expect(type.draw).toBeLessThanOrEqual(["Visiting payload", "Large payload"].includes(type.name) ? 2 : 0.2 * cells + 1e-9);
   });
 });
 
@@ -278,6 +279,19 @@ describe("contracts (rule C2)", () => {
     if (c.kind === "commercial") expect(c.reward.money).toBeGreaterThan(c.penalty.money);
   });
 
+  it("each has a kind of work: an experiment makes it an Experiment contract", () => {
+    for (const c of [...CONTRACTS, ...CONTRACT_TEMPLATES]) {
+      expect(["service", "build", "host", "experiment"], c.id).toContain(c.work);
+      const experiment = "experiment" in c || ("demands" in c && c.demands.some((d) => d.kind === "experiment"));
+      expect(c.work === "experiment", c.id).toBe(experiment);
+    }
+  });
+
+  it("Service and Build templates are offered from chapter 1", () => {
+    for (const work of ["service", "build"] as const) expect(CONTRACT_TEMPLATES.some((t) => t.work === work && t.fromChapter === 1), work).toBe(true);
+    expect(CONTRACT_TEMPLATES.filter((t) => t.work === "build").length).toBeGreaterThanOrEqual(4);
+  });
+
   it("there are enough for a full board, and a starter for the first one", () => {
     expect(CONTRACTS.length).toBeGreaterThan(BOARD.max);
     expect(CONTRACTS.some((c) => "starter" in c && c.starter)).toBe(true);
@@ -322,8 +336,8 @@ describe("unlocks (rule U2)", () => {
     expect(u.price > 0).toBe(u.orbits > 0);
   });
 
-  it("every module the campaign can't start with is behind an unlock, except spacecraft and the docking hub", () => {
-    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "docking-hub"];
+  it("every module the campaign can't start with is behind an unlock, except spacecraft, the docking hub and a story contract's module", () => {
+    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "payload", "large-payload", "expandable", "docking-hub"];
     const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });

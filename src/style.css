@@ -422,7 +422,21 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .contract .standing { text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .contract .standing-1 { color: var(--good); }
 .contract .standing-2 { color: var(--sun); }
+.contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.offer-detail .pitch { font-style: italic; color: var(--muted); }
+.offer-detail .bonus { color: var(--good); }
+/* The Contracts window's tabs: the board, and the sponsors met (#145). */
+.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
+.tabs button { width: auto; padding: 2px 10px; }
+.tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
 .contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+/* Contract shapes (#149): a rush offer, a retainer, a programme's step. */
+.contract .controversial { color: var(--bad); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; font-weight: bold; }
+.contract .rush { color: var(--warning); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; font-weight: bold; }
+.contract .retainer, .contract .programme { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.offer-detail .withdraw { color: var(--warning); }
 
 /* The campaign's chapter: milestones and mission control's briefing. */
 .chapter-title { margin: 0 0 4px; font-size: 12px; font-weight: bold; }
@@ -622,6 +636,24 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .contract.teaser { opacity: 0.55; }
 .contract.withdrawn { opacity: 0.5; }
 .contract .withdrawn { color: var(--muted); }
+/* An offer's face (#144): a click opens the detail; the one being shown is marked. */
+.contract.offer { cursor: pointer; }
+.contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
+.contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+/* A choice of reward: its buttons take a row of their own under the face. */
+.contract.offer .face-actions:has(.reward-choices) { grid-column: 1 / -1; justify-content: flex-start; }
+/* On a touchscreen, accepting is deliberate: Accept is in the detail a tap opens. */
+@media (hover: none) { .contract.offer .face-actions { display: none; } }
+/* An offer's detail, beside the contracts window. */
+.offer-detail { width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; z-index: 3; font-size: 11px; line-height: 1.4; }
+.offer-detail[hidden] { display: none; }
+.offer-detail h2 { margin: 0; font-size: 12px; }
+.offer-detail h3 { margin: 6px 0 2px; font-size: 10px; font-weight: normal; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+.offer-detail p { margin: 4px 0; }
+.offer-detail small { color: var(--muted); }
+.offer-detail .needs-list { list-style: none; margin: 0; padding: 0; }
+.offer-detail .detail-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.offer-detail .detail-actions button { width: auto; padding: 2px 8px; }
 .contract .new { color: var(--good); }
 .contract.teaser .needs { color: var(--warning); }
 .needs-line .need { white-space: nowrap; }

@@ -213,7 +213,8 @@ describe("contracts as data", () => {
 describe("contract rewards", () => {
   it("are small for contracts the starting station already meets: they're a first step, not a living", () => {
     for (const c of CONTRACTS) {
-      if (c.kind !== "commercial" || c.goals.length > 0) continue;
+      // A Host contract is never met already: its guests still have to come and stay.
+      if (c.kind !== "commercial" || c.goals.length > 0 || "host" in c) continue;
       const progress = report(accept(offering(c.id))).contracts[0];
       if (progress?.holds.every((h) => h.met)) expect(c.reward.money).toBeLessThanOrEqual(5);
     }
@@ -234,7 +235,7 @@ describe("a completed contract", () => {
     expect(rest?.until).toBeGreaterThan(done.tick);
     // Fresh boards with many different draws, while it rests and after.
     const boards = (from: Station) =>
-      Array.from({ length: 12 }, (_, seed) => fillBoard({ ...from, campaign: { ...campaign(from), board: [], random: seed + 1 } }, "fresh").board.map((o) => o.contract.template)).flat();
+      Array.from({ length: 40 }, (_, seed) => fillBoard({ ...from, campaign: { ...campaign(from), board: [], random: seed + 1 } }, "fresh").board.map((o) => o.contract.template)).flat();
     const rested = advance(done, (rest?.until ?? 0) + 1 - done.tick);
 
     expect(boards(done)).not.toContain("crew-health");
@@ -286,7 +287,7 @@ describe("a board the station can meet", () => {
   it("adds an orbit's new offer from contracts it could meet, none resting", () => {
     // Take what it can meet, up to the limit, so the board is empty but for any teaser.
     let station = createCampaign(1);
-    for (const o of report(station).board.filter((x) => !x.teaser).slice(0, BOARD.running)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
+    for (const o of report(station).board.filter((x) => !x.teaser).slice(0, report(station).runningLimit)) station = accepted(applyCommand(station, { type: "accept-contract", offerId: o.offerId }));
     // Past the limit, what's left is cleared.
     const cleared = { ...station, campaign: { ...campaign(station), board: campaign(station).board.filter((o) => o.teaser) } };
     const resting = { ...cleared, campaign: { ...campaign(cleared), resting: [{ contract: "optics-coating", until: 10 * TICKS_PER_ORBIT }] } };

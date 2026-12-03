@@ -72,7 +72,7 @@ export function heatFlows(station: Station, power: PowerReport): HeatReport {
   for (const m of station.modules) {
     modules[m.id] = {
       temperature: temperatureOf(station, m.id),
-      made: (power.modules[m.id]?.draw ?? 0) + m.crew * CREW.heatKw,
+      made: (power.modules[m.id]?.draw ?? 0) + (m.crew + (m.visitors ?? 0)) * CREW.heatKw,
       removed: 0,
       leaked: 0,
     };

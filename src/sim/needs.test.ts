@@ -11,7 +11,16 @@ const wanting = (fields: Partial<Contract>): Contract => ({ ...sleep, holds: [],
 const needsOf = (station: Station, fields: Partial<Contract>) => offerNeeds(station, wanting(fields));
 
 /** For each kind of hold: one the starting station meets and one it doesn't, and the need's words. */
-const CASES: { [K in Hold["kind"]]: { met: Extract<Hold, { kind: K }>; unmet: Extract<Hold, { kind: K }>; text: string } } = {
+// The hub's east port taken by a cargo ship; an antenna on the truss; 6 crew in 4 beds.
+const portsFull: Station = { ...start, modules: [...start.modules, { id: 99, type: "cargo-ship" as const, position: { x: 1, y: 0 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 0 }] };
+const truss = start.modules.find((m) => m.type === "truss");
+const withAntenna: Station = { ...start, modules: start.modules.map((m) => (m === truss ? { ...m, hardpoints: ["solar-panel", "solar-panel", "antenna", "radiator"] as typeof m.hardpoints } : m)) };
+const crowded: Station = { ...start, modules: start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 6 } : m)) };
+
+/** For each kind of hold: one the starting station meets and one it doesn't (on `metOn` and `unmetOn` if given), and the need's words. */
+const CASES: {
+  [K in Hold["kind"]]: { met: Extract<Hold, { kind: K }>; unmet: Extract<Hold, { kind: K }>; text: string; metOn?: Station; unmetOn?: Station };
+} = {
   crew: { met: { kind: "crew", atLeast: 2 }, unmet: { kind: "crew", atLeast: 4 }, text: "4 crew" },
   racks: { met: { kind: "racks", atLeast: 0 }, unmet: { kind: "racks", atLeast: 2 }, text: "2 lab racks working" },
   coolerThan: { met: { kind: "coolerThan", celsius: 40 }, unmet: { kind: "coolerThan", celsius: 10 }, text: "every module below 10 °C" },
@@ -19,6 +28,11 @@ const CASES: { [K in Hold["kind"]]: { met: Extract<Hold, { kind: K }>; unmet: Ex
   online: { met: { kind: "online", module: "habitat" }, unmet: { kind: "online", module: "lab" }, text: "the lab online" },
   portsFree: { met: { kind: "portsFree", atLeast: 1 }, unmet: { kind: "portsFree", atLeast: 20 }, text: "20 docking ports free" },
   moduleCooler: { met: { kind: "moduleCooler", module: "habitat", celsius: 40 }, unmet: { kind: "moduleCooler", module: "lab", celsius: 23 }, text: "the lab below 23 °C" },
+  // A payload's, before it has docked (#147): what the station could offer one now.
+  payloadPowered: { met: { kind: "payloadPowered" }, unmet: { kind: "payloadPowered" }, text: "a free docking port, powered, for the payload", unmetOn: portsFull },
+  payloadCooler: { met: { kind: "payloadCooler", celsius: 40 }, unmet: { kind: "payloadCooler", celsius: 10 }, text: "cooling to keep the payload below 10 °C" },
+  payloadLinked: { met: { kind: "payloadLinked" }, unmet: { kind: "payloadLinked" }, text: "an antenna for the payload's data", metOn: withAntenna },
+  housed: { met: { kind: "housed" }, unmet: { kind: "housed" }, text: "a bed for everyone aboard", unmetOn: crowded },
 };
 
 describe("an offer's needs", () => {
@@ -26,9 +40,9 @@ describe("an offer's needs", () => {
     expect(Object.keys(CASES).sort()).toEqual([...holdKinds()].sort());
   });
 
-  it.each(Object.entries(CASES))("a %s hold: ticked when the station meets it, crossed when not, in a few words", (_kind, { met, unmet, text }) => {
-    expect(needsOf(start, { holds: [met] })).toEqual([{ text: expect.any(String), met: true }]);
-    expect(needsOf(start, { holds: [unmet] })).toEqual([{ text, met: false }]);
+  it.each(Object.entries(CASES))("a %s hold: ticked when the station meets it, crossed when not, in a few words", (_kind, { met, unmet, text, metOn, unmetOn }) => {
+    expect(needsOf(metOn ?? start, { holds: [met] })).toEqual([{ text: expect.any(String), met: true }]);
+    expect(needsOf(unmetOn ?? start, { holds: [unmet] })).toEqual([{ text, met: false }]);
   });
 
   it("a goal of data sent needs an antenna", () => {

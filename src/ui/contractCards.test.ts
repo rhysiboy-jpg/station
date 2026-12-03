@@ -12,7 +12,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords } from "./contractCards";
+import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -30,15 +30,19 @@ const offering = (...board: { offerId: number; contract: Contract; teaser?: true
 };
 
 describe("contract cards", () => {
-  it("an offer: its title, sponsor and standing, a Story tag, its terms, and Accept sending accept-contract", () => {
+  it("an offer's face: its title, sponsor and standing, its flags, its pay and a Needs verdict, and Accept sending accept-contract", () => {
     const [card] = cardsOf(offering({ offerId: 5, contract: contractById("sleep-study") })).cards;
     expect(card).toMatchObject({
       state: "offer",
       title: "Sleep study",
       sponsor: "Halden Biomedical",
       standing: { level: 1, word: "trusted" },
-      tags: [{ text: "Story", className: "story" }],
-      terms: "6 orbits · pays $4.0M · fee $1.0M",
+      tags: [
+        { text: "Service", className: "work work-service" },
+        { text: "Story", className: "story" },
+      ],
+      offerId: 5,
+      face: { pay: "pays $4.0M", verdict: { text: "✓ Ready", ready: true } },
       actions: [{ label: "Accept", command: { type: "accept-contract", offerId: 5 } }],
     });
   });
@@ -46,7 +50,8 @@ describe("contract cards", () => {
   it("a choice of reward: one button per reward, each accepting with its own", () => {
     const contract: Contract = { ...contractById("sleep-study"), rewardChoices: [{ kind: "money", money: 6 }, { kind: "interest", publicInterest: 3 }] };
     const [card] = cardsOf(offering({ offerId: 5, contract })).cards;
-    expect(card?.terms).toBe("6 orbits · choose a reward · fee $1.0M");
+    expect(card?.face?.pay).toBe("a choice of 2 rewards");
+    expect(card?.detail?.terms).toBe("6 orbits · fee $1.0M if it's missed");
     expect(card?.actions).toEqual([
       { label: "Take $6.0M", title: "Accept, for $6.0M", command: { type: "accept-contract", offerId: 5, reward: 0 } },
       { label: "Take +3 interest", title: "Accept, for +3 interest", command: { type: "accept-contract", offerId: 5, reward: 1 } },
@@ -56,7 +61,7 @@ describe("contract cards", () => {
   it("a teaser comes last, tagged Needs a lab, with Accept disabled", () => {
     const { cards } = cardsOf(offering({ offerId: 7, contract: contractById("cool-flames"), teaser: true }, { offerId: 5, contract: contractById("sleep-study") }));
     expect(cards.map((c) => c.state)).toEqual(["offer", "teaser"]);
-    expect(cards[1]).toMatchObject({ tags: [{ text: "Needs a lab" }, { text: "Story" }], actions: [{ label: "Accept", command: null }] });
+    expect(cards[1]).toMatchObject({ tags: [{ text: "Experiment" }, { text: "Needs a lab" }, { text: "Story" }], actions: [{ label: "Accept", command: null }] });
   });
 
   it("a running contract: time left and what it pays, a light per hold, and Abandon", () => {
@@ -91,7 +96,7 @@ describe("contract cards", () => {
   it("says when the board is empty, how many are running of the limit, and how offers come", () => {
     expect(cardsOf(offering()).notes).toEqual([
       "No offers right now.",
-      "Running 0 of 3 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.",
+      "Running 0 of 2 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.",
     ]);
   });
 
@@ -99,8 +104,8 @@ describe("contract cards", () => {
     const research = { ...contractById("sleep-study"), id: "r", title: "Research", holds: [{ kind: "crew" as const, atLeast: 2 }], experiment: { rackHours: 6, minC: 19, maxC: 23, dataGB: 2 } };
     const crewy = { ...contractById("sleep-study"), id: "c", title: "Crewy", holds: [{ kind: "crew" as const, atLeast: 4 }] };
     const cards = cardsOf(offering({ offerId: 1, contract: crewy }, { offerId: 2, contract: research, teaser: true })).cards;
-    expect(cards.find((c) => c.title === "Crewy")?.needs).toEqual([{ text: "4 crew", met: false }]);
-    expect(cards.find((c) => c.state === "teaser")?.needs).toEqual([
+    expect(cards.find((c) => c.title === "Crewy")?.detail?.needs).toEqual([{ text: "4 crew", met: false }]);
+    expect(cards.find((c) => c.state === "teaser")?.detail?.needs).toEqual([
       { text: "a lab", met: false },
       { text: "a lab rack in it", met: false },
       { text: "the lab at 19–23 °C", met: false },
@@ -108,12 +113,77 @@ describe("contract cards", () => {
     ]);
   });
 
+  it("an offer's verdict: ready, or how many needs to sort, naming the first (#144)", () => {
+    const crewy = { ...contractById("sleep-study"), id: "c", title: "Crewy", holds: [{ kind: "crew" as const, atLeast: 4 }] };
+    const teaser = { ...contractById("cool-flames"), holds: [{ kind: "crew" as const, atLeast: 2 }] };
+    const cards = cardsOf(offering({ offerId: 1, contract: crewy }, { offerId: 2, contract: teaser, teaser: true })).cards;
+    expect(cards[0]?.face?.verdict).toEqual({ text: "✗ 1 to sort: 4 crew", ready: false });
+    expect(cards[1]?.face?.verdict).toEqual({ text: "✗ 3 to sort: a lab", ready: false });
+    expect(verdictOf([])).toEqual({ text: "✓ Ready", ready: true });
+  });
+
+  it("an offer's detail: its brief, every Need, its length and what's at risk (#144)", () => {
+    const [service, research] = cardsOf(offering({ offerId: 5, contract: contractById("sleep-study") }, { offerId: 6, contract: contractById("cool-flames") })).cards;
+    expect(service?.detail).toEqual({
+      brief: contractById("sleep-study").brief,
+      needs: [{ text: "2 crew", met: true }],
+      terms: "6 orbits · fee $1.0M if it's missed",
+    });
+    expect(research?.face?.pay).toBe("up to $2.0M and +6 interest, by quality");
+    expect(research?.detail?.terms).toBe("18 orbits · −3 interest if it fails");
+  });
+
+  it("a running card has no face or detail: its lights and bars stay on it", () => {
+    const station = ok(applyCommand(offering({ offerId: 5, contract: contractById("sleep-study") }), { type: "accept-contract", offerId: 5 }));
+    const [card] = cardsOf(station).cards;
+    expect(card?.state).toBe("running");
+    expect(card?.face).toBeUndefined();
+    expect(card?.detail).toBeUndefined();
+    expect(card?.terms).toMatch(/orbits left/);
+  });
+
   it("at the running limit, an offer's Accept is disabled, saying why (#123)", () => {
     const studies = Array.from({ length: 4 }, (_, i) => ({ offerId: 10 + i, contract: { ...contractById("sleep-study"), id: `s${i}`, title: `Study ${i}`, orbits: 20 } }));
-    const full = [10, 11, 12].reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), offering(...studies));
+    const full = [10, 11].reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), offering(...studies));
     const offer = cardsOf(full).cards.find((c) => c.state === "offer");
-    expect(offer?.actions).toEqual([{ label: "Accept", title: "3 contracts are running, the most at once. Mission control raises the limit to 5.", command: null }]);
-    expect(cardsOf(full).notes).toContain("Running 3 of 3 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.");
+    expect(offer?.actions).toEqual([{ label: "Accept", title: "2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.", command: null }]);
+    expect(cardsOf(full).notes).toContain("Running 2 of 2 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.");
+  });
+});
+
+describe("sponsors (#145)", () => {
+  it("an offer shows its sponsor's tier, and its detail the pitch and the leaning's bonus", () => {
+    const contract: Contract = { ...contractById("sleep-study"), tier: "national", pitch: "Please quote the reference number in all correspondence.", bonus: { for: "reliability", money: 1, publicInterest: 0 } };
+    const [card] = cardsOf(offering({ offerId: 5, contract })).cards;
+    expect(card?.tier).toBe("National");
+    expect(card?.detail).toMatchObject({ pitch: "Please quote the reference number in all correspondence.", bonus: "$1.0M more for no lapses" });
+    // A story sponsor's tier is its own.
+    const [story] = cardsOf(offering({ offerId: 6, contract: contractById("bone-cells") })).cards;
+    expect(story?.tier).toBe("National");
+  });
+
+  it("the Sponsors tab: each sponsor met with tier, standing and progress, leaning and what it offers, and the tiers' thresholds", () => {
+    const page = sponsorsPage({
+      publicInterest: 45,
+      sponsors: [
+        { name: "Nordvik Space Agency", tier: "national", works: ["build", "service"], rewards: "speed", standing: 1, cooled: false },
+        { name: "Linmouth College", tier: "local", works: ["experiment", "host"], rewards: "quality", standing: 0, cooled: false },
+        { name: "Varga Telecom Global", tier: "flagship", works: ["service", "build"], rewards: "reliability", standing: 2, cooled: false },
+      ],
+    });
+    expect(page.cards[0]).toEqual({
+      name: "Nordvik Space Agency",
+      tier: "National",
+      standing: { level: 1, word: "trusted", title: "Trusted: bigger offers, better paid" },
+      progress: "Meet one more of their contracts to be favoured",
+      leaning: "Offers mostly build and service work · rewards finishing early",
+      offers: "Bigger offers, paying 1.5× Local rates, 15% more for your standing",
+    });
+    expect(page.cards[1]).toMatchObject({ progress: "Meet one more of their contracts to be trusted", leaning: "Offers mostly experiment and hosting work · rewards 80% quality or better", offers: "Its usual offers, paying Local rates" });
+    expect(page.cards[2]).toMatchObject({ progress: "The highest standing", offers: "Its biggest offers, paying 2.2× Local rates, 30% more for your standing" });
+    expect(page.tiers).toBe("Local sponsors always offer; National ones from public interest 40; Flagship ones from 65. Public interest is 45, so Local and National sponsors offer.");
+    expect(page.empty).toBeNull();
+    expect(sponsorsPage({ publicInterest: 30, sponsors: [] }).empty).toMatch(/No sponsors met yet/);
   });
 });
 

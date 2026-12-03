@@ -12,10 +12,11 @@ import {
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_WINDOWS_AHEAD,
   SUPPLY_COSTS,
+  type EquipmentType,
   type EquipmentTypeId,
   type LaunchVehicleId,
 } from "./content";
-import { bedsOf, crewOf, type Station } from "./station";
+import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
 import { moduleUnlocked } from "./unlocks";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -46,6 +47,8 @@ export interface LaunchOrder {
   paid: number;
   /** The tick it was booked; changing it keeps this. Absent in saves from before #135. */
   booked?: number;
+  /** $M of launch credit spent on it (#148), given back if it's cancelled. */
+  credit?: number;
 }
 
 export interface LaunchReport extends LaunchOrder {
@@ -70,7 +73,8 @@ export function launchWindowsAfter(tick: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => (first + i) * WINDOW_TICKS);
 }
 
-const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats, 0);
+// A visitors' capsule's seats are theirs (#147).
+const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
 
 const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTypeId, number][];
 
@@ -152,6 +156,8 @@ function checkManifest(m: Manifest): Manifest | string {
   const equipment: Manifest["equipment"] = {};
   for (const [id, n] of Object.entries(m.equipment)) {
     if (!(id in EQUIPMENT_TYPES)) return "That launch lists equipment the game doesn't know.";
+    // Prototypes are won, never bought (#148).
+    if ((EQUIPMENT_TYPES[id as EquipmentTypeId] as EquipmentType).prototype && m.equipment[id as EquipmentTypeId]) return `The ${EQUIPMENT_TYPES[id as EquipmentTypeId].name.toLowerCase()} is a prototype: it can't be ordered.`;
     if (n === undefined || n === 0) continue;
     if (!Number.isInteger(n) || n < 0) return "Equipment comes in whole pieces.";
     equipment[id as EquipmentTypeId] = n;
@@ -211,13 +217,15 @@ export function bookLaunch(
     if (manifest.rotation && leaving > crewOf(station.modules)) {
       return refuse("no-room-for-crew", `A rotation replaces old crew: there ${crewOf(station.modules) === 1 ? "is" : "are"} only ${crewOf(station.modules)} aboard to go home.`);
     }
-    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0);
+    // Crew won as a reward join the next crew launch (#148).
+    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0) + c.crewJoining;
     const seatsComing =
       others.reduce((sum, l) => sum + (l.manifest.crew ? LAUNCH_VEHICLES[l.vehicle].seats : 0), 0) +
       c.arrivals.reduce((sum, a) => sum + MODULE_TYPES[a.module].seats, 0);
     const crew = crewOf(station.modules) + coming + manifest.crew - leaving;
     const seats = seatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
-    const beds = bedsOf(station.modules);
+    // Visitors sleep in beds too (#147).
+    const beds = bedsOf(station.modules) - visitorsOf(station.modules);
     if (crew > Math.min(beds, seats)) {
       return refuse(
         "no-room-for-crew",
@@ -234,11 +242,22 @@ export function bookLaunch(
     if (station.tick >= old.window) return refuse("launched", "That launch has already lifted off.");
   }
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
-  const price = launchPrice(vehicle, manifest);
+  // Launch credit won as a reward comes off the vehicle (#148); a change gives back what the old one used first.
+  const creditHeld = c.launchCredit + (old?.credit ?? 0);
+  const credit = Math.min(creditHeld, LAUNCH_VEHICLES[vehicle].price);
+  const price = launchPrice(vehicle, manifest) - credit;
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 
-  const order: LaunchOrder = { id: old?.id ?? c.nextLaunchId, vehicle, window, manifest, paid: price, booked: old ? (old.booked ?? station.tick) : station.tick };
+  const order: LaunchOrder = {
+    id: old?.id ?? c.nextLaunchId,
+    vehicle,
+    window,
+    manifest,
+    paid: price,
+    booked: old ? (old.booked ?? station.tick) : station.tick,
+    ...(credit > 0 ? { credit } : {}),
+  };
   const launches = old ? c.launches.map((l) => (l.id === old.id ? order : l)) : [...c.launches, order];
   return {
     ok: true,
@@ -248,6 +267,7 @@ export function bookLaunch(
         ...moneyMoved(c, { source: "launches", amount: (old?.paid ?? 0) - price, title: LAUNCH_VEHICLES[vehicle].name }),
         launches,
         nextLaunchId: old ? c.nextLaunchId : c.nextLaunchId + 1,
+        launchCredit: creditHeld - credit,
       },
     },
   };
@@ -266,6 +286,7 @@ export function cancelLaunch(station: Station, launchId: number): Result {
       campaign: {
         ...moneyMoved(c, { source: "launches", amount: order.paid, title: `${LAUNCH_VEHICLES[order.vehicle].name}, cancelled` }),
         launches: c.launches.filter((l) => l.id !== launchId),
+        launchCredit: c.launchCredit + (order.credit ?? 0),
       },
     },
   };

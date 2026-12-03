@@ -1,0 +1,202 @@
+// Host contracts (#147): a sponsor's Visiting payload or Visitors, launched
+// free, docked at a port the player picks, judged while they stay, and gone
+// when the contract ends, freeing the port.
+import { describe, expect, it } from "vitest";
+import {
+  advance,
+  applyCommand,
+  campaignOf,
+  contractById,
+  createCampaign,
+  DOCKING_TICKS,
+  dockingSpots,
+  failureOf,
+  freeDockingPorts,
+  HOSTING,
+  hostArrival,
+  lifeSupportOf,
+  loadStation,
+  runningLimit,
+  saveStation,
+  stationReadings,
+  TICKS_PER_ORBIT,
+  type CommandResult,
+  type Contract,
+  type Hold,
+  type Station,
+} from "./index";
+import { contractCards } from "../ui/contractCards";
+
+const ok = (result: CommandResult): Station => {
+  if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
+  return result.station;
+};
+const campaign = (station: Station) => station.campaign as NonNullable<Station["campaign"]>;
+
+/** A Host contract: its guests stay `stay` orbits, judged by `holds`. */
+function hosting(host: Contract["host"] & object, holds: Hold[]): Contract {
+  return {
+    ...contractById("sleep-study"),
+    id: "host-test",
+    work: "host",
+    title: "Hosting test",
+    holds,
+    host,
+    orbits: host.stay + HOSTING.slackOrbits,
+    reward: { money: 10, publicInterest: 0 },
+    penalty: { money: 3, publicInterest: 0 },
+  };
+}
+
+/** The starting campaign, with this contract accepted at tick 0. */
+function accepted(contract: Contract, station: Station = createCampaign(1)): Station {
+  const offered = { ...station, campaign: { ...campaign(station), board: [{ offerId: 9, contract }] } };
+  return ok(applyCommand(offered, { type: "accept-contract", offerId: 9 }));
+}
+
+/** On to the tick its guests arrive, then docked at the first free port and joined. */
+function arrived(station: Station): Station {
+  const run = campaign(station).contracts[0];
+  return advance(station, (run?.host?.arrives ?? 0) - station.tick);
+}
+function docked(station: Station): Station {
+  const waiting = arrived(station);
+  const arrival = campaign(waiting).arrivals[0];
+  if (!arrival) throw new Error("nothing arrived");
+  const spot = dockingSpots(waiting, arrival.id)[0];
+  if (!spot) throw new Error("no free docking port");
+  return advance(ok(applyCommand(waiting, { type: "dock", arrivalId: arrival.id, position: spot.position, rotation: spot.rotation })), DOCKING_TICKS + 1);
+}
+
+const payload = hosting({ kind: "payload", stay: 2 }, [{ kind: "payloadPowered" }, { kind: "payloadCooler", celsius: 40 }]);
+
+describe("a visiting payload", () => {
+  it("is launched free by its sponsor and arrives at the first window after acceptance, plus the transit", () => {
+    const start = createCampaign(1);
+    const s = accepted(payload, start);
+    expect(campaign(s).money).toBe(campaign(start).money);
+    expect(campaign(s).launches).toEqual([]);
+    expect(campaign(s).contracts[0]?.host).toEqual({ arrives: hostArrival(0), stayed: 0 });
+    // The first window is 2 orbits away and the transit 2 more.
+    expect(hostArrival(0)).toBe(4 * TICKS_PER_ORBIT);
+
+    const there = arrived(s);
+    expect(campaign(there).arrivals).toEqual([{ id: expect.any(Number), module: "payload", hostFor: campaign(s).contracts[0]?.id }]);
+    expect(campaign(there).news.at(-1)?.text).toMatch(/payload has arrived for “Hosting test”\. Choose a docking port/);
+  });
+
+  it("docks at the port picked, draws power there, and is judged by its holds while it stays", () => {
+    const s = docked(accepted(payload));
+    const module = s.modules.find((m) => m.type === "payload");
+    expect(module).toMatchObject({ position: { x: 1, y: 0 }, hostFor: campaign(s).contracts[0]?.id });
+    expect(module?.attachment).toBeUndefined();
+    const k = stationReadings(s).campaign?.contracts[0];
+    expect(k?.host).toMatchObject({ kind: "payload", state: "staying", stay: 2 });
+    expect(k?.holds.map((h) => [h.label, h.met])).toEqual([
+      ["The payload powered", true],
+      ["The payload below 40 °C", true],
+    ]);
+    expect(k?.holds[0]?.moduleId).toBe(module?.id);
+  });
+
+  it("when its stay is done, is met and paid, then leaves, freeing its port", () => {
+    const s = docked(accepted(payload));
+    const ports = freeDockingPorts(s);
+    const done = advance(s, 2 * TICKS_PER_ORBIT + 1);
+    expect(campaign(done).contracts).toEqual([]);
+    expect(campaign(done).outcomes.at(-1)).toMatchObject({ title: "Hosting test", met: true, money: 10 });
+    expect(done.modules.some((m) => m.type === "payload")).toBe(false);
+    expect(freeDockingPorts(done)).toBe(ports + 1);
+    expect(campaign(done).news.map((n) => n.text)).toContain("The visiting payload has left, freeing its docking port.");
+  });
+
+  it("fails if a payload hold breaks for too long while it's docked, and leaves", () => {
+    const hot = hosting({ kind: "payload", stay: 3 }, [{ kind: "payloadCooler", celsius: 5 }]);
+    const done = advance(docked(accepted(hot)), TICKS_PER_ORBIT);
+    expect(campaign(done).outcomes.at(-1)).toMatchObject({ met: false, reason: '"The payload below 5 °C" broke for too long' });
+    expect(done.modules.some((m) => m.type === "payload")).toBe(false);
+  });
+
+  it("waiting for a port, lets time run: its holds aren't judged, and it fails at the deadline, leaving the queue", () => {
+    const waiting = arrived(accepted(payload));
+    expect(stationReadings(waiting).campaign?.contracts[0]?.host?.state).toBe("waiting");
+    const end = advance(waiting, (payload.orbits - 4) * TICKS_PER_ORBIT);
+    expect(campaign(end).outcomes.at(-1)).toMatchObject({ met: false, reason: "the payload never docked for their stay" });
+    expect(campaign(end).arrivals).toEqual([]);
+  });
+
+  it("is sent home if the contract is abandoned", () => {
+    const s = docked(accepted(payload));
+    const id = campaign(s).contracts[0]?.id ?? 0;
+    const gone = advance(ok(applyCommand(s, { type: "abandon-contract", contractId: id })), 1);
+    expect(gone.modules.some((m) => m.type === "payload")).toBe(false);
+  });
+});
+
+const visitors = (n: number, wish?: Hold) => hosting({ kind: "visitors", stay: 2, visitors: n, ...(wish ? { wish } : {}) }, [{ kind: "housed" }]);
+
+describe("visitors", () => {
+  it("arrive in their own capsule, which docks as no one's escape vehicle and asks no decision", () => {
+    const s = docked(accepted(visitors(2)));
+    const capsule = s.modules.find((m) => m.hostFor !== undefined);
+    expect(capsule).toMatchObject({ type: "crew-vehicle", crew: 0, visitors: 2 });
+    expect(campaign(s).decisions).toEqual([]);
+  });
+
+  it("count for beds, air, food and water, but not as crew: no jobs, and no rise in the contract limit", () => {
+    const before = createCampaign(1);
+    const s = docked(accepted(visitors(2)));
+    const life = lifeSupportOf(s);
+    expect(life).toMatchObject({ crew: 2, visitors: 2, beds: 4 });
+    expect(stationReadings(s).campaign?.contracts[0]?.holds[0]).toMatchObject({ label: "A bed for everyone aboard", met: true, now: "0 beds spare" });
+    expect(runningLimit(s)).toBe(runningLimit(before));
+    // Four people eat twice what two do.
+    const eaten = (station: Station) => campaign(station).cargo.food - campaign(advance(station, 100)).cargo.food;
+    const crewOnly = advance(accepted(visitors(2)), s.tick);
+    expect(eaten(s)).toBeCloseTo(2 * eaten(crewOnly), 6);
+    // They breathe in their capsule, which the station's fans keep fresh.
+    const later = advance(s, TICKS_PER_ORBIT);
+    const capsule = later.modules.find((m) => m.hostFor !== undefined);
+    expect(failureOf(later).modules[capsule?.id ?? 0]?.level).toBe("ok");
+  });
+
+  it("with more visitors than beds, break the bed hold and fail", () => {
+    const done = advance(docked(accepted(visitors(4))), TICKS_PER_ORBIT);
+    expect(campaign(done).outcomes.at(-1)).toMatchObject({ met: false, reason: '"A bed for everyone aboard" broke for too long' });
+    expect(done.modules.some((m) => m.hostFor !== undefined)).toBe(false);
+  });
+
+  it("pay a bonus for a wish met at the end of their stay, and go home in their capsule", () => {
+    const wishing = (wish: Hold) => campaign(advance(docked(accepted(visitors(1, wish))), 2 * TICKS_PER_ORBIT + 1));
+    const met = wishing({ kind: "fitted", equipment: "solar-panel", atLeast: 1 });
+    expect(met.outcomes.at(-1)).toMatchObject({ met: true, money: 10 + 10 * HOSTING.wishBonus });
+    expect(met.news.map((n) => n.text)).toContain("The visitors have gone home in their capsule, freeing its docking port.");
+    const unmet = wishing({ kind: "racks", atLeast: 1 });
+    expect(unmet.outcomes.at(-1)).toMatchObject({ met: true, money: 10 });
+  });
+});
+
+describe("a Host offer's detail", () => {
+  it("shows the payback for visitors needing beds the station hasn't got", () => {
+    const base = createCampaign(1);
+    const s = { ...base, campaign: { ...campaign(base), board: [{ offerId: 9, contract: visitors(4) }] } };
+    const report = campaignOf(s);
+    if (!report) throw new Error("not a campaign");
+    const detail = contractCards(s, report).cards[0]?.detail;
+    // 4 beds, 2 crew: 2 spare of the 4 needed. A habitat costs $90M, launched on a $110M module carrier.
+    expect(detail?.needs).toContainEqual({ text: "4 spare beds for the visitors", met: false, payback: "a habitat: $200.0M · pays back in 20 visits" });
+    expect(detail?.needs).toContainEqual({ text: "a free docking port for their capsule", met: true });
+    expect(detail?.host?.[0]).toBe("4 visitors, in their own capsule: launched free at the next window, staying 2 orbits once docked.");
+  });
+});
+
+describe("a save mid-visit", () => {
+  it("loads and carries on as if it hadn't been saved", () => {
+    for (const s of [arrived(accepted(visitors(2))), advance(docked(accepted(visitors(2))), TICKS_PER_ORBIT)]) {
+      const loaded = loadStation(saveStation(s));
+      expect(loaded).toEqual({ ok: true, station: s });
+      if (!loaded.ok) continue;
+      expect(advance(loaded.station, TICKS_PER_ORBIT + 5)).toEqual(advance(s, TICKS_PER_ORBIT + 5));
+    }
+  });
+});

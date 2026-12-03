@@ -42,8 +42,33 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
   await contracts.getByLabel("Rack for Cool flames").selectOption({ index: 1 });
   await expect(contracts).toContainText("Rack tended by crew");
+  await expect(contracts).toContainText("✓ Lab undisturbed");
   await page.locator('[data-speed="10"]').click();
   await expect(contracts).toContainText(/Quality 100%/);
+});
+
+test("in a campaign, an experiment card names what's disturbing its lab (#146)", async ({ page }) => {
+  // The lab below the life support module, with all 4 crew in it: its crew room is full.
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const lab = {
+    id: base.nextModuleId,
+    type: "lab" as const,
+    position: { x: 1, y: 6 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
+    hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
+    crew: 4,
+  };
+  const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
+  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract: contractById("cool-flames") }] } };
+  await load(page, ready, "crowded.json");
+  const contracts = await win(page, "contracts");
+  await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
+  await contracts.getByLabel("Rack for Cool flames").selectOption({ index: 1 });
+  await expect(contracts.locator(".running li.warn", { hasText: "Disturbed" })).toHaveText("✗ Disturbed: the lab is crowded: 4 of 4 crew");
+  await page.locator('[data-speed="10"]').click();
+  await expect(contracts).toContainText(/Quality 0%/);
 });
 
 test("in a campaign, picks a reward when accepting a contract that offers a choice", async ({ page }) => {
@@ -102,7 +127,8 @@ test("in a campaign, a layout-based contract is offered, accepted, and shows its
   await load(page, { ...base, campaign: { ...c, board: [{ offerId: 90, contract }] } }, "layout.json");
   const contracts = await win(page, "contracts");
   const offer = contracts.locator(".offer", { hasText: "Docking trial" });
-  await expect(offer).toContainText("1 docking port free");
+  await offer.hover();
+  await expect(page.locator("#offer-detail .needs-list")).toContainText("1 docking port free");
   await offer.locator("button[data-accept]").first().click();
   const hold = contracts.locator(".running", { hasText: "Docking trial" }).locator(".hold");
   await expect(hold).toContainText("1 docking port free");
@@ -132,9 +158,9 @@ test("in a campaign, in chapter 2 before a lab, research shows as one greyed tea
   await expect(teaser).toHaveCount(1);
   await expect(teaser).toContainText("Needs a lab");
   await expect(teaser.getByRole("button", { name: "Accept" })).toBeDisabled();
-  // Its Needs line crosses the lab it doesn't have (#124); every offer has one.
-  await expect(teaser.locator(".needs-line .need.bad", { hasText: "✗ a lab" }).first()).toBeVisible();
-  await expect(contracts.locator(".offer:not(.teaser) .needs-line").first()).toContainText("Needs: ");
+  // Its Needs verdict names the lab it doesn't have (#124, #144); every offer has one.
+  await expect(teaser.locator(".verdict.bad")).toContainText(/✗ \d+ to sort: a lab/);
+  await expect(contracts.locator(".offer:not(.teaser) .verdict").first()).toHaveText(/^(✓ Ready|✗ \d+ to sort: .+)$/);
 
   // Take one offer; within an orbit a new one takes its place.
   const open = contracts.locator(".offer:not(.teaser)");
@@ -192,14 +218,14 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
   await expect(page.locator("#window")).toBeVisible();
 });
 
-test("in a campaign, at 3 running contracts an offer can't be accepted, and the board says why (#123)", async ({ page }) => {
+test("in a campaign, at the contract limit an offer can't be accepted, and the board says why (#123, #143)", async ({ page }) => {
   await load(page, atContractLimit(), "full.json");
   const contracts = await win(page, "contracts");
-  const offer = contracts.locator(".offer", { hasText: "Study 3" });
+  const offer = contracts.locator(".offer", { hasText: "Study 2" });
   const accept = offer.getByRole("button", { name: "Accept" });
   await expect(accept).toBeDisabled();
-  await expect(accept).toHaveAttribute("title", "3 contracts are running, the most at once. Mission control raises the limit to 5.");
-  await expect(contracts).toContainText("Running 3 of 3 at most.");
+  await expect(accept).toHaveAttribute("title", "2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
+  await expect(contracts).toContainText("Running 2 of 2 at most.");
 });
 
 test("in a campaign, the Money window breaks each orbit's money down, a payout and funding included (#122)", async ({ page }) => {
@@ -376,11 +402,115 @@ test("in a campaign, a generated offer reads properly and can be accepted", asyn
   const generated = contracts.locator(".offer:not(.teaser)", { hasNotText: "Sleep study" }).first();
   await expect(generated).toBeVisible();
   const text = (await generated.textContent()) ?? "";
-  // A title and sponsor, a one-sentence brief ending in a full stop, and its terms.
-  expect(text).toMatch(/\d+ orbits · ((pays \$\d+(\.\d)?M|choose a reward) · fee \$\d+(\.\d)?M|research)/);
+  // A title and sponsor, what it pays, and a Needs verdict.
+  expect(text).toMatch(/pays \$\d+(\.\d)?M|a choice of \d rewards/);
   expect(text).not.toMatch(/[{}]/);
+  // Its detail, on hover: a one-sentence brief ending in a full stop, and its terms.
+  await generated.hover();
+  const detail = page.locator("#offer-detail");
+  await expect(detail.locator(".brief")).toHaveText(/^[A-Z][^{}]*\.$/);
+  // A retainer (#149) has no end date: its terms say when it's free to end.
+  await expect(detail.locator(".terms")).toContainText(/\d+ orbits · fee \$\d+(\.\d)?M if it's missed|No end date · paid each orbit its holds are met/);
+  // Its kind of work, tagged.
+  await expect(generated.locator(".work")).toHaveText(/^(Service|Build)$/);
   const title = (await generated.locator("strong").textContent()) ?? "";
   // Accept, or its first reward if it offers a choice.
   await generated.locator("button[data-accept]").first().click();
   await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
+  await expect(contracts.locator(".running", { hasText: title }).locator(".work")).toHaveText(/^(Service|Build)$/);
+});
+
+test("in a campaign, hovering an offer shows its detail beside the window, and a click pins it (#144)", async ({ page }) => {
+  await load(page, atContractLimit(), "full.json");
+  const contracts = await win(page, "contracts");
+  const detail = page.locator("#offer-detail");
+  const offer = contracts.locator(".offer", { hasText: "Study 2" });
+  await expect(detail).toBeHidden();
+  // The face: pay and one Needs verdict, no brief.
+  await expect(offer.locator(".pay")).toHaveText("pays $4.0M");
+  await expect(offer.locator(".verdict")).toHaveText("✓ Ready");
+  await expect(offer).not.toContainText("wearable");
+
+  await offer.hover();
+  await expect(detail).toBeVisible();
+  await expect(detail.locator("h2")).toHaveText("Study 2");
+  await expect(detail.locator(".needs-list")).toContainText("✓ 2 crew");
+  await expect(detail.locator(".terms")).toContainText("20 orbits · fee $1.0M if it's missed");
+  // Beside the window, not over it.
+  const w = await page.locator("#window").boundingBox();
+  const d = await detail.boundingBox();
+  expect(d && w && d.x >= w.x + w.width).toBe(true);
+  // Moving away hides it.
+  await page.mouse.move(1300, 450);
+  await expect(detail).toBeHidden();
+
+  // A click pins it: it stays when the pointer leaves, until its ✕.
+  await offer.locator("strong").click();
+  await page.mouse.move(1300, 450);
+  await expect(detail).toBeVisible();
+  await expect(offer).toHaveAttribute("aria-expanded", "true");
+  await detail.getByRole("button", { name: "Close" }).click();
+  await expect(detail).toBeHidden();
+});
+
+test.describe("on a touchscreen", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 1024, height: 768 } });
+
+  test("a tap opens an offer's detail, and Accept inside it takes the offer (#144)", async ({ page }) => {
+    await load(page, sleepStudyRunning(0, false), "touch.json");
+    const contracts = await win(page, "contracts");
+    const offer = contracts.locator(".offer:not(.teaser)").first();
+    const title = (await offer.locator("strong").textContent()) ?? "";
+    // Nothing is hover-only: Accept isn't on the face.
+    await expect(offer.locator("button[data-accept]").first()).toBeHidden();
+    await offer.locator("strong").tap();
+    const detail = page.locator("#offer-detail");
+    await expect(detail).toBeVisible();
+    await expect(detail.locator("h2")).toHaveText(title);
+    await detail.locator("button[data-accept]").first().tap();
+    await expect(detail).toBeHidden();
+    await expect(contracts.locator(".running", { hasText: title })).toBeVisible();
+  });
+});
+
+test("in a campaign, the Sponsors tab lists each sponsor met, with its tier, standing, leaning and what each tier needs (#145)", async ({ page }) => {
+  await load(page, sleepStudyRunning(0), "sponsors.json");
+  const contracts = await win(page, "contracts");
+  await contracts.getByRole("tab", { name: "Sponsors" }).click();
+  const halden = contracts.locator(".sponsor", { hasText: "Halden Biomedical" });
+  await expect(halden).toContainText("Local");
+  await expect(halden.locator(".standing")).toHaveText("new");
+  await expect(halden).toContainText("Meet one more of their contracts to be trusted");
+  await expect(halden).toContainText("Offers mostly service work · rewards no lapses");
+  await expect(contracts.locator(".tiers-note")).toContainText("National ones from public interest 40");
+  // Back to the contracts.
+  await contracts.getByRole("tab", { name: "Contracts" }).click();
+  await expect(contracts.locator(".running", { hasText: "Sleep study" })).toBeVisible();
+});
+
+test("in a campaign, a Host offer for visitors shows their stay, and the payback of the beds it needs (#147)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const contract = {
+    ...contractById("sleep-study"),
+    id: "guests",
+    title: "Guest scientists",
+    work: "host" as const,
+    holds: [{ kind: "housed" as const }],
+    host: { kind: "visitors" as const, visitors: 4, stay: 3 },
+    orbits: 9,
+    reward: { money: 10, publicInterest: 0 },
+  };
+  await load(page, { ...base, campaign: { ...c, board: [{ offerId: 91, contract }] } }, "guests.json");
+  const contracts = await win(page, "contracts");
+  const offer = contracts.locator(".offer", { hasText: "Guest scientists" });
+  await expect(offer.locator(".work")).toHaveText("Host");
+  await offer.hover();
+  const detail = page.locator("#offer-detail");
+  await expect(detail.locator(".host")).toContainText("4 visitors, in their own capsule: launched free at the next window, staying 3 orbits once docked.");
+  await expect(detail.locator(".needs-list")).toContainText("✗ 4 spare beds for the visitors");
+  await expect(detail.locator(".payback")).toHaveText("a habitat: $200.0M · pays back in 20 visits");
+  // Accepted, its card says when the visitors arrive.
+  await offer.locator("button[data-accept]").first().click();
+  await expect(contracts.locator(".running", { hasText: "Guest scientists" })).toContainText(/The visitors arrive in \d\.\d orbits/);
 });

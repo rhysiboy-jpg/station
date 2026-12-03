@@ -68,7 +68,9 @@ const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Re
  */
 export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = GROUP_ORDER.map((title) => ({
   title,
+  // Prototypes are won, never ordered (#148).
   items: (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
+    if ((EQUIPMENT_TYPES[id] as { prototype?: true }).prototype) return false;
     const role = primaryRole(id);
     return role !== undefined && ROLE_GROUP[role] === title;
   }),
@@ -169,7 +171,10 @@ export interface PlanView {
   window: number;
   mass: number;
   massLimit: number | null;
+  /** What it costs, less any launch credit. */
   price: number;
+  /** Launch credit coming off it, won as a contract reward (#148). */
+  credit: number;
   /** Already paid for the launch being changed. */
   paid: number;
   moneyAfter: number;
@@ -199,8 +204,11 @@ export function planView(station: Station, plan: Plan): PlanView {
           ? "The cheapest vehicle that can carry it is picked once something is on it."
           : pick.message;
   const mass = manifestMass(m);
-  const price = vehicle ? launchPrice(vehicle, m) : 0;
-  const paid = plan.launchId === null ? 0 : (c?.launches.find((l) => l.id === plan.launchId)?.paid ?? 0);
+  const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
+  // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
+  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), LAUNCH_VEHICLES[vehicle].price) : 0;
+  const price = vehicle ? launchPrice(vehicle, m) - credit : 0;
+  const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null
       ? { type: "order-launch", vehicle, window, manifest: m }
@@ -239,6 +247,7 @@ export function planView(station: Station, plan: Plan): PlanView {
     mass,
     massLimit: vehicle ? LAUNCH_VEHICLES[vehicle].massLimit : null,
     price,
+    credit,
     paid,
     moneyAfter: (c?.money ?? 0) + paid - price,
     blockers,

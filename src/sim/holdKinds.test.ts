@@ -29,6 +29,10 @@ const SAMPLES: Hold[] = [
   { kind: "online", module: "lab" },
   { kind: "portsFree", atLeast: 1 },
   { kind: "moduleCooler", module: "habitat", celsius: 22 },
+  { kind: "payloadPowered" },
+  { kind: "payloadCooler", celsius: 25 },
+  { kind: "payloadLinked" },
+  { kind: "housed" },
 ];
 
 const ok = (result: CommandResult): Station => {
