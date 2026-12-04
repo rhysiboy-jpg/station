@@ -23,6 +23,8 @@ import {
   LAUNCH_VEHICLES,
   SUPPLY_COSTS,
   PATCH_SPARES,
+  SERVICE_SPARES,
+  WEAR,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
@@ -248,14 +250,32 @@ describe("debris strikes (rule R7)", () => {
     expect(outcomes.small).toBeGreaterThan(Math.max(outcomes.large, outcomes.equipment));
   });
 
-  it("repairs take 10 to 30 kg of spare parts, for every piece of external equipment but shielding", () => {
+  it("repairs take 10 to 30 kg of spare parts, for every piece of equipment but shielding (R8)", () => {
     for (const [id, type] of equipment) {
       const kg = REPAIR_SPARES[id as keyof typeof REPAIR_SPARES];
-      if (type.mount === "external" && id !== "shielding") {
+      if (type.shields === undefined) {
         expect(kg).toBeGreaterThanOrEqual(10);
         expect(kg).toBeLessThanOrEqual(30);
       } else expect(kg).toBeUndefined();
     }
+  });
+});
+
+describe("wear (rule R8)", () => {
+  it("is paced in data: wears out in tens of orbits, nothing fails below half worn, failures climb to under one an orbit", () => {
+    expect(WEAR.orbitsToWearOut).toBeGreaterThanOrEqual(20);
+    expect(WEAR.safeBelow).toBeGreaterThan(0);
+    expect(WEAR.safeBelow).toBeLessThan(1);
+    expect(WEAR.failuresPerOrbit).toBeGreaterThan(0);
+    expect(WEAR.failuresPerOrbit).toBeLessThan(1);
+    expect(WEAR.startingWear.min).toBeGreaterThanOrEqual(0);
+    expect(WEAR.startingWear.max).toBeLessThanOrEqual(WEAR.safeBelow);
+    expect(WEAR.startingWear.min).toBeLessThan(WEAR.startingWear.max);
+  });
+
+  it("a service costs less than any repair", () => {
+    expect(SERVICE_SPARES).toBeGreaterThan(0);
+    for (const kg of Object.values(REPAIR_SPARES)) expect(SERVICE_SPARES).toBeLessThan(kg as number);
   });
 });
 

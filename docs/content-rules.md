@@ -57,7 +57,9 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R6. Spare parts** (#156) are a supply by the kg, launched like food and water and kept in the **Cargo hold**. Crew use them on a job: patching a **Leak** (more for a large one) and, later, repairing damaged **Equipment**. A job takes its spares from the hold when it's queued, and gives them back if it's cancelled, as an install does its equipment. They cost more per kg than food or water (they're machined parts, not bulk goods), but mass is the real limit: spares compete with **Shielding** and equipment for room on a launch. **[tested]**
 
-**R7. Debris strikes** (#158) are paced and weighted in data (`DEBRIS`), never in code. A strike's side is weighted by the **Attitude** (front, each flank, rear), and its outcome (a small **Leak**, a large one, or damaged external equipment) by weights that each sum to 1. Most are small leaks: the hunt is the game, and a large leak or lost panel is the bad day. Repairing damaged external equipment takes a spacewalk and 10 to 30 kg of **Spare parts** (`REPAIR_SPARES`), more for bigger or costlier pieces. **Shielding** is never damaged: it took the strike. **[tested]**
+**R7. Debris strikes** (#158) are paced and weighted in data (`DEBRIS`), never in code. A strike's side is weighted by the **Attitude** (front, each flank, rear), and its outcome (a small **Leak**, a large one, or damaged external equipment) by weights that each sum to 1. Most are small leaks: the hunt is the game, and a large leak or lost panel is the bad day. Repairing damaged external equipment takes a spacewalk and 10 to 30 kg of **Spare parts** (`REPAIR_SPARES`, see R8). **Shielding** is never damaged: it took the strike. **[tested]**
+
+**R8. Wear** (#164) is paced in data (`WEAR`), never in code, and only from chapter 4, "Keep it running": never before it, in the sandbox or in challenges. Every piece of **Equipment** but **Shielding** (passive, and never damaged) wears while it runs, from none to fully worn in `WEAR.orbitsToWearOut` orbits; shed or offline, it doesn't. Wear changes nothing until a failure: below `WEAR.safeBelow` (half worn) nothing fails, and past it the chance climbs to `WEAR.failuresPerOrbit` an orbit at full wear, rolled on a seeded generator of the failures' own, so contracts and debris don't shift them. A failure leaves the piece **Damaged**. A **Service** (`SERVICE_SPARES`, 5 kg) clears wear before it fails; a Repair clears it after. Both are a **Spacewalk** for external equipment and inside work for internal. Every piece but shielding has a Repair price in `REPAIR_SPARES`, 10 to 30 kg, more for bigger or costlier pieces, and a service always costs less than a repair. **[tested]**
 
 ## Modules
 
@@ -241,6 +243,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Module and equipment figures | `MODULE_TYPES`, `EQUIPMENT_TYPES` in `content.ts` |
 | Crew needs | `CREW` |
 | Priorities and battery floors | `BATTERY_FLOORS`, `MODULE_SYSTEMS_PRIORITY`, `LOWEST_PRIORITY` |
+| Wear, failures and servicing | `WEAR`, `SERVICE_SPARES`, `REPAIR_SPARES` |
 | Warning limits and grace | `TEMPERATURE_LIMITS`, `AIR_LIMITS`, `WATER_LOW_FRACTION`, `FOOD_LOW_ORBITS`, `OFFLINE_AFTER_TICKS` |
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |

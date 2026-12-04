@@ -114,9 +114,9 @@ interface Pack {
  */
 function loadsOf(station: Station, module: PlacedModule): Load[] {
   if (isOffline(station, module.id)) return [];
-  // Damaged external equipment (#158) draws nothing and does nothing until repaired.
+  // Damaged equipment (#158, #164) draws nothing and does nothing until repaired.
   const fitted = (list: (keyof typeof EQUIPMENT_TYPES | null)[], kind: MountRef["kind"]): Load[] =>
-    list.flatMap((e, index) => (e && !(kind === "hardpoint" && isDamaged(station, module.id, index)) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : []));
+    list.flatMap((e, index) => (e && !isDamaged(station, module.id, index, kind) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : []));
   const equipment = [...fitted(module.slots, "slot"), ...fitted(module.hardpoints, "hardpoint")];
   // A stable sort keeps slot-then-hardpoint order within each tier.
   equipment.sort((a, b) => a.priority - b.priority);
@@ -127,7 +127,7 @@ function packsOf(station: Station, module: PlacedModule): Pack[] {
   if (isOffline(station, module.id)) return [];
   return module.slots.flatMap((equipment, slot) => {
     const capacity = equipment ? (EQUIPMENT_TYPES[equipment] as { storage?: number }).storage : undefined;
-    if (!capacity) return [];
+    if (!capacity || isDamaged(station, module.id, slot, "slot")) return [];
     const key = batteryKey(module.id, slot);
     return [{ key, capacity, charge: Math.min(station.batteries[key] ?? 0, capacity) }];
   });

@@ -462,6 +462,14 @@ Chapter 3 ends at the crossing, so 3b becomes **chapter 4, "Keep it running"**: 
 - **Milestones:** service a first piece of equipment; put out a first fire with extinguishers; hold public interest at 70; come through the stand-down without being **Abandoned**.
 - **Left out:** pressure tanks, docking mishaps, module wear, Easy and Hard tuning; the Control centre and crew roles stay in 3c.
 
+Built (#164), and decided while building:
+
+- **Internal equipment can now be Damaged and repaired**, as inside work: wear fails it like external equipment. Its repair prices join `REPAIR_SPARES` (data storage 10 kg, battery 15, lab rack 20, oxygen generator and water recycler 30). A damaged battery stores nothing.
+- **Shielding doesn't wear**: it's passive, and never damaged (R7).
+- **Durations:** a service inside is 120 ticks (a tenth of an orbit), an inside repair 240; outside, both take a spacewalk's time to that hardpoint.
+- **Chapter 4 brings 30 kg of spare parts**, enough for a few services before the first launch.
+- **Failure odds at full wear** are a hazard of 0.25 an orbit, so a fully worn piece fails within an orbit about 22% of the time.
+
 ## Deferred
 
 Revisit after the prototype has been played:

@@ -13,10 +13,12 @@ import {
   type PlacedPort,
   type Station,
   stationReadings,
+  moduleWear,
+  WEAR,
 } from "../sim";
 import { levelColour, palette } from "./palette";
 
-export type OverlayKind = "power" | "heat" | "air" | "water" | "data" | "bottlenecks";
+export type OverlayKind = "power" | "heat" | "air" | "water" | "data" | "bottlenecks" | "wear";
 
 export const OVERLAYS: { kind: OverlayKind; name: string; key: string }[] = [
   { kind: "power", name: "Power", key: "p" },
@@ -25,6 +27,8 @@ export const OVERLAYS: { kind: OverlayKind; name: string; key: string }[] = [
   { kind: "water", name: "Water", key: "u" },
   { kind: "data", name: "Data", key: "t" },
   { kind: "bottlenecks", name: "Limits", key: "b" },
+  // From chapter 4 (#164): each module by its most worn equipment.
+  { kind: "wear", name: "Wear", key: "e" },
 ];
 
 /** An overlay's key as it's written for the player: "P". */
@@ -153,6 +157,18 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
           tint: short ? palette.warning : palette.label,
           figure: short ? "power short" : undefined,
           figureColour: palette.warning,
+        };
+      }
+      break;
+    }
+    case "wear": {
+      // Each module by its most worn piece (#164): yellow when due for service, red when something's damaged.
+      for (const [id, worst] of Object.entries(moduleWear(station))) {
+        const level = worst >= 1 && station.damaged.some((k) => k.startsWith(`${id}:`)) ? "red" : worst >= WEAR.safeBelow ? "yellow" : "ok";
+        overlay[Number(id)] = {
+          tint: levelColour(level, palette.label),
+          figure: level === "red" ? "damaged" : `wear ${Math.round(worst * 100)}%`,
+          figureColour: levelColour(level, palette.label),
         };
       }
       break;

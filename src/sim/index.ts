@@ -43,6 +43,7 @@ export { orbitOf, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECON
 export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
+export { equipmentName, mountKey } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun, Attachment } from "./station";
 export { applyCommand, crewSourceFor, lockedFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
@@ -105,6 +106,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   PUBLIC_INTEREST_EVENTS,
   NOMINAL_PRESSURE_KPA,
   PATCH_SPARES,
+  SERVICE_SPARES,
+  WEAR,
   PRESSURE_LIMITS,
   LEAKS,
   ATTITUDE,
@@ -164,4 +167,5 @@ export { leakAlerts, pressureOf, withLeak, type LeakAlert } from "./leaks";
 export type { Leak } from "./station";
 export { ATTITUDES, exposureOf, facesOf, facingOf, frontShielding, manoeuvring, type Attitude, type FaceExposure, type Facing, type ModuleExposure } from "./attitude";
 export { damageKey, debrisStrike, isDamaged, stepDebris, type DebrisState, type Strike, type StrikeOutcome } from "./debris";
+export { dueForService, failureChancePerOrbit, moduleWear, startWear, wearOf, wearRuns, wornPieces, type FailureState, type WornPiece } from "./wear";
 export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";

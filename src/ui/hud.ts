@@ -37,7 +37,12 @@ import {
   type LeakAlert,
   PATCH_SPARES,
   REPAIR_SPARES,
+  SERVICE_SPARES,
+  WEAR,
   isDamaged,
+  wearOf,
+  wearRuns,
+  equipmentName,
 } from "../sim";
 
 
@@ -192,8 +197,10 @@ export interface InspectorActions {
   sendHome(moduleId: ModuleId): void;
   /** Queue crew to search a module for a leak, or to patch a found one (#156). */
   leakJob(moduleId: ModuleId, job: "find-leak" | "patch"): void;
-  /** Queue repairing damaged equipment on a hardpoint (#158). */
-  repair(moduleId: ModuleId, hardpoint: number): void;
+  /** Queue repairing damaged equipment (#158, #164). */
+  repair(moduleId: ModuleId, mount: MountRef): void;
+  /** Queue servicing worn equipment (#164). */
+  service(moduleId: ModuleId, mount: MountRef): void;
   /** Say why something can't be done, next to the control the player tried. */
   explain(near: Element, text: string): void;
   close(): void;
@@ -358,7 +365,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
         if (j.kind === "find-leak") return "searching for a leak";
         if (j.kind === "patch") return "patching a leak";
-        if (j.kind === "repair") return `spacewalk: repairing ${j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment"}`;
+        if (j.kind === "repair" || j.kind === "service") {
+          return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
+        }
         if (j.kind === "unload") return "unloading a cargo ship";
         const equipment = j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment";
         return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "install" ? "installing" : "removing"} ${equipment}`;
@@ -443,7 +452,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       }
       html.push(
         equipment
-          ? `<li><span>${EQUIPMENT_TYPES[equipment].name}${equipmentNote(equipment, power, power?.running.slots[index])}${idle}</span><button type="button" data-unfit="slot:${index}">Remove</button></li>`
+          ? pieceRow(station, module.id, { kind: "slot", index }, equipment, `${equipmentNote(equipment, power, power?.running.slots[index])}${idle}`, "")
           : `<li class="muted"><span>Empty</span></li>`,
       );
     });
@@ -457,22 +466,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push("<ul>");
     for (const h of hardpoints) {
       const where = `${sideName[h.side]} face`;
-      if (h.equipment && isDamaged(station, module.id, h.index)) {
-        // Damaged by debris (#158): repair it on a spacewalk with spare parts, or take it off (scrapped).
-        const needed = REPAIR_SPARES[h.equipment] ?? 0;
-        const held = station.campaign?.cargo.spares ?? 0;
-        const queued = station.campaign?.jobs.some((j) => j.kind === "repair" && j.moduleId === module.id && j.mount?.index === h.index);
-        html.push(
-          `<li class="bad"><span>${EQUIPMENT_TYPES[h.equipment].name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, a spacewalk)</small> <small>${where}</small></span>` +
-            (queued
-              ? `<small>Repair queued</small>`
-              : `<button type="button" data-repair="${h.index}" ${held < needed ? attrs({ why: `Repairing it takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Repair</button>`) +
-            `</li>`,
-        );
-      } else if (h.equipment) {
-        html.push(
-          `<li><span>${EQUIPMENT_TYPES[h.equipment].name}${equipmentNote(h.equipment, power, power?.running.hardpoints[h.index])} <small>${where}</small></span><button type="button" data-unfit="hardpoint:${h.index}">Remove</button></li>`,
-        );
+      if (h.equipment) {
+        const running = power?.running.hardpoints[h.index];
+        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, equipmentNote(h.equipment, power, running), ` <small>${where}</small>`));
       } else if (h.blocked) {
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
       } else if (h.taken) {
@@ -515,8 +511,15 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
     button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
   }
+  const mountIn = (value: string | undefined): MountRef => {
+    const [kind, index] = (value ?? "").split(":");
+    return { kind: kind as MountRef["kind"], index: Number(index) };
+  };
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-repair]:not([data-why])")) {
-    button.addEventListener("click", () => actions.repair(module.id, Number(button.dataset.repair)));
+    button.addEventListener("click", () => actions.repair(module.id, mountIn(button.dataset.repair)));
+  }
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-service]:not([data-why])")) {
+    button.addEventListener("click", () => actions.service(module.id, mountIn(button.dataset.service)));
   }
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
     const [kind, index] = (button.dataset.unfit ?? "").split(":");
@@ -524,6 +527,39 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       actions.unfit(module.id, { kind: kind as "slot" | "hardpoint", index: Number(index) }),
     );
   }
+}
+
+/**
+ * One fitted piece in the inspector: its name and notes, then what can be done.
+ * Damaged (#158, #164): Repair, with spare parts, or take it off (scrapped).
+ * Worn (#164, from chapter 4): its wear, and Service.
+ */
+function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId, notes: string, where: string): string {
+  const name = EQUIPMENT_TYPES[equipment].name;
+  const key = `${mount.kind}:${mount.index}`;
+  const held = station.campaign?.cargo.spares ?? 0;
+  const queued = (kind: string) => station.campaign?.jobs.some((j) => j.kind === kind && j.moduleId === moduleId && j.mount?.kind === mount.kind && j.mount.index === mount.index);
+  const how = mount.kind === "hardpoint" ? "a spacewalk" : "inside work";
+  const short = (needed: number, doing: string) => attrs({ why: `${doing} takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` });
+  if (isDamaged(station, moduleId, mount.index, mount.kind)) {
+    const needed = REPAIR_SPARES[equipment] ?? 0;
+    return (
+      `<li class="bad"><span>${name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, ${how})</small>${where}</span>` +
+      (queued("repair") ? `<small>Repair queued</small>` : `<button type="button" data-repair="${key}" ${held < needed ? short(needed, "Repairing it") : ""}>Repair</button>`) +
+      `</li>`
+    );
+  }
+  const remove = `<button type="button" data-unfit="${key}">Remove</button>`;
+  const wear = wearRuns(station) && (EQUIPMENT_TYPES[equipment] as EquipmentType).shields === undefined ? wearOf(station, moduleId, mount) : null;
+  if (wear === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
+  const level = wear >= WEAR.safeBelow ? "warn" : "muted";
+  const wearNote = `<br><small class="${level}" data-wear="${key}">Wear ${Math.round(wear * 100)}%${wear >= WEAR.safeBelow ? ": due for service" : ""}</small>`;
+  const service = queued("service")
+    ? `<small>Service queued</small>`
+    : wear > 0
+      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.">Service</button>`
+      : "";
+  return `<li><span>${name}${notes}${wearNote}${where}</span>${service}${remove}</li>`;
 }
 
 /** Priority tier and, when shed, why it has stopped. Zero-draw equipment never needs power. */

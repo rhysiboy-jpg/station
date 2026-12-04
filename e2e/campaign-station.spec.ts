@@ -6,6 +6,7 @@ import {
   createCampaign,
   TICKS_PER_ORBIT,
   hardpointsOf,
+  mountKey,
   saveStation,
   withLeak,
   type Station,
@@ -420,4 +421,33 @@ test("the debris crossing counts down, and before a pass asks whether to shelter
   await expect(prompt).toBeHidden();
   await expect(page.locator("#message")).toContainText("sheltering in the escape vehicles");
   await expect(page.locator("#crossing")).toContainText("crew sheltering");
+});
+
+test("from chapter 4, the inspector shows wear with Service, and Jobs lists what's due (#164)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const finishing: Station = { ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } };
+  const opened = stepChapters(finishing);
+  // The life support module's oxygen generator well worn.
+  const worn: Station = { ...opened, wear: { ...opened.wear, [mountKey(4, { kind: "slot", index: 0 })]: 0.8 } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "worn.json", mimeType: "application/json", buffer: Buffer.from(saveStation(worn)) });
+  await closeBriefing(page);
+
+  // Jobs lists it as due for service.
+  const jobs = await win(page, "jobs");
+  await expect(jobs.locator(".job.due")).toContainText("Oxygen generator / CO2 scrubber in the life support module · wear 80%");
+
+  // The inspector shows its wear; Service queues the job.
+  await clickCell(page, 1, 4);
+  const inspector = page.locator("#inspector");
+  await expect(inspector).toContainText("Wear 80%: due for service");
+  await inspector.locator('[data-service="slot:0"]').click();
+  await expect(page.locator("#message")).toContainText("crew will service it");
+  await expect(jobs).toContainText("Service the oxygen generator / CO2 scrubber in the life support module");
+
+  // The Wear overlay's button is there from chapter 4.
+  await expect(page.locator('#overlays [data-overlay="wear"]')).toBeVisible();
 });

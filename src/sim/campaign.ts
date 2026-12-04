@@ -30,6 +30,7 @@ import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
+import { stepWear, type FailureState } from "./wear";
 import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
@@ -164,6 +165,8 @@ export interface CampaignState {
   debris?: DebrisState;
   /** The Debris crossing (#160), once forecast. */
   crossing?: CrossingState;
+  /** Wear and failures (#164), from chapter 4: their own generator, and services done. */
+  failures?: FailureState;
 }
 
 /**
@@ -629,8 +632,11 @@ const chapters: Stage = (station) => stepChapters(station);
 /** Debris strikes, paced by the threat budget (#158); damage on removed equipment is forgotten. */
 const debris: Stage = (station) => stepDebris(stepCrossing(tidyDamage(station)));
 
+/** Wear and failures (#164), from chapter 4. */
+const wear: Stage = (station, { power }) => stepWear(station, power);
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters];
+const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -644,4 +650,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, debris, chapters } as const;

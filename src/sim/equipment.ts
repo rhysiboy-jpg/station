@@ -6,6 +6,32 @@ import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type MountRef = { kind: "slot"; index: number } | { kind: "hardpoint"; index: number };
 
+/**
+ * A fitted piece's name, by module and mount, for what's kept about it (damage,
+ * wear): a hardpoint is "module:index", a slot "module:sindex".
+ */
+export const mountKey = (moduleId: ModuleId, mount: MountRef): string =>
+  mount.kind === "hardpoint" ? `${moduleId}:${mount.index}` : `${moduleId}:s${mount.index}`;
+
+/** The module and mount a key names, or null if it isn't one. */
+export function parseMountKey(key: string): { moduleId: ModuleId; mount: MountRef } | null {
+  const m = /^(\d+):(s?)(\d+)$/.exec(key);
+  if (!m) return null;
+  return { moduleId: Number(m[1]), mount: { kind: m[2] ? "slot" : "hardpoint", index: Number(m[3]) } };
+}
+
+/** A piece of equipment's name inside a sentence: lower case, but CO2 stays CO2. */
+export const equipmentName = (id: EquipmentTypeId): string =>
+  EQUIPMENT_TYPES[id].name
+    .split(" ")
+    .map((w) => (/\d/.test(w) ? w : w.toLowerCase()))
+    .join(" ");
+
+/** What's fitted on a mount now, if anything. */
+export function fittedOn(module: PlacedModule, mount: MountRef): EquipmentTypeId | null {
+  return (mount.kind === "slot" ? module.slots[mount.index] : module.hardpoints[mount.index]) ?? null;
+}
+
 export interface HardpointState extends PlacedPort {
   index: number;
   equipment: EquipmentTypeId | null;

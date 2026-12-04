@@ -623,7 +623,29 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "solar-panel": 20,
   "deployable-radiator": 25,
   "roll-out-solar": 30,
+  // Internal equipment, which wears and fails from chapter 4 (#164, R8).
+  "data-storage": 10,
+  battery: 15,
+  "lab-rack": 20,
+  "oxygen-generator": 30,
+  "water-recycler": 30,
 };
+
+/**
+ * Wear (#164, R8), from chapter 4: running equipment goes from none to fully
+ * worn in `orbitsToWearOut` orbits. Nothing fails below `safeBelow`; past it,
+ * the chance climbs in a straight line to `failuresPerOrbit` an orbit at full
+ * wear. When chapter 4 opens, each piece already has a seeded `startingWear`.
+ */
+export const WEAR = {
+  orbitsToWearOut: 60,
+  safeBelow: 0.5,
+  failuresPerOrbit: 0.25,
+  startingWear: { min: 0.2, max: 0.5 },
+} as const;
+
+/** kg of Spare parts a Service uses (#164): less than any Repair. */
+export const SERVICE_SPARES = 5;
 
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
@@ -1001,7 +1023,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;
@@ -1578,7 +1600,9 @@ export type Milestone =
   /** Funding of at least this many $M an orbit (#159). */
   | { kind: "funding"; atLeast: number; label: string }
   /** Through the Debris crossing's last pass without being Abandoned (#160). */
-  | { kind: "throughCrossing"; label: string };
+  | { kind: "throughCrossing"; label: string }
+  /** A first piece of equipment serviced (#164). */
+  | { kind: "serviced"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1596,11 +1620,12 @@ export interface Chapter {
   /** Guided first steps (see the campaign guide in the UI). */
   guide: GuideStep[];
   /**
-   * What opening the chapter brings (#159): spare parts into the hold, and a
+   * What opening the chapter brings (#159): spare parts into the hold; a
    * first small leak this many orbits in, with paced debris strikes held off
-   * until it's patched.
+   * until it's patched; the Debris crossing's forecast; and Wear (#164), with
+   * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits: number; crossing?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1666,5 +1691,18 @@ export const CHAPTERS: Chapter[] = [
       { title: "Patch it", text: "Once it's found, press Patch: crew use 20 kg of spare parts. Open the hatches again once it's patched." },
     ],
     opening: { spares: 50, firstLeakOrbits: 3, crossing: true },
+  },
+  {
+    title: "Keep it running",
+    briefing: [
+      "The station came through the crossing. Now it has to keep going, day in, day out, and that means looking after it.",
+      "Everything aboard wears as it runs. Past half worn, a piece can fail at any time. Service it before then: a little crew time and 5 kg of spare parts each.",
+    ],
+    milestones: [{ kind: "serviced", label: "Service a first piece of equipment" }],
+    publicInterest: 15,
+    guide: [
+      { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
+    ],
+    opening: { spares: 30, wear: true },
   },
 ];

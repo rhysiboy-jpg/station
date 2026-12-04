@@ -7,6 +7,7 @@ import { fillBoard } from "./board";
 import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
 import { newCrossing } from "./crossing";
+import { startWear } from "./wear";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -40,36 +41,42 @@ function meets(station: Station, m: Milestone): boolean {
       return frontShielding(station)?.all ?? false;
     case "throughCrossing":
       return c.crossing?.through === true && !station.abandoned;
+    case "serviced":
+      return (c.failures?.serviced ?? 0) > 0;
     case "funding":
       return CAMPAIGN_ECONOMY.funding.base + CAMPAIGN_ECONOMY.funding.perPoint * c.publicInterest >= m.atLeast - 1e-9;
   }
 }
 
 /**
- * What opening a chapter brings (#159): its spare parts, and a first leak
+ * What opening a chapter brings (#159): its spare parts; a first leak
  * scheduled a few orbits in, with paced debris strikes held off until it's
- * patched. A chapter with no opening brings nothing.
+ * patched; the crossing's forecast; and Wear (#164), every piece part worn.
+ * A chapter with no opening brings nothing.
  */
 export function openChapter(station: Station, number: number): Station {
   const c = station.campaign;
   const opening = chapterOf(number)?.opening;
   if (!c || !opening) return station;
-  return {
+  const opened: Station = {
     ...station,
     campaign: {
       ...c,
       cargo: { ...c.cargo, spares: (c.cargo.spares ?? 0) + opening.spares },
-      debris: { ...newDebris(c.seed), held: true, firstLeakAt: station.tick + opening.firstLeakOrbits * TICKS_PER_ORBIT },
+      ...(opening.firstLeakOrbits !== undefined ? { debris: { ...newDebris(c.seed), held: true, firstLeakAt: station.tick + opening.firstLeakOrbits * TICKS_PER_ORBIT } } : {}),
       ...(opening.crossing ? { crossing: newCrossing(station.tick) } : {}),
     },
   };
+  return opening.wear ? startWear(opened) : opened;
 }
 
 /** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */
 export function openingIfMissed(station: Station): Station {
   const c = station.campaign;
-  if (!c || c.debris !== undefined || !chapterOf(c.chapter)?.opening) return station;
-  return openChapter(station, c.chapter);
+  const opening = c && chapterOf(c.chapter)?.opening;
+  if (!c || !opening) return station;
+  const missed = (opening.firstLeakOrbits !== undefined && c.debris === undefined) || (opening.wear === true && c.failures === undefined);
+  return missed ? openChapter(station, c.chapter) : station;
 }
 
 export function milestoneProgress(station: Station): MilestoneProgress[] {

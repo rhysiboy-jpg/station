@@ -136,7 +136,9 @@ function readFile(file: unknown): Station {
     // Saves before hatches (#154): all open.
     closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
     // Saves before debris strikes (#158): nothing damaged.
-    damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
+    damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:s?\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
+    // Saves before wear (#164): nothing worn.
+    wear: s.wear === undefined ? {} : record(s.wear, "wear", (v, k) => (/^\d+:s?\d+$/.test(k) && typeof v === "number" && v >= 0 && v <= 1 ? v : fail(`Part of the save is broken: wear.${k} isn't valid.`))),
     difficulty:
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
         ? (s.difficulty as Station["difficulty"])
@@ -378,6 +380,8 @@ const CAMPAIGN: Fields<Campaign> = {
       firstLeak: optional(oneOf("leaking", "patched")),
     }),
   ),
+  // Wear and failures (#164): none in older saves; they start with chapter 4.
+  failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber })),
   // The debris crossing (#160): none in older saves.
   crossing: optional(
     shape<NonNullable<Campaign["crossing"]>>({
@@ -659,7 +663,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -679,8 +683,8 @@ function readJob(value: unknown, field: string): Job {
     equipment: j.equipment as EquipmentTypeId,
     // Jobs saved before durations were stored are inside work.
     duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
-    // A repair keeps the spares it took (#158).
-    ...(kind === "repair" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
+    // A repair or service keeps the spares it took (#158, #164).
+    ...(kind === "repair" || kind === "service" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
   };
 }
 

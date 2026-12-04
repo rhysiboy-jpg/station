@@ -65,7 +65,7 @@ const STEPS: Step[] = [
   },
   {
     title: "See the networks",
-    text: `Press ${OVERLAYS.map((o) => o.key.toUpperCase()).join(", ").replace(/, (\w)$/, " or $1")} to show power, heat, air, water, data or the connections that limit them. Press it again to hide it.`,
+    text: `Press ${OVERLAYS.filter((o) => o.kind !== "wear").map((o) => o.key.toUpperCase()).join(", ").replace(/, (\w)$/, " or $1")} to show power, heat, air, water, data or the connections that limit them. Press it again to hide it.`,
     done: (c) => c.usedOverlay,
   },
   {

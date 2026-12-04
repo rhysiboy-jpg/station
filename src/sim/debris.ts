@@ -7,6 +7,7 @@
 // of their own, so contracts and the board don't shift them.
 import { ATTITUDE, CAMPAIGN_ECONOMY, CROSSING, DEBRIS, EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type Side } from "./content";
 import { exposedModules, facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
+import { fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import { hatchesOf, toggleHatch } from "./hatches";
 import { hardpointPositionsOf } from "./geometry";
 import { withLeak } from "./leaks";
@@ -14,12 +15,12 @@ import { nextRandom } from "./random";
 import type { ModuleId, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
-/** A damaged hardpoint's name: its module and index. */
-export const damageKey = (moduleId: ModuleId, index: number): string => `${moduleId}:${index}`;
+/** A damaged mount's name: its module and index (a hardpoint unless said otherwise). */
+export const damageKey = (moduleId: ModuleId, index: number, kind: MountRef["kind"] = "hardpoint"): string => mountKey(moduleId, { kind, index });
 
-/** Whether the equipment on this hardpoint is damaged: it does nothing until repaired. */
-export const isDamaged = (station: Station, moduleId: ModuleId, index: number): boolean =>
-  station.damaged.length > 0 && station.damaged.includes(damageKey(moduleId, index));
+/** Whether the equipment on this mount (a hardpoint unless said otherwise) is damaged: it does nothing until repaired. */
+export const isDamaged = (station: Station, moduleId: ModuleId, index: number, kind: MountRef["kind"] = "hardpoint"): boolean =>
+  station.damaged.length > 0 && station.damaged.includes(damageKey(moduleId, index, kind));
 
 /** The threat budget's state: its own generator, when the next strike comes, and whether strikes are held off. */
 export interface DebrisState {
@@ -212,12 +213,13 @@ function firstLeakModule(station: Station, draw: () => number): ModuleId | undef
   return candidates[Math.floor(draw() * candidates.length)]?.id;
 }
 
-/** Damage on hardpoints that no longer hold equipment is forgotten. */
+/** Damage on mounts that no longer hold equipment is forgotten. */
 export function tidyDamage(station: Station): Station {
   if (station.damaged.length === 0) return station;
   const damaged = station.damaged.filter((key) => {
-    const [id, index] = key.split(":").map(Number);
-    return station.modules.find((m) => m.id === id)?.hardpoints[index as number] != null;
+    const at = parseMountKey(key);
+    const module = at && station.modules.find((m) => m.id === at.moduleId);
+    return module ? fittedOn(module, (at as NonNullable<typeof at>).mount) !== null : false;
   });
   return damaged.length === station.damaged.length ? station : { ...station, damaged };
 }
