@@ -3,7 +3,6 @@
 // the fixed-tick loop. Panels, banners, keys and saves live in src/ui.
 import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
-  advance,
   applyCommand,
   createCampaign,
   createStation,
@@ -50,6 +49,7 @@ import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
+import { runTicks } from "./ui/frameBudget";
 import { createTour } from "./ui/tour";
 import { bindSaveControls, readAutosave } from "./ui/saves";
 import {
@@ -680,11 +680,13 @@ async function start(): Promise<void> {
   let pending = 0;
   app.ticker.add((ticker) => {
     pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * speed;
-    const ticks = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
+    // Ticks run until the frame's time budget is spent (#188); the rest carry over, never more than a frame's worth.
+    const wanted = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
+    const { station: next, ran: ticks } = runTicks(station, wanted);
     pending = Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
     if (ticks > 0) {
       const before = station;
-      station = advance(station, ticks);
+      station = next;
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
       const slowed = speedAfter(alarmBetween(before, station), speed);
       if (slowed !== speed) applySpeed(slowed);
