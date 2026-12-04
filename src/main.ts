@@ -156,6 +156,26 @@ function say(text: string, bad = false): void {
   message.textContent = text;
   message.classList.toggle("bad", bad);
   stickyUntil = text ? performance.now() + 3000 : 0;
+  placeMessage();
+}
+
+/**
+ * The message keeps clear of an open campaign window and the offer detail
+ * beside it (#190): it moves into the room to their right, above the bar.
+ */
+function placeMessage(): void {
+  const open = [document.getElementById("window"), document.getElementById("offer-detail")].filter((el): el is HTMLElement => !!el && !el.hidden && el.getClientRects().length > 0);
+  if (open.length === 0 || !message.textContent) {
+    message.style.removeProperty("left");
+    message.style.removeProperty("transform");
+    message.style.removeProperty("max-width");
+    return;
+  }
+  const left = Math.max(...open.map((el) => el.getBoundingClientRect().right)) + 8;
+  const systems = document.querySelector<HTMLElement>(".right-column")?.getBoundingClientRect().left ?? window.innerWidth - 16;
+  message.style.left = `${Math.round(left)}px`;
+  message.style.transform = "none";
+  message.style.maxWidth = `${Math.max(160, Math.round(Math.min(systems, window.innerWidth) - left - 16))}px`;
 }
 
 /** Shows a hover hint, unless an action's result is still on screen. */
@@ -309,7 +329,9 @@ const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecr
 function renderReadout(): void {
   const el = document.getElementById("readout");
   if (!el) return;
-  const part = !tool && hover && performance.now() - hoverSince >= READOUT_DELAY_MS ? partReadout(station, hover, hoverSide) : null;
+  // Not over the selected module: the inspector already has its figures, and the card would cover it (#192).
+  const overSelected = hover !== null && selectedId !== null && moduleAt(hover)?.id === selectedId;
+  const part = !tool && hover && !overSelected && performance.now() - hoverSince >= READOUT_DELAY_MS ? partReadout(station, hover, hoverSide) : null;
   if (!part) {
     el.hidden = true;
     return;
@@ -333,6 +355,8 @@ function setTool(next: Tool): void {
     return;
   }
   tool = next;
+  // While placing or docking, notices let the pointer through to the station (#193).
+  document.body.classList.toggle("placing", tool !== null);
   hideHint();
   for (const button of modulesEl.querySelectorAll<HTMLButtonElement>("button")) {
     button.setAttribute("aria-pressed", String(tool?.kind === "place" && tool.module === button.dataset.id));
@@ -498,6 +522,7 @@ async function start(): Promise<void> {
 
   /** The HUD, panels, pop-ups and banners. */
   const renderPanels = (): void => {
+    placeMessage();
     renderStatus(station);
     systems.render(station);
     renderEconomy(station);
@@ -672,6 +697,14 @@ async function start(): Promise<void> {
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
   document.getElementById("new-station")?.addEventListener("click", () => showStart(false));
+  // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
+  const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
+  stationMenu.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour")) stationMenu.open = false;
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
+  });
   document.getElementById("abandoned-new")?.addEventListener("click", () => showStart(false));
   document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
   document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
@@ -722,11 +755,40 @@ const chapterPanel = bindChapterPanel({
     toolbar.close();
     attitudePopup.open();
   },
+  openContracts: () => {
+    toolbar.open("contracts");
+    dirty = true;
+  },
 });
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
+  placeWindow();
 });
+
+/**
+ * A campaign window opens on the side of the screen that covers less of the
+ * station (#196), and not over an open decision pop-up (the attitude choice
+ * sits on the left, docking on the right).
+ */
+function placeWindow(): void {
+  const cells = station.modules.flatMap((m) => footprintOf(m));
+  const win = document.getElementById("window") as HTMLElement;
+  if (cells.length === 0) return;
+  const xs = cells.map((c) => c.x);
+  const box = view.getBoundingClientRect();
+  const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * zoom;
+  const span = [screenX(Math.min(...xs)), screenX(Math.max(...xs) + 1)] as const;
+  const width = Math.max(300, Math.min(380, window.innerWidth - 640));
+  const sides = { left: [16, 16 + width], right: [window.innerWidth - 352 - width, window.innerWidth - 352] } as const;
+  const overlap = (a: readonly [number, number], b: readonly [number, number]) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
+  const popups = [...document.querySelectorAll<HTMLElement>(".dock-popup")].filter((p) => !p.hidden).map((p) => p.getBoundingClientRect());
+  const blocked = (side: keyof typeof sides) => popups.some((r) => overlap([r.left, r.right], sides[side]) > 0);
+  const covers = (side: keyof typeof sides) => overlap(span, sides[side]);
+  let right = covers("right") < covers("left") || (covers("right") === covers("left") && (span[0] + span[1]) / 2 < window.innerWidth / 2);
+  if (blocked(right ? "right" : "left") && !blocked(right ? "left" : "right")) right = !right;
+  win.classList.toggle("window-right", right);
+}
 /**
  * Choosing a port for an arrival: the window closes so the station is clear.
  * A spacecraft gets the docking pop-up, listing free docking ports; a module
@@ -739,6 +801,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
     dockPopup.open(arrivalId);
     dirty = true;
   } else {
+    // A spacecraft's pop-up waits while a module is pointed at its port.
+    if (dockPopup.isOpen()) dockPopup.later();
     setTool({ kind: "dock", arrivalId, module });
   }
 };
@@ -805,7 +869,10 @@ const shelterPopup = bindShelterPopup({
 const notices = bindNotices({
   dock: startDocking,
   spacecraftArrived: (arrivalId) => {
+    // Not while a module is being docked or something placed: it waits until that's done.
+    if (tool !== null) return false;
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
+    return true;
   },
   openMoney: () => toolbar.open("money"),
   openContracts: () => toolbar.open("contracts"),

@@ -12,6 +12,37 @@
     <aside class="panel build" id="panel">
       <h1>Orbitwright</h1>
       <p class="subtitle" id="mode-label">Sandbox</p>
+      <!-- The station's file and settings, folded into a menu so the panel keeps off the map (#196). -->
+      <details class="station-menu" id="station-menu">
+        <summary>Menu</summary>
+        <h2>Station</h2>
+        <div class="list">
+          <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
+            Difficulty
+            <select id="difficulty">
+              <option value="standard">Standard</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <button type="button" id="new-station">New game…</button>
+          <div class="list two">
+            <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
+            <button type="button" id="import-station" title="Load a station file">Import</button>
+          </div>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+          <p class="muted" id="save-state">Autosaves in this browser.</p>
+        </div>
+        <h2>Settings</h2>
+        <div class="list">
+          <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
+            <input type="checkbox" id="show-hints" checked /> Show hints
+          </label>
+          <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
+            <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
+          </label>
+          <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
+        </div>
+      </details>
       <h2 class="sandbox-only">Modules</h2>
       <div id="modules" class="list sandbox-only"></div>
       <h2 class="sandbox-only">Equipment</h2>
@@ -21,33 +52,6 @@
         <button type="button" id="rotate">Rotate <kbd>R</kbd></button>
         <button type="button" id="remove">Remove module <kbd>X</kbd></button>
         <button type="button" id="undo">Undo <kbd>Ctrl Z</kbd></button>
-      </div>
-      <h2>Station</h2>
-      <div class="list">
-        <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
-          Difficulty
-          <select id="difficulty">
-            <option value="standard">Standard</option>
-            <option value="hard">Hard</option>
-          </select>
-        </label>
-        <button type="button" id="new-station">New game…</button>
-        <div class="list two">
-          <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
-          <button type="button" id="import-station" title="Load a station file">Import</button>
-        </div>
-        <input type="file" id="import-file" accept=".json,application/json" hidden />
-        <p class="muted" id="save-state">Autosaves in this browser.</p>
-      </div>
-      <h2>Settings</h2>
-      <div class="list">
-        <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
-          <input type="checkbox" id="show-hints" checked /> Show hints
-        </label>
-        <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
-          <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
-        </label>
-        <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
       </div>
       <h2 class="sandbox-only">Challenge</h2>
       <div class="list challenge sandbox-only" id="challenge"></div>
@@ -75,9 +79,9 @@
         <dl class="totals campaign-only">
           <dt>Money</dt><dd id="money">–</dd>
           <dt title="Funding paid, and operating cost taken, at the end of each orbit">In / out per orbit</dt><dd id="money-flow">–</dd>
-          <dt title="Sets funding. Fades slowly; rises with results, falls with failures">Public interest</dt><dd id="public-interest">–</dd>
+          <dt title="Sets funding. Fades slowly; rises with results, falls with failures">Public interest</dt><dd id="public-interest" data-aside>–</dd>
           <dt id="crossing-label" title="Mission control's forecast: three passes through a debris cloud, each a quarter orbit of strikes" hidden>Debris crossing</dt><dd id="crossing" hidden>–</dd>
-          <dt id="reserve-label" title="How many orbits the station could last with no launches: the shortest of food, water, spare parts and extinguishers, allowing for expected wear" hidden>Reserve</dt><dd id="reserve" hidden>–</dd>
+          <dt id="reserve-label" title="How many orbits the station could last with no launches: the shortest of food, water, spare parts and extinguishers, allowing for expected wear" hidden>Reserve</dt><dd id="reserve" data-aside hidden>–</dd>
           <dt id="stand-down-label" title="A launch failed: every launch is grounded while it's investigated. What's in flight still arrives" hidden>Launch stand-down</dt><dd id="stand-down" hidden>–</dd>
           <dt id="escalation-label" title="Tensions have escalated: one bloc has grounded its launch vehicles. Commercial vehicles still fly, at a premium, and what's in flight still arrives" hidden>Escalation</dt><dd id="escalation" hidden>–</dd>
           <dt id="scrutiny-label" title="A bloc is under scrutiny: each of its contracts you run costs interest an orbit, and abandoning one costs no Standing" hidden>Scrutiny</dt><dd id="scrutiny" hidden>–</dd>
@@ -86,6 +90,8 @@
         <p class="campaign-only bad small" id="debt-note" hidden>In debt: no purchases until money is back above zero.</p>
         <!-- One chip per system, coloured by its state; the selected one's detail below. -->
         <div class="systems" id="systems" role="group" aria-label="Station systems"></div>
+        <!-- Equipment about to be shed (#194): in the HUD itself, not only the power detail. -->
+        <p class="shed-soon" id="shed-soon" role="status" hidden></p>
         <div class="system-detail" id="system-detail" hidden>
           <div data-detail="power">
             <dl class="totals">

@@ -1,5 +1,5 @@
 // Building in the sandbox: placing, crew, hints, cancelling, the camera.
-import { clickCell, expect, pointAt, test } from "./helpers";
+import { clickCell, expect, menu, pointAt, test } from "./helpers";
 import { screenPoint } from "./pixels";
 
 test("loads, places a module, runs time and toggles an overlay", async ({ page }) => {
@@ -50,7 +50,7 @@ test("a refused action explains itself in a hint, until hints are turned off", a
   await expect(page.locator(".hint")).toContainText("build a habitat");
 
   await page.locator(".hint-close").click();
-  await page.getByLabel("Show hints").uncheck();
+  await (await menu(page)).getByLabel("Show hints").uncheck();
   await plus.click();
   await expect(page.locator(".hint")).toHaveCount(0);
   await expect(page.locator("#message")).toContainText("build a habitat");

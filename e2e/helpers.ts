@@ -59,6 +59,13 @@ export async function win(page: Page, id: "chapter" | "contracts" | "launches" |
   return page.locator(id === "money" ? "#economy" : `#${id}`);
 }
 
+/** Opens the station menu (#196), with New game, Export, Import and the settings, and returns it. */
+export async function menu(page: Page) {
+  const details = page.locator("#station-menu");
+  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
+  return details;
+}
+
 export async function load(page: Page, station: Station, name: string): Promise<void> {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);

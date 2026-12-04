@@ -57,7 +57,7 @@ html, body {
   z-index: 1;
   top: 16px;
   right: 16px;
-  width: 290px;
+  width: 320px;
   max-height: calc(100vh - 32px);
   display: flex;
   flex-direction: column;
@@ -68,9 +68,12 @@ html, body {
 .right-column .panel { position: relative; pointer-events: auto; flex-shrink: 0; }
 .right-column .panel[hidden] { display: none; }
 
-.inspector {
-  min-height: 0;
+/* The inspector takes what height is left in the column and scrolls inside it (#192). */
+.right-column .inspector {
+  flex-shrink: 1;
+  min-height: 120px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .panel h1 {
@@ -174,6 +177,10 @@ html, body {
 
 .totals dt { color: var(--muted); }
 .totals dd { margin: 0; text-align: right; }
+/* The status panel's figures keep to one line; a rate or what runs out first sits beside, smaller (#193). */
+.status .totals dt, .status .totals dd { white-space: nowrap; }
+.status .totals dd:not([hidden]) { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; }
+.status .totals dd .aside { font-size: 10px; color: var(--muted); }
 
 .good { color: var(--good); }
 .warn { color: var(--warning); }
@@ -207,6 +214,23 @@ html, body {
 .crew-control button { width: auto; padding: 2px 8px; }
 
 .build { max-height: calc(100vh - 32px); overflow-y: auto; }
+/* The station's file and settings fold into a menu (#196); in the campaign the panel is no more than its title and this. */
+.station-menu { margin-top: 8px; }
+.station-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+}
+.station-menu > summary::-webkit-details-marker { display: none; }
+.station-menu > summary::before { content: "☰ "; }
+.station-menu > summary:hover, .station-menu > summary:focus-visible { border-color: var(--accent); }
+.station-menu[open] > summary { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
+.campaign .build { width: auto; min-width: 200px; }
+.campaign .build:has(.station-menu[open]) { width: 260px; }
 
 /* While a challenge runs, the design is locked; crew controls in the inspector stay live. */
 .challenge-locked #modules,
@@ -413,20 +437,37 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 /* Contracts (campaign). */
 .contract { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; font-size: 11px; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
 .contract small { color: var(--muted); }
+/* A small line's state colour wins over the quiet default (#197): "✓ Ready" is green, a warning yellow. */
+.contract small.good { color: var(--good); }
+.contract small.warn { color: var(--warning); }
+.contract small.bad { color: var(--bad); }
 .contract button { width: auto; padding: 2px 8px; }
 .contract .conditions { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
 .contract select { width: 100%; font-size: 11px; margin: 2px 0; }
 /* A choice of reward: one button per reward, in a row under the offer. */
 .contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .contract .complication { grid-column: 1 / -1; display: grid; gap: 4px; padding: 4px 6px; border-left: 2px solid var(--warning); }
-/* Standing with a sponsor: new is quiet, trusted and favoured stand out. */
-.contract .standing { text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
-.contract .standing-1 { color: var(--good); }
-.contract .standing-2 { color: var(--sun); }
+/*
+ * Standing with a sponsor and the sponsor's bloc are both a sponsor's tags, so they share one
+ * style (#197): a small outlined chip in its colour. New standing is quiet; trusted and favoured
+ * stand out; a bloc is in the accent colour.
+ */
+.contract .standing, .offer-detail .standing, .contract .bloc, .offer-detail .bloc {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 9px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+.contract .standing-0, .offer-detail .standing-0 { color: var(--muted); }
+.contract .standing-1, .offer-detail .standing-1 { color: var(--good); }
+.contract .standing-2, .offer-detail .standing-2 { color: var(--sun); }
+.contract .bloc, .offer-detail .bloc { color: var(--accent); }
 .contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
-.contract .bloc, .offer-detail .bloc { color: var(--accent, var(--ink)); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
 .contract .rivalry, .offer-detail .rivalry, .contract .scrutiny, .offer .scrutiny { font-style: italic; }
 .offer-detail .pitch { font-style: italic; color: var(--muted); }
 .offer-detail .bonus { color: var(--good); }
@@ -464,7 +505,7 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   position: fixed;
   z-index: 2;
   left: 292px;
-  right: 322px;
+  right: 352px;
   bottom: 16px;
   display: flex;
   gap: 8px;
@@ -534,6 +575,9 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   z-index: 2;
 }
 .window[hidden] { display: none; }
+/* The window opens on the side away from the station (#196): on the left under the folded station menu, or beside the status column. */
+.campaign .window { left: 16px; max-height: calc(100vh - 92px - 112px); }
+.campaign .window.window-right { left: auto; right: 352px; max-height: calc(100vh - 124px); }
 /* While the guide shows, a window stops short of it (and scrolls), so the guide never covers a button. */
 body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); }
 .window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -543,11 +587,14 @@ body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); 
 .window-body > [hidden] { display: none; }
 
 /* Notices: arrivals and docking, near the top, out of the way of building. */
+/* While something is being placed or docked, notices fade and let clicks through to the station. */
+.placing .notices { opacity: 0.35; }
+.placing .notices * { pointer-events: none !important; }
 .notices {
   position: fixed;
   z-index: 3;
   bottom: 92px;
-  right: 322px;
+  right: 352px;
   width: 300px;
   display: grid;
   gap: 8px;
@@ -604,6 +651,11 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 
 /* The systems strip: one chip per system, coloured by its state. */
 .systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+/* Equipment about to be shed (#194), under the tiles. */
+.shed-soon { margin: -4px 0 8px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; }
+.shed-soon[hidden] { display: none; }
+/* In the campaign, water and food say how many orbits they last: their tiles are two wide, and seven tiles fill three rows (#193). */
+.campaign .systems .chip[data-system="water"], .campaign .systems .chip[data-system="food"] { grid-column: span 2; }
 .panel .chip {
   display: grid;
   grid-template-rows: auto auto auto;
@@ -627,7 +679,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
   position: fixed;
   z-index: 4;
   bottom: 92px;
-  right: 322px;
+  right: 352px;
   width: 320px;
 }
 .dock-popup h2 { margin-top: 0; }
@@ -642,13 +694,15 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* An offer's face (#144): a click opens the detail; the one being shown is marked. */
 .contract.offer { cursor: pointer; }
 .contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
+/* An offer the chapter guide points at (#191): pinned to the top, and outlined. */
+.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 4px; padding-left: 6px; padding-right: 6px; }
 .contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 /* A choice of reward: its buttons take a row of their own under the face. */
 .contract.offer .face-actions:has(.reward-choices) { grid-column: 1 / -1; justify-content: flex-start; }
 /* On a touchscreen, accepting is deliberate: Accept is in the detail a tap opens. */
 @media (hover: none) { .contract.offer .face-actions { display: none; } }
 /* An offer's detail, beside the contracts window. */
-.offer-detail { width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; z-index: 3; font-size: 11px; line-height: 1.4; }
+.offer-detail { width: 280px; max-height: calc(100vh - 108px); overflow-y: auto; z-index: 3; font-size: 11px; line-height: 1.4; }
 .offer-detail[hidden] { display: none; }
 .offer-detail h2 { margin: 0; font-size: 12px; }
 .offer-detail h3 { margin: 6px 0 2px; font-size: 10px; font-weight: normal; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
@@ -714,6 +768,8 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
   pointer-events: none;
 }
 .tool:hover .tool-pop:not([hidden]), .tool:focus-visible .tool-pop:not([hidden]) { display: grid; gap: 6px; }
+/* Its window open, a button's summary would only cover it (#190). */
+.tool[aria-pressed="true"] .tool-pop { display: none !important; }
 .pop-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; }
 .pop-title { color: var(--ink); }
 .pop-lights { display: flex; gap: 3px; justify-content: end; }

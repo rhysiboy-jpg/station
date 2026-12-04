@@ -18,6 +18,8 @@ export interface DockPopupActions {
 export interface DockPopup {
   open(arrivalId: number): void;
   close(): void;
+  /** Puts the arrival off, as its Later button does, and closes. */
+  later(): void;
   isOpen(): boolean;
   render(station: Station): void;
 }
@@ -54,10 +56,11 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
   ports.addEventListener("pointerover", hover);
   ports.addEventListener("focusin", hover);
   ports.addEventListener("pointerleave", () => arrivalId !== null && actions.preview(arrivalId, null));
-  document.getElementById("dock-popup-later")?.addEventListener("click", () => {
+  const later = () => {
     if (arrivalId !== null) actions.putOff?.(arrivalId);
     close();
-  });
+  };
+  document.getElementById("dock-popup-later")?.addEventListener("click", later);
 
   const render = (station: Station) => {
     if (arrivalId === null) return;
@@ -99,6 +102,7 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
   };
 
   return {
+    later,
     open(id) {
       arrivalId = id;
       shown = "";

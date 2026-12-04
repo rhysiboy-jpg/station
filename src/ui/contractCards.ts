@@ -25,6 +25,7 @@ import {
   type Command,
   type Complication,
   type Contract,
+  type GuideStep,
   type ContractOutcome,
   type ContractProgress,
   type Need,
@@ -122,6 +123,8 @@ export interface ContractCard {
   tags: { text: string; className: string }[];
   /** Running only: its time left and pay. */
   terms?: string;
+  /** Offers only: one the current guide step points at (#191), pinned to the top and highlighted. */
+  guided?: boolean;
   /** Running only: share of its length used. */
   elapsed?: { share: number; title: string };
   lines: CardLine[];
@@ -505,17 +508,32 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
  * `held` (the offers shown last, while the window stays open), the board
  * holds still (#133); `offers` is what to hold next.
  */
-export function contractCards(station: Station, report: CampaignReport, held: readonly ShownOffer[] | null = null): { cards: ContractCard[]; notes: string[]; offers: ShownOffer[] } {
+export function contractCards(
+  station: Station,
+  report: CampaignReport,
+  held: readonly ShownOffer[] | null = null,
+  guide?: GuideStep["offers"],
+): { cards: ContractCard[]; notes: string[]; offers: ShownOffer[] } {
   const offers = heldBoard(held, report.board);
   const needs = offersNeeds(station, offers.map((o) => o.contract));
+  const cards = offers.map((o, i) => {
+    const card = offerCard(report, o, needs[i] ?? [], station.tick);
+    return guide && !o.teaser && guidedOffer(o.contract, guide) ? { ...card, guided: true } : card;
+  });
   return {
     offers,
-    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...offers.map((o, i) => offerCard(report, o, needs[i] ?? [], station.tick))],
+    // Offers the guide points at go first (#191); the rest keep the board's order.
+    cards: [...report.contracts.map((k) => runningCard(station, report, k)), ...cards.filter((c) => c.guided), ...cards.filter((c) => !c.guided)],
     notes: [
       ...(report.board.length === 0 ? ["No offers right now."] : []),
       `Running ${report.contracts.length} of ${report.runningLimit} at most. A new offer each orbit; on a full board of ${BOARD.max}, the oldest is withdrawn.`,
     ],
   };
+}
+
+/** Whether an offer is one a guide step points at (#191). */
+export function guidedOffer(contract: Contract, guide: NonNullable<GuideStep["offers"]>): boolean {
+  return guide === "breakthrough" ? contract.breakthrough !== undefined : contract.kind === "research";
 }
 
 /** A sponsor met, for the Sponsors tab (#145): its tier, standing and progress, leaning, and what it offers now. */

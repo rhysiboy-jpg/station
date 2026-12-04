@@ -1,4 +1,5 @@
 // Campaign station running: launches, cargo, jobs, development, the systems strip and readouts.
+import { readFileSync } from "node:fs";
 import {
   advance,
   applyCommand,
@@ -6,6 +7,7 @@ import {
   createCampaign,
   TICKS_PER_ORBIT,
   hardpointsOf,
+  loadStation,
   mountKey,
   saveStation,
   withFire,
@@ -13,6 +15,7 @@ import {
   type Station,
 } from "../src/sim";
 import { stepChapters } from "../src/sim/chapters";
+import { statusLines } from "../src/ui/statusLines";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
 
 test.use({ start: "start screen" });
@@ -429,8 +432,12 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
   const c = start.campaign as NonNullable<Station["campaign"]>;
   const finishing: Station = { ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } };
   const opened = stepChapters(finishing);
-  // The life support module's oxygen generator well worn.
-  const worn: Station = { ...opened, wear: { ...opened.wear, [mountKey(4, { kind: "slot", index: 0 })]: 0.8 } };
+  // The life support module's oxygen generator well worn; the front chosen back in chapter 3.
+  const worn: Station = {
+    ...opened,
+    campaign: { ...(opened.campaign as NonNullable<Station["campaign"]>), attitude: "east" },
+    wear: { ...opened.wear, [mountKey(4, { kind: "slot", index: 0 })]: 0.8 },
+  };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
@@ -579,7 +586,7 @@ test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a
   await page.locator("#import-file").setInputFiles({ name: "standdown.json", mimeType: "application/json", buffer: Buffer.from(saveStation(soon)) });
   await closeBriefing(page);
   await expect(page.locator("#reserve-label")).toBeVisible();
-  await expect(page.locator("#reserve")).toHaveText(/orbits?( · (food|water|spare parts|extinguishers))?$/);
+  await expect(page.locator("#reserve")).toHaveText(/orbits?( (food|water|spare parts|extinguishers))?$/);
   await expect(page.locator("#stand-down")).toBeHidden();
 
   await page.locator('[data-speed="1"]').click();
@@ -658,4 +665,101 @@ test("a save with markup in it is refused, and nothing in it reaches the page (#
   await expect(page.locator("#message")).toContainText("Couldn't import marked.json");
   await expect(page.locator("#message")).toContainText("holds markup");
   await expect(page.locator("#injected")).toHaveCount(0);
+});
+
+test("overlays keep out of each other's way: a window's own button shows no summary, and the message stays clear of the window (#190)", async ({ page }) => {
+  await load(page, createCampaign(7), "clear.json");
+  const message = page.locator("#message");
+  await expect(message).toContainText("Imported clear.json");
+  const contracts = await win(page, "contracts");
+  await expect(contracts).toBeVisible();
+  const button = page.locator('#toolbar [data-window="contracts"]');
+  await button.hover();
+  await expect(button.locator(".tool-pop")).toBeHidden();
+  const w = await page.locator("#window").boundingBox();
+  const m = await message.boundingBox();
+  if (!w || !m) throw new Error("no boxes");
+  // Side by side: the message starts beyond the window's right edge.
+  expect(m.x).toBeGreaterThanOrEqual(w.x + w.width);
+});
+
+test("at 1440×900 the module inspector fits the window and scrolls to its last section, and the readout keeps off the selected module (#192)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const base = createCampaign(1);
+  await load(page, { ...base, campaign: { ...(base.campaign as NonNullable<typeof base.campaign>), chapter: 5, roles: { scientists: 1, chosen: true } } }, "tall.json");
+  await clickCell(page, 0, 1);
+  const inspector = page.locator("#inspector");
+  await expect(inspector).toContainText("Habitat");
+  const box = await inspector.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(900);
+  // Its last section is reachable by scrolling the inspector itself.
+  const last = inspector.locator("> *").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  // Resting the pointer on the selected module shows no readout over it.
+  await pointAt(page, 0, 1);
+  await page.waitForTimeout(600);
+  await expect(page.locator("#readout")).toBeHidden();
+  // Another module still gets one.
+  await pointAt(page, 1, 4);
+  await expect(page.locator("#readout")).toBeVisible();
+});
+
+test("on the chapter 5 save no system tile cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const save = readFileSync("bench/fixtures/chapter5.json", "utf8");
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "chapter5.json", mimeType: "application/json", buffer: Buffer.from(save) });
+  await closeBriefing(page);
+  await expect(page.locator('[data-system="food"] .chip-value')).toHaveText(/orbits?$/);
+  // Every tile's value fits whole.
+  const cut = await page.locator("#systems .chip-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+  expect(cut).toEqual([]);
+  // Each figure is one line high, its rate or what runs out first beside it.
+  for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
+    const box = await page.locator(`#${id}`).boundingBox();
+    expect(box?.height, id).toBeLessThan(20);
+  }
+  await expect(page.locator("#public-interest .aside")).toHaveText(/\/orbit$/);
+  // And none of them runs past the panel's edge.
+  const edge = (await page.locator(".status").boundingBox()) as { x: number; width: number };
+  for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
+    const box = (await page.locator(`#${id}`).boundingBox()) as { x: number; width: number };
+    expect(box.x + box.width, id).toBeLessThanOrEqual(edge.x + edge.width);
+  }
+});
+
+test("in eclipse with a shortage the HUD says what sheds next and when, and the warning goes once the shortage passes (#194)", async ({ page }) => {
+  // The chapter 5 save is in eclipse, short of power: water sheds in 23 seconds.
+  const loaded = loadStation(readFileSync("bench/fixtures/chapter5.json", "utf8"));
+  if (!loaded.ok) throw new Error(loaded.message);
+  await load(page, loaded.station, "eclipse.json");
+  const warning = page.locator("#shed-soon");
+  await expect(warning).toHaveText("Sheds next: Water in 23s at 1×");
+  await expect(page.locator("#system-detail")).toBeHidden();
+  // Later, in sunlight, nothing is about to be shed and the warning is gone.
+  let later = loaded.station;
+  while (statusLines(later)["shed-soon"]) later = advance(later, 100);
+  await page.locator("#import-file").setInputFiles({ name: "sunlit.json", mimeType: "application/json", buffer: Buffer.from(saveStation(later)) });
+  await expect(page.locator("#message")).toHaveText("Imported sunlit.json.");
+  await expect(warning).toBeHidden();
+});
+
+test("a campaign window opens on the side of the screen away from the station (#196)", async ({ page }) => {
+  await load(page, createCampaign(1), "sides.json");
+  const window = page.locator("#window");
+  const view = (await page.locator("#view").boundingBox()) as { x: number; width: number };
+  // The station a little right of centre: the window opens on the left.
+  await win(page, "launches");
+  const left = (await window.boundingBox()) as { x: number; width: number };
+  expect(left.x + left.width / 2).toBeLessThan(view.x + view.width / 2);
+  await page.locator("#window-close").click();
+  // Panned to the left of the screen: the window opens on the right.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await win(page, "launches");
+  const right = (await window.boundingBox()) as { x: number; width: number };
+  expect(right.x + right.width / 2).toBeGreaterThan(view.x + view.width / 2);
+  expect(right.x).toBeGreaterThan(left.x + left.width);
 });

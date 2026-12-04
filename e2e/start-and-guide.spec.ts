@@ -4,7 +4,7 @@ import {
   createCampaign,
   type Station,
 } from "../src/sim";
-import { closeBriefing, expect, load, test, win } from "./helpers";
+import { closeBriefing, expect, load, menu, test, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "start screen" });
@@ -91,7 +91,29 @@ test("in a campaign, once the first steps are done the guide lists what's left o
 test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page }) => {
   await load(page, newCrewDocked(), "crew.json");
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeVisible();
-  await page.getByRole("button", { name: "New game…" }).click();
+  await (await menu(page)).getByRole("button", { name: "New game…" }).click();
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
+});
+
+test("the station menu folds the panel's New game, Export, Import and settings away until opened (#196)", async ({ page }) => {
+  await load(page, newCrewDocked(), "menu.json");
+  const details = page.locator("#station-menu");
+  await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
+  const opened = await menu(page);
+  // Export downloads the station.
+  const download = page.waitForEvent("download");
+  await opened.getByRole("button", { name: "Export" }).click();
+  expect((await download).suggestedFilename()).toMatch(/\.json$/);
+  // Choosing something folds the menu away.
+  await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
+  // Import asks for a file.
+  const chooser = page.waitForEvent("filechooser");
+  await (await menu(page)).getByRole("button", { name: "Import" }).click();
+  await chooser;
+  // The settings are there, and a click elsewhere folds it away.
+  await expect((await menu(page)).getByLabel("Show hints")).toBeChecked();
+  await expect(details.getByLabel("Pause for decisions")).toBeChecked();
+  await page.mouse.click(700, 300);
+  await expect(details.getByLabel("Show hints")).toBeHidden();
 });

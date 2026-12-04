@@ -2,6 +2,7 @@
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
 import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
+import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
 import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
 
@@ -15,7 +16,7 @@ function escape(text: string): string {
 function text(id: string, value: string, className?: string): void {
   const el = document.getElementById(id);
   if (!el) return;
-  if (el.textContent !== value) el.textContent = value;
+  setText(id, value);
   if (className !== undefined && el.className !== className) el.className = className;
 }
 

@@ -1801,6 +1801,8 @@ export type Milestone =
 export interface GuideStep {
   title: string;
   text: string;
+  /** Offers the step points at (#191): pinned to the top of the board and highlighted while it's current. */
+  offers?: "breakthrough" | "research";
 }
 
 export interface Chapter {
@@ -1859,7 +1861,7 @@ export const CHAPTERS: Chapter[] = [
     guide: [
       { title: "Order a lab", text: "In Launches, plan a launch on a module carrier and choose the lab. Mind the mass and the price." },
       { title: "Dock it", text: "When it arrives, press Dock… on the notice (or in Launches) and pick a free port. A hook-up spacewalk follows." },
-      { title: "Run an experiment", text: "Accept a research contract, fit a lab rack in the lab, and choose the rack in the contract. Keep the lab in its temperature band." },
+      { title: "Run an experiment", text: "Accept a research contract, fit a lab rack in the lab, and choose the rack in the contract. Keep the lab in its temperature band.", offers: "research" },
     ],
   },
   {
@@ -1923,7 +1925,7 @@ export const CHAPTERS: Chapter[] = [
     publicInterest: 15,
     guide: [
       { title: "Assign roles", text: "Make each of your crew a scientist or an engineer. Scientists run lab racks faster; engineers do upkeep faster." },
-      { title: "Choose a programme", text: "Open Contracts: each bloc's Flagship sponsor offers a Breakthrough programme. Only one can run at a time, and the other bloc will notice." },
+      { title: "Choose a programme", text: "Open Contracts: each bloc's Flagship sponsor offers a Breakthrough programme. Only one can run at a time, and the other bloc will notice.", offers: "breakthrough" },
       { title: "Start its first experiment", text: "Put the programme's first experiment in a lab rack, with a scientist to tend it." },
     ],
     opening: { spares: 0, roles: true, breakthroughs: true, world: true },

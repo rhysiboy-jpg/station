@@ -11,7 +11,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { clickCell, closeBriefing, expect, load, test, win } from "./helpers";
+import { clickCell, closeBriefing, expect, load, menu, test, win } from "./helpers";
 import { cargoArrivingSoon, newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "start screen" });
@@ -241,7 +241,7 @@ test("in a campaign, a decision pop-up pauses the game, and the earlier speed re
 
 test("in a campaign, with Pause for decisions off, a decision pop-up leaves the game running", async ({ page }) => {
   await load(page, cargoArrivingSoon(), "soon.json");
-  await page.locator("#pause-decisions").uncheck();
+  await (await menu(page)).locator("#pause-decisions").uncheck();
   await page.locator('[data-speed="3"]').click();
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
