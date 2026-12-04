@@ -77,6 +77,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R16. World events** (#175) are in data (`WORLD`), never in code, and run from the campaign's seed on a generator of their own, never in chapter 5's first `WORLD.quietOrbits` (5) orbits. **Scrutiny** falls on one **Bloc** for 6–10 orbits, with news saying why: while it lasts each of that bloc's running contracts costs `WORLD.scrutiny.interestPerContract` (1) public interest an orbit, abandoning one costs no Standing (its fee is still due), and its offers show the cost up front. The first comes `WORLD.scrutiny.firstOrbits` (6) after the player first takes on a Breakthrough programme, on that programme's bloc; each later one 15–20 orbits after the last ends, on either bloc. **Disinformation** starts when a bloc's Standing falls to its lowest (new): `WORLD.disinformation.interestPerOrbit` (1) public interest an orbit for `WORLD.disinformation.orbits` (8), one at a time per bloc, cut short by any research contract met. Each shows in a HUD row while it lasts. **[tested]**
 
+**R17. Escalation** (#176) is in data (`ESCALATION`), never in code. It comes once in chapter 5, seeded, 2–8 orbits after the **Long run** is taken on, and grounds the launch vehicles of the **Bloc** the player didn't choose for 4–8 orbits: a partial **Launch stand-down**. Launches booked on them that haven't flown are cancelled and refunded, with news; ordering them is refused with the reason; commercial (neutral) vehicles cost `ESCALATION.neutralSurcharge` (25%) more while it lasts; launches already in flight still arrive. A HUD countdown shows it, and news says when it ends. **[tested]**
+
 ## Modules
 
 | Rule | |

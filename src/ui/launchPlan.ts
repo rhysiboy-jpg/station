@@ -12,6 +12,8 @@ import {
   EQUIPMENT_TYPES,
   launchPrice,
   vehiclePrice,
+  escalationGrounds,
+  escalationWords,
   blocsRun,
   makerName,
   LAUNCH_VEHICLES,
@@ -177,6 +179,8 @@ export interface VehicleOption {
   label: string;
   /** Why it can't carry the plan; absent if it can. */
   cannot?: string;
+  /** Grounded by the Escalation (#176). */
+  grounded?: true;
 }
 
 export interface PlanView {
@@ -276,13 +280,20 @@ export function planView(station: Station, plan: Plan): PlanView {
     vehicleWhy,
     chosen: plan.vehicle !== null,
     vehicles: (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).map((id) => {
-      const cannot = vehicleCannotCarry(id, m);
+      // Grounded by the Escalation (#176), or unable to carry it.
+      const grounded = escalationGrounds(station.campaign, id);
+      const cannot = grounded ? { message: escalationWords(station) } : vehicleCannotCarry(id, m);
       const v = LAUNCH_VEHICLES[id];
       // From chapter 5 (#173), who makes it, and a Favoured bloc's discount.
       const maker = blocsRun(station.campaign) ? ` · ${makerName(id)}` : "";
       const priced = vehiclePrice(id, station.campaign);
-      const cost = priced < v.price ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)` : money(v.price);
-      return { id, label: `${v.name}${maker} · ${v.massLimit} kg · ${cost}`, ...(cannot ? { cannot: cannot.message } : {}) };
+      const cost =
+        priced < v.price - 1e-9
+          ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)`
+          : priced > v.price + 1e-9
+            ? `${money(priced)} (${Math.round((priced / v.price - 1) * 100)}% more, Escalation)`
+            : money(v.price);
+      return { id, label: `${v.name}${maker} · ${v.massLimit} kg · ${cost}`, ...(cannot ? { cannot: cannot.message } : {}), ...(grounded ? { grounded: true } : {}) };
     }),
     window,
     mass,

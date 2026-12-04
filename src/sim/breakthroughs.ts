@@ -9,6 +9,7 @@ import { BLOC_IDS, blocSplit, rivalry } from "./blocs";
 import { sponsorName, sponsorsFor } from "./generator";
 import { moneyMoved } from "./money";
 import { firstScrutiny } from "./world";
+import { escalationAfter } from "./escalation";
 import type { CampaignState } from "./campaign";
 import type { EndedContract } from "./contracts";
 import type { Station } from "./station";
@@ -130,7 +131,10 @@ export const busyWords = (bloc: BlocId): string =>
 /** Taking on a programme's first step (#174): it's under way, and the rival bloc notices. */
 export function acceptBreakthrough(c: CampaignState, k: Contract, tick: number): CampaignState {
   const step = k.breakthrough;
-  if (!step || !c.breakthrough || step.step !== 0) return c;
+  if (!step || !c.breakthrough) return c;
+  // Taking on the Long run brings the Escalation (#176).
+  if (step.step === BREAKTHROUGH.steps.length - 1) return escalationAfter(c, step.bloc, tick);
+  if (step.step !== 0) return c;
   const rival = rivalry(c, k.sponsor);
   const p = BREAKTHROUGHS[step.bloc];
   return {

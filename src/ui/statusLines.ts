@@ -19,6 +19,7 @@ import {
   interestFade,
   reserveOf,
   standDownTicksLeft,
+  escalationTicksLeft,
   BLOCS,
   TICKS_PER_ORBIT,
   type CrossingStatus,
@@ -148,6 +149,10 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     // The Launch stand-down's countdown (#168), while launches are grounded.
     const grounded = standDownTicksLeft(station);
     if (grounded !== null) lines["stand-down"] = { text: `launches return in ${(grounded / TICKS_PER_ORBIT).toFixed(1)} orbits`, className: "bad" };
+    // The Escalation's countdown (#176), while a bloc's vehicles are grounded.
+    const escalated = escalationTicksLeft(station);
+    const e = station.campaign?.escalation;
+    if (escalated !== null && e) lines["escalation"] = { text: `${BLOCS[e.bloc].short} vehicles fly in ${(escalated / TICKS_PER_ORBIT).toFixed(1)} orbits`, className: "bad" };
     // World events (#175), while they last.
     const w = c.world;
     if (w.scrutiny) lines["scrutiny"] = { text: `${BLOCS[w.scrutiny.bloc].short} · ${w.scrutiny.orbitsLeft.toFixed(1)} orbits`, className: "warn" };

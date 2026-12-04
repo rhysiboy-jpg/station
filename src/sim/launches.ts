@@ -20,6 +20,7 @@ import { moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
 import { vehicleDiscount } from "./blocs";
+import { escalationGrounds, escalationSurcharge, escalationWords } from "./escalation";
 import type { CampaignState } from "./campaign";
 
 /** What a launch carries. Supplies in kg. */
@@ -95,7 +96,7 @@ export function manifestMass(m: Manifest): number {
 /** What a launch costs: the vehicle and everything on it, in $M. */
 /** A vehicle's price for this campaign (#173): its maker's discount off when that bloc is Favoured. */
 export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null): number {
-  return LAUNCH_VEHICLES[vehicle].price * (1 - vehicleDiscount(c, vehicle));
+  return LAUNCH_VEHICLES[vehicle].price * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
 }
 
 export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null): number {
@@ -123,7 +124,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down" | "escalation";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -263,6 +264,8 @@ export function bookLaunch(
     const left = standDownTicksLeft(station) ?? 0;
     return refuse("stand-down", `Launches are grounded while a launch failure is investigated: about ${Math.max(1, Math.ceil(left / TICKS_PER_ORBIT))} more orbits. What's in flight still arrives.`);
   }
+  // A bloc's vehicles are grounded through the Escalation (#176).
+  if (escalationGrounds(station.campaign, vehicle)) return refuse("escalation", escalationWords(station));
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);
   }

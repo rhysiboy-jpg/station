@@ -770,6 +770,17 @@ export const BREAKTHROUGHS: Record<BlocId, { name: string; purpose: string; eart
 };
 
 /**
+ * Escalation (#176, R17): once in chapter 5, some orbits after the Long run
+ * starts, the bloc the player didn't choose grounds its launch vehicles for a
+ * while: a partial Launch stand-down. Commercial vehicles cost more meanwhile.
+ */
+export const ESCALATION = {
+  startOrbits: { min: 2, max: 8 },
+  lengthOrbits: { min: 4, max: 8 },
+  neutralSurcharge: 0.25,
+} as const;
+
+/**
  * World events (#175, R16), from chapter 5, on a generator of their own and
  * never in the chapter's first orbits. Scrutiny falls on a bloc: its running
  * contracts cost public interest, and abandoning one costs no Standing.
@@ -1782,7 +1793,9 @@ export type Milestone =
   /** A Bloc at Favoured Standing (#173). */
   | { kind: "blocFavoured"; label: string }
   /** A Breakthrough delivered (#174). */
-  | { kind: "breakthrough"; label: string };
+  | { kind: "breakthrough"; label: string }
+  /** Public interest held at this many points or more for this many orbits in a row (#176). */
+  | { kind: "interestHeld"; atLeast: number; orbits: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1905,6 +1918,7 @@ export const CHAPTERS: Chapter[] = [
       { kind: "breakthrough", label: "Deliver a Breakthrough" },
       { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
       { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
+      { kind: "interestHeld", atLeast: 85, orbits: 5, label: "Hold public interest at 85 or more for 5 orbits in a row" },
     ],
     publicInterest: 15,
     guide: [

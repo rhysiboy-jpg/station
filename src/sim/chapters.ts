@@ -19,6 +19,8 @@ import { TICKS_PER_ORBIT } from "./time";
 export interface MilestoneProgress {
   label: string;
   met: boolean;
+  /** How far along it is, when that's worth saying (#176). */
+  progress?: string;
 }
 
 export const chapterOf = (number: number): Chapter | undefined => CHAPTERS[number - 1];
@@ -57,6 +59,8 @@ function meets(station: Station, m: Milestone): boolean {
       const aboard = crewByRole(station);
       return aboard.scientists >= m.scientists && aboard.engineers >= m.engineers;
     }
+    case "interestHeld":
+      return c.interestHeldSince !== undefined && station.tick - c.interestHeldSince >= m.orbits * TICKS_PER_ORBIT;
     case "breakthrough":
       return (c.breakthrough?.delivered.length ?? 0) > 0;
     case "blocFavoured":
@@ -120,11 +124,28 @@ export function milestoneProgress(station: Station): MilestoneProgress[] {
   const c = station.campaign;
   const chapter = c && chapterOf(c.chapter);
   if (!c || !chapter) return [];
-  return chapter.milestones.map((m, i) => ({ label: m.label, met: c.milestonesMet.includes(i) }));
+  return chapter.milestones.map((m, i) => {
+    const met = c.milestonesMet.includes(i);
+    if (met || m.kind !== "interestHeld") return { label: m.label, met };
+    const held = c.interestHeldSince === undefined ? 0 : (station.tick - c.interestHeldSince) / TICKS_PER_ORBIT;
+    return { label: m.label, met, progress: c.interestHeldSince === undefined ? `Interest is ${Math.floor(c.publicInterest)}` : `${held.toFixed(1)} of ${m.orbits} orbits at ${m.atLeast} or more` };
+  });
+}
+
+/** Public interest held at the chapter's mark (#176): since when it has stayed there, or not at all. */
+function holdInterest(station: Station): Station {
+  const c = station.campaign;
+  const m = c && chapterOf(c.chapter)?.milestones.find((x) => x.kind === "interestHeld");
+  if (!c) return station;
+  const since = m && m.kind === "interestHeld" && c.publicInterest >= m.atLeast - 1e-9 ? (c.interestHeldSince ?? station.tick) : undefined;
+  if (since === c.interestHeldSince) return station;
+  const { interestHeldSince: _was, ...rest } = c;
+  return { ...station, campaign: since === undefined ? rest : { ...rest, interestHeldSince: since } };
 }
 
 /** One tick of chapter progress, on the station after everything else has settled. */
-export function stepChapters(station: Station): Station {
+export function stepChapters(before: Station): Station {
+  const station = holdInterest(before);
   const c = station.campaign;
   const chapter = c && chapterOf(c.chapter);
   if (!c || !chapter) return station;

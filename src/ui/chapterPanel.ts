@@ -88,7 +88,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       ...c.briefing.map((text) => Object.assign(document.createElement("p"), { textContent: text })),
       Object.assign(document.createElement("ul"), {
         className: "milestones",
-        innerHTML: c.milestones.map((m) => `<li>${m.met ? "✓" : "○"} ${m.label}</li>`).join(""),
+        innerHTML: c.milestones.map((m) => `<li>${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small>(${m.progress})</small>` : ""}</li>`).join(""),
       }),
     );
     dialog.hidden = false;
@@ -121,7 +121,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       // The chapter and its milestones.
       const html = (c.chapterTitle
         ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
-          c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}</li>`).join("") +
+          c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small class="progress">(${m.progress})</small>` : ""}</li>`).join("") +
           `</ul><button type="button" data-briefing>Briefing</button>`
         : `<p class="muted">Every chapter in this build is complete. The station carries on: keep it running, and take contracts.</p>`) +
         // Attitude (#157), once chosen: which side faces forward, and turning the station.
@@ -154,7 +154,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
             `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
             `<div class="tour-actions"><span class="muted">Do this to carry on</span><button type="button" data-skip>Skip guide</button></div>`
           : `<p class="tour-count">Chapter ${c.chapter} · ${progress}</p>` +
-            `<h2 class="tour-title">Still to do</h2><ul class="tour-text milestones">${left.map((m) => `<li>○ ${m.label}</li>`).join("")}</ul>` +
+            `<h2 class="tour-title">Still to do</h2><ul class="tour-text milestones">${left.map((m) => `<li>○ ${m.label}${m.progress ? ` <small>(${m.progress})</small>` : ""}</li>`).join("")}</ul>` +
             `<div class="tour-actions"><span class="muted">Mission has the details</span><button type="button" data-skip>Hide</button></div>`;
         const next = document.createElement("div");
         next.innerHTML = inner;

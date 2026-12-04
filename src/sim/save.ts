@@ -394,6 +394,11 @@ const CAMPAIGN: Fields<Campaign> = {
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
   // Breakthrough programmes (#174): none in older saves; they start with chapter 5.
   breakthrough: optional((v, field) => readBreakthroughs(v, field)),
+  // The Escalation and interest held (#176): none in older saves.
+  escalation: optional(
+    shape<NonNullable<Campaign["escalation"]>>({ bloc: blocId, at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
+  ),
+  interestHeldSince: optional(wholeNumber),
   // World events (#175): none in older saves; they start with chapter 5.
   world: optional((v, field) => readWorld(v, field)),
   // Rival sponsors strained (#173): none in older saves.

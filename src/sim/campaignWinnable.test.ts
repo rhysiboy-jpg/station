@@ -9,6 +9,9 @@
 // In chapter 4 it services anything past half worn, fights fires (or seals
 // them off when it has no extinguishers), refits what burns out, keeps spare
 // parts and extinguishers stocked, and comes through the Launch stand-down.
+// In chapter 5 it assigns roles, takes on a Breakthrough programme and runs
+// its experiments (the Long run through eclipse too), keeps a reserve, and
+// comes through the Escalation.
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -21,6 +24,7 @@ import {
   crewSourceFor,
   crossingStatus,
   dueForService,
+  escalating,
   grounded,
   reserveOf,
   facesOf,
@@ -375,6 +379,52 @@ function decide4(station: Station): Station {
   return decide3(s);
 }
 
+/** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
+const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0 };
+
+/** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
+function decide5(station: Station): Station {
+  let s = station;
+  if (report(s).chapter < 5) return decide4(s);
+  const c = s.campaign as NonNullable<Station["campaign"]>;
+  // Roles: half the crew scientists.
+  if (c.roles && !c.roles.chosen) s = tryRun(s, { type: "set-roles", scientists: Math.ceil(crewAboard(s) / 2) });
+  // The Aster Accord's programme, step by step.
+  const offer = report(s).board.find((o) => o.contract.breakthrough?.bloc === "aster");
+  if (offer && !report(s).contracts.some((k) => k.contract.breakthrough)) {
+    const next = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
+    if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
+    s = next;
+  }
+  // The programme's step goes in a rack first, and the Long run is never paused: it runs through eclipse.
+  const step = report(s).contracts.find((k) => k.contract.breakthrough && k.experiment && !k.experiment.rack && k.experiment.stage !== "sending");
+  if (step) {
+    const racks = s.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots.flatMap((e, slot) => (e === "lab-rack" ? [{ moduleId: m.id, slot }] : [])));
+    for (const k of report(s).contracts) {
+      // Clear a rack for it.
+      if (k !== step && k.experiment?.rack && !k.contract.breakthrough) {
+        s = tryRun(s, { type: "assign-experiment", contractId: k.id, rack: null });
+        break;
+      }
+    }
+    if (orbitOf(s).phase !== "eclipse" || step.contract.experiment?.longRun) {
+      for (const rack of racks) {
+        const next = tryRun(s, { type: "assign-experiment", contractId: step.id, rack });
+        if (next !== s) {
+          s = next;
+          break;
+        }
+      }
+    }
+  }
+  if (escalating(s.campaign)) {
+    watch5.escalated = true;
+    if (!tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: report(s).windows[0] ?? 0, manifest: { equipment: {}, food: 10, water: 0 } }).campaign?.launches.some((l) => l.vehicle === "module-carrier")) watch5.refusedGrounded += 1;
+  }
+  watch5.peakInterest = Math.max(watch5.peakInterest, report(s).publicInterest);
+  return decide4(s);
+}
+
 /**
  * Plays from a fresh campaign, deciding every tenth of an orbit, until `done`
  * or the orbit budget runs out. Yields every orbit: a long synchronous run
@@ -395,6 +445,8 @@ let chapters12: Promise<Station> | undefined;
 const throughChapter2 = () => (chapters12 ??= play(1, (s) => report(s).chapter > 2, 400));
 let chapter3: Promise<Station> | undefined;
 const throughChapter3 = () => (chapter3 ??= throughChapter2().then((start) => play(1, (s) => report(s).chapter > 3, 150, decide3, start)));
+let chapter4: Promise<Station> | undefined;
+const throughChapter4 = () => (chapter4 ??= throughChapter3().then((start) => play(1, (s) => report(s).chapter > 4, 200, decide4, start)));
 
 describe("the first campaign build", { timeout: 300_000 }, () => {
   it("is winnable: chapters 1 and 2 played through on Standard", async () => {
@@ -444,7 +496,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
 
   it("is winnable through chapter 4: services, fires put out, interest at 70, and through the launch stand-down", async () => {
     const start = await throughChapter3();
-    const end = await play(1, (s) => report(s).chapter > 4, 200, decide4, start);
+    const end = await throughChapter4();
     const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
     console.log(
       "Chapter 4 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 3, with $" + report(end).money.toFixed(1) + "M and " +
@@ -452,10 +504,27 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
         tally.lowestReserve.toFixed(1) + " orbits (" + tally.lowestReserveOf + ").",
     );
     expect(end.abandoned).toBe(false);
-    expect(report(end).chapter).toBeGreaterThanOrEqual(5);
+    expect(report(end).chapter).toBe(5);
     expect(tally.services).toBeGreaterThanOrEqual(1);
     expect(tally.firesFought).toBeGreaterThanOrEqual(1);
     expect(end.campaign?.standDown?.through).toBe(true);
+  });
+
+  it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 85", async () => {
+    const start = await throughChapter4();
+    const end = await play(1, (s) => report(s).chapter > 5, 300, decide5, start);
+    const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
+    console.log(
+      "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
+        report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
+        "; Escalation " + (watch5.escalated ? "came" : "never came") + ".",
+    );
+    console.log("Milestones: " + JSON.stringify(report(end).milestones));
+    expect(end.abandoned).toBe(false);
+    expect(report(end).chapter).toBe(6);
+    expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
+    expect(end.campaign?.escalation?.through).toBe(true);
+    expect(watch5.refusedGrounded).toBeGreaterThan(0);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

@@ -627,3 +627,24 @@ test("in chapter 5, Scrutiny of a bloc comes with news saying why, and a HUD row
   await expect(page.locator("#scrutiny-label")).toBeVisible();
   await expect(page.locator("#ticker-text")).toContainText(/The Talon Compact is under scrutiny for/);
 });
+
+test("in chapter 5, the Escalation grounds a bloc's launch vehicles: the planner refuses them, and the HUD counts down (#176)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = stepChapters({ ...start, campaign: { ...c, chapter: 4, milestonesMet: CHAPTERS[3]?.milestones.map((_, i) => i) ?? [] } });
+  const oc = opened.campaign as NonNullable<Station["campaign"]>;
+  // Roles chosen, and the Talon Compact's vehicles just grounded for 6 orbits.
+  const grounded: Station = {
+    ...opened,
+    campaign: { ...oc, money: 500, roles: { scientists: 1, chosen: true }, escalation: { bloc: "talon", at: opened.tick, length: 6 * TICKS_PER_ORBIT, began: true } },
+  };
+  await load(page, grounded, "escalation.json");
+  await expect(page.locator("#escalation-label")).toBeVisible();
+  await expect(page.locator("#escalation")).toHaveText(/^Talon Compact vehicles fly in \d+\.\d orbits$/);
+  const planner = (await win(page, "launches")).locator("#planner");
+  const carrier = planner.locator('select[data-field="vehicle"] option[value="module-carrier"]');
+  await expect(carrier).toHaveAttribute("disabled", "");
+  await expect(carrier).toHaveAttribute("title", /^The Talon Compact has grounded its launch vehicles as tensions escalate/);
+  await expect(carrier).toContainText("(grounded)");
+  await expect(planner.locator('select[data-field="vehicle"] option[value="light-cargo"]')).toContainText("25% more, Escalation");
+});

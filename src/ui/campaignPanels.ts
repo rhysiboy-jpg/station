@@ -319,7 +319,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         `<label class="setting">Vehicle <select data-field="vehicle">` +
           `<option value=""${view.chosen ? "" : " selected"}>Cheapest that fits</option>` +
           view.vehicles
-            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${v.cannot}"` : ""}>${v.label}${v.cannot ? " (can't carry this)" : ""}</option>`)
+            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${v.cannot}"` : ""}>${v.label}${v.grounded ? " (grounded)" : v.cannot ? " (can't carry this)" : ""}</option>`)
             .join("") +
           `</select></label>` +
           `<p class="small" id="planner-vehicle">${view.vehicleWhy}</p>` +

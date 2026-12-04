@@ -43,6 +43,7 @@ import {
   BREAKTHROUGH,
   BREAKTHROUGHS,
   WORLD,
+  ESCALATION,
   CHAPTERS,
   CREW_ROLES,
   RIVALRY,
@@ -417,6 +418,16 @@ describe("world events (rule R16)", () => {
     expect(WORLD.disinformation).toEqual({ orbits: 8, interestPerOrbit: 1 });
     for (const bloc of Object.keys(BLOCS) as (keyof typeof BLOCS)[]) expect(WORLD.scrutiny.why[bloc].length).toBeGreaterThan(1);
     expect(CHAPTERS[4]?.opening?.world).toBe(true);
+  });
+});
+
+describe("the Escalation (rule R17)", () => {
+  it("comes 2–8 orbits after the Long run, grounds a bloc's vehicles for 4–8, with a premium on commercial ones; chapter 5 ends on interest held", () => {
+    expect(ESCALATION.startOrbits).toEqual({ min: 2, max: 8 });
+    expect(ESCALATION.lengthOrbits).toEqual({ min: 4, max: 8 });
+    expect(ESCALATION.neutralSurcharge).toBe(0.25);
+    expect(Object.values(LAUNCH_VEHICLES).filter((v) => v.maker === "neutral").length).toBeGreaterThan(0);
+    expect(CHAPTERS[4]?.milestones.at(-1)).toMatchObject({ kind: "interestHeld", atLeast: 85, orbits: 5 });
   });
 });
 

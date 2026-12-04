@@ -34,6 +34,7 @@ import { stepStandDown, type StandDownState } from "./standDown";
 import { tidyRoles, type RolesState } from "./roles";
 import { blocOf, blocsRun } from "./blocs";
 import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
+import { stepEscalation, type EscalationState } from "./escalation";
 import { afterWorld, stepWorld, worldReport, type WorldReport, type WorldState } from "./world";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
@@ -181,6 +182,10 @@ export interface CampaignState {
   breakthrough?: BreakthroughState;
   /** World events (#175), from chapter 5: Scrutiny and Disinformation. */
   world?: WorldState;
+  /** The Escalation (#176), once the Long run is taken on. */
+  escalation?: EscalationState;
+  /** The tick public interest last rose to the chapter's held mark, while it stays there (#176). */
+  interestHeldSince?: number;
   /** Rival sponsors strained by work for the other bloc (#173): half a Standing level down. Absent is none. */
   strained?: string[];
   /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
@@ -707,7 +712,10 @@ const breakthroughs: Stage = (station) => stepBreakthroughs(station);
 /** World events (#175): Scrutiny and Disinformation begin, cost interest and end. */
 const world: Stage = (station) => stepWorld(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+/** The Escalation (#176): a bloc's vehicles grounded for a while. */
+const escalation: Stage = (station) => stepEscalation(station);
+
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -721,4 +729,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
