@@ -43,6 +43,19 @@ Claude reaches for these on its own when they fit (you can also type them):
 
 `code-review` and `prototype` share names with Claude Code built-ins. If the built-in runs instead of the version here, rename the folder and the `name:` line (for example to `mp-code-review`).
 
+## Plugins
+
+[`../settings.json`](../settings.json) also enables Anthropic's `engineering` and `design` plugins from [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins). Claude Code offers to install them the first time you open the repo (trust the folder and accept). They are not copied here, so they stay current upstream.
+
+Their skills are namespaced, so they don't collide with the ones above:
+
+| Plugin | Skills |
+| --- | --- |
+| `engineering` | `architecture`, `code-review`, `debug`, `deploy-checklist`, `documentation`, `incident-response`, `standup`, `system-design`, `tech-debt`, `testing-strategy` |
+| `design` | `accessibility-review`, `design-critique`, `design-handoff`, `design-system`, `research-synthesis`, `user-research`, `ux-copy` |
+
+Call them as `/engineering:code-review`, `/design:design-critique` and so on. Where one overlaps a skill above (`engineering:code-review` vs `code-review`, `engineering:debug` vs `diagnosing-bugs`, `engineering:architecture` vs `domain-modeling` for ADRs), prefer the one above: it is set up for this repo's `GLOSSARY.md`, `docs/adr/` and issue tracker. The plugins also bring MCP connectors (Slack, Linear, Figma and others); each stays idle until you sign in to it.
+
 ## Left out
 
 From upstream: `triage`, `wayfinder`, `implement-spec`, `research`, `retro`, `wizard`, `ask-matt`, `teach`, `to-questionnaire`, `writing-for-agents`, and everything under `misc/` and `in-progress/`. They are aimed at larger teams, multi-agent orchestration, or non-code work. Copy any of them in later if they become useful.
