@@ -227,8 +227,12 @@ A card that says how a **Contract** ended: what it paid, or what it cost and why
 _Avoid_: Result popup, toast
 
 **Partner**:
-A **Sponsor** that offers more than **Contracts**: launch vehicles and **Unlocks** too, decided by its **Standing**, with rivals among the other partners. A later addition, in later **Chapters**.
+A **Sponsor** that offers more than **Contracts**: launch vehicles and **Unlocks** too, decided by its **Standing**, with rivals among the other partners. Partners arrive in chapter 5, as **Blocs**.
 _Avoid_: Faction, nation
+
+**Bloc**:
+A **Partner** that stands for a group of countries, with a rival bloc: working for one lowers the other's **Standing**. Sponsors outside the blocs are neutral.
+_Avoid_: Nation, country, superpower, faction
 
 **Service contract**:
 A **Contract** to keep something true for a number of **Orbits**, judged by its **Holds**.
@@ -279,8 +283,16 @@ A **Contract** for open science that pays little or no **Money** but earns **Pub
 _Avoid_: Science contract (both kinds can involve science)
 
 **Breakthrough**:
-A prestigious result that helps people on Earth, such as a new medicine or technology, from a **Research contract** or a **Milestone**. It earns a large rise in **Public interest**.
+A prestigious result that helps people on Earth, such as a new medicine or technology: the last **Experiment** of a **Breakthrough programme**, delivered. It earns a large rise in **Public interest**.
 _Avoid_: Discovery, achievement
+
+**Breakthrough programme**:
+A **Programme** of about three **Experiments** from a Flagship **Sponsor**, each asking more of the lab than the last, ending in a **Long run** that makes the **Breakthrough**.
+_Avoid_: Breakthrough line, research chain
+
+**Long run**:
+An **Experiment** that must run unbroken for many **Orbits**, the last of a **Breakthrough programme**.
+_Avoid_: Marathon, endurance test
 
 **Controversial contract**:
 A **Commercial contract** for work many people object to, such as weapons testing or surveillance, from a defence or surveillance **Sponsor**. It pays a great deal of **Money**, but accepting it costs **Public interest** and **Standing** with every Flagship sponsor. It's always optional. The more public interest a station has, the more often they're offered: there's more to spend.
@@ -369,6 +381,10 @@ _Avoid_: Lifeboat (fine in UI text), capsule
 **Cargo ship**:
 An uncrewed spacecraft that brings a cargo **Launch**'s **Supplies** and **Equipment**. It **Docks** at a **Docking port**: its food and water go to the cargo hold at once, crew **Unload** its equipment, and then it leaves, freeing the port.
 _Avoid_: Supply ship, freighter, resupply vehicle
+
+**Crew role**:
+What a crew member specialises in, chosen when they launch: a scientist tending lab racks gets more from **Experiments**; an engineer does **Service**, repairs and other upkeep **Jobs** faster. Either can do any work.
+_Avoid_: Class, profession, job (a **Job** is a task)
 
 **Crew rotation**:
 A crew **Launch** whose new crew replace as many of the old: once their capsule has docked and the **Handover** is done, the old crew go home in an old **Escape vehicle** the player picks, freeing its **Docking port**.
