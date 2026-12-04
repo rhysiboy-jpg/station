@@ -19,6 +19,7 @@ import {
   interestFade,
   reserveOf,
   standDownTicksLeft,
+  BLOCS,
   TICKS_PER_ORBIT,
   type CrossingStatus,
   type Level,
@@ -147,6 +148,10 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     // The Launch stand-down's countdown (#168), while launches are grounded.
     const grounded = standDownTicksLeft(station);
     if (grounded !== null) lines["stand-down"] = { text: `launches return in ${(grounded / TICKS_PER_ORBIT).toFixed(1)} orbits`, className: "bad" };
+    // World events (#175), while they last.
+    const w = c.world;
+    if (w.scrutiny) lines["scrutiny"] = { text: `${BLOCS[w.scrutiny.bloc].short} · ${w.scrutiny.orbitsLeft.toFixed(1)} orbits`, className: "warn" };
+    if (w.disinformation.length > 0) lines["disinformation"] = { text: w.disinformation.map((d) => `${BLOCS[d.bloc].short} · ${d.orbitsLeft.toFixed(1)} orbits`).join(", "), className: "bad" };
   }
   kept.set(station, lines);
   return lines;

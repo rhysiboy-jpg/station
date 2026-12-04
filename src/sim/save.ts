@@ -394,6 +394,8 @@ const CAMPAIGN: Fields<Campaign> = {
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
   // Breakthrough programmes (#174): none in older saves; they start with chapter 5.
   breakthrough: optional((v, field) => readBreakthroughs(v, field)),
+  // World events (#175): none in older saves; they start with chapter 5.
+  world: optional((v, field) => readWorld(v, field)),
   // Rival sponsors strained (#173): none in older saves.
   strained: optional(list(text)),
   // Crew roles (#172): none in older saves; they start with chapter 5.
@@ -561,6 +563,23 @@ function readBreakthroughs(value: unknown, field: string): NonNullable<CampaignS
     ...(b.running === undefined ? {} : { running: readBreakthroughStep(b.running, `${field}.running`) }),
     rest: Object.fromEntries(Object.entries(rest).map(([k, v]) => [blocId(k, `${field}.rest`), wholeNumber(v, `${field}.rest.${k}`)])),
     delivered: array(b.delivered ?? [], `${field}.delivered`).map((v, i) => blocId(v, `${field}.delivered.${i}`)),
+  };
+}
+
+/** World events (#175). */
+function readWorld(value: unknown, field: string): NonNullable<CampaignState["world"]> {
+  const w = object(value, field);
+  const perBloc = (v: unknown, at: string) =>
+    Object.fromEntries(Object.entries(v === undefined ? {} : object(v, at)).map(([k, n]) => [blocId(k, at), wholeNumber(n, `${at}.${k}`)]));
+  const s = w.scrutiny === undefined ? undefined : object(w.scrutiny, `${field}.scrutiny`);
+  return {
+    rng: wholeNumber(w.rng, `${field}.rng`),
+    quietUntil: wholeNumber(w.quietUntil, `${field}.quietUntil`),
+    ...(w.scrutinyAt === undefined ? {} : { scrutinyAt: wholeNumber(w.scrutinyAt, `${field}.scrutinyAt`) }),
+    ...(w.scrutinyBloc === undefined ? {} : { scrutinyBloc: blocId(w.scrutinyBloc, `${field}.scrutinyBloc`) }),
+    ...(s === undefined ? {} : { scrutiny: { bloc: blocId(s.bloc, `${field}.scrutiny.bloc`), until: wholeNumber(s.until, `${field}.scrutiny.until`), why: text(s.why, `${field}.scrutiny.why`) } }),
+    disinformation: perBloc(w.disinformation, `${field}.disinformation`),
+    seen: perBloc(w.seen, `${field}.seen`),
   };
 }
 

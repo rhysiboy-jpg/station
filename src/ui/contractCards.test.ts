@@ -13,7 +13,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
+import { scrutinyWords, blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -220,6 +220,16 @@ describe("Breakthrough programmes (#174)", () => {
     const taken = ok(applyCommand(long, { type: "accept-contract", offerId: 22 }));
     const card = cardsOf(taken).cards.find((c) => c.state === "running");
     expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/The Long run: 16\.0 orbits of rack time left · it can't be paused or moved once started/);
+  });
+});
+
+describe("Scrutiny (#175)", () => {
+  const report = { blocs: { of: { "Nordvik Space Agency": "talon" as const }, strained: [] }, world: { scrutiny: { bloc: "talon" as const, name: "the Talon Compact", why: "a weapons test in orbit", orbitsLeft: 7.5 }, disinformation: [] } };
+  it("an offer of the bloc under scrutiny shows what running it costs; a running one that abandoning costs no Standing", () => {
+    expect(scrutinyWords(report, "Nordvik Space Agency", false)).toEqual({ scrutiny: "Talon Compact is under scrutiny: running this costs about 1 interest an orbit while it lasts, 7.5 more orbits." });
+    expect(scrutinyWords(report, "Nordvik Space Agency", true).scrutiny).toMatch(/Abandoning it costs no Standing\.$/);
+    expect(scrutinyWords(report, "Halden Biomedical", false)).toEqual({});
+    expect(scrutinyWords({ ...report, world: { scrutiny: null, disinformation: [] } }, "Nordvik Space Agency", false)).toEqual({});
   });
 });
 

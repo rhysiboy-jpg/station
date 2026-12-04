@@ -559,6 +559,14 @@ Built (#174), and decided while building:
 - **A step not met ends the programme**; its sponsor offers the first step again after 12 orbits. Abandoning a step counts as not meeting it.
 - **The Long run can be placed and moved freely until it first runs**; after that it can't be paused or moved. Its card counts down the orbits of rack time left and warns when the lab nears the edge of its band or a spacecraft is waiting to dock.
 
+Built (#175), and decided while building:
+
+- **No Scrutiny comes until a Breakthrough programme is first taken on.** The first then comes 6 orbits later, on that programme's bloc; each later one 15–20 orbits after the last ends, on either bloc, drawn from the world's own generator. Only the first is pinned to a bloc.
+- **Scrutiny's cost is per contract**: 1 interest an orbit for each of the bloc's contracts running, the Breakthrough step included, taken a little each tick. Abandoning one of them costs no Standing, but its fee is still due.
+- **"Standing falls to its lowest" means a bloc's Standing (the best of its sponsors) dropping from trusted or favoured to new.** A bloc the station never worked for starts at new and never falls, so it never runs Disinformation. A drop in the chapter's first 5 orbits is noticed once they're over.
+- **A research result is any research contract met**: it ends every Disinformation campaign at once.
+- **Offers and running contracts of the bloc under scrutiny say so on their cards**, with the cost and the orbits left; the HUD has a Scrutiny row and a Disinformation row while they last.
+
 ## Deferred
 
 Revisit after the prototype has been played:

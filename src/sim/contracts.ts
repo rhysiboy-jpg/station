@@ -35,6 +35,7 @@ import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
 import { rivalry } from "./blocs";
 import { acceptBreakthrough, afterBreakthroughs, breakthroughBusy } from "./breakthroughs";
+import { underScrutiny } from "./world";
 import type { CampaignState } from "./campaign";
 import { crewOf, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -291,7 +292,7 @@ export function abandonContract(station: Station, contractId: number): ContractR
   const free = run.contract.retainer && retainerFree(run, station.tick);
   const ending: EndedContract = free
     ? { text: `${run.contract.sponsor}: the retainer “${run.contract.title}” has ended, as agreed.`, money: 0, publicInterest: 0, contract: run.contract, met: true, runId: run.id }
-    : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id };
+    : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id, ...(underScrutiny(c, run.contract.sponsor) ? { keepStanding: true } : {}) };
   // Its guests, if it's hosting any, go home; a programme's step ends the programme.
   const ended = sendGuestsHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
   const stepped = run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended;
@@ -299,7 +300,7 @@ export function abandonContract(station: Station, contractId: number): ContractR
 }
 
 /** A contract that has ended, and what it pays or costs; `runId` is the running contract's, when it was running. */
-export type EndedContract = ContractEnding & { contract: Contract; met: boolean; runId?: number };
+export type EndedContract = ContractEnding & { contract: Contract; met: boolean; runId?: number; keepStanding?: boolean };
 
 /** Outcomes kept for notices: enough for several orbits of endings. */
 const OUTCOMES_KEPT = 10;
@@ -322,7 +323,8 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   const money = moneyMoved(c, { source: paid >= 0 ? "payout" : "fee", amount: paid, title: k.title });
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
   const moved = publicInterest - c.publicInterest;
-  const own = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
+  // Abandoning a contract for a bloc under Scrutiny costs no Standing (#175).
+  const own = end.keepStanding ? { standing: c.standing, news: undefined } : shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
   // Rivalry (#173): work for one bloc strains the other's sponsors.
   const rival = end.met ? rivalry({ ...c, standing: own.standing }, k.sponsor) : null;
   const shifted = { standing: rival?.standing ?? own.standing, news: own.news };

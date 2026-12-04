@@ -526,6 +526,7 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
     `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
     (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +
     (card.rivalry ? `<p class="rivalry warn">${card.rivalry}</p>` : "") +
+    (card.scrutiny ? `<p class="scrutiny warn">${card.scrutiny}</p>` : "") +
     (d.withdraw ? `<p class="withdraw">${d.withdraw}</p>` : "") +
     `<div class="detail-actions">${actionsHtml(card, command)}</div>`
   );
@@ -543,7 +544,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
     const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${f.verdict.text}</small>` : "";
     return (
       `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
-      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${card.rivalry}</small>` : ""}</span>` +
+      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${card.rivalry}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${card.scrutiny}</small>` : ""}</span>` +
       `<span class="face-actions">${buttons}</span></div>`
     );
   }

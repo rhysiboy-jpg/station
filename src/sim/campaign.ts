@@ -34,6 +34,7 @@ import { stepStandDown, type StandDownState } from "./standDown";
 import { tidyRoles, type RolesState } from "./roles";
 import { blocOf, blocsRun } from "./blocs";
 import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
+import { afterWorld, stepWorld, worldReport, type WorldReport, type WorldState } from "./world";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
 import type { BlocId, Leaning, ProgrammeId, Side, SponsorTier } from "./content";
@@ -178,6 +179,8 @@ export interface CampaignState {
   standDown?: StandDownState;
   /** The Breakthrough programmes (#174), from chapter 5. */
   breakthrough?: BreakthroughState;
+  /** World events (#175), from chapter 5: Scrutiny and Disinformation. */
+  world?: WorldState;
   /** Rival sponsors strained by work for the other bloc (#173): half a Standing level down. Absent is none. */
   strained?: string[];
   /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
@@ -265,6 +268,8 @@ export interface CampaignReport {
   blocs: { of: Record<string, BlocId>; strained: string[] };
   /** The Breakthrough programme under way (#174), and why the other bloc's can't be taken meanwhile. */
   breakthroughBusy: { bloc: BlocId; why: string } | null;
+  /** World events (#175): the Scrutiny and Disinformation under way. */
+  world: WorldReport;
 }
 
 /** A docked or docking cargo ship. */
@@ -388,6 +393,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     breakthroughBusy: c.breakthrough?.running
       ? { bloc: c.breakthrough.running.bloc, why: busyWords(c.breakthrough.running.bloc) }
       : null,
+    world: worldReport(c, station.tick),
   };
 }
 
@@ -558,7 +564,9 @@ const contracts: Stage = (station, { before, after, power }) => {
   const ended = sendGuestsHome({ ...station, campaign: ending }, hosts);
   const stepped = judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
   // A Breakthrough programme's step brings the next, a Breakthrough, or a rest (#174).
-  return judged.ended.some((e) => e.contract.breakthrough) ? afterBreakthroughs(stepped, judged.ended) : stepped;
+  const programmes = judged.ended.some((e) => e.contract.breakthrough) ? afterBreakthroughs(stepped, judged.ended) : stepped;
+  // A research result cuts Disinformation short (#175).
+  return afterWorld(programmes, judged.ended);
 };
 
 /** One new offer every orbit, the oldest untaken dropping off a full board (#123). */
@@ -696,7 +704,10 @@ const roles: Stage = (station) => tidyRoles(station);
 /** Each bloc's Breakthrough programme stays on the board (#174). */
 const breakthroughs: Stage = (station) => stepBreakthroughs(station);
 
-const STAGES: Stage[] = [roles, events, contracts, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+/** World events (#175): Scrutiny and Disinformation begin, cost interest and end. */
+const world: Stage = (station) => stepWorld(station);
+
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -710,4 +721,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

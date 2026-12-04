@@ -770,6 +770,30 @@ export const BREAKTHROUGHS: Record<BlocId, { name: string; purpose: string; eart
 };
 
 /**
+ * World events (#175, R16), from chapter 5, on a generator of their own and
+ * never in the chapter's first orbits. Scrutiny falls on a bloc: its running
+ * contracts cost public interest, and abandoning one costs no Standing.
+ * Disinformation follows a bloc's Standing falling to new: interest drains
+ * until it runs out or a research result cuts it short.
+ */
+export const WORLD = {
+  fromChapter: 5,
+  quietOrbits: 5,
+  scrutiny: {
+    firstOrbits: 6,
+    gapOrbits: { min: 15, max: 20 },
+    lengthOrbits: { min: 6, max: 10 },
+    interestPerContract: 1,
+    /** Why a bloc is under scrutiny, as the news says it. */
+    why: {
+      aster: ["a weapons test over the Pacific", "a border crisis it refuses to talk down", "a crackdown on protests at home", "a cyberattack traced to its agencies"],
+      talon: ["a weapons test in orbit", "a blockade of a neighbour's ports", "a crackdown on journalists", "sanctions dodged through shell companies"],
+    } as Record<BlocId, string[]>,
+  },
+  disinformation: { orbits: 8, interestPerOrbit: 1 },
+} as const;
+
+/**
  * Crew roles (#172, R13), from chapter 5: a scientist tending a lab rack runs
  * its experiment this much faster; an engineer does these upkeep jobs this
  * much faster. Either role can do any work, at the usual pace.
@@ -1781,7 +1805,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1888,6 +1912,6 @@ export const CHAPTERS: Chapter[] = [
       { title: "Choose a programme", text: "Open Contracts: each bloc's Flagship sponsor offers a Breakthrough programme. Only one can run at a time, and the other bloc will notice." },
       { title: "Start its first experiment", text: "Put the programme's first experiment in a lab rack, with a scientist to tend it." },
     ],
-    opening: { spares: 0, roles: true, breakthroughs: true },
+    opening: { spares: 0, roles: true, breakthroughs: true, world: true },
   },
 ];

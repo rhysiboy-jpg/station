@@ -8,6 +8,7 @@ import { BLOCS, BREAKTHROUGH, BREAKTHROUGHS, CAMPAIGN_ECONOMY, NOMINAL_TEMPERATU
 import { BLOC_IDS, blocSplit, rivalry } from "./blocs";
 import { sponsorName, sponsorsFor } from "./generator";
 import { moneyMoved } from "./money";
+import { firstScrutiny } from "./world";
 import type { CampaignState } from "./campaign";
 import type { EndedContract } from "./contracts";
 import type { Station } from "./station";
@@ -133,7 +134,7 @@ export function acceptBreakthrough(c: CampaignState, k: Contract, tick: number):
   const rival = rivalry(c, k.sponsor);
   const p = BREAKTHROUGHS[step.bloc];
   return {
-    ...c,
+    ...firstScrutiny(c, step.bloc, tick),
     breakthrough: { ...c.breakthrough, running: { bloc: step.bloc, step: 0 } },
     standing: rival.standing,
     ...(rival.strained.length > 0 || c.strained ? { strained: rival.strained } : {}),

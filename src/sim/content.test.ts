@@ -42,6 +42,7 @@ import {
   BLOCS,
   BREAKTHROUGH,
   BREAKTHROUGHS,
+  WORLD,
   CHAPTERS,
   CREW_ROLES,
   RIVALRY,
@@ -402,6 +403,20 @@ describe("breakthrough programmes (rule R15)", () => {
       expect(p.earth.length).toBeGreaterThan(0);
     }
     expect(Object.keys(BREAKTHROUGHS).sort()).toEqual(Object.keys(BLOCS).sort());
+  });
+});
+
+describe("world events (rule R16)", () => {
+  it("are quiet for chapter 5's first 5 orbits; Scrutiny lasts 6–10 orbits, 15–20 apart, with reasons for each bloc; Disinformation lasts 8", () => {
+    expect(WORLD.fromChapter).toBe(5);
+    expect(WORLD.quietOrbits).toBe(5);
+    expect(WORLD.scrutiny.firstOrbits).toBeGreaterThan(WORLD.quietOrbits);
+    expect(WORLD.scrutiny.lengthOrbits).toEqual({ min: 6, max: 10 });
+    expect(WORLD.scrutiny.gapOrbits).toEqual({ min: 15, max: 20 });
+    expect(WORLD.scrutiny.interestPerContract).toBe(1);
+    expect(WORLD.disinformation).toEqual({ orbits: 8, interestPerOrbit: 1 });
+    for (const bloc of Object.keys(BLOCS) as (keyof typeof BLOCS)[]) expect(WORLD.scrutiny.why[bloc].length).toBeGreaterThan(1);
+    expect(CHAPTERS[4]?.opening?.world).toBe(true);
   });
 });
 

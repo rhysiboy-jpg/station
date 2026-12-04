@@ -611,3 +611,19 @@ test("chapter 5 opens with its briefing, then the roles pop-up; the inspector sh
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector [data-roles]")).toHaveText("1 scientist, 1 engineer");
 });
+
+test("in chapter 5, Scrutiny of a bloc comes with news saying why, and a HUD row while it lasts (#175)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = stepChapters({ ...start, campaign: { ...c, chapter: 4, milestonesMet: CHAPTERS[3]?.milestones.map((_, i) => i) ?? [] } });
+  const oc = opened.campaign as NonNullable<Station["campaign"]>;
+  const w = oc.world as NonNullable<typeof oc.world>;
+  // Roles chosen, past the quiet first orbits, and Scrutiny of the Talon Compact about to come.
+  const soon: Station = { ...opened, campaign: { ...oc, roles: { scientists: 1, chosen: true }, world: { ...w, quietUntil: opened.tick, scrutinyAt: opened.tick + 60, scrutinyBloc: "talon" } } };
+  await load(page, soon, "scrutiny.json");
+  await expect(page.locator("#scrutiny")).toBeHidden();
+  await page.locator('[data-speed="1"]').click();
+  await expect(page.locator("#scrutiny")).toHaveText(/^Talon Compact · \d+\.\d orbits$/, { timeout: 20_000 });
+  await expect(page.locator("#scrutiny-label")).toBeVisible();
+  await expect(page.locator("#ticker-text")).toContainText(/The Talon Compact is under scrutiny for/);
+});

@@ -427,7 +427,7 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 .contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .contract .bloc, .offer-detail .bloc { color: var(--accent, var(--ink)); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
-.contract .rivalry, .offer-detail .rivalry { font-style: italic; }
+.contract .rivalry, .offer-detail .rivalry, .contract .scrutiny, .offer .scrutiny { font-style: italic; }
 .offer-detail .pitch { font-style: italic; color: var(--muted); }
 .offer-detail .bonus { color: var(--good); }
 /* The Contracts window's tabs: the board, and the sponsors met (#145). */

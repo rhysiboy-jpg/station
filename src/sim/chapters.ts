@@ -8,6 +8,7 @@ import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
 import { newCrossing } from "./crossing";
 import { newStandDown } from "./standDown";
+import { newWorld } from "./world";
 import { startWear } from "./wear";
 import { crewByRole, startRoles } from "./roles";
 import { BLOC_IDS, blocFavoured } from "./blocs";
@@ -93,7 +94,8 @@ export function openChapter(station: Station, number: number): Station {
   };
   const worn = opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
   const roled = opening.roles ? startRoles(worn) : worn;
-  return opening.breakthroughs && roled.campaign && !roled.campaign.breakthrough ? { ...roled, campaign: { ...roled.campaign, breakthrough: newBreakthroughs() } } : roled;
+  const programmes = opening.breakthroughs && roled.campaign && !roled.campaign.breakthrough ? { ...roled, campaign: { ...roled.campaign, breakthrough: newBreakthroughs() } } : roled;
+  return opening.world && programmes.campaign && !programmes.campaign.world ? { ...programmes, campaign: { ...programmes.campaign, world: newWorld(programmes.campaign, station.tick) } } : programmes;
 }
 
 /** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */
@@ -108,7 +110,9 @@ export function openingIfMissed(station: Station): Station {
   // A save already in chapter 5 from before crew roles (#172) gets them.
   if (opening.roles === true && c.roles === undefined) return openingIfMissed(startRoles(station));
   // ...and one from before Breakthrough programmes (#174) gets them.
-  if (opening.breakthroughs === true && c.breakthrough === undefined) return { ...station, campaign: { ...c, breakthrough: newBreakthroughs() } };
+  if (opening.breakthroughs === true && c.breakthrough === undefined) return openingIfMissed({ ...station, campaign: { ...c, breakthrough: newBreakthroughs() } });
+  // ...and one from before world events (#175) gets them, from now.
+  if (opening.world === true && c.world === undefined) return { ...station, campaign: { ...c, world: newWorld(c, station.tick) } };
   return station;
 }
 

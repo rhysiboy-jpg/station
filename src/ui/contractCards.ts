@@ -33,6 +33,7 @@ import {
   type RewardChoice,
   type Station,
   BLOCS,
+  WORLD,
   RIVALRY,
   type BlocId,
 } from "../sim";
@@ -114,6 +115,8 @@ export interface ContractCard {
   bloc?: string;
   /** Offers only: what meeting it costs with the rival bloc (#173). */
   rivalry?: string;
+  /** While its bloc is under Scrutiny (#175): what running it costs in interest, and that abandoning costs no Standing. */
+  scrutiny?: string;
   standing: { level: number; word: string; title: string };
   /** Small tags beside the title, an offer's flags: its kind, New or Withdrawn, Needs a lab, Story. */
   tags: { text: string; className: string }[];
@@ -199,6 +202,18 @@ export function blocWords(report: Pick<CampaignReport, "blocs">, sponsor: string
  * paused or moved, and warnings: its lab near the band's edge, or a
  * spacecraft about to dock.
  */
+/** While a sponsor's bloc is under Scrutiny (#175): what its contract costs in interest, and that abandoning it costs no Standing. */
+export function scrutinyWords(report: Pick<CampaignReport, "blocs" | "world">, sponsor: string, running: boolean): { scrutiny?: string } {
+  const s = report.world.scrutiny;
+  if (!s || report.blocs.of[sponsor] !== s.bloc) return {};
+  const cost = `costs about ${WORLD.scrutiny.interestPerContract} interest an orbit`;
+  return {
+    scrutiny: running
+      ? `${BLOCS[s.bloc].short} is under scrutiny: this ${cost} for ${s.orbitsLeft.toFixed(1)} more orbits. Abandoning it costs no Standing.`
+      : `${BLOCS[s.bloc].short} is under scrutiny: running this ${cost} while it lasts, ${s.orbitsLeft.toFixed(1)} more orbits.`,
+  };
+}
+
 export function longRunLines(station: Station, e: NonNullable<ContractProgress["experiment"]>): CardLine[] {
   const hoursPerOrbit = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
   const left = Math.max(0, (e.rackHours - e.hoursDone) / hoursPerOrbit);
@@ -336,6 +351,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
     ...(report.blocs.of[k.contract.sponsor] ? { bloc: BLOCS[report.blocs.of[k.contract.sponsor] as BlocId].short } : {}),
+    ...scrutinyWords(report, k.contract.sponsor, true),
     tags: [workTag(k.contract), ...shapeTags(k.contract)],
     terms: r
       ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
@@ -466,6 +482,7 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
     ],
     tier: SPONSOR_TIERS[k.tier ?? STORY_SPONSORS[k.sponsor]?.tier ?? "local"].name,
     ...blocWords(report, k.sponsor),
+    ...scrutinyWords(report, k.sponsor, false),
     face: { pay: payWords(k), verdict: verdictOf(needs) },
     detail: {
       ...(k.pitch ? { pitch: k.pitch } : {}),
