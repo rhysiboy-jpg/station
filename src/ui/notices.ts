@@ -15,7 +15,8 @@ export const MET_CARD_MS = 8000;
 export interface NoticeActions {
   dock(arrivalId: number, module: ModuleTypeId): void;
   /** A spacecraft has arrived: it gets the docking pop-up rather than a notice. */
-  spacecraftArrived(arrivalId: number): void;
+  /** A spacecraft arrived: false if its pop-up has to wait (something is being placed), to be asked again next time. */
+  spacecraftArrived(arrivalId: number): boolean;
   openMoney(): void;
   openContracts(): void;
   /** Answer a contract's complication: take the new terms, or carry on with the old. */
@@ -122,10 +123,11 @@ export function bindNotices(actions: NoticeActions): Notices {
       ticker.hidden = !c;
       if (!c) return;
 
+      const waiting = new Set<number>();
       for (const a of c.arrivals) {
         if (seenArrivals.has(a.id)) continue;
         if (isSpacecraft(a.module)) {
-          actions.spacecraftArrived(a.id);
+          if (!actions.spacecraftArrived(a.id)) waiting.add(a.id);
           continue;
         }
         const name = MODULE_TYPES[a.module].name;
@@ -143,7 +145,7 @@ export function bindNotices(actions: NoticeActions): Notices {
           );
         }
       }
-      seenArrivals = new Set(c.arrivals.map((a) => a.id));
+      seenArrivals = new Set(c.arrivals.map((a) => a.id).filter((id) => !waiting.has(id)));
 
       // Contracts that have ended: met in green and fading; failed in red, saying why, until dismissed.
       for (const o of c.outcomes) {

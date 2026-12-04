@@ -550,6 +550,9 @@ body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); 
 .window-body > [hidden] { display: none; }
 
 /* Notices: arrivals and docking, near the top, out of the way of building. */
+/* While something is being placed or docked, notices fade and let clicks through to the station. */
+.placing .notices { opacity: 0.35; }
+.placing .notices * { pointer-events: none !important; }
 .notices {
   position: fixed;
   z-index: 3;

@@ -355,6 +355,8 @@ function setTool(next: Tool): void {
     return;
   }
   tool = next;
+  // While placing or docking, notices let the pointer through to the station (#193).
+  document.body.classList.toggle("placing", tool !== null);
   hideHint();
   for (const button of modulesEl.querySelectorAll<HTMLButtonElement>("button")) {
     button.setAttribute("aria-pressed", String(tool?.kind === "place" && tool.module === button.dataset.id));
@@ -766,6 +768,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
     dockPopup.open(arrivalId);
     dirty = true;
   } else {
+    // A spacecraft's pop-up waits while a module is pointed at its port.
+    if (dockPopup.isOpen()) dockPopup.later();
     setTool({ kind: "dock", arrivalId, module });
   }
 };
@@ -832,7 +836,10 @@ const shelterPopup = bindShelterPopup({
 const notices = bindNotices({
   dock: startDocking,
   spacecraftArrived: (arrivalId) => {
+    // Not while a module is being docked or something placed: it waits until that's done.
+    if (tool !== null) return false;
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
+    return true;
   },
   openMoney: () => toolbar.open("money"),
   openContracts: () => toolbar.open("contracts"),
