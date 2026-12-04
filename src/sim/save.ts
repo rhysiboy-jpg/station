@@ -8,6 +8,9 @@ import {
   type UnlockId,
   CONTRACTS,
   PROGRAMMES,
+  BLOCS,
+  BREAKTHROUGH,
+  type BlocId,
   type ProgrammeId,
   type Contract,
   type Goal,
@@ -389,6 +392,8 @@ const CAMPAIGN: Fields<Campaign> = {
   ),
   // Wear and failures (#164): none in older saves; they start with chapter 4.
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
+  // Breakthrough programmes (#174): none in older saves; they start with chapter 5.
+  breakthrough: optional((v, field) => readBreakthroughs(v, field)),
   // Rival sponsors strained (#173): none in older saves.
   strained: optional(list(text)),
   // Crew roles (#172): none in older saves; they start with chapter 5.
@@ -504,6 +509,9 @@ function readContract(value: unknown, field: string): Contract {
             dataGB: amount(e.dataGB, `${field}.experiment.dataGB`),
             // Experiments saved before pass marks were their own (#146) pass at EXPERIMENT_PASS.
             ...(e.pass === undefined ? {} : { pass: amount(e.pass, `${field}.experiment.pass`) }),
+            // A Breakthrough programme's demands (#174).
+            ...(e.disturbanceAllowed === true ? { disturbanceAllowed: true as const } : {}),
+            ...(e.longRun === true ? { longRun: true as const } : {}),
           },
         }
       : {}),
@@ -526,9 +534,33 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.retainer === undefined ? {} : { retainer: { perOrbit: amount(object(k.retainer, `${field}.retainer`).perOrbit, `${field}.retainer.perOrbit`) } }),
     ...(k.rush === true ? { rush: true as const } : {}),
     ...(k.programme === undefined ? {} : { programme: readProgrammeStep(k.programme, `${field}.programme`) }),
+    ...(k.breakthrough === undefined ? {} : { breakthrough: readBreakthroughStep(k.breakthrough, `${field}.breakthrough`) }),
     ...(k.controversial === undefined
       ? {}
       : { controversial: { publicInterest: amount(object(k.controversial, `${field}.controversial`).publicInterest, `${field}.controversial.publicInterest`) } }),
+  };
+}
+
+function blocId(v: unknown, field: string): BlocId {
+  return typeof v === "string" && v in BLOCS ? (v as BlocId) : fail(`Part of the save is broken: ${field} isn't a bloc the game knows.`);
+}
+
+/** A Breakthrough programme's step (#174). */
+function readBreakthroughStep(value: unknown, field: string): { bloc: BlocId; step: number } {
+  const p = object(value, field);
+  const step = wholeNumber(p.step, `${field}.step`);
+  if (step >= BREAKTHROUGH.steps.length) fail(`Part of the save is broken: ${field}.step is past the programme's end.`);
+  return { bloc: blocId(p.bloc, `${field}.bloc`), step };
+}
+
+/** The Breakthrough programmes (#174). */
+function readBreakthroughs(value: unknown, field: string): NonNullable<CampaignState["breakthrough"]> {
+  const b = object(value, field);
+  const rest = b.rest === undefined ? {} : object(b.rest, `${field}.rest`);
+  return {
+    ...(b.running === undefined ? {} : { running: readBreakthroughStep(b.running, `${field}.running`) }),
+    rest: Object.fromEntries(Object.entries(rest).map(([k, v]) => [blocId(k, `${field}.rest`), wholeNumber(v, `${field}.rest.${k}`)])),
+    delivered: array(b.delivered ?? [], `${field}.delivered`).map((v, i) => blocId(v, `${field}.delivered.${i}`)),
   };
 }
 

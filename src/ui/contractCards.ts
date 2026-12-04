@@ -18,6 +18,7 @@ import {
   STANDING,
   programmeWords,
   TICKS_PER_ORBIT,
+  SECONDS_PER_TICK,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
   type CampaignReport,
@@ -193,6 +194,27 @@ export function blocWords(report: Pick<CampaignReport, "blocs">, sponsor: string
   return { bloc: BLOCS[bloc].short, rivalry: `Meeting it costs ${half} with each sponsor of ${rival.name}.` };
 }
 
+/**
+ * The Long run's lines (#174): orbits of rack time left, that it can't be
+ * paused or moved, and warnings: its lab near the band's edge, or a
+ * spacecraft about to dock.
+ */
+export function longRunLines(station: Station, e: NonNullable<ContractProgress["experiment"]>): CardLine[] {
+  const hoursPerOrbit = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
+  const left = Math.max(0, (e.rackHours - e.hoursDone) / hoursPerOrbit);
+  const lines: CardLine[] = [{ text: `The Long run: ${left.toFixed(1)} orbits of rack time left · it can't be paused or moved once started`, tone: "", kind: "info" }];
+  if (!e.rack) return lines;
+  const t = e.conditions.temperature;
+  if (t.met && (t.value - t.min < 0.5 || t.max - t.value < 0.5)) {
+    lines.push({ text: `⚠ The lab is near the edge of its band, at ${t.value.toFixed(1)} °C: ${t.max - t.value < 0.5 ? "cool it" : "warm it"} before quality is lost`, tone: "warn", kind: "check" });
+  }
+  const c = station.campaign;
+  if ((c?.arrivals.length ?? 0) > 0 || station.modules.some((m) => m.attachment?.stage === "docking")) {
+    lines.push({ text: "⚠ A spacecraft is docking or waiting to dock: dock it away from the lab, or it will disturb the Long run", tone: "warn", kind: "check" });
+  }
+  return lines;
+}
+
 function standingOf(sponsor: string, standing: Record<string, number>): ContractCard["standing"] {
   const level = standing[sponsor] ?? 0;
   const title = level === 0 ? "Meet their contracts to be trusted" : level === 1 ? "Trusted: bigger offers, better paid" : "Favoured: their biggest offers, best paid";
@@ -274,7 +296,9 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
         current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
       };
-      lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${Number.isInteger(e.rackHours) ? e.rackHours : e.rackHours.toFixed(1)} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      // The Long run (#174): orbits of rack time left, and what threatens it.
+      if (k.contract.experiment?.longRun) lines.push(...longRunLines(station, e));
       if (e.rack) {
         const t = e.conditions.temperature;
         const d = e.conditions.disturbed;
@@ -283,7 +307,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
           check(e.conditions.tended, e.conditions.scientist ? "Rack tended by a scientist: a quarter faster" : "Rack tended by crew"),
           check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
           // What's disturbing the lab, so the player knows what to fix (#146).
-          check(!d, d ? `Disturbed: ${d.text}` : "Lab undisturbed"),
+          check(!d || k.contract.experiment?.disturbanceAllowed === true, d ? `Disturbed: ${d.text}${k.contract.experiment?.disturbanceAllowed ? " (allowed)" : ""}` : "Lab undisturbed"),
         );
       }
     }
@@ -417,11 +441,13 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
   const k = offer.contract;
   const withdraw = withdrawWords(offer, tick);
   const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
+  // Only one Breakthrough programme at a time (#174).
+  const busy = report.breakthroughBusy && k.breakthrough && report.breakthroughBusy.bloc !== k.breakthrough.bloc ? report.breakthroughBusy.why : null;
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
     ? [{ label: "Accept", title: "Develop and dock a lab to take research contracts", command: null }]
-    : full
-      ? (k.rewardChoices ? k.rewardChoices.map((r) => `Take ${rewardWords(r)}`) : ["Accept"]).map((label) => ({ label, title: full, command: null }))
+    : full || busy
+      ? (k.rewardChoices ? k.rewardChoices.map((r) => `Take ${rewardWords(r)}`) : ["Accept"]).map((label) => ({ label, title: full ?? busy ?? "", command: null }))
       : k.rewardChoices
       ? k.rewardChoices.map((r, i) => ({ label: `Take ${rewardWords(r)}`, title: `Accept, for ${rewardWords(r)}`, command: { type: "accept-contract", offerId: offer.offerId, reward: i } }))
       : [{ label: "Accept", command: { type: "accept-contract", offerId: offer.offerId } }];

@@ -116,6 +116,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   RESERVE,
   CREW_ROLES,
   BLOCS,
+  BREAKTHROUGH,
+  BREAKTHROUGHS,
   RIVALRY,
   type BlocId,
   STAND_DOWN,
@@ -183,5 +185,6 @@ export { burstChancePerOrbit, dueForService, failureChancePerOrbit, moduleWear, 
 export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";
 export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./reserve";
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
+export { blocFlagship, breakthroughContract, type BreakthroughState } from "./breakthroughs";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";

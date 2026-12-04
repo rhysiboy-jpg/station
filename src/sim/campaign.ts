@@ -33,6 +33,7 @@ import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
 import { tidyRoles, type RolesState } from "./roles";
 import { blocOf, blocsRun } from "./blocs";
+import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
 import type { BlocId, Leaning, ProgrammeId, Side, SponsorTier } from "./content";
@@ -175,6 +176,8 @@ export interface CampaignState {
   failures?: FailureState;
   /** The Launch stand-down (#168), from chapter 4: when it comes, and how far along it is. */
   standDown?: StandDownState;
+  /** The Breakthrough programmes (#174), from chapter 5. */
+  breakthrough?: BreakthroughState;
   /** Rival sponsors strained by work for the other bloc (#173): half a Standing level down. Absent is none. */
   strained?: string[];
   /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
@@ -260,6 +263,8 @@ export interface CampaignReport {
   standing: Record<string, number>;
   /** Blocs (#173): each sponsor's bloc, for those met, on the board or running; and the rival sponsors strained. */
   blocs: { of: Record<string, BlocId>; strained: string[] };
+  /** The Breakthrough programme under way (#174), and why the other bloc's can't be taken meanwhile. */
+  breakthroughBusy: { bloc: BlocId; why: string } | null;
 }
 
 /** A docked or docking cargo ship. */
@@ -380,6 +385,9 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     unlocks: unlockReports(station),
     standing: c.standing,
     blocs: blocsReport(c),
+    breakthroughBusy: c.breakthrough?.running
+      ? { bloc: c.breakthrough.running.bloc, why: busyWords(c.breakthrough.running.bloc) }
+      : null,
   };
 }
 
@@ -548,7 +556,9 @@ const contracts: Stage = (station, { before, after, power }) => {
   // Host contracts' guests go home when they end (#147); a programme's step brings the next, or ends it (#149).
   const hosts = judged.ended.flatMap((e) => (e.contract.host && e.runId !== undefined ? [e.runId] : []));
   const ended = sendGuestsHome({ ...station, campaign: ending }, hosts);
-  return judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
+  const stepped = judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
+  // A Breakthrough programme's step brings the next, a Breakthrough, or a rest (#174).
+  return judged.ended.some((e) => e.contract.breakthrough) ? afterBreakthroughs(stepped, judged.ended) : stepped;
 };
 
 /** One new offer every orbit, the oldest untaken dropping off a full board (#123). */
@@ -683,7 +693,10 @@ const standDown: Stage = (station) => stepStandDown(station);
 const roles: Stage = (station) => tidyRoles(station);
 
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [roles, events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+/** Each bloc's Breakthrough programme stays on the board (#174). */
+const breakthroughs: Stage = (station) => stepBreakthroughs(station);
+
+const STAGES: Stage[] = [roles, events, contracts, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -697,4 +710,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, board, breakthroughs, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  breakthroughContract,
   applyCommand,
   campaignOf,
   contractById,
@@ -198,6 +199,27 @@ describe("sponsors (#145)", () => {
       rivalry: "Meeting it costs half a Standing level with each sponsor of the Aster Accord.",
     });
     expect(blocWords({ blocs: { of: {}, strained: [] } }, "Halden Biomedical")).toEqual({});
+  });
+});
+
+describe("Breakthrough programmes (#174)", () => {
+  const programmes = () => {
+    const s = offering({ offerId: 20, contract: breakthroughContract(1, "aster", 0) }, { offerId: 21, contract: breakthroughContract(1, "talon", 0) });
+    return { ...s, campaign: { ...campaign(s), chapter: 5, breakthrough: { rest: {}, delivered: [] } } };
+  };
+
+  it("while one runs, the other bloc's offer can't be accepted, saying why", () => {
+    const taken = ok(applyCommand(programmes(), { type: "accept-contract", offerId: 20 }));
+    const offer = cardsOf(taken).cards.find((c) => c.offerId === 21);
+    expect(offer?.actions).toEqual([{ label: "Accept", title: "Only one Breakthrough programme can run at a time: “Bone Regrowth” for the Aster Accord is under way.", command: null }]);
+  });
+
+  it("the Long run's card counts down its rack time and says it can't be paused or moved", () => {
+    const s = programmes();
+    const long = { ...s, campaign: { ...campaign(s), board: [{ offerId: 22, contract: breakthroughContract(1, "aster", 2) }], breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } };
+    const taken = ok(applyCommand(long, { type: "accept-contract", offerId: 22 }));
+    const card = cardsOf(taken).cards.find((c) => c.state === "running");
+    expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/The Long run: 16\.0 orbits of rack time left · it can't be paused or moved once started/);
   });
 });
 

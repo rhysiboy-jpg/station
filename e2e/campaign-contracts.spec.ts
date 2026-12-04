@@ -1,6 +1,7 @@
 // Campaign contracts: the board, accepting, progress, outcomes, rewards, complications and standing.
 import {
   advance,
+  breakthroughContract,
   capabilityOf,
   CONTRACT_TEMPLATES,
   contractById,
@@ -529,4 +530,36 @@ test("from chapter 5 an offer card shows its sponsor's bloc and what meeting it 
   const offer = contracts.locator(".offer").first();
   await expect(offer.locator(".bloc")).toHaveText(/^(Aster Accord|Talon Compact)$/);
   await expect(offer.locator(".rivalry")).toHaveText(/^Meeting it costs half a Standing level with each sponsor of the (Aster Accord|Talon Compact)\.$/);
+});
+
+test("from chapter 5 a Breakthrough programme's Long run counts down on its card, and the other bloc's programme waits (#174)", async ({ page }) => {
+  // The lab below the life support module with two racks and both crew, in chapter 5, the Aster Accord's Long run offered.
+  const base = createCampaign(1);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const lab = {
+    id: base.nextModuleId,
+    type: "lab" as const,
+    position: { x: 1, y: 6 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
+    hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
+    crew: 2,
+  };
+  const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
+  const board = [
+    { offerId: 70, contract: breakthroughContract(1, "aster", 2) },
+    { offerId: 71, contract: breakthroughContract(1, "talon", 0) },
+  ];
+  const ready = {
+    ...base,
+    modules,
+    nextModuleId: lab.id + 1,
+    campaign: { ...c, chapter: 5, roles: { scientists: 0, chosen: true }, board, breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } },
+  };
+  await load(page, ready, "longrun.json");
+  const contracts = await win(page, "contracts");
+  const title = breakthroughContract(1, "aster", 2).title;
+  await contracts.locator(".offer", { hasText: title }).getByRole("button", { name: "Accept" }).click();
+  await expect(contracts.locator(".running", { hasText: title })).toContainText("The Long run: 16.0 orbits of rack time left · it can't be paused or moved once started");
+  await expect(contracts.locator(".offer", { hasText: breakthroughContract(1, "talon", 0).title }).getByRole("button", { name: "Accept" })).toBeDisabled();
 });

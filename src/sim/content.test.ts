@@ -40,6 +40,8 @@ import {
   EXPERIMENT_PASS,
   UNLOCKS,
   BLOCS,
+  BREAKTHROUGH,
+  BREAKTHROUGHS,
   CHAPTERS,
   CREW_ROLES,
   RIVALRY,
@@ -377,6 +379,29 @@ describe("blocs and rivalry (rule R14)", () => {
     expect(RIVALRY.favouredDiscount).toBeGreaterThan(0);
     expect(RIVALRY.favouredDiscount).toBeLessThan(1);
     expect(RIVALRY.fromChapter).toBe(5);
+  });
+});
+
+describe("breakthrough programmes (rule R15)", () => {
+  it("has three steps at 70% whose demands only rise, the first alone allowing disturbance, each with time to spare", () => {
+    expect(BREAKTHROUGH.fromChapter).toBe(5);
+    expect(BREAKTHROUGH.pass).toBe(0.7);
+    expect(BREAKTHROUGH.publicInterest).toBe(25);
+    expect(BREAKTHROUGH.money).toBeGreaterThan(0);
+    expect(BREAKTHROUGH.restOrbits).toBeGreaterThan(0);
+    expect(BREAKTHROUGH.steps.map((s) => s.rackOrbits)).toEqual([4, 8, 16]);
+    expect(BREAKTHROUGH.steps.map((s) => s.disturbanceAllowed)).toEqual([true, false, false]);
+    for (const [i, s] of BREAKTHROUGH.steps.entries()) {
+      expect(s.orbits).toBeGreaterThan(s.rackOrbits * 1.5);
+      const before = BREAKTHROUGH.steps[i - 1];
+      if (before) expect(s.band).toBeLessThanOrEqual(before.band);
+    }
+    for (const p of Object.values(BREAKTHROUGHS)) {
+      expect(p.steps).toHaveLength(3);
+      expect(p.purpose.length).toBeGreaterThan(0);
+      expect(p.earth.length).toBeGreaterThan(0);
+    }
+    expect(Object.keys(BREAKTHROUGHS).sort()).toEqual(Object.keys(BLOCS).sort());
   });
 });
 

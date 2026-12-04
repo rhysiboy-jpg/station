@@ -11,6 +11,7 @@ import { newStandDown } from "./standDown";
 import { startWear } from "./wear";
 import { crewByRole, startRoles } from "./roles";
 import { BLOC_IDS, blocFavoured } from "./blocs";
+import { newBreakthroughs } from "./breakthroughs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -55,6 +56,8 @@ function meets(station: Station, m: Milestone): boolean {
       const aboard = crewByRole(station);
       return aboard.scientists >= m.scientists && aboard.engineers >= m.engineers;
     }
+    case "breakthrough":
+      return (c.breakthrough?.delivered.length ?? 0) > 0;
     case "blocFavoured":
       return BLOC_IDS.some((b) => blocFavoured(c, b));
     case "publicInterest":
@@ -89,7 +92,8 @@ export function openChapter(station: Station, number: number): Station {
     },
   };
   const worn = opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
-  return opening.roles ? startRoles(worn) : worn;
+  const roled = opening.roles ? startRoles(worn) : worn;
+  return opening.breakthroughs && roled.campaign && !roled.campaign.breakthrough ? { ...roled, campaign: { ...roled.campaign, breakthrough: newBreakthroughs() } } : roled;
 }
 
 /** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */
@@ -102,7 +106,9 @@ export function openingIfMissed(station: Station): Station {
   // A chapter 4 save from before the Launch stand-down (#168) gets just that.
   if (opening.standDown === true && c.standDown === undefined) return { ...station, campaign: { ...c, standDown: newStandDown(c.seed, station.tick) } };
   // A save already in chapter 5 from before crew roles (#172) gets them.
-  if (opening.roles === true && c.roles === undefined) return startRoles(station);
+  if (opening.roles === true && c.roles === undefined) return openingIfMissed(startRoles(station));
+  // ...and one from before Breakthrough programmes (#174) gets them.
+  if (opening.breakthroughs === true && c.breakthrough === undefined) return { ...station, campaign: { ...c, breakthrough: newBreakthroughs() } };
   return station;
 }
 

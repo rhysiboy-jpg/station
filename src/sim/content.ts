@@ -726,6 +726,50 @@ export const BLOCS: Record<BlocId, Bloc> = {
 export const RIVALRY = { fromChapter: 5, standingCost: 0.5, favouredDiscount: 0.2 } as const;
 
 /**
+ * Breakthrough programmes (#174, R15), from chapter 5: three experiments each,
+ * with rising demands, from each bloc's Flagship sponsor. Rack time in orbits
+ * of a working rack; a band of ±`band` °C around the nominal 21 °C; the
+ * contract runs `orbits`. The Breakthrough itself pays `money` and
+ * `publicInterest` on top of the last step's reward.
+ */
+export const BREAKTHROUGH = {
+  fromChapter: 5,
+  pass: 0.7,
+  publicInterest: 25,
+  money: 60,
+  restOrbits: 12,
+  steps: [
+    { rackOrbits: 4, band: 3, orbits: 14, dataGB: 4, disturbanceAllowed: true, reward: { money: 10, publicInterest: 5 }, penalty: { money: 0, publicInterest: 4 } },
+    { rackOrbits: 8, band: 2, orbits: 22, dataGB: 6, disturbanceAllowed: false, reward: { money: 15, publicInterest: 6 }, penalty: { money: 0, publicInterest: 5 } },
+    { rackOrbits: 16, band: 2, orbits: 34, dataGB: 10, disturbanceAllowed: false, reward: { money: 20, publicInterest: 5 }, penalty: { money: 0, publicInterest: 8 } },
+  ],
+} as const;
+
+/** Each bloc's Breakthrough programme (#174): what it's for, its steps' titles and briefs, and what it does for people on Earth. */
+export const BREAKTHROUGHS: Record<BlocId, { name: string; purpose: string; earth: string; steps: { title: string; brief: string }[] }> = {
+  aster: {
+    name: "Bone Regrowth",
+    purpose: "a medicine that regrows bone",
+    earth: "Millions with osteoporosis and broken hips could walk again within a decade.",
+    steps: [
+      { title: "Bone regrowth: cell lines", brief: "Grow bone-forming cell lines in microgravity, to find the ones that respond." },
+      { title: "Bone regrowth: protein folding", brief: "Fold the signalling protein those cells answer to, in a lab held steady and quiet." },
+      { title: "Bone regrowth: the Long run", brief: "Grow living bone for weeks on end, never letting its rack go dark." },
+    ],
+  },
+  talon: {
+    name: "Flawless Alloy",
+    purpose: "a material that heals its own cracks",
+    earth: "Bridges, aircraft and power lines that mend themselves: fewer failures, and far less steel and concrete.",
+    steps: [
+      { title: "Flawless alloy: melt trials", brief: "Melt and cool trial alloys without gravity mixing them, to find the ones that set evenly." },
+      { title: "Flawless alloy: slow cooling", brief: "Cool the best alloy over many orbits in a lab held steady and quiet." },
+      { title: "Flawless alloy: the Long run", brief: "Grow a single flawless crystal over weeks, never letting its rack go dark." },
+    ],
+  },
+};
+
+/**
  * Crew roles (#172, R13), from chapter 5: a scientist tending a lab rack runs
  * its experiment this much faster; an engineer does these upkeep jobs this
  * much faster. Either role can do any work, at the usual pace.
@@ -1146,6 +1190,10 @@ export interface Experiment {
   dataGB: number;
   /** The quality it needs to pass, if not `EXPERIMENT_PASS`: a Flagship sponsor asks more (#146). */
   pass?: number;
+  /** A Disturbance doesn't count against it (#174): a Breakthrough programme's first step. */
+  disturbanceAllowed?: true;
+  /** The Long run (#174): never paused or moved once started, its rack never shed through eclipse. */
+  longRun?: true;
 }
 
 /** The quality an experiment needs to pass. */
@@ -1293,6 +1341,8 @@ export interface Contract {
   programme?: { id: ProgrammeId; step: number };
   /** A Controversial contract (#150): the public interest accepting it costs. */
   controversial?: { publicInterest: number };
+  /** A step of a Breakthrough programme (#174): whose, and which step (from 0). */
+  breakthrough?: { bloc: BlocId; step: number };
 }
 
 /**
@@ -1706,7 +1756,9 @@ export type Milestone =
   /** At least this many of each crew role aboard (#172). */
   | { kind: "crewRoles"; scientists: number; engineers: number; label: string }
   /** A Bloc at Favoured Standing (#173). */
-  | { kind: "blocFavoured"; label: string };
+  | { kind: "blocFavoured"; label: string }
+  /** A Breakthrough delivered (#174). */
+  | { kind: "breakthrough"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1729,7 +1781,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1826,11 +1878,16 @@ export const CHAPTERS: Chapter[] = [
       "And public interest is harder to hold at the top: the higher it is, the faster it fades. Only steady results keep it there.",
     ],
     milestones: [
+      { kind: "breakthrough", label: "Deliver a Breakthrough" },
       { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
       { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
     ],
     publicInterest: 15,
-    guide: [{ title: "Assign roles", text: "Make each of your crew a scientist or an engineer. Scientists run lab racks faster; engineers do upkeep faster." }],
-    opening: { spares: 0, roles: true },
+    guide: [
+      { title: "Assign roles", text: "Make each of your crew a scientist or an engineer. Scientists run lab racks faster; engineers do upkeep faster." },
+      { title: "Choose a programme", text: "Open Contracts: each bloc's Flagship sponsor offers a Breakthrough programme. Only one can run at a time, and the other bloc will notice." },
+      { title: "Start its first experiment", text: "Put the programme's first experiment in a lab rack, with a scientist to tend it." },
+    ],
+    opening: { spares: 0, roles: true, breakthroughs: true },
   },
 ];

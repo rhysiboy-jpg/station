@@ -53,7 +53,15 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
     (s) => (s.campaign?.failures?.serviced ?? 0) > 0,
   ],
   // Chapter 5 (#172): assign the crew's roles.
-  [(s) => s.campaign?.roles?.chosen === true],
+  // ...then choose a Breakthrough programme and start its first experiment (#174).
+  [
+    (s) => s.campaign?.roles?.chosen === true,
+    (s) => s.campaign?.breakthrough?.running !== undefined || (s.campaign?.breakthrough?.delivered.length ?? 0) > 0,
+    (s) =>
+      (s.campaign?.contracts.some((k) => k.contract.breakthrough && (k.experiment?.runTicks ?? 0) > 0) ?? false) ||
+      (s.campaign?.breakthrough?.running?.step ?? 0) > 0 ||
+      (s.campaign?.breakthrough?.delivered.length ?? 0) > 0,
+  ],
 ];
 
 export interface ChapterPanel {

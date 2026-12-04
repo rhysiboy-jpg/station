@@ -102,6 +102,10 @@ export function assignExperiment(station: Station, contractId: number, rack: Rac
     const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
     if (busy) return refuse("rack-busy", "That rack is already running another experiment.");
   }
+  // The Long run (#174) can't be paused or moved once it has started.
+  if (run.contract.experiment?.longRun && run.experiment.rack && run.experiment.runTicks > 0) {
+    return refuse("long-run", "The Long run can't be paused or moved once it has started.");
+  }
   const experiment = { ...run.experiment, rack };
   return { ok: true, station: { ...station, campaign: { ...c, contracts: c.contracts.map((r) => (r === run ? { ...r, experiment } : r)) } } };
 }
@@ -156,7 +160,8 @@ export function stepExperiment(before: Station, power: PowerReport, e: Experimen
       runTicks: e.runTicks + 1,
       progressTicks: e.progressTicks + (working ? (at.scientist ? 1 + CREW_ROLES.scientistRackBoost : 1) : 0),
       // A disturbed tick is a bad tick, like one without power (#146).
-      goodTicks: e.goodTicks + (working && at.temperature.met && !at.disturbed ? 1 : 0),
+      // A Breakthrough programme's first step allows it (#174).
+      goodTicks: e.goodTicks + (working && at.temperature.met && (!at.disturbed || experiment.disturbanceAllowed) ? 1 : 0),
     };
   }
   if (next.progressTicks >= experiment.rackHours * TICKS_PER_HOUR) {

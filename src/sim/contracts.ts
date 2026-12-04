@@ -34,6 +34,7 @@ import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
 import { rivalry } from "./blocs";
+import { acceptBreakthrough, afterBreakthroughs, breakthroughBusy } from "./breakthroughs";
 import type { CampaignState } from "./campaign";
 import { crewOf, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -219,6 +220,8 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     return refuse("not-yet", `${offer.contract.title} needs a lab: develop and dock one first.`);
   }
   if (c.contracts.length >= runningLimit(station)) return refuse("at-limit", atLimitWords(c.contracts.length, c.developed));
+  const busy = breakthroughBusy(c, offer.contract);
+  if (busy) return refuse("breakthrough-busy", busy);
   const choices = offer.contract.rewardChoices;
   if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
     return refuse("no-such-reward", "That isn't one of the rewards on offer.");
@@ -246,7 +249,8 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     // Its sponsor is met (#145): the Sponsors tab lists it from now on, at its standing.
     standing: offer.contract.sponsor in c.standing ? c.standing : { ...c.standing, [offer.contract.sponsor]: 0 },
   };
-  return { ok: true, station: { ...station, campaign: offer.contract.controversial ? controversy(taken, offer.contract, station.tick) : taken } };
+  const programme = acceptBreakthrough(taken, offer.contract, station.tick);
+  return { ok: true, station: { ...station, campaign: offer.contract.controversial ? controversy(programme, offer.contract, station.tick) : programme } };
 }
 
 /**
@@ -290,7 +294,8 @@ export function abandonContract(station: Station, contractId: number): ContractR
     : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id };
   // Its guests, if it's hosting any, go home; a programme's step ends the programme.
   const ended = sendGuestsHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
-  return { ok: true, station: run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended };
+  const stepped = run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended;
+  return { ok: true, station: run.contract.breakthrough ? afterBreakthroughs(stepped, [ending]) : stepped };
 }
 
 /** A contract that has ended, and what it pays or costs; `runId` is the running contract's, when it was running. */

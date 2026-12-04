@@ -551,6 +551,14 @@ Built (#173), and decided while building:
 - **Half a level is a strain.** Standing stays new, trusted or favoured; a sponsor strained by the rival's work drops a level the next time, and its own contract met clears the strain. A sponsor at new has nothing to lose. The Sponsors tab says when one is strained.
 - **Makers:** the light cargo vehicle and the crew capsule are commercial; the medium cargo vehicle is the Aster Accord's and the module carrier the Talon Compact's. The discount comes off the vehicle, not its cargo, and launch credit covers the discounted price.
 
+Built (#174), and decided while building:
+
+- **The programmes are Bone Regrowth (the Aster Accord) and Flawless Alloy (the Talon Compact).** Each is offered by its bloc's Flagship sponsor, the first by name for the seed, so a save needn't store it.
+- **A programme's steps are research contracts on the board**, kept there by a stage of their own: board turnover never withdraws them, and an old save gains them. Only the step under way is offered for the running programme; the other bloc's first step stays on the board, its Accept disabled with the reason.
+- **Taking the first step counts as working for the bloc**: the rival bloc's sponsors are strained then, not when the Long run is delivered. Each step met pays as a contract; the Long run met adds the Breakthrough's +25 interest and money on top.
+- **A step not met ends the programme**; its sponsor offers the first step again after 12 orbits. Abandoning a step counts as not meeting it.
+- **The Long run can be placed and moved freely until it first runs**; after that it can't be paused or moved. Its card counts down the orbits of rack time left and warns when the lab nears the edge of its band or a spacecraft is waiting to dock.
+
 ## Deferred
 
 Revisit after the prototype has been played:
