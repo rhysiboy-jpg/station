@@ -235,12 +235,20 @@ A **Partner** that stands for a group of countries, with a rival bloc: working f
 _Avoid_: Nation, country, superpower, faction
 
 **Scrutiny**:
-A spell of some **Orbits** when the world turns against a **Bloc** for something it has done, such as a weapons test. While a bloc is under scrutiny, working for it costs **Public interest**, and walking away from its **Contracts** costs no **Standing**.
+A spell of some **Orbits** when the world turns against a **Bloc** for something it has done, such as a weapons test. While a bloc is under scrutiny, working for it costs **Public interest**, and walking away from its **Contracts** costs no **Standing**. An **Independent review** answers it.
 _Avoid_: Sanctions, scandal, bad press
 
+**Independent review**:
+A crew **Job** that clears the **Station**'s name while a **Bloc** is under **Scrutiny**: once it's done, that bloc's running **Contracts** stop costing **Public interest** for the rest of the spell. One per spell.
+_Avoid_: Audit, press tour, inquiry
+
 **Disinformation**:
-A campaign of false stories against the **Station** by a **Bloc** that thinks little of it, draining **Public interest** until the station's results answer it.
+A campaign of false stories against the **Station** by a **Bloc** that thinks little of it, draining **Public interest** until the station's results answer it. A working **Open-data antenna** stops the drain.
 _Avoid_: Propaganda, fake news, smear
+
+**Open-data antenna**:
+External **Equipment** that publishes the **Station**'s results openly, so **Disinformation** drains nothing while it works.
+_Avoid_: Public antenna, PR antenna
 
 **Escalation**:
 A crisis between the **Blocs** that grounds one bloc's launch vehicles for some **Orbits**: a partial **Launch stand-down**.
