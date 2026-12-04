@@ -738,10 +738,11 @@ export const BREAKTHROUGH = {
   publicInterest: 25,
   money: 60,
   restOrbits: 12,
+  /** `heatKw` (#200): extra heat the rack gives off while it runs the step, so the lab's cooling layout matters. */
   steps: [
-    { rackOrbits: 4, band: 3, orbits: 14, dataGB: 4, disturbanceAllowed: true, reward: { money: 10, publicInterest: 5 }, penalty: { money: 0, publicInterest: 4 } },
-    { rackOrbits: 8, band: 2, orbits: 22, dataGB: 6, disturbanceAllowed: false, reward: { money: 15, publicInterest: 6 }, penalty: { money: 0, publicInterest: 5 } },
-    { rackOrbits: 16, band: 2, orbits: 34, dataGB: 10, disturbanceAllowed: false, reward: { money: 20, publicInterest: 5 }, penalty: { money: 0, publicInterest: 8 } },
+    { rackOrbits: 4, band: 3, orbits: 14, dataGB: 4, heatKw: 0, disturbanceAllowed: true, reward: { money: 10, publicInterest: 5 }, penalty: { money: 0, publicInterest: 4 } },
+    { rackOrbits: 8, band: 2, orbits: 22, dataGB: 6, heatKw: 1.5, disturbanceAllowed: false, reward: { money: 15, publicInterest: 6 }, penalty: { money: 0, publicInterest: 5 } },
+    { rackOrbits: 16, band: 2, orbits: 34, dataGB: 10, heatKw: 3, disturbanceAllowed: false, reward: { money: 20, publicInterest: 5 }, penalty: { money: 0, publicInterest: 8 } },
   ],
 } as const;
 
@@ -1229,6 +1230,8 @@ export interface Experiment {
   disturbanceAllowed?: true;
   /** The Long run (#174): never paused or moved once started, its rack never shed through eclipse. */
   longRun?: true;
+  /** Extra heat its rack gives off while powered (#200), in kW: a Breakthrough programme's later steps run hot. */
+  heatKw?: number;
 }
 
 /** The quality an experiment needs to pass. */

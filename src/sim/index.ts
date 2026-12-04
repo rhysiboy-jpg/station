@@ -35,7 +35,7 @@ export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } fr
 export { failureOf } from "./failure";
 export { airLevel, co2Level, smokeLevel, foodLevel, levelAbove, levelBelow, o2Level, powerLevel, pressureLevel, temperatureLevel, waterLevel, worseLevel } from "./levels";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
-export { heatOf } from "./heat";
+export { heatOf, heatHeldBack } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
 export { cutOffFromAirOf, networksOf } from "./networks";
 export type { Network } from "./networks";

@@ -8,11 +8,13 @@ import {
   BOARD,
   BONUS_WORDS,
   EQUIPMENT_TYPES,
+  heatHeldBack,
   holdLabel,
   HOSTING,
   RETAINER,
   SPONSOR_TIERS,
   STORY_SPONSORS,
+  stationReadings,
   MODULE_TYPES,
   offersNeeds,
   STANDING,
@@ -217,6 +219,19 @@ export function scrutinyWords(report: Pick<CampaignReport, "blocs" | "world">, s
   };
 }
 
+/** Why a module's heat can't all get out, in words, or null when its cooling keeps up (#200). */
+export function heatWhy(station: Station, moduleId: number): string | null {
+  const held = heatHeldBack(stationReadings(station).heat, moduleId);
+  if (!held.short) return null;
+  const at = held.at;
+  if (!at) return "the radiators on its cooling loop can't take it all: fit more radiators";
+  const name = (id: number) => {
+    const m = station.modules.find((x) => x.id === id);
+    return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
+  };
+  return `heat can't get out past the full ${name(at.a)}–${name(at.b)} connection (${at.capacity} kW): put radiators on the lab's side of it, or move the lab`;
+}
+
 export function longRunLines(station: Station, e: NonNullable<ContractProgress["experiment"]>): CardLine[] {
   const hoursPerOrbit = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
   const left = Math.max(0, (e.rackHours - e.hoursDone) / hoursPerOrbit);
@@ -317,6 +332,11 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${Number.isInteger(e.rackHours) ? e.rackHours : e.rackHours.toFixed(1)} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
       // The Long run (#174): orbits of rack time left, and what threatens it.
       if (k.contract.experiment?.longRun) lines.push(...longRunLines(station, e));
+      // A hot experiment (#200): where its lab's heat can't get out.
+      if (k.contract.experiment?.heatKw && e.rack) {
+        const why = heatWhy(station, e.rack.moduleId);
+        if (why) lines.push({ text: `⚠ Its rack runs ${k.contract.experiment.heatKw} kW hot, and ${why}`, tone: "warn", kind: "check" });
+      }
       if (e.rack) {
         const t = e.conditions.temperature;
         const d = e.conditions.disturbed;

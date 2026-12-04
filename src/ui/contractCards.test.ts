@@ -223,6 +223,29 @@ describe("Breakthrough programmes (#174)", () => {
   });
 });
 
+describe("a hot Breakthrough step (#200)", () => {
+  /** Chapter 5 with a lab of two racks, both crew in it, and no radiator of its own. */
+  const withLab = (contract: Contract) => {
+    const base = offering({ offerId: 30, contract });
+    const lab = { id: 6, type: "lab" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: ["lab-rack", "lab-rack", null, null] as Station["modules"][number]["slots"], hardpoints: [null, null], crew: 2 };
+    const modules = [...base.modules.map((m) => (m.id === 3 ? { ...m, crew: 0 } : m)), lab];
+    return { ...base, modules, nextModuleId: 7, campaign: { ...campaign(base), chapter: 5, breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } };
+  };
+
+  it("its offer asks for the extra cooling, unmet when the lab's cooling can't carry it", () => {
+    const [card] = cardsOf(withLab(breakthroughContract(1, "aster", 2))).cards;
+    expect(card?.detail?.needs).toContainEqual({ text: "cooling for 3 kW more at the lab: its rack runs hot", met: false });
+  });
+
+  it("running, its card says why the lab's heat can't get out", () => {
+    const taken = ok(applyCommand(withLab(breakthroughContract(1, "aster", 2)), { type: "accept-contract", offerId: 30 }));
+    const id = campaign(taken).contracts[0]?.id ?? -1;
+    const placed = ok(applyCommand(taken, { type: "assign-experiment", contractId: id, rack: { moduleId: 6, slot: 0 } }));
+    const card = cardsOf(placed).cards.find((c) => c.state === "running");
+    expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/⚠ Its rack runs 3 kW hot, and the radiators on its cooling loop can't take it all: fit more radiators/);
+  });
+});
+
 describe("Scrutiny (#175)", () => {
   const report = { blocs: { of: { "Nordvik Space Agency": "talon" as const }, strained: [] }, world: { scrutiny: { bloc: "talon" as const, name: "the Talon Compact", why: "a weapons test in orbit", orbitsLeft: 7.5 }, disinformation: [] } };
   it("an offer of the bloc under scrutiny shows what running it costs; a running one that abandoning costs no Standing", () => {

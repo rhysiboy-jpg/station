@@ -69,15 +69,16 @@ function radiatorCapacity(module: PlacedModule, power: PowerReport): number {
  * Without `detail` the connections' flows are left out (an empty list): a
  * tick needs only what each module sheds.
  */
-export function heatFlows(station: Station, power: PowerReport, detail = true): HeatReport {
+export function heatFlows(station: Station, power: PowerReport, detail = true, extra?: Readonly<Record<ModuleId, number>>): HeatReport {
   const modules: Record<ModuleId, ModuleHeat> = {};
   const byId = new Map(station.modules.map((m) => [m.id, m]));
+  const racks = experimentHeat(station, power);
 
   for (const m of station.modules) {
     modules[m.id] = {
       temperature: temperatureOf(station, m.id),
       // A fire (#165) heats its module too.
-      made: (power.modules[m.id]?.draw ?? 0) + (m.crew + (m.visitors ?? 0)) * CREW.heatKw + fireHeatKw(station, m.id),
+      made: (power.modules[m.id]?.draw ?? 0) + (m.crew + (m.visitors ?? 0)) * CREW.heatKw + fireHeatKw(station, m.id) + (racks[m.id] ?? 0) + (extra?.[m.id] ?? 0),
       removed: 0,
       leaked: 0,
     };
@@ -206,6 +207,41 @@ export function heatFlows(station: Station, power: PowerReport, detail = true): 
   }
 
   return { modules, networks, connections: allConnections };
+}
+
+/**
+ * Extra heat from lab racks running a hot experiment (#200): a Breakthrough
+ * programme's later steps. It counts while the rack is powered and the
+ * experiment is still running in it.
+ */
+export function experimentHeat(station: Station, power: PowerReport): Record<ModuleId, number> {
+  const out: Record<ModuleId, number> = {};
+  for (const r of station.campaign?.contracts ?? []) {
+    const kw = r.contract.experiment?.heatKw;
+    const rack = r.experiment?.rack;
+    if (!kw || !rack || r.experiment?.downlinkedAtFinish !== null) continue;
+    if (power.modules[rack.moduleId]?.running.slots[rack.slot] !== true) continue;
+    out[rack.moduleId] = (out[rack.moduleId] ?? 0) + kw;
+  }
+  return out;
+}
+
+/**
+ * Whether a module's cooling keeps up with what it makes, and if not, the
+ * full connection on its heat network that holds the heat back (#200), if one
+ * does: the readout says where the heat can't get out.
+ */
+export function heatHeldBack(report: HeatReport, moduleId: ModuleId): { short: boolean; at: ConnectionFlow | null } {
+  const heat = report.modules[moduleId];
+  if (!heat) return { short: false, at: null };
+  const short = heat.made - heat.removed > 0.05;
+  if (!short) return { short, at: null };
+  const network = report.networks.find((n) => n.moduleIds.includes(moduleId));
+  const ids = new Set(network?.moduleIds ?? []);
+  const cut = report.connections.filter((c) => c.bottleneck && ids.has(c.a) && ids.has(c.b));
+  // The full connection nearest the module: one it sits on, if any. None: the radiators can't keep up.
+  const at = cut.find((c) => c.a === moduleId || c.b === moduleId) ?? cut[0] ?? null;
+  return { short, at };
 }
 
 /** Current temperatures and heat flows for the station. */

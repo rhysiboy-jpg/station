@@ -43,6 +43,7 @@ import {
   LAUNCH_VEHICLES,
   MODULE_COSTS,
   MODULE_TYPES,
+  offerNeeds,
   orbitOf,
   portsOf,
   TICKS_PER_ORBIT,
@@ -384,7 +385,7 @@ function decide4(station: Station): Station {
 }
 
 /** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
-const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0 };
+const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[] };
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
 function decide5(station: Station): Station {
@@ -412,7 +413,21 @@ function decide5(station: Station): Station {
   }
   // The Aster Accord's programme, step by step.
   const offer = report(s).board.find((o) => o.contract.breakthrough?.bloc === "aster");
-  if (offer && !report(s).contracts.some((k) => k.contract.breakthrough)) {
+  // A step that runs hotter than the station's cooling could carry (#200) waits for more radiators: a truss
+  // of them, docked wherever it fits on the lab's cooling loop.
+  const hot = offer ? offerNeeds(s, offer.contract).some((n) => !n.met && n.text.includes("runs hot")) : false;
+  if (hot) {
+    watch5.hotWaits += 1;
+    const c = report(s);
+    const coming = c.launches.some((l) => l.manifest.module === "truss") || c.arrivals.some((a) => a.module === "truss") || (c.cargo.equipment.radiator ?? 0) > 0;
+    const installing = c.jobs.some((j) => j.equipment === "radiator");
+    if (!coming && !installing && c.launches.length === 0) {
+      const next = tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: c.windows[0] ?? 0, manifest: { equipment: { radiator: 3 }, food: 0, water: 0, module: "truss" } });
+      if (next !== s) watch5.rebuilt.push(`a truss of radiators ordered at orbit ${orbitOf(s).orbit}`);
+      s = next;
+    }
+  }
+  if (offer && !hot && !report(s).contracts.some((k) => k.contract.breakthrough)) {
     const next = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
     if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
     s = next;
@@ -544,11 +559,12 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // How long it took, for balancing: orbit 251, 42 orbits after chapter 4, with $514.8M and 94 interest on
     // 2026-12-04: the Aster Accord's programme met step by step, the Long run lit through every eclipse, and
     // interest held at 85 from the Breakthrough on. Before its scientists moved into the lab, the racks went
-    // untended while engineers left for upkeep, and the chapter took 154 orbits.
+    // untended while engineers left for upkeep, and the chapter took 154 orbits. Orbit 255, 46 orbits after chapter 4,
+    // with $417.5M on 2026-12-04 once hot steps (#200) made it wait about 5 orbits for a truss of radiators.
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
         report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
-        "; Escalation " + (watch5.escalated ? "came" : "never came") + ".",
+        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + ".",
     );
     expect(end.abandoned).toBe(false);
     reloads(end);
@@ -556,6 +572,9 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
     expect(end.campaign?.escalation?.through).toBe(true);
     expect(watch5.refusedGrounded).toBeGreaterThan(0);
+    // The chapter 4 station couldn't carry a hot step's heat (#200): the layout had to change first.
+    expect(watch5.hotWaits).toBeGreaterThan(0);
+    expect(watch5.rebuilt.length).toBeGreaterThan(0);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

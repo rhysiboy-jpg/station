@@ -13,6 +13,8 @@ A browser game about designing a space station in grounded, near-future sci-fi. 
 3. **Watch it run.** Real time with pause, so you see resources flow and failures cascade.
 4. **Failure teaches, it doesn't end the game.** Problems are local and recoverable. Game over only if the whole station is abandoned.
 
+Each **Chapter** of the campaign has at least one goal that only a layout change can meet: its new systems must press on where things go, not only on choices in menus. The campaign's autopilot shows it, by failing that goal with the station it built in the chapter before (decided 2026-12-04, after the design critique found chapter 5 needed none).
+
 ## Player and structure
 
 - **Role:** architect and engineer, with a light tycoon layer. Crew and money are pressures on the layout, not the main event.
@@ -573,6 +575,13 @@ Built (#176), and decided while building:
 - **Grounded vehicles are greyed out in the launch planner**, saying why, and ordering one is refused; commercial vehicles show their 25% premium. Booked launches on the grounded vehicles that haven't flown are refunded in full, launch credit included.
 - **Interest held is counted continuously**, not orbit by orbit: from the tick interest reaches 85 until it drops below. The milestone shows how many of the 5 orbits are done, or the interest now.
 - **Pace:** the autopilot finishes chapter 5 by orbit 251, 42 orbits after chapter 4, about 28 minutes at 3×. It assigns half the crew as scientists and moves them into the lab, runs the Aster Accord's programme step by step (the Long run through every eclipse), keeps a reserve, and comes through the Escalation. Interest held at 85 is met soon after the Breakthrough's +25. A player who leaves engineers tending the lab finds racks untended whenever upkeep calls them away: in the first try the chapter took 154 orbits.
+
+Built (#200), from the design critique's finding that nothing in chapter 5 needed a layout change:
+
+- **A Breakthrough programme's later steps run hot.** The rack running step 2 gives off 1.5 kW more heat, and the Long run's 3 kW more, while it's powered; the first step none. The heat comes from the rack, so there's nothing new to place: the layout has to carry it to the radiators.
+- **The offer says so first.** Its Needs ask for "cooling for 3 kW more at the lab", judged with everything on the station running, not at a quiet moment in eclipse when shed equipment makes less heat.
+- **The readout says where the heat is held back.** A module whose cooling can't keep up shows it in its inspector, and the running step's card says why: a full connection named, or the loop's radiators too few.
+- **Pace:** the autopilot's chapter 4 station (9 kW of radiators for a 7 kW load, the lab's hardpoints taken by a radiator and shielding) can't carry the Long run. It waits for a truss of three radiators, about 5 orbits, and finishes chapter 5 by orbit 255, 46 orbits after chapter 4 (was 42). Before it learned to wait, it took the Long run in eclipse, failed it, and took 96 orbits.
 
 ## Deferred
 

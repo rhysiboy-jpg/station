@@ -74,7 +74,7 @@ describe("Breakthrough programmes", () => {
       expect(offer?.contract.sponsor).toBe(blocFlagship(1, bloc));
       expect(blocOf(campaign(station), offer?.contract.sponsor ?? "")).toBe(bloc);
       expect(offer?.contract.tier).toBe("flagship");
-      expect(offer?.contract.brief).toMatch(/1\. 4 orbits of rack time at 18–24 °C; 2\. 8 orbits of rack time at 19–23 °C, undisturbed; 3\. 16 orbits .* never shed through eclipse/);
+      expect(offer?.contract.brief).toMatch(/1\. 4 orbits of rack time at 18–24 °C; 2\. 8 orbits of rack time at 19–23 °C, undisturbed, its rack running 1\.5 kW hot; 3\. 16 orbits .* never shed through eclipse/);
       expect(offer?.contract.brief).toMatch(/passes at 70%/);
     }
   });
