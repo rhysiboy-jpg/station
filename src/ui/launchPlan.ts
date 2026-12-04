@@ -9,6 +9,7 @@ import {
   applyCommand,
   cheapestVehicle,
   EQUIPMENT_COSTS,
+  equipmentUnlocked,
   EQUIPMENT_TYPES,
   launchPrice,
   vehiclePrice,
@@ -64,6 +65,8 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   "recycles-water": "Life support",
   "makes-data": "Science",
   "sends-data": "Comms",
+  // An antenna for the public (#202): with the comms.
+  "answers-disinformation": "Comms",
   "stores-data": "Records",
   protects: "Protection",
 };
@@ -265,8 +268,8 @@ export function planView(station: Station, plan: Plan): PlanView {
     },
     equipment: EQUIPMENT_GROUPS.map((g) => ({
       title: g.title,
-      // Equipment that comes with a later chapter (E11) is left out until then.
-      rows: g.items.filter((id) => ((EQUIPMENT_TYPES[id] as { chapter?: number }).chapter ?? 1) <= (c?.chapter ?? 1) || (m.equipment[id] ?? 0) > 0).map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
+      // Equipment that comes with a later chapter (E11), or that an unlock gates until developed (#202), is left out until then.
+      rows: g.items.filter((id) => (((EQUIPMENT_TYPES[id] as { chapter?: number }).chapter ?? 1) <= (c?.chapter ?? 1) && equipmentUnlocked(station, id)) || (m.equipment[id] ?? 0) > 0).map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
     })).filter((g) => g.rows.length > 0),
     supplies: [
       row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`),

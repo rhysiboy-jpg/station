@@ -13,7 +13,7 @@ export { offerNeeds, offersNeeds, type Need } from "./needs";
 export { scientistsTending, spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, needsDockingPort, unloadTicks } from "./docking";
-export { moduleUnlocked } from "./unlocks";
+export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";

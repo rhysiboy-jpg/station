@@ -590,6 +590,13 @@ Built (#201): Scrutiny gets a crew answer, the **Independent review**.
 - **The news names it** when Scrutiny begins, and the running card says when a review is under way or has cleared the station's name.
 - **Pace:** the autopilot orders one whenever it can (2 in chapter 5) and still finishes by orbit 255.
 
+Built (#202): Disinformation gets a layout answer, the **Open-data antenna**.
+
+- **New equipment with a role of its own.** It publishes the station's results openly: while it's fitted on a hardpoint, powered and on a module that's online, Disinformation drains nothing. It sends no data, so with no Disinformation it does nothing. It draws 0.3 kW at tier 4, like the comms, so a station short of power sheds it in eclipse, and the drain comes back then.
+- **An unlock gates it.** The **Open-data** unlock comes with chapter 5 ($30M, 4 orbits); until it's developed, the antenna is left out of the launch planner and a launch carrying it is refused. Unlocks can now gate equipment as well as modules.
+- **Its cost is room.** By chapter 5 the autopilot's station has no free hardpoint and no spare power: the antenna needs a truss of its own, with solar panels to run it, or the Long run's rack is shed through eclipse. The autopilot launches one (a truss with the antenna and two solar panels), docked where its hardpoints face open space, and finishes chapter 5 by orbit 255.
+- **The news names it** when Disinformation begins.
+
 ## Deferred
 
 Revisit after the prototype has been played:

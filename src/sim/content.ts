@@ -493,6 +493,8 @@ export interface EquipmentType {
   prototype?: true;
   /** Shielding (#157): the share of Debris strikes on the face it covers that it stops doing damage. */
   shields?: number;
+  /** Open-data antenna (#202): the share of Disinformation's drain on public interest it stops while working, 0 to 1. */
+  answersDisinformation?: number;
   /** The chapter it's first orderable in, if not from the start (E11). */
   chapter?: number;
 }
@@ -509,6 +511,9 @@ export const EQUIPMENT_TYPES = {
   radiator: { name: "Radiator", short: "RAD", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
   // Data rates are stylised round numbers (see balance changes): one antenna keeps up with three racks.
   antenna: { name: "Antenna", short: "ANT", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
+  // An Open-data antenna (#202), from chapter 5 once developed: it streams the station's results to the
+  // public, so Disinformation drains nothing while it works. It sends no data of the station's own.
+  "open-data-antenna": { name: "Open-data antenna", shortName: "Open data", short: "OPEN", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
   // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
   // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
   "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
@@ -622,6 +627,7 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   radiator: 15,
   "solar-panel": 20,
   "deployable-radiator": 25,
+  "open-data-antenna": 15,
   "roll-out-solar": 30,
   // Internal equipment, which wears and fails from chapter 4 (#164, R8).
   "data-storage": 10,
@@ -1150,6 +1156,7 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   // Prototypes: what they'd cost, though no one sells them yet.
   "roll-out-solar": { mass: 300, price: 12 },
   "deployable-radiator": { mass: 250, price: 8 },
+  "open-data-antenna": { mass: 150, price: 4 },
   // About one ISS lithium-ion battery unit.
   battery: { mass: 200, price: 2 },
   // The ISS oxygen generation assembly is about 680 kg.
@@ -1715,9 +1722,11 @@ export interface Unlock {
   orbits: number;
   /** The module it lets you order, if any. */
   module?: ModuleTypeId;
+  /** The equipment it lets you order, if any (#202). */
+  equipment?: EquipmentTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1742,6 +1751,14 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 20,
     orbits: 4,
     module: "docking-node",
+  },
+  "open-data": {
+    name: "Open-data antenna",
+    description: "An antenna that publishes the station's results openly: while it works, Disinformation drains no public interest.",
+    chapter: 5,
+    price: 30,
+    orbits: 4,
+    equipment: "open-data-antenna",
   },
   "mission-control": {
     name: "Mission control",

@@ -27,7 +27,7 @@ function moduleOf(station: Station, type: ModuleTypeId) {
 }
 
 describe("equipment types", () => {
-  it("include the eight starting pieces, two Prototypes and shielding, each internal or external", () => {
+  it("include the eight starting pieces, two Prototypes, shielding and the open-data antenna, each internal or external", () => {
     const byMount = Object.fromEntries(
       Object.entries(EQUIPMENT_TYPES).map(([id, type]) => [id, type.mount]),
     );
@@ -43,6 +43,7 @@ describe("equipment types", () => {
       "roll-out-solar": "external",
       "deployable-radiator": "external",
       shielding: "external",
+      "open-data-antenna": "external",
     });
   });
 });

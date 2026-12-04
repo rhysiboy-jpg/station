@@ -4,7 +4,8 @@
 // one costs no Standing. Disinformation follows a bloc's Standing falling to
 // new: interest drains for some orbits, cut short by any research result.
 // Campaign only.
-import { BLOCS, CAMPAIGN_ECONOMY, WORLD, type BlocId } from "./content";
+import { BLOCS, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, WORLD, type BlocId, type EquipmentType } from "./content";
+import { powerReport, type PowerReport } from "./power";
 import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
 import type { CampaignState } from "./campaign";
 import type { EndedContract } from "./contracts";
@@ -62,7 +63,7 @@ export function firstScrutiny(c: CampaignState, bloc: BlocId, tick: number): Cam
 }
 
 /** One tick of the world: Scrutiny and Disinformation begin, cost interest and end. */
-export function stepWorld(station: Station): Station {
+export function stepWorld(station: Station, power?: PowerReport): Station {
   const c = station.campaign;
   let w = c?.world;
   if (!c || !w) return station;
@@ -113,7 +114,7 @@ export function stepWorld(station: Station): Station {
       if ((seen[bloc] ?? 0) > 0 && now[bloc] === 0 && disinformation[bloc] === undefined) {
         disinformation = { ...disinformation, [bloc]: tick + WORLD.disinformation.orbits * TICKS_PER_ORBIT };
         news.push(
-          `Disinformation! ${capital(BLOCS[bloc].name)}, its trust in the station gone, is spreading lies about it: about ${WORLD.disinformation.interestPerOrbit} interest an orbit lost for ${WORLD.disinformation.orbits} orbits, unless a research result speaks for itself.`,
+          `Disinformation! ${capital(BLOCS[bloc].name)}, its trust in the station gone, is spreading lies about it: about ${WORLD.disinformation.interestPerOrbit} interest an orbit lost for ${WORLD.disinformation.orbits} orbits, unless a research result speaks for itself. A working open-data antenna would answer it.`,
         );
       }
     }
@@ -121,7 +122,10 @@ export function stepWorld(station: Station): Station {
   }
   // What it costs, each tick.
   const scrutinised = w.scrutiny && !w.scrutiny.reviewed ? c.contracts.filter((r) => blocOf(c, r.contract.sponsor) === w?.scrutiny?.bloc).length : 0;
-  const drain = (scrutinised * WORLD.scrutiny.interestPerContract + Object.keys(disinformation).length * WORLD.disinformation.interestPerOrbit) / TICKS_PER_ORBIT;
+  // A working Open-data antenna (#202) answers Disinformation.
+  const campaigns = Object.keys(disinformation).length;
+  const lies = campaigns === 0 ? 0 : campaigns * WORLD.disinformation.interestPerOrbit * (1 - disinformationAnswered(station, power ?? powerReport(station, false)));
+  const drain = (scrutinised * WORLD.scrutiny.interestPerContract + lies) / TICKS_PER_ORBIT;
   const publicInterest = Math.max(0, c.publicInterest - drain);
   const next: WorldState = { ...w, rng, disinformation, seen };
   const refunded = cancelled ? moneyMoved({ ...c, jobs: c.jobs.filter((j) => j !== cancelled) }, { source: "reviews", amount: cancelled.money ?? 0 }) : c;
@@ -134,6 +138,24 @@ export function stepWorld(station: Station): Station {
       ...(news.length > 0 ? { news: [...c.news, ...news.map((text) => ({ tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } : {}),
     },
   };
+}
+
+/**
+ * The share of Disinformation's drain the station's working Open-data
+ * antennas stop (#202), 0 to 1: the best of them, fitted, powered and on a
+ * module that's online.
+ */
+export function disinformationAnswered(station: Station, power: PowerReport): number {
+  let best = 0;
+  for (const m of station.modules) {
+    const p = power.modules[m.id];
+    if (!p || p.offline || m.attachment) continue;
+    m.hardpoints.forEach((e, i) => {
+      const share = e ? ((EQUIPMENT_TYPES[e] as EquipmentType).answersDisinformation ?? 0) : 0;
+      if (share > 0 && p.running.hardpoints[i]) best = Math.max(best, share);
+    });
+  }
+  return Math.min(1, best);
 }
 
 /** A research result cuts every Disinformation campaign short (#175). */

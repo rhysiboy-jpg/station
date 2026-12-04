@@ -710,7 +710,7 @@ const roles: Stage = (station) => tidyRoles(station);
 const breakthroughs: Stage = (station) => stepBreakthroughs(station);
 
 /** World events (#175): Scrutiny and Disinformation begin, cost interest and end. */
-const world: Stage = (station) => stepWorld(station);
+const world: Stage = (station, { power }) => stepWorld(station, power);
 
 /** The Escalation (#176): a bloc's vehicles grounded for a while. */
 const escalation: Stage = (station) => stepEscalation(station);

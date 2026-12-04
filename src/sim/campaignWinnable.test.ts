@@ -101,6 +101,33 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
   return null;
 }
 
+/**
+ * A truss of external equipment (#200, #202) docks where most of its hardpoints are free: the first port that fits
+ * otherwise faces some of them into the station.
+ */
+function trussPort(station: Station): { position: { x: number; y: number }; rotation: Rotation } | null {
+  let best: { position: { x: number; y: number }; rotation: Rotation } | null = null;
+  let most = -1;
+  for (let r = 1; r <= 8; r++) {
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        for (const rotation of [0, 90, 180, 270] as Rotation[]) {
+          const placement = { type: "truss" as const, position: { x, y }, rotation };
+          if (!checkPlacement(station, placement).ok) continue;
+          const trial = { ...placement, id: -1, slots: [], hardpoints: MODULE_TYPES.truss.hardpoints.map(() => null), crew: 0 };
+          const free = hardpointsOf({ ...station, modules: [...station.modules, trial] }, trial).filter((h) => !h.blocked && !h.taken).length;
+          if (free > most) {
+            most = free;
+            best = { position: { x, y }, rotation };
+          }
+        }
+      }
+    }
+    if (most === MODULE_TYPES.truss.hardpoints.length) break;
+  }
+  return best;
+}
+
 /** Whether a contract's holds are met right now, and its goals reachable. */
 function canMeet(station: Station, k: Contract): boolean {
   // Breakthrough programmes are the chapter 5 autopilot's to choose.
@@ -166,7 +193,7 @@ function decide(station: Station, options = { launches: true }): Station {
 
   // Dock arrivals: a spacecraft at the first free docking port the pop-up offers, a module at the first port that fits.
   for (const arrival of report(s).arrivals) {
-    const port = isSpacecraft(arrival.module) ? dockingSpots(s, arrival.id)[0] : findPort(s, arrival.module);
+    const port = isSpacecraft(arrival.module) ? dockingSpots(s, arrival.id)[0] : arrival.module === "truss" ? trussPort(s) : findPort(s, arrival.module);
     const docked = port ? tryRun(s, { type: "dock", arrivalId: arrival.id, position: port.position, rotation: port.rotation }) : s;
     if (docked !== s && arrival.module === "cargo-ship") tally.cargoShipsDocked += 1;
     s = docked;
@@ -385,7 +412,7 @@ function decide4(station: Station): Station {
 }
 
 /** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
-const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[], reviews: 0 };
+const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[], reviews: 0, disinformation: false, openData: "", fitted: "" };
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
 function decide5(station: Station): Station {
@@ -453,6 +480,21 @@ function decide5(station: Station): Station {
       }
     }
   }
+  // Disinformation (#202): develop the Open-data antenna, launch one and fit it (the installer puts it on a free hardpoint).
+  if (Object.keys(s.campaign?.world?.disinformation ?? {}).length > 0) {
+    watch5.disinformation = true;
+    s = tryRun(s, { type: "develop", unlock: "open-data" });
+    const c = report(s);
+    const has = s.modules.some((m) => m.hardpoints.includes("open-data-antenna")) || (c.cargo.equipment["open-data-antenna"] ?? 0) > 0 || c.launches.some((l) => (l.manifest.equipment["open-data-antenna"] ?? 0) > 0) || c.jobs.some((j) => j.equipment === "open-data-antenna");
+    if (!has && !watch5.openData && s.campaign?.developed.includes("open-data") && c.launches.length === 0) {
+      // On a truss of its own, with two solar panels: the station's hardpoints are full, and its draw
+      // would otherwise shed the Long run's rack through eclipse.
+      const next = tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: c.windows[0] ?? 0, manifest: { module: "truss", equipment: { "open-data-antenna": 1, "solar-panel": 2 }, food: 0, water: 0 } });
+      if (next !== s) watch5.openData = `ordered at orbit ${orbitOf(s).orbit}`;
+      s = next;
+    }
+  }
+  if (!watch5.fitted && s.modules.some((m) => m.hardpoints.includes("open-data-antenna"))) watch5.fitted = `fitted by orbit ${orbitOf(s).orbit}`;
   // Under Scrutiny with the bloc's work running (#201): an Independent review clears the station's name.
   const reviewed = tryRun(s, { type: "queue-review" });
   if (reviewed !== s) watch5.reviews += 1;
@@ -568,7 +610,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
         report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
-        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews" + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + ".",
+        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews; Disinformation " + (watch5.disinformation ? `came, an open-data antenna ${watch5.openData || "never ordered"}, ${watch5.fitted || "never fitted"}` : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + ".",
     );
     expect(end.abandoned).toBe(false);
     reloads(end);

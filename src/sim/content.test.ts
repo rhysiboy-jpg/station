@@ -64,6 +64,7 @@ const ROLES = {
   comms: { fields: ["downlinkPerHour"], mount: "external", priority: 4 },
   records: { fields: ["dataStorage"], mount: "internal", priority: 4 },
   protection: { fields: ["shields"], mount: "external", priority: 1 },
+  publicity: { fields: ["answersDisinformation"], mount: "external", priority: 4 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {
@@ -200,10 +201,10 @@ describe("shielding (rule E11)", () => {
     expect(EQUIPMENT_TYPES.shielding.chapter).toBe(3);
   });
 
-  it("only shielding names a chapter, and every chapter named is a real one", () => {
+  it("only shielding and the open-data antenna (#202) name a chapter, and every chapter named is a real one", () => {
     for (const [id, type] of equipment) {
       const chapter = (type as { chapter?: number }).chapter;
-      if (chapter !== undefined) expect(CHAPTERS.length >= chapter - 1 && id === "shielding").toBe(true);
+      if (chapter !== undefined) expect(CHAPTERS.length >= chapter - 1 && (id === "shielding" || id === "open-data-antenna")).toBe(true);
     }
   });
 });
