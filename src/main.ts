@@ -43,6 +43,7 @@ import { pauseForDecisions } from "./ui/pause";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
+import { bindRolesPopup } from "./ui/rolesPopup";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { alarmBetween, speedAfter } from "./ui/alarms";
 import { bindToolbar } from "./ui/toolbar";
@@ -472,6 +473,7 @@ async function start(): Promise<void> {
     dockPopup.render(station);
     crewPopup.render(station);
     attitudePopup.render(station);
+    rolesPopup.render(station);
     shelterPopup.render(station);
     // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
     const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
@@ -504,7 +506,7 @@ async function start(): Promise<void> {
           say("Queued: it will be taken off and put in the cargo hold.");
         }
       },
-      moveCrew: (from, to) => run({ type: "move-crew", from, to }),
+      moveCrew: (from, to, role) => run({ type: "move-crew", from, to, ...(role ? { role } : {}) }),
       repair: (moduleId, mount) => {
         const command: Command = mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
         if (run(command)) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
@@ -735,6 +737,14 @@ const attitudePopup = bindAttitudePopup({
     const first = station.campaign?.attitude === undefined;
     if (!run({ type: "set-attitude", attitude })) return false;
     say(first ? `The station flies with its ${attitude} side forward. Shield the exposed faces there.` : `The station is turning its ${attitude} side forward: no launches or dockings for an orbit.`);
+    return true;
+  },
+});
+const rolesPopup = bindRolesPopup({
+  pause: () => setSpeed(0),
+  choose: (scientists) => {
+    if (!run({ type: "set-roles", scientists })) return false;
+    say("Roles assigned. New crew bring theirs with them: choose them in the launch planner.");
     return true;
   },
 });

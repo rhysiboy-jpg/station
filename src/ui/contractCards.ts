@@ -18,6 +18,7 @@ import {
   STANDING,
   programmeWords,
   TICKS_PER_ORBIT,
+  SECONDS_PER_TICK,
   TICKS_PER_SECOND_AT_1X,
   UNLOCKS,
   type CampaignReport,
@@ -31,6 +32,10 @@ import {
   type SponsorReport,
   type RewardChoice,
   type Station,
+  BLOCS,
+  WORLD,
+  RIVALRY,
+  type BlocId,
 } from "../sim";
 
 /** A button on a card: what it says, and the command it sends (none: shown disabled). */
@@ -106,6 +111,12 @@ export interface ContractCard {
   sponsor: string;
   /** Offers only: its sponsor's tier, in words (#145). */
   tier?: string;
+  /** Its sponsor's bloc, from chapter 5 (#173). */
+  bloc?: string;
+  /** Offers only: what meeting it costs with the rival bloc (#173). */
+  rivalry?: string;
+  /** While its bloc is under Scrutiny (#175): what running it costs in interest, and that abandoning costs no Standing. */
+  scrutiny?: string;
   standing: { level: number; word: string; title: string };
   /** Small tags beside the title, an offer's flags: its kind, New or Withdrawn, Needs a lab, Story. */
   tags: { text: string; className: string }[];
@@ -172,6 +183,51 @@ export function outcomeWords(o: ContractOutcome): string {
   if (o.met) return `✓ ${o.title} met: ${cash}${points}.`;
   if (o.reason === "abandoned") return `✕ ${o.title} abandoned: ${cash}${points}.`;
   return `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`;
+}
+
+/**
+ * A sponsor's bloc and, for an offer, what meeting it costs with the rival
+ * (#173): half a Standing level with each of the rival's sponsors met.
+ */
+export function blocWords(report: Pick<CampaignReport, "blocs">, sponsor: string): { bloc?: string; rivalry?: string } {
+  const bloc = report.blocs.of[sponsor];
+  if (!bloc) return {};
+  const rival = BLOCS[BLOCS[bloc].rival];
+  const half = RIVALRY.standingCost === 0.5 ? "half a Standing level" : `${RIVALRY.standingCost} of a Standing level`;
+  return { bloc: BLOCS[bloc].short, rivalry: `Meeting it costs ${half} with each sponsor of ${rival.name}.` };
+}
+
+/**
+ * The Long run's lines (#174): orbits of rack time left, that it can't be
+ * paused or moved, and warnings: its lab near the band's edge, or a
+ * spacecraft about to dock.
+ */
+/** While a sponsor's bloc is under Scrutiny (#175): what its contract costs in interest, and that abandoning it costs no Standing. */
+export function scrutinyWords(report: Pick<CampaignReport, "blocs" | "world">, sponsor: string, running: boolean): { scrutiny?: string } {
+  const s = report.world.scrutiny;
+  if (!s || report.blocs.of[sponsor] !== s.bloc) return {};
+  const cost = `costs about ${WORLD.scrutiny.interestPerContract} interest an orbit`;
+  return {
+    scrutiny: running
+      ? `${BLOCS[s.bloc].short} is under scrutiny: this ${cost} for ${s.orbitsLeft.toFixed(1)} more orbits. Abandoning it costs no Standing.`
+      : `${BLOCS[s.bloc].short} is under scrutiny: running this ${cost} while it lasts, ${s.orbitsLeft.toFixed(1)} more orbits.`,
+  };
+}
+
+export function longRunLines(station: Station, e: NonNullable<ContractProgress["experiment"]>): CardLine[] {
+  const hoursPerOrbit = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
+  const left = Math.max(0, (e.rackHours - e.hoursDone) / hoursPerOrbit);
+  const lines: CardLine[] = [{ text: `The Long run: ${left.toFixed(1)} orbits of rack time left · it can't be paused or moved once started`, tone: "", kind: "info" }];
+  if (!e.rack) return lines;
+  const t = e.conditions.temperature;
+  if (t.met && (t.value - t.min < 0.5 || t.max - t.value < 0.5)) {
+    lines.push({ text: `⚠ The lab is near the edge of its band, at ${t.value.toFixed(1)} °C: ${t.max - t.value < 0.5 ? "cool it" : "warm it"} before quality is lost`, tone: "warn", kind: "check" });
+  }
+  const c = station.campaign;
+  if ((c?.arrivals.length ?? 0) > 0 || station.modules.some((m) => m.attachment?.stage === "docking")) {
+    lines.push({ text: "⚠ A spacecraft is docking or waiting to dock: dock it away from the lab, or it will disturb the Long run", tone: "warn", kind: "check" });
+  }
+  return lines;
 }
 
 function standingOf(sponsor: string, standing: Record<string, number>): ContractCard["standing"] {
@@ -255,16 +311,18 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
         current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
       };
-      lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${e.rackHours} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${Number.isInteger(e.rackHours) ? e.rackHours : e.rackHours.toFixed(1)} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
+      // The Long run (#174): orbits of rack time left, and what threatens it.
+      if (k.contract.experiment?.longRun) lines.push(...longRunLines(station, e));
       if (e.rack) {
         const t = e.conditions.temperature;
         const d = e.conditions.disturbed;
         lines.push(
           check(e.conditions.powered, "Rack powered"),
-          check(e.conditions.tended, "Rack tended by crew"),
+          check(e.conditions.tended, e.conditions.scientist ? "Rack tended by a scientist: a quarter faster" : "Rack tended by crew"),
           check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
           // What's disturbing the lab, so the player knows what to fix (#146).
-          check(!d, d ? `Disturbed: ${d.text}` : "Lab undisturbed"),
+          check(!d || k.contract.experiment?.disturbanceAllowed === true, d ? `Disturbed: ${d.text}${k.contract.experiment?.disturbanceAllowed ? " (allowed)" : ""}` : "Lab undisturbed"),
         );
       }
     }
@@ -292,6 +350,8 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     title: k.contract.title,
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
+    ...(report.blocs.of[k.contract.sponsor] ? { bloc: BLOCS[report.blocs.of[k.contract.sponsor] as BlocId].short } : {}),
+    ...scrutinyWords(report, k.contract.sponsor, true),
     tags: [workTag(k.contract), ...shapeTags(k.contract)],
     terms: r
       ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
@@ -397,11 +457,13 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
   const k = offer.contract;
   const withdraw = withdrawWords(offer, tick);
   const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
+  // Only one Breakthrough programme at a time (#174).
+  const busy = report.breakthroughBusy && k.breakthrough && report.breakthroughBusy.bloc !== k.breakthrough.bloc ? report.breakthroughBusy.why : null;
   // A choice of reward is picked by the button that accepts it.
   const actions: CardAction[] = offer.teaser
     ? [{ label: "Accept", title: "Develop and dock a lab to take research contracts", command: null }]
-    : full
-      ? (k.rewardChoices ? k.rewardChoices.map((r) => `Take ${rewardWords(r)}`) : ["Accept"]).map((label) => ({ label, title: full, command: null }))
+    : full || busy
+      ? (k.rewardChoices ? k.rewardChoices.map((r) => `Take ${rewardWords(r)}`) : ["Accept"]).map((label) => ({ label, title: full ?? busy ?? "", command: null }))
       : k.rewardChoices
       ? k.rewardChoices.map((r, i) => ({ label: `Take ${rewardWords(r)}`, title: `Accept, for ${rewardWords(r)}`, command: { type: "accept-contract", offerId: offer.offerId, reward: i } }))
       : [{ label: "Accept", command: { type: "accept-contract", offerId: offer.offerId } }];
@@ -419,6 +481,8 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
     ],
     tier: SPONSOR_TIERS[k.tier ?? STORY_SPONSORS[k.sponsor]?.tier ?? "local"].name,
+    ...blocWords(report, k.sponsor),
+    ...scrutinyWords(report, k.sponsor, false),
     face: { pay: payWords(k), verdict: verdictOf(needs) },
     detail: {
       ...(k.pitch ? { pitch: k.pitch } : {}),
@@ -458,6 +522,8 @@ export function contractCards(station: Station, report: CampaignReport, held: re
 export interface SponsorCard {
   name: string;
   tier: string;
+  /** Its bloc, from chapter 5 (#173). */
+  bloc?: string;
   standing: ContractCard["standing"];
   progress: string;
   leaning: string;
@@ -484,8 +550,9 @@ export function sponsorsPage(report: Pick<CampaignReport, "sponsors" | "publicIn
     return {
       name: s.name,
       tier: t.name,
+      ...(s.bloc ? { bloc: BLOCS[s.bloc].short } : {}),
       standing: standingOf(s.name, { [s.name]: s.standing }),
-      progress: `${s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`}${s.cooled ? " · Cooled after your controversial work" : ""}`,
+      progress: `${s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`}${s.cooled ? " · Cooled after your controversial work" : ""}${s.strained ? ` · Strained by your work for ${s.bloc ? BLOCS[BLOCS[s.bloc].rival].name : "a rival"}: once more costs a level` : ""}`,
       leaning:
         s.works.length === 0
           ? "No leaning known"

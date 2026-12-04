@@ -19,6 +19,9 @@ import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
 import { moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
+import { vehicleDiscount } from "./blocs";
+import { escalationGrounds, escalationSurcharge, escalationWords } from "./escalation";
+import type { CampaignState } from "./campaign";
 
 /** What a launch carries. Supplies in kg. */
 export interface Manifest {
@@ -33,6 +36,8 @@ export interface Manifest {
   module?: ModuleTypeId;
   /** New crew, on a crew vehicle: they keep it docked as their escape vehicle. */
   crew?: number;
+  /** How many of the new crew are scientists (#172), from chapter 5; the rest are engineers. */
+  scientists?: number;
   /**
    * A crew rotation: the new crew replace as many old crew, who go home in an
    * old escape vehicle after a handover, freeing its docking port.
@@ -89,9 +94,14 @@ export function manifestMass(m: Manifest): number {
 }
 
 /** What a launch costs: the vehicle and everything on it, in $M. */
-export function launchPrice(vehicle: LaunchVehicleId, m: Manifest): number {
+/** A vehicle's price for this campaign (#173): its maker's discount off when that bloc is Favoured. */
+export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null): number {
+  return LAUNCH_VEHICLES[vehicle].price * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
+}
+
+export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null): number {
   return (
-    LAUNCH_VEHICLES[vehicle].price +
+    vehiclePrice(vehicle, c) +
     equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].price * n, 0) +
     m.food * SUPPLY_COSTS.food.pricePerKg +
     m.water * SUPPLY_COSTS.water.pricePerKg +
@@ -114,7 +124,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down" | "escalation";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -175,6 +185,7 @@ function checkManifest(m: Manifest): Manifest | string {
   if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
   if (m.crew !== undefined && (!Number.isInteger(m.crew) || m.crew < 1)) return "A crew launch carries at least one crew member.";
   if (m.rotation && !m.crew) return "A crew rotation brings new crew to replace the old.";
+  if (m.scientists !== undefined && (!Number.isInteger(m.scientists) || m.scientists < 0 || m.scientists > (m.crew ?? 0))) return "A launch's scientists are some of its crew.";
   return {
     equipment,
     food: m.food,
@@ -183,6 +194,7 @@ function checkManifest(m: Manifest): Manifest | string {
     ...(extinguishers > 0 ? { extinguishers } : {}),
     ...(m.module ? { module: m.module } : {}),
     ...(m.crew ? { crew: m.crew } : {}),
+    ...(m.scientists ? { scientists: m.scientists } : {}),
     ...(m.rotation ? { rotation: true } : {}),
   };
 }
@@ -252,6 +264,8 @@ export function bookLaunch(
     const left = standDownTicksLeft(station) ?? 0;
     return refuse("stand-down", `Launches are grounded while a launch failure is investigated: about ${Math.max(1, Math.ceil(left / TICKS_PER_ORBIT))} more orbits. What's in flight still arrives.`);
   }
+  // A bloc's vehicles are grounded through the Escalation (#176).
+  if (escalationGrounds(station.campaign, vehicle)) return refuse("escalation", escalationWords(station));
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);
   }
@@ -267,8 +281,8 @@ export function bookLaunch(
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
   // Launch credit won as a reward comes off the vehicle (#148); a change gives back what the old one used first.
   const creditHeld = c.launchCredit + (old?.credit ?? 0);
-  const credit = Math.min(creditHeld, LAUNCH_VEHICLES[vehicle].price);
-  const price = launchPrice(vehicle, manifest) - credit;
+  const credit = Math.min(creditHeld, vehiclePrice(vehicle, c));
+  const price = launchPrice(vehicle, manifest, c) - credit;
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 

@@ -102,8 +102,8 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 | 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
 | 3. Open for business | Seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding; come through the **Debris crossing** without being **Abandoned** | **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude**; **Controversial contracts** start |
 | 4. Keep it running | Service a first piece of **Equipment**; put out a first **Fire** with **Extinguishers**; hold public interest at 70; come through a **Launch stand-down** without being **Abandoned** | **Wear**, **Service**, **Fires**, **Smoke**, **Extinguishers**, **Bursts**, the **Reserve** |
-| 5. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
-| 6. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
+| 5. Breakthroughs | Deliver a **Breakthrough**; hold public interest at 85 for 5 orbits; reach Favoured **Standing** with a **Bloc**; have 2 scientists and 2 engineers aboard | **Crew roles**, **Breakthrough programmes** and the **Long run**, **Partners** as two rival **Blocs**, **Scrutiny**, **Disinformation**, **Escalation** |
+| 6. Self-sufficient | Run a set number of orbits without a supply launch | The **Greenhouse**, the **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop**; Partner unlocks |
 
 Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest, makes the news, redraws the contract board and opens the next briefing. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
 
@@ -193,6 +193,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-02 | orbit 116 | $123.0M | complications on about a third of contracts; the autopilot never answers them, so this is the extra draw reshuffling which contracts come (the same with complications switched off) |
 | 2026-12-02 | orbit 111 | $74.2M | sponsor standing: sponsors the autopilot keeps meeting offer bigger, better-paid contracts (the sponsor drawn first reshuffles which contracts come) |
 | 2026-12-02 | orbit 119 | $85.5M | layout-based contracts on the board: the autopilot leaves those to the player, so fewer offers suit it |
+| 2026-12-04 | orbit 119 | $19.8M | public interest fades faster the higher it is (#171): chapters 1 and 2 barely change (interest 69 at the end, against 70 before). Chapter 3 then finishes by orbit 168 with $115.7M and 77 interest (was $190.2M and 100), and chapter 4 by orbit 209 with $291.7M |
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
@@ -498,6 +499,81 @@ Built (#168), and decided while building:
 - **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
 - **Pace:** the autopilot finished chapter 4 by orbit 209, 41 orbits after chapter 3, with $257M and 76 interest, after 23 services and 2 fires fought (2026-12-04). Its lowest Reserve was 4 orbits of spare parts at the chapter's opening: 30 kg doesn't go far on a grown station, which is the point.
 
+## Chapter 5 (design session, 2026-12-04)
+
+Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak, with the world's politics pressing on it. Looked at Mars Horizon (public support and rival agencies racing to milestones), Tropico (superpower relations), Frostpunk (a moral price for pragmatic choices) and Suzerain. The real precedents are the ISS after 2022: Russia's threats to withdraw, 36 OneWeb satellites stranded at Baikonur by sanctions, and disinformation from the agency's own head. Decided:
+
+- **Scope:** **Breakthroughs**, **Crew roles**, a steeper interest fade, and **Partners** arriving as two rival **Blocs**. The **Greenhouse** moves to chapter 6 with the Harvester and Workshop, where food self-sufficiency is the goal. The **Control centre** (3c's Normal, Boost and Economy) and long-stay crew effects such as fatigue are deferred.
+- **Why geopolitics:** a steeper fade alone is a passive drag. Who the station works for is the dilemma that makes high interest hard to hold.
+- **Public interest fades faster the higher it is:** 0.2 points an orbit below 50, plus 0.05 for each point above 50 (1.2 at 70, 2.2 at 90). Holding 90 takes a research result every few orbits. The autopilot re-measures chapters 1 to 4 after the change.
+- **Breakthrough programmes:** each bloc's Flagship sponsor offers one, a **Programme** of three experiments, each offered once the last is met and each passing at 70%. Only one runs at a time, and taking it is working for that bloc.
+  1. 4 orbits in a ±3 °C band.
+  2. 8 orbits in a ±2 °C band with no **Disturbance**.
+  3. The **Long run**: 16 orbits at ±2 °C, never shed through eclipse. It can't be paused or moved once started; a break costs quality rather than restarting it.
+
+  Each step makes the lab's layout matter more: cooling, then quiet, then power through eclipse. A Breakthrough gives +25 interest and the Flagship sponsor's money.
+- **Crew roles:** a crew member is a scientist or an engineer, chosen in the launch planner and shown on the crew picker. A scientist tending a rack adds 25% to its run speed. An engineer is 25% faster on Service, repair, Patch, Find leak, Fight fire and Refit. Either can do any work, with no penalty. A rotation is how the mix changes. When chapter 5 opens, a pop-up has the player assign roles to the crew aboard.
+- **Blocs:** two fictional blocs, never real countries, with names and voices in data. When chapter 5 opens, the campaign's **National** and **Flagship** sponsors are split between them by the seed, keeping their **Standing**. **Local** sponsors stay neutral.
+  - **Rivalry:** meeting a contract for one bloc lowers the rival's Standing by half a level. Neutral sponsors cause none. Controversial contracts keep their cost with every Flagship sponsor.
+  - **At Favoured**, a bloc offers its own launch vehicles at 20% off. Partner unlocks wait for chapter 6.
+- **Launch vehicles gain a maker:** a bloc or a neutral commercial one.
+- **World events,** seeded, never in the chapter's first 5 orbits, and never on Easy:
+  - **Scrutiny:** a bloc is under scrutiny for 6–10 orbits, and the news says why, such as a weapons test or a border crisis. Each of its running contracts costs about 1 interest an orbit, abandoning one costs no Standing, and its new offers show the interest cost up front. The first comes about 6 orbits after the player accepts a programme and hits the chosen bloc, to teach the dilemma. After that, one every 15–20 orbits, on either bloc.
+  - **Disinformation:** a bloc whose Standing falls to its lowest drains about 1 interest an orbit for 8 orbits. Delivering any research result cuts it short.
+  - **Escalation:** once in the chapter, after the long run starts, the bloc the player didn't choose has its launchers grounded for 4–8 orbits. It works like the **Launch stand-down**, but partial: booked launches on those vehicles are refunded, and neutral vehicles cost more meanwhile.
+- **Milestones:**
+  - Deliver a Breakthrough (its long run at 70% or better).
+  - Hold public interest at 85 or more for 5 orbits in a row.
+  - Reach Favoured Standing with a bloc.
+  - Have at least 2 scientists and 2 engineers aboard.
+- **Opening:**
+  - The briefing frames the new era and introduces the blocs.
+  - The roles pop-up assigns the crew aboard.
+  - The guided steps are **Assign roles**, **Choose a programme**, then **Start its first experiment**.
+- **Defaults:**
+  - Saves already past chapter 4 get the opening when they load.
+  - The autopilot proves the chapter winnable, aiming at about 40–50 orbits, and records its pace.
+  - Easy and Hard stay deferred.
+
+Built (#172), and decided while building:
+
+- **A module's crew stays its headcount, with how many are scientists beside it**; the rest are engineers. Nothing that counts crew (beds, seats, air, food) changed.
+- **The station keeps its count of scientists**, so crew moved by an evacuation, a shelter or a hatch keep their roles: each tick the scientists are put back where the crew are, labs first.
+- **The pop-up is a count of scientists**, starting at half the crew, rather than a toggle per person: crew are anonymous headcounts, so only the mix matters.
+- **A job takes a free engineer when one can reach it**, from anywhere on the station, before a scientist nearby: scientists keep to their racks. A spacewalk with an engineer on it counts as engineered.
+- **Scientists tend a module's first racks**, two racks each, as crew always have.
+- **On a rotation, the crew aboard the old vehicle go first, then engineers, then scientists.** To send scientists home, move them into the old vehicle before the handover. The launch planner has a Scientists row from chapter 5.
+
+Built (#173), and decided while building:
+
+- **The blocs are the Aster Accord and the Talon Compact.** The split is worked out from the seed whenever it's needed, so saves don't store it: the cast's and the story contracts' National and Flagship sponsors, each bloc dealt half the Flagships and half the Nationals. A cast name that's also a story sponsor's (Kestrel University) is that story sponsor, and Local.
+- **A bloc's Standing is the best Standing among its sponsors met.** Favoured with a bloc means one of its sponsors is Favoured.
+- **Half a level is a strain.** Standing stays new, trusted or favoured; a sponsor strained by the rival's work drops a level the next time, and its own contract met clears the strain. A sponsor at new has nothing to lose. The Sponsors tab says when one is strained.
+- **Makers:** the light cargo vehicle and the crew capsule are commercial; the medium cargo vehicle is the Aster Accord's and the module carrier the Talon Compact's. The discount comes off the vehicle, not its cargo, and launch credit covers the discounted price.
+
+Built (#174), and decided while building:
+
+- **The programmes are Bone Regrowth (the Aster Accord) and Flawless Alloy (the Talon Compact).** Each is offered by its bloc's Flagship sponsor, the first by name for the seed, so a save needn't store it.
+- **A programme's steps are research contracts on the board**, kept there by a stage of their own: board turnover never withdraws them, and an old save gains them. Only the step under way is offered for the running programme; the other bloc's first step stays on the board, its Accept disabled with the reason.
+- **Taking the first step counts as working for the bloc**: the rival bloc's sponsors are strained then, not when the Long run is delivered. Each step met pays as a contract; the Long run met adds the Breakthrough's +25 interest and money on top.
+- **A step not met ends the programme**; its sponsor offers the first step again after 12 orbits. Abandoning a step counts as not meeting it.
+- **The Long run can be placed and moved freely until it first runs**; after that it can't be paused or moved. Its card counts down the orbits of rack time left and warns when the lab nears the edge of its band or a spacecraft is waiting to dock.
+
+Built (#175), and decided while building:
+
+- **No Scrutiny comes until a Breakthrough programme is first taken on.** The first then comes 6 orbits later, on that programme's bloc; each later one 15–20 orbits after the last ends, on either bloc, drawn from the world's own generator. Only the first is pinned to a bloc.
+- **Scrutiny's cost is per contract**: 1 interest an orbit for each of the bloc's contracts running, the Breakthrough step included, taken a little each tick. Abandoning one of them costs no Standing, but its fee is still due.
+- **"Standing falls to its lowest" means a bloc's Standing (the best of its sponsors) dropping from trusted or favoured to new.** A bloc the station never worked for starts at new and never falls, so it never runs Disinformation. A drop in the chapter's first 5 orbits is noticed once they're over.
+- **A research result is any research contract met**: it ends every Disinformation campaign at once.
+- **Offers and running contracts of the bloc under scrutiny say so on their cards**, with the cost and the orbits left; the HUD has a Scrutiny row and a Disinformation row while they last.
+
+Built (#176), and decided while building:
+
+- **The Escalation is scheduled when the Long run is taken on**, 2–8 orbits later, seeded, on the rival of the programme's bloc, for 4–8 orbits. It comes once a campaign.
+- **Grounded vehicles are greyed out in the launch planner**, saying why, and ordering one is refused; commercial vehicles show their 25% premium. Booked launches on the grounded vehicles that haven't flown are refunded in full, launch credit included.
+- **Interest held is counted continuously**, not orbit by orbit: from the tick interest reaches 85 until it drops below. The milestone shows how many of the 5 orbits are done, or the interest now.
+- **Pace:** the autopilot finishes chapter 5 by orbit 251, 42 orbits after chapter 4, about 28 minutes at 3×. It assigns half the crew as scientists and moves them into the lab, runs the Aster Accord's programme step by step (the Long run through every eclipse), keeps a reserve, and comes through the Escalation. Interest held at 85 is met soon after the Breakthrough's +25. A player who leaves engineers tending the lab finds racks untended whenever upkeep calls them away: in the first try the chapter took 154 orbits.
+
 ## Deferred
 
 Revisit after the prototype has been played:
@@ -508,3 +584,5 @@ Revisit after the prototype has been played:
 - Hand-routed conduits, if shared networks feel too abstract.
 - A real name.
 - Launch delays, weather and scrubbed launches, for scenarios.
+- The **Control centre** (Normal, Boost, Economy), from chapter 3's slice 3c: revisit once chapter 5 has been played.
+- Long-stay crew effects (fatigue, health), which would give crew rotation a purpose beyond changing the mix of **Crew roles**.

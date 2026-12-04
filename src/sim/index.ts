@@ -1,16 +1,16 @@
 // Public interface of the simulation core. The view only imports from here.
 export { createStation } from "./station";
 export { advance } from "./simulation";
-export { campaignOf, CAMPAIGN_STAGES, createCampaign, waitingDecisions } from "./campaign";
+export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecisions } from "./campaign";
 export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
-export { cheapestVehicle, launchPrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
+export { cheapestVehicle, launchPrice, vehiclePrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { atLimitWords, BONUS_WORDS, contractById, endContract, runningLimit } from "./contracts";
 export { fillBoard } from "./board";
 export { offerNeeds, offersNeeds, type Need } from "./needs";
-export { spacewalkTicks } from "./jobs";
+export { scientistsTending, spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, needsDockingPort, unloadTicks } from "./docking";
 export { moduleUnlocked } from "./unlocks";
@@ -114,6 +114,14 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   SMOKE,
   EXTINGUISHER,
   RESERVE,
+  CREW_ROLES,
+  BLOCS,
+  BREAKTHROUGH,
+  BREAKTHROUGHS,
+  WORLD,
+  ESCALATION,
+  RIVALRY,
+  type BlocId,
   STAND_DOWN,
   PRESSURE_LIMITS,
   LEAKS,
@@ -179,3 +187,8 @@ export { burstChancePerOrbit, dueForService, failureChancePerOrbit, moduleWear, 
 export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";
 export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./reserve";
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
+export { blocFlagship, breakthroughContract, type BreakthroughState } from "./breakthroughs";
+export { escalating, escalationGrounds, escalationWords, escalationTicksLeft, newEscalation, type EscalationState } from "./escalation";
+export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
+export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
+export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";

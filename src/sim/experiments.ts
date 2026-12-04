@@ -4,6 +4,7 @@
 import {
   EQUIPMENT_TYPES,
   NOMINAL_TEMPERATURE,
+  CREW_ROLES,
   passMarkOf,
   RACKS_PER_CREW,
   type Contract,
@@ -12,7 +13,7 @@ import {
 import { refuse, type ContractResult } from "./contractResult";
 import { labDisturbance, type Disturbance } from "./disturbance";
 import type { ContractEnding } from "./contracts";
-import { crewTending } from "./jobs";
+import { crewTending, scientistsTending } from "./jobs";
 import type { PowerReport } from "./power";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
@@ -47,7 +48,7 @@ export interface ExperimentProgress {
   quality: number | null;
   /** Unassigned; running; waiting (assigned, but the rack isn't working); sending (passed, data on its way). */
   stage: "unassigned" | "running" | "waiting" | "sending";
-  conditions: { powered: boolean; tended: boolean; temperature: { value: number; min: number; max: number; met: boolean }; disturbed: Disturbance | null };
+  conditions: { powered: boolean; tended: boolean; scientist: boolean; temperature: { value: number; min: number; max: number; met: boolean }; disturbed: Disturbance | null };
   /** The quality it needs to pass. */
   pass: number;
   dataSent: number;
@@ -60,13 +61,15 @@ export function rackConditions(station: Station, power: PowerReport, rack: RackR
   const value = module ? (station.temperature[module.id] ?? NOMINAL_TEMPERATURE) : NOMINAL_TEMPERATURE;
   const temperature = { value, min: e.minC, max: e.maxC, met: value >= e.minC && value <= e.maxC };
   const disturbed = module ? labDisturbance(station, module.id) : null;
-  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, temperature, disturbed };
+  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, scientist: false, temperature, disturbed };
   const running = power.modules[module.id]?.running.slots ?? [];
   const powered = running[rack.slot] === true;
   // Crew tend a module's working racks in slot order (as data does).
   const before = module.slots.filter((s, i) => i < rack.slot && s === "lab-rack" && running[i]).length;
   const tended = powered && before < crewTending(station, module) * RACKS_PER_CREW;
-  return { powered, tended, temperature, disturbed };
+  // Scientists tend the first racks (#172), and run them a quarter faster.
+  const scientist = tended && before < scientistsTending(station, module) * RACKS_PER_CREW;
+  return { powered, tended, scientist, temperature, disturbed };
 }
 
 export function experimentProgress(station: Station, power: PowerReport, run: ExperimentRun, e: Experiment): ExperimentProgress {
@@ -98,6 +101,10 @@ export function assignExperiment(station: Station, contractId: number, rack: Rac
     if (module.type !== "lab") return refuse("not-in-lab", "Experiments run in lab racks fitted in a lab.");
     const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
     if (busy) return refuse("rack-busy", "That rack is already running another experiment.");
+  }
+  // The Long run (#174) can't be paused or moved once it has started.
+  if (run.contract.experiment?.longRun && run.experiment.rack && run.experiment.runTicks > 0) {
+    return refuse("long-run", "The Long run can't be paused or moved once it has started.");
   }
   const experiment = { ...run.experiment, rack };
   return { ok: true, station: { ...station, campaign: { ...c, contracts: c.contracts.map((r) => (r === run ? { ...r, experiment } : r)) } } };
@@ -151,9 +158,10 @@ export function stepExperiment(before: Station, power: PowerReport, e: Experimen
     next = {
       ...e,
       runTicks: e.runTicks + 1,
-      progressTicks: e.progressTicks + (working ? 1 : 0),
+      progressTicks: e.progressTicks + (working ? (at.scientist ? 1 + CREW_ROLES.scientistRackBoost : 1) : 0),
       // A disturbed tick is a bad tick, like one without power (#146).
-      goodTicks: e.goodTicks + (working && at.temperature.met && !at.disturbed ? 1 : 0),
+      // A Breakthrough programme's first step allows it (#174).
+      goodTicks: e.goodTicks + (working && at.temperature.met && (!at.disturbed || experiment.disturbanceAllowed) ? 1 : 0),
     };
   }
   if (next.progressTicks >= experiment.rackHours * TICKS_PER_HOUR) {

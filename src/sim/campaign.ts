@@ -31,9 +31,14 @@ import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
+import { tidyRoles, type RolesState } from "./roles";
+import { blocOf, blocsRun } from "./blocs";
+import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
+import { stepEscalation, type EscalationState } from "./escalation";
+import { afterWorld, stepWorld, worldReport, type WorldReport, type WorldState } from "./world";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
-import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
+import type { BlocId, Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -173,6 +178,18 @@ export interface CampaignState {
   failures?: FailureState;
   /** The Launch stand-down (#168), from chapter 4: when it comes, and how far along it is. */
   standDown?: StandDownState;
+  /** The Breakthrough programmes (#174), from chapter 5. */
+  breakthrough?: BreakthroughState;
+  /** World events (#175), from chapter 5: Scrutiny and Disinformation. */
+  world?: WorldState;
+  /** The Escalation (#176), once the Long run is taken on. */
+  escalation?: EscalationState;
+  /** The tick public interest last rose to the chapter's held mark, while it stays there (#176). */
+  interestHeldSince?: number;
+  /** Rival sponsors strained by work for the other bloc (#173): half a Standing level down. Absent is none. */
+  strained?: string[];
+  /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
+  roles?: RolesState;
 }
 
 /**
@@ -252,6 +269,12 @@ export interface CampaignReport {
   unlocks: UnlockReport[];
   /** Standing with each sponsor met or failed so far, by name: 0 new, 1 trusted, 2 favoured. */
   standing: Record<string, number>;
+  /** Blocs (#173): each sponsor's bloc, for those met, on the board or running; and the rival sponsors strained. */
+  blocs: { of: Record<string, BlocId>; strained: string[] };
+  /** The Breakthrough programme under way (#174), and why the other bloc's can't be taken meanwhile. */
+  breakthroughBusy: { bloc: BlocId; why: string } | null;
+  /** World events (#175): the Scrutiny and Disinformation under way. */
+  world: WorldReport;
 }
 
 /** A docked or docking cargo ship. */
@@ -292,13 +315,17 @@ export interface SponsorReport extends Leaning {
   standing: number;
   /** It cooled on the station after controversial work (#150). */
   cooled: boolean;
+  /** Its bloc (#173), from chapter 5; null if it's neutral. */
+  bloc?: BlocId | null;
+  /** Strained by work for the rival bloc: one more costs a level (#173). */
+  strained?: boolean;
 }
 
 /** The sponsors the station has worked for: highest standing first, then by name. A name the cast doesn't know is Local, with no leaning. */
 function sponsorReports(c: CampaignState): SponsorReport[] {
   const cast = sponsorsFor(c.seed);
   return Object.entries(c.standing)
-    .map(([name, standing]): SponsorReport => ({ name, standing, cooled: c.cooled.includes(name), ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
+    .map(([name, standing]): SponsorReport => ({ name, standing, cooled: c.cooled.includes(name), bloc: blocOf(c, name), strained: c.strained?.includes(name) ?? false, ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
     .sort((a, b) => b.standing - a.standing || a.name.localeCompare(b.name));
 }
 
@@ -306,6 +333,12 @@ function sponsorReports(c: CampaignState): SponsorReport[] {
 export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules) - visitorsOf(modules), seatsOf(modules));
 
 /** What the campaign looks like now, or null in the sandbox. */
+/** Points of public interest lost this orbit at this level (#171, R12): steeper the higher it is. */
+export function interestFade(interest: number): number {
+  const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
+  return base + perPointAbove * Math.max(0, interest - pivot);
+}
+
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
   const c = station.campaign;
   if (!c) return null;
@@ -361,7 +394,24 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     milestones: milestoneProgress(station),
     unlocks: unlockReports(station),
     standing: c.standing,
+    blocs: blocsReport(c),
+    breakthroughBusy: c.breakthrough?.running
+      ? { bloc: c.breakthrough.running.bloc, why: busyWords(c.breakthrough.running.bloc) }
+      : null,
+    world: worldReport(c, station.tick),
   };
+}
+
+/** Each sponsor's bloc (#173), for those met, on the board or running: empty before chapter 5. */
+function blocsReport(c: CampaignState): CampaignReport["blocs"] {
+  if (!blocsRun(c)) return { of: {}, strained: [] };
+  const names = new Set([...Object.keys(c.standing), ...c.board.map((o) => o.contract.sponsor), ...c.contracts.map((k) => k.contract.sponsor)]);
+  const of: Record<string, BlocId> = {};
+  for (const name of names) {
+    const bloc = blocOf(c, name);
+    if (bloc) of[name] = bloc;
+  }
+  return { of, strained: c.strained ?? [] };
 }
 
 // Visitors eat too (#147).
@@ -517,7 +567,11 @@ const contracts: Stage = (station, { before, after, power }) => {
   // Host contracts' guests go home when they end (#147); a programme's step brings the next, or ends it (#149).
   const hosts = judged.ended.flatMap((e) => (e.contract.host && e.runId !== undefined ? [e.runId] : []));
   const ended = sendGuestsHome({ ...station, campaign: ending }, hosts);
-  return judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
+  const stepped = judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
+  // A Breakthrough programme's step brings the next, a Breakthrough, or a rest (#174).
+  const programmes = judged.ended.some((e) => e.contract.breakthrough) ? afterBreakthroughs(stepped, judged.ended) : stepped;
+  // A research result cuts Disinformation short (#175).
+  return afterWorld(programmes, judged.ended);
 };
 
 /** One new offer every orbit, the oldest untaken dropping off a full board (#123). */
@@ -549,7 +603,8 @@ const arrivals: Stage = (before, { after }) => {
     const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
     crewJoining -= joining;
     const crew = (launch.manifest.crew ?? 0) + joining;
-    queue = [...queue, { id: nextArrivalId, module, ...(crew ? { crew } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo }];
+    const scientists = launch.manifest.scientists ?? 0;
+    queue = [...queue, { id: nextArrivalId, module, ...(crew ? { crew } : {}), ...(scientists ? { scientists } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo }];
     nextArrivalId += 1;
     const n = crew;
     news.push(
@@ -598,7 +653,7 @@ const orbitEnd: Stage = (station, { after }) => {
   const paid = fundingFor(c);
   const costs = operatingCostsFor(after);
   const cost = costs.crew + costs.modules;
-  const publicInterest = clampInterest(c.publicInterest - interest.fadePerOrbit);
+  const publicInterest = clampInterest(c.publicInterest - interestFade(c.publicInterest));
   // Funding always has its line, with its base and its part from public interest; then what it cost to run.
   let closing = moneyMoved(c, { source: "funding", amount: paid, base: funding.base, fromInterest: paid - funding.base, interest: c.publicInterest });
   closing = moneyMoved(closing, { source: "crew", amount: -costs.crew });
@@ -647,8 +702,20 @@ const fire: Stage = (station) => stepFires(station);
 /** The Launch stand-down (#168): a launch fails, and every launch is grounded for a while. */
 const standDown: Stage = (station) => stepStandDown(station);
 
+/** Crew roles (#172): scientists stay where crew are, however the crew moved. */
+const roles: Stage = (station) => tidyRoles(station);
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+/** Each bloc's Breakthrough programme stays on the board (#174). */
+const breakthroughs: Stage = (station) => stepBreakthroughs(station);
+
+/** World events (#175): Scrutiny and Disinformation begin, cost interest and end. */
+const world: Stage = (station) => stepWorld(station);
+
+/** The Escalation (#176): a bloc's vehicles grounded for a while. */
+const escalation: Stage = (station) => stepEscalation(station);
+
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -662,4 +729,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

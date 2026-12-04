@@ -15,8 +15,12 @@ import {
   temperatureLevel,
   foodLevel,
   crossingStatus,
+  CAMPAIGN_ECONOMY,
+  interestFade,
   reserveOf,
   standDownTicksLeft,
+  escalationTicksLeft,
+  BLOCS,
   TICKS_PER_ORBIT,
   type CrossingStatus,
   type Level,
@@ -48,6 +52,13 @@ export function crossingLine(x: CrossingStatus): StatusLine {
   if (x.phase === "warning") return { text: `pass ${x.pass} of ${x.passes} in ${orbits.toFixed(2)} orbits${shelter}`, className: "bad" };
   const text = x.phase === "between" ? `pass ${x.pass} of ${x.passes} in ${orbits.toFixed(1)} orbits` : `in ${orbits.toFixed(1)} orbits`;
   return { text, className: orbits < 5 ? "warn" : "" };
+}
+
+/** Public interest (#171): out of 100, and how fast it fades once the fade is steeper than its base. */
+export function interestLine(interest: number): StatusLine {
+  const fade = interestFade(interest);
+  const steep = fade > CAMPAIGN_ECONOMY.publicInterest.fade.base + 1e-9;
+  return { text: `${interest.toFixed(1)} / 100${steep ? ` · −${fade.toFixed(1)} an orbit` : ""}`, className: interest < 15 ? "warn" : "" };
 }
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
@@ -138,6 +149,14 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     // The Launch stand-down's countdown (#168), while launches are grounded.
     const grounded = standDownTicksLeft(station);
     if (grounded !== null) lines["stand-down"] = { text: `launches return in ${(grounded / TICKS_PER_ORBIT).toFixed(1)} orbits`, className: "bad" };
+    // The Escalation's countdown (#176), while a bloc's vehicles are grounded.
+    const escalated = escalationTicksLeft(station);
+    const e = station.campaign?.escalation;
+    if (escalated !== null && e) lines["escalation"] = { text: `${BLOCS[e.bloc].short} vehicles fly in ${(escalated / TICKS_PER_ORBIT).toFixed(1)} orbits`, className: "bad" };
+    // World events (#175), while they last.
+    const w = c.world;
+    if (w.scrutiny) lines["scrutiny"] = { text: `${BLOCS[w.scrutiny.bloc].short} · ${w.scrutiny.orbitsLeft.toFixed(1)} orbits`, className: "warn" };
+    if (w.disinformation.length > 0) lines["disinformation"] = { text: w.disinformation.map((d) => `${BLOCS[d.bloc].short} · ${d.orbitsLeft.toFixed(1)} orbits`).join(", "), className: "bad" };
   }
   kept.set(station, lines);
   return lines;

@@ -8,6 +8,9 @@ import {
   type UnlockId,
   CONTRACTS,
   PROGRAMMES,
+  BLOCS,
+  BREAKTHROUGH,
+  type BlocId,
   type ProgrammeId,
   type Contract,
   type Goal,
@@ -192,6 +195,8 @@ function readModule(value: unknown, index: number): PlacedModule {
     // A Host contract's payload or visitors' capsule (#147); older saves have none.
     ...(m.hostFor === undefined ? {} : { hostFor: wholeNumber(m.hostFor, `modules.${index}.hostFor`) }),
     ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
+    // Crew roles (#172); older saves and the sandbox have none.
+    ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `modules.${index}.scientists`) }),
   };
 }
 
@@ -307,6 +312,8 @@ const CAMPAIGN: Fields<Campaign> = {
         id: wholeNumber,
         module: moduleType,
         crew: optional(wholeNumber),
+        // Crew roles (#172); older saves have none.
+        scientists: optional(wholeNumber),
         cargo: optional(readCargoAt),
         rotation: flag,
         // Host contracts' guests (#147); older saves have none.
@@ -385,6 +392,19 @@ const CAMPAIGN: Fields<Campaign> = {
   ),
   // Wear and failures (#164): none in older saves; they start with chapter 4.
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
+  // Breakthrough programmes (#174): none in older saves; they start with chapter 5.
+  breakthrough: optional((v, field) => readBreakthroughs(v, field)),
+  // The Escalation and interest held (#176): none in older saves.
+  escalation: optional(
+    shape<NonNullable<Campaign["escalation"]>>({ bloc: blocId, at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
+  ),
+  interestHeldSince: optional(wholeNumber),
+  // World events (#175): none in older saves; they start with chapter 5.
+  world: optional((v, field) => readWorld(v, field)),
+  // Rival sponsors strained (#173): none in older saves.
+  strained: optional(list(text)),
+  // Crew roles (#172): none in older saves; they start with chapter 5.
+  roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: (v) => v === true })),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
@@ -496,6 +516,9 @@ function readContract(value: unknown, field: string): Contract {
             dataGB: amount(e.dataGB, `${field}.experiment.dataGB`),
             // Experiments saved before pass marks were their own (#146) pass at EXPERIMENT_PASS.
             ...(e.pass === undefined ? {} : { pass: amount(e.pass, `${field}.experiment.pass`) }),
+            // A Breakthrough programme's demands (#174).
+            ...(e.disturbanceAllowed === true ? { disturbanceAllowed: true as const } : {}),
+            ...(e.longRun === true ? { longRun: true as const } : {}),
           },
         }
       : {}),
@@ -518,9 +541,50 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.retainer === undefined ? {} : { retainer: { perOrbit: amount(object(k.retainer, `${field}.retainer`).perOrbit, `${field}.retainer.perOrbit`) } }),
     ...(k.rush === true ? { rush: true as const } : {}),
     ...(k.programme === undefined ? {} : { programme: readProgrammeStep(k.programme, `${field}.programme`) }),
+    ...(k.breakthrough === undefined ? {} : { breakthrough: readBreakthroughStep(k.breakthrough, `${field}.breakthrough`) }),
     ...(k.controversial === undefined
       ? {}
       : { controversial: { publicInterest: amount(object(k.controversial, `${field}.controversial`).publicInterest, `${field}.controversial.publicInterest`) } }),
+  };
+}
+
+function blocId(v: unknown, field: string): BlocId {
+  return typeof v === "string" && v in BLOCS ? (v as BlocId) : fail(`Part of the save is broken: ${field} isn't a bloc the game knows.`);
+}
+
+/** A Breakthrough programme's step (#174). */
+function readBreakthroughStep(value: unknown, field: string): { bloc: BlocId; step: number } {
+  const p = object(value, field);
+  const step = wholeNumber(p.step, `${field}.step`);
+  if (step >= BREAKTHROUGH.steps.length) fail(`Part of the save is broken: ${field}.step is past the programme's end.`);
+  return { bloc: blocId(p.bloc, `${field}.bloc`), step };
+}
+
+/** The Breakthrough programmes (#174). */
+function readBreakthroughs(value: unknown, field: string): NonNullable<CampaignState["breakthrough"]> {
+  const b = object(value, field);
+  const rest = b.rest === undefined ? {} : object(b.rest, `${field}.rest`);
+  return {
+    ...(b.running === undefined ? {} : { running: readBreakthroughStep(b.running, `${field}.running`) }),
+    rest: Object.fromEntries(Object.entries(rest).map(([k, v]) => [blocId(k, `${field}.rest`), wholeNumber(v, `${field}.rest.${k}`)])),
+    delivered: array(b.delivered ?? [], `${field}.delivered`).map((v, i) => blocId(v, `${field}.delivered.${i}`)),
+  };
+}
+
+/** World events (#175). */
+function readWorld(value: unknown, field: string): NonNullable<CampaignState["world"]> {
+  const w = object(value, field);
+  const perBloc = (v: unknown, at: string) =>
+    Object.fromEntries(Object.entries(v === undefined ? {} : object(v, at)).map(([k, n]) => [blocId(k, at), wholeNumber(n, `${at}.${k}`)]));
+  const s = w.scrutiny === undefined ? undefined : object(w.scrutiny, `${field}.scrutiny`);
+  return {
+    rng: wholeNumber(w.rng, `${field}.rng`),
+    quietUntil: wholeNumber(w.quietUntil, `${field}.quietUntil`),
+    ...(w.scrutinyAt === undefined ? {} : { scrutinyAt: wholeNumber(w.scrutinyAt, `${field}.scrutinyAt`) }),
+    ...(w.scrutinyBloc === undefined ? {} : { scrutinyBloc: blocId(w.scrutinyBloc, `${field}.scrutinyBloc`) }),
+    ...(s === undefined ? {} : { scrutiny: { bloc: blocId(s.bloc, `${field}.scrutiny.bloc`), until: wholeNumber(s.until, `${field}.scrutiny.until`), why: text(s.why, `${field}.scrutiny.why`) } }),
+    disinformation: perBloc(w.disinformation, `${field}.disinformation`),
+    seen: perBloc(w.seen, `${field}.seen`),
   };
 }
 
@@ -669,7 +733,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
     rack: rack === null ? null : { moduleId: wholeNumber(rack.moduleId, `${field}.rack.moduleId`), slot: wholeNumber(rack.slot, `${field}.rack.slot`) },
     runTicks: wholeNumber(e.runTicks, `${field}.runTicks`),
     goodTicks: wholeNumber(e.goodTicks, `${field}.goodTicks`),
-    progressTicks: wholeNumber(e.progressTicks, `${field}.progressTicks`),
+    progressTicks: amount(e.progressTicks, `${field}.progressTicks`),
     downlinkedAtFinish: e.downlinkedAtFinish === null ? null : amount(e.downlinkedAtFinish, `${field}.downlinkedAtFinish`),
   };
 }
@@ -682,7 +746,7 @@ function readJob(value: unknown, field: string): Job {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
     moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
-    progress: wholeNumber(j.progress, `${field}.progress`),
+    progress: amount(j.progress, `${field}.progress`),
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
   if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
@@ -730,6 +794,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       ...(m.extinguishers === undefined ? {} : { extinguishers: wholeNumber(m.extinguishers, `${field}.manifest.extinguishers`) }),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
+      ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `${field}.manifest.scientists`) }),
       ...(m.rotation === true ? { rotation: true } : {}),
     },
     paid: amount(l.paid, `${field}.paid`),

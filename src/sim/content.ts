@@ -702,6 +702,119 @@ export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { m
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 
+/** The two rival Blocs (#173, R14), from chapter 5. Fictional: never real countries. */
+export type BlocId = "aster" | "talon";
+export interface Bloc {
+  /** As it reads in a sentence, "the Aster Accord". */
+  name: string;
+  /** On a card or a tag, "Aster Accord". */
+  short: string;
+  /** How it speaks: a line for its news. */
+  voice: string;
+  rival: BlocId;
+}
+export const BLOCS: Record<BlocId, Bloc> = {
+  aster: { name: "the Aster Accord", short: "Aster Accord", voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.", rival: "talon" },
+  talon: { name: "the Talon Compact", short: "Talon Compact", voice: "The Compact prizes results, pays on time, and expects loyalty in return.", rival: "aster" },
+};
+
+/**
+ * Rivalry between the Blocs (#173, R14): meeting a contract for one costs
+ * each of the rival's sponsors this many Standing levels; a bloc at Favoured
+ * takes this much off its own launch vehicles.
+ */
+export const RIVALRY = { fromChapter: 5, standingCost: 0.5, favouredDiscount: 0.2 } as const;
+
+/**
+ * Breakthrough programmes (#174, R15), from chapter 5: three experiments each,
+ * with rising demands, from each bloc's Flagship sponsor. Rack time in orbits
+ * of a working rack; a band of ±`band` °C around the nominal 21 °C; the
+ * contract runs `orbits`. The Breakthrough itself pays `money` and
+ * `publicInterest` on top of the last step's reward.
+ */
+export const BREAKTHROUGH = {
+  fromChapter: 5,
+  pass: 0.7,
+  publicInterest: 25,
+  money: 60,
+  restOrbits: 12,
+  steps: [
+    { rackOrbits: 4, band: 3, orbits: 14, dataGB: 4, disturbanceAllowed: true, reward: { money: 10, publicInterest: 5 }, penalty: { money: 0, publicInterest: 4 } },
+    { rackOrbits: 8, band: 2, orbits: 22, dataGB: 6, disturbanceAllowed: false, reward: { money: 15, publicInterest: 6 }, penalty: { money: 0, publicInterest: 5 } },
+    { rackOrbits: 16, band: 2, orbits: 34, dataGB: 10, disturbanceAllowed: false, reward: { money: 20, publicInterest: 5 }, penalty: { money: 0, publicInterest: 8 } },
+  ],
+} as const;
+
+/** Each bloc's Breakthrough programme (#174): what it's for, its steps' titles and briefs, and what it does for people on Earth. */
+export const BREAKTHROUGHS: Record<BlocId, { name: string; purpose: string; earth: string; steps: { title: string; brief: string }[] }> = {
+  aster: {
+    name: "Bone Regrowth",
+    purpose: "a medicine that regrows bone",
+    earth: "Millions with osteoporosis and broken hips could walk again within a decade.",
+    steps: [
+      { title: "Bone regrowth: cell lines", brief: "Grow bone-forming cell lines in microgravity, to find the ones that respond." },
+      { title: "Bone regrowth: protein folding", brief: "Fold the signalling protein those cells answer to, in a lab held steady and quiet." },
+      { title: "Bone regrowth: the Long run", brief: "Grow living bone for weeks on end, never letting its rack go dark." },
+    ],
+  },
+  talon: {
+    name: "Flawless Alloy",
+    purpose: "a material that heals its own cracks",
+    earth: "Bridges, aircraft and power lines that mend themselves: fewer failures, and far less steel and concrete.",
+    steps: [
+      { title: "Flawless alloy: melt trials", brief: "Melt and cool trial alloys without gravity mixing them, to find the ones that set evenly." },
+      { title: "Flawless alloy: slow cooling", brief: "Cool the best alloy over many orbits in a lab held steady and quiet." },
+      { title: "Flawless alloy: the Long run", brief: "Grow a single flawless crystal over weeks, never letting its rack go dark." },
+    ],
+  },
+};
+
+/**
+ * Escalation (#176, R17): once in chapter 5, some orbits after the Long run
+ * starts, the bloc the player didn't choose grounds its launch vehicles for a
+ * while: a partial Launch stand-down. Commercial vehicles cost more meanwhile.
+ */
+export const ESCALATION = {
+  startOrbits: { min: 2, max: 8 },
+  lengthOrbits: { min: 4, max: 8 },
+  neutralSurcharge: 0.25,
+} as const;
+
+/**
+ * World events (#175, R16), from chapter 5, on a generator of their own and
+ * never in the chapter's first orbits. Scrutiny falls on a bloc: its running
+ * contracts cost public interest, and abandoning one costs no Standing.
+ * Disinformation follows a bloc's Standing falling to new: interest drains
+ * until it runs out or a research result cuts it short.
+ */
+export const WORLD = {
+  fromChapter: 5,
+  quietOrbits: 5,
+  scrutiny: {
+    firstOrbits: 6,
+    gapOrbits: { min: 15, max: 20 },
+    lengthOrbits: { min: 6, max: 10 },
+    interestPerContract: 1,
+    /** Why a bloc is under scrutiny, as the news says it. */
+    why: {
+      aster: ["a weapons test over the Pacific", "a border crisis it refuses to talk down", "a crackdown on protests at home", "a cyberattack traced to its agencies"],
+      talon: ["a weapons test in orbit", "a blockade of a neighbour's ports", "a crackdown on journalists", "sanctions dodged through shell companies"],
+    } as Record<BlocId, string[]>,
+  },
+  disinformation: { orbits: 8, interestPerOrbit: 1 },
+} as const;
+
+/**
+ * Crew roles (#172, R13), from chapter 5: a scientist tending a lab rack runs
+ * its experiment this much faster; an engineer does these upkeep jobs this
+ * much faster. Either role can do any work, at the usual pace.
+ */
+export const CREW_ROLES = {
+  scientistRackBoost: 0.25,
+  engineerJobBoost: 0.25,
+  engineerJobs: ["service", "repair", "patch", "find-leak", "fight-fire", "refit"],
+} as const;
+
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
 
@@ -931,8 +1044,11 @@ export const CAMPAIGN_ECONOMY = {
   publicInterest: {
     start: 30,
     max: 100,
-    /** Points lost each orbit without fresh results. */
-    fadePerOrbit: 0.2,
+    /**
+     * Points lost each orbit without fresh results (#171, R12): `base`, plus
+     * `perPointAbove` for each point above `pivot`, so high interest is hard to hold.
+     */
+    fade: { base: 0.2, pivot: 50, perPointAbove: 0.05 },
   },
   /** Orbits of income and spending the ledger keeps. */
   ledgerOrbits: 5,
@@ -973,17 +1089,19 @@ export interface LaunchVehicle {
   seats: number;
   /** Whether it can carry a whole module (later). */
   carriesModule: boolean;
+  /** Who builds it (#173): one of the Blocs, or a neutral commercial maker. */
+  maker: BlocId | "neutral";
 }
 
 export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   /** Like a Cygnus: about 3.5 tonnes up. */
-  "light-cargo": { name: "Light cargo vehicle", massLimit: 3000, price: 40, seats: 0, carriesModule: false },
+  "light-cargo": { name: "Light cargo vehicle", massLimit: 3000, price: 40, seats: 0, carriesModule: false, maker: "neutral" },
   /** Like a cargo Dragon: about 6 tonnes up. */
-  "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false },
+  "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false, maker: "aster" },
   /** A heavy rocket that delivers one module, which then docks itself. */
-  "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true },
+  "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true, maker: "talon" },
   /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
-  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 4, carriesModule: false },
+  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */
@@ -1107,6 +1225,10 @@ export interface Experiment {
   dataGB: number;
   /** The quality it needs to pass, if not `EXPERIMENT_PASS`: a Flagship sponsor asks more (#146). */
   pass?: number;
+  /** A Disturbance doesn't count against it (#174): a Breakthrough programme's first step. */
+  disturbanceAllowed?: true;
+  /** The Long run (#174): never paused or moved once started, its rack never shed through eclipse. */
+  longRun?: true;
 }
 
 /** The quality an experiment needs to pass. */
@@ -1254,6 +1376,8 @@ export interface Contract {
   programme?: { id: ProgrammeId; step: number };
   /** A Controversial contract (#150): the public interest accepting it costs. */
   controversial?: { publicInterest: number };
+  /** A step of a Breakthrough programme (#174): whose, and which step (from 0). */
+  breakthrough?: { bloc: BlocId; step: number };
 }
 
 /**
@@ -1663,7 +1787,15 @@ export type Milestone =
   /** Public interest of at least this many points (#167). */
   | { kind: "publicInterest"; atLeast: number; label: string }
   /** Through the Launch stand-down without being Abandoned (#168). */
-  | { kind: "throughStandDown"; label: string };
+  | { kind: "throughStandDown"; label: string }
+  /** At least this many of each crew role aboard (#172). */
+  | { kind: "crewRoles"; scientists: number; engineers: number; label: string }
+  /** A Bloc at Favoured Standing (#173). */
+  | { kind: "blocFavoured"; label: string }
+  /** A Breakthrough delivered (#174). */
+  | { kind: "breakthrough"; label: string }
+  /** Public interest held at this many points or more for this many orbits in a row (#176). */
+  | { kind: "interestHeld"; atLeast: number; orbits: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1686,7 +1818,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1773,5 +1905,27 @@ export const CHAPTERS: Chapter[] = [
       { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
     ],
     opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3, standDown: true },
+  },
+  {
+    title: "Breakthroughs",
+    briefing: [
+      "The station has earned its place among the world's leading labs. The age of the generalist is over: from now on, every seat aboard goes to a specialist.",
+      "Make each of your crew a scientist or an engineer. A scientist tending a lab rack runs its experiment a quarter faster; an engineer services, repairs, patches and fights fires a quarter faster. Either can do any work.",
+      "Two rival blocs now court the station: the Aster Accord and the Talon Compact. Each wants its name on the next great result, and neither likes to share.",
+      "And public interest is harder to hold at the top: the higher it is, the faster it fades. Only steady results keep it there.",
+    ],
+    milestones: [
+      { kind: "breakthrough", label: "Deliver a Breakthrough" },
+      { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
+      { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
+      { kind: "interestHeld", atLeast: 85, orbits: 5, label: "Hold public interest at 85 or more for 5 orbits in a row" },
+    ],
+    publicInterest: 15,
+    guide: [
+      { title: "Assign roles", text: "Make each of your crew a scientist or an engineer. Scientists run lab racks faster; engineers do upkeep faster." },
+      { title: "Choose a programme", text: "Open Contracts: each bloc's Flagship sponsor offers a Breakthrough programme. Only one can run at a time, and the other bloc will notice." },
+      { title: "Start its first experiment", text: "Put the programme's first experiment in a lab rack, with a scientist to tend it." },
+    ],
+    opening: { spares: 0, roles: true, breakthroughs: true, world: true },
   },
 ];

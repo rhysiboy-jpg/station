@@ -3,6 +3,6 @@
 // experiments, complications).
 import type { Station } from "./station";
 
-export type ContractRejection = "sandbox" | "at-limit" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy";
+export type ContractRejection = "sandbox" | "at-limit" | "not-yet" | "no-such-reward" | "no-complication" | "no-such-offer" | "no-such-contract" | "no-experiment" | "not-a-rack" | "not-in-lab" | "rack-busy" | "breakthrough-busy" | "long-run";
 export type ContractResult = { ok: true; station: Station } | { ok: false; reason: ContractRejection; message: string };
 export const refuse = (reason: ContractRejection, message: string): ContractResult => ({ ok: false, reason, message });

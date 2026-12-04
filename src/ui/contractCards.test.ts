@@ -3,6 +3,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  breakthroughContract,
   applyCommand,
   campaignOf,
   contractById,
@@ -12,7 +13,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
+import { scrutinyWords, blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -184,6 +185,51 @@ describe("sponsors (#145)", () => {
     expect(page.tiers).toBe("Local sponsors always offer; National ones from public interest 40; Flagship ones from 65. Public interest is 45, so Local and National sponsors offer.");
     expect(page.empty).toBeNull();
     expect(sponsorsPage({ publicInterest: 30, sponsors: [] }).empty).toMatch(/No sponsors met yet/);
+  });
+
+  it("from chapter 5 (#173): a sponsor's bloc, a strain, and what an offer costs with the rival bloc", () => {
+    const page = sponsorsPage({
+      publicInterest: 80,
+      sponsors: [{ name: "Nordvik Space Agency", tier: "national", works: ["build"], rewards: "speed", standing: 1, cooled: false, bloc: "talon", strained: true }],
+    });
+    expect(page.cards[0]?.bloc).toBe("Talon Compact");
+    expect(page.cards[0]?.progress).toMatch(/Strained by your work for the Aster Accord: once more costs a level/);
+    expect(blocWords({ blocs: { of: { "Nordvik Space Agency": "talon" }, strained: [] } }, "Nordvik Space Agency")).toEqual({
+      bloc: "Talon Compact",
+      rivalry: "Meeting it costs half a Standing level with each sponsor of the Aster Accord.",
+    });
+    expect(blocWords({ blocs: { of: {}, strained: [] } }, "Halden Biomedical")).toEqual({});
+  });
+});
+
+describe("Breakthrough programmes (#174)", () => {
+  const programmes = () => {
+    const s = offering({ offerId: 20, contract: breakthroughContract(1, "aster", 0) }, { offerId: 21, contract: breakthroughContract(1, "talon", 0) });
+    return { ...s, campaign: { ...campaign(s), chapter: 5, breakthrough: { rest: {}, delivered: [] } } };
+  };
+
+  it("while one runs, the other bloc's offer can't be accepted, saying why", () => {
+    const taken = ok(applyCommand(programmes(), { type: "accept-contract", offerId: 20 }));
+    const offer = cardsOf(taken).cards.find((c) => c.offerId === 21);
+    expect(offer?.actions).toEqual([{ label: "Accept", title: "Only one Breakthrough programme can run at a time: “Bone Regrowth” for the Aster Accord is under way.", command: null }]);
+  });
+
+  it("the Long run's card counts down its rack time and says it can't be paused or moved", () => {
+    const s = programmes();
+    const long = { ...s, campaign: { ...campaign(s), board: [{ offerId: 22, contract: breakthroughContract(1, "aster", 2) }], breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } };
+    const taken = ok(applyCommand(long, { type: "accept-contract", offerId: 22 }));
+    const card = cardsOf(taken).cards.find((c) => c.state === "running");
+    expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/The Long run: 16\.0 orbits of rack time left · it can't be paused or moved once started/);
+  });
+});
+
+describe("Scrutiny (#175)", () => {
+  const report = { blocs: { of: { "Nordvik Space Agency": "talon" as const }, strained: [] }, world: { scrutiny: { bloc: "talon" as const, name: "the Talon Compact", why: "a weapons test in orbit", orbitsLeft: 7.5 }, disinformation: [] } };
+  it("an offer of the bloc under scrutiny shows what running it costs; a running one that abandoning costs no Standing", () => {
+    expect(scrutinyWords(report, "Nordvik Space Agency", false)).toEqual({ scrutiny: "Talon Compact is under scrutiny: running this costs about 1 interest an orbit while it lasts, 7.5 more orbits." });
+    expect(scrutinyWords(report, "Nordvik Space Agency", true).scrutiny).toMatch(/Abandoning it costs no Standing\.$/);
+    expect(scrutinyWords(report, "Halden Biomedical", false)).toEqual({});
+    expect(scrutinyWords({ ...report, world: { scrutiny: null, disinformation: [] } }, "Nordvik Space Agency", false)).toEqual({});
   });
 });
 

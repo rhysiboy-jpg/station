@@ -26,6 +26,7 @@ import {
   SERVICE_SPARES,
   WEAR,
   BURST,
+  CAMPAIGN_ECONOMY,
   FIRE,
   REFIT_SPARES,
   RESERVE,
@@ -38,7 +39,14 @@ import {
   BOARD,
   EXPERIMENT_PASS,
   UNLOCKS,
+  BLOCS,
+  BREAKTHROUGH,
+  BREAKTHROUGHS,
+  WORLD,
+  ESCALATION,
   CHAPTERS,
+  CREW_ROLES,
+  RIVALRY,
   CONTRACT_TEMPLATES,
 } from "./index";
 
@@ -322,6 +330,104 @@ describe("fire (rule R10)", () => {
     expect(BURST.perOrbit).toBeLessThan(0.01);
     expect(BURST.wornPerOrbit).toBeGreaterThan(0);
     expect(BURST.hotPerDegree).toBeGreaterThan(0);
+  });
+});
+
+describe("the public interest fade (rule R12)", () => {
+  it("has a base up to its pivot and grows above it, so holding interest high takes results", () => {
+    const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
+    expect(base).toBeGreaterThan(0);
+    expect(pivot).toBeGreaterThan(0);
+    expect(pivot).toBeLessThan(CAMPAIGN_ECONOMY.publicInterest.max);
+    expect(perPointAbove).toBeGreaterThan(0);
+    // Holding 90 costs more than a point an orbit.
+    expect(base + perPointAbove * (90 - pivot)).toBeGreaterThan(1);
+  });
+});
+
+describe("crew roles (rule R13)", () => {
+  it("speeds a role's work without ever requiring it, on upkeep jobs the game knows", () => {
+    expect(CREW_ROLES.scientistRackBoost).toBeGreaterThan(0);
+    expect(CREW_ROLES.engineerJobBoost).toBeGreaterThan(0);
+    // A bonus, not a doubling: the other role still pulls its weight.
+    expect(CREW_ROLES.scientistRackBoost).toBeLessThan(1);
+    expect(CREW_ROLES.engineerJobBoost).toBeLessThan(1);
+    const upkeep: string[] = ["service", "repair", "patch", "find-leak", "fight-fire", "refit"];
+    expect([...CREW_ROLES.engineerJobs].sort()).toEqual([...upkeep].sort());
+  });
+
+  it("starts with chapter 5, which asks for both roles aboard", () => {
+    const opens = CHAPTERS.findIndex((ch) => ch.opening?.roles);
+    expect(opens).toBe(4);
+    expect(CHAPTERS[opens]?.milestones.some((m) => m.kind === "crewRoles" && m.scientists > 0 && m.engineers > 0)).toBe(true);
+  });
+});
+
+describe("blocs and rivalry (rule R14)", () => {
+  it("has two blocs, each the other's rival, each making a launch vehicle, with half a level's rivalry and a Favoured discount", () => {
+    const ids = Object.keys(BLOCS) as (keyof typeof BLOCS)[];
+    expect(ids).toHaveLength(2);
+    for (const id of ids) {
+      const bloc = BLOCS[id];
+      expect(BLOCS[bloc.rival].rival).toBe(id);
+      expect(bloc.rival).not.toBe(id);
+      expect(bloc.name.length).toBeGreaterThan(0);
+      expect(bloc.voice.length).toBeGreaterThan(0);
+      expect(Object.values(LAUNCH_VEHICLES).some((v) => v.maker === id)).toBe(true);
+    }
+    expect(Object.values(LAUNCH_VEHICLES).some((v) => v.maker === "neutral")).toBe(true);
+    expect(RIVALRY.standingCost).toBeGreaterThan(0);
+    expect(RIVALRY.standingCost).toBeLessThan(1);
+    expect(RIVALRY.favouredDiscount).toBeGreaterThan(0);
+    expect(RIVALRY.favouredDiscount).toBeLessThan(1);
+    expect(RIVALRY.fromChapter).toBe(5);
+  });
+});
+
+describe("breakthrough programmes (rule R15)", () => {
+  it("has three steps at 70% whose demands only rise, the first alone allowing disturbance, each with time to spare", () => {
+    expect(BREAKTHROUGH.fromChapter).toBe(5);
+    expect(BREAKTHROUGH.pass).toBe(0.7);
+    expect(BREAKTHROUGH.publicInterest).toBe(25);
+    expect(BREAKTHROUGH.money).toBeGreaterThan(0);
+    expect(BREAKTHROUGH.restOrbits).toBeGreaterThan(0);
+    expect(BREAKTHROUGH.steps.map((s) => s.rackOrbits)).toEqual([4, 8, 16]);
+    expect(BREAKTHROUGH.steps.map((s) => s.disturbanceAllowed)).toEqual([true, false, false]);
+    for (const [i, s] of BREAKTHROUGH.steps.entries()) {
+      expect(s.orbits).toBeGreaterThan(s.rackOrbits * 1.5);
+      const before = BREAKTHROUGH.steps[i - 1];
+      if (before) expect(s.band).toBeLessThanOrEqual(before.band);
+    }
+    for (const p of Object.values(BREAKTHROUGHS)) {
+      expect(p.steps).toHaveLength(3);
+      expect(p.purpose.length).toBeGreaterThan(0);
+      expect(p.earth.length).toBeGreaterThan(0);
+    }
+    expect(Object.keys(BREAKTHROUGHS).sort()).toEqual(Object.keys(BLOCS).sort());
+  });
+});
+
+describe("world events (rule R16)", () => {
+  it("are quiet for chapter 5's first 5 orbits; Scrutiny lasts 6–10 orbits, 15–20 apart, with reasons for each bloc; Disinformation lasts 8", () => {
+    expect(WORLD.fromChapter).toBe(5);
+    expect(WORLD.quietOrbits).toBe(5);
+    expect(WORLD.scrutiny.firstOrbits).toBeGreaterThan(WORLD.quietOrbits);
+    expect(WORLD.scrutiny.lengthOrbits).toEqual({ min: 6, max: 10 });
+    expect(WORLD.scrutiny.gapOrbits).toEqual({ min: 15, max: 20 });
+    expect(WORLD.scrutiny.interestPerContract).toBe(1);
+    expect(WORLD.disinformation).toEqual({ orbits: 8, interestPerOrbit: 1 });
+    for (const bloc of Object.keys(BLOCS) as (keyof typeof BLOCS)[]) expect(WORLD.scrutiny.why[bloc].length).toBeGreaterThan(1);
+    expect(CHAPTERS[4]?.opening?.world).toBe(true);
+  });
+});
+
+describe("the Escalation (rule R17)", () => {
+  it("comes 2–8 orbits after the Long run, grounds a bloc's vehicles for 4–8, with a premium on commercial ones; chapter 5 ends on interest held", () => {
+    expect(ESCALATION.startOrbits).toEqual({ min: 2, max: 8 });
+    expect(ESCALATION.lengthOrbits).toEqual({ min: 4, max: 8 });
+    expect(ESCALATION.neutralSurcharge).toBe(0.25);
+    expect(Object.values(LAUNCH_VEHICLES).filter((v) => v.maker === "neutral").length).toBeGreaterThan(0);
+    expect(CHAPTERS[4]?.milestones.at(-1)).toMatchObject({ kind: "interestHeld", atLeast: 85, orbits: 5 });
   });
 });
 

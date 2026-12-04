@@ -1,0 +1,160 @@
+// World events (#175, rule R16): from chapter 5, on a generator of their own
+// and never in the chapter's first orbits. Scrutiny falls on a bloc: while it
+// lasts each of its running contracts costs public interest, and abandoning
+// one costs no Standing. Disinformation follows a bloc's Standing falling to
+// new: interest drains for some orbits, cut short by any research result.
+// Campaign only.
+import { BLOCS, CAMPAIGN_ECONOMY, WORLD, type BlocId } from "./content";
+import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
+import type { CampaignState } from "./campaign";
+import type { EndedContract } from "./contracts";
+import { nextRandom } from "./random";
+import type { Station } from "./station";
+import { TICKS_PER_ORBIT } from "./time";
+
+export interface WorldState {
+  /** The world's own generator. */
+  rng: number;
+  /** Nothing happens before this tick: the chapter's first orbits. */
+  quietUntil: number;
+  /** When the next Scrutiny begins, once the first is due. */
+  scrutinyAt?: number;
+  /** The bloc the next Scrutiny falls on, when it's already decided. */
+  scrutinyBloc?: BlocId;
+  /** The Scrutiny under way: its bloc, until when, and why. */
+  scrutiny?: { bloc: BlocId; until: number; why: string };
+  /** Disinformation under way, per bloc: until when. */
+  disinformation: Partial<Record<BlocId, number>>;
+  /** Each bloc's Standing as last seen, to see it fall. */
+  seen: Partial<Record<BlocId, number>>;
+}
+
+/** The world's events, from the chapter's opening at `tick`. */
+export function newWorld(c: Pick<CampaignState, "seed" | "chapter" | "standing">, tick: number): WorldState {
+  return {
+    rng: (c.seed ^ 0x7f4a7c15) >>> 0,
+    quietUntil: tick + WORLD.quietOrbits * TICKS_PER_ORBIT,
+    disinformation: {},
+    seen: Object.fromEntries(BLOC_IDS.map((b) => [b, blocStanding(c, b)])),
+  };
+}
+
+const capital = (s: string) => `${s[0]?.toUpperCase() ?? ""}${s.slice(1)}`;
+const between = (r: { min: number; max: number }, v: number) => Math.round((r.min + (r.max - r.min) * v) * TICKS_PER_ORBIT);
+
+/** The bloc under Scrutiny now, or null. */
+export const scrutinyOn = (c: Pick<CampaignState, "world"> | null | undefined): BlocId | null => c?.world?.scrutiny?.bloc ?? null;
+
+/** Whether this sponsor's bloc is under Scrutiny: abandoning its contracts costs no Standing. */
+export const underScrutiny = (c: CampaignState | null | undefined, sponsor: string): boolean => {
+  const bloc = scrutinyOn(c);
+  return bloc !== null && blocOf(c, sponsor) === bloc;
+};
+
+/** Taking on a Breakthrough programme for the first time brings the first Scrutiny, on its bloc. */
+export function firstScrutiny(c: CampaignState, bloc: BlocId, tick: number): CampaignState {
+  const w = c.world;
+  if (!w || w.scrutinyAt !== undefined || w.scrutiny || w.scrutinyBloc) return c;
+  return { ...c, world: { ...w, scrutinyAt: Math.max(w.quietUntil, tick + WORLD.scrutiny.firstOrbits * TICKS_PER_ORBIT), scrutinyBloc: bloc } };
+}
+
+/** One tick of the world: Scrutiny and Disinformation begin, cost interest and end. */
+export function stepWorld(station: Station): Station {
+  const c = station.campaign;
+  let w = c?.world;
+  if (!c || !w) return station;
+  const tick = station.tick;
+  const news: string[] = [];
+  let rng = w.rng;
+  const draw = () => {
+    const r = nextRandom(rng);
+    rng = r.state;
+    return r.value;
+  };
+  // Scrutiny ends, and the next is due some orbits on; or begins.
+  if (w.scrutiny && tick >= w.scrutiny.until) {
+    const { scrutiny: done, ...rest } = w;
+    news.push(`The scrutiny of ${BLOCS[done.bloc].name} has passed. Its contracts no longer cost interest.`);
+    w = { ...rest, scrutinyAt: done.until + between(WORLD.scrutiny.gapOrbits, draw()) };
+  } else if (!w.scrutiny && w.scrutinyAt !== undefined && tick >= w.scrutinyAt) {
+    const bloc = w.scrutinyBloc ?? (BLOC_IDS[Math.floor(draw() * BLOC_IDS.length)] as BlocId);
+    const reasons = WORLD.scrutiny.why[bloc];
+    const why = reasons[Math.floor(draw() * reasons.length)] ?? reasons[0] ?? "";
+    const until = tick + between(WORLD.scrutiny.lengthOrbits, draw());
+    const { scrutinyAt: _at, scrutinyBloc: _bloc, ...rest } = w;
+    w = { ...rest, scrutiny: { bloc, until, why } };
+    news.push(
+      `${capital(BLOCS[bloc].name)} is under scrutiny for ${why}. While it lasts, each of its contracts you run costs about ${WORLD.scrutiny.interestPerContract} interest an orbit, and abandoning one costs no Standing.`,
+    );
+  }
+  // Disinformation: a bloc whose Standing has fallen to new runs a campaign against the station.
+  let disinformation = { ...w.disinformation };
+  let seen = w.seen;
+  for (const bloc of BLOC_IDS) {
+    const until = disinformation[bloc];
+    if (until !== undefined && tick >= until) {
+      delete disinformation[bloc];
+      news.push(`${capital(BLOCS[bloc].name)}'s campaign against the station has run its course.`);
+    }
+  }
+  if (tick >= w.quietUntil) {
+    const now = Object.fromEntries(BLOC_IDS.map((b) => [b, blocStanding(c, b)])) as Record<BlocId, number>;
+    for (const bloc of BLOC_IDS) {
+      if ((seen[bloc] ?? 0) > 0 && now[bloc] === 0 && disinformation[bloc] === undefined) {
+        disinformation = { ...disinformation, [bloc]: tick + WORLD.disinformation.orbits * TICKS_PER_ORBIT };
+        news.push(
+          `Disinformation! ${capital(BLOCS[bloc].name)}, its trust in the station gone, is spreading lies about it: about ${WORLD.disinformation.interestPerOrbit} interest an orbit lost for ${WORLD.disinformation.orbits} orbits, unless a research result speaks for itself.`,
+        );
+      }
+    }
+    if (BLOC_IDS.some((b) => seen[b] !== now[b])) seen = now;
+  }
+  // What it costs, each tick.
+  const scrutinised = w.scrutiny ? c.contracts.filter((r) => blocOf(c, r.contract.sponsor) === w?.scrutiny?.bloc).length : 0;
+  const drain = (scrutinised * WORLD.scrutiny.interestPerContract + Object.keys(disinformation).length * WORLD.disinformation.interestPerOrbit) / TICKS_PER_ORBIT;
+  const publicInterest = Math.max(0, c.publicInterest - drain);
+  const next: WorldState = { ...w, rng, disinformation, seen };
+  return {
+    ...station,
+    campaign: {
+      ...c,
+      publicInterest,
+      world: next,
+      ...(news.length > 0 ? { news: [...c.news, ...news.map((text) => ({ tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } : {}),
+    },
+  };
+}
+
+/** A research result cuts every Disinformation campaign short (#175). */
+export function afterWorld(station: Station, endings: readonly EndedContract[]): Station {
+  const c = station.campaign;
+  const w = c?.world;
+  if (!c || !w || Object.keys(w.disinformation).length === 0) return station;
+  if (!endings.some((e) => e.met && e.contract.kind === "research")) return station;
+  return {
+    ...station,
+    campaign: {
+      ...c,
+      world: { ...w, disinformation: {} },
+      news: [...c.news, { tick: station.tick, text: "The station's results speak for themselves: the campaign of lies against it falls flat.", change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept),
+    },
+  };
+}
+
+/** What the HUD and cards show (#175): the Scrutiny and Disinformation under way, with orbits left. */
+export interface WorldReport {
+  scrutiny: { bloc: BlocId; name: string; why: string; orbitsLeft: number } | null;
+  disinformation: { bloc: BlocId; name: string; orbitsLeft: number }[];
+}
+
+export function worldReport(c: CampaignState, tick: number): WorldReport {
+  const w = c.world;
+  const s = w?.scrutiny;
+  return {
+    scrutiny: s ? { bloc: s.bloc, name: BLOCS[s.bloc].name, why: s.why, orbitsLeft: Math.max(0, (s.until - tick) / TICKS_PER_ORBIT) } : null,
+    disinformation: BLOC_IDS.flatMap((bloc) => {
+      const until = w?.disinformation[bloc];
+      return until === undefined ? [] : [{ bloc, name: BLOCS[bloc].name, orbitsLeft: Math.max(0, (until - tick) / TICKS_PER_ORBIT) }];
+    }),
+  };
+}

@@ -12,6 +12,7 @@ import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_
 import { facingCell, opposite, portsOf, type GridCell, type Rotation } from "./geometry";
 import { withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
+import { engineersIn, scientistsIn } from "./roles";
 import { newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -32,6 +33,8 @@ export interface Arrival {
   module: ModuleTypeId;
   /** Crew aboard, for a crew capsule: they come aboard with it. */
   crew?: number;
+  /** How many of them are scientists (#172). */
+  scientists?: number;
   /** A crew rotation: as many old crew go home after the handover. */
   rotation?: boolean;
   /** What it carries. */
@@ -100,6 +103,8 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const module = {
     ...newModule(station.nextModuleId, placement),
     crew: arrival.crew ?? 0,
+    // Crew roles (#172): the new scientists join the station's count once roles run.
+    ...(arrival.scientists && c.roles ? { scientists: Math.min(arrival.scientists, arrival.crew ?? 0) } : {}),
     ...(arrival.hostFor === undefined ? {} : { hostFor: arrival.hostFor }),
     ...(arrival.visitors ? { visitors: arrival.visitors } : {}),
     // The robotic arm re-berths a kept module more slowly than a spacecraft docks itself.
@@ -114,6 +119,7 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
       campaign: {
         ...c,
         arrivals: c.arrivals.filter((a) => a !== arrival),
+        ...(arrival.scientists && c.roles ? { roles: { ...c.roles, scientists: c.roles.scientists + Math.min(arrival.scientists, arrival.crew ?? 0) } } : {}),
         deliveries:
           arrival.cargo || arrival.rotation
             ? [...c.deliveries, { moduleId: module.id, cargo: arrival.cargo ?? { food: 0, water: 0, equipment: {} }, ...(arrival.rotation ? { rotation: true } : {}) }]
@@ -408,13 +414,32 @@ export function finishRotations(station: Station): { station: Station; news: str
     let toGo = d.rotation.crew;
     const order = [vehicle, ...next.modules.filter((m) => m.id !== vehicle.id && m.id !== d.capsuleId)];
     const taken = new Map<ModuleId, number>();
-    for (const m of order) {
-      const n = Math.min(m.crew, toGo);
-      if (n > 0) taken.set(m.id, n);
+    // Crew roles (#172): engineers go first from each module; move scientists into the old vehicle to send them home.
+    const scientistsTaken = new Map<ModuleId, number>();
+    const take = (m: (typeof order)[number], n: number, scientists: number) => {
+      if (n <= 0) return;
+      taken.set(m.id, (taken.get(m.id) ?? 0) + n);
+      if (scientists > 0) scientistsTaken.set(m.id, (scientistsTaken.get(m.id) ?? 0) + scientists);
       toGo -= n;
+    };
+    // Everyone aboard the old vehicle, engineers first; then engineers from the rest of the station; then scientists.
+    const [first, ...rest] = order;
+    if (first) {
+      const n = Math.min(first.crew, toGo);
+      take(first, n, Math.max(0, n - engineersIn(first)));
     }
+    for (const m of rest) take(m, Math.min(engineersIn(m), toGo), 0);
+    for (const m of rest) take(m, Math.min(scientistsIn(m), toGo), Math.min(scientistsIn(m), toGo));
     const gone = d.rotation.crew - toGo;
-    next = { ...next, modules: next.modules.map((m) => (taken.has(m.id) ? { ...m, crew: m.crew - (taken.get(m.id) ?? 0) } : m)) };
+    const scientistsGone = [...scientistsTaken.values()].reduce((a, b) => a + b, 0);
+    next = {
+      ...next,
+      modules: next.modules.map((m) =>
+        taken.has(m.id) ? { ...m, crew: m.crew - (taken.get(m.id) ?? 0), ...(scientistsTaken.has(m.id) ? { scientists: scientistsIn(m) - (scientistsTaken.get(m.id) ?? 0) } : {}) } : m,
+      ),
+    };
+    const after = next.campaign as NonNullable<Station["campaign"]>;
+    if (scientistsGone > 0 && after.roles) next = { ...next, campaign: { ...after, roles: { ...after.roles, scientists: Math.max(0, after.roles.scientists - scientistsGone) } } };
     next = withoutSpacecraft(next, vehicle.id);
     news.push(`The handover is done: ${gone} crew member${gone === 1 ? " has" : "s have"} gone home in the old escape vehicle, freeing its docking port.`);
   }

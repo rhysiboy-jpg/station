@@ -21,7 +21,7 @@ export interface Offer {
 }
 
 /** A programme's later step waits its time out: never withdrawn as the oldest (#149). */
-const waiting = (o: Offer) => (o.contract.programme?.step ?? 0) > 0;
+const waiting = (o: Offer) => (o.contract.programme?.step ?? 0) > 0 || o.contract.breakthrough !== undefined;
 
 /**
  * Whether the station could meet a contract with what it has or can order:

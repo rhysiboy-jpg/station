@@ -11,6 +11,11 @@ import {
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
   launchPrice,
+  vehiclePrice,
+  escalationGrounds,
+  escalationWords,
+  blocsRun,
+  makerName,
   LAUNCH_VEHICLES,
   manifestMass,
   MODULE_COSTS,
@@ -44,7 +49,7 @@ export interface Plan {
   note?: string;
 }
 
-export type PlanItem = "crew" | "food" | "water" | "spares" | "extinguishers" | EquipmentTypeId;
+export type PlanItem = "crew" | "scientists" | "food" | "water" | "spares" | "extinguishers" | EquipmentTypeId;
 
 export const SUPPLY_STEP = 10;
 /** Most crew one launch can bring: the most seats any vehicle has. */
@@ -123,6 +128,13 @@ export function stepItem(plan: Plan, item: PlanItem, step: number): Plan {
       delete m.crew;
       delete m.rotation;
     }
+    // Scientists are some of the crew (#172).
+    if (m.scientists !== undefined && m.scientists > crew) m.scientists = crew;
+    if (!m.scientists) delete m.scientists;
+  } else if (item === "scientists") {
+    const scientists = Math.min(m.crew ?? 0, Math.max(0, (m.scientists ?? 0) + step));
+    if (scientists > 0) m.scientists = scientists;
+    else delete m.scientists;
   } else if (item === "food" || item === "water") m[item] = Math.max(0, m[item] + step * SUPPLY_STEP);
   else if (item === "spares") {
     const spares = Math.max(0, (m.spares ?? 0) + step * SUPPLY_STEP);
@@ -167,11 +179,15 @@ export interface VehicleOption {
   label: string;
   /** Why it can't carry the plan; absent if it can. */
   cannot?: string;
+  /** Grounded by the Escalation (#176). */
+  grounded?: true;
 }
 
 export interface PlanView {
   title: string;
   crew: PlanRow;
+  /** How many of the new crew are scientists (#172): from chapter 5, with crew on the launch. */
+  scientists: PlanRow | null;
   module: { current: ModuleTypeId | null; options: { id: ModuleTypeId; label: string; unlocked: boolean }[] };
   equipment: { title: string; rows: PlanRow[] }[];
   supplies: PlanRow[];
@@ -219,8 +235,8 @@ export function planView(station: Station, plan: Plan): PlanView {
   const mass = manifestMass(m);
   const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
   // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
-  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), LAUNCH_VEHICLES[vehicle].price) : 0;
-  const price = vehicle ? launchPrice(vehicle, m) - credit : 0;
+  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, station.campaign)) : 0;
+  const price = vehicle ? launchPrice(vehicle, m, station.campaign) - credit : 0;
   const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null
@@ -234,6 +250,10 @@ export function planView(station: Station, plan: Plan): PlanView {
   return {
     title: plan.launchId === null ? "Plan a launch" : "Change a launch",
     crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew capsule that stays as their escape vehicle`),
+    scientists:
+      station.campaign?.roles && m.crew
+        ? row("scientists", "Scientists", String(m.scientists ?? 0), `of them; ${m.crew - (m.scientists ?? 0)} engineer${m.crew - (m.scientists ?? 0) === 1 ? "" : "s"}`)
+        : null,
     module: {
       current: m.module ?? null,
       options: (Object.keys(MODULE_TYPES) as ModuleTypeId[])
@@ -260,9 +280,20 @@ export function planView(station: Station, plan: Plan): PlanView {
     vehicleWhy,
     chosen: plan.vehicle !== null,
     vehicles: (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).map((id) => {
-      const cannot = vehicleCannotCarry(id, m);
+      // Grounded by the Escalation (#176), or unable to carry it.
+      const grounded = escalationGrounds(station.campaign, id);
+      const cannot = grounded ? { message: escalationWords(station) } : vehicleCannotCarry(id, m);
       const v = LAUNCH_VEHICLES[id];
-      return { id, label: `${v.name} · ${v.massLimit} kg · ${money(v.price)}`, ...(cannot ? { cannot: cannot.message } : {}) };
+      // From chapter 5 (#173), who makes it, and a Favoured bloc's discount.
+      const maker = blocsRun(station.campaign) ? ` · ${makerName(id)}` : "";
+      const priced = vehiclePrice(id, station.campaign);
+      const cost =
+        priced < v.price - 1e-9
+          ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)`
+          : priced > v.price + 1e-9
+            ? `${money(priced)} (${Math.round((priced / v.price - 1) * 100)}% more, Escalation)`
+            : money(v.price);
+      return { id, label: `${v.name}${maker} · ${v.massLimit} kg · ${cost}`, ...(cannot ? { cannot: cannot.message } : {}), ...(grounded ? { grounded: true } : {}) };
     }),
     window,
     mass,

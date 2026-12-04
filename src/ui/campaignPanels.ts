@@ -304,7 +304,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
     const html: string[] = [
       `<h3 id="planner-title">${view.title}</h3>`,
-      section("Crew", `<ul class="manifest">${row(view.crew)}</ul>`),
+      section("Crew", `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>`),
       section(
         "Module",
         `<label class="setting">Module <select data-field="module">` +
@@ -319,7 +319,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         `<label class="setting">Vehicle <select data-field="vehicle">` +
           `<option value=""${view.chosen ? "" : " selected"}>Cheapest that fits</option>` +
           view.vehicles
-            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${v.cannot}"` : ""}>${v.label}${v.cannot ? " (can't carry this)" : ""}</option>`)
+            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${v.cannot}"` : ""}>${v.label}${v.grounded ? " (grounded)" : v.cannot ? " (can't carry this)" : ""}</option>`)
             .join("") +
           `</select></label>` +
           `<p class="small" id="planner-vehicle">${view.vehicleWhy}</p>` +
@@ -380,7 +380,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       for (const d of c.decisions) {
         launches.push(
           `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
-            d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle` : "keep the old escape vehicle, or send it home"
+            d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
           }</small></span>` +
             `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
         );
@@ -396,7 +396,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       c.jobs.forEach((j, i) => {
         const what = describeJob(j, name(j.moduleId));
         const state =
-          j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
+          j.state === "working" ? (j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
         jobs.push(
           `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
             `<span class="job-actions">` +
@@ -484,7 +484,7 @@ function sponsorsHtml(report: Parameters<typeof sponsorsPage>[0]): string {
   const page = sponsorsPage(report);
   const cards = page.cards.map(
     (s) =>
-      `<div class="contract sponsor"><span><strong>${s.name}</strong> <small class="tier">${s.tier}</small> ` +
+      `<div class="contract sponsor"><span><strong>${s.name}</strong> <small class="tier">${s.tier}</small> ${s.bloc ? `<small class="bloc">${s.bloc}</small> ` : ""}` +
       `<small class="standing standing-${s.standing.level}" title="${s.standing.title}">${s.standing.word}</small><br />` +
       `<small>${s.progress}</small><br /><small>${s.leaning}</small><br /><small>${s.offers}</small></span></div>`,
   );
@@ -502,7 +502,7 @@ const actionsHtml = (card: ContractCard, command: (c: Command) => number) =>
     ? `<span class="reward-choices">${card.actions.map((a) => buttonHtml(a, command)).join("")}</span>`
     : card.actions.map((a) => buttonHtml(a, command)).join("");
 const sponsorHtml = (card: ContractCard) =>
-  `<small>${card.sponsor}</small>${card.tier ? ` <small class="tier">${card.tier}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+  `<small>${card.sponsor}</small>${card.tier ? ` <small class="tier">${card.tier}</small>` : ""}${card.bloc ? ` <small class="bloc">${card.bloc}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
 
 /**
  * An offer's detail (#144): its brief, every Need ticked or crossed against
@@ -525,6 +525,8 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
     (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
     `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
     (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +
+    (card.rivalry ? `<p class="rivalry warn">${card.rivalry}</p>` : "") +
+    (card.scrutiny ? `<p class="scrutiny warn">${card.scrutiny}</p>` : "") +
     (d.withdraw ? `<p class="withdraw">${d.withdraw}</p>` : "") +
     `<div class="detail-actions">${actionsHtml(card, command)}</div>`
   );
@@ -542,7 +544,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
     const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${f.verdict.text}</small>` : "";
     return (
       `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
-      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}</span>` +
+      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${card.rivalry}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${card.scrutiny}</small>` : ""}</span>` +
       `<span class="face-actions">${buttons}</span></div>`
     );
   }

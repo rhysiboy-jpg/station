@@ -8,13 +8,19 @@ import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
 import { newCrossing } from "./crossing";
 import { newStandDown } from "./standDown";
+import { newWorld } from "./world";
 import { startWear } from "./wear";
+import { crewByRole, startRoles } from "./roles";
+import { BLOC_IDS, blocFavoured } from "./blocs";
+import { newBreakthroughs } from "./breakthroughs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 export interface MilestoneProgress {
   label: string;
   met: boolean;
+  /** How far along it is, when that's worth saying (#176). */
+  progress?: string;
 }
 
 export const chapterOf = (number: number): Chapter | undefined => CHAPTERS[number - 1];
@@ -48,6 +54,17 @@ function meets(station: Station, m: Milestone): boolean {
       return (c.failures?.firesOut ?? 0) > 0;
     case "throughStandDown":
       return c.standDown?.through === true && !station.abandoned;
+    case "crewRoles": {
+      if (!c.roles) return false;
+      const aboard = crewByRole(station);
+      return aboard.scientists >= m.scientists && aboard.engineers >= m.engineers;
+    }
+    case "interestHeld":
+      return c.interestHeldSince !== undefined && station.tick - c.interestHeldSince >= m.orbits * TICKS_PER_ORBIT;
+    case "breakthrough":
+      return (c.breakthrough?.delivered.length ?? 0) > 0;
+    case "blocFavoured":
+      return BLOC_IDS.some((b) => blocFavoured(c, b));
     case "publicInterest":
       return c.publicInterest >= m.atLeast - 1e-9;
     case "funding":
@@ -79,7 +96,10 @@ export function openChapter(station: Station, number: number): Station {
       ...(opening.standDown ? { standDown: newStandDown(c.seed, station.tick) } : {}),
     },
   };
-  return opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
+  const worn = opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
+  const roled = opening.roles ? startRoles(worn) : worn;
+  const programmes = opening.breakthroughs && roled.campaign && !roled.campaign.breakthrough ? { ...roled, campaign: { ...roled.campaign, breakthrough: newBreakthroughs() } } : roled;
+  return opening.world && programmes.campaign && !programmes.campaign.world ? { ...programmes, campaign: { ...programmes.campaign, world: newWorld(programmes.campaign, station.tick) } } : programmes;
 }
 
 /** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */
@@ -91,6 +111,12 @@ export function openingIfMissed(station: Station): Station {
   if (missed) return openChapter(station, c.chapter);
   // A chapter 4 save from before the Launch stand-down (#168) gets just that.
   if (opening.standDown === true && c.standDown === undefined) return { ...station, campaign: { ...c, standDown: newStandDown(c.seed, station.tick) } };
+  // A save already in chapter 5 from before crew roles (#172) gets them.
+  if (opening.roles === true && c.roles === undefined) return openingIfMissed(startRoles(station));
+  // ...and one from before Breakthrough programmes (#174) gets them.
+  if (opening.breakthroughs === true && c.breakthrough === undefined) return openingIfMissed({ ...station, campaign: { ...c, breakthrough: newBreakthroughs() } });
+  // ...and one from before world events (#175) gets them, from now.
+  if (opening.world === true && c.world === undefined) return { ...station, campaign: { ...c, world: newWorld(c, station.tick) } };
   return station;
 }
 
@@ -98,11 +124,28 @@ export function milestoneProgress(station: Station): MilestoneProgress[] {
   const c = station.campaign;
   const chapter = c && chapterOf(c.chapter);
   if (!c || !chapter) return [];
-  return chapter.milestones.map((m, i) => ({ label: m.label, met: c.milestonesMet.includes(i) }));
+  return chapter.milestones.map((m, i) => {
+    const met = c.milestonesMet.includes(i);
+    if (met || m.kind !== "interestHeld") return { label: m.label, met };
+    const held = c.interestHeldSince === undefined ? 0 : (station.tick - c.interestHeldSince) / TICKS_PER_ORBIT;
+    return { label: m.label, met, progress: c.interestHeldSince === undefined ? `Interest is ${Math.floor(c.publicInterest)}` : `${held.toFixed(1)} of ${m.orbits} orbits at ${m.atLeast} or more` };
+  });
+}
+
+/** Public interest held at the chapter's mark (#176): since when it has stayed there, or not at all. */
+function holdInterest(station: Station): Station {
+  const c = station.campaign;
+  const m = c && chapterOf(c.chapter)?.milestones.find((x) => x.kind === "interestHeld");
+  if (!c) return station;
+  const since = m && m.kind === "interestHeld" && c.publicInterest >= m.atLeast - 1e-9 ? (c.interestHeldSince ?? station.tick) : undefined;
+  if (since === c.interestHeldSince) return station;
+  const { interestHeldSince: _was, ...rest } = c;
+  return { ...station, campaign: since === undefined ? rest : { ...rest, interestHeldSince: since } };
 }
 
 /** One tick of chapter progress, on the station after everything else has settled. */
-export function stepChapters(station: Station): Station {
+export function stepChapters(before: Station): Station {
+  const station = holdInterest(before);
   const c = station.campaign;
   const chapter = c && chapterOf(c.chapter);
   if (!c || !chapter) return station;

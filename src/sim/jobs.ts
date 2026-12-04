@@ -4,12 +4,13 @@
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { CARGO_SHIP, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
+import { isUpkeep, rolesRun, scientistsIn } from "./roles";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
@@ -45,6 +46,8 @@ export interface JobReport extends Job {
   workersFrom: ModuleId[];
   /** Waiting only because a closed hatch keeps crew from it (#154). */
   behindHatch: boolean;
+  /** An engineer is on this upkeep job, doing it a quarter faster (#172). */
+  engineerSpeed: boolean;
 }
 
 export type JobRejection =
@@ -153,24 +156,51 @@ export function withUnload(station: Station, moduleId: ModuleId, duration: numbe
  * one crew member who can reach its module; a spacewalk needs two who can
  * reach an airlock, or waits without holding anyone.
  */
-export function jobAssignments(station: Station): { workers: Map<number, ModuleId[]>; busy: Record<ModuleId, number> } {
+export interface JobAssignments {
+  /** Who works each job being worked: the modules its crew come from. */
+  workers: Map<number, ModuleId[]>;
+  /** Crew on jobs, by module. */
+  busy: Record<ModuleId, number>;
+  /** Scientists on jobs, by module (#172): none unless roles run. */
+  busyScientists: Record<ModuleId, number>;
+  /** Jobs with an engineer on them (#172): none unless roles run. */
+  engineered: Set<number>;
+}
+
+export function jobAssignments(station: Station): JobAssignments {
   const workers = new Map<number, ModuleId[]>();
   const busy: Record<ModuleId, number> = {};
+  const busyScientists: Record<ModuleId, number> = {};
+  const engineered = new Set<number>();
   const jobs = station.campaign?.jobs ?? [];
-  if (jobs.length === 0) return { workers, busy };
+  if (jobs.length === 0) return { workers, busy, busyScientists, engineered };
 
-  const free = new Map(station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id)).map((m) => [m.id, m.crew]));
+  const roles = rolesRun(station);
+  const live = station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id));
+  const free = new Map(live.map((m) => [m.id, m.crew]));
+  const freeScientists = new Map(live.map((m) => [m.id, roles ? scientistsIn(m) : 0]));
   const neighbours = airNeighbours(station);
-  const take = (start: ModuleId, count: number, through = neighbours): ModuleId[] | undefined => {
+  // An engineer if one can be reached, else a scientist (#172): scientists keep to their racks.
+  const take = (start: ModuleId, count: number, through = neighbours): { id: ModuleId; scientist: boolean }[] | undefined => {
     const trial = new Map(free);
-    const taken: ModuleId[] = [];
+    const trialScientists = new Map(freeScientists);
+    const taken: { id: ModuleId; scientist: boolean }[] = [];
     while (taken.length < count) {
-      const from = nearest(start, through, (id) => (trial.get(id) ?? 0) > 0);
+      let scientist = false;
+      let from = nearest(start, through, (id) => (trial.get(id) ?? 0) - (trialScientists.get(id) ?? 0) > 0);
+      if (from === undefined) {
+        scientist = true;
+        from = nearest(start, through, (id) => (trialScientists.get(id) ?? 0) > 0);
+      }
       if (from === undefined) return undefined;
       trial.set(from, (trial.get(from) ?? 0) - 1);
-      taken.push(from);
+      if (scientist) trialScientists.set(from, (trialScientists.get(from) ?? 0) - 1);
+      taken.push({ id: from, scientist });
     }
-    for (const id of taken) free.set(id, (free.get(id) ?? 0) - 1);
+    for (const { id, scientist } of taken) {
+      free.set(id, (free.get(id) ?? 0) - 1);
+      if (scientist) freeScientists.set(id, (freeScientists.get(id) ?? 0) - 1);
+    }
     return taken;
   };
 
@@ -183,7 +213,7 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
       armFree = false;
       continue;
     }
-    let crew: ModuleId[] | undefined;
+    let crew: { id: ModuleId; scientist: boolean }[] | undefined;
     if (isSpacewalk(job)) {
       for (const airlock of airlocksFor(station, job)) {
         crew = take(airlock.id, SPACEWALK.crew);
@@ -196,10 +226,14 @@ export function jobAssignments(station: Station): { workers: Map<number, ModuleI
       crew = take(job.moduleId, 1);
     }
     if (!crew) continue;
-    for (const id of crew) busy[id] = (busy[id] ?? 0) + 1;
-    workers.set(job.id, crew);
+    for (const { id, scientist } of crew) {
+      busy[id] = (busy[id] ?? 0) + 1;
+      if (scientist) busyScientists[id] = (busyScientists[id] ?? 0) + 1;
+    }
+    if (roles && crew.some((w) => !w.scientist)) engineered.add(job.id);
+    workers.set(job.id, crew.map((w) => w.id));
   }
-  return { workers, busy };
+  return { workers, busy, busyScientists, engineered };
 }
 
 /** Air neighbours as if the hatches around one module were open: the way in to work on its leak. */
@@ -255,15 +289,29 @@ export function crewTending(station: Station, module: PlacedModule): number {
   return module.crew - (jobAssignments(station).busy[module.id] ?? 0);
 }
 
+/** Scientists in a module free to tend its racks (#172): none unless roles run. They tend its first racks. */
+export function scientistsTending(station: Station, module: PlacedModule): number {
+  if (!rolesRun(station)) return 0;
+  const busy = station.campaign && station.campaign.jobs.length > 0 ? (jobAssignments(station).busyScientists[module.id] ?? 0) : 0;
+  return scientistsIn(module) - busy;
+}
+
+/** A tick's work on a job (#172): an engineer does upkeep a quarter faster, once roles run. */
+export function workRate(job: Job, assignments: JobAssignments): number {
+  if (!assignments.workers.has(job.id)) return 0;
+  return assignments.engineered.has(job.id) && isUpkeep(job.kind) ? 1 + CREW_ROLES.engineerJobBoost : 1;
+}
+
 export function jobReports(station: Station): JobReport[] {
-  const { workers } = jobAssignments(station);
+  const assignments = jobAssignments(station);
+  const { workers } = assignments;
   // With every hatch open, who would work: a waiting job they'd reach is waiting behind a hatch.
   const open = station.closedHatches.length > 0 ? jobAssignments({ ...station, closedHatches: [] }).workers : workers;
   return (station.campaign?.jobs ?? []).map((job) => {
     const crew = workers.get(job.id);
     const stopped = (isOffline(station, job.moduleId) && !leakWork(job)) || (isSpacewalk(job) && airlocksFor(station, job).length === 0);
     const state = crew ? "working" : stopped ? "paused" : "waiting";
-    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], behindHatch: state === "waiting" && open.has(job.id) };
+    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], behindHatch: state === "waiting" && open.has(job.id), engineerSpeed: workRate(job, assignments) > 1 };
   });
 }
 
@@ -498,7 +546,7 @@ export function moveJob(station: Station, jobId: number, to: number): Result {
 export function stepJobs(before: Station, after: Station): Station {
   const c = after.campaign;
   if (!c || c.jobs.length === 0) return after;
-  const { workers } = jobAssignments(before);
+  const assignments = jobAssignments(before);
   let modules = after.modules;
   const equipment = { ...c.cargo.equipment };
   const jobs: Job[] = [];
@@ -521,7 +569,7 @@ export function stepJobs(before: Station, after: Station): Station {
   };
   const nameOf = (id: ModuleId) => MODULE_TYPES[after.modules.find((m) => m.id === id)?.type ?? "core-node"].name.toLowerCase();
   for (const job of c.jobs) {
-    const progress = job.progress + (workers.has(job.id) ? 1 : 0);
+    const progress = job.progress + workRate(job, assignments);
     if (progress < job.duration) {
       jobs.push({ ...job, progress });
       continue;
