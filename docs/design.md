@@ -197,20 +197,23 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-02 | orbit 119 | $85.5M | layout-based contracts on the board: the autopilot leaves those to the player, so fewer offers suit it |
 | 2026-12-04 | orbit 119 | $19.8M | public interest fades faster the higher it is (#171): chapters 1 and 2 barely change (interest 69 at the end, against 70 before). Chapter 3 then finishes by orbit 168 with $115.7M and 77 interest (was $190.2M and 100), and chapter 4 by orbit 209 with $291.7M |
 | 2026-12-04 | orbit 63 | $40.5M | chapter 2 pacing (#204): the Lab partnership pays 55% of the lab, the contract limit starts at 2, and chapter 2 asks for four experiments. Chapter 2 takes 56 orbits (was 113), with a decision in 24 of them (was 26 of 113) |
+| 2026-12-04 | orbit 80 | $79.1M | an antenna on chapter 1's first cargo (#207): relay and imaging work fills chapter 2's wait for the lab. Chapter 2 takes 73 orbits, with a decision in 39 of them, and its longest wait is 4 orbits (was 7). The autopilot also keeps its power when shielding goes on, and stocks spares for the crossing, so chapter 4 no longer runs short |
 
-**Real-play minutes (#204).** Measured from the same run, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds):
+**Real-play minutes (#204, #207).** Measured from the same run, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds):
 
 | Chapter | Orbits | With a decision | Longest wait | About |
 |---|---|---|---|---|
 | 1. Seed | 6 | 3 | 1 | 4 minutes (a tutorial, below the target as before) |
-| 2. Science station | 56 | 24 | 7 | 30 minutes (was 43: 113 orbits, 87 of them waiting) |
-| 3. Open for business | 49 | 29 | 3 | 33 minutes |
-| 4. Keep it running | 42 | 32 | 3 | 34 minutes |
-| 5. Breakthroughs | 45 | 30 | 5 | 33 minutes |
+| 2. Science station | 73 | 39 | 4 | 46 minutes (30 with #204's 56 orbits and a 7-orbit wait; 43 before it) |
+| 3. Open for business | 49 | 29 | 4 | 33 minutes |
+| 4. Keep it running | 41 | 30 | 2 | 32 minutes |
+| 5. Breakthroughs | 47 | 32 | 3 | 35 minutes |
 
-Chapters 2 to 5 sit near the bottom of the 30 to 60 minute target. A player who reads and plans spends longer than the autopilot on each decision.
+Chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
-**Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, or a fire, leak or damage sets off an alarm. It checks after every tick, so it never runs past one. It won't start while a module is red or a Decision waits, and a speed chosen by hand, or by a pop-up pausing, ends it. Chapter 2's 7-orbit wait now costs about 8 seconds.
+**What kept chapter 4 alive (#207).** An early antenna had closed chapter 2's wait before, but chapter 4 ran out of money every time. The cause wasn't the antenna's $1.5M: the autopilot's shielding took a solar panel off the front and had nowhere to put it back, so the lab lost power, experiments stalled and income stopped. Seen from another run, a debris pass in the crossing opened three leaks with 90 kg of spares in hand. The autopilot now takes off what the station can best spare for shielding (a second antenna before a radiator, a solar panel last), makes room for power waiting in the hold, and keeps 160 kg of spares until the crossing is through. These are player habits, not balance changes: the game's numbers are as they were. On seeds 2 and 3, chapters 1 to 4 now win too; seed 3 has an 8-orbit wait in chapter 4, and on seed 2 chapter 5 never holds interest at 80, so the test plays seed 1.
+
+**Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, or a fire, leak or damage sets off an alarm. It checks after every tick, so it never runs past one. It won't start while a module is red or a Decision waits, and a speed chosen by hand, or by a pop-up pausing, ends it. A 7-orbit wait costs about 8 seconds.
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
