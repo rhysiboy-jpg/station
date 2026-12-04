@@ -743,6 +743,10 @@ const chapterPanel = bindChapterPanel({
     toolbar.close();
     attitudePopup.open();
   },
+  openContracts: () => {
+    toolbar.open("contracts");
+    dirty = true;
+  },
 });
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {

@@ -642,6 +642,8 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* An offer's face (#144): a click opens the detail; the one being shown is marked. */
 .contract.offer { cursor: pointer; }
 .contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
+/* An offer the chapter guide points at (#191): pinned to the top, and outlined. */
+.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; background: rgba(127, 212, 255, 0.08); border-radius: 4px; }
 .contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 /* A choice of reward: its buttons take a row of their own under the face. */
 .contract.offer .face-actions:has(.reward-choices) { grid-column: 1 / -1; justify-content: flex-start; }

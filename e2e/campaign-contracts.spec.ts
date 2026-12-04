@@ -563,3 +563,26 @@ test("from chapter 5 a Breakthrough programme's Long run counts down on its card
   await expect(contracts.locator(".running", { hasText: title })).toContainText("The Long run: 16.0 orbits of rack time left · it can't be paused or moved once started");
   await expect(contracts.locator(".offer", { hasText: breakthroughContract(1, "talon", 0).title }).getByRole("button", { name: "Accept" })).toBeDisabled();
 });
+
+test("at chapter 5's Breakthrough step the guide opens Contracts onto the programmes, pinned to the top and highlighted (#191)", async ({ page }) => {
+  // Chapter 5, roles chosen: the guide's step is choosing a programme, and the programmes sit at the end of a full board.
+  const base = createCampaign(1);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  const ordinary = (["sleep-study", "thermal-soak", "relay-test", "furnace-time", "long-stay"] as const).map((id, i) => ({ offerId: 80 + i, contract: contractById(id) }));
+  const programmes = [breakthroughContract(1, "aster", 0), breakthroughContract(1, "talon", 0)];
+  const board = [...ordinary, ...programmes.map((contract, i) => ({ offerId: 90 + i, contract }))];
+  await load(page, { ...base, campaign: { ...c, chapter: 5, roles: { scientists: 0, chosen: true }, board } }, "programmes.json");
+  const guide = page.getByRole("region", { name: "Chapter guide" });
+  await expect(guide.locator(".tour-title")).toHaveText("Choose a programme");
+  await guide.getByRole("button", { name: "Open Contracts" }).click();
+  const offers = page.locator("#contracts .offer");
+  await expect(offers.nth(0)).toContainText(programmes[0]!.title);
+  await expect(offers.nth(1)).toContainText(programmes[1]!.title);
+  await expect(page.locator("#contracts .offer.guided")).toHaveCount(2);
+  await expect(offers.nth(0)).toBeInViewport();
+  // The rest keep the board's order, unmarked.
+  await expect(offers.nth(2)).toContainText(ordinary[0]!.contract.title);
+  // Skipping the guide puts the board back as it was.
+  await guide.getByRole("button", { name: "Skip guide" }).click();
+  await expect(page.locator("#contracts .offer.guided")).toHaveCount(0);
+});

@@ -3,7 +3,7 @@
 // the chapter's guided first steps, which reuse the tour's card and follow the
 // Show hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
-import { CHAPTERS, type Station, stationReadings } from "../sim";
+import { CHAPTERS, type GuideStep, type Station, stationReadings } from "../sim";
 import { hintsEnabled } from "./hints";
 import { patch } from "./patch";
 
@@ -64,11 +64,28 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
   ],
 ];
 
+const guideKey = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
+
+/** The chapter's current guided step and its place, or -1 once they're all done. */
+function guideAt(station: Station): { steps: readonly GuideStep[]; step: number } {
+  const chapter = station.campaign?.chapter ?? 0;
+  const steps = CHAPTERS[chapter - 1]?.guide ?? [];
+  const done = GUIDE_DONE[chapter - 1] ?? [];
+  return { steps, step: steps.findIndex((_, i) => !done[i]?.(station)) };
+}
+
+/** The guided step showing now (#191): none with hints off, the guide skipped, or its steps done. */
+export function currentGuideStep(station: Station): GuideStep | null {
+  if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
+  const { steps, step } = guideAt(station);
+  return steps[step] ?? null;
+}
+
 export interface ChapterPanel {
   render(station: Station): void;
 }
 
-export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(): void }): ChapterPanel {
+export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(): void; openContracts(): void }): ChapterPanel {
   const panel = document.getElementById("chapter") as HTMLElement;
   const dialog = document.getElementById("briefing") as HTMLElement;
   const card = document.createElement("section");
@@ -78,7 +95,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
   document.body.append(card);
   let current: Station | undefined;
 
-  const key = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
+  const key = guideKey;
   const showBriefing = (s: Station) => {
     const c = stationReadings(s).campaign;
     if (!c?.chapterTitle) return;
@@ -104,6 +121,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
     if ((e.target as Element).closest("[data-turn]")) actions.turn();
   });
   card.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("[data-guide-offers]")) actions.openContracts();
     if (!(e.target as Element).closest("[data-skip]") || !current) return;
     write(GUIDE_KEY, { ...read(GUIDE_KEY), [key(current)]: "done" });
     card.hidden = true;
@@ -136,10 +154,8 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       if (c.chapterTitle && dialog.hidden && !read(SEEN_KEY)[key(station)]) showBriefing(station);
 
       // Guided first steps, while hints are on.
-      const steps = CHAPTERS[c.chapter - 1]?.guide ?? [];
-      const done = GUIDE_DONE[c.chapter - 1] ?? [];
+      const { steps, step } = guideAt(station);
       const skipped = read(GUIDE_KEY)[key(station)] === "done";
-      const step = steps.findIndex((_, i) => !done[i]?.(station));
       // Once the first steps are done, the card carries on with what's left of the chapter.
       const left = c.milestones.filter((m) => !m.met);
       const met = c.milestones.length - left.length;
@@ -152,7 +168,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
         const inner = s
           ? `<p class="tour-count">Chapter ${c.chapter} · first step ${step + 1} of ${steps.length} · ${progress}</p>` +
             `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
-            `<div class="tour-actions"><span class="muted">Do this to carry on</span><button type="button" data-skip>Skip guide</button></div>`
+            `<div class="tour-actions">${s.offers ? `<button type="button" data-guide-offers>Open Contracts</button>` : `<span class="muted">Do this to carry on</span>`}<button type="button" data-skip>Skip guide</button></div>`
           : `<p class="tour-count">Chapter ${c.chapter} · ${progress}</p>` +
             `<h2 class="tour-title">Still to do</h2><ul class="tour-text milestones">${left.map((m) => `<li>○ ${m.label}${m.progress ? ` <small>(${m.progress})</small>` : ""}</li>`).join("")}</ul>` +
             `<div class="tour-actions"><span class="muted">Mission has the details</span><button type="button" data-skip>Hide</button></div>`;

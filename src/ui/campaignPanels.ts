@@ -24,6 +24,7 @@ import {
 } from "../sim";
 import { contractCards, money, sponsorsPage, type CardAction, type CardLine, type ContractCard, type ShownOffer } from "./contractCards";
 import { chooseVehicle, chooseWindow, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
+import { currentGuideStep } from "./chapterPanel";
 import { patch } from "./patch";
 
 const METHOD_KEY = "orbitwright.externalMethod";
@@ -142,6 +143,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   let cardCommands: Command[] = [];
   /** The offers shown while the window stays open, so the board holds still (#133); null while it's closed. */
   let heldOffers: ShownOffer[] | null = null;
+  /** Whether the contracts window was open at the last render, to scroll to guided offers as it opens (#191). */
+  let contractsOpen = false;
   /** The Contracts window's tab: the board and running contracts, or the sponsors met (#145). */
   let contractsTab: "offers" | "sponsors" = "offers";
   // An offer's detail (#144): shown beside the window while an offer is hovered,
@@ -477,9 +480,12 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       detailOffer = null;
       pinned = false;
       detailEl.hidden = true;
+      contractsOpen = false;
       return;
     }
-    const { cards, notes, offers } = contractCards(station, c, open ? heldOffers : null);
+    const opening = !contractsOpen;
+    contractsOpen = true;
+    const { cards, notes, offers } = contractCards(station, c, open ? heldOffers : null, currentGuideStep(station)?.offers);
     heldOffers = open ? offers : null;
     cardCommands = [];
     const toCommand = (command: Command) => cardCommands.push(command) - 1;
@@ -494,6 +500,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         ? [tabs, sponsorsHtml(c)]
         : [tabs, ...cards.map((card) => cardHtml(card, toCommand, card.offerId === detailOffer, pinned)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
     render(contractsEl, html.join(""));
+    // Opening onto a guide step's offers: they're at the top, so bring the top into view.
+    if (opening && contractsTab === "offers") contractsEl.querySelector(".contract.guided")?.scrollIntoView({ block: "nearest" });
     // The detail follows its offer while the window is open; it closes when the offer goes.
     const detailCard = open && contractsTab === "offers" ? cards.find((card) => card.offerId !== undefined && card.offerId === detailOffer) : undefined;
     if (!detailCard) {
@@ -572,7 +580,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
     const f = card.face;
     const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${f.verdict.text}</small>` : "";
     return (
-      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
+      `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.guided ? " guided" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
       `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${card.rivalry}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${card.scrutiny}</small>` : ""}</span>` +
       `<span class="face-actions">${buttons}</span></div>`
     );
