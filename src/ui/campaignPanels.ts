@@ -165,9 +165,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     const c = card.getBoundingClientRect();
     const width = detailEl.offsetWidth;
     const height = detailEl.offsetHeight;
-    // Beside the window where there's room; otherwise over it, under the card.
-    const beside = w.right + 8 + width <= window.innerWidth - 8;
-    const left = beside ? w.right + 8 : Math.max(8, Math.min(w.left, window.innerWidth - width - 8));
+    // Beside the window, on the side toward the middle of the screen, where there's room; otherwise over it, under the card.
+    const toLeft = win.classList.contains("window-right");
+    const beside = toLeft ? w.left - 8 - width >= 8 : w.right + 8 + width <= window.innerWidth - 8;
+    const left = beside ? (toLeft ? w.left - 8 - width : w.right + 8) : Math.max(8, Math.min(w.left, window.innerWidth - width - 8));
     // Never over the bottom bar (#190).
     const top = Math.max(8, Math.min(beside ? c.top : c.bottom + 4, window.innerHeight - height - BOTTOM_CLEAR));
     detailEl.style.left = `${left}px`;

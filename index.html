@@ -12,6 +12,37 @@
     <aside class="panel build" id="panel">
       <h1>Orbitwright</h1>
       <p class="subtitle" id="mode-label">Sandbox</p>
+      <!-- The station's file and settings, folded into a menu so the panel keeps off the map (#196). -->
+      <details class="station-menu" id="station-menu">
+        <summary>Menu</summary>
+        <h2>Station</h2>
+        <div class="list">
+          <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
+            Difficulty
+            <select id="difficulty">
+              <option value="standard">Standard</option>
+              <option value="hard">Hard</option>
+            </select>
+          </label>
+          <button type="button" id="new-station">New game…</button>
+          <div class="list two">
+            <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
+            <button type="button" id="import-station" title="Load a station file">Import</button>
+          </div>
+          <input type="file" id="import-file" accept=".json,application/json" hidden />
+          <p class="muted" id="save-state">Autosaves in this browser.</p>
+        </div>
+        <h2>Settings</h2>
+        <div class="list">
+          <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
+            <input type="checkbox" id="show-hints" checked /> Show hints
+          </label>
+          <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
+            <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
+          </label>
+          <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
+        </div>
+      </details>
       <h2 class="sandbox-only">Modules</h2>
       <div id="modules" class="list sandbox-only"></div>
       <h2 class="sandbox-only">Equipment</h2>
@@ -21,33 +52,6 @@
         <button type="button" id="rotate">Rotate <kbd>R</kbd></button>
         <button type="button" id="remove">Remove module <kbd>X</kbd></button>
         <button type="button" id="undo">Undo <kbd>Ctrl Z</kbd></button>
-      </div>
-      <h2>Station</h2>
-      <div class="list">
-        <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
-          Difficulty
-          <select id="difficulty">
-            <option value="standard">Standard</option>
-            <option value="hard">Hard</option>
-          </select>
-        </label>
-        <button type="button" id="new-station">New game…</button>
-        <div class="list two">
-          <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
-          <button type="button" id="import-station" title="Load a station file">Import</button>
-        </div>
-        <input type="file" id="import-file" accept=".json,application/json" hidden />
-        <p class="muted" id="save-state">Autosaves in this browser.</p>
-      </div>
-      <h2>Settings</h2>
-      <div class="list">
-        <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
-          <input type="checkbox" id="show-hints" checked /> Show hints
-        </label>
-        <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
-          <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
-        </label>
-        <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
       </div>
       <h2 class="sandbox-only">Challenge</h2>
       <div class="list challenge sandbox-only" id="challenge"></div>

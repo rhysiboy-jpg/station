@@ -432,8 +432,12 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
   const c = start.campaign as NonNullable<Station["campaign"]>;
   const finishing: Station = { ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } };
   const opened = stepChapters(finishing);
-  // The life support module's oxygen generator well worn.
-  const worn: Station = { ...opened, wear: { ...opened.wear, [mountKey(4, { kind: "slot", index: 0 })]: 0.8 } };
+  // The life support module's oxygen generator well worn; the front chosen back in chapter 3.
+  const worn: Station = {
+    ...opened,
+    campaign: { ...(opened.campaign as NonNullable<Station["campaign"]>), attitude: "east" },
+    wear: { ...opened.wear, [mountKey(4, { kind: "slot", index: 0 })]: 0.8 },
+  };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
@@ -741,4 +745,21 @@ test("in eclipse with a shortage the HUD says what sheds next and when, and the 
   await page.locator("#import-file").setInputFiles({ name: "sunlit.json", mimeType: "application/json", buffer: Buffer.from(saveStation(later)) });
   await expect(page.locator("#message")).toHaveText("Imported sunlit.json.");
   await expect(warning).toBeHidden();
+});
+
+test("a campaign window opens on the side of the screen away from the station (#196)", async ({ page }) => {
+  await load(page, createCampaign(1), "sides.json");
+  const window = page.locator("#window");
+  const view = (await page.locator("#view").boundingBox()) as { x: number; width: number };
+  // The station a little right of centre: the window opens on the left.
+  await win(page, "launches");
+  const left = (await window.boundingBox()) as { x: number; width: number };
+  expect(left.x + left.width / 2).toBeLessThan(view.x + view.width / 2);
+  await page.locator("#window-close").click();
+  // Panned to the left of the screen: the window opens on the right.
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+  await win(page, "launches");
+  const right = (await window.boundingBox()) as { x: number; width: number };
+  expect(right.x + right.width / 2).toBeGreaterThan(view.x + view.width / 2);
+  expect(right.x).toBeGreaterThan(left.x + left.width);
 });

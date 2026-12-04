@@ -697,6 +697,14 @@ async function start(): Promise<void> {
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
   document.getElementById("new-station")?.addEventListener("click", () => showStart(false));
+  // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
+  const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
+  stationMenu.addEventListener("click", (e) => {
+    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour")) stationMenu.open = false;
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
+  });
   document.getElementById("abandoned-new")?.addEventListener("click", () => showStart(false));
   document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
   document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
@@ -755,7 +763,32 @@ const chapterPanel = bindChapterPanel({
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
+  placeWindow();
 });
+
+/**
+ * A campaign window opens on the side of the screen that covers less of the
+ * station (#196), and not over an open decision pop-up (the attitude choice
+ * sits on the left, docking on the right).
+ */
+function placeWindow(): void {
+  const cells = station.modules.flatMap((m) => footprintOf(m));
+  const win = document.getElementById("window") as HTMLElement;
+  if (cells.length === 0) return;
+  const xs = cells.map((c) => c.x);
+  const box = view.getBoundingClientRect();
+  const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * zoom;
+  const span = [screenX(Math.min(...xs)), screenX(Math.max(...xs) + 1)] as const;
+  const width = Math.max(300, Math.min(380, window.innerWidth - 640));
+  const sides = { left: [16, 16 + width], right: [window.innerWidth - 352 - width, window.innerWidth - 352] } as const;
+  const overlap = (a: readonly [number, number], b: readonly [number, number]) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
+  const popups = [...document.querySelectorAll<HTMLElement>(".dock-popup")].filter((p) => !p.hidden).map((p) => p.getBoundingClientRect());
+  const blocked = (side: keyof typeof sides) => popups.some((r) => overlap([r.left, r.right], sides[side]) > 0);
+  const covers = (side: keyof typeof sides) => overlap(span, sides[side]);
+  let right = covers("right") < covers("left") || (covers("right") === covers("left") && (span[0] + span[1]) / 2 < window.innerWidth / 2);
+  if (blocked(right ? "right" : "left") && !blocked(right ? "left" : "right")) right = !right;
+  win.classList.toggle("window-right", right);
+}
 /**
  * Choosing a port for an arrival: the window closes so the station is clear.
  * A spacecraft gets the docking pop-up, listing free docking ports; a module

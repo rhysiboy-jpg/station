@@ -214,6 +214,23 @@ html, body {
 .crew-control button { width: auto; padding: 2px 8px; }
 
 .build { max-height: calc(100vh - 32px); overflow-y: auto; }
+/* The station's file and settings fold into a menu (#196); in the campaign the panel is no more than its title and this. */
+.station-menu { margin-top: 8px; }
+.station-menu > summary {
+  list-style: none;
+  cursor: pointer;
+  display: inline-block;
+  padding: 3px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--ink);
+}
+.station-menu > summary::-webkit-details-marker { display: none; }
+.station-menu > summary::before { content: "☰ "; }
+.station-menu > summary:hover, .station-menu > summary:focus-visible { border-color: var(--accent); }
+.station-menu[open] > summary { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
+.campaign .build { width: auto; min-width: 200px; }
+.campaign .build:has(.station-menu[open]) { width: 260px; }
 
 /* While a challenge runs, the design is locked; crew controls in the inspector stay live. */
 .challenge-locked #modules,
@@ -541,6 +558,9 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   z-index: 2;
 }
 .window[hidden] { display: none; }
+/* The window opens on the side away from the station (#196): on the left under the folded station menu, or beside the status column. */
+.campaign .window { left: 16px; max-height: calc(100vh - 92px - 112px); }
+.campaign .window.window-right { left: auto; right: 352px; max-height: calc(100vh - 124px); }
 /* While the guide shows, a window stops short of it (and scrolls), so the guide never covers a button. */
 body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); }
 .window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
@@ -658,7 +678,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .contract.offer { cursor: pointer; }
 .contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
 /* An offer the chapter guide points at (#191): pinned to the top, and outlined. */
-.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; background: rgba(127, 212, 255, 0.08); border-radius: 4px; }
+.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; background: rgba(127, 212, 255, 0.08); border-radius: 4px; padding-left: 6px; padding-right: 6px; }
 .contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 /* A choice of reward: its buttons take a row of their own under the face. */
 .contract.offer .face-actions:has(.reward-choices) { grid-column: 1 / -1; justify-content: flex-start; }
