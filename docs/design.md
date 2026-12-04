@@ -544,6 +544,13 @@ Built (#172), and decided while building:
 - **Scientists tend a module's first racks**, two racks each, as crew always have.
 - **On a rotation, the crew aboard the old vehicle go first, then engineers, then scientists.** To send scientists home, move them into the old vehicle before the handover. The launch planner has a Scientists row from chapter 5.
 
+Built (#173), and decided while building:
+
+- **The blocs are the Aster Accord and the Talon Compact.** The split is worked out from the seed whenever it's needed, so saves don't store it: the cast's and the story contracts' National and Flagship sponsors, each bloc dealt half the Flagships and half the Nationals. A cast name that's also a story sponsor's (Kestrel University) is that story sponsor, and Local.
+- **A bloc's Standing is the best Standing among its sponsors met.** Favoured with a bloc means one of its sponsors is Favoured.
+- **Half a level is a strain.** Standing stays new, trusted or favoured; a sponsor strained by the rival's work drops a level the next time, and its own contract met clears the strain. A sponsor at new has nothing to lose. The Sponsors tab says when one is strained.
+- **Makers:** the light cargo vehicle and the crew capsule are commercial; the medium cargo vehicle is the Aster Accord's and the module carrier the Talon Compact's. The discount comes off the vehicle, not its cargo, and launch credit covers the discounted price.
+
 ## Deferred
 
 Revisit after the prototype has been played:

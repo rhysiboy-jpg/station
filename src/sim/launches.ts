@@ -19,6 +19,8 @@ import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
 import { moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
+import { vehicleDiscount } from "./blocs";
+import type { CampaignState } from "./campaign";
 
 /** What a launch carries. Supplies in kg. */
 export interface Manifest {
@@ -91,9 +93,14 @@ export function manifestMass(m: Manifest): number {
 }
 
 /** What a launch costs: the vehicle and everything on it, in $M. */
-export function launchPrice(vehicle: LaunchVehicleId, m: Manifest): number {
+/** A vehicle's price for this campaign (#173): its maker's discount off when that bloc is Favoured. */
+export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null): number {
+  return LAUNCH_VEHICLES[vehicle].price * (1 - vehicleDiscount(c, vehicle));
+}
+
+export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null): number {
   return (
-    LAUNCH_VEHICLES[vehicle].price +
+    vehiclePrice(vehicle, c) +
     equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].price * n, 0) +
     m.food * SUPPLY_COSTS.food.pricePerKg +
     m.water * SUPPLY_COSTS.water.pricePerKg +
@@ -271,8 +278,8 @@ export function bookLaunch(
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
   // Launch credit won as a reward comes off the vehicle (#148); a change gives back what the old one used first.
   const creditHeld = c.launchCredit + (old?.credit ?? 0);
-  const credit = Math.min(creditHeld, LAUNCH_VEHICLES[vehicle].price);
-  const price = launchPrice(vehicle, manifest) - credit;
+  const credit = Math.min(creditHeld, vehiclePrice(vehicle, c));
+  const price = launchPrice(vehicle, manifest, c) - credit;
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 

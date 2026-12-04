@@ -39,8 +39,10 @@ import {
   BOARD,
   EXPERIMENT_PASS,
   UNLOCKS,
+  BLOCS,
   CHAPTERS,
   CREW_ROLES,
+  RIVALRY,
   CONTRACT_TEMPLATES,
 } from "./index";
 
@@ -354,6 +356,27 @@ describe("crew roles (rule R13)", () => {
     const opens = CHAPTERS.findIndex((ch) => ch.opening?.roles);
     expect(opens).toBe(4);
     expect(CHAPTERS[opens]?.milestones.some((m) => m.kind === "crewRoles" && m.scientists > 0 && m.engineers > 0)).toBe(true);
+  });
+});
+
+describe("blocs and rivalry (rule R14)", () => {
+  it("has two blocs, each the other's rival, each making a launch vehicle, with half a level's rivalry and a Favoured discount", () => {
+    const ids = Object.keys(BLOCS) as (keyof typeof BLOCS)[];
+    expect(ids).toHaveLength(2);
+    for (const id of ids) {
+      const bloc = BLOCS[id];
+      expect(BLOCS[bloc.rival].rival).toBe(id);
+      expect(bloc.rival).not.toBe(id);
+      expect(bloc.name.length).toBeGreaterThan(0);
+      expect(bloc.voice.length).toBeGreaterThan(0);
+      expect(Object.values(LAUNCH_VEHICLES).some((v) => v.maker === id)).toBe(true);
+    }
+    expect(Object.values(LAUNCH_VEHICLES).some((v) => v.maker === "neutral")).toBe(true);
+    expect(RIVALRY.standingCost).toBeGreaterThan(0);
+    expect(RIVALRY.standingCost).toBeLessThan(1);
+    expect(RIVALRY.favouredDiscount).toBeGreaterThan(0);
+    expect(RIVALRY.favouredDiscount).toBeLessThan(1);
+    expect(RIVALRY.fromChapter).toBe(5);
   });
 });
 

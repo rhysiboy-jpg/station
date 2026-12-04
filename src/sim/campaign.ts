@@ -32,9 +32,10 @@ import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
 import { tidyRoles, type RolesState } from "./roles";
+import { blocOf, blocsRun } from "./blocs";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
-import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
+import type { BlocId, Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -174,6 +175,8 @@ export interface CampaignState {
   failures?: FailureState;
   /** The Launch stand-down (#168), from chapter 4: when it comes, and how far along it is. */
   standDown?: StandDownState;
+  /** Rival sponsors strained by work for the other bloc (#173): half a Standing level down. Absent is none. */
+  strained?: string[];
   /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
   roles?: RolesState;
 }
@@ -255,6 +258,8 @@ export interface CampaignReport {
   unlocks: UnlockReport[];
   /** Standing with each sponsor met or failed so far, by name: 0 new, 1 trusted, 2 favoured. */
   standing: Record<string, number>;
+  /** Blocs (#173): each sponsor's bloc, for those met, on the board or running; and the rival sponsors strained. */
+  blocs: { of: Record<string, BlocId>; strained: string[] };
 }
 
 /** A docked or docking cargo ship. */
@@ -295,13 +300,17 @@ export interface SponsorReport extends Leaning {
   standing: number;
   /** It cooled on the station after controversial work (#150). */
   cooled: boolean;
+  /** Its bloc (#173), from chapter 5; null if it's neutral. */
+  bloc?: BlocId | null;
+  /** Strained by work for the rival bloc: one more costs a level (#173). */
+  strained?: boolean;
 }
 
 /** The sponsors the station has worked for: highest standing first, then by name. A name the cast doesn't know is Local, with no leaning. */
 function sponsorReports(c: CampaignState): SponsorReport[] {
   const cast = sponsorsFor(c.seed);
   return Object.entries(c.standing)
-    .map(([name, standing]): SponsorReport => ({ name, standing, cooled: c.cooled.includes(name), ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
+    .map(([name, standing]): SponsorReport => ({ name, standing, cooled: c.cooled.includes(name), bloc: blocOf(c, name), strained: c.strained?.includes(name) ?? false, ...(sponsorByName(cast, name) ?? { tier: "local", works: [], rewards: "reliability" }) }))
     .sort((a, b) => b.standing - a.standing || a.name.localeCompare(b.name));
 }
 
@@ -370,7 +379,20 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     milestones: milestoneProgress(station),
     unlocks: unlockReports(station),
     standing: c.standing,
+    blocs: blocsReport(c),
   };
+}
+
+/** Each sponsor's bloc (#173), for those met, on the board or running: empty before chapter 5. */
+function blocsReport(c: CampaignState): CampaignReport["blocs"] {
+  if (!blocsRun(c)) return { of: {}, strained: [] };
+  const names = new Set([...Object.keys(c.standing), ...c.board.map((o) => o.contract.sponsor), ...c.contracts.map((k) => k.contract.sponsor)]);
+  const of: Record<string, BlocId> = {};
+  for (const name of names) {
+    const bloc = blocOf(c, name);
+    if (bloc) of[name] = bloc;
+  }
+  return { of, strained: c.strained ?? [] };
 }
 
 // Visitors eat too (#147).

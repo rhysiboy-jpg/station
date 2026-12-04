@@ -10,6 +10,7 @@ import { newCrossing } from "./crossing";
 import { newStandDown } from "./standDown";
 import { startWear } from "./wear";
 import { crewByRole, startRoles } from "./roles";
+import { BLOC_IDS, blocFavoured } from "./blocs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -54,6 +55,8 @@ function meets(station: Station, m: Milestone): boolean {
       const aboard = crewByRole(station);
       return aboard.scientists >= m.scientists && aboard.engineers >= m.engineers;
     }
+    case "blocFavoured":
+      return BLOC_IDS.some((b) => blocFavoured(c, b));
     case "publicInterest":
       return c.publicInterest >= m.atLeast - 1e-9;
     case "funding":

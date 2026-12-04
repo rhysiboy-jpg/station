@@ -33,6 +33,7 @@ import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
 import { shiftStanding } from "./standing";
+import { rivalry } from "./blocs";
 import type { CampaignState } from "./campaign";
 import { crewOf, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -316,7 +317,10 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   const money = moneyMoved(c, { source: paid >= 0 ? "payout" : "fee", amount: paid, title: k.title });
   const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
   const moved = publicInterest - c.publicInterest;
-  const shifted = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
+  const own = shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
+  // Rivalry (#173): work for one bloc strains the other's sponsors.
+  const rival = end.met ? rivalry({ ...c, standing: own.standing }, k.sponsor) : null;
+  const shifted = { standing: rival?.standing ?? own.standing, news: own.news };
   const kind = end.inKind;
   const equipment = kind?.equipment;
   return {
@@ -337,10 +341,12 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     publicInterest,
     discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
     standing: shifted.standing,
+    ...(rival && (rival.strained.length > 0 || c.strained) ? { strained: rival.strained } : {}),
     news: [
       ...c.news,
       { tick, text: end.text, change: moved },
       ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
+      ...(rival?.news ?? []).map((text) => ({ tick, text, change: 0 })),
     ].slice(-CAMPAIGN_ECONOMY.newsKept),
     outcomes: [
       ...c.outcomes,

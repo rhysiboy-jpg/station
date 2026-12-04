@@ -514,3 +514,19 @@ test("in a campaign, a Host offer for visitors shows their stay, and the payback
   await offer.locator("button[data-accept]").first().click();
   await expect(contracts.locator(".running", { hasText: "Guest scientists" })).toContainText(/The visitors arrive in \d\.\d orbits/);
 });
+
+test("from chapter 5 an offer card shows its sponsor's bloc and what meeting it costs with the rival bloc (#173)", async ({ page }) => {
+  const base = createCampaign(1);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  // In chapter 5, roles already chosen, with a National story sponsor's offer on the board.
+  const ready = { ...base, campaign: { ...c, chapter: 5, roles: { scientists: 0, chosen: true }, board: [{ offerId: 60, contract: contractById("bone-cells") }] } };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "blocs.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
+  await closeBriefing(page);
+  const contracts = await win(page, "contracts");
+  const offer = contracts.locator(".offer").first();
+  await expect(offer.locator(".bloc")).toHaveText(/^(Aster Accord|Talon Compact)$/);
+  await expect(offer.locator(".rivalry")).toHaveText(/^Meeting it costs half a Standing level with each sponsor of the (Aster Accord|Talon Compact)\.$/);
+});

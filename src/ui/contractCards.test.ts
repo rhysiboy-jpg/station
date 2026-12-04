@@ -12,7 +12,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
+import { blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -184,6 +184,20 @@ describe("sponsors (#145)", () => {
     expect(page.tiers).toBe("Local sponsors always offer; National ones from public interest 40; Flagship ones from 65. Public interest is 45, so Local and National sponsors offer.");
     expect(page.empty).toBeNull();
     expect(sponsorsPage({ publicInterest: 30, sponsors: [] }).empty).toMatch(/No sponsors met yet/);
+  });
+
+  it("from chapter 5 (#173): a sponsor's bloc, a strain, and what an offer costs with the rival bloc", () => {
+    const page = sponsorsPage({
+      publicInterest: 80,
+      sponsors: [{ name: "Nordvik Space Agency", tier: "national", works: ["build"], rewards: "speed", standing: 1, cooled: false, bloc: "talon", strained: true }],
+    });
+    expect(page.cards[0]?.bloc).toBe("Talon Compact");
+    expect(page.cards[0]?.progress).toMatch(/Strained by your work for the Aster Accord: once more costs a level/);
+    expect(blocWords({ blocs: { of: { "Nordvik Space Agency": "talon" }, strained: [] } }, "Nordvik Space Agency")).toEqual({
+      bloc: "Talon Compact",
+      rivalry: "Meeting it costs half a Standing level with each sponsor of the Aster Accord.",
+    });
+    expect(blocWords({ blocs: { of: {}, strained: [] } }, "Halden Biomedical")).toEqual({});
   });
 });
 

@@ -178,8 +178,9 @@ describe("crew roles", () => {
 
   it("meet chapter 5's milestone with 2 scientists and 2 engineers aboard", () => {
     const station = withRoles(1, opened());
-    expect(campaign(advance(station, 1)).milestonesMet).not.toContain(0);
+    const index = CHAPTERS[4]?.milestones.findIndex((m) => m.kind === "crewRoles") ?? -1;
+    expect(campaign(advance(station, 1)).milestonesMet).not.toContain(index);
     const four = { ...station, modules: station.modules.map((m) => (m.id === HABITAT ? { ...m, crew: 4, scientists: 2 } : m)), campaign: { ...campaign(station), roles: { scientists: 2, chosen: true } } };
-    expect(campaign(advance(four, 1)).chapter).toBe(6);
+    expect(campaign(advance(four, 1)).milestonesMet).toContain(index);
   });
 });

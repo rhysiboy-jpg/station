@@ -389,6 +389,8 @@ const CAMPAIGN: Fields<Campaign> = {
   ),
   // Wear and failures (#164): none in older saves; they start with chapter 4.
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
+  // Rival sponsors strained (#173): none in older saves.
+  strained: optional(list(text)),
   // Crew roles (#172): none in older saves; they start with chapter 5.
   roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: (v) => v === true })),
   // The Launch stand-down (#168): none in older saves.

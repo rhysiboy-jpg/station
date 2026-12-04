@@ -484,7 +484,7 @@ function sponsorsHtml(report: Parameters<typeof sponsorsPage>[0]): string {
   const page = sponsorsPage(report);
   const cards = page.cards.map(
     (s) =>
-      `<div class="contract sponsor"><span><strong>${s.name}</strong> <small class="tier">${s.tier}</small> ` +
+      `<div class="contract sponsor"><span><strong>${s.name}</strong> <small class="tier">${s.tier}</small> ${s.bloc ? `<small class="bloc">${s.bloc}</small> ` : ""}` +
       `<small class="standing standing-${s.standing.level}" title="${s.standing.title}">${s.standing.word}</small><br />` +
       `<small>${s.progress}</small><br /><small>${s.leaning}</small><br /><small>${s.offers}</small></span></div>`,
   );
@@ -502,7 +502,7 @@ const actionsHtml = (card: ContractCard, command: (c: Command) => number) =>
     ? `<span class="reward-choices">${card.actions.map((a) => buttonHtml(a, command)).join("")}</span>`
     : card.actions.map((a) => buttonHtml(a, command)).join("");
 const sponsorHtml = (card: ContractCard) =>
-  `<small>${card.sponsor}</small>${card.tier ? ` <small class="tier">${card.tier}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+  `<small>${card.sponsor}</small>${card.tier ? ` <small class="tier">${card.tier}</small>` : ""}${card.bloc ? ` <small class="bloc">${card.bloc}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
 
 /**
  * An offer's detail (#144): its brief, every Need ticked or crossed against
@@ -525,6 +525,7 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
     (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
     `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
     (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +
+    (card.rivalry ? `<p class="rivalry warn">${card.rivalry}</p>` : "") +
     (d.withdraw ? `<p class="withdraw">${d.withdraw}</p>` : "") +
     `<div class="detail-actions">${actionsHtml(card, command)}</div>`
   );
@@ -542,7 +543,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
     const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${f.verdict.text}</small>` : "";
     return (
       `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
-      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}</span>` +
+      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${card.rivalry}</small>` : ""}</span>` +
       `<span class="face-actions">${buttons}</span></div>`
     );
   }

@@ -702,6 +702,29 @@ export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { m
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 
+/** The two rival Blocs (#173, R14), from chapter 5. Fictional: never real countries. */
+export type BlocId = "aster" | "talon";
+export interface Bloc {
+  /** As it reads in a sentence, "the Aster Accord". */
+  name: string;
+  /** On a card or a tag, "Aster Accord". */
+  short: string;
+  /** How it speaks: a line for its news. */
+  voice: string;
+  rival: BlocId;
+}
+export const BLOCS: Record<BlocId, Bloc> = {
+  aster: { name: "the Aster Accord", short: "Aster Accord", voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.", rival: "talon" },
+  talon: { name: "the Talon Compact", short: "Talon Compact", voice: "The Compact prizes results, pays on time, and expects loyalty in return.", rival: "aster" },
+};
+
+/**
+ * Rivalry between the Blocs (#173, R14): meeting a contract for one costs
+ * each of the rival's sponsors this many Standing levels; a bloc at Favoured
+ * takes this much off its own launch vehicles.
+ */
+export const RIVALRY = { fromChapter: 5, standingCost: 0.5, favouredDiscount: 0.2 } as const;
+
 /**
  * Crew roles (#172, R13), from chapter 5: a scientist tending a lab rack runs
  * its experiment this much faster; an engineer does these upkeep jobs this
@@ -987,17 +1010,19 @@ export interface LaunchVehicle {
   seats: number;
   /** Whether it can carry a whole module (later). */
   carriesModule: boolean;
+  /** Who builds it (#173): one of the Blocs, or a neutral commercial maker. */
+  maker: BlocId | "neutral";
 }
 
 export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   /** Like a Cygnus: about 3.5 tonnes up. */
-  "light-cargo": { name: "Light cargo vehicle", massLimit: 3000, price: 40, seats: 0, carriesModule: false },
+  "light-cargo": { name: "Light cargo vehicle", massLimit: 3000, price: 40, seats: 0, carriesModule: false, maker: "neutral" },
   /** Like a cargo Dragon: about 6 tonnes up. */
-  "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false },
+  "medium-cargo": { name: "Medium cargo vehicle", massLimit: 6000, price: 70, seats: 0, carriesModule: false, maker: "aster" },
   /** A heavy rocket that delivers one module, which then docks itself. */
-  "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true },
+  "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true, maker: "talon" },
   /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
-  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 4, carriesModule: false },
+  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */
@@ -1679,7 +1704,9 @@ export type Milestone =
   /** Through the Launch stand-down without being Abandoned (#168). */
   | { kind: "throughStandDown"; label: string }
   /** At least this many of each crew role aboard (#172). */
-  | { kind: "crewRoles"; scientists: number; engineers: number; label: string };
+  | { kind: "crewRoles"; scientists: number; engineers: number; label: string }
+  /** A Bloc at Favoured Standing (#173). */
+  | { kind: "blocFavoured"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1798,7 +1825,10 @@ export const CHAPTERS: Chapter[] = [
       "Two rival blocs now court the station: the Aster Accord and the Talon Compact. Each wants its name on the next great result, and neither likes to share.",
       "And public interest is harder to hold at the top: the higher it is, the faster it fades. Only steady results keep it there.",
     ],
-    milestones: [{ kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" }],
+    milestones: [
+      { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
+      { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
+    ],
     publicInterest: 15,
     guide: [{ title: "Assign roles", text: "Make each of your crew a scientist or an engineer. Scientists run lab racks faster; engineers do upkeep faster." }],
     opening: { spares: 0, roles: true },

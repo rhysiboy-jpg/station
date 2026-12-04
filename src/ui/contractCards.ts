@@ -31,6 +31,9 @@ import {
   type SponsorReport,
   type RewardChoice,
   type Station,
+  BLOCS,
+  RIVALRY,
+  type BlocId,
 } from "../sim";
 
 /** A button on a card: what it says, and the command it sends (none: shown disabled). */
@@ -106,6 +109,10 @@ export interface ContractCard {
   sponsor: string;
   /** Offers only: its sponsor's tier, in words (#145). */
   tier?: string;
+  /** Its sponsor's bloc, from chapter 5 (#173). */
+  bloc?: string;
+  /** Offers only: what meeting it costs with the rival bloc (#173). */
+  rivalry?: string;
   standing: { level: number; word: string; title: string };
   /** Small tags beside the title, an offer's flags: its kind, New or Withdrawn, Needs a lab, Story. */
   tags: { text: string; className: string }[];
@@ -172,6 +179,18 @@ export function outcomeWords(o: ContractOutcome): string {
   if (o.met) return `✓ ${o.title} met: ${cash}${points}.`;
   if (o.reason === "abandoned") return `✕ ${o.title} abandoned: ${cash}${points}.`;
   return `✕ ${o.title} failed: ${o.reason ?? "it was missed"}. ${cash}${points}.`;
+}
+
+/**
+ * A sponsor's bloc and, for an offer, what meeting it costs with the rival
+ * (#173): half a Standing level with each of the rival's sponsors met.
+ */
+export function blocWords(report: Pick<CampaignReport, "blocs">, sponsor: string): { bloc?: string; rivalry?: string } {
+  const bloc = report.blocs.of[sponsor];
+  if (!bloc) return {};
+  const rival = BLOCS[BLOCS[bloc].rival];
+  const half = RIVALRY.standingCost === 0.5 ? "half a Standing level" : `${RIVALRY.standingCost} of a Standing level`;
+  return { bloc: BLOCS[bloc].short, rivalry: `Meeting it costs ${half} with each sponsor of ${rival.name}.` };
 }
 
 function standingOf(sponsor: string, standing: Record<string, number>): ContractCard["standing"] {
@@ -292,6 +311,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     title: k.contract.title,
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
+    ...(report.blocs.of[k.contract.sponsor] ? { bloc: BLOCS[report.blocs.of[k.contract.sponsor] as BlocId].short } : {}),
     tags: [workTag(k.contract), ...shapeTags(k.contract)],
     terms: r
       ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
@@ -419,6 +439,7 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
       ...(k.template === undefined ? [{ text: "Story", className: "story" }] : []),
     ],
     tier: SPONSOR_TIERS[k.tier ?? STORY_SPONSORS[k.sponsor]?.tier ?? "local"].name,
+    ...blocWords(report, k.sponsor),
     face: { pay: payWords(k), verdict: verdictOf(needs) },
     detail: {
       ...(k.pitch ? { pitch: k.pitch } : {}),
@@ -458,6 +479,8 @@ export function contractCards(station: Station, report: CampaignReport, held: re
 export interface SponsorCard {
   name: string;
   tier: string;
+  /** Its bloc, from chapter 5 (#173). */
+  bloc?: string;
   standing: ContractCard["standing"];
   progress: string;
   leaning: string;
@@ -484,8 +507,9 @@ export function sponsorsPage(report: Pick<CampaignReport, "sponsors" | "publicIn
     return {
       name: s.name,
       tier: t.name,
+      ...(s.bloc ? { bloc: BLOCS[s.bloc].short } : {}),
       standing: standingOf(s.name, { [s.name]: s.standing }),
-      progress: `${s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`}${s.cooled ? " · Cooled after your controversial work" : ""}`,
+      progress: `${s.standing >= top ? "The highest standing" : `Meet one more of their contracts to be ${next}`}${s.cooled ? " · Cooled after your controversial work" : ""}${s.strained ? ` · Strained by your work for ${s.bloc ? BLOCS[BLOCS[s.bloc].rival].name : "a rival"}: once more costs a level` : ""}`,
       leaning:
         s.works.length === 0
           ? "No leaning known"

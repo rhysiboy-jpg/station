@@ -11,6 +11,9 @@ import {
   EQUIPMENT_COSTS,
   EQUIPMENT_TYPES,
   launchPrice,
+  vehiclePrice,
+  blocsRun,
+  makerName,
   LAUNCH_VEHICLES,
   manifestMass,
   MODULE_COSTS,
@@ -228,8 +231,8 @@ export function planView(station: Station, plan: Plan): PlanView {
   const mass = manifestMass(m);
   const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
   // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
-  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), LAUNCH_VEHICLES[vehicle].price) : 0;
-  const price = vehicle ? launchPrice(vehicle, m) - credit : 0;
+  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, station.campaign)) : 0;
+  const price = vehicle ? launchPrice(vehicle, m, station.campaign) - credit : 0;
   const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null
@@ -275,7 +278,11 @@ export function planView(station: Station, plan: Plan): PlanView {
     vehicles: (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).map((id) => {
       const cannot = vehicleCannotCarry(id, m);
       const v = LAUNCH_VEHICLES[id];
-      return { id, label: `${v.name} · ${v.massLimit} kg · ${money(v.price)}`, ...(cannot ? { cannot: cannot.message } : {}) };
+      // From chapter 5 (#173), who makes it, and a Favoured bloc's discount.
+      const maker = blocsRun(station.campaign) ? ` · ${makerName(id)}` : "";
+      const priced = vehiclePrice(id, station.campaign);
+      const cost = priced < v.price ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)` : money(v.price);
+      return { id, label: `${v.name}${maker} · ${v.massLimit} kg · ${cost}`, ...(cannot ? { cannot: cannot.message } : {}) };
     }),
     window,
     mass,

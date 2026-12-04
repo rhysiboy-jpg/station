@@ -71,6 +71,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R13. Crew roles** (#172) are in data (`CREW_ROLES`), never in code. From chapter 5 each crew member is a scientist or an engineer; the sandbox has none. A scientist tending a lab rack makes its experiment run `scientistRackBoost` (25%) faster; an engineer does the upkeep jobs in `engineerJobs` (Service, repair, Patch, Find leak, Fight fire, Refit) `engineerJobBoost` (25%) faster. Neither role is ever required: either does any work at the usual pace, so both bonuses are positive and no job is left without someone to do it. A job takes a free engineer when one can reach it, leaving scientists to their racks. **[tested]**
 
+**R14. Blocs and rivalry** (#173) are in data (`BLOCS`, `RIVALRY`), never in code. There are exactly two **Blocs**, fictional, each the other's rival, each with a name and a voice. From chapter 5 the campaign's National and Flagship **Sponsors** (the cast's and the story contracts') are split between them by the seed, each bloc getting half its Flagships; Local sponsors stay neutral. A bloc's **Standing** is the best Standing among its sponsors. Meeting a **Contract** for one bloc costs every sponsor of the rival bloc `RIVALRY.standingCost` (half) a level: the first time strains it, the second drops it a level; meeting one of its own contracts clears the strain. Every **Launch vehicle** has a maker, a bloc or `neutral`, and each bloc makes at least one; a bloc at Favoured offers its own vehicles at `RIVALRY.favouredDiscount` (20%) off the vehicle's price. **[tested]**
+
 ## Modules
 
 | Rule | |
