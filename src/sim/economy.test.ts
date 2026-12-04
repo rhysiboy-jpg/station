@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  interestFade,
   advance,
   CAMPAIGN_ECONOMY,
   campaignOf,
@@ -72,8 +73,18 @@ describe("public interest", () => {
     const station = advance(createCampaign(1), TICKS_PER_ORBIT * 3);
     const bored = { ...station, campaign: { ...(station.campaign as NonNullable<Station["campaign"]>), publicInterest: 0.05 } };
 
-    expect(report(station).publicInterest).toBeCloseTo(publicInterest.start - 3 * publicInterest.fadePerOrbit, 6);
+    expect(report(station).publicInterest).toBeCloseTo(publicInterest.start - 3 * publicInterest.fade.base, 6);
     expect(report(advance(bored, TICKS_PER_ORBIT)).publicInterest).toBe(0);
+  });
+
+  it("fades faster the higher it is (#171): 0.2 an orbit up to 50, plus 0.05 for each point above", () => {
+    expect(interestFade(30)).toBeCloseTo(0.2, 9);
+    expect(interestFade(50)).toBeCloseTo(0.2, 9);
+    expect(interestFade(70)).toBeCloseTo(1.2, 9);
+    expect(interestFade(90)).toBeCloseTo(2.2, 9);
+    const station = createCampaign(1);
+    const high = { ...station, campaign: { ...(station.campaign as NonNullable<Station["campaign"]>), publicInterest: 90 } };
+    expect(report(advance(high, TICKS_PER_ORBIT)).publicInterest).toBeCloseTo(90 - 2.2, 6);
   });
 
   it("drops when a module goes offline, with news saying why and by how much", () => {
@@ -105,7 +116,7 @@ describe("public interest", () => {
   it("is reported in the ledger with each orbit's fade", () => {
     const station = advance(createCampaign(1), TICKS_PER_ORBIT);
 
-    expect(report(station).ledger.at(-1)?.publicInterestChange).toBeCloseTo(-publicInterest.fadePerOrbit, 6);
+    expect(report(station).ledger.at(-1)?.publicInterestChange).toBeCloseTo(-publicInterest.fade.base, 6);
   });
 
   it("isn't part of the sandbox", () => {

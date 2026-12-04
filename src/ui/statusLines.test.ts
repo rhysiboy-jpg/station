@@ -2,7 +2,15 @@
 // panel and the systems strip show the same lines.
 import { describe, expect, it } from "vitest";
 import { createCampaign, createStation } from "../sim";
-import { statusLines } from "./statusLines";
+import { interestLine, statusLines } from "./statusLines";
+
+describe("the public interest row (#171)", () => {
+  it("shows the fade once it's steeper than its base", () => {
+    expect(interestLine(30)).toEqual({ text: "30.0 / 100", className: "" });
+    expect(interestLine(90)).toEqual({ text: "90.0 / 100 · −2.2 an orbit", className: "" });
+    expect(interestLine(10).className).toBe("warn");
+  });
+});
 
 describe("status lines", () => {
   it("say each headline with its colour", () => {

@@ -931,8 +931,11 @@ export const CAMPAIGN_ECONOMY = {
   publicInterest: {
     start: 30,
     max: 100,
-    /** Points lost each orbit without fresh results. */
-    fadePerOrbit: 0.2,
+    /**
+     * Points lost each orbit without fresh results (#171, R12): `base`, plus
+     * `perPointAbove` for each point above `pivot`, so high interest is hard to hold.
+     */
+    fade: { base: 0.2, pivot: 50, perPointAbove: 0.05 },
   },
   /** Orbits of income and spending the ledger keeps. */
   ledgerOrbits: 5,

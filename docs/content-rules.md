@@ -67,6 +67,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R11. Reserve and the Launch stand-down** (#168) are in data (`RESERVE`, `STAND_DOWN`), never in code. From chapter 4 the **Reserve** is the orbits the station could last with no launches: the shortest of food, water, spare parts and extinguishers. Spare parts allow for **Wear** (a service for every working piece each time it reaches half worn, and any repairs owed now); extinguishers for the fires failures and **Bursts** can be expected to start. It is yellow below `RESERVE.yellow` (12) orbits and red below `RESERVE.red` (6). The **Launch stand-down** comes without warning `STAND_DOWN.startOrbits` (20 to 35) into chapter 4 and grounds every launch for `STAND_DOWN.lengthOrbits` (10 to 14), both seeded; mission control estimates `STAND_DOWN.estimateOrbits`. A booked cargo launch of the player's fails, paying back `STAND_DOWN.insurance` (half) of its price; launches already in flight still arrive. **[tested]**
 
+**R12. The Public interest fade** (#171) is in data (`CAMPAIGN_ECONOMY.publicInterest.fade`), never in code. Every orbit **Public interest** falls by `fade.base` (0.2) points, plus `fade.perPointAbove` (0.05) for each point above `fade.pivot` (50): 1.2 at 70, 2.2 at 90. The fade never takes interest below zero, and grows with height so that holding interest high takes steady results. **[tested]**
+
 ## Modules
 
 | Rule | |

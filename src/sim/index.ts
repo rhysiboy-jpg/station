@@ -1,7 +1,7 @@
 // Public interface of the simulation core. The view only imports from here.
 export { createStation } from "./station";
 export { advance } from "./simulation";
-export { campaignOf, CAMPAIGN_STAGES, createCampaign, waitingDecisions } from "./campaign";
+export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecisions } from "./campaign";
 export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";

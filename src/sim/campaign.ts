@@ -306,6 +306,12 @@ function sponsorReports(c: CampaignState): SponsorReport[] {
 export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules) - visitorsOf(modules), seatsOf(modules));
 
 /** What the campaign looks like now, or null in the sandbox. */
+/** Points of public interest lost this orbit at this level (#171, R12): steeper the higher it is. */
+export function interestFade(interest: number): number {
+  const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
+  return base + perPointAbove * Math.max(0, interest - pivot);
+}
+
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
   const c = station.campaign;
   if (!c) return null;
@@ -598,7 +604,7 @@ const orbitEnd: Stage = (station, { after }) => {
   const paid = fundingFor(c);
   const costs = operatingCostsFor(after);
   const cost = costs.crew + costs.modules;
-  const publicInterest = clampInterest(c.publicInterest - interest.fadePerOrbit);
+  const publicInterest = clampInterest(c.publicInterest - interestFade(c.publicInterest));
   // Funding always has its line, with its base and its part from public interest; then what it cost to run.
   let closing = moneyMoved(c, { source: "funding", amount: paid, base: funding.base, fromInterest: paid - funding.base, interest: c.publicInterest });
   closing = moneyMoved(closing, { source: "crew", amount: -costs.crew });

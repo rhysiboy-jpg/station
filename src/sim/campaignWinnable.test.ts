@@ -413,6 +413,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // Orbit 127 with $38.7M on 2026-12-03 with contracts, take two: the contract limit, Host work, retainers
     // (the autopilot ends them after their term), rush offers, programmes and a board that mixes kinds.
     // Orbit 119 with $19.9M later on 2026-12-03, with chapter 3 (#154 to #160) in the build.
+    // Orbit 119 with $19.8M on 2026-12-04, once public interest fades faster the higher it is (#171).
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
 
@@ -431,6 +432,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // How long it took, for balancing: 45 orbits to the crossing, and three passes 2 orbits apart.
     // Orbit 168 with $190.2M on 2026-12-03, 49 orbits after chapter 2: the front with fewest faces that can't
     // be shielded, every leak sealed off and patched through its hatches, and the crew sheltered for each pass.
+    // Orbit 168 with $115.7M and 77 interest on 2026-12-04, with the steeper fade (#171): the chapter's
+    // pace holds, but high interest no longer piles up money.
     console.log(`Chapter 3 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(4);

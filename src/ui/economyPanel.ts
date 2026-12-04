@@ -2,7 +2,7 @@
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
 import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
-import { statusLines } from "./statusLines";
+import { interestLine, statusLines } from "./statusLines";
 import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
@@ -31,7 +31,8 @@ export function renderEconomy(station: Station): void {
     if (flow.innerHTML !== html) flow.innerHTML = html;
     flow.title = `Net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))} per orbit`;
   }
-  text("public-interest", `${c.publicInterest.toFixed(1)} / 100`, c.publicInterest < 15 ? "warn" : "");
+  const interest = interestLine(c.publicInterest);
+  text("public-interest", interest.text, interest.className);
   const lines = statusLines(station);
   for (const id of ["food", "water-left"]) {
     const line = lines[id];

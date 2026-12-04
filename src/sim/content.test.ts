@@ -26,6 +26,7 @@ import {
   SERVICE_SPARES,
   WEAR,
   BURST,
+  CAMPAIGN_ECONOMY,
   FIRE,
   REFIT_SPARES,
   RESERVE,
@@ -322,6 +323,18 @@ describe("fire (rule R10)", () => {
     expect(BURST.perOrbit).toBeLessThan(0.01);
     expect(BURST.wornPerOrbit).toBeGreaterThan(0);
     expect(BURST.hotPerDegree).toBeGreaterThan(0);
+  });
+});
+
+describe("the public interest fade (rule R12)", () => {
+  it("has a base up to its pivot and grows above it, so holding interest high takes results", () => {
+    const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
+    expect(base).toBeGreaterThan(0);
+    expect(pivot).toBeGreaterThan(0);
+    expect(pivot).toBeLessThan(CAMPAIGN_ECONOMY.publicInterest.max);
+    expect(perPointAbove).toBeGreaterThan(0);
+    // Holding 90 costs more than a point an orbit.
+    expect(base + perPointAbove * (90 - pivot)).toBeGreaterThan(1);
   });
 });
 

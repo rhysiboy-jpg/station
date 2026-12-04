@@ -15,6 +15,8 @@ import {
   temperatureLevel,
   foodLevel,
   crossingStatus,
+  CAMPAIGN_ECONOMY,
+  interestFade,
   reserveOf,
   standDownTicksLeft,
   TICKS_PER_ORBIT,
@@ -48,6 +50,13 @@ export function crossingLine(x: CrossingStatus): StatusLine {
   if (x.phase === "warning") return { text: `pass ${x.pass} of ${x.passes} in ${orbits.toFixed(2)} orbits${shelter}`, className: "bad" };
   const text = x.phase === "between" ? `pass ${x.pass} of ${x.passes} in ${orbits.toFixed(1)} orbits` : `in ${orbits.toFixed(1)} orbits`;
   return { text, className: orbits < 5 ? "warn" : "" };
+}
+
+/** Public interest (#171): out of 100, and how fast it fades once the fade is steeper than its base. */
+export function interestLine(interest: number): StatusLine {
+  const fade = interestFade(interest);
+  const steep = fade > CAMPAIGN_ECONOMY.publicInterest.fade.base + 1e-9;
+  return { text: `${interest.toFixed(1)} / 100${steep ? ` · −${fade.toFixed(1)} an orbit` : ""}`, className: interest < 15 ? "warn" : "" };
 }
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
