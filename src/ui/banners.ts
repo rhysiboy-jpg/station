@@ -12,6 +12,7 @@ const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string
   water: "the water had run out",
   food: "the food had run out",
   room: "the modules fit to hold them had no room left",
+  smoke: "the modules they could reach were full of smoke",
 };
 
 export interface Banners {

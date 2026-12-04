@@ -4,7 +4,7 @@
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { CARGO_SHIP, EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
@@ -13,7 +13,7 @@ import { connectionsFor, connectionsOf, hatchKey } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
-export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service";
+export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire";
 
 export interface Job {
   id: number;
@@ -30,6 +30,8 @@ export interface Job {
   method?: "arm";
   /** kg of Spare parts taken from the hold for it, given back if it's cancelled (#156). */
   spares?: number;
+  /** Extinguishers taken from the hold for it, given back if it's cancelled (#165). */
+  extinguishers?: number;
 }
 
 export interface JobReport extends Job {
@@ -63,13 +65,18 @@ export type JobRejection =
   | "no-leak"
   | "no-spares"
   | "not-damaged"
-  | "not-worn";
+  | "not-worn"
+  | "no-fire"
+  | "no-extinguishers";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
 
-/** Leak work goes into a module whatever its state: it may be offline for want of air, and that's why crew are there. */
-const leakWork = (job: Pick<Job, "kind">) => job.kind === "find-leak" || job.kind === "patch";
+/**
+ * Leak work and fighting a fire (#165) go into a module whatever its state: it
+ * may be offline for want of air or for smoke, and that's why crew are there.
+ */
+const leakWork = (job: Pick<Job, "kind">) => job.kind === "find-leak" || job.kind === "patch" || job.kind === "fight-fire";
 
 const isSpacewalk = (job: Pick<Job, "kind" | "mount" | "method">) =>
   job.method !== "arm" && (job.kind === "hook-up" || job.mount?.kind === "hardpoint");
@@ -423,6 +430,21 @@ export function queueService(station: Station, moduleId: ModuleId, mount: MountR
   );
 }
 
+/** Queues fighting a fire (#165): quick inside work, taking 1 extinguisher for a small fire, 2 for a large one, from the hold now. */
+export function queueFightFire(station: Station, moduleId: ModuleId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const fire = station.fires.find((f) => f.moduleId === moduleId);
+  if (!fire) return refuse("no-fire", "There's no fire there.");
+  if (c.jobs.some((j) => j.moduleId === moduleId && j.kind === "fight-fire")) return refuse("slot-taken", "Crew are already on their way to fight it.");
+  const needed = FIRE.extinguishers[fire.size];
+  const held = c.cargo.extinguishers ?? 0;
+  if (held < needed) {
+    return refuse("no-extinguishers", `Fighting a ${fire.size} fire takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"}, and the hold has ${held}. Seal it off, or order more on a launch.`);
+  }
+  return addJob(station, { kind: "fight-fire", moduleId, duration: JOB_TICKS["fight-fire"], extinguishers: needed }, { ...c.cargo, extinguishers: held - needed });
+}
+
 export function cancelJob(station: Station, jobId: number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
@@ -432,9 +454,16 @@ export function cancelJob(station: Station, jobId: number): Result {
   if (job.kind === "unload") return refuse("unload-needed", "The cargo ship can't leave until it's unloaded. Move the job later in the queue instead.");
   const equipment = { ...c.cargo.equipment };
   if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
-  // A patch gives back the spares it took (#156).
+  // A patch gives back the spares it took (#156); fighting a fire, its extinguishers (#165).
   const spares = (c.cargo.spares ?? 0) + (job.spares ?? 0);
-  return { ok: true, station: { ...station, campaign: { ...c, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}) }, jobs: c.jobs.filter((j) => j !== job) } } };
+  const extinguishers = (c.cargo.extinguishers ?? 0) + (job.extinguishers ?? 0);
+  return {
+    ok: true,
+    station: {
+      ...station,
+      campaign: { ...c, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) }, jobs: c.jobs.filter((j) => j !== job) },
+    },
+  };
 }
 
 export function moveJob(station: Station, jobId: number, to: number): Result {
@@ -467,6 +496,8 @@ export function stepJobs(before: Station, after: Station): Station {
   let damaged = after.damaged;
   let wear = after.wear;
   let serviced = c.failures?.serviced ?? 0;
+  let firesOut = c.failures?.firesOut ?? 0;
+  let fires = after.fires;
   const forget = (key: string) => {
     if (key in wear) {
       const { [key]: _gone, ...rest } = wear;
@@ -499,6 +530,19 @@ export function stepJobs(before: Station, after: Station): Station {
       damaged = damaged.filter((k) => k !== key);
       forget(key);
       news.push({ tick: after.tick, text: `The ${job.equipment ? equipmentName(job.equipment) : "equipment"} ${job.mount?.kind === "slot" ? "in" : "on"} the ${nameOf(job.moduleId)} is repaired and working again.`, change: 0 });
+      continue;
+    }
+    if (job.kind === "fight-fire") {
+      // Out (#165), or, if it grew large before crew got there with only one extinguisher, knocked back to small.
+      const fire = fires.find((f) => f.moduleId === job.moduleId);
+      if (fire && fire.size === "large" && (job.extinguishers ?? 0) < FIRE.extinguishers.large) {
+        fires = fires.map((f) => (f === fire ? { ...f, size: "small" as const, since: after.tick } : f));
+        news.push({ tick: after.tick, text: `The fire in the ${nameOf(job.moduleId)} grew before crew reached it: one extinguisher knocked it back to small. Fight it again.`, change: 0 });
+      } else if (fire) {
+        fires = fires.filter((f) => f !== fire);
+        firesOut += 1;
+        news.push({ tick: after.tick, text: `Crew have put out the fire in the ${nameOf(job.moduleId)}. The scrubber will clear the smoke.`, change: 0 });
+      }
       continue;
     }
     if (job.kind === "service") {
@@ -542,6 +586,7 @@ export function stepJobs(before: Station, after: Station): Station {
     leaks,
     damaged,
     wear,
-    campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs }, ...(c.failures ? { failures: { ...c.failures, serviced } } : {}) },
+    fires,
+    campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs }, ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}) },
   };
 }

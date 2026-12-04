@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createCampaign, mountKey, withLeak } from "../sim";
+import { createCampaign, mountKey, withFire, withLeak } from "../sim";
 import { alarmBetween, speedAfter } from "./alarms";
 
 describe("alarms (#164)", () => {
@@ -11,6 +11,13 @@ describe("alarms (#164)", () => {
     expect(alarmBetween(station, withLeak(station, 4, "small"))).toBe("slow");
     const leaking = withLeak(station, 4, "small");
     expect(alarmBetween(leaking, leaking)).toBeNull();
+  });
+
+  it("pause the game when a fire starts (#165)", () => {
+    expect(alarmBetween(station, withFire(station, 3))).toBe("pause");
+    expect(alarmBetween(withFire(station, 3), withFire(station, 3))).toBeNull();
+    expect(speedAfter("pause", 10)).toBe(0);
+    expect(speedAfter("pause", 1)).toBe(0);
   });
 
   it("drop 3× and 10× to 1×; never unpause or speed up", () => {

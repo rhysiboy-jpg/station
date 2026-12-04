@@ -43,6 +43,9 @@ import {
   wearOf,
   wearRuns,
   equipmentName,
+  fireIn,
+  FIRE,
+  smokeLevel,
 } from "../sim";
 
 
@@ -110,6 +113,8 @@ export function warningText(w: Warning): string {
       return `High CO₂: ${w.value.toFixed(2)} kPa`;
     case "pressure":
       return `Low pressure: ${w.value.toFixed(1)} kPa`;
+    case "smoke":
+      return `Smoke: ${w.value.toFixed(2)} g/m³`;
     case "water":
       return w.value <= 0 ? "No water" : `Water low: ${w.value.toFixed(1)} kg`;
     case "food":
@@ -149,6 +154,10 @@ export function renderAlerts(station: Station, actions: AlertActions): void {
     return module ? MODULE_TYPES[module.type].name : "Module";
   };
   const rows: string[] = [];
+  // Fires first (#165): the worst emergency.
+  for (const fire of station.fires) {
+    rows.push(`<li class="red fire"><button type="button" data-module="${fire.moduleId}"><span>${name(fire.moduleId)}</span><span>Fire: ${fire.size}</span></button></li>`);
+  }
   // A part of the station losing air (#155): how long until it's red, which closing hatches changes.
   for (const leak of leakAlerts(station)) rows.push(leakRow(station, leak));
   for (const [id, s] of Object.entries(failure.modules)) {
@@ -199,6 +208,8 @@ export interface InspectorActions {
   leakJob(moduleId: ModuleId, job: "find-leak" | "patch"): void;
   /** Queue repairing damaged equipment (#158, #164). */
   repair(moduleId: ModuleId, mount: MountRef): void;
+  /** Queue fighting a fire (#165). */
+  fightFire(moduleId: ModuleId): void;
   /** Queue servicing worn equipment (#164). */
   service(moduleId: ModuleId, mount: MountRef): void;
   /** Say why something can't be done, next to the control the player tried. */
@@ -269,6 +280,20 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       html.push(`<p class="small">Air is being lost somewhere. Crew can search this module: about a tenth of an orbit.</p>`);
       html.push(queued("find-leak") ? `<p class="small">Crew are queued to search it.</p>` : `<button type="button" data-leak-job="find-leak">Find leak</button>`);
     } else html.pop();
+  }
+  // A fire (#165): fight it with extinguishers, or seal it off.
+  const fire = campaign ? fireIn(station, module.id) : undefined;
+  if (campaign && fire) {
+    const needed = FIRE.extinguishers[fire.size];
+    const held = campaign.cargo.extinguishers ?? 0;
+    const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "fight-fire");
+    html.push(`<h3 class="bad">Fire</h3>`);
+    html.push(`<p class="bad small" data-fire="${fire.size}">A ${fire.size} fire is burning here${fire.size === "small" ? ": it will grow" : ": it will spread through open hatches"}. Fighting it takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"} (${held} in the hold).</p>`);
+    html.push(
+      queued
+        ? `<p class="small">Crew are queued to fight it.</p>`
+        : `<button type="button" data-fight-fire ${held < needed ? attrs({ why: `It takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"}, and the hold has ${held}. Seal it off, or order more on a launch.` }) : ""}>Fight fire</button>`,
+    );
   }
   const ship = stationReadings(station).campaign?.cargoShips.find((x) => x.moduleId === module.id);
   if (ship) {
@@ -365,6 +390,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
         if (j.kind === "find-leak") return "searching for a leak";
         if (j.kind === "patch") return "patching a leak";
+        if (j.kind === "fight-fire") return "fighting a fire";
         if (j.kind === "repair" || j.kind === "service") {
           return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
         }
@@ -377,6 +403,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     if (type.beds > 0) html.push(`<dt>Beds</dt><dd>${type.beds}</dd>`);
     html.push(`<dt>O₂</dt><dd class="${LEVEL_CLASS[o2Level(air.o2)]}">${air.o2.toFixed(2)} kPa</dd>`);
     html.push(`<dt>CO₂</dt><dd class="${LEVEL_CLASS[co2Level(air.co2)]}">${air.co2.toFixed(2)} kPa</dd>`);
+    // Smoke from a fire (#165), while there is some.
+    if (air.smoke > 0.005) html.push(`<dt>Smoke</dt><dd class="${LEVEL_CLASS[smokeLevel(air.smoke)]}">${air.smoke.toFixed(2)} g/m³</dd>`);
     const pressure = pressureOf(station, module.id);
     html.push(`<dt>Pressure</dt><dd class="${LEVEL_CLASS[pressureLevel(pressure)]}">${pressure.toFixed(1)} kPa</dd>`);
     const network = life.water.networks.find((n) => n.moduleIds.includes(module.id));
@@ -508,6 +536,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
   }
   panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
+  panel.querySelector("[data-fight-fire]:not([data-why])")?.addEventListener("click", () => actions.fightFire(module.id));
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
     button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
   }

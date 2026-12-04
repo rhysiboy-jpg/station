@@ -470,6 +470,14 @@ Built (#164), and decided while building:
 - **Chapter 4 brings 30 kg of spare parts**, enough for a few services before the first launch.
 - **Failure odds at full wear** are a hazard of 0.25 an orbit, so a fully worn piece fails within an orbit about 22% of the time.
 
+Built (#165), and decided while building:
+
+- **Smoke is measured in g per m³** (yellow 0.25, red 1), kept per module like the other gases and mixed by the fans. The CO2 scrubber clears 3 kg a day.
+- **Fire sizes:** a small fire burns 50 kg of oxygen a day and makes 2 kW and 4 kg of smoke a day; a large one three times that. Bent well past a real cabin fire's pace so the player has time to act.
+- **A fire's heat goes into its module's heat**, so the cooling loop carries it away while it can: a fire shows first as heat made, and as temperature only once cooling falls behind.
+- **Fight fire takes its extinguishers when queued, by the fire's size then.** If a small fire grows large before crew reach it, one extinguisher only knocks it back to small, and it must be fought again.
+- **The alerts list fires first**, and a fire is drawn as flames in its module's corner: one when small, three when large.
+
 ## Deferred
 
 Revisit after the prototype has been played:

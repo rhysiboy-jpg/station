@@ -25,6 +25,9 @@ import {
   PATCH_SPARES,
   SERVICE_SPARES,
   WEAR,
+  FIRE,
+  SMOKE,
+  EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
@@ -276,6 +279,34 @@ describe("wear (rule R8)", () => {
   it("a service costs less than any repair", () => {
     expect(SERVICE_SPARES).toBeGreaterThan(0);
     for (const kg of Object.values(REPAIR_SPARES)) expect(SERVICE_SPARES).toBeLessThan(kg as number);
+  });
+});
+
+describe("extinguishers (rule R9)", () => {
+  it("cost $0.5M and weigh 10 kg each; a large fire takes more than a small one; chapter 4 opens with 4", () => {
+    expect(EXTINGUISHER).toEqual({ price: 0.5, mass: 10 });
+    expect(FIRE.extinguishers.small).toBe(1);
+    expect(FIRE.extinguishers.large).toBe(2);
+    expect(CHAPTERS.find((c) => c.title === "Keep it running")?.opening?.extinguishers).toBe(4);
+  });
+});
+
+describe("fire (rule R10)", () => {
+  it("starts on a share of failures, grows and spreads on data timings, and a large fire burns more of everything", () => {
+    expect(FIRE.startChance).toBeGreaterThan(0);
+    expect(FIRE.startChance).toBeLessThan(1);
+    expect(FIRE.growOrbits).toBeGreaterThan(0);
+    expect(FIRE.spreadOrbits).toBeGreaterThan(0);
+    for (const key of ["oxygenPerDay", "smokePerDay", "heatKw"] as const) {
+      expect(FIRE.small[key]).toBeGreaterThan(0);
+      expect(FIRE.large[key]).toBeGreaterThan(FIRE.small[key]);
+    }
+  });
+
+  it("makes smoke with yellow below red, scrubbed at a positive rate", () => {
+    expect(SMOKE.yellow).toBeGreaterThan(0);
+    expect(SMOKE.red).toBeGreaterThan(SMOKE.yellow);
+    expect(SMOKE.scrubPerDay).toBeGreaterThan(0);
   });
 });
 

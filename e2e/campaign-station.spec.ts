@@ -8,6 +8,7 @@ import {
   hardpointsOf,
   mountKey,
   saveStation,
+  withFire,
   withLeak,
   type Station,
 } from "../src/sim";
@@ -448,6 +449,36 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
   await expect(page.locator("#message")).toContainText("crew will service it");
   await expect(jobs).toContainText("Service the oxygen generator / CO2 scrubber in the life support module");
 
-  // The Wear overlay's button is there from chapter 4.
+  // The Wear overlay's button is there from chapter 4, and not before.
   await expect(page.locator('#overlays [data-overlay="wear"]')).toBeVisible();
+});
+
+test("a fire pauses the game; the inspector fights it with extinguishers (#165)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = advance(stepChapters({ ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } }), 300);
+  // A large fire in the habitat, about to spread through its open hatches.
+  const lit = withFire(opened, 3);
+  const burning: Station = { ...lit, fires: lit.fires.map((f) => ({ ...f, size: "large" as const, since: lit.tick - 0.23 * TICKS_PER_ORBIT })) };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await expect(page.locator('#overlays [data-overlay="wear"]')).toBeHidden();
+  await page.locator("#import-file").setInputFiles({ name: "fire.json", mimeType: "application/json", buffer: Buffer.from(saveStation(burning)) });
+  await closeBriefing(page);
+  await expect(page.locator("#alerts")).toContainText("Fire: large");
+  // In chapter 1 there was no Wear overlay button; there is now.
+  await expect(page.locator('#overlays [data-overlay="wear"]')).toBeVisible();
+
+  // At 10× it spreads: a new fire pauses the game.
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(page.locator("#alerts")).toContainText("Fire: small");
+
+  // The inspector fights the large one: two extinguishers, quick work.
+  await page.locator("#alerts").getByRole("button", { name: /Habitat.*Fire: large/ }).click();
+  const inspector = page.locator("#inspector");
+  await expect(inspector.locator("[data-fire]")).toContainText("A large fire is burning here");
+  await inspector.getByRole("button", { name: "Fight fire" }).click();
+  await expect(page.locator("#message")).toContainText("crew will fight the fire");
+  await expect(await win(page, "jobs")).toContainText("Fight the fire in the habitat");
 });

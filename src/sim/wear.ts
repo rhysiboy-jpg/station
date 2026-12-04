@@ -3,7 +3,7 @@
 // wear before then. Failures are rolled on a seeded generator of their own,
 // so contracts and debris don't shift them. Never in the sandbox or challenges,
 // and never before chapter 4: wear only runs once the campaign has a failure state.
-import { CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, MODULE_TYPES, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
+import { CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import type { PowerReport } from "./power";
@@ -15,9 +15,11 @@ import { TICKS_PER_ORBIT } from "./time";
 export interface FailureState {
   random: number;
   serviced: number;
+  /** Fires put out with extinguishers (#165). */
+  firesOut: number;
 }
 
-export const newFailures = (seed: number): FailureState => ({ random: (seed ^ 0x27d4eb2f) >>> 0, serviced: 0 });
+export const newFailures = (seed: number): FailureState => ({ random: (seed ^ 0x27d4eb2f) >>> 0, serviced: 0, firesOut: 0 });
 
 /** Whether a kind of equipment wears: everything but Shielding, which is passive (R8). */
 export const wears = (id: EquipmentTypeId): boolean => (EQUIPMENT_TYPES[id] as EquipmentType).shields === undefined;
@@ -111,6 +113,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
   let random = c.failures.random;
   const wear = { ...tidied.wear };
   const damaged = [...tidied.damaged];
+  const fires = [...tidied.fires];
   const news: string[] = [];
   for (const module of tidied.modules) {
     if (isOffline(tidied, module.id)) continue;
@@ -132,6 +135,14 @@ export function stepWear(station: Station, power: PowerReport): Station {
         const name = equipmentName(equipment);
         const where = `${kind === "slot" ? "in" : "on"} the ${MODULE_TYPES[module.type].name.toLowerCase()}`;
         news.push(`The ${name} ${where} has failed from wear. It's damaged, and does nothing until crew repair it.`);
+        // Internal equipment that draws power can catch fire as it fails (#165); outside there's no air to burn.
+        const type = EQUIPMENT_TYPES[equipment];
+        if (kind !== "slot" || type.draw <= 0 || !MODULE_TYPES[module.type].pressurised || fires.some((f) => f.moduleId === module.id)) return;
+        const f = nextRandom(random);
+        random = f.state;
+        if (f.value >= FIRE.startChance) return;
+        fires.push({ moduleId: module.id, size: "small", since: tidied.tick });
+        news.push(`Fire! The failing ${name} has set the ${MODULE_TYPES[module.type].name.toLowerCase()} alight. Fight it with extinguishers, or seal it off.`);
       });
     };
     each(module.slots, "slot", running.slots);
@@ -141,6 +152,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
     ...tidied,
     wear,
     damaged,
+    fires,
     campaign: {
       ...c,
       failures: { ...c.failures, random },

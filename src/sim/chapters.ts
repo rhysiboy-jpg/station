@@ -43,6 +43,8 @@ function meets(station: Station, m: Milestone): boolean {
       return c.crossing?.through === true && !station.abandoned;
     case "serviced":
       return (c.failures?.serviced ?? 0) > 0;
+    case "fireOut":
+      return (c.failures?.firesOut ?? 0) > 0;
     case "funding":
       return CAMPAIGN_ECONOMY.funding.base + CAMPAIGN_ECONOMY.funding.perPoint * c.publicInterest >= m.atLeast - 1e-9;
   }
@@ -62,7 +64,11 @@ export function openChapter(station: Station, number: number): Station {
     ...station,
     campaign: {
       ...c,
-      cargo: { ...c.cargo, spares: (c.cargo.spares ?? 0) + opening.spares },
+      cargo: {
+        ...c.cargo,
+        spares: (c.cargo.spares ?? 0) + opening.spares,
+        ...(opening.extinguishers ? { extinguishers: (c.cargo.extinguishers ?? 0) + opening.extinguishers } : {}),
+      },
       ...(opening.firstLeakOrbits !== undefined ? { debris: { ...newDebris(c.seed), held: true, firstLeakAt: station.tick + opening.firstLeakOrbits * TICKS_PER_ORBIT } } : {}),
       ...(opening.crossing ? { crossing: newCrossing(station.tick) } : {}),
     },

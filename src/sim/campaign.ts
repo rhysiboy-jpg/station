@@ -31,6 +31,7 @@ import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepWear, type FailureState } from "./wear";
+import { stepFires } from "./fire";
 import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
@@ -79,6 +80,8 @@ export interface CargoHold {
   water: number;
   /** Spare parts, kg (#156), for patching leaks and repairs; none if absent. */
   spares?: number;
+  /** Extinguishers (#165), by the unit, for fighting fires; none if absent. */
+  extinguishers?: number;
   /** Pieces of each type of equipment. */
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
@@ -536,8 +539,8 @@ const arrivals: Stage = (before, { after }) => {
   const news: string[] = [];
   let crewJoining = c.crewJoining;
   for (const launch of arriving) {
-    const { food, water, spares, equipment } = launch.manifest;
-    const cargo: Cargo = { food, water, ...(spares ? { spares } : {}), equipment: { ...equipment } };
+    const { food, water, spares, extinguishers, equipment } = launch.manifest;
+    const cargo: Cargo = { food, water, ...(spares ? { spares } : {}), ...(extinguishers ? { extinguishers } : {}), equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
     // Crew won as a reward ride along on a crew launch, in its spare seats (#148).
     const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
@@ -635,8 +638,11 @@ const debris: Stage = (station) => stepDebris(stepCrossing(tidyDamage(station)))
 /** Wear and failures (#164), from chapter 4. */
 const wear: Stage = (station, { power }) => stepWear(station, power);
 
+/** Fires grow and spread (#165). */
+const fire: Stage = (station) => stepFires(station);
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, debris, chapters];
+const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -650,4 +656,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

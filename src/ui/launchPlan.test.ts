@@ -42,6 +42,16 @@ describe("the planner's sections", () => {
   });
 });
 
+describe("extinguishers in the planner (#165)", () => {
+  it("show from chapter 4, by the unit, and go on the launch", () => {
+    const four: Station = { ...station, campaign: { ...campaign(station), chapter: 4 } };
+    expect(planView(four, emptyPlan()).supplies.map((r) => r.item)).toEqual(["food", "water", "spares", "extinguishers"]);
+    const plan = stepItem(stepItem(emptyPlan(), "extinguishers", 1), "extinguishers", 1);
+    expect(plan.manifest.extinguishers).toBe(2);
+    expect(stepItem(plan, "extinguishers", -2).manifest.extinguishers).toBeUndefined();
+  });
+});
+
 describe("the vehicle a plan flies on", () => {
   it("picks nothing for an empty plan, and says what's missing", () => {
     const view = planView(station, emptyPlan());

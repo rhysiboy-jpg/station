@@ -85,6 +85,7 @@ export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "unload") return `Unload ${moduleName}`;
   if (job.kind === "find-leak") return `Search the ${moduleName} for a leak`;
   if (job.kind === "patch") return `Patch the leak in the ${moduleName}`;
+  if (job.kind === "fight-fire") return `Fight the fire in the ${moduleName}`;
   if (job.kind === "repair" || job.kind === "service") {
     return `${job.kind === "repair" ? "Repair" : "Service"} the ${job.equipment ? equipmentName(job.equipment) : "equipment"} ${job.mount?.kind === "slot" ? "in" : "on"} the ${moduleName}`;
   }

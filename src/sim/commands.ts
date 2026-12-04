@@ -19,7 +19,7 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueRepair, queueService, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRepair, queueService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -77,6 +77,8 @@ export type Command =
   | { type: "queue-repair"; moduleId: ModuleId; slot: number }
   /** Service a worn piece of equipment, clearing its Wear (#164). */
   | { type: "queue-service"; moduleId: ModuleId; mount: MountRef }
+  /** Fight a fire with extinguishers (#165). */
+  | { type: "queue-fight-fire"; moduleId: ModuleId }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
@@ -226,6 +228,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(queueRepair(station, command.moduleId, "slot" in command ? { kind: "slot", index: command.slot } : command.hardpoint));
     case "queue-service":
       return withNothingDisplaced(queueService(station, command.moduleId, command.mount));
+    case "queue-fight-fire":
+      return withNothingDisplaced(queueFightFire(station, command.moduleId));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "set-attitude":

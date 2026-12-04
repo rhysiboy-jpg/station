@@ -509,6 +509,9 @@ async function start(): Promise<void> {
         const command: Command = mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
         if (run(command)) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
       },
+      fightFire: (moduleId) => {
+        if (run({ type: "queue-fight-fire", moduleId })) say("Queued: crew will fight the fire.");
+      },
       service: (moduleId, mount) => {
         if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
       },

@@ -28,6 +28,7 @@ import {
   type ModuleTypeId,
   type Station,
   SUPPLY_COSTS,
+  EXTINGUISHER,
 } from "../sim";
 import { money } from "./contractCards";
 
@@ -43,7 +44,7 @@ export interface Plan {
   note?: string;
 }
 
-export type PlanItem = "crew" | "food" | "water" | "spares" | EquipmentTypeId;
+export type PlanItem = "crew" | "food" | "water" | "spares" | "extinguishers" | EquipmentTypeId;
 
 export const SUPPLY_STEP = 10;
 /** Most crew one launch can bring: the most seats any vehicle has. */
@@ -127,6 +128,11 @@ export function stepItem(plan: Plan, item: PlanItem, step: number): Plan {
     const spares = Math.max(0, (m.spares ?? 0) + step * SUPPLY_STEP);
     if (spares > 0) m.spares = spares;
     else delete m.spares;
+  } else if (item === "extinguishers") {
+    // By the unit (#165).
+    const extinguishers = Math.max(0, (m.extinguishers ?? 0) + step);
+    if (extinguishers > 0) m.extinguishers = extinguishers;
+    else delete m.extinguishers;
   }
   else m.equipment[item] = Math.max(0, (m.equipment[item] ?? 0) + step);
   return keepingFit(plan, m);
@@ -247,6 +253,8 @@ export function planView(station: Station, plan: Plan): PlanView {
       row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`),
       // Spare parts (#156) from chapter 3, when leaks begin.
       ...((c?.chapter ?? 0) >= 3 || (m.spares ?? 0) > 0 ? [row("spares", "Spare parts", `${m.spares ?? 0} kg`, `±${SUPPLY_STEP} kg · ${money(SUPPLY_STEP * SUPPLY_COSTS.spares.pricePerKg)}`)] : []),
+      // Extinguishers (#165) from chapter 4, when fires begin.
+      ...((c?.chapter ?? 0) >= 4 || (m.extinguishers ?? 0) > 0 ? [row("extinguishers", "Extinguishers", String(m.extinguishers ?? 0), `${EXTINGUISHER.mass} kg · ${money(EXTINGUISHER.price)}`)] : []),
     ],
     vehicle,
     vehicleWhy,
