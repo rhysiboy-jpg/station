@@ -45,6 +45,7 @@ import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { alarmBetween, speedAfter } from "./ui/alarms";
+import { cantSkip, skipping, skipStop } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -97,6 +98,7 @@ let station: Station = createStation();
 let tool: Tool = null;
 /** Pausing for Decisions: one rule, fed by what's waiting each frame (#91). */
 const decisionPause = pauseForDecisions();
+const skip = skipping();
 const PAUSE_KEY = "orbitwright.pauseDecisions";
 const pauseSettingOn = (): boolean => {
   try {
@@ -251,6 +253,7 @@ function replaceStation(next: Station): void {
   banners.reset(next);
   notices.reset(next);
   decisionPause.reset();
+  skip.cancel();
   if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
@@ -384,8 +387,9 @@ function setTool(next: Tool): void {
   dirty = true;
 }
 
-/** The player chose a speed. Playing on while Decisions wait puts them off. */
+/** The player (or a pop-up) chose a speed. Playing on while Decisions wait puts them off; a skip is over. */
 function setSpeed(next: number): void {
+  skip.cancel();
   decisionPause.playerChose(next, waitingDecisions(station));
   applySpeed(next);
 }
@@ -393,8 +397,25 @@ function setSpeed(next: number): void {
 function applySpeed(next: number): void {
   speed = next;
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
-    button.setAttribute("aria-pressed", String(Number(button.dataset.speed) === speed));
+    button.setAttribute("aria-pressed", String(!skip.active() && Number(button.dataset.speed) === speed));
   }
+  document.getElementById("skip-next")?.setAttribute("aria-pressed", String(skip.active()));
+}
+
+/** Skip to next (#205): top speed until something needs the player. Pressed again while skipping, it stops. */
+function skipToNext(): void {
+  if (skip.active()) return endSkip(null);
+  const why = cantSkip(station, decisionPause.facing(waitingDecisions(station)).length);
+  if (why) return say(`Can't skip ahead: ${why}`, true);
+  applySpeed(skip.start(speed));
+}
+
+/** Ends a skip, back at the speed it started from, saying why it stopped. */
+function endSkip(why: string | null): void {
+  const was = skip.stop();
+  if (was === null) return;
+  applySpeed(was);
+  if (why) say(`Skipped to orbit ${orbitOf(station).orbit}: ${why}.`);
 }
 
 /** Shows an overlay, or hides it if it is already showing. */
@@ -693,6 +714,7 @@ async function start(): Promise<void> {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
     button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
   }
+  document.getElementById("skip-next")?.addEventListener("click", skipToNext);
 
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
@@ -715,11 +737,16 @@ async function start(): Promise<void> {
     pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * speed;
     // Ticks run until the frame's time budget is spent (#188); the rest carry over, never more than a frame's worth.
     const wanted = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
-    const { station: next, ran: ticks } = runTicks(station, wanted);
-    pending = Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
+    // While skipping, ticks stop at the first one that needs the player.
+    const { station: next, ran: ticks, stopped } = runTicks(station, wanted, undefined, undefined, skip.active() ? skipStop : undefined);
+    pending = stopped ? 0 : Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
     if (ticks > 0) {
       const before = station;
       station = next;
+      if (stopped) {
+        endSkip(stopped);
+        dirty = true;
+      }
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
       const slowed = speedAfter(alarmBetween(before, station), speed);
       if (slowed !== speed) applySpeed(slowed);
@@ -923,10 +950,11 @@ bindKeyboard({
   togglePause: () => {
     if (speed === 0) setSpeed(lastSpeed);
     else {
-      lastSpeed = speed;
+      lastSpeed = skip.active() ? skip.stop() || 1 : speed;
       setSpeed(0);
     }
   },
+  skipToNext,
   rotate: () => (rotation = ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % 4] as Rotation),
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),

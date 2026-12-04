@@ -199,7 +199,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
 }
 
 /**
- * The contract limit: the most contracts that can run at once. One, plus one
+ * The contract limit: the most contracts that can run at once. Two, plus one
  * for every 2 crew aboard, plus 2 with Mission control developed (#143).
  */
 export function runningLimit(station: Station): number {

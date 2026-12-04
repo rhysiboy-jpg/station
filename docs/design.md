@@ -210,6 +210,8 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 
 Chapters 2 to 5 sit near the bottom of the 30 to 60 minute target. A player who reads and plans spends longer than the autopilot on each decision.
 
+**Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, or a fire, leak or damage sets off an alarm. It checks after every tick, so it never runs past one. It won't start while a module is red or a Decision waits, and a speed chosen by hand, or by a pop-up pausing, ends it. Chapter 2's 7-orbit wait now costs about 8 seconds.
+
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
 ### First campaign build

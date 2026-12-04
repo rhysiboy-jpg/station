@@ -132,7 +132,7 @@ html, body {
 
 .help { margin: 12px 0 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
 
-.speeds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.speeds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .speeds button { justify-content: center; }
 
 .orbit { margin-top: 10px; }
