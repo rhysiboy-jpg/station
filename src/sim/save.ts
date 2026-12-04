@@ -137,8 +137,9 @@ function readFile(file: unknown): Station {
     closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
     // Saves before debris strikes (#158): nothing damaged.
     damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:s?\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
-    // Saves before fire (#165): nothing burning.
+    // Saves before fire (#165): nothing burning; and nothing burnt out (#166).
     fires: s.fires === undefined ? [] : array(s.fires, "fires").map((v, i) => readFire(v, `fires.${i}`)),
+    burntOut: s.burntOut === undefined ? [] : array(s.burntOut, "burntOut").map((v, i) => wholeNumber(v, `burntOut.${i}`)),
     // Saves before wear (#164): nothing worn.
     wear: s.wear === undefined ? {} : record(s.wear, "wear", (v, k) => (/^\d+:s?\d+$/.test(k) && typeof v === "number" && v >= 0 && v <= 1 ? v : fail(`Part of the save is broken: wear.${k} isn't valid.`))),
     difficulty:
@@ -672,7 +673,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service" && kind !== "fight-fire") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service" && kind !== "fight-fire" && kind !== "refit") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -683,8 +684,8 @@ function readJob(value: unknown, field: string): Job {
   if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
   // Fight fire keeps the extinguishers it took (#165).
   if (kind === "fight-fire") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), extinguishers: wholeNumber(j.extinguishers, `${field}.extinguishers`) };
-  // A patch keeps the spares it took (#156).
-  if (kind === "patch") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
+  // A patch or a refit keeps the spares it took (#156, #166).
+  if (kind === "patch" || kind === "refit") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
@@ -742,7 +743,12 @@ function readLeak(value: unknown, field: string): Leak {
 function readFire(value: unknown, field: string): Fire {
   const f = object(value, field);
   if (f.size !== "small" && f.size !== "large") fail(`Part of the save is broken: ${field}.size isn't valid.`);
-  return { moduleId: wholeNumber(f.moduleId, `${field}.moduleId`), size: f.size, since: wholeNumber(f.since, `${field}.since`) };
+  return {
+    moduleId: wholeNumber(f.moduleId, `${field}.moduleId`),
+    size: f.size,
+    since: wholeNumber(f.since, `${field}.since`),
+    ...(f.sealedSince === undefined ? {} : { sealedSince: wholeNumber(f.sealedSince, `${field}.sealedSince`) }),
+  };
 }
 
 function readAir(value: unknown, field: string): Air {

@@ -512,6 +512,9 @@ async function start(): Promise<void> {
       fightFire: (moduleId) => {
         if (run({ type: "queue-fight-fire", moduleId })) say("Queued: crew will fight the fire.");
       },
+      refit: (moduleId) => {
+        if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
+      },
       service: (moduleId, mount) => {
         if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
       },

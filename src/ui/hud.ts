@@ -45,6 +45,7 @@ import {
   equipmentName,
   fireIn,
   FIRE,
+  REFIT_SPARES,
   smokeLevel,
 } from "../sim";
 
@@ -210,6 +211,7 @@ export interface InspectorActions {
   repair(moduleId: ModuleId, mount: MountRef): void;
   /** Queue fighting a fire (#165). */
   fightFire(moduleId: ModuleId): void;
+  refit(moduleId: ModuleId): void;
   /** Queue servicing worn equipment (#164). */
   service(moduleId: ModuleId, mount: MountRef): void;
   /** Say why something can't be done, next to the control the player tried. */
@@ -293,6 +295,18 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       queued
         ? `<p class="small">Crew are queued to fight it.</p>`
         : `<button type="button" data-fight-fire ${held < needed ? attrs({ why: `It takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"}, and the hold has ${held}. Seal it off, or order more on a launch.` }) : ""}>Fight fire</button>`,
+    );
+  }
+  // Burnt out (#166): offline, everything inside damaged, until crew refit it.
+  if (campaign && station.burntOut.includes(module.id) && !fire) {
+    const held = campaign.cargo.spares ?? 0;
+    const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "refit");
+    html.push(`<h3 class="bad">Burnt out</h3>`);
+    html.push(`<p class="bad small" data-burnt-out>A fire burnt itself out here. The module is offline and everything inside is damaged. A refit takes ${REFIT_SPARES} kg of spare parts (${Math.floor(held)} kg in the hold) and half an orbit of crew work.</p>`);
+    html.push(
+      queued
+        ? `<p class="small">Crew are queued to refit it.</p>`
+        : `<button type="button" data-refit ${held < REFIT_SPARES ? attrs({ why: `It takes ${REFIT_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Refit</button>`,
     );
   }
   const ship = stationReadings(station).campaign?.cargoShips.find((x) => x.moduleId === module.id);
@@ -391,6 +405,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "find-leak") return "searching for a leak";
         if (j.kind === "patch") return "patching a leak";
         if (j.kind === "fight-fire") return "fighting a fire";
+        if (j.kind === "refit") return "refitting a module";
         if (j.kind === "repair" || j.kind === "service") {
           return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
         }
@@ -537,6 +552,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   }
   panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
   panel.querySelector("[data-fight-fire]:not([data-why])")?.addEventListener("click", () => actions.fightFire(module.id));
+  panel.querySelector("[data-refit]:not([data-why])")?.addEventListener("click", () => actions.refit(module.id));
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
     button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
   }

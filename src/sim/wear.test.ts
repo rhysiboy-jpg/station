@@ -117,7 +117,9 @@ describe("failures", () => {
   it("never come below half worn", () => {
     expect(failureChancePerOrbit(WEAR.safeBelow - 0.01)).toBe(0);
     const station = withWear(worn(), Object.fromEntries(wornPieces(worn()).map((p) => [mountKey(p.moduleId, p.mount), 0.3])));
-    expect(advance(station, 10 * TICKS_PER_ORBIT).damaged).toEqual([]);
+    // Only from wear: the hub's battery can still Burst (#166), rarely, at any wear.
+    const battery = mountKey(1, { kind: "slot", index: 0 });
+    expect(advance(station, 10 * TICKS_PER_ORBIT).damaged.filter((k) => k !== battery)).toEqual([]);
   });
 
   it("climb past half worn, to about 1 in 4 an orbit at full wear, over many seeds", () => {

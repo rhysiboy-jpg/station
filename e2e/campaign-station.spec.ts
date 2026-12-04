@@ -482,3 +482,30 @@ test("a fire pauses the game; the inspector fights it with extinguishers (#165)"
   await expect(page.locator("#message")).toContainText("crew will fight the fire");
   await expect(await win(page, "jobs")).toContainText("Fight the fire in the habitat");
 });
+
+test("a burnt-out module shows in the inspector, and Refit queues the crew work (#166)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = stepChapters({ ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } });
+  const oc = opened.campaign as NonNullable<Station["campaign"]>;
+  // The life support module burnt out behind its hatches: offline, everything inside damaged.
+  const burnt: Station = {
+    ...opened,
+    burntOut: [4],
+    offline: [...opened.offline, 4],
+    damaged: [...opened.damaged, "4:s0", "4:s1"],
+    campaign: { ...oc, cargo: { ...oc.cargo, spares: 50 } },
+  };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "burnt.json", mimeType: "application/json", buffer: Buffer.from(saveStation(burnt)) });
+  await closeBriefing(page);
+
+  await clickCell(page, 1, 4);
+  const inspector = page.locator("#inspector");
+  await expect(inspector.locator("[data-burnt-out]")).toContainText("A refit takes 40 kg of spare parts (50 kg in the hold)");
+  await inspector.getByRole("button", { name: "Refit" }).click();
+  await expect(page.locator("#message")).toContainText("crew will refit the burnt-out module");
+  await expect(await win(page, "jobs")).toContainText("Refit the burnt-out life support");
+});

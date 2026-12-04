@@ -478,6 +478,12 @@ Built (#165), and decided while building:
 - **Fight fire takes its extinguishers when queued, by the fire's size then.** If a small fire grows large before crew reach it, one extinguisher only knocks it back to small, and it must be fought again.
 - **The alerts list fires first**, and a fire is drawn as flames in its module's corner: one when small, three when large.
 
+Built (#166), and decided while building:
+
+- **A fire is sealed when no open air connection touches its module**; the starve clock starts then and resets if a hatch opens. Sealed, it starves after a quarter orbit, the same time a large fire takes to spread, so closing the hatches is a real alternative to extinguishers, at the module's cost.
+- **Burnt out damages every slot piece but Shielding**; hardpoints outside are untouched. The module stays offline whatever its temperature until a Refit: 40 kg of spare parts and half an orbit of crew work, reaching it through closed hatches like the other leak and fire jobs.
+- **A battery's burst is rolled every tick it runs**, whatever its wear: about one in a thousand an orbit cool and new, plus up to 2% at full wear and 1% for each °C above 25. A burst damages it and, in a pressurised module, starts a small fire.
+
 ## Deferred
 
 Revisit after the prototype has been played:

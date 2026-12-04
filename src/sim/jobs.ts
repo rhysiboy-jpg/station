@@ -4,7 +4,7 @@
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { CARGO_SHIP, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
@@ -13,7 +13,7 @@ import { connectionsFor, connectionsOf, hatchKey } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
-export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire";
+export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit";
 
 export interface Job {
   id: number;
@@ -67,6 +67,7 @@ export type JobRejection =
   | "not-damaged"
   | "not-worn"
   | "no-fire"
+  | "not-burnt-out"
   | "no-extinguishers";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
@@ -76,7 +77,7 @@ const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, 
  * Leak work and fighting a fire (#165) go into a module whatever its state: it
  * may be offline for want of air or for smoke, and that's why crew are there.
  */
-const leakWork = (job: Pick<Job, "kind">) => job.kind === "find-leak" || job.kind === "patch" || job.kind === "fight-fire";
+const leakWork = (job: Pick<Job, "kind">) => job.kind === "find-leak" || job.kind === "patch" || job.kind === "fight-fire" || job.kind === "refit";
 
 const isSpacewalk = (job: Pick<Job, "kind" | "mount" | "method">) =>
   job.method !== "arm" && (job.kind === "hook-up" || job.mount?.kind === "hardpoint");
@@ -445,6 +446,18 @@ export function queueFightFire(station: Station, moduleId: ModuleId): Result {
   return addJob(station, { kind: "fight-fire", moduleId, duration: JOB_TICKS["fight-fire"], extinguishers: needed }, { ...c.cargo, extinguishers: held - needed });
 }
 
+/** Queues refitting a burnt-out module (#166): a long inside job, taking its Spare parts from the hold now. */
+export function queueRefit(station: Station, moduleId: ModuleId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  if (!station.burntOut.includes(moduleId)) return refuse("not-burnt-out", "That module isn't burnt out.");
+  if (station.fires.some((f) => f.moduleId === moduleId)) return refuse("not-burnt-out", "It's still burning: put the fire out first.");
+  if (c.jobs.some((j) => j.moduleId === moduleId && j.kind === "refit")) return refuse("slot-taken", "A refit is already queued there.");
+  const held = c.cargo.spares ?? 0;
+  if (held < REFIT_SPARES) return refuse("no-spares", `A refit takes ${REFIT_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.`);
+  return addJob(station, { kind: "refit", moduleId, duration: JOB_TICKS.refit, spares: REFIT_SPARES }, { ...c.cargo, spares: held - REFIT_SPARES });
+}
+
 export function cancelJob(station: Station, jobId: number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
@@ -498,6 +511,8 @@ export function stepJobs(before: Station, after: Station): Station {
   let serviced = c.failures?.serviced ?? 0;
   let firesOut = c.failures?.firesOut ?? 0;
   let fires = after.fires;
+  let burntOut = after.burntOut;
+  let offline = after.offline;
   const forget = (key: string) => {
     if (key in wear) {
       const { [key]: _gone, ...rest } = wear;
@@ -545,6 +560,16 @@ export function stepJobs(before: Station, after: Station): Station {
       }
       continue;
     }
+    if (job.kind === "refit") {
+      // Refitted (#166): back online, everything inside repaired and as good as new.
+      burntOut = burntOut.filter((id) => id !== job.moduleId);
+      offline = offline.filter((id) => id !== job.moduleId);
+      const inside = (k: string) => k.startsWith(`${job.moduleId}:s`);
+      damaged = damaged.filter((k) => !inside(k));
+      wear = Object.fromEntries(Object.entries(wear).filter(([k]) => !inside(k)));
+      news.push({ tick: after.tick, text: `The ${nameOf(job.moduleId)} is refitted and back online, everything inside it repaired.`, change: 0 });
+      continue;
+    }
     if (job.kind === "service") {
       // Serviced (#164): its wear is cleared.
       forget(mountKey(job.moduleId, job.mount ?? { kind: "hardpoint", index: -1 }));
@@ -587,6 +612,8 @@ export function stepJobs(before: Station, after: Station): Station {
     damaged,
     wear,
     fires,
+    burntOut,
+    offline,
     campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs }, ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}) },
   };
 }

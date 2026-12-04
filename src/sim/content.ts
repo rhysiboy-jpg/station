@@ -659,6 +659,8 @@ export const FIRE = {
   startChance: 1 / 3,
   growOrbits: 0.25,
   spreadOrbits: 0.25,
+  /** Sealed off behind its hatches, a fire starves after this long, leaving its module Burnt out (#166). */
+  starveOrbits: 0.25,
   small: { oxygenPerDay: 50, smokePerDay: 4, heatKw: 2 },
   large: { oxygenPerDay: 150, smokePerDay: 12, heatKw: 6 },
   extinguishers: { small: 1, large: 2 },
@@ -674,6 +676,17 @@ export const SMOKE = {
   red: 1,
   scrubPerDay: 3,
 } as const;
+
+/** kg of Spare parts a Refit uses (#166): a burnt-out module's whole inside, more than any repair. */
+export const REFIT_SPARES = 40;
+
+/**
+ * Battery Bursts (#166, R10), as chances an orbit: `perOrbit` for a new
+ * battery, plus up to `wornPerOrbit` more at full wear, plus `hotPerDegree`
+ * for each °C its module is above `hotAbove`. Rare: a well-kept, cool battery
+ * almost never bursts.
+ */
+export const BURST = { perOrbit: 0.001, wornPerOrbit: 0.02, hotAbove: 25, hotPerDegree: 0.01 } as const;
 
 /** An extinguisher (#165, R9): a supply by the unit, $M and kg each. */
 export const EXTINGUISHER = { price: 0.5, mass: 10 } as const;
@@ -1054,7 +1067,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;

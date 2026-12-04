@@ -3,7 +3,7 @@
 // wear before then. Failures are rolled on a seeded generator of their own,
 // so contracts and debris don't shift them. Never in the sandbox or challenges,
 // and never before chapter 4: wear only runs once the campaign has a failure state.
-import { CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
+import { BURST, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import type { PowerReport } from "./power";
@@ -31,6 +31,11 @@ export const wearOf = (station: Station, moduleId: ModuleId, mount: MountRef): n
 export function failureChancePerOrbit(wear: number): number {
   if (wear < WEAR.safeBelow) return 0;
   return (WEAR.failuresPerOrbit * (Math.min(1, wear) - WEAR.safeBelow)) / (1 - WEAR.safeBelow);
+}
+
+/** The chance a battery bursts within an orbit (#166): rare, likelier as it wears and as its module heats up. */
+export function burstChancePerOrbit(wear: number, celsius: number): number {
+  return BURST.perOrbit + BURST.wornPerOrbit * Math.min(1, wear) + BURST.hotPerDegree * Math.max(0, celsius - BURST.hotAbove);
 }
 
 export interface WornPiece {
@@ -126,6 +131,21 @@ export function stepWear(station: Station, power: PowerReport): Station {
         if (damaged.includes(key)) return;
         const now = Math.min(1, (wear[key] ?? 0) + PER_TICK);
         wear[key] = now;
+        // A battery can Burst (#166): damaged, and a fire in its module.
+        if ((EQUIPMENT_TYPES[equipment] as { storage?: number }).storage) {
+          const b = nextRandom(random);
+          random = b.state;
+          if (b.value < burstChancePerOrbit(now, tidied.temperature[module.id] ?? NOMINAL_TEMPERATURE) / TICKS_PER_ORBIT) {
+            damaged.push(key);
+            const where = MODULE_TYPES[module.type].name.toLowerCase();
+            news.push(`A battery in the ${where} has burst. It's damaged, and does nothing until crew repair it.`);
+            if (MODULE_TYPES[module.type].pressurised && !fires.some((f) => f.moduleId === module.id)) {
+              fires.push({ moduleId: module.id, size: "small", since: tidied.tick });
+              news.push(`Fire! The burst battery has set the ${where} alight. Fight it with extinguishers, or seal it off.`);
+            }
+            return;
+          }
+        }
         const chance = failureChancePerOrbit(now) / TICKS_PER_ORBIT;
         if (chance <= 0) return;
         const r = nextRandom(random);

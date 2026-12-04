@@ -25,7 +25,9 @@ import {
   PATCH_SPARES,
   SERVICE_SPARES,
   WEAR,
+  BURST,
   FIRE,
+  REFIT_SPARES,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -307,6 +309,17 @@ describe("fire (rule R10)", () => {
     expect(SMOKE.yellow).toBeGreaterThan(0);
     expect(SMOKE.red).toBeGreaterThan(SMOKE.yellow);
     expect(SMOKE.scrubPerDay).toBeGreaterThan(0);
+  });
+  it("starves when sealed, and a refit costs more spare parts than any repair", () => {
+    expect(FIRE.starveOrbits).toBeGreaterThan(0);
+    expect(REFIT_SPARES).toBeGreaterThan(Math.max(...Object.values(REPAIR_SPARES)));
+  });
+
+  it("bursts batteries rarely, likelier worn and hot", () => {
+    expect(BURST.perOrbit).toBeGreaterThan(0);
+    expect(BURST.perOrbit).toBeLessThan(0.01);
+    expect(BURST.wornPerOrbit).toBeGreaterThan(0);
+    expect(BURST.hotPerDegree).toBeGreaterThan(0);
   });
 });
 

@@ -137,7 +137,8 @@ describe("a fire", () => {
     // Every hatch around the habitat closed: it stays where it is.
     const around = hatchesOf(station).filter(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(HAB));
     const sealed = run(station, ...around.map((h): Command => ({ type: "toggle-hatch", hatch: h.key })));
-    expect(advance(sealed, spread + 2).fires.map((f) => f.moduleId)).toEqual([HAB]);
+    // (Sealed, it starves instead (#166): either way nowhere else catches.)
+    expect(advance(sealed, spread + 2).fires.filter((f) => f.moduleId !== HAB)).toEqual([]);
   });
 });
 

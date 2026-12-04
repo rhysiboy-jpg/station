@@ -152,7 +152,8 @@ export function stepFailure(
     if (offline.has(m.id)) {
       // Recovers once every reading that counts is back below yellow. Its crew have left,
       // so in practice that is its temperature.
-      if (warnings.length === 0) offline.delete(m.id);
+      // A burnt-out module (#166) stays offline until a Refit.
+      if (warnings.length === 0 && !station.burntOut.includes(m.id)) offline.delete(m.id);
     } else if (warnings.some((w) => w.level === "red")) {
       const ticks = (station.redTicks[m.id] ?? 0) + 1;
       if (ticks >= OFFLINE_AFTER_TICKS) offline.add(m.id);

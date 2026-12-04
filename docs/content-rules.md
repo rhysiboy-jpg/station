@@ -63,7 +63,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R9. Extinguishers** (#165) are a supply by the unit, launched like spare parts and kept in the **Cargo hold**: $0.5M and 10 kg each (`EXTINGUISHER`), so they compete for room on a launch as spares do. Crew use them on **Fight fire**: 1 on a small **Fire**, 2 on a large one (`FIRE.extinguishers`). A job takes them when it's queued and gives them back if it's cancelled. Chapter 4 opens with 4. **[tested]**
 
-**R10. Fire** (#165) is paced and sized in data (`FIRE`), never in code. A share of failures of internal equipment that draws power (`FIRE.startChance`, 1 in 3) also start a fire in its module. A fire grows from small to large after `FIRE.growOrbits`; by size it burns oxygen, makes heat and makes **Smoke**; a large one spreads to its neighbours through open **Hatches** after a further `FIRE.spreadOrbits`. Smoke is an air reading with yellow and red limits (`SMOKE`), spreads like CO2, counts towards **Offline** whether or not crew are aboard, and the CO2 scrubber clears it slowly (`SMOKE.scrubPerDay`). A large fire burns more of everything than a small one. **[tested]**
+**R10. Fire** (#165) is paced and sized in data (`FIRE`), never in code. A share of failures of internal equipment that draws power (`FIRE.startChance`, 1 in 3) also start a fire in its module. A fire grows from small to large after `FIRE.growOrbits`; by size it burns oxygen, makes heat and makes **Smoke**; a large one spreads to its neighbours through open **Hatches** after a further `FIRE.spreadOrbits`. Smoke is an air reading with yellow and red limits (`SMOKE`), spreads like CO2, counts towards **Offline** whether or not crew are aboard, and the CO2 scrubber clears it slowly (`SMOKE.scrubPerDay`). A large fire burns more of everything than a small one. Sealed off behind its hatches, a fire starves after `FIRE.starveOrbits`, leaving its module **Burnt out**: offline, with its internal equipment **Damaged**, until a **Refit** (`REFIT_SPARES`, 40 kg of spare parts, more than any repair) brings it back. A battery can **Burst** (`BURST`): rarely, likelier as it wears and as its module heats up; a burst damages it and starts a fire in its module. **[tested]**
 
 ## Modules
 
@@ -248,7 +248,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Crew needs | `CREW` |
 | Priorities and battery floors | `BATTERY_FLOORS`, `MODULE_SYSTEMS_PRIORITY`, `LOWEST_PRIORITY` |
 | Wear, failures and servicing | `WEAR`, `SERVICE_SPARES`, `REPAIR_SPARES` |
-| Fire, smoke and extinguishers | `FIRE`, `SMOKE`, `EXTINGUISHER` |
+| Fire, smoke and extinguishers | `FIRE`, `SMOKE`, `EXTINGUISHER`, `REFIT_SPARES`, `BURST` |
 | Warning limits and grace | `TEMPERATURE_LIMITS`, `AIR_LIMITS`, `WATER_LOW_FRACTION`, `FOOD_LOW_ORBITS`, `OFFLINE_AFTER_TICKS` |
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |

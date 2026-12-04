@@ -68,6 +68,8 @@ export interface Fire {
   size: "small" | "large";
   /** The tick it reached its size. */
   since: number;
+  /** The tick its module was sealed off behind its hatches (#166), while it is. */
+  sealedSince?: number;
 }
 
 export interface Station {
@@ -123,6 +125,8 @@ export interface Station {
   damaged: string[];
   /** Fires burning (#165), at most one per module. */
   fires: Fire[];
+  /** Modules Burnt out by a starved fire (#166): offline, until a Refit. */
+  burntOut: ModuleId[];
   /** Each piece of equipment's Wear (#164), 0 to 1, by mount as `damaged` is; a piece not listed has none. */
   wear: Record<string, number>;
   difficulty: Difficulty;
@@ -157,6 +161,7 @@ export function createStation(): Station {
     damaged: [],
     wear: {},
     fires: [],
+    burntOut: [],
     difficulty: "standard",
     campaign: null,
     history: [],
