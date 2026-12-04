@@ -234,6 +234,18 @@ _Avoid_: Faction, nation
 A **Partner** that stands for a group of countries, with a rival bloc: working for one lowers the other's **Standing**. Sponsors outside the blocs are neutral.
 _Avoid_: Nation, country, superpower, faction
 
+**Scrutiny**:
+A spell of some **Orbits** when the world turns against a **Bloc** for something it has done, such as a weapons test. While a bloc is under scrutiny, working for it costs **Public interest**, and walking away from its **Contracts** costs no **Standing**.
+_Avoid_: Sanctions, scandal, bad press
+
+**Disinformation**:
+A campaign of false stories against the **Station** by a **Bloc** that thinks little of it, draining **Public interest** until the station's results answer it.
+_Avoid_: Propaganda, fake news, smear
+
+**Escalation**:
+A crisis between the **Blocs** that grounds one bloc's launch vehicles for some **Orbits**: a partial **Launch stand-down**.
+_Avoid_: War, conflict, embargo
+
 **Service contract**:
 A **Contract** to keep something true for a number of **Orbits**, judged by its **Holds**.
 _Avoid_: Hold contract, maintenance contract
