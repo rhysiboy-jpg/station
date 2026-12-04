@@ -7,6 +7,7 @@ import {
   createCampaign,
   TICKS_PER_ORBIT,
   hardpointsOf,
+  loadStation,
   mountKey,
   saveStation,
   withFire,
@@ -14,6 +15,7 @@ import {
   type Station,
 } from "../src/sim";
 import { stepChapters } from "../src/sim/chapters";
+import { statusLines } from "../src/ui/statusLines";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
 
 test.use({ start: "start screen" });
@@ -723,4 +725,20 @@ test("on the chapter 5 save no system tile cuts off its value, and money, intere
     const box = (await page.locator(`#${id}`).boundingBox()) as { x: number; width: number };
     expect(box.x + box.width, id).toBeLessThanOrEqual(edge.x + edge.width);
   }
+});
+
+test("in eclipse with a shortage the HUD says what sheds next and when, and the warning goes once the shortage passes (#194)", async ({ page }) => {
+  // The chapter 5 save is in eclipse, short of power: water sheds in 23 seconds.
+  const loaded = loadStation(readFileSync("bench/fixtures/chapter5.json", "utf8"));
+  if (!loaded.ok) throw new Error(loaded.message);
+  await load(page, loaded.station, "eclipse.json");
+  const warning = page.locator("#shed-soon");
+  await expect(warning).toHaveText("Sheds next: Water in 23s at 1×");
+  await expect(page.locator("#system-detail")).toBeHidden();
+  // Later, in sunlight, nothing is about to be shed and the warning is gone.
+  let later = loaded.station;
+  while (statusLines(later)["shed-soon"]) later = advance(later, 100);
+  await page.locator("#import-file").setInputFiles({ name: "sunlit.json", mimeType: "application/json", buffer: Buffer.from(saveStation(later)) });
+  await expect(page.locator("#message")).toHaveText("Imported sunlit.json.");
+  await expect(warning).toBeHidden();
 });

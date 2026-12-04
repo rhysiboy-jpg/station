@@ -611,6 +611,9 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 
 /* The systems strip: one chip per system, coloured by its state. */
 .systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+/* Equipment about to be shed (#194), under the tiles. */
+.shed-soon { margin: -4px 0 8px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; }
+.shed-soon[hidden] { display: none; }
 /* In the campaign, water and food say how many orbits they last: their tiles are two wide, and seven tiles fill three rows (#193). */
 .campaign .systems .chip[data-system="water"], .campaign .systems .chip[data-system="food"] { grid-column: span 2; }
 .panel .chip {

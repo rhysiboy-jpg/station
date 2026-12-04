@@ -70,7 +70,7 @@ export function renderStatus(station: Station): void {
     else status(id, line.text, line.className);
   }
   // The crossing's countdown shows only while one is coming (#160); the Reserve from chapter 4, and the stand-down while it lasts (#168).
-  for (const row of ["crossing", "reserve", "stand-down", "escalation", "scrutiny", "disinformation"]) {
+  for (const row of ["crossing", "reserve", "stand-down", "escalation", "scrutiny", "disinformation", "shed-soon"]) {
     for (const id of [row, `${row}-label`]) {
       const el = document.getElementById(id);
       if (el) el.hidden = lines[row] === undefined;

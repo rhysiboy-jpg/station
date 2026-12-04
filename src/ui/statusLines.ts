@@ -64,6 +64,9 @@ export function interestLine(interest: number): StatusLine {
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
 
 /** Every headline row for this station, by the id of the element that shows it. */
+/** How soon a coming shed shows in the HUD: within half an orbit (#194). */
+export const SHED_SOON_TICKS = TICKS_PER_ORBIT / 2;
+
 export function statusLines(station: Station): Record<string, StatusLine> {
   const known = kept.get(station);
   if (known) return known;
@@ -86,6 +89,8 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     text: shed ? `${TIER_NAMES[shed.priority]} in ${Math.ceil(shed.ticks / TICKS_PER_SECOND_AT_1X)}s at 1×` : power.balance >= 0 ? "nothing: charging" : "–",
     className: shed ? (shed.priority <= 2 ? "bad" : "warn") : "",
   };
+  // Shedding soon (#194): said in the HUD itself, not only in the power detail.
+  if (shed && shed.ticks <= SHED_SOON_TICKS) lines["shed-soon"] = { text: `Sheds next: ${TIER_NAMES[shed.priority]} in ${Math.ceil(shed.ticks / TICKS_PER_SECOND_AT_1X)}s at 1×`, className: lines["power-shed"].className ?? "warn" };
   lines["power-stored"] = { text: power.capacity > 0 ? `${power.stored.toFixed(2)} / ${power.capacity.toFixed(0)} kWh · ${Math.round(charge * 100)}%` : "none" };
 
   const life = r.lifeSupport;
