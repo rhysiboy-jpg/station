@@ -221,8 +221,9 @@ function decide(station: Station, options = { launches: true }): Station {
     const order = (vehicle: keyof typeof LAUNCH_VEHICLES, manifest: Parameters<typeof launch>[1]) => launch(vehicle, manifest);
     const launch = (vehicle: keyof typeof LAUNCH_VEHICLES, manifest: { equipment: Partial<Record<EquipmentTypeId, number>>; food: number; water: number; module?: ModuleTypeId; crew?: number }) =>
       tryRun(s, { type: "order-launch", vehicle, window, manifest });
+    // Data storage, and an antenna to send data down: chapter 2's waits for the lab fill with data work (#207).
     if (c.chapter === 1 && c.cargo.equipment["data-storage"] === undefined && !s.modules.some((m) => m.slots.includes("data-storage"))) {
-      s = order("light-cargo", { equipment: { "data-storage": 1 }, food: 30, water: 0 });
+      s = order("light-cargo", { equipment: { "data-storage": 1, antenna: 1 }, food: 30, water: 0 });
     } else if (c.chapter >= 2 && !lab) {
       // Save up for the lab first: experiments need one. The Lab partnership's launch credit pays toward it (#204).
       if (money + (s.campaign?.launchCredit ?? 0) > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
@@ -253,7 +254,9 @@ function decide(station: Station, options = { launches: true }): Station {
   }
 
   // Install what's in the hold: racks and storage in the habitat, external equipment on free hardpoints.
-  for (const [id, n] of Object.entries(report(s).cargo.equipment) as [EquipmentTypeId, number][]) {
+  const held = Object.entries(report(s).cargo.equipment) as [EquipmentTypeId, number][];
+  // Power and cooling first, so a free hardpoint goes to what the station can least do without (#207).
+  for (const [id, n] of held.sort(([a], [b]) => keepRank(a) - keepRank(b))) {
     // Shielding goes on the front, by the chapter 3 autopilot.
     if (id === "shielding") continue;
     for (let i = 0; i < n; i++) {
@@ -322,6 +325,28 @@ function decide(station: Station, options = { launches: true }): Station {
   return s;
 }
 
+/** How much the station needs a piece of equipment, lowest first: power and cooling before the rest (#207). */
+function keepRank(id: EquipmentTypeId): number {
+  const order: EquipmentTypeId[] = ["solar-panel", "radiator", "battery", "open-data-antenna", "antenna"];
+  const i = order.indexOf(id);
+  return i === -1 ? order.length : i;
+}
+
+/**
+ * Power or cooling waiting in the hold with no hardpoint free: a second antenna comes off to make room, as a
+ * player would rather lose some downlink than the lab's power (#207). The antenna waits in the hold.
+ */
+function makeRoomForPower(station: Station): Station {
+  const r = report(station);
+  const waiting = (r.cargo.equipment["solar-panel"] ?? 0) + (r.cargo.equipment.radiator ?? 0);
+  if (waiting === 0 || r.jobs.some((j) => j.kind === "removal" || j.kind === "install")) return station;
+  const free = station.modules.some((m) => !m.attachment && hardpointsOf(station, m).some((h) => !h.equipment && !h.blocked && !h.taken));
+  if (free) return station;
+  const antennas = station.modules.flatMap((m) => hardpointsOf(station, m).filter((h) => h.equipment === "antenna").map((h) => ({ moduleId: m.id, index: h.index })));
+  const spare = antennas.length >= 2 ? antennas[antennas.length - 1] : undefined;
+  return spare ? tryRun(station, { type: "queue-removal", moduleId: spare.moduleId, mount: { kind: "hardpoint", index: spare.index } }) : station;
+}
+
 /** A hardpoint on each open front face still unshielded: where shielding goes, once anything there is taken off. */
 function frontHardpoints(station: Station): { moduleId: number; index: number; occupied: boolean }[] {
   const attitude = station.campaign?.attitude;
@@ -336,7 +361,8 @@ function frontHardpoints(station: Station): { moduleId: number; index: number; o
       const onFace = hardpointsOf(station, m).filter((h) => h.side === f.side && !h.blocked && !h.taken);
       const free = onFace.find((h) => !h.equipment && !queued(m.id, h.index));
       if (free) return [{ moduleId: m.id, index: free.index, occupied: false }];
-      const fitted = onFace.find((h) => h.equipment);
+      // What the station can best spare goes: a second antenna before a radiator, a solar panel last (#207).
+      const fitted = onFace.filter((h) => h.equipment).sort((a, b) => keepRank(b.equipment as EquipmentTypeId) - keepRank(a.equipment as EquipmentTypeId))[0];
       return fitted ? [{ moduleId: m.id, index: fitted.index, occupied: true }] : [];
     });
 }
@@ -402,12 +428,16 @@ function decide3(station: Station): Station {
       ? tryRun(s, { type: "queue-removal", moduleId: spot.moduleId, mount: { kind: "hardpoint", index: spot.index } })
       : tryRun(s, { type: "queue-install", moduleId: spot.moduleId, mount: { kind: "hardpoint", index: spot.index }, equipment: "shielding" });
   }
+  s = makeRoomForPower(s);
   // Spare parts and shielding on the next launch, as money allows.
   const r = report(s);
   if (r.launches.length === 0) {
     const shields = Math.max(0, Math.min(4, frontHardpoints(s).length - (r.cargo.equipment.shielding ?? 0)));
-    // Enough in hand for a large leak and two small ones at once, as a debris pass can leave (#204).
-    const spares = (r.cargo.spares ?? 0) < 100 ? 100 : 0;
+    // Enough in hand for a large leak and two small ones at once, as a debris pass can leave (#204); until the
+    // crossing is through, enough for two large and a small one, as a player who's read the forecast would (#207).
+    const crossing = crossingStatus(s);
+    const want = crossing && crossing.phase !== "through" ? 160 : 100;
+    const spares = (r.cargo.spares ?? 0) < want ? want : 0;
     const vehicle = shields > 0 && r.money > LAUNCH_VEHICLES["medium-cargo"].price + 10 ? "medium-cargo" : "light-cargo";
     if ((spares > 0 || vehicle === "medium-cargo") && r.money > LAUNCH_VEHICLES[vehicle].price + 5) {
       s = tryRun(s, { type: "order-launch", vehicle, window: r.windows[0] ?? 0, manifest: { equipment: vehicle === "medium-cargo" ? { shielding: shields } : {}, food: 60, water: 20, spares } });
@@ -643,6 +673,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // Orbit 119 with $19.8M on 2026-12-04, once public interest fades faster the higher it is (#171).
     // Orbit 63 with $40.5M on 2026-12-04 with chapter 2 pacing (#204): the Lab partnership's credit, a limit of
     // 3 contracts for 2 crew, met layout work and hosted payloads to fill the waits, and four experiments to deliver.
+    // Orbit 80 with $79.1M on 2026-12-04 with an antenna on chapter 1's first cargo (#207): more work taken on in chapter 2.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
     reloads(end);
@@ -703,6 +734,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // above 70, specialists cost twice as much, and it buys a truss of solar panels and radiators as the programme starts.
     // Orbit 199, 45 orbits after chapter 4, with $206.5M on 2026-12-04 with chapter 2 pacing (#204): about 60 orbits
     // sooner, and the hold after the Breakthrough at 80 (at 85 the Breakthrough landed it at 82 to 86, then it faded).
+    // Orbit 217, 47 orbits after chapter 4, with $272.8M on 2026-12-04 with the early antenna, power kept when
+    // shielding goes on, and spares for the crossing (#207).
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
         report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + ", " + watch5.longestHighBefore.toFixed(1) + " orbits at 80 before the Breakthrough); steps: " + watch5.steps.join("; ") +
@@ -724,14 +757,13 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(watch5.reviews).toBeGreaterThan(0);
   });
 
-  // Pacing (#204). The one long wait is early in chapter 2, saving for the lab once the Lab partnership's credit
-  // is in: with 2 contracts running and no lab or antenna, nothing on the board fits, for 7 orbits. An antenna on
-  // chapter 1's first cargo closes it, but leaves chapter 3 short of money for chapter 4's first failures.
-  it("keeps a decision about every orbit (#204): no chapter waits more than 7 orbits in a row, most no more than 5", async () => {
+  // Pacing (#204, #207). Chapter 2's early wait, saving for the lab once the Lab partnership's credit is in, is filled
+  // by data work: chapter 1's first cargo brings an antenna as well as data storage, so relay and imaging contracts fit.
+  it("keeps a decision about every orbit (#204, #207): no chapter waits more than 5 orbits in a row", async () => {
     await throughChapter5();
     const paces = [1, 2, 3, 4, 5].map((chapter) => ({ chapter, ...paceOf(chapter) }));
     console.log("Pace: " + paces.map((p) => `chapter ${p.chapter} ${p.orbits} orbits, ${p.idle} with no decision, longest gap ${p.longestGap}`).join("; ") + ".");
-    for (const p of paces) expect(p.longestGap, `chapter ${p.chapter}`).toBeLessThanOrEqual(p.chapter === 2 ? 7 : 5);
+    for (const p of paces) expect(p.longestGap, `chapter ${p.chapter}`).toBeLessThanOrEqual(5);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {
