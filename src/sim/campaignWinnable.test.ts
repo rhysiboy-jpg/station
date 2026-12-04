@@ -24,8 +24,6 @@ import {
   crewSourceFor,
   crossingStatus,
   dueForService,
-  saveStation,
-  loadStation,
   escalating,
   grounded,
   reserveOf,
@@ -384,7 +382,6 @@ function decide4(station: Station): Station {
 }
 
 /** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
-const diag = new Map<string, number>();
 const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0 };
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
@@ -394,6 +391,23 @@ function decide5(station: Station): Station {
   const c = s.campaign as NonNullable<Station["campaign"]>;
   // Roles: half the crew scientists.
   if (c.roles && !c.roles.chosen) s = tryRun(s, { type: "set-roles", scientists: Math.ceil(crewAboard(s) / 2) });
+  // The scientists work in the lab, tending its racks; engineers move out if it would be crowded.
+  for (let i = 0; i < 4; i++) {
+    const lab = s.modules.find((m) => m.type === "lab" && !m.attachment);
+    if (!lab) break;
+    const room = MODULE_TYPES.lab.maxCrew;
+    const engineers = lab.crew - (lab.scientists ?? 0);
+    if (lab.crew >= room && engineers > 0) {
+      const to = s.modules.find((m) => m.id !== lab.id && !m.attachment && MODULE_TYPES[m.type].maxCrew > m.crew && m.type !== "crew-vehicle");
+      if (to) s = tryRun(s, { type: "move-crew", from: lab.id, to: to.id, role: "engineer" });
+      continue;
+    }
+    const from = s.modules.find((m) => m.id !== lab.id && !m.attachment && (m.scientists ?? 0) > 0);
+    if (!from || lab.crew + 1 >= room) break;
+    const next = tryRun(s, { type: "move-crew", from: from.id, to: lab.id, role: "scientist" });
+    if (next === s) break;
+    s = next;
+  }
   // The Aster Accord's programme, step by step.
   const offer = report(s).board.find((o) => o.contract.breakthrough?.bloc === "aster");
   if (offer && !report(s).contracts.some((k) => k.contract.breakthrough)) {
@@ -427,15 +441,6 @@ function decide5(station: Station): Station {
     if (!tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: report(s).windows[0] ?? 0, manifest: { equipment: {}, food: 10, water: 0 } }).campaign?.launches.some((l) => l.vehicle === "module-carrier")) watch5.refusedGrounded += 1;
   }
   watch5.peakInterest = Math.max(watch5.peakInterest, report(s).publicInterest);
-  if (process.env.DIAG) {
-    for (const k of report(s).contracts) {
-      const e = k.experiment;
-      if (!k.contract.breakthrough || !e || e.stage === "sending") continue;
-      const why = !e.rack ? "unassigned" : !e.conditions.powered ? "unpowered" : !e.conditions.tended ? "untended" : !e.conditions.temperature.met ? `temp ${e.conditions.temperature.value.toFixed(1)}` : e.conditions.disturbed ? e.conditions.disturbed.cause : "good";
-      const key = `${k.contract.title}: ${why}`;
-      diag.set(key, (diag.get(key) ?? 0) + 1);
-    }
-  }
   return decide4(s);
 }
 
@@ -525,16 +530,18 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
   });
 
   it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 85", async () => {
-    const start = process.env.FROM_CH5 ? (loadStation((await import("node:fs")).readFileSync(process.env.FROM_CH5, "utf8")) as { station: Station }).station : await throughChapter4();
-    if (process.env.SAVE_CH5) (await import("node:fs")).writeFileSync(process.env.SAVE_CH5, saveStation(start));
+    const start = await throughChapter4();
     const end = await play(1, (s) => report(s).chapter > 5, 300, decide5, start);
     const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
+    // How long it took, for balancing: orbit 251, 42 orbits after chapter 4, with $514.8M and 94 interest on
+    // 2026-12-04: the Aster Accord's programme met step by step, the Long run lit through every eclipse, and
+    // interest held at 85 from the Breakthrough on. Before its scientists moved into the lab, the racks went
+    // untended while engineers left for upkeep, and the chapter took 154 orbits.
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
         report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
         "; Escalation " + (watch5.escalated ? "came" : "never came") + ".",
     );
-    if (process.env.DIAG) console.log("Diag: " + JSON.stringify([...diag.entries()], null, 1));
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(6);
     expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);

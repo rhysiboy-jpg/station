@@ -567,6 +567,13 @@ Built (#175), and decided while building:
 - **A research result is any research contract met**: it ends every Disinformation campaign at once.
 - **Offers and running contracts of the bloc under scrutiny say so on their cards**, with the cost and the orbits left; the HUD has a Scrutiny row and a Disinformation row while they last.
 
+Built (#176), and decided while building:
+
+- **The Escalation is scheduled when the Long run is taken on**, 2–8 orbits later, seeded, on the rival of the programme's bloc, for 4–8 orbits. It comes once a campaign.
+- **Grounded vehicles are greyed out in the launch planner**, saying why, and ordering one is refused; commercial vehicles show their 25% premium. Booked launches on the grounded vehicles that haven't flown are refunded in full, launch credit included.
+- **Interest held is counted continuously**, not orbit by orbit: from the tick interest reaches 85 until it drops below. The milestone shows how many of the 5 orbits are done, or the interest now.
+- **Pace:** the autopilot finishes chapter 5 by orbit 251, 42 orbits after chapter 4, about 28 minutes at 3×. It assigns half the crew as scientists and moves them into the lab, runs the Aster Accord's programme step by step (the Long run through every eclipse), keeps a reserve, and comes through the Escalation. Interest held at 85 is met soon after the Breakthrough's +25. A player who leaves engineers tending the lab finds racks untended whenever upkeep calls them away: in the first try the chapter took 154 orbits.
+
 ## Deferred
 
 Revisit after the prototype has been played:
