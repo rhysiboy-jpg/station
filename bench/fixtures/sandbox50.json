@@ -1,0 +1,793 @@
+{
+ "game": "orbitwright",
+ "version": 4,
+ "station": {
+  "orbit": "LEO",
+  "tick": 0,
+  "modules": [
+   {
+    "id": 1,
+    "type": "core-node",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rotation": 0,
+    "slots": [
+     "data-storage"
+    ],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 2,
+    "type": "docking-hub",
+    "position": {
+     "x": 1,
+     "y": 0
+    },
+    "rotation": 90,
+    "slots": [
+     null
+    ],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 3,
+    "type": "airlock",
+    "position": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 4,
+    "type": "core-node",
+    "position": {
+     "x": 0,
+     "y": -1
+    },
+    "rotation": 270,
+    "slots": [
+     "oxygen-generator"
+    ],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 5,
+    "type": "airlock",
+    "position": {
+     "x": 0,
+     "y": 2
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 6,
+    "type": "docking-node",
+    "position": {
+     "x": 0,
+     "y": -2
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 7,
+    "type": "core-node",
+    "position": {
+     "x": -1,
+     "y": 0
+    },
+    "rotation": 90,
+    "slots": [
+     null
+    ],
+    "hardpoints": [],
+    "crew": 1
+   },
+   {
+    "id": 8,
+    "type": "lab",
+    "position": {
+     "x": -3,
+     "y": 0
+    },
+    "rotation": 90,
+    "slots": [
+     null,
+     null,
+     "data-storage",
+     "oxygen-generator"
+    ],
+    "hardpoints": [
+     null,
+     "roll-out-solar"
+    ],
+    "crew": 1
+   },
+   {
+    "id": 9,
+    "type": "core-node",
+    "position": {
+     "x": 2,
+     "y": 0
+    },
+    "rotation": 270,
+    "slots": [
+     null
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 10,
+    "type": "core-node",
+    "position": {
+     "x": -1,
+     "y": 1
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 11,
+    "type": "lab",
+    "position": {
+     "x": 2,
+     "y": 1
+    },
+    "rotation": 180,
+    "slots": [
+     "lab-rack",
+     null,
+     "water-recycler",
+     "data-storage"
+    ],
+    "hardpoints": [
+     null,
+     "solar-panel"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 12,
+    "type": "lab",
+    "position": {
+     "x": 3,
+     "y": -1
+    },
+    "rotation": 270,
+    "slots": [
+     "data-storage",
+     "water-recycler",
+     null,
+     null
+    ],
+    "hardpoints": [
+     "shielding",
+     "shielding"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 13,
+    "type": "expandable",
+    "position": {
+     "x": -4,
+     "y": 1
+    },
+    "rotation": 180,
+    "slots": [
+     "data-storage",
+     "lab-rack"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 14,
+    "type": "docking-hub",
+    "position": {
+     "x": 0,
+     "y": -3
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 15,
+    "type": "lab",
+    "position": {
+     "x": -1,
+     "y": -5
+    },
+    "rotation": 180,
+    "slots": [
+     "water-recycler",
+     "battery",
+     null,
+     null
+    ],
+    "hardpoints": [
+     "deployable-radiator",
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 16,
+    "type": "truss",
+    "position": {
+     "x": 3,
+     "y": 3
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [
+     null,
+     "deployable-radiator",
+     "solar-panel",
+     "deployable-radiator"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 17,
+    "type": "airlock",
+    "position": {
+     "x": -1,
+     "y": -6
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 18,
+    "type": "habitat",
+    "position": {
+     "x": 5,
+     "y": -2
+    },
+    "rotation": 270,
+    "slots": [
+     "data-storage",
+     "data-storage",
+     "lab-rack",
+     "oxygen-generator"
+    ],
+    "hardpoints": [
+     null,
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 19,
+    "type": "core-node",
+    "position": {
+     "x": 8,
+     "y": -2
+    },
+    "rotation": 0,
+    "slots": [
+     "oxygen-generator"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 20,
+    "type": "core-node",
+    "position": {
+     "x": 9,
+     "y": -2
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 21,
+    "type": "large-payload",
+    "position": {
+     "x": 1,
+     "y": -3
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 22,
+    "type": "corridor",
+    "position": {
+     "x": -1,
+     "y": 2
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [
+     "deployable-radiator",
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 23,
+    "type": "core-node",
+    "position": {
+     "x": 9,
+     "y": -3
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 24,
+    "type": "expandable",
+    "position": {
+     "x": 3,
+     "y": 6
+    },
+    "rotation": 90,
+    "slots": [
+     "oxygen-generator",
+     "data-storage"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 25,
+    "type": "truss",
+    "position": {
+     "x": 8,
+     "y": -4
+    },
+    "rotation": 270,
+    "slots": [],
+    "hardpoints": [
+     "shielding",
+     null,
+     "antenna",
+     null
+    ],
+    "crew": 0
+   },
+   {
+    "id": 26,
+    "type": "corridor",
+    "position": {
+     "x": -1,
+     "y": -9
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [
+     "antenna",
+     "deployable-radiator"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 27,
+    "type": "core-node",
+    "position": {
+     "x": 8,
+     "y": -1
+    },
+    "rotation": 90,
+    "slots": [
+     null
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 28,
+    "type": "airlock",
+    "position": {
+     "x": 2,
+     "y": -1
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 29,
+    "type": "truss",
+    "position": {
+     "x": -1,
+     "y": -12
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [
+     null,
+     "roll-out-solar",
+     "shielding",
+     "antenna"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 30,
+    "type": "life-support",
+    "position": {
+     "x": -1,
+     "y": -14
+    },
+    "rotation": 180,
+    "slots": [
+     "data-storage",
+     "lab-rack",
+     null
+    ],
+    "hardpoints": [
+     "solar-panel",
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 31,
+    "type": "core-node",
+    "position": {
+     "x": 7,
+     "y": -4
+    },
+    "rotation": 0,
+    "slots": [
+     "data-storage"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 32,
+    "type": "core-node",
+    "position": {
+     "x": 10,
+     "y": -2
+    },
+    "rotation": 90,
+    "slots": [
+     "oxygen-generator"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 33,
+    "type": "expandable",
+    "position": {
+     "x": 9,
+     "y": -1
+    },
+    "rotation": 90,
+    "slots": [
+     "oxygen-generator",
+     "lab-rack"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 34,
+    "type": "lab",
+    "position": {
+     "x": 4,
+     "y": 3
+    },
+    "rotation": 270,
+    "slots": [
+     "oxygen-generator",
+     "battery",
+     "water-recycler",
+     "data-storage"
+    ],
+    "hardpoints": [
+     "radiator",
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 35,
+    "type": "core-node",
+    "position": {
+     "x": 10,
+     "y": -3
+    },
+    "rotation": 270,
+    "slots": [
+     null
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 36,
+    "type": "docking-node",
+    "position": {
+     "x": 2,
+     "y": 4
+    },
+    "rotation": 90,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 37,
+    "type": "core-node",
+    "position": {
+     "x": 7,
+     "y": -5
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 38,
+    "type": "truss",
+    "position": {
+     "x": 6,
+     "y": -6
+    },
+    "rotation": 270,
+    "slots": [],
+    "hardpoints": [
+     "shielding",
+     "solar-panel",
+     "solar-panel",
+     null
+    ],
+    "crew": 0
+   },
+   {
+    "id": 39,
+    "type": "lab",
+    "position": {
+     "x": -3,
+     "y": -11
+    },
+    "rotation": 270,
+    "slots": [
+     "oxygen-generator",
+     "oxygen-generator",
+     "oxygen-generator",
+     "battery"
+    ],
+    "hardpoints": [
+     "solar-panel",
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 40,
+    "type": "docking-hub",
+    "position": {
+     "x": 5,
+     "y": -6
+    },
+    "rotation": 270,
+    "slots": [
+     "water-recycler"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 41,
+    "type": "large-payload",
+    "position": {
+     "x": 5,
+     "y": -5
+    },
+    "rotation": 270,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 42,
+    "type": "airlock",
+    "position": {
+     "x": 9,
+     "y": -5
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 43,
+    "type": "lab",
+    "position": {
+     "x": 8,
+     "y": 0
+    },
+    "rotation": 0,
+    "slots": [
+     "data-storage",
+     "oxygen-generator",
+     "lab-rack",
+     "oxygen-generator"
+    ],
+    "hardpoints": [
+     "solar-panel",
+     "radiator"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 44,
+    "type": "habitat",
+    "position": {
+     "x": 9,
+     "y": -7
+    },
+    "rotation": 270,
+    "slots": [
+     "data-storage",
+     "data-storage",
+     "lab-rack",
+     "lab-rack"
+    ],
+    "hardpoints": [
+     null,
+     "roll-out-solar"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 45,
+    "type": "airlock",
+    "position": {
+     "x": 10,
+     "y": -1
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 46,
+    "type": "life-support",
+    "position": {
+     "x": 7,
+     "y": -3
+    },
+    "rotation": 270,
+    "slots": [
+     null,
+     "battery",
+     "water-recycler"
+    ],
+    "hardpoints": [
+     null,
+     null
+    ],
+    "crew": 0
+   },
+   {
+    "id": 47,
+    "type": "truss",
+    "position": {
+     "x": 11,
+     "y": -2
+    },
+    "rotation": 270,
+    "slots": [],
+    "hardpoints": [
+     "shielding",
+     "deployable-radiator",
+     "antenna",
+     "shielding"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 48,
+    "type": "airlock",
+    "position": {
+     "x": 9,
+     "y": 2
+    },
+    "rotation": 0,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 49,
+    "type": "docking-node",
+    "position": {
+     "x": 0,
+     "y": -11
+    },
+    "rotation": 270,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   },
+   {
+    "id": 50,
+    "type": "core-node",
+    "position": {
+     "x": -4,
+     "y": -10
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 0
+   }
+  ],
+  "nextModuleId": 51,
+  "batteries": {},
+  "powerLoadsRunning": {},
+  "air": {},
+  "water": {},
+  "temperature": {},
+  "data": {},
+  "downlinked": 0,
+  "dataLost": 0,
+  "challenge": null,
+  "redTicks": {},
+  "offline": [],
+  "abandoned": false,
+  "abandonedBecause": null,
+  "pressure": {},
+  "leaks": [],
+  "closedHatches": [],
+  "damaged": [],
+  "wear": {},
+  "fires": [],
+  "burntOut": [],
+  "difficulty": "standard",
+  "campaign": null
+ }
+}
