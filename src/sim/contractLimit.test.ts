@@ -35,30 +35,30 @@ function offering(count: number, crew: number, missionControl = false): Station 
 const acceptAll = (station: Station, ids: number[]) => ids.reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), station);
 
 describe("the contract limit", () => {
-  it("is one, plus one for every 2 crew aboard", () => {
-    expect(BOARD).toMatchObject({ limitBase: 1, crewPerContract: 2, missionControlContracts: 2 });
-    expect(campaignOf(offering(1, 0))?.runningLimit).toBe(1);
-    expect(campaignOf(offering(1, 1))?.runningLimit).toBe(1);
-    expect(campaignOf(offering(1, 2))?.runningLimit).toBe(2);
-    expect(campaignOf(offering(1, 5))?.runningLimit).toBe(3);
-    expect(campaignOf(offering(1, 6))?.runningLimit).toBe(4);
+  it("is two, plus one for every 2 crew aboard (#204: a 2-crew station runs 3)", () => {
+    expect(BOARD).toMatchObject({ limitBase: 2, crewPerContract: 2, missionControlContracts: 2 });
+    expect(campaignOf(offering(1, 0))?.runningLimit).toBe(2);
+    expect(campaignOf(offering(1, 1))?.runningLimit).toBe(2);
+    expect(campaignOf(offering(1, 2))?.runningLimit).toBe(3);
+    expect(campaignOf(offering(1, 5))?.runningLimit).toBe(4);
+    expect(campaignOf(offering(1, 6))?.runningLimit).toBe(5);
   });
 
   it("refuses one past the limit, saying how many are running and what raises it", () => {
-    const two = acceptAll(offering(3, 2), [100, 101]);
-    expect(campaign(two).contracts).toHaveLength(2);
+    const three = acceptAll(offering(4, 2), [100, 101, 102]);
+    expect(campaign(three).contracts).toHaveLength(3);
 
-    const third = applyCommand(two, { type: "accept-contract", offerId: 102 });
-    expect(third).toMatchObject({ ok: false, reason: "at-limit" });
-    if (!third.ok) expect(third.message).toBe("2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
+    const fourth = applyCommand(three, { type: "accept-contract", offerId: 103 });
+    expect(fourth).toMatchObject({ ok: false, reason: "at-limit" });
+    if (!fourth.ok) expect(fourth.message).toBe("3 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
   });
 
   it("adds 2 with Mission control developed", () => {
-    const four = acceptAll(offering(5, 2, true), [100, 101, 102, 103]);
-    expect(campaignOf(four)?.runningLimit).toBe(4);
+    const five = acceptAll(offering(6, 2, true), [100, 101, 102, 103, 104]);
+    expect(campaignOf(five)?.runningLimit).toBe(5);
 
-    const fifth = applyCommand(four, { type: "accept-contract", offerId: 104 });
-    expect(fifth).toMatchObject({ ok: false, reason: "at-limit", message: "4 contracts are running, the most at once. Every 2 crew aboard raise the limit by one." });
+    const sixth = applyCommand(five, { type: "accept-contract", offerId: 105 });
+    expect(sixth).toMatchObject({ ok: false, reason: "at-limit", message: "5 contracts are running, the most at once. Every 2 crew aboard raise the limit by one." });
   });
 
   it("Mission control is a chapter 2 unlock with something to develop, described by what it adds", () => {
@@ -68,7 +68,7 @@ describe("the contract limit", () => {
   });
 
   it("contracts running over a new, lower limit carry on", () => {
-    // Four running with 6 crew; then the crew drop to 2.
+    // Four running with 6 crew; then the crew drop to 2, a limit of 3.
     const four = acceptAll(offering(5, 6), [100, 101, 102, 103]);
     const fewer = { ...four, modules: four.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 2 } : m)) };
     const loaded = loadStation(saveStation(fewer));

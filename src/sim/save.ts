@@ -543,6 +543,7 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.complication === undefined ? {} : { complication: readComplication(k.complication, `${field}.complication`, terms) }),
     ...(k.starter === true ? { starter: true } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
+    ...(k.opens === undefined ? {} : { opens: wholeNumber(k.opens, `${field}.opens`) }),
     // Contracts saved before sponsor tiers (#145) have no tier, bonus or pitch.
     ...(k.tier === undefined
       ? {}

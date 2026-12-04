@@ -428,7 +428,7 @@ describe("the Escalation (rule R17)", () => {
     expect(ESCALATION.lengthOrbits).toEqual({ min: 4, max: 8 });
     expect(ESCALATION.neutralSurcharge).toBe(0.25);
     expect(Object.values(LAUNCH_VEHICLES).filter((v) => v.maker === "neutral").length).toBeGreaterThan(0);
-    expect(CHAPTERS[4]?.milestones.at(-1)).toMatchObject({ kind: "interestHeld", atLeast: 85, orbits: 5 });
+    expect(CHAPTERS[4]?.milestones.at(-1)).toMatchObject({ kind: "interestHeld", atLeast: 80, orbits: 5 });
   });
 });
 

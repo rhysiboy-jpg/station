@@ -83,7 +83,7 @@ describe("chapter 2", () => {
     expect(boards(2).some((k) => k.kind === "research")).toBe(true);
   });
 
-  it("ticks off a docked and hooked-up lab, two experiments delivered, and 4 crew, then is finished", () => {
+  it("ticks off a docked and hooked-up lab, four experiments delivered (#204), and 4 crew, then is finished", () => {
     const base = inChapter2();
     const lab = { id: 9, type: "lab" as const, position: { x: -1, y: -2 }, rotation: 0 as const, slots: [null, null, null, null], hardpoints: [null, null], crew: 2 };
     // 4 crew: the 2 in the habitat and 2 in the lab; one experiment delivered so far.
@@ -91,7 +91,9 @@ describe("chapter 2", () => {
     const later = advance(station, 1);
     expect(milestones(later)).toEqual([true, false, true]);
 
-    const done = advance(withCampaign(later, { completed: [{ id: "cool-flames", kind: "research" as const }, { id: "protein-crystals", kind: "research" as const }] }), 1);
+    const four = ["cool-flames", "protein-crystals", "sleep-study", "bone-cells"].map((id) => ({ id, kind: "research" as const }));
+    expect(milestones(advance(withCampaign(later, { completed: four.slice(0, 3) }), 1))).toEqual([true, false, true]);
+    const done = advance(withCampaign(later, { completed: four }), 1);
     expect(report(done).chapter).toBe(3);
     expect(report(done).news.at(-1)?.text).toMatch(/Science station/);
   });

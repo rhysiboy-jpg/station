@@ -222,11 +222,11 @@ test("in a campaign, a running contract shows its time used, a light per hold, a
 test("in a campaign, at the contract limit an offer can't be accepted, and the board says why (#123, #143)", async ({ page }) => {
   await load(page, atContractLimit(), "full.json");
   const contracts = await win(page, "contracts");
-  const offer = contracts.locator(".offer", { hasText: "Study 2" });
+  const offer = contracts.locator(".offer", { hasText: "Study 3" });
   const accept = offer.getByRole("button", { name: "Accept" });
   await expect(accept).toBeDisabled();
-  await expect(accept).toHaveAttribute("title", "2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
-  await expect(contracts).toContainText("Running 2 of 2 at most.");
+  await expect(accept).toHaveAttribute("title", "3 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.");
+  await expect(contracts).toContainText("Running 3 of 3 at most.");
 });
 
 test("in a campaign, the Money window breaks each orbit's money down, a payout and funding included (#122)", async ({ page }) => {
@@ -425,7 +425,7 @@ test("in a campaign, hovering an offer shows its detail beside the window, and a
   await load(page, atContractLimit(), "full.json");
   const contracts = await win(page, "contracts");
   const detail = page.locator("#offer-detail");
-  const offer = contracts.locator(".offer", { hasText: "Study 2" });
+  const offer = contracts.locator(".offer", { hasText: "Study 3" });
   await expect(detail).toBeHidden();
   // The face: pay and one Needs verdict, no brief.
   await expect(offer.locator(".pay")).toHaveText("pays $4.0M");
@@ -434,7 +434,7 @@ test("in a campaign, hovering an offer shows its detail beside the window, and a
 
   await offer.hover();
   await expect(detail).toBeVisible();
-  await expect(detail.locator("h2")).toHaveText("Study 2");
+  await expect(detail.locator("h2")).toHaveText("Study 3");
   await expect(detail.locator(".needs-list")).toContainText("✓ 2 crew");
   await expect(detail.locator(".terms")).toContainText("20 orbits · fee $1.0M if it's missed");
   // Beside the window, not over it.

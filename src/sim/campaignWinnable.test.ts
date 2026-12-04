@@ -65,10 +65,39 @@ const report = (station: Station) => {
 const crewAboard = (s: Station) => s.modules.reduce((sum, m) => sum + m.crew, 0);
 const has = (s: Station, type: ModuleTypeId) => s.modules.some((m) => m.type === type);
 
+/**
+ * Pacing (#204): the orbits in which the autopilot made a real decision, and
+ * the orbit each chapter began, for the campaign played chapter by chapter.
+ * Re-placing an experiment and toggling a hatch are routine, not decisions.
+ */
+const pace = { decisions: new Set<number>(), chapterStarts: new Map<number, number>() };
+const ROUTINE: Command["type"][] = ["assign-experiment", "toggle-hatch"];
+/** Whether play() is recording into `pace` now. */
+let pacing = false;
+
 /** Applies a command if the game accepts it; a refused one changes nothing. */
 function tryRun(station: Station, command: Command): Station {
   const result = applyCommand(station, command);
+  if (pacing && result.ok && !ROUTINE.includes(command.type)) pace.decisions.add(Math.floor(station.tick / TICKS_PER_ORBIT));
   return result.ok ? result.station : station;
+}
+
+/** A chapter's pace: its orbits, those with no decision, and the longest run of them in a row. */
+function paceOf(chapter: number): { orbits: number; idle: number; longestGap: number } {
+  const from = pace.chapterStarts.get(chapter) ?? 0;
+  const to = pace.chapterStarts.get(chapter + 1) ?? from;
+  let idle = 0;
+  let gap = 0;
+  let longestGap = 0;
+  for (let orbit = from; orbit < to; orbit++) {
+    if (pace.decisions.has(orbit)) gap = 0;
+    else {
+      idle += 1;
+      gap += 1;
+      longestGap = Math.max(longestGap, gap);
+    }
+  }
+  return { orbits: to - from, idle, longestGap };
 }
 
 const STEP = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] } as const;
@@ -128,23 +157,36 @@ function trussPort(station: Station): { position: { x: number; y: number }; rota
   return best;
 }
 
+/** From chapter 5, the index of a reward choice that pays in public interest, if the contract offers one. */
+function interestChoice(station: Station, k: Contract): number | undefined {
+  if (report(station).chapter < 5) return undefined;
+  const i = k.rewardChoices?.findIndex((r) => r.kind === "interest") ?? -1;
+  return i < 0 ? undefined : i;
+}
+
 /** Whether a contract's holds are met right now, and its goals reachable. */
 function canMeet(station: Station, k: Contract): boolean {
   // Breakthrough programmes are the chapter 5 autopilot's to choose.
   if (k.breakthrough) return false;
+  // Once interest is a milestone (chapter 4 on), work the news would be unkind about isn't worth its pay.
+  if (k.controversial && report(station).chapter >= 4) return false;
   if (k.kind === "research") {
     // Experiments run in lab racks fitted in a lab.
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
     return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research").length < 2;
   }
-  // From chapter 5, where interest is hard to hold (#203), other work takes one slot at most: the rest are kept for research.
-  if (report(station).chapter >= 5 && report(station).contracts.filter((r) => r.contract.kind !== "research").length >= 1) return false;
+  // From chapter 5, where interest is hard to hold (#203), other work takes one slot at most: the rest are kept for
+  // research, and for work that pays in interest.
+  if (report(station).chapter >= 5 && interestChoice(station, k) === undefined && report(station).contracts.filter((r) => r.contract.kind !== "research").length >= 1) return false;
   const power = powerOf(station);
   const antenna = station.modules.some((m) => m.hardpoints.includes("antenna"));
   return (
     k.holds.every((h) => {
-      // Layout-based holds: the autopilot leaves those to the player.
-      if (h.kind !== "crew" && h.kind !== "racks" && h.kind !== "coolerThan") return false;
+      // Layout-based holds it leaves to the player, except in chapter 2's waits for the lab and its racks (#204),
+      // where it takes on those already met, and hosts payloads (it docks them at the first port that fits), as a
+      // player filling the wait would. Fitted work needs something bought first.
+      const layout = h.kind !== "crew" && h.kind !== "racks" && h.kind !== "coolerThan";
+      if (layout && (report(station).chapter !== 2 || h.kind === "fitted")) return false;
       const reading = holdReading(station, h, power);
       // A little margin on cooling, so a warm moment doesn't break it straight away.
       return h.kind === "coolerThan" ? reading.value < h.celsius - 0.5 : reading.met;
@@ -166,7 +208,8 @@ function decide(station: Station, options = { launches: true }): Station {
   for (const k of c.contracts) if (k.retainer?.free) s = tryRun(s, { type: "abandon-contract", contractId: k.id });
 
   // Contracts it can meet.
-  for (const offer of report(s).board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
+  // From chapter 5, where interest is the goal and money piles up, it takes public interest where a reward offers the choice.
+  for (const offer of report(s).board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId, reward: interestChoice(s, offer.contract) });
 
   // One launch at a time, for the soonest window.
   const window = report(s).windows[0] ?? 0;
@@ -181,8 +224,8 @@ function decide(station: Station, options = { launches: true }): Station {
     if (c.chapter === 1 && c.cargo.equipment["data-storage"] === undefined && !s.modules.some((m) => m.slots.includes("data-storage"))) {
       s = order("light-cargo", { equipment: { "data-storage": 1 }, food: 30, water: 0 });
     } else if (c.chapter >= 2 && !lab) {
-      // Save up for the lab first: experiments need one.
-      if (money > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
+      // Save up for the lab first: experiments need one. The Lab partnership's launch credit pays toward it (#204).
+      if (money + (s.campaign?.launchCredit ?? 0) > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
     } else if (c.chapter >= 2 && racks === 0 && money > 60) {
       // Lab racks for experiments, an antenna to send results, a radiator for their heat, batteries for the night.
       s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, battery: 2 }, food: 60, water: 20 });
@@ -244,10 +287,13 @@ function decide(station: Station, options = { launches: true }): Station {
     }
   }
 
-  // Crew to the lab to tend its racks: one from the habitat, and any newly arrived.
+  // Crew to the lab to tend its racks: one from the habitat, or from wherever they are if it's gone offline;
+  // and any newly arrived.
   const labModule = s.modules.find((m) => m.type === "lab" && !m.attachment);
   if (labModule && labModule.crew === 0) {
-    const from = s.modules.find((m) => m.type === "habitat" && m.crew > 0);
+    const from =
+      s.modules.find((m) => m.type === "habitat" && m.crew > 0) ??
+      s.modules.find((m) => m.id !== labModule.id && !m.attachment && m.type !== "crew-vehicle" && m.crew > 0);
     if (from) s = tryRun(s, { type: "move-crew", from: from.id, to: labModule.id });
   }
 
@@ -324,7 +370,9 @@ function decide3(station: Station): Station {
       s = next;
     }
   }
-  for (const leak of s.leaks) {
+  // Small leaks first: they're quick to patch, and the modules the crew live in shouldn't bleed out while a
+  // big hole elsewhere takes its time.
+  for (const leak of [...s.leaks].sort((x, y) => (x.size === "small" ? 0 : 1) - (y.size === "small" ? 0 : 1))) {
     s = leak.found ? tryRun(s, { type: "queue-patch", moduleId: leak.moduleId }) : tryRun(s, { type: "queue-find-leak", moduleId: leak.moduleId });
   }
   const leaking = new Set(s.leaks.map((l) => l.moduleId));
@@ -358,7 +406,8 @@ function decide3(station: Station): Station {
   const r = report(s);
   if (r.launches.length === 0) {
     const shields = Math.max(0, Math.min(4, frontHardpoints(s).length - (r.cargo.equipment.shielding ?? 0)));
-    const spares = (r.cargo.spares ?? 0) < 60 ? 100 : 0;
+    // Enough in hand for a large leak and two small ones at once, as a debris pass can leave (#204).
+    const spares = (r.cargo.spares ?? 0) < 100 ? 100 : 0;
     const vehicle = shields > 0 && r.money > LAUNCH_VEHICLES["medium-cargo"].price + 10 ? "medium-cargo" : "light-cargo";
     if ((spares > 0 || vehicle === "medium-cargo") && r.money > LAUNCH_VEHICLES[vehicle].price + 5) {
       s = tryRun(s, { type: "order-launch", vehicle, window: r.windows[0] ?? 0, manifest: { equipment: vehicle === "medium-cargo" ? { shielding: shields } : {}, food: 60, water: 20, spares } });
@@ -534,9 +583,9 @@ function decide5(station: Station): Station {
     if (!tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: report(s).windows[0] ?? 0, manifest: { equipment: {}, food: 10, water: 0 } }).campaign?.launches.some((l) => l.vehicle === "module-carrier")) watch5.refusedGrounded += 1;
   }
   watch5.peakInterest = Math.max(watch5.peakInterest, report(s).publicInterest);
-  // The longest spell at 85 or more before the Breakthrough (#203): it shouldn't reach the milestone's 5 orbits.
+  // The longest spell at 80 or more before the Breakthrough (#203): it shouldn't reach the milestone's 5 orbits.
   if (!s.campaign?.breakthrough?.delivered.length) {
-    watch5.highSince = report(s).publicInterest >= 85 ? (watch5.highSince ?? s.tick) : undefined;
+    watch5.highSince = report(s).publicInterest >= 80 ? (watch5.highSince ?? s.tick) : undefined;
     if (watch5.highSince !== undefined) watch5.longestHighBefore = Math.max(watch5.longestHighBefore, (s.tick - watch5.highSince) / TICKS_PER_ORBIT);
   }
   return decide4(s);
@@ -547,23 +596,29 @@ function decide5(station: Station): Station {
  * or the orbit budget runs out. Yields every orbit: a long synchronous run
  * starves the test worker, which then can't report back to the runner.
  */
-async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide, from?: Station): Promise<Station> {
+async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide, from?: Station, record = false): Promise<Station> {
   let s = from ?? createCampaign(seed);
   const step = TICKS_PER_ORBIT / 10;
   for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) {
+    if (record && !pace.chapterStarts.has(report(s).chapter)) pace.chapterStarts.set(report(s).chapter, Math.floor(s.tick / TICKS_PER_ORBIT));
+    pacing = record;
     s = advance(autopilot(s), step);
+    pacing = false;
     if (i % 10 === 9) await new Promise((resolve) => setTimeout(resolve, 0));
   }
+  if (record && !pace.chapterStarts.has(report(s).chapter)) pace.chapterStarts.set(report(s).chapter, Math.floor(s.tick / TICKS_PER_ORBIT));
   return s;
 }
 
 /** Chapters 1 and 2, played once and shared; then chapter 3. */
 let chapters12: Promise<Station> | undefined;
-const throughChapter2 = () => (chapters12 ??= play(1, (s) => report(s).chapter > 2, 400));
+const throughChapter2 = () => (chapters12 ??= play(1, (s) => report(s).chapter > 2, 400, decide, undefined, true));
 let chapter3: Promise<Station> | undefined;
-const throughChapter3 = () => (chapter3 ??= throughChapter2().then((start) => play(1, (s) => report(s).chapter > 3, 150, decide3, start)));
+const throughChapter3 = () => (chapter3 ??= throughChapter2().then((start) => play(1, (s) => report(s).chapter > 3, 150, decide3, start, true)));
 let chapter4: Promise<Station> | undefined;
-const throughChapter4 = () => (chapter4 ??= throughChapter3().then((start) => play(1, (s) => report(s).chapter > 4, 200, decide4, start)));
+const throughChapter4 = () => (chapter4 ??= throughChapter3().then((start) => play(1, (s) => report(s).chapter > 4, 200, decide4, start, true)));
+let chapter5: Promise<Station> | undefined;
+const throughChapter5 = () => (chapter5 ??= throughChapter4().then((start) => play(1, (s) => report(s).chapter > 5, 300, decide5, start, true)));
 
 /** A save made anywhere in the campaign loads again (#189: every sponsor it names is one the game knows). */
 const reloads = (s: Station) => expect(loadStation(saveStation(s))).toMatchObject({ ok: true });
@@ -586,6 +641,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // (the autopilot ends them after their term), rush offers, programmes and a board that mixes kinds.
     // Orbit 119 with $19.9M later on 2026-12-03, with chapter 3 (#154 to #160) in the build.
     // Orbit 119 with $19.8M on 2026-12-04, once public interest fades faster the higher it is (#171).
+    // Orbit 63 with $40.5M on 2026-12-04 with chapter 2 pacing (#204): the Lab partnership's credit, a limit of
+    // 3 contracts for 2 crew, met layout work and hosted payloads to fill the waits, and four experiments to deliver.
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
     reloads(end);
@@ -633,9 +690,9 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(end.campaign?.standDown?.through).toBe(true);
   });
 
-  it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 85", async () => {
+  it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 80", async () => {
     const start = await throughChapter4();
-    const end = await play(1, (s) => report(s).chapter > 5, 300, decide5, start);
+    const end = await throughChapter5();
     const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
     // How long it took, for balancing: orbit 251, 42 orbits after chapter 4, with $514.8M and 94 interest on
     // 2026-12-04: the Aster Accord's programme met step by step, the Long run lit through every eclipse, and
@@ -644,9 +701,11 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // with $417.5M on 2026-12-04 once hot steps (#200) made it wait about 5 orbits for a truss of radiators.
     // Orbit 257, 48 orbits after chapter 4, with $260.0M on 2026-12-04 with late pressure (#203): rises shrink
     // above 70, specialists cost twice as much, and it buys a truss of solar panels and radiators as the programme starts.
+    // Orbit 199, 45 orbits after chapter 4, with $206.5M on 2026-12-04 with chapter 2 pacing (#204): about 60 orbits
+    // sooner, and the hold after the Breakthrough at 80 (at 85 the Breakthrough landed it at 82 to 86, then it faded).
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
-        report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + ", " + watch5.longestHighBefore.toFixed(1) + " orbits at 85 before the Breakthrough); steps: " + watch5.steps.join("; ") +
+        report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + ", " + watch5.longestHighBefore.toFixed(1) + " orbits at 80 before the Breakthrough); steps: " + watch5.steps.join("; ") +
         "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews; Disinformation " + (watch5.disinformation ? `came, an open-data antenna ${watch5.openData || "never ordered"}, ${watch5.fitted || "never fitted"}` : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + "; " + (watch5.sunFitted || "no solar truss fitted") + ".",
     );
     expect(end.abandoned).toBe(false);
@@ -659,10 +718,20 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // the layout had to change first, with a truss of radiators and solar panels.
     expect(watch5.rebuilt.length).toBeGreaterThan(0);
     // Late pressure (#203): the chapter ends with less than three launches' worth of money (its trusses go up on
-    // module carriers), and the hold at 85 only counts after the Breakthrough.
+    // module carriers), and the hold at 80 only counts after the Breakthrough.
     expect(report(end).money).toBeLessThan(3 * LAUNCH_VEHICLES["module-carrier"].price);
     // Scrutiny came, and was answered (#201).
     expect(watch5.reviews).toBeGreaterThan(0);
+  });
+
+  // Pacing (#204). The one long wait is early in chapter 2, saving for the lab once the Lab partnership's credit
+  // is in: with 2 contracts running and no lab or antenna, nothing on the board fits, for 7 orbits. An antenna on
+  // chapter 1's first cargo closes it, but leaves chapter 3 short of money for chapter 4's first failures.
+  it("keeps a decision about every orbit (#204): no chapter waits more than 7 orbits in a row, most no more than 5", async () => {
+    await throughChapter5();
+    const paces = [1, 2, 3, 4, 5].map((chapter) => ({ chapter, ...paceOf(chapter) }));
+    console.log("Pace: " + paces.map((p) => `chapter ${p.chapter} ${p.orbits} orbits, ${p.idle} with no decision, longest gap ${p.longestGap}`).join("; ") + ".");
+    for (const p of paces) expect(p.longestGap, `chapter ${p.chapter}`).toBeLessThanOrEqual(p.chapter === 2 ? 7 : 5);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

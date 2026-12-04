@@ -98,6 +98,7 @@ export function cargoArrivingSoon(): Station {
 export function atContractLimit(): Station {
   const base = createCampaign(7);
   const c = base.campaign as NonNullable<typeof base.campaign>;
-  const board = Array.from({ length: 4 }, (_, i) => ({ offerId: 80 + i, contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, orbits: 20 } }));
-  return play({ ...base, campaign: { ...c, board } }, ...[80, 81].map((offerId) => ({ type: "accept-contract" as const, offerId })));
+  const board = Array.from({ length: 5 }, (_, i) => ({ offerId: 80 + i, contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, orbits: 20 } }));
+  // 2 crew: a limit of 3 (#204).
+  return play({ ...base, campaign: { ...c, board } }, ...[80, 81, 82].map((offerId) => ({ type: "accept-contract" as const, offerId })));
 }

@@ -576,7 +576,10 @@ export const templatesFor = (chapter: number) => CONTRACT_TEMPLATES.filter((t) =
 export const starters = (): Contract[] => CONTRACTS.filter((k) => "starter" in k && k.starter);
 
 /** Story contracts: the hand-written ones, offered in their chapter (or any, without one). */
-export const storiesFor = (chapter: number): Contract[] => CONTRACTS.filter((k) => !("fromChapter" in k) || k.fromChapter <= chapter);
+export const storiesFor = (chapter: number): Contract[] => CONTRACTS.filter((k) => !("opens" in k) && (!("fromChapter" in k) || k.fromChapter <= chapter));
+
+/** The hand-written contract that opens a chapter's fresh board, if it has one (#204). */
+export const openersFor = (chapter: number): Contract[] => CONTRACTS.filter((k) => "opens" in k && k.opens === chapter);
 
 /**
  * Whether the station has room to do a Build template's work: a step beyond
