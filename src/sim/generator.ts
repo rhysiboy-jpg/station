@@ -159,7 +159,19 @@ const REWARDS: Record<ContractWork, LeaningReward> = { service: "reliability", b
  * National, one Flagship), each with a leaning, drawn from its seed, the same
  * every time.
  */
-export function sponsorsFor(seed: number): Sponsor[] {
+export function sponsorsFor(seed: number): readonly Sponsor[] {
+  const known = casts.get(seed);
+  if (known) return known;
+  const cast = castFor(seed);
+  // Kept per seed: the cast is looked up every tick once the blocs run (#182).
+  if (casts.size >= 8) casts.delete(casts.keys().next().value as number);
+  casts.set(seed, cast);
+  return cast;
+}
+
+const casts = new Map<number, readonly Sponsor[]>();
+
+function castFor(seed: number): readonly Sponsor[] {
   const { draw } = randomStream((seed ^ 0x5bd1e995) >>> 0);
   const pick = <T>(list: readonly T[]) => list[Math.floor(draw() * list.length)] as T;
   const cast: Sponsor[] = [];
@@ -172,10 +184,10 @@ export function sponsorsFor(seed: number): Sponsor[] {
       const works = [...WORKS];
       const main = works.splice(Math.floor(draw() * works.length), 1)[0] as ContractWork;
       const second = works[Math.floor(draw() * works.length)] as ContractWork;
-      cast.push({ kind, tier, first: first as string, last: pick(words.last[tier]), works: [main, second], rewards: REWARDS[main] });
+      cast.push(Object.freeze({ kind, tier, first: first as string, last: pick(words.last[tier]), works: [main, second], rewards: REWARDS[main] }));
     }
   }
-  return cast;
+  return Object.freeze(cast);
 }
 
 /** Whether public interest has opened a sponsor tier. */
@@ -185,7 +197,7 @@ export const tierOpen = (tier: SponsorTier, publicInterest: number) => publicInt
  * A sponsor by name: a story contract's, or one of the cast (a company by its
  * first word, whatever its trade). Undefined for a name neither knows.
  */
-export function sponsorByName(cast: Sponsor[], name: string): ({ tier: SponsorTier } & Leaning) | undefined {
+export function sponsorByName(cast: readonly Sponsor[], name: string): ({ tier: SponsorTier } & Leaning) | undefined {
   const story = STORY_SPONSORS[name];
   if (story) return story;
   return (
@@ -344,7 +356,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
  * Fills a template in for the station. `draw` gives numbers in [0, 1) from the
  * campaign's seeded generator; `serial` makes the contract's id unique.
  */
-export function generateContract(template: ContractTemplate, cap: Capability, cast: Sponsor[], draw: () => number, serial: number): Contract {
+export function generateContract(template: ContractTemplate, cap: Capability, cast: readonly Sponsor[], draw: () => number, serial: number): Contract {
   const between = ([lo, hi]: [number, number]) => lo + Math.floor(draw() * (hi - lo + 1));
   const orbits = between(template.orbits);
   const blanks: Record<string, string> = { orbits: String(orbits) };
@@ -489,7 +501,7 @@ function asRetainer(k: Contract, sizedFor: number): Contract {
  * A Rush offer (#149): a Service template's contract sized for RUSH.orbits,
  * paying RUSH.pay times as much, with no choice of reward.
  */
-export function rushContract(template: ContractTemplate, cap: Capability, cast: Sponsor[], draw: () => number, serial: number): Contract {
+export function rushContract(template: ContractTemplate, cap: Capability, cast: readonly Sponsor[], draw: () => number, serial: number): Contract {
   const k = generateContract({ ...template, orbits: RUSH.orbits }, cap, cast, draw, serial);
   const { rewardChoices: _r, ...plain } = k;
   return { ...plain, rush: true, reward: { ...k.reward, money: halfMillion(k.reward.money * RUSH.pay) } };

@@ -18,7 +18,7 @@ type Campaignish = Pick<CampaignState, "seed" | "chapter" | "standing"> & { stra
 export const blocsRun = (c: Pick<CampaignState, "chapter"> | null | undefined): boolean => (c?.chapter ?? 0) >= RIVALRY.fromChapter;
 
 /** A cast sponsor by a contract's sponsor name (a company's name carries its trade). */
-function castMember(cast: Sponsor[], name: string): Sponsor | undefined {
+function castMember(cast: readonly Sponsor[], name: string): Sponsor | undefined {
   return (
     cast.find((s) => s.kind !== "company" && sponsorName(s) === name) ??
     cast.find((s) => s.kind === "company" && name.startsWith(`${s.first} `) && (s.last === "" ? name.split(" ").length === 2 : name.endsWith(` ${s.last}`)))
@@ -27,6 +27,8 @@ function castMember(cast: Sponsor[], name: string): Sponsor | undefined {
 
 const keyOf = (s: Sponsor) => `${s.kind}:${s.first}`;
 const split = new Map<number, Map<string, BlocId>>();
+/** Each sponsor name's bloc, per seed: looked up every tick from chapter 5 (#182). */
+const blocsByName = new Map<number, Map<string, BlocId | null>>();
 
 /**
  * Who belongs to which bloc, by the seed: the National and Flagship sponsors
@@ -61,8 +63,17 @@ export function blocOf(c: Pick<CampaignState, "seed" | "chapter"> | null | undef
   if (!c || !blocsRun(c)) return null;
   const members = blocSplit(c.seed);
   if (STORY_SPONSORS[name]) return members.get(name) ?? null;
+  let names = blocsByName.get(c.seed);
+  if (!names) {
+    names = new Map();
+    blocsByName.set(c.seed, names);
+  }
+  const known = names.get(name);
+  if (known !== undefined) return known;
   const s = castMember(sponsorsFor(c.seed), name);
-  return s ? (members.get(keyOf(s)) ?? null) : null;
+  const bloc = s ? (members.get(keyOf(s)) ?? null) : null;
+  names.set(name, bloc);
+  return bloc;
 }
 
 /** A bloc's Standing: the best among its sponsors met, 0 (new) if none. */

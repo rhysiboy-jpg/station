@@ -46,7 +46,7 @@ const stream = (seed: number) => {
 };
 
 /** Contracts generated from every template, many times, at this public interest, from this cast. */
-function made(publicInterest: number, cast: Sponsor[] = sponsorsFor(1)): Contract[] {
+function made(publicInterest: number, cast: readonly Sponsor[] = sponsorsFor(1)): Contract[] {
   const cap = { ...capabilityOf(createCampaign(1)), publicInterest };
   return CONTRACT_TEMPLATES.flatMap((t) => Array.from({ length: 40 }, (_, i) => generateContract(t, cap, cast, stream(i + 1), i)));
 }
