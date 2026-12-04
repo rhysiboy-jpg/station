@@ -47,6 +47,10 @@ import {
   FIRE,
   REFIT_SPARES,
   smokeLevel,
+  engineersIn,
+  rolesRun,
+  scientistsIn,
+  type CrewRole,
 } from "../sim";
 
 
@@ -204,7 +208,7 @@ export interface InspectorActions {
   unfit(moduleId: ModuleId, mount: MountRef): void;
   /** Add (positive) or remove (negative) crew, from the current headcount. */
   changeCrew(moduleId: ModuleId, delta: number): void;
-  moveCrew(from: number, to: number): void;
+  moveCrew(from: number, to: number, role?: CrewRole): void;
   /** Send a docked cargo ship home early. */
   sendHome(moduleId: ModuleId): void;
   /** Queue crew to search a module for a leak, or to patch a found one (#156). */
@@ -388,13 +392,27 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         `<button type="button" ${plus} aria-label="One more crew">+</button>` +
         `</span></dd>`,
     );
+    // Crew roles (#172), from chapter 5.
+    const roles = rolesRun(station);
+    if (roles && module.crew > 0) {
+      const sci = scientistsIn(module);
+      html.push(`<dt>Roles</dt><dd data-roles>${sci} scientist${sci === 1 ? "" : "s"}, ${module.crew - sci} engineer${module.crew - sci === 1 ? "" : "s"}</dd>`);
+    }
     if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}: guests, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.
     const others = station.modules.filter((m) => m.id !== module.id && m.crew > 0);
     if (others.length > 0 && roomFree > 0) {
       html.push(
         `<dt>Move here</dt><dd><span class="crew-move"><select data-move-select aria-label="Move a crew member here from">` +
-          others.map((m) => `<option value="${m.id}">${MODULE_TYPES[m.type].short} (${m.crew})</option>`).join("") +
+          others
+            .flatMap((m) =>
+              !roles
+                ? [`<option value="${m.id}">${MODULE_TYPES[m.type].short} (${m.crew})</option>`]
+                : (["engineer", "scientist"] as const)
+                    .filter((r) => (r === "scientist" ? scientistsIn(m) : engineersIn(m)) > 0)
+                    .map((r) => `<option value="${m.id}:${r}">${MODULE_TYPES[m.type].short}: ${r} (${r === "scientist" ? scientistsIn(m) : engineersIn(m)})</option>`),
+            )
+            .join("") +
           `</select><button type="button" data-move>Move</button></span></dd>`,
       );
     }
@@ -546,7 +564,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   }
   panel.querySelector("[data-move]")?.addEventListener("click", () => {
     const from = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.value;
-    if (from) actions.moveCrew(Number(from), module.id);
+    if (!from) return;
+    const [id, role] = from.split(":");
+    actions.moveCrew(Number(id), module.id, role === "scientist" || role === "engineer" ? role : undefined);
   });
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-crew]")) {
     // The station moves on after this panel is built, so the action reads the live headcount.

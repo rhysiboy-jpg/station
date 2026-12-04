@@ -192,6 +192,8 @@ function readModule(value: unknown, index: number): PlacedModule {
     // A Host contract's payload or visitors' capsule (#147); older saves have none.
     ...(m.hostFor === undefined ? {} : { hostFor: wholeNumber(m.hostFor, `modules.${index}.hostFor`) }),
     ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
+    // Crew roles (#172); older saves and the sandbox have none.
+    ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `modules.${index}.scientists`) }),
   };
 }
 
@@ -307,6 +309,8 @@ const CAMPAIGN: Fields<Campaign> = {
         id: wholeNumber,
         module: moduleType,
         crew: optional(wholeNumber),
+        // Crew roles (#172); older saves have none.
+        scientists: optional(wholeNumber),
         cargo: optional(readCargoAt),
         rotation: flag,
         // Host contracts' guests (#147); older saves have none.
@@ -385,6 +389,8 @@ const CAMPAIGN: Fields<Campaign> = {
   ),
   // Wear and failures (#164): none in older saves; they start with chapter 4.
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
+  // Crew roles (#172): none in older saves; they start with chapter 5.
+  roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: (v) => v === true })),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
@@ -669,7 +675,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
     rack: rack === null ? null : { moduleId: wholeNumber(rack.moduleId, `${field}.rack.moduleId`), slot: wholeNumber(rack.slot, `${field}.rack.slot`) },
     runTicks: wholeNumber(e.runTicks, `${field}.runTicks`),
     goodTicks: wholeNumber(e.goodTicks, `${field}.goodTicks`),
-    progressTicks: wholeNumber(e.progressTicks, `${field}.progressTicks`),
+    progressTicks: amount(e.progressTicks, `${field}.progressTicks`),
     downlinkedAtFinish: e.downlinkedAtFinish === null ? null : amount(e.downlinkedAtFinish, `${field}.downlinkedAtFinish`),
   };
 }
@@ -682,7 +688,7 @@ function readJob(value: unknown, field: string): Job {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
     moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
-    progress: wholeNumber(j.progress, `${field}.progress`),
+    progress: amount(j.progress, `${field}.progress`),
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
   if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
@@ -730,6 +736,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       ...(m.extinguishers === undefined ? {} : { extinguishers: wholeNumber(m.extinguishers, `${field}.manifest.extinguishers`) }),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
+      ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `${field}.manifest.scientists`) }),
       ...(m.rotation === true ? { rotation: true } : {}),
     },
     paid: amount(l.paid, `${field}.paid`),

@@ -52,6 +52,8 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
     (s) => s.campaign?.failures?.firstFire === "out" || (s.campaign?.failures?.firesOut ?? 0) > 0,
     (s) => (s.campaign?.failures?.serviced ?? 0) > 0,
   ],
+  // Chapter 5 (#172): assign the crew's roles.
+  [(s) => s.campaign?.roles?.chosen === true],
 ];
 
 export interface ChapterPanel {

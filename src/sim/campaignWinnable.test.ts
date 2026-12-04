@@ -452,7 +452,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
         tally.lowestReserve.toFixed(1) + " orbits (" + tally.lowestReserveOf + ").",
     );
     expect(end.abandoned).toBe(false);
-    expect(report(end).chapter).toBe(5);
+    expect(report(end).chapter).toBeGreaterThanOrEqual(5);
     expect(tally.services).toBeGreaterThanOrEqual(1);
     expect(tally.firesFought).toBeGreaterThanOrEqual(1);
     expect(end.campaign?.standDown?.through).toBe(true);

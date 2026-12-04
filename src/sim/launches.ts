@@ -33,6 +33,8 @@ export interface Manifest {
   module?: ModuleTypeId;
   /** New crew, on a crew vehicle: they keep it docked as their escape vehicle. */
   crew?: number;
+  /** How many of the new crew are scientists (#172), from chapter 5; the rest are engineers. */
+  scientists?: number;
   /**
    * A crew rotation: the new crew replace as many old crew, who go home in an
    * old escape vehicle after a handover, freeing its docking port.
@@ -175,6 +177,7 @@ function checkManifest(m: Manifest): Manifest | string {
   if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
   if (m.crew !== undefined && (!Number.isInteger(m.crew) || m.crew < 1)) return "A crew launch carries at least one crew member.";
   if (m.rotation && !m.crew) return "A crew rotation brings new crew to replace the old.";
+  if (m.scientists !== undefined && (!Number.isInteger(m.scientists) || m.scientists < 0 || m.scientists > (m.crew ?? 0))) return "A launch's scientists are some of its crew.";
   return {
     equipment,
     food: m.food,
@@ -183,6 +186,7 @@ function checkManifest(m: Manifest): Manifest | string {
     ...(extinguishers > 0 ? { extinguishers } : {}),
     ...(m.module ? { module: m.module } : {}),
     ...(m.crew ? { crew: m.crew } : {}),
+    ...(m.scientists ? { scientists: m.scientists } : {}),
     ...(m.rotation ? { rotation: true } : {}),
   };
 }

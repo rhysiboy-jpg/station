@@ -40,6 +40,7 @@ import {
   EXPERIMENT_PASS,
   UNLOCKS,
   CHAPTERS,
+  CREW_ROLES,
   CONTRACT_TEMPLATES,
 } from "./index";
 
@@ -335,6 +336,24 @@ describe("the public interest fade (rule R12)", () => {
     expect(perPointAbove).toBeGreaterThan(0);
     // Holding 90 costs more than a point an orbit.
     expect(base + perPointAbove * (90 - pivot)).toBeGreaterThan(1);
+  });
+});
+
+describe("crew roles (rule R13)", () => {
+  it("speeds a role's work without ever requiring it, on upkeep jobs the game knows", () => {
+    expect(CREW_ROLES.scientistRackBoost).toBeGreaterThan(0);
+    expect(CREW_ROLES.engineerJobBoost).toBeGreaterThan(0);
+    // A bonus, not a doubling: the other role still pulls its weight.
+    expect(CREW_ROLES.scientistRackBoost).toBeLessThan(1);
+    expect(CREW_ROLES.engineerJobBoost).toBeLessThan(1);
+    const upkeep: string[] = ["service", "repair", "patch", "find-leak", "fight-fire", "refit"];
+    expect([...CREW_ROLES.engineerJobs].sort()).toEqual([...upkeep].sort());
+  });
+
+  it("starts with chapter 5, which asks for both roles aboard", () => {
+    const opens = CHAPTERS.findIndex((ch) => ch.opening?.roles);
+    expect(opens).toBe(4);
+    expect(CHAPTERS[opens]?.milestones.some((m) => m.kind === "crewRoles" && m.scientists > 0 && m.engineers > 0)).toBe(true);
   });
 });
 

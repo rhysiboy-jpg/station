@@ -182,6 +182,15 @@
       <p class="small muted attitude-key"><span class="key exposure-front"></span> head-on <span class="key exposure-flank"></span> from the side <span class="key exposure-rear"></span> from behind <span class="key exposure-covered"></span> covered or shielded</p>
       <div class="dock-popup-actions"><button type="button" id="attitude-popup-later">Keep it as it is</button></div>
     </section>
+    <!-- Crew roles (#172): when chapter 5 opens, make each of the crew a scientist or an engineer. -->
+    <section class="panel dock-popup roles-popup" id="roles-popup" role="dialog" aria-labelledby="roles-popup-title" hidden>
+      <h2 id="roles-popup-title">Scientists and engineers</h2>
+      <p class="small">From now on, everyone aboard is a specialist. Either role can do any work; each is faster at its own.</p>
+      <ul class="small roles-text"><li id="roles-scientist-text"></li><li id="roles-engineer-text"></li></ul>
+      <p class="roles-stepper">Scientists: <button type="button" id="roles-fewer" aria-label="Fewer scientists">−</button> <strong id="roles-scientists">0</strong> <button type="button" id="roles-more" aria-label="More scientists">+</button></p>
+      <p class="small" id="roles-summary"></p>
+      <div class="dock-popup-actions"><button type="button" id="roles-confirm">Assign roles</button></div>
+    </section>
     <!-- Before each pass of the debris crossing (#160): shelter the crew, or keep them working. -->
     <section class="panel dock-popup" id="shelter-popup" role="dialog" aria-labelledby="shelter-popup-title" hidden>
       <h2 id="shelter-popup-title">Debris crossing</h2>

@@ -69,6 +69,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R12. The Public interest fade** (#171) is in data (`CAMPAIGN_ECONOMY.publicInterest.fade`), never in code. Every orbit **Public interest** falls by `fade.base` (0.2) points, plus `fade.perPointAbove` (0.05) for each point above `fade.pivot` (50): 1.2 at 70, 2.2 at 90. The fade never takes interest below zero, and grows with height so that holding interest high takes steady results. **[tested]**
 
+**R13. Crew roles** (#172) are in data (`CREW_ROLES`), never in code. From chapter 5 each crew member is a scientist or an engineer; the sandbox has none. A scientist tending a lab rack makes its experiment run `scientistRackBoost` (25%) faster; an engineer does the upkeep jobs in `engineerJobs` (Service, repair, Patch, Find leak, Fight fire, Refit) `engineerJobBoost` (25%) faster. Neither role is ever required: either does any work at the usual pace, so both bonuses are positive and no job is left without someone to do it. A job takes a free engineer when one can reach it, leaving scientists to their racks. **[tested]**
+
 ## Modules
 
 | Rule | |

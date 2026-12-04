@@ -261,7 +261,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         const d = e.conditions.disturbed;
         lines.push(
           check(e.conditions.powered, "Rack powered"),
-          check(e.conditions.tended, "Rack tended by crew"),
+          check(e.conditions.tended, e.conditions.scientist ? "Rack tended by a scientist: a quarter faster" : "Rack tended by crew"),
           check(t.met, `Lab at ${t.value.toFixed(1)} °C (${t.min} to ${t.max} °C)`),
           // What's disturbing the lab, so the player knows what to fix (#146).
           check(!d, d ? `Disturbed: ${d.text}` : "Lab undisturbed"),

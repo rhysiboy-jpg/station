@@ -702,6 +702,17 @@ export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { m
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 
+/**
+ * Crew roles (#172, R13), from chapter 5: a scientist tending a lab rack runs
+ * its experiment this much faster; an engineer does these upkeep jobs this
+ * much faster. Either role can do any work, at the usual pace.
+ */
+export const CREW_ROLES = {
+  scientistRackBoost: 0.25,
+  engineerJobBoost: 0.25,
+  engineerJobs: ["service", "repair", "patch", "find-leak", "fight-fire", "refit"],
+} as const;
+
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
 
@@ -1666,7 +1677,9 @@ export type Milestone =
   /** Public interest of at least this many points (#167). */
   | { kind: "publicInterest"; atLeast: number; label: string }
   /** Through the Launch stand-down without being Abandoned (#168). */
-  | { kind: "throughStandDown"; label: string };
+  | { kind: "throughStandDown"; label: string }
+  /** At least this many of each crew role aboard (#172). */
+  | { kind: "crewRoles"; scientists: number; engineers: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1689,7 +1702,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1776,5 +1789,18 @@ export const CHAPTERS: Chapter[] = [
       { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
     ],
     opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3, standDown: true },
+  },
+  {
+    title: "Breakthroughs",
+    briefing: [
+      "The station has earned its place among the world's leading labs. The age of the generalist is over: from now on, every seat aboard goes to a specialist.",
+      "Make each of your crew a scientist or an engineer. A scientist tending a lab rack runs its experiment a quarter faster; an engineer services, repairs, patches and fights fires a quarter faster. Either can do any work.",
+      "Two rival blocs now court the station: the Aster Accord and the Talon Compact. Each wants its name on the next great result, and neither likes to share.",
+      "And public interest is harder to hold at the top: the higher it is, the faster it fades. Only steady results keep it there.",
+    ],
+    milestones: [{ kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" }],
+    publicInterest: 15,
+    guide: [{ title: "Assign roles", text: "Make each of your crew a scientist or an engineer. Scientists run lab racks faster; engineers do upkeep faster." }],
+    opening: { spares: 0, roles: true },
   },
 ];

@@ -31,6 +31,7 @@ import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
+import { tidyRoles, type RolesState } from "./roles";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
 import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
@@ -173,6 +174,8 @@ export interface CampaignState {
   failures?: FailureState;
   /** The Launch stand-down (#168), from chapter 4: when it comes, and how far along it is. */
   standDown?: StandDownState;
+  /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
+  roles?: RolesState;
 }
 
 /**
@@ -555,7 +558,8 @@ const arrivals: Stage = (before, { after }) => {
     const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
     crewJoining -= joining;
     const crew = (launch.manifest.crew ?? 0) + joining;
-    queue = [...queue, { id: nextArrivalId, module, ...(crew ? { crew } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo }];
+    const scientists = launch.manifest.scientists ?? 0;
+    queue = [...queue, { id: nextArrivalId, module, ...(crew ? { crew } : {}), ...(scientists ? { scientists } : {}), ...(launch.manifest.rotation ? { rotation: true } : {}), cargo }];
     nextArrivalId += 1;
     const n = crew;
     news.push(
@@ -653,8 +657,11 @@ const fire: Stage = (station) => stepFires(station);
 /** The Launch stand-down (#168): a launch fails, and every launch is grounded for a while. */
 const standDown: Stage = (station) => stepStandDown(station);
 
+/** Crew roles (#172): scientists stay where crew are, however the crew moved. */
+const roles: Stage = (station) => tidyRoles(station);
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+const STAGES: Stage[] = [roles, events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -668,4 +675,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

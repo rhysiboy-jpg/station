@@ -587,3 +587,27 @@ test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a
   await expect(page.locator("#stand-down-label")).toBeVisible();
   await expect(page.locator("#ticker-text")).toContainText(/Launch failure|grounded/);
 });
+
+test("chapter 5 opens with its briefing, then the roles pop-up; the inspector shows the crew by role (#172)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = stepChapters({ ...start, campaign: { ...c, chapter: 4, milestonesMet: CHAPTERS[3]?.milestones.map((_, i) => i) ?? [] } });
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator("#import-file").setInputFiles({ name: "ch5.json", mimeType: "application/json", buffer: Buffer.from(saveStation(opened)) });
+  const briefing = page.getByRole("dialog", { name: /^Chapter 5/ });
+  await expect(briefing).toContainText("Aster Accord");
+  // The pop-up waits for the briefing.
+  const roles = page.getByRole("dialog", { name: "Scientists and engineers" });
+  await expect(roles).toBeHidden();
+  await closeBriefing(page);
+  await expect(roles).toBeVisible();
+  await expect(roles).toContainText("1 scientist and 1 engineer.");
+  await roles.getByRole("button", { name: "More scientists" }).click();
+  await expect(roles).toContainText("2 scientists and 0 engineers.");
+  await roles.getByRole("button", { name: "Fewer scientists" }).click();
+  await roles.getByRole("button", { name: "Assign roles" }).click();
+  await expect(roles).toBeHidden();
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#inspector [data-roles]")).toHaveText("1 scientist, 1 engineer");
+});

@@ -9,6 +9,7 @@ import { newDebris } from "./debris";
 import { newCrossing } from "./crossing";
 import { newStandDown } from "./standDown";
 import { startWear } from "./wear";
+import { crewByRole, startRoles } from "./roles";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -48,6 +49,11 @@ function meets(station: Station, m: Milestone): boolean {
       return (c.failures?.firesOut ?? 0) > 0;
     case "throughStandDown":
       return c.standDown?.through === true && !station.abandoned;
+    case "crewRoles": {
+      if (!c.roles) return false;
+      const aboard = crewByRole(station);
+      return aboard.scientists >= m.scientists && aboard.engineers >= m.engineers;
+    }
     case "publicInterest":
       return c.publicInterest >= m.atLeast - 1e-9;
     case "funding":
@@ -79,7 +85,8 @@ export function openChapter(station: Station, number: number): Station {
       ...(opening.standDown ? { standDown: newStandDown(c.seed, station.tick) } : {}),
     },
   };
-  return opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
+  const worn = opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
+  return opening.roles ? startRoles(worn) : worn;
 }
 
 /** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */
@@ -91,6 +98,8 @@ export function openingIfMissed(station: Station): Station {
   if (missed) return openChapter(station, c.chapter);
   // A chapter 4 save from before the Launch stand-down (#168) gets just that.
   if (opening.standDown === true && c.standDown === undefined) return { ...station, campaign: { ...c, standDown: newStandDown(c.seed, station.tick) } };
+  // A save already in chapter 5 from before crew roles (#172) gets them.
+  if (opening.roles === true && c.roles === undefined) return startRoles(station);
   return station;
 }
 

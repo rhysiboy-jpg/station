@@ -22,6 +22,7 @@ import { assignExperiment, type RackRef } from "./experiments";
 import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
+import { chooseRoles, engineersIn, rolesRun, scientistsIn, type CrewRole, type RolesRejection } from "./roles";
 import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export type Command =
@@ -32,7 +33,9 @@ export type Command =
   /** Assign this many crew to a module. */
   | { type: "crew"; moduleId: ModuleId; headcount: number }
   /** Move one crew member from one module to another; the total stays the same, so beds never block it. */
-  | { type: "move-crew"; from: ModuleId; to: ModuleId }
+  | { type: "move-crew"; from: ModuleId; to: ModuleId; role?: CrewRole }
+  /** Campaign, chapter 5 (#172): how many of the crew aboard are scientists; the rest are engineers. Once. */
+  | { type: "set-roles"; scientists: number }
   /** A station setting, not a build change: it isn't undone by undo. */
   | { type: "difficulty"; difficulty: Difficulty }
   /** Start a challenge on the station as it stands, or null to return to free play. Not undone by undo. */
@@ -118,7 +121,9 @@ export type RejectionReason =
   | AttitudeRejection
   | ShelterRejection
   | "sealed"
-  | "depressurised";
+  | "depressurised"
+  | RolesRejection
+  | "no-such-role";
 
 export type CommandResult =
   | {
@@ -180,6 +185,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return assignCrew(station, command);
     case "move-crew":
       return moveCrew(station, command);
+    case "set-roles":
+      return withNothingDisplaced(chooseRoles(station, command.scientists));
     case "order-launch":
       return withNothingDisplaced(bookLaunch(station, command.vehicle, command.window, command.manifest));
     case "change-launch":
@@ -387,8 +394,19 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (to.crew + (to.visitors ?? 0) + 1 > type.maxCrew) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
   }
+  // Crew roles (#172): an engineer moves unless a scientist is asked for, or there's no engineer here.
+  const roles = rolesRun(station);
+  const role: CrewRole = !roles ? "engineer" : (command.role ?? (engineersIn(from) > 0 ? "engineer" : "scientist"));
+  if (roles && (role === "scientist" ? scientistsIn(from) : engineersIn(from)) === 0) {
+    return { ok: false, reason: "no-such-role", message: `There's no ${role} in the ${MODULE_TYPES[from.type].name.toLowerCase()} to move.` };
+  }
+  const scientist = roles && role === "scientist";
   const modules = station.modules.map((m) =>
-    m.id === from.id ? { ...m, crew: m.crew - 1 } : m.id === to.id ? { ...m, crew: m.crew + 1 } : m,
+    m.id === from.id
+      ? { ...m, crew: m.crew - 1, ...(scientist ? { scientists: scientistsIn(m) - 1 } : {}) }
+      : m.id === to.id
+        ? { ...m, crew: m.crew + 1, ...(scientist ? { scientists: scientistsIn(m) + 1 } : {}) }
+        : m,
   );
   return { ok: true, station: withBuildChange(station, modules, station.nextModuleId), displaced: [] };
 }

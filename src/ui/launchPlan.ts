@@ -44,7 +44,7 @@ export interface Plan {
   note?: string;
 }
 
-export type PlanItem = "crew" | "food" | "water" | "spares" | "extinguishers" | EquipmentTypeId;
+export type PlanItem = "crew" | "scientists" | "food" | "water" | "spares" | "extinguishers" | EquipmentTypeId;
 
 export const SUPPLY_STEP = 10;
 /** Most crew one launch can bring: the most seats any vehicle has. */
@@ -123,6 +123,13 @@ export function stepItem(plan: Plan, item: PlanItem, step: number): Plan {
       delete m.crew;
       delete m.rotation;
     }
+    // Scientists are some of the crew (#172).
+    if (m.scientists !== undefined && m.scientists > crew) m.scientists = crew;
+    if (!m.scientists) delete m.scientists;
+  } else if (item === "scientists") {
+    const scientists = Math.min(m.crew ?? 0, Math.max(0, (m.scientists ?? 0) + step));
+    if (scientists > 0) m.scientists = scientists;
+    else delete m.scientists;
   } else if (item === "food" || item === "water") m[item] = Math.max(0, m[item] + step * SUPPLY_STEP);
   else if (item === "spares") {
     const spares = Math.max(0, (m.spares ?? 0) + step * SUPPLY_STEP);
@@ -172,6 +179,8 @@ export interface VehicleOption {
 export interface PlanView {
   title: string;
   crew: PlanRow;
+  /** How many of the new crew are scientists (#172): from chapter 5, with crew on the launch. */
+  scientists: PlanRow | null;
   module: { current: ModuleTypeId | null; options: { id: ModuleTypeId; label: string; unlocked: boolean }[] };
   equipment: { title: string; rows: PlanRow[] }[];
   supplies: PlanRow[];
@@ -234,6 +243,10 @@ export function planView(station: Station, plan: Plan): PlanView {
   return {
     title: plan.launchId === null ? "Plan a launch" : "Change a launch",
     crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew capsule that stays as their escape vehicle`),
+    scientists:
+      station.campaign?.roles && m.crew
+        ? row("scientists", "Scientists", String(m.scientists ?? 0), `of them; ${m.crew - (m.scientists ?? 0)} engineer${m.crew - (m.scientists ?? 0) === 1 ? "" : "s"}`)
+        : null,
     module: {
       current: m.module ?? null,
       options: (Object.keys(MODULE_TYPES) as ModuleTypeId[])

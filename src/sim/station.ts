@@ -27,6 +27,8 @@ export interface PlacedModule extends Placement {
   hostFor?: number;
   /** Visitors aboard: people who aren't crew. They need beds, air, food and water, but do no jobs (#147). */
   visitors?: number;
+  /** How many of its crew are scientists (#172), from chapter 5; the rest are engineers. Never more than its crew. */
+  scientists?: number;
 }
 
 /** A challenge in progress or finished on this station. */

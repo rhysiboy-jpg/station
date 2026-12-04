@@ -10,7 +10,7 @@ export type { Job, JobKind, JobReport } from "./jobs";
 export { atLimitWords, BONUS_WORDS, contractById, endContract, runningLimit } from "./contracts";
 export { fillBoard } from "./board";
 export { offerNeeds, offersNeeds, type Need } from "./needs";
-export { spacewalkTicks } from "./jobs";
+export { scientistsTending, spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, needsDockingPort, unloadTicks } from "./docking";
 export { moduleUnlocked } from "./unlocks";
@@ -114,6 +114,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   SMOKE,
   EXTINGUISHER,
   RESERVE,
+  CREW_ROLES,
   STAND_DOWN,
   PRESSURE_LIMITS,
   LEAKS,
@@ -179,3 +180,4 @@ export { burstChancePerOrbit, dueForService, failureChancePerOrbit, moduleWear, 
 export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";
 export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./reserve";
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
+export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";

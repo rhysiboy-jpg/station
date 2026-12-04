@@ -304,7 +304,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
     const html: string[] = [
       `<h3 id="planner-title">${view.title}</h3>`,
-      section("Crew", `<ul class="manifest">${row(view.crew)}</ul>`),
+      section("Crew", `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>`),
       section(
         "Module",
         `<label class="setting">Module <select data-field="module">` +
@@ -380,7 +380,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       for (const d of c.decisions) {
         launches.push(
           `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
-            d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle` : "keep the old escape vehicle, or send it home"
+            d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
           }</small></span>` +
             `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
         );
@@ -396,7 +396,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       c.jobs.forEach((j, i) => {
         const what = describeJob(j, name(j.moduleId));
         const state =
-          j.state === "working" ? "working" : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
+          j.state === "working" ? (j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
         jobs.push(
           `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
             `<span class="job-actions">` +

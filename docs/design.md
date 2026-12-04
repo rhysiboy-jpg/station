@@ -535,6 +535,15 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
   - The autopilot proves the chapter winnable, aiming at about 40–50 orbits, and records its pace.
   - Easy and Hard stay deferred.
 
+Built (#172), and decided while building:
+
+- **A module's crew stays its headcount, with how many are scientists beside it**; the rest are engineers. Nothing that counts crew (beds, seats, air, food) changed.
+- **The station keeps its count of scientists**, so crew moved by an evacuation, a shelter or a hatch keep their roles: each tick the scientists are put back where the crew are, labs first.
+- **The pop-up is a count of scientists**, starting at half the crew, rather than a toggle per person: crew are anonymous headcounts, so only the mix matters.
+- **A job takes a free engineer when one can reach it**, from anywhere on the station, before a scientist nearby: scientists keep to their racks. A spacewalk with an engineer on it counts as engineered.
+- **Scientists tend a module's first racks**, two racks each, as crew always have.
+- **On a rotation, the crew aboard the old vehicle go first, then engineers, then scientists.** To send scientists home, move them into the old vehicle before the handover. The launch planner has a Scientists row from chapter 5.
+
 ## Deferred
 
 Revisit after the prototype has been played:
