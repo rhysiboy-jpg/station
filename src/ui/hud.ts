@@ -1,5 +1,6 @@
 // HTML panels: station status (time, orbit, totals) and the module inspector.
 import { patch } from "./patch";
+import { setText } from "./setText";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import {
@@ -668,7 +669,4 @@ function attrs(a: { crew?: string; moveFrom?: string; why?: string; title?: stri
 
 const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-function text(id: string, value: string): void {
-  const el = document.getElementById(id);
-  if (el && el.textContent !== value) el.textContent = value;
-}
+const text = setText;

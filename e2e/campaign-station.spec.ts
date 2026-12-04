@@ -1,4 +1,5 @@
 // Campaign station running: launches, cargo, jobs, development, the systems strip and readouts.
+import { readFileSync } from "node:fs";
 import {
   advance,
   applyCommand,
@@ -579,7 +580,7 @@ test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a
   await page.locator("#import-file").setInputFiles({ name: "standdown.json", mimeType: "application/json", buffer: Buffer.from(saveStation(soon)) });
   await closeBriefing(page);
   await expect(page.locator("#reserve-label")).toBeVisible();
-  await expect(page.locator("#reserve")).toHaveText(/orbits?( · (food|water|spare parts|extinguishers))?$/);
+  await expect(page.locator("#reserve")).toHaveText(/orbits?( (food|water|spare parts|extinguishers))?$/);
   await expect(page.locator("#stand-down")).toBeHidden();
 
   await page.locator('[data-speed="1"]').click();
@@ -696,4 +697,30 @@ test("at 1440×900 the module inspector fits the window and scrolls to its last 
   // Another module still gets one.
   await pointAt(page, 1, 4);
   await expect(page.locator("#readout")).toBeVisible();
+});
+
+test("on the chapter 5 save no system tile cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const save = readFileSync("bench/fixtures/chapter5.json", "utf8");
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "chapter5.json", mimeType: "application/json", buffer: Buffer.from(save) });
+  await closeBriefing(page);
+  await expect(page.locator('[data-system="food"] .chip-value')).toHaveText(/orbits?$/);
+  // Every tile's value fits whole.
+  const cut = await page.locator("#systems .chip-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+  expect(cut).toEqual([]);
+  // Each figure is one line high, its rate or what runs out first beside it.
+  for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
+    const box = await page.locator(`#${id}`).boundingBox();
+    expect(box?.height, id).toBeLessThan(20);
+  }
+  await expect(page.locator("#public-interest .aside")).toHaveText(/\/orbit$/);
+  // And none of them runs past the panel's edge.
+  const edge = (await page.locator(".status").boundingBox()) as { x: number; width: number };
+  for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
+    const box = (await page.locator(`#${id}`).boundingBox()) as { x: number; width: number };
+    expect(box.x + box.width, id).toBeLessThanOrEqual(edge.x + edge.width);
+  }
 });

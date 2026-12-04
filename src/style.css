@@ -57,7 +57,7 @@ html, body {
   z-index: 1;
   top: 16px;
   right: 16px;
-  width: 290px;
+  width: 320px;
   max-height: calc(100vh - 32px);
   display: flex;
   flex-direction: column;
@@ -177,6 +177,10 @@ html, body {
 
 .totals dt { color: var(--muted); }
 .totals dd { margin: 0; text-align: right; }
+/* The status panel's figures keep to one line; a rate or what runs out first sits beside, smaller (#193). */
+.status .totals dt, .status .totals dd { white-space: nowrap; }
+.status .totals dd:not([hidden]) { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; }
+.status .totals dd .aside { font-size: 10px; color: var(--muted); }
 
 .good { color: var(--good); }
 .warn { color: var(--warning); }
@@ -467,7 +471,7 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   position: fixed;
   z-index: 2;
   left: 292px;
-  right: 322px;
+  right: 352px;
   bottom: 16px;
   display: flex;
   gap: 8px;
@@ -550,7 +554,7 @@ body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); 
   position: fixed;
   z-index: 3;
   bottom: 92px;
-  right: 322px;
+  right: 352px;
   width: 300px;
   display: grid;
   gap: 8px;
@@ -607,6 +611,8 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 
 /* The systems strip: one chip per system, coloured by its state. */
 .systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+/* In the campaign, water and food say how many orbits they last: their tiles are two wide, and seven tiles fill three rows (#193). */
+.campaign .systems .chip[data-system="water"], .campaign .systems .chip[data-system="food"] { grid-column: span 2; }
 .panel .chip {
   display: grid;
   grid-template-rows: auto auto auto;
@@ -630,7 +636,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
   position: fixed;
   z-index: 4;
   bottom: 92px;
-  right: 322px;
+  right: 352px;
   width: 320px;
 }
 .dock-popup h2 { margin-top: 0; }

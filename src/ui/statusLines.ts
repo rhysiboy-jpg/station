@@ -58,7 +58,7 @@ export function crossingLine(x: CrossingStatus): StatusLine {
 export function interestLine(interest: number): StatusLine {
   const fade = interestFade(interest);
   const steep = fade > CAMPAIGN_ECONOMY.publicInterest.fade.base + 1e-9;
-  return { text: `${interest.toFixed(1)} / 100${steep ? ` · −${fade.toFixed(1)} an orbit` : ""}`, className: interest < 15 ? "warn" : "" };
+  return { text: `${interest.toFixed(1)} / 100${steep ? ` · −${fade.toFixed(1)}/orbit` : ""}`, className: interest < 15 ? "warn" : "" };
 }
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
