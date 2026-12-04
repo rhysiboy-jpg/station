@@ -312,13 +312,29 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
       text: overlay.figure,
       style: { fontFamily: FONT, fontSize: 9, fill: overlay.figureColour ?? palette.label },
     });
-    figure.anchor.set(0.5, 0);
-    figure.position.set(0, 7);
-    label.position.set(0, -4);
-    group.addChild(figure);
+    // Room inside the outline, along the text and across it (#195).
+    const along = (vertical ? height : width) - FIGURE_INSET * 2;
+    const across = (vertical ? width : height) - FIGURE_INSET * 2;
+    // A module too small for its name and figure both (a hub, a spacecraft) shows the figure alone, shrunk to fit.
+    const alone = figure.width > along || across < label.height + figure.height - 2;
+    figure.scale.set(Math.min(1, along / figure.width));
+    figure.anchor.set(0.5, alone ? 0.5 : 0);
+    figure.position.set(0, alone ? 0 : 7);
+    if (alone) label.visible = false;
+    else label.position.set(0, -4);
+    // On a plate, so it reads over whatever the module draws beneath it.
+    const w = figure.width + 4;
+    const h = figure.height + 2;
+    const plate = new Graphics()
+      .roundRect(-w / 2, figure.y - figure.anchor.y * figure.height - 1, w, h, 2)
+      .fill({ color: palette.background, alpha: 0.85 });
+    group.addChild(plate, figure);
   }
   return group;
 }
+
+/** How far a module's overlay figure keeps inside its outline. */
+const FIGURE_INSET = 5;
 
 /** Internal slots as a row of small pips along the module's top-left edge. */
 function drawSlots(module: PlacedModule): Graphics {
