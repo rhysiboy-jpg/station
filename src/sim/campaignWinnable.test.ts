@@ -24,6 +24,8 @@ import {
   crewSourceFor,
   crossingStatus,
   dueForService,
+  saveStation,
+  loadStation,
   escalating,
   grounded,
   reserveOf,
@@ -100,6 +102,8 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
 
 /** Whether a contract's holds are met right now, and its goals reachable. */
 function canMeet(station: Station, k: Contract): boolean {
+  // Breakthrough programmes are the chapter 5 autopilot's to choose.
+  if (k.breakthrough) return false;
   if (k.kind === "research") {
     // Experiments run in lab racks fitted in a lab.
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
@@ -380,6 +384,7 @@ function decide4(station: Station): Station {
 }
 
 /** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
+const diag = new Map<string, number>();
 const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0 };
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
@@ -422,6 +427,15 @@ function decide5(station: Station): Station {
     if (!tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: report(s).windows[0] ?? 0, manifest: { equipment: {}, food: 10, water: 0 } }).campaign?.launches.some((l) => l.vehicle === "module-carrier")) watch5.refusedGrounded += 1;
   }
   watch5.peakInterest = Math.max(watch5.peakInterest, report(s).publicInterest);
+  if (process.env.DIAG) {
+    for (const k of report(s).contracts) {
+      const e = k.experiment;
+      if (!k.contract.breakthrough || !e || e.stage === "sending") continue;
+      const why = !e.rack ? "unassigned" : !e.conditions.powered ? "unpowered" : !e.conditions.tended ? "untended" : !e.conditions.temperature.met ? `temp ${e.conditions.temperature.value.toFixed(1)}` : e.conditions.disturbed ? e.conditions.disturbed.cause : "good";
+      const key = `${k.contract.title}: ${why}`;
+      diag.set(key, (diag.get(key) ?? 0) + 1);
+    }
+  }
   return decide4(s);
 }
 
@@ -511,7 +525,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
   });
 
   it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 85", async () => {
-    const start = await throughChapter4();
+    const start = process.env.FROM_CH5 ? (loadStation((await import("node:fs")).readFileSync(process.env.FROM_CH5, "utf8")) as { station: Station }).station : await throughChapter4();
+    if (process.env.SAVE_CH5) (await import("node:fs")).writeFileSync(process.env.SAVE_CH5, saveStation(start));
     const end = await play(1, (s) => report(s).chapter > 5, 300, decide5, start);
     const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
     console.log(
@@ -519,7 +534,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
         report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
         "; Escalation " + (watch5.escalated ? "came" : "never came") + ".",
     );
-    console.log("Milestones: " + JSON.stringify(report(end).milestones));
+    if (process.env.DIAG) console.log("Diag: " + JSON.stringify([...diag.entries()], null, 1));
     expect(end.abandoned).toBe(false);
     expect(report(end).chapter).toBe(6);
     expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
