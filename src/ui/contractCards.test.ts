@@ -13,7 +13,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { scrutinyWords, blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
+import { REVIEW_TITLE, scrutinyWords, blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -253,6 +253,27 @@ describe("Scrutiny (#175)", () => {
     expect(scrutinyWords(report, "Nordvik Space Agency", true).scrutiny).toMatch(/Abandoning it costs no Standing\.$/);
     expect(scrutinyWords(report, "Halden Biomedical", false)).toEqual({});
     expect(scrutinyWords({ ...report, world: { scrutiny: null, disinformation: [] } }, "Nordvik Space Agency", false)).toEqual({});
+  });
+
+  it("an Independent review (#201) under way, then done, changes what a running card says", () => {
+    const under = { ...report, world: { ...report.world, scrutiny: { ...report.world.scrutiny, review: "under way" as const } } };
+    expect(scrutinyWords(under, "Nordvik Space Agency", true).scrutiny).toMatch(/until the independent review under way clears the station's name/);
+    const done = { ...report, world: { ...report.world, scrutiny: { ...report.world.scrutiny, review: "done" as const } } };
+    expect(scrutinyWords(done, "Nordvik Space Agency", true).scrutiny).toMatch(/an independent review has cleared the station's name: this costs no interest\.$/);
+  });
+
+  it("a running contract of the bloc under scrutiny offers an Independent review (#201), sending queue-review", () => {
+    const base = offering({ offerId: 40, contract: contractById("sleep-study") });
+    const taken = ok(applyCommand(base, { type: "accept-contract", offerId: 40 }));
+    const r = campaignOf(taken);
+    if (!r) throw new Error("not a campaign");
+    const sponsor = r.contracts[0]?.contract.sponsor ?? "";
+    const scrutinised = { ...r, blocs: { ...r.blocs, of: { ...r.blocs.of, [sponsor]: "talon" as const } }, world: report.world };
+    const card = contractCards(taken, scrutinised).cards.find((c) => c.state === "running");
+    expect(card?.actions).toContainEqual({ label: "Independent review", title: REVIEW_TITLE, command: { type: "queue-review" } });
+    // Once one is under way, it isn't offered again.
+    const under = { ...scrutinised, world: { ...report.world, scrutiny: { ...report.world.scrutiny, review: "under way" as const } } };
+    expect(contractCards(taken, under).cards.find((c) => c.state === "running")?.actions.some((a) => a.label === "Independent review")).toBe(false);
   });
 });
 

@@ -8,6 +8,8 @@ import { BLOCS, CAMPAIGN_ECONOMY, WORLD, type BlocId } from "./content";
 import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
 import type { CampaignState } from "./campaign";
 import type { EndedContract } from "./contracts";
+import type { Job } from "./jobs";
+import { moneyMoved } from "./money";
 import { nextRandom } from "./random";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -22,7 +24,8 @@ export interface WorldState {
   /** The bloc the next Scrutiny falls on, when it's already decided. */
   scrutinyBloc?: BlocId;
   /** The Scrutiny under way: its bloc, until when, and why. */
-  scrutiny?: { bloc: BlocId; until: number; why: string };
+  /** `reviewed` (#201): an Independent review has cleared the station's name, so its contracts cost nothing more. */
+  scrutiny?: { bloc: BlocId; until: number; why: string; reviewed?: true };
   /** Disinformation under way, per bloc: until when. */
   disinformation: Partial<Record<BlocId, number>>;
   /** Each bloc's Standing as last seen, to see it fall. */
@@ -65,6 +68,7 @@ export function stepWorld(station: Station): Station {
   if (!c || !w) return station;
   const tick = station.tick;
   const news: string[] = [];
+  let cancelled: Job | undefined;
   let rng = w.rng;
   const draw = () => {
     const r = nextRandom(rng);
@@ -76,6 +80,12 @@ export function stepWorld(station: Station): Station {
     const { scrutiny: done, ...rest } = w;
     news.push(`The scrutiny of ${BLOCS[done.bloc].name} has passed. Its contracts no longer cost interest.`);
     w = { ...rest, scrutinyAt: done.until + between(WORLD.scrutiny.gapOrbits, draw()) };
+    // A review still under way is called off, and its money given back (#201).
+    const review = c.jobs.find((j) => j.kind === "review");
+    if (review) {
+      cancelled = review;
+      news.push("The independent review is called off with the scrutiny over: its fee is refunded.");
+    }
   } else if (!w.scrutiny && w.scrutinyAt !== undefined && tick >= w.scrutinyAt) {
     const bloc = w.scrutinyBloc ?? (BLOC_IDS[Math.floor(draw() * BLOC_IDS.length)] as BlocId);
     const reasons = WORLD.scrutiny.why[bloc];
@@ -84,7 +94,7 @@ export function stepWorld(station: Station): Station {
     const { scrutinyAt: _at, scrutinyBloc: _bloc, ...rest } = w;
     w = { ...rest, scrutiny: { bloc, until, why } };
     news.push(
-      `${capital(BLOCS[bloc].name)} is under scrutiny for ${why}. While it lasts, each of its contracts you run costs about ${WORLD.scrutiny.interestPerContract} interest an orbit, and abandoning one costs no Standing.`,
+      `${capital(BLOCS[bloc].name)} is under scrutiny for ${why}. While it lasts, each of its contracts you run costs about ${WORLD.scrutiny.interestPerContract} interest an orbit, and abandoning one costs no Standing. An independent review ($${WORLD.scrutiny.reviewMoney}M and some crew time) would clear the station's name.`,
     );
   }
   // Disinformation: a bloc whose Standing has fallen to new runs a campaign against the station.
@@ -110,14 +120,15 @@ export function stepWorld(station: Station): Station {
     if (BLOC_IDS.some((b) => seen[b] !== now[b])) seen = now;
   }
   // What it costs, each tick.
-  const scrutinised = w.scrutiny ? c.contracts.filter((r) => blocOf(c, r.contract.sponsor) === w?.scrutiny?.bloc).length : 0;
+  const scrutinised = w.scrutiny && !w.scrutiny.reviewed ? c.contracts.filter((r) => blocOf(c, r.contract.sponsor) === w?.scrutiny?.bloc).length : 0;
   const drain = (scrutinised * WORLD.scrutiny.interestPerContract + Object.keys(disinformation).length * WORLD.disinformation.interestPerOrbit) / TICKS_PER_ORBIT;
   const publicInterest = Math.max(0, c.publicInterest - drain);
   const next: WorldState = { ...w, rng, disinformation, seen };
+  const refunded = cancelled ? moneyMoved({ ...c, jobs: c.jobs.filter((j) => j !== cancelled) }, { source: "reviews", amount: cancelled.money ?? 0 }) : c;
   return {
     ...station,
     campaign: {
-      ...c,
+      ...refunded,
       publicInterest,
       world: next,
       ...(news.length > 0 ? { news: [...c.news, ...news.map((text) => ({ tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } : {}),
@@ -143,7 +154,8 @@ export function afterWorld(station: Station, endings: readonly EndedContract[]):
 
 /** What the HUD and cards show (#175): the Scrutiny and Disinformation under way, with orbits left. */
 export interface WorldReport {
-  scrutiny: { bloc: BlocId; name: string; why: string; orbitsLeft: number } | null;
+  /** `review` (#201): an Independent review under way, or done. */
+  scrutiny: { bloc: BlocId; name: string; why: string; orbitsLeft: number; review?: "under way" | "done" } | null;
   disinformation: { bloc: BlocId; name: string; orbitsLeft: number }[];
 }
 
@@ -151,7 +163,15 @@ export function worldReport(c: CampaignState, tick: number): WorldReport {
   const w = c.world;
   const s = w?.scrutiny;
   return {
-    scrutiny: s ? { bloc: s.bloc, name: BLOCS[s.bloc].name, why: s.why, orbitsLeft: Math.max(0, (s.until - tick) / TICKS_PER_ORBIT) } : null,
+    scrutiny: s
+      ? {
+          bloc: s.bloc,
+          name: BLOCS[s.bloc].name,
+          why: s.why,
+          orbitsLeft: Math.max(0, (s.until - tick) / TICKS_PER_ORBIT),
+          ...(s.reviewed ? { review: "done" as const } : c.jobs.some((j) => j.kind === "review") ? { review: "under way" as const } : {}),
+        }
+      : null,
     disinformation: BLOC_IDS.flatMap((bloc) => {
       const until = w?.disinformation[bloc];
       return until === undefined ? [] : [{ bloc, name: BLOCS[bloc].name, orbitsLeft: Math.max(0, (until - tick) / TICKS_PER_ORBIT) }];

@@ -428,6 +428,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "patch") return "patching a leak";
         if (j.kind === "fight-fire") return "fighting a fire";
         if (j.kind === "refit") return "refitting a module";
+        if (j.kind === "review") return "on the independent review";
         if (j.kind === "repair" || j.kind === "service") {
           return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
         }

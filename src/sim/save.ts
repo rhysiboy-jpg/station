@@ -274,7 +274,7 @@ type Campaign = CampaignState;
  */
 /** One line of an orbit's money (#122). */
 const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
-  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres"),
+  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres", "reviews"),
   amount: finite,
   title: optional(text),
   base: optional(finite),
@@ -596,7 +596,7 @@ function readWorld(value: unknown, field: string): NonNullable<CampaignState["wo
     quietUntil: wholeNumber(w.quietUntil, `${field}.quietUntil`),
     ...(w.scrutinyAt === undefined ? {} : { scrutinyAt: wholeNumber(w.scrutinyAt, `${field}.scrutinyAt`) }),
     ...(w.scrutinyBloc === undefined ? {} : { scrutinyBloc: blocId(w.scrutinyBloc, `${field}.scrutinyBloc`) }),
-    ...(s === undefined ? {} : { scrutiny: { bloc: blocId(s.bloc, `${field}.scrutiny.bloc`), until: wholeNumber(s.until, `${field}.scrutiny.until`), why: text(s.why, `${field}.scrutiny.why`) } }),
+    ...(s === undefined ? {} : { scrutiny: { bloc: blocId(s.bloc, `${field}.scrutiny.bloc`), until: wholeNumber(s.until, `${field}.scrutiny.until`), why: text(s.why, `${field}.scrutiny.why`), ...(s.reviewed === true ? { reviewed: true as const } : {}) } }),
     disinformation: perBloc(w.disinformation, `${field}.disinformation`),
     seen: perBloc(w.seen, `${field}.seen`),
   };
@@ -755,7 +755,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service" && kind !== "fight-fire" && kind !== "refit") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service" && kind !== "fight-fire" && kind !== "refit" && kind !== "review") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -767,6 +767,8 @@ function readJob(value: unknown, field: string): Job {
   // Fight fire keeps the extinguishers it took (#165).
   if (kind === "fight-fire") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), extinguishers: wholeNumber(j.extinguishers, `${field}.extinguishers`) };
   // A patch or a refit keeps the spares it took (#156, #166).
+  // A review keeps the fee it took (#201).
+  if (kind === "review") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), money: amount(j.money, `${field}.money`) };
   if (kind === "patch" || kind === "refit") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);

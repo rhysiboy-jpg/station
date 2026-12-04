@@ -19,7 +19,7 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueService, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { chooseRoles, engineersIn, rolesRun, scientistsIn, type CrewRole, type RolesRejection } from "./roles";
@@ -84,6 +84,8 @@ export type Command =
   | { type: "queue-fight-fire"; moduleId: ModuleId }
   /** Refit a burnt-out module (#166). */
   | { type: "queue-refit"; moduleId: ModuleId }
+  /** An Independent review while a bloc is under Scrutiny (#201). */
+  | { type: "queue-review" }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
@@ -241,6 +243,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(queueFightFire(station, command.moduleId));
     case "queue-refit":
       return withNothingDisplaced(queueRefit(station, command.moduleId));
+    case "queue-review":
+      return withNothingDisplaced(queueReview(station));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "set-attitude":

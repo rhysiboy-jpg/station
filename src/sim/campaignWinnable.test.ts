@@ -385,7 +385,7 @@ function decide4(station: Station): Station {
 }
 
 /** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
-const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[] };
+const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[], reviews: 0 };
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
 function decide5(station: Station): Station {
@@ -453,6 +453,10 @@ function decide5(station: Station): Station {
       }
     }
   }
+  // Under Scrutiny with the bloc's work running (#201): an Independent review clears the station's name.
+  const reviewed = tryRun(s, { type: "queue-review" });
+  if (reviewed !== s) watch5.reviews += 1;
+  s = reviewed;
   if (escalating(s.campaign)) {
     watch5.escalated = true;
     if (!tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: report(s).windows[0] ?? 0, manifest: { equipment: {}, food: 10, water: 0 } }).campaign?.launches.some((l) => l.vehicle === "module-carrier")) watch5.refusedGrounded += 1;
@@ -564,7 +568,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
         report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
-        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + ".",
+        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews" + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + ".",
     );
     expect(end.abandoned).toBe(false);
     reloads(end);
@@ -575,6 +579,8 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // The chapter 4 station couldn't carry a hot step's heat (#200): the layout had to change first.
     expect(watch5.hotWaits).toBeGreaterThan(0);
     expect(watch5.rebuilt.length).toBeGreaterThan(0);
+    // Scrutiny came, and was answered (#201).
+    expect(watch5.reviews).toBeGreaterThan(0);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

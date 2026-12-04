@@ -583,6 +583,13 @@ Built (#200), from the design critique's finding that nothing in chapter 5 neede
 - **The readout says where the heat is held back.** A module whose cooling can't keep up shows it in its inspector, and the running step's card says why: a full connection named, or the loop's radiators too few.
 - **Pace:** the autopilot's chapter 4 station (9 kW of radiators for a 7 kW load, the lab's hardpoints taken by a radiator and shielding) can't carry the Long run. It waits for a truss of three radiators, about 5 orbits, and finishes chapter 5 by orbit 255, 46 orbits after chapter 4 (was 42). Before it learned to wait, it took the Long run in eclipse, failed it, and took 96 orbits.
 
+Built (#201): Scrutiny gets a crew answer, the **Independent review**.
+
+- **A Job, paid up front.** While a bloc is under Scrutiny and the station runs one of its contracts, a running card of that bloc offers it: $5M now, and one crew member's time in the pressurised module with the most crew. Once done, the bloc's contracts cost no interest for the rest of the spell. One per spell; a review still under way when the spell ends is called off and refunded, as is one cancelled.
+- **2 orbits of crew time, not the 6 crew-hours first suggested.** At 92-minute orbits, 6 hours is 4 orbits, more than half the shortest spell, leaving little to save. About 3 hours (2 orbits) leaves the review worth doing early, and still costs a crew member who isn't tending racks or doing upkeep.
+- **The news names it** when Scrutiny begins, and the running card says when a review is under way or has cleared the station's name.
+- **Pace:** the autopilot orders one whenever it can (2 in chapter 5) and still finishes by orbit 255.
+
 ## Deferred
 
 Revisit after the prototype has been played:
