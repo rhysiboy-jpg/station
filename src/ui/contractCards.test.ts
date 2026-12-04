@@ -97,7 +97,7 @@ describe("contract cards", () => {
   it("says when the board is empty, how many are running of the limit, and how offers come", () => {
     expect(cardsOf(offering()).notes).toEqual([
       "No offers right now.",
-      "Running 0 of 2 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.",
+      "Running 0 of 3 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.",
     ]);
   });
 
@@ -145,10 +145,10 @@ describe("contract cards", () => {
 
   it("at the running limit, an offer's Accept is disabled, saying why (#123)", () => {
     const studies = Array.from({ length: 4 }, (_, i) => ({ offerId: 10 + i, contract: { ...contractById("sleep-study"), id: `s${i}`, title: `Study ${i}`, orbits: 20 } }));
-    const full = [10, 11].reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), offering(...studies));
+    const full = [10, 11, 12].reduce((s, offerId) => ok(applyCommand(s, { type: "accept-contract", offerId })), offering(...studies));
     const offer = cardsOf(full).cards.find((c) => c.state === "offer");
-    expect(offer?.actions).toEqual([{ label: "Accept", title: "2 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.", command: null }]);
-    expect(cardsOf(full).notes).toContain("Running 2 of 2 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.");
+    expect(offer?.actions).toEqual([{ label: "Accept", title: "3 contracts are running, the most at once. Every 2 crew aboard raise the limit by one. Mission control adds 2.", command: null }]);
+    expect(cardsOf(full).notes).toContain("Running 3 of 3 at most. A new offer each orbit; on a full board of 4, the oldest is withdrawn.");
   });
 });
 

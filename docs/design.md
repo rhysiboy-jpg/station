@@ -101,10 +101,10 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 | Chapter | Milestones | New |
 |---|---|---|
 | 1. Seed | Keep the 2 starting crew safe for 3 orbits; get a first launch to the station, then install something from it; finish a first commercial contract | Money, launches, installing, contracts |
-| 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
+| 2. Science station | Dock a lab and hook it up; pass four experiments at 60% or better (two before #204); grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
 | 3. Open for business | Seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding; come through the **Debris crossing** without being **Abandoned** | **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude**; **Controversial contracts** start |
 | 4. Keep it running | Service a first piece of **Equipment**; put out a first **Fire** with **Extinguishers**; hold public interest at 70; come through a **Launch stand-down** without being **Abandoned** | **Wear**, **Service**, **Fires**, **Smoke**, **Extinguishers**, **Bursts**, the **Reserve** |
-| 5. Breakthroughs | Deliver a **Breakthrough**; hold public interest at 85 for 5 orbits; reach Favoured **Standing** with a **Bloc**; have 2 scientists and 2 engineers aboard | **Crew roles**, **Breakthrough programmes** and the **Long run**, **Partners** as two rival **Blocs**, **Scrutiny**, **Disinformation**, **Escalation** |
+| 5. Breakthroughs | Deliver a **Breakthrough**; hold public interest at 80 for 5 orbits after it (85 before #204); reach Favoured **Standing** with a **Bloc**; have 2 scientists and 2 engineers aboard | **Crew roles**, **Breakthrough programmes** and the **Long run**, **Partners** as two rival **Blocs**, **Scrutiny**, **Disinformation**, **Escalation** |
 | 6. Self-sufficient | Run a set number of orbits without a supply launch | The **Greenhouse**, the **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop**; Partner unlocks |
 
 Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest, makes the news, redraws the contract board and opens the next briefing. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
@@ -196,6 +196,21 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-02 | orbit 111 | $74.2M | sponsor standing: sponsors the autopilot keeps meeting offer bigger, better-paid contracts (the sponsor drawn first reshuffles which contracts come) |
 | 2026-12-02 | orbit 119 | $85.5M | layout-based contracts on the board: the autopilot leaves those to the player, so fewer offers suit it |
 | 2026-12-04 | orbit 119 | $19.8M | public interest fades faster the higher it is (#171): chapters 1 and 2 barely change (interest 69 at the end, against 70 before). Chapter 3 then finishes by orbit 168 with $115.7M and 77 interest (was $190.2M and 100), and chapter 4 by orbit 209 with $291.7M |
+| 2026-12-04 | orbit 63 | $40.5M | chapter 2 pacing (#204): the Lab partnership pays 55% of the lab, the contract limit starts at 2, and chapter 2 asks for four experiments. Chapter 2 takes 56 orbits (was 113), with a decision in 24 of them (was 26 of 113) |
+
+**Real-play minutes (#204).** Measured from the same run, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds):
+
+| Chapter | Orbits | With a decision | Longest wait | About |
+|---|---|---|---|---|
+| 1. Seed | 6 | 3 | 1 | 4 minutes (a tutorial, below the target as before) |
+| 2. Science station | 56 | 24 | 7 | 30 minutes (was 43: 113 orbits, 87 of them waiting) |
+| 3. Open for business | 49 | 29 | 3 | 33 minutes |
+| 4. Keep it running | 42 | 32 | 3 | 34 minutes |
+| 5. Breakthroughs | 45 | 30 | 5 | 33 minutes |
+
+Chapters 2 to 5 sit near the bottom of the 30 to 60 minute target. A player who reads and plans spends longer than the autopilot on each decision.
+
+**Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, or a fire, leak or damage sets off an alarm. It checks after every tick, so it never runs past one. It won't start while a module is red or a Decision waits, and a speed chosen by hand, or by a pop-up pausing, ends it. Chapter 2's 7-orbit wait now costs about 8 seconds.
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
@@ -205,7 +220,7 @@ Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
 
 Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking ports, cargo ships and crew rotation, hook-up, spacewalks from the docking hub, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
-Built on 2026-11-30. The first automated run (`campaignWinnable.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
+Built on 2026-11-30. The first automated run (`campaignWinnable.slow.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
 
 - A contract the starting station already meets pays at most $5M: a first step, not a living.
 - A contract that's been met rests off the board for 12 orbits.
@@ -390,7 +405,7 @@ The session answered the playtest's four questions (what keeps contracts differe
   - **What they pay:** 2 to 3 times the money.
   - **What they cost:** on accepting, public interest and a level of standing with every Flagship sponsor.
 - **Experiments are disturbed** by docking, undocking or unloading at or next to the lab, a spacewalk next door, or a crowded lab. Disturbed time counts against quality, and the card names the cause.
-- **The contract limit** is one, plus one for every 2 crew, plus 2 with Mission control. Everything counts against it.
+- **The contract limit** is two (one before #204), plus one for every 2 crew, plus 2 with Mission control. Everything counts against it.
 - **The board and its cards:**
   - **Mix:** the board prefers a kind it isn't showing.
   - **The face:** an offer card shows title, sponsor, pay, flags and one Needs verdict.
@@ -525,7 +540,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
   - **Escalation:** once in the chapter, after the long run starts, the bloc the player didn't choose has its launchers grounded for 4–8 orbits. It works like the **Launch stand-down**, but partial: booked launches on those vehicles are refunded, and neutral vehicles cost more meanwhile.
 - **Milestones:**
   - Deliver a Breakthrough (its long run at 70% or better).
-  - After a Breakthrough, hold public interest at 85 or more for 5 orbits in a row (#203: only once one is delivered).
+  - After a Breakthrough, hold public interest at 80 or more for 5 orbits in a row (#203: only once one is delivered; #204: 80, was 85).
   - Reach Favoured Standing with a bloc.
   - Have at least 2 scientists and 2 engineers aboard.
 - **Opening:**
@@ -604,6 +619,17 @@ Built (#203): late pressure, on interest and on money.
 - **The hold at 85 counts only after a Breakthrough.** Chapter 4's closing bonus and a couple of results carried chapter 5's opening above 85 for 6 orbits, which would have met the milestone before any Breakthrough. It now says "After a Breakthrough, …" and its progress line says the count waits.
 - **Specialists cost $0.5M an orbit**, twice a generalist: from chapter 5, every seat goes to one. Module upkeep stays at $0.1M: at $0.15M, chapter 2 took 20 orbits longer and the chapter 5 station ran out of money.
 - **Pace and money.** The autopilot finishes chapter 5 by orbit 257, 48 orbits after chapter 4, with $260M (it was $514M before #200–#203): less than three module carriers. A player at chapter 5 now picks work for interest or for money: the autopilot keeps one contract slot for other work and the rest for research, and buys one truss of solar panels and radiators as the programme starts, so the hot steps and the Long run's eclipses are covered.
+
+Built (#204): chapter 2 pacing. Chapter 2 was mostly fast-forwarding: 113 orbits, 87 of them with no decision, saving about $185M for the lab and then again for its racks.
+
+- **The Lab partnership opens chapter 2.** A story contract (Kestrel University) on the fresh board that opens the chapter, and never drawn otherwise: keep 2 crew aboard for 4 orbits, and it pays 55% of the lab's cost (module and module carrier) as launch credit. The ticket said half; 55% was the user's call, to bring the lab a few orbits sooner. Launch credit comes off a vehicle's price, so it stays under the carrier's $110M. The lab now arrives about orbit 22 instead of about 60.
+- **The contract limit starts at 2**, not 1: a 2-crew station runs 3 contracts, so the board's work fills the waits. Contracts with layout holds the station already meets (paying guests, a press visit, a visiting vehicle), and hosted payloads, are what fills them.
+- **Chapter 2 asks for four experiments**, not two. With the waits gone it took about 40 orbits, under the 50 to 70 aimed for; four experiments make it 56, all spent working.
+- **Chapter 5's hold is at 80, not 85.** The shorter campaign reaches chapter 5 about 60 orbits sooner, with less interest and Standing behind it. The autopilot delivered the Breakthrough but never held 85 afterwards: the Breakthrough landed it at about 82 to 86, and the fade took it back down. Before #204 it passed only because the Breakthrough came at 65 interest and landed at 91. At 80 it holds soon after, as #203 meant.
+- **Pacing is measured.** The winnable test records the orbits in which the autopilot makes a real decision (re-placing an experiment and toggling a hatch don't count) and reports each chapter's orbits without one and its longest wait. It fails over 5 orbits, or 7 in chapter 2.
+- **The one long wait** is early in chapter 2, orbits 9 to 15: the credit is in, two contracts are running, and nothing on the board fits a station with no lab and no antenna. An antenna on chapter 1's first cargo closes it, but then chapter 3 ends with too little money for chapter 4's first wear failures. Left for a follow-up.
+- **The autopilot plays more like a player**, which the shorter campaign needed: it moves crew into an empty lab from wherever they are if the habitat is offline (it only looked in the habitat, so the racks went untended); it keeps 100 kg of spare parts through chapter 3 (60 wasn't enough to patch a large leak and two small ones from one debris pass); it patches small leaks first; it turns down controversial work from chapter 4, when interest is a milestone; and in chapter 5 it takes public interest where a reward offers the choice.
+- **Pace and money.** Chapters 1 and 2 are done by orbit 63 (was 119), chapter 3 by 112, chapter 4 by 154, and chapter 5 by 199, 45 orbits after chapter 4, with $206.5M: still under three module carriers (#203).
 
 ## Deferred
 

@@ -175,7 +175,7 @@ What an **Offer** is when its sponsor takes it back before it's accepted.
 _Avoid_: Dropped, expired, removed
 
 **Contract limit**:
-The most **Contracts** that can run at once: one, plus one for every two crew aboard, plus two with **Mission control**. An offer can't be accepted while that many are running.
+The most **Contracts** that can run at once: two, plus one for every two crew aboard, plus two with **Mission control**. An offer can't be accepted while that many are running.
 _Avoid_: Cap, slots
 
 **Needs**:

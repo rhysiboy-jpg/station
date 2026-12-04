@@ -1381,6 +1381,8 @@ export interface Contract {
   starter?: boolean;
   /** Offered only from this chapter on. */
   fromChapter?: number;
+  /** Offered once, on the fresh board that opens this chapter, and never drawn otherwise (#204). */
+  opens?: number;
   /** A Host contract's guests: a payload or visitors, and how long they stay (#147). */
   host?: HostTerms;
   /**
@@ -1498,6 +1500,13 @@ export const PROGRAMMES = {
   },
 } as const satisfies Record<string, Programme>;
 export type ProgrammeId = keyof typeof PROGRAMMES;
+
+/**
+ * The Lab partnership's credit (#204): 55% of what the lab costs to put up, the module and the module carrier that
+ * launches it. A little over half, so the lab comes about 4 orbits sooner; launch credit comes off a vehicle's price,
+ * so it's kept under the carrier's.
+ */
+export const LAB_PARTNERSHIP_CREDIT = (MODULE_COSTS.lab.price + LAUNCH_VEHICLES["module-carrier"].price) * 0.55;
 
 /**
  * Contracts as data. Commercial contracts pay money; missing one costs a fee.
@@ -1652,6 +1661,27 @@ export const CONTRACTS = [
       { kind: "module", module: "expandable", money: 10 },
     ],
   },
+  // Chapter 2's opener (#204): a university pays a little over half the lab's cost, its module and the module carrier that
+  // brings it up, as money off a launch. Without it, a player waited about 50 orbits to save for the lab.
+  {
+    id: "lab-partnership",
+    kind: "commercial",
+    work: "service",
+    opens: 2,
+    sponsor: "Kestrel University",
+    title: "Lab partnership",
+    brief: "Keep 2 crew aboard for 4 orbits while we plan experiments with you: we pay toward your lab's launch.",
+    orbits: 4,
+    holds: [{ kind: "crew", atLeast: 2 }],
+    goals: [],
+    // Its reward is the launch credit; a player who'd rather has a little money instead.
+    reward: { money: 5, publicInterest: 0 },
+    penalty: { money: 2, publicInterest: 0 },
+    rewardChoices: [
+      { kind: "launch", credit: LAB_PARTNERSHIP_CREDIT },
+      { kind: "money", money: 5 },
+    ],
+  },
 ] as const satisfies readonly Contract[];
 
 export type ContractId = (typeof CONTRACTS)[number]["id"];
@@ -1681,7 +1711,7 @@ export const BOARD = {
   min: 3,
   max: 4,
   /** The contract limit: this many, plus one for every `crewPerContract` crew aboard, plus `missionControlContracts` with Mission control. */
-  limitBase: 1,
+  limitBase: 2,
   crewPerContract: 2,
   missionControlContracts: 2,
   restOrbits: 12,
@@ -1886,7 +1916,7 @@ export const CHAPTERS: Chapter[] = [
     ],
     milestones: [
       { kind: "moduleJoined", module: "lab", label: "Dock a lab and hook it up" },
-      { kind: "contracts", contractKind: "research", atLeast: 2, label: "Deliver two experiments at 60% or better" },
+      { kind: "contracts", contractKind: "research", atLeast: 4, label: "Deliver four experiments at 60% or better" },
       { kind: "crew", atLeast: 4, label: "Grow the crew to 4" },
     ],
     publicInterest: 15,
@@ -1952,7 +1982,7 @@ export const CHAPTERS: Chapter[] = [
       { kind: "breakthrough", label: "Deliver a Breakthrough" },
       { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
       { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
-      { kind: "interestHeld", atLeast: 85, orbits: 5, afterBreakthrough: true, label: "After a Breakthrough, hold public interest at 85 or more for 5 orbits in a row" },
+      { kind: "interestHeld", atLeast: 80, orbits: 5, afterBreakthrough: true, label: "After a Breakthrough, hold public interest at 80 or more for 5 orbits in a row" },
     ],
     publicInterest: 15,
     guide: [

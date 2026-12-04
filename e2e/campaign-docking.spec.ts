@@ -12,7 +12,7 @@ import {
   type Station,
 } from "../src/sim";
 import { clickCell, closeBriefing, expect, load, menu, test, win } from "./helpers";
-import { cargoArrivingSoon, newCrewDocked, play } from "./scenarios";
+import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "start screen" });
 
@@ -245,4 +245,26 @@ test("in a campaign, with Pause for decisions off, a decision pop-up leaves the 
   await page.locator('[data-speed="3"]').click();
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Skip to next (#205): from a quiet station it runs ahead to the next arrival, then back to the speed it was at", async ({ page }) => {
+  // The cargo ship is 900 ticks out: a minute and a half at 1×.
+  await load(page, cargoArrivingIn(900), "skip.json");
+  await (await menu(page)).locator("#pause-decisions").uncheck();
+  await page.locator('[data-speed="1"]').click();
+  await page.keyboard.press("n");
+  await expect(page.locator("#skip-next")).toHaveAttribute("aria-pressed", "true");
+  // It stops on the tick it arrives (in chapter 1, that meets a Milestone too): at 1× this would take 90 s.
+  await expect(page.locator("#message")).toContainText("Skipped to orbit", { timeout: 10_000 });
+  await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
+  await expect(page.locator("#skip-next")).toHaveAttribute("aria-pressed", "false");
+  await expect(page.locator('[data-speed="1"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Skip to next (#205) won't start while a Decision waits", async ({ page }) => {
+  await load(page, cargoArrivingSoon(), "soon.json");
+  await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
+  await page.locator("#skip-next").click();
+  await expect(page.locator("#message")).toContainText("Can't skip ahead: A Decision is waiting.");
+  await expect(page.locator("#skip-next")).toHaveAttribute("aria-pressed", "false");
 });

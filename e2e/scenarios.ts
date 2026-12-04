@@ -83,7 +83,10 @@ export function twoComplicationsSoon(): Station {
 }
 
 /** A light cargo launch moments from arriving. */
-export function cargoArrivingSoon(): Station {
+export const cargoArrivingSoon = (): Station => cargoArrivingIn(30);
+
+/** A light cargo launch arriving in so many ticks. */
+export function cargoArrivingIn(ticks: number): Station {
   const arrives = (LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS) * TICKS_PER_ORBIT;
   const ordered = play(createCampaign(7), {
     type: "order-launch",
@@ -91,13 +94,14 @@ export function cargoArrivingSoon(): Station {
     window: LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT,
     manifest: { equipment: {}, food: 30, water: 0 },
   });
-  return advance(ordered, arrives - 30);
+  return advance(ordered, arrives - ticks);
 }
 
 /** Two long contracts running, the most at once with 2 crew, with a third offered (#123, #143). */
 export function atContractLimit(): Station {
   const base = createCampaign(7);
   const c = base.campaign as NonNullable<typeof base.campaign>;
-  const board = Array.from({ length: 4 }, (_, i) => ({ offerId: 80 + i, contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, orbits: 20 } }));
-  return play({ ...base, campaign: { ...c, board } }, ...[80, 81].map((offerId) => ({ type: "accept-contract" as const, offerId })));
+  const board = Array.from({ length: 5 }, (_, i) => ({ offerId: 80 + i, contract: { ...contractById("sleep-study"), id: `study-${i}`, title: `Study ${i}`, orbits: 20 } }));
+  // 2 crew: a limit of 3 (#204).
+  return play({ ...base, campaign: { ...c, board } }, ...[80, 81, 82].map((offerId) => ({ type: "accept-contract" as const, offerId })));
 }

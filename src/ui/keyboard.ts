@@ -5,6 +5,8 @@ import { OVERLAYS, type OverlayKind } from "../view/overlays";
 export interface KeyboardActions {
   undo(): void;
   togglePause(): void;
+  /** Skip to next (#205), or stop skipping. */
+  skipToNext(): void;
   rotate(): void;
   toggleOverlay(kind: OverlayKind): void;
   toggleRemove(): void;
@@ -24,6 +26,7 @@ export function bindKeyboard(actions: KeyboardActions): void {
   const modules = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].buildable);
   const keys: Record<string, () => void> = {
     " ": actions.togglePause,
+    n: actions.skipToNext,
     r: actions.rotate,
     x: actions.toggleRemove,
     delete: actions.toggleRemove,

@@ -1,6 +1,6 @@
 // The Escalation (#176): once the Long run is taken on, the bloc not chosen
 // grounds its launch vehicles for a while; and chapter 5's last milestone,
-// public interest held at 85 for 5 orbits.
+// public interest held at 80 for 5 orbits (85 before #204).
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -130,22 +130,22 @@ describe("chapter 5's interest milestone", () => {
     expect(campaign(after).interestHeldSince).toBe(after.tick);
   });
 
-  it("is met once interest has stayed at 85 or more for 5 orbits in a row, showing its progress", () => {
+  it("is met once interest has stayed at 80 or more for 5 orbits in a row, showing its progress", () => {
     expect(index).toBeGreaterThanOrEqual(0);
     const s = stepChapters(at(delivered(opened()), 90));
     expect(campaign(s).interestHeldSince).toBe(s.tick);
     // Held for 3 orbits, then it dips: the count starts again.
     let t = at({ ...s, tick: s.tick + 3 * ORBIT }, 90);
     t = stepChapters(t);
-    expect(campaignOf(t)?.milestones[index]?.progress).toBe("3.0 of 5 orbits at 85 or more");
-    t = stepChapters(at(t, 84));
+    expect(campaignOf(t)?.milestones[index]?.progress).toBe("3.0 of 5 orbits at 80 or more");
+    t = stepChapters(at(t, 79));
     expect(campaign(t).interestHeldSince).toBeUndefined();
-    expect(campaignOf(t)?.milestones[index]?.progress).toBe("Interest is 84");
-    t = stepChapters(at(t, 86));
+    expect(campaignOf(t)?.milestones[index]?.progress).toBe("Interest is 79");
+    t = stepChapters(at(t, 81));
     const from = t.tick;
-    t = stepChapters(at({ ...t, tick: from + 5 * ORBIT - 1 }, 86));
+    t = stepChapters(at({ ...t, tick: from + 5 * ORBIT - 1 }, 81));
     expect(campaign(t).milestonesMet).not.toContain(index);
-    t = stepChapters(at({ ...t, tick: from + 5 * ORBIT }, 86));
+    t = stepChapters(at({ ...t, tick: from + 5 * ORBIT }, 81));
     expect(campaign(t).milestonesMet).toContain(index);
     expect(campaignOf(t)?.milestones[index]?.progress).toBeUndefined();
   });

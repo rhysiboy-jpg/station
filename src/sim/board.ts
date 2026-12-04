@@ -2,7 +2,7 @@
 // each orbit, the oldest untaken withdrawn from a full board, and a teaser of
 // what the station can't meet yet. Campaign only.
 import { BOARD, CONTROVERSIAL, controversialShare, PROGRAMMES, RUSH, type Contract, type ProgrammeId } from "./content";
-import { buildable, capabilityOf, generateContract, needsLab, rushContract, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
+import { buildable, capabilityOf, generateContract, needsLab, openersFor, rushContract, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
 import { programmeStep, programmesOpen, stepTemplate } from "./programmes";
 import { TICKS_PER_ORBIT } from "./time";
 import { randomStream } from "./random";
@@ -80,6 +80,8 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
     serial += 1;
   };
   if (how === "first") for (const k of starters()) if (!away.has(k.id)) offer(k);
+  // A chapter's opener (#204), on its fresh board, if the station could take it on.
+  if (how === "fresh") for (const k of openersFor(ch)) if (!away.has(k.id) && canMeet(station, k)) offer(k);
 
   const offers = () => board.filter((o) => !o.teaser && !waiting(o)).length;
   const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
