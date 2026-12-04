@@ -659,3 +659,19 @@ test("a save with markup in it is refused, and nothing in it reaches the page (#
   await expect(page.locator("#message")).toContainText("holds markup");
   await expect(page.locator("#injected")).toHaveCount(0);
 });
+
+test("overlays keep out of each other's way: a window's own button shows no summary, and the message stays clear of the window (#190)", async ({ page }) => {
+  await load(page, createCampaign(7), "clear.json");
+  const message = page.locator("#message");
+  await expect(message).toContainText("Imported clear.json");
+  const contracts = await win(page, "contracts");
+  await expect(contracts).toBeVisible();
+  const button = page.locator('#toolbar [data-window="contracts"]');
+  await button.hover();
+  await expect(button.locator(".tool-pop")).toBeHidden();
+  const w = await page.locator("#window").boundingBox();
+  const m = await message.boundingBox();
+  if (!w || !m) throw new Error("no boxes");
+  // Side by side: the message starts beyond the window's right edge.
+  expect(m.x).toBeGreaterThanOrEqual(w.x + w.width);
+});

@@ -27,6 +27,8 @@ import { chooseVehicle, chooseWindow, emptyPlan, planFor, planView, setModule, s
 import { patch } from "./patch";
 
 const METHOD_KEY = "orbitwright.externalMethod";
+/** Room kept free at the foot of the screen for the bottom bar and the message above it, in pixels. */
+export const BOTTOM_CLEAR = 92;
 
 /** How external work is done, once the robotic arm is developed: a per-browser choice. */
 export function externalMethod(station: Station): "arm" | undefined {
@@ -163,7 +165,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     // Beside the window where there's room; otherwise over it, under the card.
     const beside = w.right + 8 + width <= window.innerWidth - 8;
     const left = beside ? w.right + 8 : Math.max(8, Math.min(w.left, window.innerWidth - width - 8));
-    const top = Math.max(8, Math.min(beside ? c.top : c.bottom + 4, window.innerHeight - height - 8));
+    // Never over the bottom bar (#190).
+    const top = Math.max(8, Math.min(beside ? c.top : c.bottom + 4, window.innerHeight - height - BOTTOM_CLEAR));
     detailEl.style.left = `${left}px`;
     detailEl.style.top = `${top}px`;
   };

@@ -648,7 +648,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 /* On a touchscreen, accepting is deliberate: Accept is in the detail a tap opens. */
 @media (hover: none) { .contract.offer .face-actions { display: none; } }
 /* An offer's detail, beside the contracts window. */
-.offer-detail { width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; z-index: 3; font-size: 11px; line-height: 1.4; }
+.offer-detail { width: 280px; max-height: calc(100vh - 108px); overflow-y: auto; z-index: 3; font-size: 11px; line-height: 1.4; }
 .offer-detail[hidden] { display: none; }
 .offer-detail h2 { margin: 0; font-size: 12px; }
 .offer-detail h3 { margin: 6px 0 2px; font-size: 10px; font-weight: normal; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
@@ -714,6 +714,8 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
   pointer-events: none;
 }
 .tool:hover .tool-pop:not([hidden]), .tool:focus-visible .tool-pop:not([hidden]) { display: grid; gap: 6px; }
+/* Its window open, a button's summary would only cover it (#190). */
+.tool[aria-pressed="true"] .tool-pop { display: none !important; }
 .pop-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; }
 .pop-title { color: var(--ink); }
 .pop-lights { display: flex; gap: 3px; justify-content: end; }

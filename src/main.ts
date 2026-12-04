@@ -156,6 +156,26 @@ function say(text: string, bad = false): void {
   message.textContent = text;
   message.classList.toggle("bad", bad);
   stickyUntil = text ? performance.now() + 3000 : 0;
+  placeMessage();
+}
+
+/**
+ * The message keeps clear of an open campaign window and the offer detail
+ * beside it (#190): it moves into the room to their right, above the bar.
+ */
+function placeMessage(): void {
+  const open = [document.getElementById("window"), document.getElementById("offer-detail")].filter((el): el is HTMLElement => !!el && !el.hidden && el.getClientRects().length > 0);
+  if (open.length === 0 || !message.textContent) {
+    message.style.removeProperty("left");
+    message.style.removeProperty("transform");
+    message.style.removeProperty("max-width");
+    return;
+  }
+  const left = Math.max(...open.map((el) => el.getBoundingClientRect().right)) + 8;
+  const systems = document.querySelector<HTMLElement>(".right-column")?.getBoundingClientRect().left ?? window.innerWidth - 16;
+  message.style.left = `${Math.round(left)}px`;
+  message.style.transform = "none";
+  message.style.maxWidth = `${Math.max(160, Math.round(Math.min(systems, window.innerWidth) - left - 16))}px`;
 }
 
 /** Shows a hover hint, unless an action's result is still on screen. */
@@ -498,6 +518,7 @@ async function start(): Promise<void> {
 
   /** The HUD, panels, pop-ups and banners. */
   const renderPanels = (): void => {
+    placeMessage();
     renderStatus(station);
     systems.render(station);
     renderEconomy(station);
