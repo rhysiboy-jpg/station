@@ -218,7 +218,7 @@ Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
 
 Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking ports, cargo ships and crew rotation, hook-up, spacewalks from the docking hub, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
-Built on 2026-11-30. The first automated run (`campaignWinnable.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
+Built on 2026-11-30. The first automated run (`campaignWinnable.slow.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
 
 - A contract the starting station already meets pays at most $5M: a first step, not a living.
 - A contract that's been met rests off the board for 12 orbits.

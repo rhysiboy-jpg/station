@@ -18,7 +18,10 @@ Needs Node 22.
 ```sh
 npm install
 npm run dev        # dev server at http://localhost:5173
-npm test           # run the tests once
+npm test           # the quick tests (about 35 s): everything but the campaign playthrough
+npm run test:slow  # the campaign playthrough alone (about 80 s)
+npm run test:all   # every test, as CI runs them
+npm run check      # before a PR: typecheck, every test, browser tests
 npm run test:watch # re-run tests on change
 npm run typecheck  # type-check the core (no browser APIs) and the app
 npm run build      # static build into dist/
