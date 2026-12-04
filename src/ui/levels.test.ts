@@ -43,6 +43,6 @@ describe("the warnings, status lines and overlays agree", () => {
 describe("overlay keys", () => {
   it("come from one table, as the player sees them", () => {
     expect(overlayKey("power")).toBe("P");
-    expect(OVERLAYS.map((o) => o.key.toUpperCase())).toEqual(["P", "H", "O", "U", "T", "B"]);
+    expect(OVERLAYS.map((o) => o.key.toUpperCase())).toEqual(["P", "H", "O", "U", "T", "B", "E"]);
   });
 });

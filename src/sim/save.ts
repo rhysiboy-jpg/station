@@ -64,7 +64,7 @@ import { holdFields, isHoldKind } from "./challenge";
 import { hardpointsOf } from "./equipment";
 import { footprintOf, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
-import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Attachment, type Leak, type ChallengeRun, type PlacedModule, type Station } from "./station";
+import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Fire, type Attachment, type Leak, type ChallengeRun, type PlacedModule, type Station } from "./station";
 
 /**
  * Bump when the format changes, and teach `loadStation` to upgrade older files.
@@ -136,7 +136,12 @@ function readFile(file: unknown): Station {
     // Saves before hatches (#154): all open.
     closedHatches: s.closedHatches === undefined ? [] : array(s.closedHatches, "closedHatches").map((v, i) => (typeof v === "string" ? v : fail(`Part of the save is broken: closedHatches.${i} isn't valid.`))),
     // Saves before debris strikes (#158): nothing damaged.
-    damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
+    damaged: s.damaged === undefined ? [] : array(s.damaged, "damaged").map((v, i) => (typeof v === "string" && /^\d+:s?\d+$/.test(v) ? v : fail(`Part of the save is broken: damaged.${i} isn't valid.`))),
+    // Saves before fire (#165): nothing burning; and nothing burnt out (#166).
+    fires: s.fires === undefined ? [] : array(s.fires, "fires").map((v, i) => readFire(v, `fires.${i}`)),
+    burntOut: s.burntOut === undefined ? [] : array(s.burntOut, "burntOut").map((v, i) => wholeNumber(v, `burntOut.${i}`)),
+    // Saves before wear (#164): nothing worn.
+    wear: s.wear === undefined ? {} : record(s.wear, "wear", (v, k) => (/^\d+:s?\d+$/.test(k) && typeof v === "number" && v >= 0 && v <= 1 ? v : fail(`Part of the save is broken: wear.${k} isn't valid.`))),
     difficulty:
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
         ? (s.difficulty as Station["difficulty"])
@@ -378,6 +383,12 @@ const CAMPAIGN: Fields<Campaign> = {
       firstLeak: optional(oneOf("leaking", "patched")),
     }),
   ),
+  // Wear and failures (#164): none in older saves; they start with chapter 4.
+  failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
+  // The Launch stand-down (#168): none in older saves.
+  standDown: optional(
+    shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
+  ),
   // The debris crossing (#160): none in older saves.
   crossing: optional(
     shape<NonNullable<Campaign["crossing"]>>({
@@ -425,7 +436,14 @@ function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
   const c = object(value, field);
   const equipment = readEquipmentCounts(c.equipment, `${field}.equipment`);
   // Spare parts (#156): none in older saves.
-  return { food: amount(c.food, `${field}.food`), water: amount(c.water, `${field}.water`), ...(c.spares === undefined ? {} : { spares: amount(c.spares, `${field}.spares`) }), equipment };
+  return {
+    food: amount(c.food, `${field}.food`),
+    water: amount(c.water, `${field}.water`),
+    ...(c.spares === undefined ? {} : { spares: amount(c.spares, `${field}.spares`) }),
+    // Extinguishers (#165): none in older saves.
+    ...(c.extinguishers === undefined ? {} : { extinguishers: wholeNumber(c.extinguishers, `${field}.extinguishers`) }),
+    equipment,
+  };
 }
 
 function contractIdOf(value: unknown, field: string): ContractId {
@@ -659,7 +677,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service" && kind !== "fight-fire" && kind !== "refit") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
     kind: kind as Job["kind"],
@@ -668,8 +686,10 @@ function readJob(value: unknown, field: string): Job {
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
   };
   if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
-  // A patch keeps the spares it took (#156).
-  if (kind === "patch") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
+  // Fight fire keeps the extinguishers it took (#165).
+  if (kind === "fight-fire") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), extinguishers: wholeNumber(j.extinguishers, `${field}.extinguishers`) };
+  // A patch or a refit keeps the spares it took (#156, #166).
+  if (kind === "patch" || kind === "refit") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
@@ -679,8 +699,8 @@ function readJob(value: unknown, field: string): Job {
     equipment: j.equipment as EquipmentTypeId,
     // Jobs saved before durations were stored are inside work.
     duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
-    // A repair keeps the spares it took (#158).
-    ...(kind === "repair" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
+    // A repair or service keeps the spares it took (#158, #164).
+    ...(kind === "repair" || kind === "service" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
   };
 }
 
@@ -707,6 +727,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       food: amount(m.food, `${field}.manifest.food`),
       water: amount(m.water, `${field}.manifest.water`),
       ...(m.spares === undefined ? {} : { spares: amount(m.spares, `${field}.manifest.spares`) }),
+      ...(m.extinguishers === undefined ? {} : { extinguishers: wholeNumber(m.extinguishers, `${field}.manifest.extinguishers`) }),
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
       ...(m.rotation === true ? { rotation: true } : {}),
@@ -723,7 +744,19 @@ function readLeak(value: unknown, field: string): Leak {
   return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size, found: l.found === undefined ? size === "large" : boolean(l.found, `${field}.found`) };
 }
 
+function readFire(value: unknown, field: string): Fire {
+  const f = object(value, field);
+  if (f.size !== "small" && f.size !== "large") fail(`Part of the save is broken: ${field}.size isn't valid.`);
+  return {
+    moduleId: wholeNumber(f.moduleId, `${field}.moduleId`),
+    size: f.size,
+    since: wholeNumber(f.since, `${field}.since`),
+    ...(f.sealedSince === undefined ? {} : { sealedSince: wholeNumber(f.sealedSince, `${field}.sealedSince`) }),
+  };
+}
+
 function readAir(value: unknown, field: string): Air {
   const a = object(value, field);
-  return { o2: amount(a.o2, `${field}.o2`), co2: amount(a.co2, `${field}.co2`) };
+  // Smoke (#165): none in older saves.
+  return { o2: amount(a.o2, `${field}.o2`), co2: amount(a.co2, `${field}.co2`), ...(a.smoke === undefined ? {} : { smoke: amount(a.smoke, `${field}.smoke`) }) };
 }

@@ -46,10 +46,12 @@ export interface ChallengeRun {
 export interface Air {
   o2: number;
   co2: number;
+  /** Smoke from a Fire (#165), kg; none if absent. */
+  smoke?: number;
 }
 
 /** What can drive the crew out of the last module they had to leave: a reading gone red, or no room fit to hold them. The one list of them. */
-export const ABANDON_CAUSES = ["temperature", "o2", "co2", "pressure", "water", "food", "room"] as const;
+export const ABANDON_CAUSES = ["temperature", "o2", "co2", "pressure", "water", "food", "room", "smoke"] as const;
 
 /** A hole in a Module letting its air out (#155). */
 export interface Leak {
@@ -59,6 +61,16 @@ export interface Leak {
   found: boolean;
 }
 export type AbandonCause = (typeof ABANDON_CAUSES)[number];
+
+/** A Fire burning in a Module (#165). */
+export interface Fire {
+  moduleId: ModuleId;
+  size: "small" | "large";
+  /** The tick it reached its size. */
+  since: number;
+  /** The tick its module was sealed off behind its hatches (#166), while it is. */
+  sealedSince?: number;
+}
 
 export interface Station {
   orbit: OrbitType;
@@ -106,8 +118,17 @@ export interface Station {
   leaks: Leak[];
   /** Hatches the player has closed (#154), by their connection's name: no air or crew passes them. */
   closedHatches: string[];
-  /** External equipment damaged by Debris strikes (#158), by hardpoint ("module:index"): it does nothing until repaired. */
+  /**
+   * Equipment Damaged by Debris strikes (#158) or failures (#164), by mount
+   * (a hardpoint "module:index", a slot "module:sindex"): it does nothing until repaired.
+   */
   damaged: string[];
+  /** Fires burning (#165), at most one per module. */
+  fires: Fire[];
+  /** Modules Burnt out by a starved fire (#166): offline, until a Refit. */
+  burntOut: ModuleId[];
+  /** Each piece of equipment's Wear (#164), 0 to 1, by mount as `damaged` is; a piece not listed has none. */
+  wear: Record<string, number>;
   difficulty: Difficulty;
   /** Campaign state, or null in the sandbox. */
   campaign: CampaignState | null;
@@ -138,6 +159,9 @@ export function createStation(): Station {
     leaks: [],
     closedHatches: [],
     damaged: [],
+    wear: {},
+    fires: [],
+    burntOut: [],
     difficulty: "standard",
     campaign: null,
     history: [],

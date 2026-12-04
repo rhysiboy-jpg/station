@@ -71,6 +71,8 @@ export function renderEconomy(station: Station): void {
   cargo.push(`<h2>Supplies</h2><dl class="totals cargo">`);
   cargo.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
   if (c.chapter >= 3 || (c.cargo.spares ?? 0) > 0) cargo.push(`<dt>Spare parts</dt><dd>${(c.cargo.spares ?? 0).toFixed(0)} kg</dd>`);
+  // Extinguishers (#165) from chapter 4.
+  if (c.chapter >= 4 || (c.cargo.extinguishers ?? 0) > 0) cargo.push(`<dt>Extinguishers</dt><dd>${c.cargo.extinguishers ?? 0}</dd>`);
   cargo.push(`</dl>`);
   const hold = document.getElementById("cargo");
   if (hold) {

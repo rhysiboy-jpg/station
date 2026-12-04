@@ -10,8 +10,11 @@ import {
   needsDockingPort,
   MODULE_TYPES,
   TICKS_PER_ORBIT,
+  dueForService,
+  equipmentName,
   type Command,
   type JobReport,
+  type MountRef,
   type UnlockId,
   type LaunchVehicleId,
   type ModuleTypeId,
@@ -82,9 +85,37 @@ export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "unload") return `Unload ${moduleName}`;
   if (job.kind === "find-leak") return `Search the ${moduleName} for a leak`;
   if (job.kind === "patch") return `Patch the leak in the ${moduleName}`;
-  if (job.kind === "repair") return `Repair the ${job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment"} on the ${moduleName}`;
+  if (job.kind === "fight-fire") return `Fight the fire in the ${moduleName}`;
+  if (job.kind === "refit") return `Refit the burnt-out ${moduleName}`;
+  if (job.kind === "repair" || job.kind === "service") {
+    return `${job.kind === "repair" ? "Repair" : "Service"} the ${job.equipment ? equipmentName(job.equipment) : "equipment"} ${job.mount?.kind === "slot" ? "in" : "on"} the ${moduleName}`;
+  }
   const equipment = job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment";
   return `${job.kind === "install" ? "Install" : "Remove"} ${equipment}`;
+}
+
+/** A row of the Jobs window's "Due for service" list (#164). */
+export interface ServiceRow {
+  moduleId: number;
+  mount: MountRef;
+  text: string;
+  /** A service is already queued for it. */
+  queued: boolean;
+}
+
+/** Everything past half worn, most worn first, as the Jobs window lists it (#164). */
+export function serviceRows(station: Station): ServiceRow[] {
+  const jobs = station.campaign?.jobs ?? [];
+  return dueForService(station).map((p) => {
+    const module = station.modules.find((m) => m.id === p.moduleId);
+    const where = `${p.mount.kind === "slot" ? "in" : "on"} the ${module ? MODULE_TYPES[module.type].name.toLowerCase() : "module"}`;
+    return {
+      moduleId: p.moduleId,
+      mount: p.mount,
+      text: `${EQUIPMENT_TYPES[p.equipment].name} ${where} · wear ${Math.round(p.wear * 100)}%`,
+      queued: jobs.some((j) => j.kind === "service" && j.moduleId === p.moduleId && j.mount?.kind === p.mount.kind && j.mount.index === p.mount.index),
+    };
+  });
 }
 
 export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
@@ -257,6 +288,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     const jobId = Number(button.dataset.job);
     if (button.dataset.cancelJob !== undefined) actions.run({ type: "cancel-job", jobId });
     if (button.dataset.to !== undefined) actions.run({ type: "move-job", jobId, to: Number(button.dataset.to) });
+    if (button.dataset.service !== undefined) {
+      const [kind, index] = button.dataset.service.split(":");
+      actions.run({ type: "queue-service", moduleId: Number(button.dataset.module), mount: { kind: kind as MountRef["kind"], index: Number(index) } });
+    }
   });
 
   function renderPlanner(station: Station): void {
@@ -373,6 +408,18 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         );
       });
       if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
+      // Due for service (#164): everything past half worn, most worn first.
+      const due = serviceRows(station);
+      if (due.length > 0) {
+        jobs.push(`<h3 class="due">Due for service</h3>`);
+        for (const row of due) {
+          jobs.push(
+            `<div class="job due"><span>${row.text}</span><span class="job-actions">` +
+              (row.queued ? `<small>queued</small>` : `<button type="button" data-service="${row.mount.kind}:${row.mount.index}" data-module="${row.moduleId}">Service</button>`) +
+              `</span></div>`,
+          );
+        }
+      }
       if (station.campaign?.developed.includes("robotic-arm")) {
         const arm = externalMethod(station) === "arm";
         jobs.push(

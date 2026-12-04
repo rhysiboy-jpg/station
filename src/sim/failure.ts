@@ -2,7 +2,7 @@
 // warnings. A module that stays red goes offline, its crew move somewhere fit,
 // and it recovers once its readings are back below yellow. If crew must move
 // and nowhere fit is reachable, the station is abandoned.
-import { co2Level, foodLevel, pressureLevel, moreSeriousFirst, o2Level, powerLevel, temperatureLevel, waterLevel, worseLevel, type Level } from "./levels";
+import { co2Level, smokeLevel, foodLevel, pressureLevel, moreSeriousFirst, o2Level, powerLevel, temperatureLevel, waterLevel, worseLevel, type Level } from "./levels";
 import {
   CREW,
   MODULE_TYPES,
@@ -70,6 +70,8 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
   if (air) {
     add("o2", o2Level(air.o2), air.o2);
     add("co2", co2Level(air.co2), air.co2);
+    // Smoke from a fire (#165).
+    if (air.smoke > 0) add("smoke", smokeLevel(air.smoke), air.smoke);
     // Air pressure (#155): a leak's warning.
     const pressure = pressureOf(station, module.id);
     add("pressure", pressureLevel(pressure), pressure);
@@ -100,7 +102,8 @@ function warningsOf(station: Station, module: PlacedModule, readings: Readings, 
 /** Conditions that count towards going offline: temperature and pressure always; air and water only with crew aboard. */
 function counts(warning: Warning, crewed: boolean): boolean {
   if (warning.condition === "power") return false;
-  if (warning.condition === "temperature" || warning.condition === "pressure") return true;
+  // Smoke (#165) counts crew or not, like temperature and pressure.
+  if (warning.condition === "temperature" || warning.condition === "pressure" || warning.condition === "smoke") return true;
   return crewed;
 }
 
@@ -149,7 +152,8 @@ export function stepFailure(
     if (offline.has(m.id)) {
       // Recovers once every reading that counts is back below yellow. Its crew have left,
       // so in practice that is its temperature.
-      if (warnings.length === 0) offline.delete(m.id);
+      // A burnt-out module (#166) stays offline until a Refit.
+      if (warnings.length === 0 && !station.burntOut.includes(m.id)) offline.delete(m.id);
     } else if (warnings.some((w) => w.level === "red")) {
       const ticks = (station.redTicks[m.id] ?? 0) + 1;
       if (ticks >= OFFLINE_AFTER_TICKS) offline.add(m.id);

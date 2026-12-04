@@ -23,6 +23,15 @@ import {
   LAUNCH_VEHICLES,
   SUPPLY_COSTS,
   PATCH_SPARES,
+  SERVICE_SPARES,
+  WEAR,
+  BURST,
+  FIRE,
+  REFIT_SPARES,
+  RESERVE,
+  STAND_DOWN,
+  SMOKE,
+  EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
@@ -248,14 +257,85 @@ describe("debris strikes (rule R7)", () => {
     expect(outcomes.small).toBeGreaterThan(Math.max(outcomes.large, outcomes.equipment));
   });
 
-  it("repairs take 10 to 30 kg of spare parts, for every piece of external equipment but shielding", () => {
+  it("repairs take 10 to 30 kg of spare parts, for every piece of equipment but shielding (R8)", () => {
     for (const [id, type] of equipment) {
       const kg = REPAIR_SPARES[id as keyof typeof REPAIR_SPARES];
-      if (type.mount === "external" && id !== "shielding") {
+      if (type.shields === undefined) {
         expect(kg).toBeGreaterThanOrEqual(10);
         expect(kg).toBeLessThanOrEqual(30);
       } else expect(kg).toBeUndefined();
     }
+  });
+});
+
+describe("wear (rule R8)", () => {
+  it("is paced in data: wears out in tens of orbits, nothing fails below half worn, failures climb to under one an orbit", () => {
+    expect(WEAR.orbitsToWearOut).toBeGreaterThanOrEqual(20);
+    expect(WEAR.safeBelow).toBeGreaterThan(0);
+    expect(WEAR.safeBelow).toBeLessThan(1);
+    expect(WEAR.failuresPerOrbit).toBeGreaterThan(0);
+    expect(WEAR.failuresPerOrbit).toBeLessThan(1);
+    expect(WEAR.startingWear.min).toBeGreaterThanOrEqual(0);
+    expect(WEAR.startingWear.max).toBeLessThanOrEqual(WEAR.safeBelow);
+    expect(WEAR.startingWear.min).toBeLessThan(WEAR.startingWear.max);
+  });
+
+  it("a service costs less than any repair", () => {
+    expect(SERVICE_SPARES).toBeGreaterThan(0);
+    for (const kg of Object.values(REPAIR_SPARES)) expect(SERVICE_SPARES).toBeLessThan(kg as number);
+  });
+});
+
+describe("extinguishers (rule R9)", () => {
+  it("cost $0.5M and weigh 10 kg each; a large fire takes more than a small one; chapter 4 opens with 4", () => {
+    expect(EXTINGUISHER).toEqual({ price: 0.5, mass: 10 });
+    expect(FIRE.extinguishers.small).toBe(1);
+    expect(FIRE.extinguishers.large).toBe(2);
+    expect(CHAPTERS.find((c) => c.title === "Keep it running")?.opening?.extinguishers).toBe(4);
+  });
+});
+
+describe("fire (rule R10)", () => {
+  it("starts on a share of failures, grows and spreads on data timings, and a large fire burns more of everything", () => {
+    expect(FIRE.startChance).toBeGreaterThan(0);
+    expect(FIRE.startChance).toBeLessThan(1);
+    expect(FIRE.growOrbits).toBeGreaterThan(0);
+    expect(FIRE.spreadOrbits).toBeGreaterThan(0);
+    for (const key of ["oxygenPerDay", "smokePerDay", "heatKw"] as const) {
+      expect(FIRE.small[key]).toBeGreaterThan(0);
+      expect(FIRE.large[key]).toBeGreaterThan(FIRE.small[key]);
+    }
+  });
+
+  it("makes smoke with yellow below red, scrubbed at a positive rate", () => {
+    expect(SMOKE.yellow).toBeGreaterThan(0);
+    expect(SMOKE.red).toBeGreaterThan(SMOKE.yellow);
+    expect(SMOKE.scrubPerDay).toBeGreaterThan(0);
+  });
+  it("starves when sealed, and a refit costs more spare parts than any repair", () => {
+    expect(FIRE.starveOrbits).toBeGreaterThan(0);
+    expect(REFIT_SPARES).toBeGreaterThan(Math.max(...Object.values(REPAIR_SPARES)));
+  });
+
+  it("bursts batteries rarely, likelier worn and hot", () => {
+    expect(BURST.perOrbit).toBeGreaterThan(0);
+    expect(BURST.perOrbit).toBeLessThan(0.01);
+    expect(BURST.wornPerOrbit).toBeGreaterThan(0);
+    expect(BURST.hotPerDegree).toBeGreaterThan(0);
+  });
+});
+
+describe("reserve and the launch stand-down (rule R11)", () => {
+  it("colours the Reserve red below yellow, and paces the stand-down inside chapter 4", () => {
+    expect(RESERVE.red).toBeGreaterThan(0);
+    expect(RESERVE.yellow).toBeGreaterThan(RESERVE.red);
+    expect(STAND_DOWN.startOrbits.min).toBeGreaterThan(0);
+    expect(STAND_DOWN.startOrbits.max).toBeGreaterThan(STAND_DOWN.startOrbits.min);
+    expect(STAND_DOWN.lengthOrbits.max).toBeGreaterThan(STAND_DOWN.lengthOrbits.min);
+    expect(STAND_DOWN.estimateOrbits).toBeGreaterThanOrEqual(STAND_DOWN.lengthOrbits.min);
+    expect(STAND_DOWN.estimateOrbits).toBeLessThanOrEqual(STAND_DOWN.lengthOrbits.max);
+    expect(STAND_DOWN.insurance).toBeGreaterThan(0);
+    expect(STAND_DOWN.insurance).toBeLessThan(1);
   });
 });
 

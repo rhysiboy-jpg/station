@@ -15,6 +15,8 @@ import {
   temperatureLevel,
   foodLevel,
   crossingStatus,
+  reserveOf,
+  standDownTicksLeft,
   TICKS_PER_ORBIT,
   type CrossingStatus,
   type Level,
@@ -127,6 +129,15 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     // The debris crossing's countdown (#160), until the station is through.
     const x = crossingStatus(station);
     if (x && x.phase !== "through") lines["crossing"] = crossingLine(x);
+    // The Reserve (#168), from chapter 4: orbits with no launches, and what runs out first.
+    const reserve = reserveOf(station);
+    if (reserve) {
+      const what = { food: "food", water: "water", spares: "spare parts", extinguishers: "extinguishers" }[reserve.shortest];
+      lines["reserve"] = { text: reserve.orbits === Infinity ? "999+ orbits" : `${orbits(reserve.orbits)} · ${what}`, className: LEVEL_CLASS[reserve.level] };
+    }
+    // The Launch stand-down's countdown (#168), while launches are grounded.
+    const grounded = standDownTicksLeft(station);
+    if (grounded !== null) lines["stand-down"] = { text: `launches return in ${(grounded / TICKS_PER_ORBIT).toFixed(1)} orbits`, className: "bad" };
   }
   kept.set(station, lines);
   return lines;

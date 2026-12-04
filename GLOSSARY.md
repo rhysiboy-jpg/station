@@ -407,8 +407,16 @@ _Avoid_: Build, construct (in the **Campaign**; the **Sandbox** places instantly
 _Avoid_: Spares, components
 
 **Wear**:
-The ageing of **Equipment** with use, making failures more likely until it's repaired.
+The ageing of **Equipment** as it runs. Worn equipment works as well as new, but is ever more likely to fail, leaving it **Damaged**, until it's **Serviced** or repaired. **Modules** don't wear.
 _Avoid_: Degradation, decay
+
+**Service**:
+Crew looking after a piece of **Equipment** before it fails: a **Job** using a few **Spare parts** that clears its **Wear**. Cheaper and quicker than repairing it once it's **Damaged**; external equipment is serviced on a **Spacewalk**.
+_Avoid_: Maintenance (fine in flavour text), overhaul
+
+**Damaged**:
+**Equipment** that has failed, through **Wear**, a **Burst** or a **Debris strike**: it does nothing until crew repair it with **Spare parts**.
+_Avoid_: Broken, destroyed
 
 **Debris strike**:
 Space debris hitting a **Module**, damaging its **Equipment** or making a **Leak**. Most comes from the **Station**'s front, the direction of travel. **Shielding** reduces the risk.
@@ -439,11 +447,35 @@ How much air a **Pressurised** **Module** holds, shown beside its air quality. A
 _Avoid_: Atmosphere, cabin pressure
 
 **Fire**:
-A **Module** burning: it uses oxygen, makes heat and smoke, and spreads through open **Hatches**. Crew put it out with extinguishers; sealing it off starves it, but leaves the module **Offline** until repaired.
+A **Module** burning, started by worn **Equipment** or a **Burst**. It grows while it has oxygen, uses that oxygen, adds heat, makes **Smoke**, and once large spreads through open **Hatches**. Crew put it out with **Extinguishers**; sealing it off starves it, but leaves the module **Burnt out**.
 _Avoid_: Blaze
 
+**Smoke**:
+What a **Fire** puts into the air: an air reading, like CO2, that spreads across the open air **Network** and can take **Modules** **Offline**.
+_Avoid_: Fumes, soot
+
+**Extinguishers**:
+**Supplies**, launched by the unit, that crew use to put out a **Fire**: more for a large fire than a small one.
+_Avoid_: Fire suppressant, foam
+
+**Burnt out**:
+A **Module** whose **Fire** was starved by sealing it off: **Offline**, with the **Equipment** inside **Damaged**, until crew refit it with **Spare parts**.
+_Avoid_: Gutted, destroyed
+
+**Refit**:
+Crew bringing a **Burnt out** **Module** back into service: a long **Job** using **Spare parts**, which also repairs the **Damaged** **Equipment** inside it.
+_Avoid_: Rebuild, restore
+
+**Launch stand-down**:
+A stretch of several **Orbits**, starting without warning when a launch fails, when every launch is grounded, so the **Station** must get by on its **Reserve**.
+_Avoid_: Grounding (fine in news text), launch freeze, embargo
+
+**Reserve**:
+How many **Orbits** the **Station** could last with no launches at all: the shortest of its food and water **Supplies**, **Spare parts** and **Extinguishers**, allowing for the **Wear** it can expect.
+_Avoid_: Buffer, stockpile, margin
+
 **Burst**:
-The rare, sudden failure of a battery or pressure tank, which damages its **Module** and starts a **Fire** or a **Leak**.
+The rare, sudden failure of a battery, likelier when it's worn or hot, which leaves it **Damaged** and starts a **Fire** in its **Module**.
 _Avoid_: Explosion, rupture, blast
 
 **Spacewalk**:

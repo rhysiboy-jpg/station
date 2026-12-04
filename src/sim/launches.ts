@@ -14,10 +14,10 @@ import {
   SUPPLY_COSTS,
   type EquipmentType,
   type EquipmentTypeId,
-  type LaunchVehicleId,
-} from "./content";
+  type LaunchVehicleId, EXTINGUISHER } from "./content";
 import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
 import { moduleUnlocked } from "./unlocks";
+import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** What a launch carries. Supplies in kg. */
@@ -27,6 +27,8 @@ export interface Manifest {
   water: number;
   /** Spare parts, kg (#156). */
   spares?: number;
+  /** Extinguishers, by the unit (#165). */
+  extinguishers?: number;
   /** One whole module, on a vehicle that can carry one. */
   module?: ModuleTypeId;
   /** New crew, on a crew vehicle: they keep it docked as their escape vehicle. */
@@ -82,7 +84,7 @@ const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTy
 
 export function manifestMass(m: Manifest): number {
   return (
-    equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].mass * n, 0) + m.food + m.water + (m.spares ?? 0) + (m.module ? MODULE_COSTS[m.module].mass : 0)
+    equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].mass * n, 0) + m.food + m.water + (m.spares ?? 0) + (m.extinguishers ?? 0) * EXTINGUISHER.mass + (m.module ? MODULE_COSTS[m.module].mass : 0)
   );
 }
 
@@ -94,6 +96,7 @@ export function launchPrice(vehicle: LaunchVehicleId, m: Manifest): number {
     m.food * SUPPLY_COSTS.food.pricePerKg +
     m.water * SUPPLY_COSTS.water.pricePerKg +
     (m.spares ?? 0) * SUPPLY_COSTS.spares.pricePerKg +
+    (m.extinguishers ?? 0) * EXTINGUISHER.price +
     (m.module ? MODULE_COSTS[m.module].price : 0)
   );
 }
@@ -111,7 +114,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -167,6 +170,8 @@ function checkManifest(m: Manifest): Manifest | string {
   }
   const spares = m.spares ?? 0;
   if (!Number.isFinite(m.food) || !Number.isFinite(m.water) || !Number.isFinite(spares) || m.food < 0 || m.water < 0 || spares < 0) return "Supplies come in kg, zero or more.";
+  const extinguishers = m.extinguishers ?? 0;
+  if (!Number.isInteger(extinguishers) || extinguishers < 0) return "Extinguishers come whole, zero or more.";
   if (m.module !== undefined && !(m.module in MODULE_TYPES)) return "That launch lists a module the game doesn't know.";
   if (m.crew !== undefined && (!Number.isInteger(m.crew) || m.crew < 1)) return "A crew launch carries at least one crew member.";
   if (m.rotation && !m.crew) return "A crew rotation brings new crew to replace the old.";
@@ -175,6 +180,7 @@ function checkManifest(m: Manifest): Manifest | string {
     food: m.food,
     water: m.water,
     ...(spares > 0 ? { spares } : {}),
+    ...(extinguishers > 0 ? { extinguishers } : {}),
     ...(m.module ? { module: m.module } : {}),
     ...(m.crew ? { crew: m.crew } : {}),
     ...(m.rotation ? { rotation: true } : {}),
@@ -240,6 +246,11 @@ export function bookLaunch(
         `That would make ${crew} crew, but the station has ${beds} beds and there would be ${seats} escape seats. Build a habitat first.`,
       );
     }
+  }
+  // Every launch is grounded through the Launch stand-down (#168).
+  if (grounded(station)) {
+    const left = standDownTicksLeft(station) ?? 0;
+    return refuse("stand-down", `Launches are grounded while a launch failure is investigated: about ${Math.max(1, Math.ceil(left / TICKS_PER_ORBIT))} more orbits. What's in flight still arrives.`);
   }
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);

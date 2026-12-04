@@ -5,13 +5,16 @@ import { remembered } from "./memo";
 import {
   CREW,
   EQUIPMENT_TYPES,
+  FIRE,
   MODULE_TYPES,
   NOMINAL_O2_KPA,
+  SMOKE,
   WATER_PER_KG_OXYGEN,
   type EquipmentType,
 } from "./content";
 import { networksOf } from "./networks";
 import { pressureOf } from "./leaks";
+import { fireIn } from "./fire";
 import { connectionsFor } from "./placement";
 import type { PowerReport } from "./power";
 import {
@@ -43,6 +46,8 @@ export interface ModuleAir {
   co2: number;
   /** Air pressure, in kPa (#155). */
   pressure: number;
+  /** Smoke from a Fire (#165), in g per m³. */
+  smoke: number;
 }
 
 export interface WaterNetwork {
@@ -101,6 +106,7 @@ function lifeSupportReport(station: Station): LifeSupportReport {
       o2: (air.o2 / volume) * KPA_PER_DENSITY.o2,
       co2: (air.co2 / volume) * KPA_PER_DENSITY.co2,
       pressure: pressureOf(station, module.id),
+      smoke: ((air.smoke ?? 0) / volume) * 1000,
     };
   }
   const networks = networksOf(station, "water").map((network): WaterNetwork => {
@@ -137,6 +143,12 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
     const people = m.crew + (m.visitors ?? 0);
     gas.o2 = Math.max(0, gas.o2 - people * CREW.oxygenPerDay * DAYS_PER_TICK);
     gas.co2 += people * CREW.co2PerDay * DAYS_PER_TICK;
+    // A fire (#165) burns oxygen and makes smoke.
+    const fire = station.fires.length > 0 ? fireIn(station, m.id) : undefined;
+    if (fire) {
+      gas.o2 = Math.max(0, gas.o2 - FIRE[fire.size].oxygenPerDay * DAYS_PER_TICK);
+      gas.smoke = (gas.smoke ?? 0) + FIRE[fire.size].smokePerDay * DAYS_PER_TICK;
+    }
   }
 
   // Each water network: the oxygen generator splits water, crew drink, the recycler wins some back.
@@ -162,7 +174,11 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
           gas.o2 += made;
           stored -= made * WATER_PER_KG_OXYGEN;
         }
-        if (gas && e.co2PerDay) gas.co2 -= Math.min(e.co2PerDay * DAYS_PER_TICK, gas.co2);
+        if (gas && e.co2PerDay) {
+          gas.co2 -= Math.min(e.co2PerDay * DAYS_PER_TICK, gas.co2);
+          // The scrubber clears smoke too, slowly (#165).
+          if (gas.smoke) gas.smoke -= Math.min(SMOKE.scrubPerDay * DAYS_PER_TICK, gas.smoke);
+        }
         if (e.waterPerDay && e.recovery) {
           // Several recyclers on one network pool their throughput at their mean recovery.
           recovery = (recovery * treatable + e.recovery * e.waterPerDay) / (treatable + e.waterPerDay);
@@ -185,7 +201,7 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
   // Fans swap a little air across each connection between pressurised modules,
   // all computed from the same snapshot so the order of connections doesn't matter.
   const cut = offlineCutsNetworks(station);
-  const deltas = new Map<ModuleId, Air>(pressurised.map((m) => [m.id, { o2: 0, co2: 0 }]));
+  const deltas = new Map<ModuleId, Required<Air>>(pressurised.map((m) => [m.id, { o2: 0, co2: 0, smoke: 0 }]));
   const volumes = new Map(pressurised.map((m) => [m.id, volumeOf(m)]));
   for (const { a, b } of connectionsFor(station, "air")) {
     const airA = air[a.moduleId];
@@ -198,16 +214,21 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
     const exchanged = Math.min(MODULE_TYPES[ma.type].capacity.air, MODULE_TYPES[mb.type].capacity.air) * SECONDS_PER_TICK;
     const va = volumes.get(a.moduleId) as number;
     const vb = volumes.get(b.moduleId) as number;
-    for (const gas of ["o2", "co2"] as const) {
-      const flow = exchanged * (airA[gas] / va - airB[gas] / vb);
-      (deltas.get(a.moduleId) as Air)[gas] -= flow;
-      (deltas.get(b.moduleId) as Air)[gas] += flow;
+    for (const gas of ["o2", "co2", "smoke"] as const) {
+      const flow = exchanged * ((airA[gas] ?? 0) / va - (airB[gas] ?? 0) / vb);
+      if (flow === 0) continue;
+      (deltas.get(a.moduleId) as Required<Air>)[gas] -= flow;
+      (deltas.get(b.moduleId) as Required<Air>)[gas] += flow;
     }
   }
   for (const [id, delta] of deltas) {
     const gas = air[id] as Air;
     gas.o2 = Math.max(0, gas.o2 + delta.o2);
     gas.co2 = Math.max(0, gas.co2 + delta.co2);
+    // Smoke is kept only while there is some.
+    const smoke = (gas.smoke ?? 0) + delta.smoke;
+    if (smoke > 1e-9) gas.smoke = smoke;
+    else delete gas.smoke;
   }
 
   return { air, water };

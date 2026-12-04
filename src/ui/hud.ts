@@ -37,7 +37,16 @@ import {
   type LeakAlert,
   PATCH_SPARES,
   REPAIR_SPARES,
+  SERVICE_SPARES,
+  WEAR,
   isDamaged,
+  wearOf,
+  wearRuns,
+  equipmentName,
+  fireIn,
+  FIRE,
+  REFIT_SPARES,
+  smokeLevel,
 } from "../sim";
 
 
@@ -55,10 +64,12 @@ export function renderStatus(station: Station): void {
     if (line.className === undefined) text(id, line.text);
     else status(id, line.text, line.className);
   }
-  // The crossing's countdown shows only while one is coming (#160).
-  for (const id of ["crossing", "crossing-label"]) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = lines["crossing"] === undefined;
+  // The crossing's countdown shows only while one is coming (#160); the Reserve from chapter 4, and the stand-down while it lasts (#168).
+  for (const row of ["crossing", "reserve", "stand-down"]) {
+    for (const id of [row, `${row}-label`]) {
+      const el = document.getElementById(id);
+      if (el) el.hidden = lines[row] === undefined;
+    }
   }
   const phase = document.getElementById("phase-label");
   if (phase) {
@@ -105,6 +116,8 @@ export function warningText(w: Warning): string {
       return `High CO₂: ${w.value.toFixed(2)} kPa`;
     case "pressure":
       return `Low pressure: ${w.value.toFixed(1)} kPa`;
+    case "smoke":
+      return `Smoke: ${w.value.toFixed(2)} g/m³`;
     case "water":
       return w.value <= 0 ? "No water" : `Water low: ${w.value.toFixed(1)} kg`;
     case "food":
@@ -144,6 +157,10 @@ export function renderAlerts(station: Station, actions: AlertActions): void {
     return module ? MODULE_TYPES[module.type].name : "Module";
   };
   const rows: string[] = [];
+  // Fires first (#165): the worst emergency.
+  for (const fire of station.fires) {
+    rows.push(`<li class="red fire"><button type="button" data-module="${fire.moduleId}"><span>${name(fire.moduleId)}</span><span>Fire: ${fire.size}</span></button></li>`);
+  }
   // A part of the station losing air (#155): how long until it's red, which closing hatches changes.
   for (const leak of leakAlerts(station)) rows.push(leakRow(station, leak));
   for (const [id, s] of Object.entries(failure.modules)) {
@@ -192,8 +209,13 @@ export interface InspectorActions {
   sendHome(moduleId: ModuleId): void;
   /** Queue crew to search a module for a leak, or to patch a found one (#156). */
   leakJob(moduleId: ModuleId, job: "find-leak" | "patch"): void;
-  /** Queue repairing damaged equipment on a hardpoint (#158). */
-  repair(moduleId: ModuleId, hardpoint: number): void;
+  /** Queue repairing damaged equipment (#158, #164). */
+  repair(moduleId: ModuleId, mount: MountRef): void;
+  /** Queue fighting a fire (#165). */
+  fightFire(moduleId: ModuleId): void;
+  refit(moduleId: ModuleId): void;
+  /** Queue servicing worn equipment (#164). */
+  service(moduleId: ModuleId, mount: MountRef): void;
   /** Say why something can't be done, next to the control the player tried. */
   explain(near: Element, text: string): void;
   close(): void;
@@ -262,6 +284,32 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       html.push(`<p class="small">Air is being lost somewhere. Crew can search this module: about a tenth of an orbit.</p>`);
       html.push(queued("find-leak") ? `<p class="small">Crew are queued to search it.</p>` : `<button type="button" data-leak-job="find-leak">Find leak</button>`);
     } else html.pop();
+  }
+  // A fire (#165): fight it with extinguishers, or seal it off.
+  const fire = campaign ? fireIn(station, module.id) : undefined;
+  if (campaign && fire) {
+    const needed = FIRE.extinguishers[fire.size];
+    const held = campaign.cargo.extinguishers ?? 0;
+    const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "fight-fire");
+    html.push(`<h3 class="bad">Fire</h3>`);
+    html.push(`<p class="bad small" data-fire="${fire.size}">A ${fire.size} fire is burning here${fire.size === "small" ? ": it will grow" : ": it will spread through open hatches"}. Fighting it takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"} (${held} in the hold).</p>`);
+    html.push(
+      queued
+        ? `<p class="small">Crew are queued to fight it.</p>`
+        : `<button type="button" data-fight-fire ${held < needed ? attrs({ why: `It takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"}, and the hold has ${held}. Seal it off, or order more on a launch.` }) : ""}>Fight fire</button>`,
+    );
+  }
+  // Burnt out (#166): offline, everything inside damaged, until crew refit it.
+  if (campaign && station.burntOut.includes(module.id) && !fire) {
+    const held = campaign.cargo.spares ?? 0;
+    const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "refit");
+    html.push(`<h3 class="bad">Burnt out</h3>`);
+    html.push(`<p class="bad small" data-burnt-out>A fire burnt itself out here. The module is offline and everything inside is damaged. A refit takes ${REFIT_SPARES} kg of spare parts (${Math.floor(held)} kg in the hold) and half an orbit of crew work.</p>`);
+    html.push(
+      queued
+        ? `<p class="small">Crew are queued to refit it.</p>`
+        : `<button type="button" data-refit ${held < REFIT_SPARES ? attrs({ why: `It takes ${REFIT_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Refit</button>`,
+    );
   }
   const ship = stationReadings(station).campaign?.cargoShips.find((x) => x.moduleId === module.id);
   if (ship) {
@@ -358,7 +406,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
         if (j.kind === "find-leak") return "searching for a leak";
         if (j.kind === "patch") return "patching a leak";
-        if (j.kind === "repair") return `spacewalk: repairing ${j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment"}`;
+        if (j.kind === "fight-fire") return "fighting a fire";
+        if (j.kind === "refit") return "refitting a module";
+        if (j.kind === "repair" || j.kind === "service") {
+          return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
+        }
         if (j.kind === "unload") return "unloading a cargo ship";
         const equipment = j.equipment ? EQUIPMENT_TYPES[j.equipment].name.toLowerCase() : "equipment";
         return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "install" ? "installing" : "removing"} ${equipment}`;
@@ -368,6 +420,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     if (type.beds > 0) html.push(`<dt>Beds</dt><dd>${type.beds}</dd>`);
     html.push(`<dt>O₂</dt><dd class="${LEVEL_CLASS[o2Level(air.o2)]}">${air.o2.toFixed(2)} kPa</dd>`);
     html.push(`<dt>CO₂</dt><dd class="${LEVEL_CLASS[co2Level(air.co2)]}">${air.co2.toFixed(2)} kPa</dd>`);
+    // Smoke from a fire (#165), while there is some.
+    if (air.smoke > 0.005) html.push(`<dt>Smoke</dt><dd class="${LEVEL_CLASS[smokeLevel(air.smoke)]}">${air.smoke.toFixed(2)} g/m³</dd>`);
     const pressure = pressureOf(station, module.id);
     html.push(`<dt>Pressure</dt><dd class="${LEVEL_CLASS[pressureLevel(pressure)]}">${pressure.toFixed(1)} kPa</dd>`);
     const network = life.water.networks.find((n) => n.moduleIds.includes(module.id));
@@ -443,7 +497,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       }
       html.push(
         equipment
-          ? `<li><span>${EQUIPMENT_TYPES[equipment].name}${equipmentNote(equipment, power, power?.running.slots[index])}${idle}</span><button type="button" data-unfit="slot:${index}">Remove</button></li>`
+          ? pieceRow(station, module.id, { kind: "slot", index }, equipment, `${equipmentNote(equipment, power, power?.running.slots[index])}${idle}`, "")
           : `<li class="muted"><span>Empty</span></li>`,
       );
     });
@@ -457,22 +511,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push("<ul>");
     for (const h of hardpoints) {
       const where = `${sideName[h.side]} face`;
-      if (h.equipment && isDamaged(station, module.id, h.index)) {
-        // Damaged by debris (#158): repair it on a spacewalk with spare parts, or take it off (scrapped).
-        const needed = REPAIR_SPARES[h.equipment] ?? 0;
-        const held = station.campaign?.cargo.spares ?? 0;
-        const queued = station.campaign?.jobs.some((j) => j.kind === "repair" && j.moduleId === module.id && j.mount?.index === h.index);
-        html.push(
-          `<li class="bad"><span>${EQUIPMENT_TYPES[h.equipment].name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, a spacewalk)</small> <small>${where}</small></span>` +
-            (queued
-              ? `<small>Repair queued</small>`
-              : `<button type="button" data-repair="${h.index}" ${held < needed ? attrs({ why: `Repairing it takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Repair</button>`) +
-            `</li>`,
-        );
-      } else if (h.equipment) {
-        html.push(
-          `<li><span>${EQUIPMENT_TYPES[h.equipment].name}${equipmentNote(h.equipment, power, power?.running.hardpoints[h.index])} <small>${where}</small></span><button type="button" data-unfit="hardpoint:${h.index}">Remove</button></li>`,
-        );
+      if (h.equipment) {
+        const running = power?.running.hardpoints[h.index];
+        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, equipmentNote(h.equipment, power, running), ` <small>${where}</small>`));
       } else if (h.blocked) {
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
       } else if (h.taken) {
@@ -512,11 +553,20 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
   }
   panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
+  panel.querySelector("[data-fight-fire]:not([data-why])")?.addEventListener("click", () => actions.fightFire(module.id));
+  panel.querySelector("[data-refit]:not([data-why])")?.addEventListener("click", () => actions.refit(module.id));
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
     button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
   }
+  const mountIn = (value: string | undefined): MountRef => {
+    const [kind, index] = (value ?? "").split(":");
+    return { kind: kind as MountRef["kind"], index: Number(index) };
+  };
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-repair]:not([data-why])")) {
-    button.addEventListener("click", () => actions.repair(module.id, Number(button.dataset.repair)));
+    button.addEventListener("click", () => actions.repair(module.id, mountIn(button.dataset.repair)));
+  }
+  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-service]:not([data-why])")) {
+    button.addEventListener("click", () => actions.service(module.id, mountIn(button.dataset.service)));
   }
   for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
     const [kind, index] = (button.dataset.unfit ?? "").split(":");
@@ -524,6 +574,39 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       actions.unfit(module.id, { kind: kind as "slot" | "hardpoint", index: Number(index) }),
     );
   }
+}
+
+/**
+ * One fitted piece in the inspector: its name and notes, then what can be done.
+ * Damaged (#158, #164): Repair, with spare parts, or take it off (scrapped).
+ * Worn (#164, from chapter 4): its wear, and Service.
+ */
+function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId, notes: string, where: string): string {
+  const name = EQUIPMENT_TYPES[equipment].name;
+  const key = `${mount.kind}:${mount.index}`;
+  const held = station.campaign?.cargo.spares ?? 0;
+  const queued = (kind: string) => station.campaign?.jobs.some((j) => j.kind === kind && j.moduleId === moduleId && j.mount?.kind === mount.kind && j.mount.index === mount.index);
+  const how = mount.kind === "hardpoint" ? "a spacewalk" : "inside work";
+  const short = (needed: number, doing: string) => attrs({ why: `${doing} takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` });
+  if (isDamaged(station, moduleId, mount.index, mount.kind)) {
+    const needed = REPAIR_SPARES[equipment] ?? 0;
+    return (
+      `<li class="bad"><span>${name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, ${how})</small>${where}</span>` +
+      (queued("repair") ? `<small>Repair queued</small>` : `<button type="button" data-repair="${key}" ${held < needed ? short(needed, "Repairing it") : ""}>Repair</button>`) +
+      `</li>`
+    );
+  }
+  const remove = `<button type="button" data-unfit="${key}">Remove</button>`;
+  const wear = wearRuns(station) && (EQUIPMENT_TYPES[equipment] as EquipmentType).shields === undefined ? wearOf(station, moduleId, mount) : null;
+  if (wear === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
+  const level = wear >= WEAR.safeBelow ? "warn" : "muted";
+  const wearNote = `<br><small class="${level}" data-wear="${key}">Wear ${Math.round(wear * 100)}%${wear >= WEAR.safeBelow ? ": due for service" : ""}</small>`;
+  const service = queued("service")
+    ? `<small>Service queued</small>`
+    : wear > 0
+      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.">Service</button>`
+      : "";
+  return `<li><span>${name}${notes}${wearNote}${where}</span>${service}${remove}</li>`;
 }
 
 /** Priority tier and, when shed, why it has stopped. Zero-draw equipment never needs power. */

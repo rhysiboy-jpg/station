@@ -21,6 +21,8 @@ export interface Cargo {
   water: number;
   /** Spare parts, kg (#156); none if absent. */
   spares?: number;
+  /** Extinguishers (#165), by the unit; none if absent. */
+  extinguishers?: number;
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
 
@@ -161,11 +163,24 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
   return spots;
 }
 
+/** What a cargo ship's supplies are, in words, for its docking news. */
+const supplies = (cargo: Cargo): string => {
+  const extra = [cargo.spares ? "spare parts" : "", cargo.extinguishers ? "extinguishers" : ""].filter(Boolean);
+  return extra.length === 0 ? "food and water are" : `food, water${extra.length === 2 ? ", spare parts and extinguishers" : ` and ${extra[0]}`} are`;
+};
+
 const addTo = (hold: Cargo, cargo: Partial<Cargo>): Cargo => {
   const equipment = { ...hold.equipment };
   for (const [id, n] of Object.entries(cargo.equipment ?? {}) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
   const spares = (hold.spares ?? 0) + (cargo.spares ?? 0);
-  return { food: hold.food + (cargo.food ?? 0), water: hold.water + (cargo.water ?? 0), ...(spares > 0 ? { spares } : {}), equipment };
+  const extinguishers = (hold.extinguishers ?? 0) + (cargo.extinguishers ?? 0);
+  return {
+    food: hold.food + (cargo.food ?? 0),
+    water: hold.water + (cargo.water ?? 0),
+    ...(spares > 0 ? { spares } : {}),
+    ...(extinguishers > 0 ? { extinguishers } : {}),
+    equipment,
+  };
 };
 
 /**
@@ -202,13 +217,13 @@ export function finishDocking(station: Station): { station: Station; news: strin
       const rest: Delivery = { moduleId: m.id, cargo: { food: 0, water: 0, equipment: cargo.equipment }, ...(unload ? {} : { leavesAt: station.tick + CARGO_SHIP.leaveTicks }) };
       next = {
         ...next,
-        campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
+        campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
       };
       if (unload) next = withUnload(next, m.id, unloadTicks(cargo.equipment));
       news.push(
         unload
-          ? `The cargo ship has docked: its ${cargo.spares ? "food, water and spare parts are" : "food and water are"} in the hold, and its equipment is waiting to be unloaded.`
-          : `The cargo ship has docked: its ${cargo.spares ? "food, water and spare parts are" : "food and water are"} in the hold. It will leave shortly.`,
+          ? `The cargo ship has docked: its ${supplies(cargo)} in the hold, and its equipment is waiting to be unloaded.`
+          : `The cargo ship has docked: its ${supplies(cargo)} in the hold. It will leave shortly.`,
       );
       continue;
     }

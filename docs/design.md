@@ -100,9 +100,10 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 |---|---|---|
 | 1. Seed | Keep the 2 starting crew safe for 3 orbits; get a first launch to the station, then install something from it; finish a first commercial contract | Money, launches, installing, contracts |
 | 2. Science station | Dock a lab and hook it up; pass two experiments at 60% or better; grow to 4 crew (a second **Escape vehicle**) | Experiments; the airlock module; the robotic arm becomes available |
-| 3. Open for business | Seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding; come through the **Debris crossing** without being **Abandoned** | **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude**; then **Wear** and **Fires**; **Controversial contracts** start |
-| 4. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
-| 5. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
+| 3. Open for business | Seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding; come through the **Debris crossing** without being **Abandoned** | **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude**; **Controversial contracts** start |
+| 4. Keep it running | Service a first piece of **Equipment**; put out a first **Fire** with **Extinguishers**; hold public interest at 70; come through a **Launch stand-down** without being **Abandoned** | **Wear**, **Service**, **Fires**, **Smoke**, **Extinguishers**, **Bursts**, the **Reserve** |
+| 5. Breakthroughs | Prestigious research contracts; push **Public interest** high | **Breakthroughs**; the **Greenhouse** |
+| 6. Self-sufficient | Run a set number of orbits without a supply launch | The **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop** |
 
 Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest, makes the news, redraws the contract board and opens the next briefing. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
 
@@ -403,7 +404,7 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
 
 - **Three slices, each its own spec:**
   - **3a, "Seal it off":** **Hatches**, **Leaks**, **Debris strikes**, **Spare parts**, **Shielding**, **Attitude** and the **Debris crossing**. Specced in [chapter 3a](specs/chapter-3a-seal-it-off.md).
-  - **3b, "Wear and fire":** **Wear**, **Fires**, **Bursts** and extinguishers.
+  - **3b, "Wear and fire":** **Wear**, **Fires**, **Bursts** and extinguishers. Designed [below](#chapter-3b-design-session-2026-12-03) as a chapter of its own, chapter 4.
   - **3c, "Run it harder":** the **Control centre** (Normal, Boost, Economy) and crew roles.
 
   3b and 3c get their own design sessions once 3a has been played.
@@ -445,6 +446,57 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
     - The campaign autopilot comes through chapter 3 by orbit 168, 49 orbits after chapter 2 (45 to the crossing, then its passes). It seals off every leak and patches it through the hatches, keeps a module holed more than once sealed, and shelters for each pass. Money is plentiful by then ($190M): chapter 3's pressure is air and time, not cash.
 - **Saves already in chapter 3** get the opening when they next load: the attitude choice, a fresh 45-orbit countdown and the starting spares.
 - **Easy and Hard** wait for the difficulty work after chapter 3.
+
+## Chapter 3b (design session, 2026-12-03)
+
+Chapter 3 ends at the crossing, so 3b becomes **chapter 4, "Keep it running"**: looking after the station, then getting by alone. Specced in [chapter 3b](specs/chapter-3b-wear-and-fire.md). Decided:
+
+- **Wear:** only **Equipment** wears, and only while it runs: about 60 orbits from new to fully worn (30 made servicing a job every orbit). Worn equipment works at full output. Nothing fails below half worn; past it the chance climbs to about 1 in 4 an orbit at full wear, and a failure leaves it **Damaged**, fixed by Repair. Chapter 4 opens with every piece at a seeded 20–50% wear; there's none before it, or in the sandbox and challenges.
+- **Service** clears wear: crew time and 5 kg of **Spare parts**, a spacewalk for external equipment. Repair clears it too.
+- **Fire:** when internal equipment that draws power fails, one time in three it also starts a **Fire** in its module; external equipment can't burn. A fire grows from small to large in about a quarter orbit, burns oxygen, adds heat and makes **Smoke**, an air reading that spreads like CO2, counts towards Offline and is scrubbed slowly. A large fire spreads through open **Hatches** after a further quarter orbit.
+- **Putting it out:** **Fight fire** is a quick job using 1 **Extinguisher** on a small fire, 2 on a large one; crew go in even when it's sealed off, as for leak work. Sealing it off instead starves it in about a quarter orbit, leaving the module **Burnt out** until a **Refit** (about half an orbit, 40 kg of spares) brings it back and repairs what's inside. Chapter 4 opens with 4 extinguishers; more are $0.5M and 10 kg each.
+- **Bursts:** batteries only for now (no pressure tank exists), likelier when worn or hot; a burst damages the battery and starts a fire.
+- **When something goes wrong:** a fire starting pauses the game. Bursts, failures, leaks and debris damage drop the speed to 1×, only ever slowing it, never unpausing.
+- **Pacing:** failures roll from wear on a seeded generator of their own, saved. A guided first fire comes 3 orbits in ("Put it out", then "Service something"); paced failures wait until it's out.
+- **The finale is a Launch stand-down, with no warning,** as real ones come: a launch fails at a seeded point 20 to 35 orbits in (the player's booked cargo launch if there is one, its cargo lost and half its price back from insurance), and every launch is grounded for a seeded 10 to 14 orbits ("about 12"). Booked launches inside it are refunded; anything in flight still arrives. The briefing says launchers fail, and the **Reserve** HUD row (orbits the station could last alone; yellow under 12, red under 6) keeps it fair.
+- **Milestones:** service a first piece of equipment; put out a first fire with extinguishers; hold public interest at 70; come through the stand-down without being **Abandoned**.
+- **Left out:** pressure tanks, docking mishaps, module wear, Easy and Hard tuning; the Control centre and crew roles stay in 3c.
+
+Built (#164), and decided while building:
+
+- **Internal equipment can now be Damaged and repaired**, as inside work: wear fails it like external equipment. Its repair prices join `REPAIR_SPARES` (data storage 10 kg, battery 15, lab rack 20, oxygen generator and water recycler 30). A damaged battery stores nothing.
+- **Shielding doesn't wear**: it's passive, and never damaged (R7).
+- **Durations:** a service inside is 120 ticks (a tenth of an orbit), an inside repair 240; outside, both take a spacewalk's time to that hardpoint.
+- **Chapter 4 brings 30 kg of spare parts**, enough for a few services before the first launch.
+- **Failure odds at full wear** are a hazard of 0.25 an orbit, so a fully worn piece fails within an orbit about 22% of the time.
+
+Built (#165), and decided while building:
+
+- **Smoke is measured in g per m³** (yellow 0.25, red 1), kept per module like the other gases and mixed by the fans. The CO2 scrubber clears 3 kg a day.
+- **Fire sizes:** a small fire burns 50 kg of oxygen a day and makes 2 kW and 4 kg of smoke a day; a large one three times that. Bent well past a real cabin fire's pace so the player has time to act.
+- **A fire's heat goes into its module's heat**, so the cooling loop carries it away while it can: a fire shows first as heat made, and as temperature only once cooling falls behind.
+- **Fight fire takes its extinguishers when queued, by the fire's size then.** If a small fire grows large before crew reach it, one extinguisher only knocks it back to small, and it must be fought again.
+- **The alerts list fires first**, and a fire is drawn as flames in its module's corner: one when small, three when large.
+
+Built (#166), and decided while building:
+
+- **A fire is sealed when no open air connection touches its module**; the starve clock starts then and resets if a hatch opens. Sealed, it starves after a quarter orbit, the same time a large fire takes to spread, so closing the hatches is a real alternative to extinguishers, at the module's cost.
+- **Burnt out damages every slot piece but Shielding**; hardpoints outside are untouched. The module stays offline whatever its temperature until a Refit: 40 kg of spare parts and half an orbit of crew work, reaching it through closed hatches like the other leak and fire jobs.
+- **A battery's burst is rolled every tick it runs**, whatever its wear: about one in a thousand an orbit cool and new, plus up to 2% at full wear and 1% for each °C above 25. A burst damages it and, in a pressurised module, starts a small fire.
+
+Built (#167), and decided while building:
+
+- **The first fire picks a worn piece that draws power, never a battery**, in a pressurised module joined to the station's air; a crewed one first, else any (the starting habitat has no slots, so it's usually the life support module). The piece fails, fully worn, and a small fire starts there.
+- **Paced failures and bursts are held from chapter 4's opening until the first fire is out**, as debris was for chapter 3's first leak. Wear still builds meanwhile.
+- **Chapter 4's guide is Put it out, then Service something.** Chapter 4 had no guide checks before this, so its card never moved on; it does now.
+
+Built (#168), and decided while building:
+
+- **The Reserve counts services as wear builds**: every working piece needs a service (5 kg) each time it reaches half worn, about every 30 orbits, plus repairs owed for damaged pieces not yet queued. Extinguishers count the fires failures and bursts can be expected to start, and any fire burning that isn't being fought. With no extinguishers the Reserve is 0 and red: there is always some chance of a fire.
+- **The Reserve row shows how long and what runs out first** ("8 orbits · spare parts"), from chapter 4.
+- **The failing launch is the soonest cargo launch still on the ground**, whatever its window; crew launches and module carriers are never the one lost, only refunded if they fall inside the stand-down. With nothing of the player's booked, the news says a launcher failed with no cargo of theirs aboard.
+- **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
+- **Pace:** the autopilot finished chapter 4 by orbit 209, 41 orbits after chapter 3, with $257M and 76 interest, after 23 services and 2 fires fought (2026-12-04). Its lowest Reserve was 4 orbits of spare parts at the chapter's opening: 30 kg doesn't go far on a grown station, which is the point.
 
 ## Deferred
 

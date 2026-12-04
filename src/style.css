@@ -200,6 +200,7 @@ html, body {
 .net.bottlenecks { --net: var(--ink); }
 .overlays button[aria-pressed="true"].net { border-color: var(--net); }
 .overlays button { justify-content: center; gap: 4px; }
+.overlays button[hidden] { display: none; }
 .overlays button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
 
 .crew-control { display: flex; align-items: center; gap: 6px; }

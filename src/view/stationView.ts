@@ -140,6 +140,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
     layer.addChild(drawSlots(module));
+    // A fire (#165): flames on the module, bigger when large.
+    const fire = station.fires.find((f) => f.moduleId === module.id);
+    if (fire) layer.addChild(drawFire(module, fire.size));
     const joining =
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
@@ -413,6 +416,32 @@ function drawEmptyHardpoint(hardpoint: PlacedPort, highlight: boolean): Graphics
 }
 
 /** Damaged equipment (#158): a red cross over the cell it hangs in. */
+/** Flames in a module's corner (#165): one when small, three when large. */
+function drawFire(module: Placement, size: "small" | "large"): Graphics {
+  const cells = footprintOf(module);
+  const left = Math.min(...cells.map((c) => c.x)) * CELL + MODULE_INSET + 6;
+  const bottom = (Math.max(...cells.map((c) => c.y)) + 1) * CELL - MODULE_INSET - 6;
+  const g = new Graphics();
+  const flame = (x: number, h: number) => {
+    const w = h * 0.55;
+    g.moveTo(x, bottom)
+      .quadraticCurveTo(x - w, bottom - h * 0.45, x, bottom - h)
+      .quadraticCurveTo(x + w, bottom - h * 0.45, x, bottom)
+      .fill({ color: palette.danger })
+      .moveTo(x, bottom)
+      .quadraticCurveTo(x - w * 0.5, bottom - h * 0.3, x, bottom - h * 0.6)
+      .quadraticCurveTo(x + w * 0.5, bottom - h * 0.3, x, bottom)
+      .fill({ color: palette.warning });
+  };
+  if (size === "large") {
+    flame(left + 4, 16);
+    flame(left + 14, 22);
+    flame(left + 24, 16);
+  } else flame(left + 6, 14);
+  g.label = size === "large" ? "Large fire" : "Small fire";
+  return g;
+}
+
 function drawDamage(hardpoint: PlacedPort): Graphics {
   const f = edgeFrame(hardpoint);
   const s = CELL * 0.18;

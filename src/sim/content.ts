@@ -623,7 +623,84 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "solar-panel": 20,
   "deployable-radiator": 25,
   "roll-out-solar": 30,
+  // Internal equipment, which wears and fails from chapter 4 (#164, R8).
+  "data-storage": 10,
+  battery: 15,
+  "lab-rack": 20,
+  "oxygen-generator": 30,
+  "water-recycler": 30,
 };
+
+/**
+ * Wear (#164, R8), from chapter 4: running equipment goes from none to fully
+ * worn in `orbitsToWearOut` orbits. Nothing fails below `safeBelow`; past it,
+ * the chance climbs in a straight line to `failuresPerOrbit` an orbit at full
+ * wear. When chapter 4 opens, each piece already has a seeded `startingWear`.
+ */
+export const WEAR = {
+  orbitsToWearOut: 60,
+  safeBelow: 0.5,
+  failuresPerOrbit: 0.25,
+  startingWear: { min: 0.2, max: 0.5 },
+} as const;
+
+/** kg of Spare parts a Service uses (#164): less than any Repair. */
+export const SERVICE_SPARES = 5;
+
+/**
+ * Fire (#165, R10): `startChance` of failures of internal equipment that draws
+ * power also start one. A fire grows from small to large after `growOrbits`
+ * and, large, spreads through open hatches after a further `spreadOrbits`. By
+ * size: kg of oxygen burned and smoke made a day, and kW of heat. Fight fire
+ * uses `extinguishers` by size. An ISS cabin fire would be fought within
+ * minutes; these are bent slower so the player has time to act.
+ */
+export const FIRE = {
+  startChance: 1 / 3,
+  growOrbits: 0.25,
+  spreadOrbits: 0.25,
+  /** Sealed off behind its hatches, a fire starves after this long, leaving its module Burnt out (#166). */
+  starveOrbits: 0.25,
+  small: { oxygenPerDay: 50, smokePerDay: 4, heatKw: 2 },
+  large: { oxygenPerDay: 150, smokePerDay: 12, heatKw: 6 },
+  extinguishers: { small: 1, large: 2 },
+} as const;
+
+/**
+ * Smoke (#165, R10), in g per m³ of air: an air reading like CO2, with yellow
+ * and red limits that count towards Offline whether or not crew are aboard.
+ * Each running CO2 scrubber clears `scrubPerDay` kg a day: slowly.
+ */
+export const SMOKE = {
+  yellow: 0.25,
+  red: 1,
+  scrubPerDay: 3,
+} as const;
+
+/** kg of Spare parts a Refit uses (#166): a burnt-out module's whole inside, more than any repair. */
+export const REFIT_SPARES = 40;
+
+/**
+ * Battery Bursts (#166, R10), as chances an orbit: `perOrbit` for a new
+ * battery, plus up to `wornPerOrbit` more at full wear, plus `hotPerDegree`
+ * for each °C its module is above `hotAbove`. Rare: a well-kept, cool battery
+ * almost never bursts.
+ */
+export const BURST = { perOrbit: 0.001, wornPerOrbit: 0.02, hotAbove: 25, hotPerDegree: 0.01 } as const;
+
+/** An extinguisher (#165, R9): a supply by the unit, $M and kg each. */
+export const EXTINGUISHER = { price: 0.5, mass: 10 } as const;
+
+/**
+ * The Launch stand-down (#168, R11): without warning, a launch fails at a
+ * seeded point `startOrbits` into chapter 4, and every launch is grounded for
+ * a seeded `lengthOrbits`. Mission control estimates `estimateOrbits`. A
+ * booked cargo launch of the player's that fails pays back `insurance` of its price.
+ */
+export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { min: 10, max: 14 }, estimateOrbits: 12, insurance: 0.5 } as const;
+
+/** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
+export const RESERVE = { yellow: 12, red: 6 } as const;
 
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
@@ -1001,7 +1078,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;
@@ -1578,7 +1655,15 @@ export type Milestone =
   /** Funding of at least this many $M an orbit (#159). */
   | { kind: "funding"; atLeast: number; label: string }
   /** Through the Debris crossing's last pass without being Abandoned (#160). */
-  | { kind: "throughCrossing"; label: string };
+  | { kind: "throughCrossing"; label: string }
+  /** A first piece of equipment serviced (#164). */
+  | { kind: "serviced"; label: string }
+  /** A first fire put out with extinguishers (#165). */
+  | { kind: "fireOut"; label: string }
+  /** Public interest of at least this many points (#167). */
+  | { kind: "publicInterest"; atLeast: number; label: string }
+  /** Through the Launch stand-down without being Abandoned (#168). */
+  | { kind: "throughStandDown"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1596,11 +1681,12 @@ export interface Chapter {
   /** Guided first steps (see the campaign guide in the UI). */
   guide: GuideStep[];
   /**
-   * What opening the chapter brings (#159): spare parts into the hold, and a
+   * What opening the chapter brings (#159): spare parts into the hold; a
    * first small leak this many orbits in, with paced debris strikes held off
-   * until it's patched.
+   * until it's patched; the Debris crossing's forecast; and Wear (#164), with
+   * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits: number; crossing?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1666,5 +1752,26 @@ export const CHAPTERS: Chapter[] = [
       { title: "Patch it", text: "Once it's found, press Patch: crew use 20 kg of spare parts. Open the hatches again once it's patched." },
     ],
     opening: { spares: 50, firstLeakOrbits: 3, crossing: true },
+  },
+  {
+    title: "Keep it running",
+    briefing: [
+      "The station came through the crossing. Now it has to keep going, day in, day out, and that means looking after it.",
+      "Everything aboard wears as it runs. Past half worn, a piece can fail at any time. Service it before then: a little crew time and 5 kg of spare parts each.",
+      "A piece that fails inside can start a fire. Put it out with extinguishers: you have 4 in the hold. Or close the hatches around it and let it starve, at the cost of everything inside.",
+      "And launchers fail. When one does, every launch stands down while it's investigated, for orbits at a time. Always keep a reserve aboard: food, water, spare parts and extinguishers to see the station through.",
+    ],
+    milestones: [
+      { kind: "serviced", label: "Service a first piece of equipment" },
+      { kind: "fireOut", label: "Put out a first fire with extinguishers" },
+      { kind: "publicInterest", atLeast: 70, label: "Hold public interest at 70" },
+      { kind: "throughStandDown", label: "Come through the launch stand-down without being abandoned" },
+    ],
+    publicInterest: 15,
+    guide: [
+      { title: "Put it out", text: "A fire! The game paused. Click the burning module (or its alert) and press Fight fire: crew use an extinguisher. Quick, before it grows large." },
+      { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
+    ],
+    opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3, standDown: true },
   },
 ];

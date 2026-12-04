@@ -17,6 +17,7 @@ import {
   orbitOf,
   TICKS_PER_SECOND_AT_1X,
   type Command,
+  wearRuns,
   type Difficulty,
   type EquipmentTypeId,
   type GridCell,
@@ -43,6 +44,7 @@ import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindShelterPopup } from "./ui/shelterPopup";
+import { alarmBetween, speedAfter } from "./ui/alarms";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -471,6 +473,9 @@ async function start(): Promise<void> {
     crewPopup.render(station);
     attitudePopup.render(station);
     shelterPopup.render(station);
+    // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
+    const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
+    if (wearButton) wearButton.hidden = !wearRuns(station);
     renderAlerts(station, {
       select: (moduleId) => {
         setTool(null);
@@ -500,8 +505,18 @@ async function start(): Promise<void> {
         }
       },
       moveCrew: (from, to) => run({ type: "move-crew", from, to }),
-      repair: (moduleId, hardpoint) => {
-        if (run({ type: "queue-repair", moduleId, hardpoint })) say("Queued: crew will repair it on a spacewalk.");
+      repair: (moduleId, mount) => {
+        const command: Command = mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
+        if (run(command)) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
+      },
+      fightFire: (moduleId) => {
+        if (run({ type: "queue-fight-fire", moduleId })) say("Queued: crew will fight the fire.");
+      },
+      refit: (moduleId) => {
+        if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
+      },
+      service: (moduleId, mount) => {
+        if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
       },
       leakJob: (moduleId, job) => {
         if (run({ type: job === "patch" ? "queue-patch" : "queue-find-leak", moduleId })) say(job === "patch" ? "Queued: crew will patch the leak." : "Queued: crew will search it for the leak.");
@@ -624,7 +639,11 @@ async function start(): Promise<void> {
     const ticks = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
     pending = Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
     if (ticks > 0) {
+      const before = station;
       station = advance(station, ticks);
+      // Something went wrong at speed (#164): drop to 1×, never unpausing.
+      const slowed = speedAfter(alarmBetween(before, station), speed);
+      if (slowed !== speed) applySpeed(slowed);
       dirty = true;
     }
     // Pause while a Decision waits that the player hasn't put off; resume once none does.

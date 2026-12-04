@@ -4,16 +4,16 @@
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { CARGO_SHIP, EQUIPMENT_TYPES, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SPACEWALK, type EquipmentTypeId } from "./content";
-import { damageKey, isDamaged } from "./debris";
-import { hardpointsOf, type MountRef } from "./equipment";
+import { CARGO_SHIP, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
+import { isDamaged } from "./debris";
+import { equipmentName, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
-export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair";
+export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit";
 
 export interface Job {
   id: number;
@@ -30,6 +30,8 @@ export interface Job {
   method?: "arm";
   /** kg of Spare parts taken from the hold for it, given back if it's cancelled (#156). */
   spares?: number;
+  /** Extinguishers taken from the hold for it, given back if it's cancelled (#165). */
+  extinguishers?: number;
 }
 
 export interface JobReport extends Job {
@@ -62,13 +64,20 @@ export type JobRejection =
   | "no-such-job"
   | "no-leak"
   | "no-spares"
-  | "not-damaged";
+  | "not-damaged"
+  | "not-worn"
+  | "no-fire"
+  | "not-burnt-out"
+  | "no-extinguishers";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
 
-/** Leak work goes into a module whatever its state: it may be offline for want of air, and that's why crew are there. */
-const leakWork = (job: Pick<Job, "kind">) => job.kind === "find-leak" || job.kind === "patch";
+/**
+ * Leak work and fighting a fire (#165) go into a module whatever its state: it
+ * may be offline for want of air or for smoke, and that's why crew are there.
+ */
+const leakWork = (job: Pick<Job, "kind">) => job.kind === "find-leak" || job.kind === "patch" || job.kind === "fight-fire" || job.kind === "refit";
 
 const isSpacewalk = (job: Pick<Job, "kind" | "mount" | "method">) =>
   job.method !== "arm" && (job.kind === "hook-up" || job.mount?.kind === "hardpoint");
@@ -265,7 +274,7 @@ function mountOf(
   station: Station,
   moduleId: ModuleId,
   mount: MountRef,
-  kind: "install" | "removal",
+  kind: "install" | "removal" | "service" | "repair",
 ): { module: PlacedModule; current: EquipmentTypeId | null; duration: number } | Result {
   const module = station.modules.find((m) => m.id === moduleId);
   if (!module) return refuse("no-such-module", "There's no such module.");
@@ -376,22 +385,77 @@ export function queuePatch(station: Station, moduleId: ModuleId): Result {
   return addJob(station, { kind: "patch", moduleId, duration: JOB_TICKS.patch, spares: needed }, { ...c.cargo, spares: held - needed });
 }
 
-/** Queues repairing damaged external equipment (#158): a spacewalk, taking its Spare parts from the hold now. */
-export function queueRepair(station: Station, moduleId: ModuleId, index: number): Result {
+/**
+ * Queues repairing damaged equipment (#158, #164), taking its Spare parts from
+ * the hold now: a spacewalk for external equipment, inside work for internal.
+ * A hardpoint's index alone stands for that hardpoint.
+ */
+export function queueRepair(station: Station, moduleId: ModuleId, at: MountRef | number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
-  const target = mountOf(station, moduleId, { kind: "hardpoint", index }, "removal");
+  const mount: MountRef = typeof at === "number" ? { kind: "hardpoint", index: at } : at;
+  const target = mountOf(station, moduleId, mount, "repair");
   if ("ok" in target) return target;
-  if (!target.current || !isDamaged(station, moduleId, index)) return refuse("not-damaged", "Nothing there is damaged.");
+  if (!target.current || !isDamaged(station, moduleId, mount.index, mount.kind)) return refuse("not-damaged", "Nothing there is damaged.");
   const needed = REPAIR_SPARES[target.current] ?? 0;
   const held = c.cargo.spares ?? 0;
-  const name = EQUIPMENT_TYPES[target.current].name.toLowerCase();
+  const name = equipmentName(target.current);
   if (held < needed) return refuse("no-spares", `Repairing the ${name} takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.`);
   return addJob(
     station,
-    { kind: "repair", moduleId, mount: { kind: "hardpoint", index }, equipment: target.current, duration: target.duration, spares: needed },
+    { kind: "repair", moduleId, mount, equipment: target.current, duration: target.duration, spares: needed },
     { ...c.cargo, spares: held - needed },
   );
+}
+
+/**
+ * Queues servicing a worn piece of equipment (#164), taking its Spare parts
+ * from the hold now: it clears the piece's Wear. A spacewalk for external
+ * equipment, inside work for internal.
+ */
+export function queueService(station: Station, moduleId: ModuleId, mount: MountRef): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const target = mountOf(station, moduleId, mount, "service");
+  if ("ok" in target) return target;
+  if (!target.current) return refuse("slot-empty", `That ${mount.kind} is empty.`);
+  const name = equipmentName(target.current);
+  if (isDamaged(station, moduleId, mount.index, mount.kind)) return refuse("not-worn", `The ${name} is damaged: repair it instead.`);
+  if ((station.wear[mountKey(moduleId, mount)] ?? 0) <= 0) return refuse("not-worn", `The ${name} has no wear to service.`);
+  const held = c.cargo.spares ?? 0;
+  if (held < SERVICE_SPARES) return refuse("no-spares", `Servicing the ${name} takes ${SERVICE_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.`);
+  return addJob(
+    station,
+    { kind: "service", moduleId, mount, equipment: target.current, duration: target.duration, spares: SERVICE_SPARES },
+    { ...c.cargo, spares: held - SERVICE_SPARES },
+  );
+}
+
+/** Queues fighting a fire (#165): quick inside work, taking 1 extinguisher for a small fire, 2 for a large one, from the hold now. */
+export function queueFightFire(station: Station, moduleId: ModuleId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const fire = station.fires.find((f) => f.moduleId === moduleId);
+  if (!fire) return refuse("no-fire", "There's no fire there.");
+  if (c.jobs.some((j) => j.moduleId === moduleId && j.kind === "fight-fire")) return refuse("slot-taken", "Crew are already on their way to fight it.");
+  const needed = FIRE.extinguishers[fire.size];
+  const held = c.cargo.extinguishers ?? 0;
+  if (held < needed) {
+    return refuse("no-extinguishers", `Fighting a ${fire.size} fire takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"}, and the hold has ${held}. Seal it off, or order more on a launch.`);
+  }
+  return addJob(station, { kind: "fight-fire", moduleId, duration: JOB_TICKS["fight-fire"], extinguishers: needed }, { ...c.cargo, extinguishers: held - needed });
+}
+
+/** Queues refitting a burnt-out module (#166): a long inside job, taking its Spare parts from the hold now. */
+export function queueRefit(station: Station, moduleId: ModuleId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  if (!station.burntOut.includes(moduleId)) return refuse("not-burnt-out", "That module isn't burnt out.");
+  if (station.fires.some((f) => f.moduleId === moduleId)) return refuse("not-burnt-out", "It's still burning: put the fire out first.");
+  if (c.jobs.some((j) => j.moduleId === moduleId && j.kind === "refit")) return refuse("slot-taken", "A refit is already queued there.");
+  const held = c.cargo.spares ?? 0;
+  if (held < REFIT_SPARES) return refuse("no-spares", `A refit takes ${REFIT_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.`);
+  return addJob(station, { kind: "refit", moduleId, duration: JOB_TICKS.refit, spares: REFIT_SPARES }, { ...c.cargo, spares: held - REFIT_SPARES });
 }
 
 export function cancelJob(station: Station, jobId: number): Result {
@@ -403,9 +467,16 @@ export function cancelJob(station: Station, jobId: number): Result {
   if (job.kind === "unload") return refuse("unload-needed", "The cargo ship can't leave until it's unloaded. Move the job later in the queue instead.");
   const equipment = { ...c.cargo.equipment };
   if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
-  // A patch gives back the spares it took (#156).
+  // A patch gives back the spares it took (#156); fighting a fire, its extinguishers (#165).
   const spares = (c.cargo.spares ?? 0) + (job.spares ?? 0);
-  return { ok: true, station: { ...station, campaign: { ...c, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}) }, jobs: c.jobs.filter((j) => j !== job) } } };
+  const extinguishers = (c.cargo.extinguishers ?? 0) + (job.extinguishers ?? 0);
+  return {
+    ok: true,
+    station: {
+      ...station,
+      campaign: { ...c, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) }, jobs: c.jobs.filter((j) => j !== job) },
+    },
+  };
 }
 
 export function moveJob(station: Station, jobId: number, to: number): Result {
@@ -436,6 +507,18 @@ export function stepJobs(before: Station, after: Station): Station {
   const news = [...c.news];
   let leaks = after.leaks;
   let damaged = after.damaged;
+  let wear = after.wear;
+  let serviced = c.failures?.serviced ?? 0;
+  let firesOut = c.failures?.firesOut ?? 0;
+  let fires = after.fires;
+  let burntOut = after.burntOut;
+  let offline = after.offline;
+  const forget = (key: string) => {
+    if (key in wear) {
+      const { [key]: _gone, ...rest } = wear;
+      wear = rest;
+    }
+  };
   const nameOf = (id: ModuleId) => MODULE_TYPES[after.modules.find((m) => m.id === id)?.type ?? "core-node"].name.toLowerCase();
   for (const job of c.jobs) {
     const progress = job.progress + (workers.has(job.id) ? 1 : 0);
@@ -457,10 +540,41 @@ export function stepJobs(before: Station, after: Station): Station {
       continue;
     }
     if (job.kind === "repair") {
-      // Repaired (#158): it works again.
-      const key = damageKey(job.moduleId, job.mount?.index ?? -1);
+      // Repaired (#158): it works again, as good as new (#164).
+      const key = mountKey(job.moduleId, job.mount ?? { kind: "hardpoint", index: -1 });
       damaged = damaged.filter((k) => k !== key);
-      news.push({ tick: after.tick, text: `The ${job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment"} on the ${nameOf(job.moduleId)} is repaired and working again.`, change: 0 });
+      forget(key);
+      news.push({ tick: after.tick, text: `The ${job.equipment ? equipmentName(job.equipment) : "equipment"} ${job.mount?.kind === "slot" ? "in" : "on"} the ${nameOf(job.moduleId)} is repaired and working again.`, change: 0 });
+      continue;
+    }
+    if (job.kind === "fight-fire") {
+      // Out (#165), or, if it grew large before crew got there with only one extinguisher, knocked back to small.
+      const fire = fires.find((f) => f.moduleId === job.moduleId);
+      if (fire && fire.size === "large" && (job.extinguishers ?? 0) < FIRE.extinguishers.large) {
+        fires = fires.map((f) => (f === fire ? { ...f, size: "small" as const, since: after.tick } : f));
+        news.push({ tick: after.tick, text: `The fire in the ${nameOf(job.moduleId)} grew before crew reached it: one extinguisher knocked it back to small. Fight it again.`, change: 0 });
+      } else if (fire) {
+        fires = fires.filter((f) => f !== fire);
+        firesOut += 1;
+        news.push({ tick: after.tick, text: `Crew have put out the fire in the ${nameOf(job.moduleId)}. The scrubber will clear the smoke.`, change: 0 });
+      }
+      continue;
+    }
+    if (job.kind === "refit") {
+      // Refitted (#166): back online, everything inside repaired and as good as new.
+      burntOut = burntOut.filter((id) => id !== job.moduleId);
+      offline = offline.filter((id) => id !== job.moduleId);
+      const inside = (k: string) => k.startsWith(`${job.moduleId}:s`);
+      damaged = damaged.filter((k) => !inside(k));
+      wear = Object.fromEntries(Object.entries(wear).filter(([k]) => !inside(k)));
+      news.push({ tick: after.tick, text: `The ${nameOf(job.moduleId)} is refitted and back online, everything inside it repaired.`, change: 0 });
+      continue;
+    }
+    if (job.kind === "service") {
+      // Serviced (#164): its wear is cleared.
+      forget(mountKey(job.moduleId, job.mount ?? { kind: "hardpoint", index: -1 }));
+      serviced += 1;
+      news.push({ tick: after.tick, text: `The ${job.equipment ? equipmentName(job.equipment) : "equipment"} ${job.mount?.kind === "slot" ? "in" : "on"} the ${nameOf(job.moduleId)} is serviced: as good as new.`, change: 0 });
       continue;
     }
     if (job.kind === "unload") {
@@ -485,11 +599,21 @@ export function stepJobs(before: Station, after: Station): Station {
       return { ...m, hardpoints: m.hardpoints.map((e, i) => (i === mount.index ? fitted : e)) };
     });
     // Damaged equipment taken off is scrapped, not kept (#158): repairing it is the way to keep it.
-    const scrapped = job.kind === "removal" && mount?.kind === "hardpoint" && damaged.includes(damageKey(job.moduleId, mount.index));
+    const scrapped = job.kind === "removal" && mount !== undefined && damaged.includes(mountKey(job.moduleId, mount));
     if (scrapped && mount) {
-      damaged = damaged.filter((k) => k !== damageKey(job.moduleId, mount.index));
+      damaged = damaged.filter((k) => k !== mountKey(job.moduleId, mount));
       news.push({ tick: after.tick, text: `The damaged ${job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment"} is off the ${nameOf(job.moduleId)}, and scrapped.`, change: 0 });
     } else if (job.kind === "removal" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
   }
-  return { ...after, modules, leaks, damaged, campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs } } };
+  return {
+    ...after,
+    modules,
+    leaks,
+    damaged,
+    wear,
+    fires,
+    burntOut,
+    offline,
+    campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs }, ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}) },
+  };
 }
