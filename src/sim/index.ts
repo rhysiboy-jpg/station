@@ -13,7 +13,7 @@ export { offerNeeds, offersNeeds, type Need } from "./needs";
 export { scientistsTending, spacewalkTicks } from "./jobs";
 export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, needsDockingPort, unloadTicks } from "./docking";
-export { moduleUnlocked } from "./unlocks";
+export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
@@ -35,7 +35,7 @@ export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } fr
 export { failureOf } from "./failure";
 export { airLevel, co2Level, smokeLevel, foodLevel, levelAbove, levelBelow, o2Level, powerLevel, pressureLevel, temperatureLevel, waterLevel, worseLevel } from "./levels";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
-export { heatOf } from "./heat";
+export { heatOf, heatHeldBack } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
 export { cutOffFromAirOf, networksOf } from "./networks";
 export type { Network } from "./networks";

@@ -493,6 +493,8 @@ export interface EquipmentType {
   prototype?: true;
   /** Shielding (#157): the share of Debris strikes on the face it covers that it stops doing damage. */
   shields?: number;
+  /** Open-data antenna (#202): the share of Disinformation's drain on public interest it stops while working, 0 to 1. */
+  answersDisinformation?: number;
   /** The chapter it's first orderable in, if not from the start (E11). */
   chapter?: number;
 }
@@ -509,6 +511,9 @@ export const EQUIPMENT_TYPES = {
   radiator: { name: "Radiator", short: "RAD", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
   // Data rates are stylised round numbers (see balance changes): one antenna keeps up with three racks.
   antenna: { name: "Antenna", short: "ANT", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
+  // An Open-data antenna (#202), from chapter 5 once developed: it streams the station's results to the
+  // public, so Disinformation drains nothing while it works. It sends no data of the station's own.
+  "open-data-antenna": { name: "Open-data antenna", shortName: "Open data", short: "OPEN", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
   // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
   // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
   "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
@@ -622,6 +627,7 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   radiator: 15,
   "solar-panel": 20,
   "deployable-radiator": 25,
+  "open-data-antenna": 15,
   "roll-out-solar": 30,
   // Internal equipment, which wears and fails from chapter 4 (#164, R8).
   "data-storage": 10,
@@ -738,10 +744,11 @@ export const BREAKTHROUGH = {
   publicInterest: 25,
   money: 60,
   restOrbits: 12,
+  /** `heatKw` (#200): extra heat the rack gives off while it runs the step, so the lab's cooling layout matters. */
   steps: [
-    { rackOrbits: 4, band: 3, orbits: 14, dataGB: 4, disturbanceAllowed: true, reward: { money: 10, publicInterest: 5 }, penalty: { money: 0, publicInterest: 4 } },
-    { rackOrbits: 8, band: 2, orbits: 22, dataGB: 6, disturbanceAllowed: false, reward: { money: 15, publicInterest: 6 }, penalty: { money: 0, publicInterest: 5 } },
-    { rackOrbits: 16, band: 2, orbits: 34, dataGB: 10, disturbanceAllowed: false, reward: { money: 20, publicInterest: 5 }, penalty: { money: 0, publicInterest: 8 } },
+    { rackOrbits: 4, band: 3, orbits: 14, dataGB: 4, heatKw: 0, disturbanceAllowed: true, reward: { money: 10, publicInterest: 5 }, penalty: { money: 0, publicInterest: 4 } },
+    { rackOrbits: 8, band: 2, orbits: 22, dataGB: 6, heatKw: 1.5, disturbanceAllowed: false, reward: { money: 15, publicInterest: 6 }, penalty: { money: 0, publicInterest: 5 } },
+    { rackOrbits: 16, band: 2, orbits: 34, dataGB: 10, heatKw: 3, disturbanceAllowed: false, reward: { money: 20, publicInterest: 5 }, penalty: { money: 0, publicInterest: 8 } },
   ],
 } as const;
 
@@ -795,6 +802,8 @@ export const WORLD = {
     gapOrbits: { min: 15, max: 20 },
     lengthOrbits: { min: 6, max: 10 },
     interestPerContract: 1,
+    /** An Independent review (#201): what it costs, in $M. Its crew time is `JOB_TICKS.review`, about 2 orbits of one crew member. */
+    reviewMoney: 5,
     /** Why a bloc is under scrutiny, as the news says it. */
     why: {
       aster: ["a weapons test over the Pacific", "a border crisis it refuses to talk down", "a crackdown on protests at home", "a cyberattack traced to its agencies"],
@@ -1039,6 +1048,8 @@ export const CAMPAIGN_ECONOMY = {
     /** One setting to switch operating cost off if playtests find it adds nothing (ADR 0007). */
     enabled: true,
     perCrew: 0.25,
+    /** A specialist, scientist or engineer, from chapter 5 (#203): twice a generalist. */
+    perSpecialist: 0.5,
     perModule: 0.1,
   },
   publicInterest: {
@@ -1049,6 +1060,11 @@ export const CAMPAIGN_ECONOMY = {
      * `perPointAbove` for each point above `pivot`, so high interest is hard to hold.
      */
     fade: { base: 0.2, pivot: 50, perPointAbove: 0.05 },
+    /**
+     * Diminishing gains (#203): a rise lands in full up to `full`, shrinking in
+     * a straight line to `floor` of its size at the maximum. Losses don't shrink.
+     */
+    gains: { full: 70, floor: 0.5 },
   },
   /** Orbits of income and spending the ledger keeps. */
   ledgerOrbits: 5,
@@ -1147,6 +1163,7 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   // Prototypes: what they'd cost, though no one sells them yet.
   "roll-out-solar": { mass: 300, price: 12 },
   "deployable-radiator": { mass: 250, price: 8 },
+  "open-data-antenna": { mass: 150, price: 4 },
   // About one ISS lithium-ion battery unit.
   battery: { mass: 200, price: 2 },
   // The ISS oxygen generation assembly is about 680 kg.
@@ -1196,7 +1213,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;
@@ -1229,6 +1246,8 @@ export interface Experiment {
   disturbanceAllowed?: true;
   /** The Long run (#174): never paused or moved once started, its rack never shed through eclipse. */
   longRun?: true;
+  /** Extra heat its rack gives off while powered (#200), in kW: a Breakthrough programme's later steps run hot. */
+  heatKw?: number;
 }
 
 /** The quality an experiment needs to pass. */
@@ -1710,9 +1729,11 @@ export interface Unlock {
   orbits: number;
   /** The module it lets you order, if any. */
   module?: ModuleTypeId;
+  /** The equipment it lets you order, if any (#202). */
+  equipment?: EquipmentTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1737,6 +1758,14 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 20,
     orbits: 4,
     module: "docking-node",
+  },
+  "open-data": {
+    name: "Open-data antenna",
+    description: "An antenna that publishes the station's results openly: while it works, Disinformation drains no public interest.",
+    chapter: 5,
+    price: 30,
+    orbits: 4,
+    equipment: "open-data-antenna",
   },
   "mission-control": {
     name: "Mission control",
@@ -1794,8 +1823,11 @@ export type Milestone =
   | { kind: "blocFavoured"; label: string }
   /** A Breakthrough delivered (#174). */
   | { kind: "breakthrough"; label: string }
-  /** Public interest held at this many points or more for this many orbits in a row (#176). */
-  | { kind: "interestHeld"; atLeast: number; orbits: number; label: string };
+  /**
+   * Public interest held at this many points or more for this many orbits in a row (#176); with
+   * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
+   */
+  | { kind: "interestHeld"; atLeast: number; orbits: number; afterBreakthrough?: boolean; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1914,13 +1946,13 @@ export const CHAPTERS: Chapter[] = [
       "The station has earned its place among the world's leading labs. The age of the generalist is over: from now on, every seat aboard goes to a specialist.",
       "Make each of your crew a scientist or an engineer. A scientist tending a lab rack runs its experiment a quarter faster; an engineer services, repairs, patches and fights fires a quarter faster. Either can do any work.",
       "Two rival blocs now court the station: the Aster Accord and the Talon Compact. Each wants its name on the next great result, and neither likes to share.",
-      "And public interest is harder to hold at the top: the higher it is, the faster it fades. Only steady results keep it there.",
+      "And public interest is harder to hold at the top: the higher it is, the faster it fades, and the less each result lifts it. Only a Breakthrough, and steady results after it, keep it there.",
     ],
     milestones: [
       { kind: "breakthrough", label: "Deliver a Breakthrough" },
       { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
       { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
-      { kind: "interestHeld", atLeast: 85, orbits: 5, label: "Hold public interest at 85 or more for 5 orbits in a row" },
+      { kind: "interestHeld", atLeast: 85, orbits: 5, afterBreakthrough: true, label: "After a Breakthrough, hold public interest at 85 or more for 5 orbits in a row" },
     ],
     publicInterest: 15,
     guide: [

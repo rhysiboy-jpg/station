@@ -3,7 +3,7 @@
 // entry, so the ledger's lines always add up to the change in money.
 import type { CampaignState } from "./campaign";
 
-export type MoneySource = "funding" | "payout" | "fee" | "crew" | "modules" | "launches" | "development" | "manoeuvres";
+export type MoneySource = "funding" | "payout" | "fee" | "crew" | "modules" | "launches" | "development" | "manoeuvres" | "reviews";
 
 /** One line of an orbit's money: $M in (positive) or out (negative), and where from. */
 export interface MoneyLine {

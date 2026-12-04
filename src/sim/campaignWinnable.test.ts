@@ -43,6 +43,7 @@ import {
   LAUNCH_VEHICLES,
   MODULE_COSTS,
   MODULE_TYPES,
+  offerNeeds,
   orbitOf,
   portsOf,
   TICKS_PER_ORBIT,
@@ -100,6 +101,33 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
   return null;
 }
 
+/**
+ * A truss of external equipment (#200, #202) docks where most of its hardpoints are free: the first port that fits
+ * otherwise faces some of them into the station.
+ */
+function trussPort(station: Station): { position: { x: number; y: number }; rotation: Rotation } | null {
+  let best: { position: { x: number; y: number }; rotation: Rotation } | null = null;
+  let most = -1;
+  for (let r = 1; r <= 8; r++) {
+    for (let y = -r; y <= r; y++) {
+      for (let x = -r; x <= r; x++) {
+        for (const rotation of [0, 90, 180, 270] as Rotation[]) {
+          const placement = { type: "truss" as const, position: { x, y }, rotation };
+          if (!checkPlacement(station, placement).ok) continue;
+          const trial = { ...placement, id: -1, slots: [], hardpoints: MODULE_TYPES.truss.hardpoints.map(() => null), crew: 0 };
+          const free = hardpointsOf({ ...station, modules: [...station.modules, trial] }, trial).filter((h) => !h.blocked && !h.taken).length;
+          if (free > most) {
+            most = free;
+            best = { position: { x, y }, rotation };
+          }
+        }
+      }
+    }
+    if (most === MODULE_TYPES.truss.hardpoints.length) break;
+  }
+  return best;
+}
+
 /** Whether a contract's holds are met right now, and its goals reachable. */
 function canMeet(station: Station, k: Contract): boolean {
   // Breakthrough programmes are the chapter 5 autopilot's to choose.
@@ -109,6 +137,8 @@ function canMeet(station: Station, k: Contract): boolean {
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
     return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research").length < 2;
   }
+  // From chapter 5, where interest is hard to hold (#203), other work takes one slot at most: the rest are kept for research.
+  if (report(station).chapter >= 5 && report(station).contracts.filter((r) => r.contract.kind !== "research").length >= 1) return false;
   const power = powerOf(station);
   const antenna = station.modules.some((m) => m.hardpoints.includes("antenna"));
   return (
@@ -165,7 +195,7 @@ function decide(station: Station, options = { launches: true }): Station {
 
   // Dock arrivals: a spacecraft at the first free docking port the pop-up offers, a module at the first port that fits.
   for (const arrival of report(s).arrivals) {
-    const port = isSpacecraft(arrival.module) ? dockingSpots(s, arrival.id)[0] : findPort(s, arrival.module);
+    const port = isSpacecraft(arrival.module) ? dockingSpots(s, arrival.id)[0] : arrival.module === "truss" ? trussPort(s) : findPort(s, arrival.module);
     const docked = port ? tryRun(s, { type: "dock", arrivalId: arrival.id, position: port.position, rotation: port.rotation }) : s;
     if (docked !== s && arrival.module === "cargo-ship") tally.cargoShipsDocked += 1;
     s = docked;
@@ -357,6 +387,10 @@ function decide4(station: Station): Station {
       s = sealing;
     }
   }
+  // A fire nobody has reached yet comes first: everything else is dropped until crew are on it, and queued again later.
+  if (report(s).jobs.some((j) => j.kind === "fight-fire" && j.state === "waiting" && !j.behindHatch)) {
+    for (const j of report(s).jobs) if (j.kind !== "fight-fire" && j.kind !== "patch" && j.kind !== "find-leak") s = tryRun(s, { type: "cancel-job", jobId: j.id });
+  }
   // Burnt out: refit it.
   for (const id of s.burntOut) if (!queued("refit", id)) s = tryRun(s, { type: "queue-refit", moduleId: id });
   // Service what's due, most worn first, a few at a time.
@@ -384,7 +418,16 @@ function decide4(station: Station): Station {
 }
 
 /** Chapter 5's interest and the Breakthrough, watched as the autopilot plays. */
-const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0 };
+const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[], reviews: 0, disinformation: false, openData: "", fitted: "", sun: null as null | { tick: number; panels: number }, sunFitted: "", longRunSeen: undefined as number | undefined, highSince: undefined as number | undefined, longestHighBefore: 0 };
+
+/** A module carrier with a truss and this equipment, in the soonest window that will take it. */
+function orderTruss(s: Station, equipment: Partial<Record<EquipmentTypeId, number>>): Station {
+  for (const window of report(s).windows) {
+    const next = tryRun(s, { type: "order-launch", vehicle: "module-carrier", window, manifest: { module: "truss", equipment, food: 0, water: 0 } });
+    if (next !== s) return next;
+  }
+  return s;
+}
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
 function decide5(station: Station): Station {
@@ -412,7 +455,36 @@ function decide5(station: Station): Station {
   }
   // The Aster Accord's programme, step by step.
   const offer = report(s).board.find((o) => o.contract.breakthrough?.bloc === "aster");
-  if (offer && !report(s).contracts.some((k) => k.contract.breakthrough)) {
+  // A step that runs hotter than the station's cooling could carry (#200) waits for more radiators: a truss
+  // of them, docked wherever it fits on the lab's cooling loop.
+  const hot = offer ? offerNeeds(s, offer.contract).some((n) => !n.met && n.text.includes("runs hot")) : false;
+  if (hot) {
+    watch5.hotWaits += 1;
+    const c = report(s);
+    const coming = c.launches.some((l) => l.manifest.module === "truss") || c.arrivals.some((a) => a.module === "truss") || (c.cargo.equipment.radiator ?? 0) > 0;
+    const installing = c.jobs.some((j) => j.equipment === "radiator");
+    if (!coming && !installing && !c.launches.some((l) => l.manifest.module)) {
+      const next = orderTruss(s, { radiator: 3 });
+      if (next !== s) watch5.rebuilt.push(`a truss of radiators ordered at orbit ${orbitOf(s).orbit}`);
+      s = next;
+    }
+  }
+  // The Long run runs through every eclipse: before taking it on, a truss of solar panels, once, so its rack
+  // isn't shed in the dark. It waits up to 12 orbits for them to be fitted.
+  const panels = s.modules.reduce((n, m) => n + m.hardpoints.filter((h) => h === "solar-panel").length, 0);
+  const longRun = offer?.contract.experiment?.longRun === true;
+  if ((offer || report(s).contracts.some((k) => k.contract.breakthrough)) && !hot && !watch5.sun && !report(s).launches.some((l) => l.manifest.module)) {
+    const next = orderTruss(s, { "solar-panel": 2, radiator: 2 });
+    if (next !== s) {
+      watch5.sun = { tick: s.tick, panels };
+      watch5.rebuilt.push(`a truss of solar panels and radiators ordered at orbit ${orbitOf(s).orbit}`);
+    }
+    s = next;
+  }
+  if (longRun) watch5.longRunSeen ??= s.tick;
+  const sunWaits = longRun && (watch5.sun ? panels < watch5.sun.panels + 2 && s.tick < watch5.sun.tick + 12 * TICKS_PER_ORBIT : s.tick < (watch5.longRunSeen ?? s.tick) + 12 * TICKS_PER_ORBIT);
+  if (watch5.sun && !watch5.sunFitted && panels >= watch5.sun.panels + 2) watch5.sunFitted = `solar panels fitted by orbit ${orbitOf(s).orbit}`;
+  if (offer && !hot && !sunWaits && !report(s).contracts.some((k) => k.contract.breakthrough)) {
     const next = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
     if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
     s = next;
@@ -438,11 +510,35 @@ function decide5(station: Station): Station {
       }
     }
   }
+  // Disinformation (#202): develop the Open-data antenna, launch one and fit it (the installer puts it on a free hardpoint).
+  if (Object.keys(s.campaign?.world?.disinformation ?? {}).length > 0) {
+    watch5.disinformation = true;
+    s = tryRun(s, { type: "develop", unlock: "open-data" });
+    const c = report(s);
+    const has = s.modules.some((m) => m.hardpoints.includes("open-data-antenna")) || (c.cargo.equipment["open-data-antenna"] ?? 0) > 0 || c.launches.some((l) => (l.manifest.equipment["open-data-antenna"] ?? 0) > 0) || c.jobs.some((j) => j.equipment === "open-data-antenna");
+    if (!has && !watch5.openData && s.campaign?.developed.includes("open-data") && !c.launches.some((l) => l.manifest.module)) {
+      // On a truss of its own, with two solar panels: the station's hardpoints are full, and its draw
+      // would otherwise shed the Long run's rack through eclipse.
+      const next = orderTruss(s, { "open-data-antenna": 1, "solar-panel": 1 });
+      if (next !== s) watch5.openData = `ordered at orbit ${orbitOf(s).orbit}`;
+      s = next;
+    }
+  }
+  if (!watch5.fitted && s.modules.some((m) => m.hardpoints.includes("open-data-antenna"))) watch5.fitted = `fitted by orbit ${orbitOf(s).orbit}`;
+  // Under Scrutiny with the bloc's work running (#201): an Independent review clears the station's name.
+  const reviewed = tryRun(s, { type: "queue-review" });
+  if (reviewed !== s) watch5.reviews += 1;
+  s = reviewed;
   if (escalating(s.campaign)) {
     watch5.escalated = true;
     if (!tryRun(s, { type: "order-launch", vehicle: "module-carrier", window: report(s).windows[0] ?? 0, manifest: { equipment: {}, food: 10, water: 0 } }).campaign?.launches.some((l) => l.vehicle === "module-carrier")) watch5.refusedGrounded += 1;
   }
   watch5.peakInterest = Math.max(watch5.peakInterest, report(s).publicInterest);
+  // The longest spell at 85 or more before the Breakthrough (#203): it shouldn't reach the milestone's 5 orbits.
+  if (!s.campaign?.breakthrough?.delivered.length) {
+    watch5.highSince = report(s).publicInterest >= 85 ? (watch5.highSince ?? s.tick) : undefined;
+    if (watch5.highSince !== undefined) watch5.longestHighBefore = Math.max(watch5.longestHighBefore, (s.tick - watch5.highSince) / TICKS_PER_ORBIT);
+  }
   return decide4(s);
 }
 
@@ -544,11 +640,14 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // How long it took, for balancing: orbit 251, 42 orbits after chapter 4, with $514.8M and 94 interest on
     // 2026-12-04: the Aster Accord's programme met step by step, the Long run lit through every eclipse, and
     // interest held at 85 from the Breakthrough on. Before its scientists moved into the lab, the racks went
-    // untended while engineers left for upkeep, and the chapter took 154 orbits.
+    // untended while engineers left for upkeep, and the chapter took 154 orbits. Orbit 255, 46 orbits after chapter 4,
+    // with $417.5M on 2026-12-04 once hot steps (#200) made it wait about 5 orbits for a truss of radiators.
+    // Orbit 257, 48 orbits after chapter 4, with $260.0M on 2026-12-04 with late pressure (#203): rises shrink
+    // above 70, specialists cost twice as much, and it buys a truss of solar panels and radiators as the programme starts.
     console.log(
       "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
-        report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + "); steps: " + watch5.steps.join("; ") +
-        "; Escalation " + (watch5.escalated ? "came" : "never came") + ".",
+        report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + ", " + watch5.longestHighBefore.toFixed(1) + " orbits at 85 before the Breakthrough); steps: " + watch5.steps.join("; ") +
+        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews; Disinformation " + (watch5.disinformation ? `came, an open-data antenna ${watch5.openData || "never ordered"}, ${watch5.fitted || "never fitted"}` : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + "; " + (watch5.sunFitted || "no solar truss fitted") + ".",
     );
     expect(end.abandoned).toBe(false);
     reloads(end);
@@ -556,6 +655,14 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
     expect(end.campaign?.escalation?.through).toBe(true);
     expect(watch5.refusedGrounded).toBeGreaterThan(0);
+    // The chapter 4 station couldn't carry a hot step's heat (#200), nor light the Long run through eclipse:
+    // the layout had to change first, with a truss of radiators and solar panels.
+    expect(watch5.rebuilt.length).toBeGreaterThan(0);
+    // Late pressure (#203): the chapter ends with less than three launches' worth of money (its trusses go up on
+    // module carriers), and the hold at 85 only counts after the Breakthrough.
+    expect(report(end).money).toBeLessThan(3 * LAUNCH_VEHICLES["module-carrier"].price);
+    // Scrutiny came, and was answered (#201).
+    expect(watch5.reviews).toBeGreaterThan(0);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

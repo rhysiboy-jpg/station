@@ -114,6 +114,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | comms | `downlinkPerHour` (GB/h) | external | 4 | antenna |
 | records | `dataStorage` (GB) | internal | 4 | data storage |
 | protection | `shields` (share of **Debris strikes** it stops doing damage, 0 to 1) | external | 1 | shielding |
+| publicity | `answersDisinformation` (share of **Disinformation**'s drain it stops while working, 0 to 1) | external | 4 | open-data antenna |
 
 | Rule | |
 |---|---|
@@ -185,6 +186,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 ## Unlocks (U2) **[tested]**
 
 - An unlock says what it gives in a sentence, which chapter makes it available, and what developing it costs in money and orbits. Either both are zero (ready as soon as it's available) or both are positive.
+- An unlock can gate a module or a piece of equipment: it can't be ordered until the unlock is developed (the **Open-data antenna**, #202).
 - Every module the campaign doesn't start with is behind an unlock (the escape vehicle arrives with its crew instead; visiting payloads come with their contracts; the expandable module is a story contract's reward). The core node is orderable from chapter 1, as a junction to branch the station.
 
 ## Costs and launches (L1) **[tested]**

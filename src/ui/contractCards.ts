@@ -8,11 +8,14 @@ import {
   BOARD,
   BONUS_WORDS,
   EQUIPMENT_TYPES,
+  heatHeldBack,
   holdLabel,
+  JOB_TICKS,
   HOSTING,
   RETAINER,
   SPONSOR_TIERS,
   STORY_SPONSORS,
+  stationReadings,
   MODULE_TYPES,
   offersNeeds,
   STANDING,
@@ -200,16 +203,14 @@ export function blocWords(report: Pick<CampaignReport, "blocs">, sponsor: string
   return { bloc: BLOCS[bloc].short, rivalry: `Meeting it costs ${half} with each sponsor of ${rival.name}.` };
 }
 
-/**
- * The Long run's lines (#174): orbits of rack time left, that it can't be
- * paused or moved, and warnings: its lab near the band's edge, or a
- * spacecraft about to dock.
- */
 /** While a sponsor's bloc is under Scrutiny (#175): what its contract costs in interest, and that abandoning it costs no Standing. */
 export function scrutinyWords(report: Pick<CampaignReport, "blocs" | "world">, sponsor: string, running: boolean): { scrutiny?: string } {
   const s = report.world.scrutiny;
   if (!s || report.blocs.of[sponsor] !== s.bloc) return {};
   const cost = `costs about ${WORLD.scrutiny.interestPerContract} interest an orbit`;
+  // An Independent review (#201) under way or done.
+  if (running && s.review === "done") return { scrutiny: `${BLOCS[s.bloc].short} is under scrutiny for ${s.orbitsLeft.toFixed(1)} more orbits, but an independent review has cleared the station's name: this costs no interest.` };
+  if (running && s.review === "under way") return { scrutiny: `${BLOCS[s.bloc].short} is under scrutiny: this ${cost} until the independent review under way clears the station's name, or ${s.orbitsLeft.toFixed(1)} more orbits.` };
   return {
     scrutiny: running
       ? `${BLOCS[s.bloc].short} is under scrutiny: this ${cost} for ${s.orbitsLeft.toFixed(1)} more orbits. Abandoning it costs no Standing.`
@@ -217,6 +218,24 @@ export function scrutinyWords(report: Pick<CampaignReport, "blocs" | "world">, s
   };
 }
 
+/** Why a module's heat can't all get out, in words, or null when its cooling keeps up (#200). */
+export function heatWhy(station: Station, moduleId: number): string | null {
+  const held = heatHeldBack(stationReadings(station).heat, moduleId);
+  if (!held.short) return null;
+  const at = held.at;
+  if (!at) return "the radiators on its cooling loop can't take it all: fit more radiators";
+  const name = (id: number) => {
+    const m = station.modules.find((x) => x.id === id);
+    return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
+  };
+  return `heat can't get out past the full ${name(at.a)}–${name(at.b)} connection (${at.capacity} kW): put radiators on the lab's side of it, or move the lab`;
+}
+
+/**
+ * The Long run's lines (#174): orbits of rack time left, that it can't be
+ * paused or moved, and warnings: its lab near the band's edge, or a
+ * spacecraft about to dock.
+ */
 export function longRunLines(station: Station, e: NonNullable<ContractProgress["experiment"]>): CardLine[] {
   const hoursPerOrbit = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
   const left = Math.max(0, (e.rackHours - e.hoursDone) / hoursPerOrbit);
@@ -317,6 +336,11 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${Number.isInteger(e.rackHours) ? e.rackHours : e.rackHours.toFixed(1)} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
       // The Long run (#174): orbits of rack time left, and what threatens it.
       if (k.contract.experiment?.longRun) lines.push(...longRunLines(station, e));
+      // A hot experiment (#200): where its lab's heat can't get out.
+      if (k.contract.experiment?.heatKw && e.rack) {
+        const why = heatWhy(station, e.rack.moduleId);
+        if (why) lines.push({ text: `⚠ Its rack runs ${k.contract.experiment.heatKw} kW hot, and ${why}`, tone: "warn", kind: "check" });
+      }
       if (e.rack) {
         const t = e.conditions.temperature;
         const d = e.conditions.disturbed;
@@ -383,9 +407,16 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
             command: { type: "abandon-contract", contractId: k.id },
           }
         : { label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } },
+      // Under Scrutiny (#201): an Independent review clears the station's name.
+      ...(report.world.scrutiny && !report.world.scrutiny.review && report.blocs.of[k.contract.sponsor] === report.world.scrutiny.bloc
+        ? [{ label: "Independent review", title: REVIEW_TITLE, command: { type: "queue-review" } as Command }]
+        : []),
     ],
   };
 }
+
+/** What an Independent review does and costs (#201). */
+export const REVIEW_TITLE = `$${WORLD.scrutiny.reviewMoney}M and about ${Math.round(JOB_TICKS.review / TICKS_PER_ORBIT)} orbits of one crew member's time: once done, the bloc's contracts cost no interest for the rest of the scrutiny`;
 
 /** Why no more can be accepted now, or null: the running limit (#123). */
 export function limitReached(report: CampaignReport): string | null {

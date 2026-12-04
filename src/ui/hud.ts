@@ -1,6 +1,7 @@
 // HTML panels: station status (time, orbit, totals) and the module inspector.
 import { patch } from "./patch";
 import { setText } from "./setText";
+import { heatWhy } from "./contractCards";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import {
@@ -427,6 +428,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "patch") return "patching a leak";
         if (j.kind === "fight-fire") return "fighting a fire";
         if (j.kind === "refit") return "refitting a module";
+        if (j.kind === "review") return "on the independent review";
         if (j.kind === "repair" || j.kind === "service") {
           return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
         }
@@ -461,6 +463,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     );
     html.push(`<dt>Makes</dt><dd>${kw(heat.made)}</dd>`);
     html.push(`<dt>Cooling takes</dt><dd>${kw(heat.removed)}</dd>`);
+    const why = heatWhy(station, module.id);
+    if (why) html.push(`<dt>Held back</dt><dd class="bad heat-why">${why.replace(/: .*$/, "")}</dd>`);
     if (Math.abs(heat.leaked) >= 0.05) {
       html.push(`<dt>${heat.leaked > 0 ? "Leaks out" : "Leaks in"}</dt><dd>${kw(Math.abs(heat.leaked))}</dd>`);
     }

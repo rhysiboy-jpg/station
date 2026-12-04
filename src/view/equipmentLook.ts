@@ -22,6 +22,8 @@ const ROLE_COLOUR: Record<EquipmentRole, number> = {
   "sends-data": 0xdcc2ff,
   // Shielding (#157) serves no network: a plain hull grey.
   protects: 0xb8c2cf,
+  // The Open-data antenna (#202): a warm gold dish, for the public.
+  "answers-disinformation": 0xf2c94c,
 };
 
 export function equipmentLook(id: EquipmentTypeId): EquipmentLook {

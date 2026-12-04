@@ -23,6 +23,7 @@ describe("equipment roles", () => {
       "roll-out-solar": ["makes-power"],
       "deployable-radiator": ["rejects-heat"],
       shielding: ["protects"],
+      "open-data-antenna": ["answers-disinformation"],
     });
   });
 

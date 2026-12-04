@@ -19,7 +19,7 @@ export const INTEREST_EXPLAINED =
   "It rises with research and met contracts, falls with failures and slowly fades.";
 
 /** The order lines are listed in: in, then out. */
-const ORDER: MoneySource[] = ["funding", "payout", "fee", "launches", "development", "manoeuvres", "crew", "modules"];
+const ORDER: MoneySource[] = ["funding", "payout", "fee", "launches", "development", "manoeuvres", "reviews", "crew", "modules"];
 
 function label(line: MoneyLine): string {
   switch (line.source) {
@@ -37,6 +37,8 @@ function label(line: MoneyLine): string {
       return `Research: ${line.title ?? "an unlock"}`;
     case "manoeuvres":
       return `Turning the station: ${line.title ?? "a new attitude"}`;
+    case "reviews":
+      return line.amount >= 0 ? "Refund: an independent review" : "An independent review";
     case "crew":
       return "Crew";
     case "modules":

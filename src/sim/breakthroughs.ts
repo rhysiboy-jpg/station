@@ -48,7 +48,8 @@ function demands(step: number): string {
   if (!s) return "";
   const band = `${NOMINAL_TEMPERATURE - s.band}–${NOMINAL_TEMPERATURE + s.band} °C`;
   const extra = step === BREAKTHROUGH.steps.length - 1 ? ", never shed through eclipse, never paused or moved" : s.disturbanceAllowed ? "" : ", undisturbed";
-  return `${s.rackOrbits} orbits of rack time at ${band}${extra}`;
+  const hot = s.heatKw > 0 ? `, its rack running ${s.heatKw} kW hot` : "";
+  return `${s.rackOrbits} orbits of rack time at ${band}${extra}${hot}`;
 }
 
 /** A Breakthrough programme's step as a contract. */
@@ -79,6 +80,7 @@ export function breakthroughContract(seed: number, bloc: BlocId, step: number): 
       pass: BREAKTHROUGH.pass,
       ...(s.disturbanceAllowed ? { disturbanceAllowed: true as const } : {}),
       ...(last ? { longRun: true as const } : {}),
+      ...(s.heatKw > 0 ? { heatKw: s.heatKw } : {}),
     },
     reward: { ...s.reward },
     penalty: { ...s.penalty },

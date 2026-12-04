@@ -4,7 +4,9 @@
 // isn't tending lab racks. Inside work takes one crew member; external
 // equipment and hook-ups are spacewalks, by two crew out of an airlock.
 // Campaign only.
-import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, type EquipmentTypeId } from "./content";
+import { blocOf } from "./blocs";
+import { moneyMoved } from "./money";
+import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
@@ -14,7 +16,7 @@ import { isUpkeep, rolesRun, scientistsIn } from "./roles";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
-export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit";
+export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit" | "review";
 
 export interface Job {
   id: number;
@@ -33,6 +35,8 @@ export interface Job {
   spares?: number;
   /** Extinguishers taken from the hold for it, given back if it's cancelled (#165). */
   extinguishers?: number;
+  /** $M paid for it, given back if it's cancelled (#201): an Independent review's fee. */
+  money?: number;
 }
 
 export interface JobReport extends Job {
@@ -71,7 +75,9 @@ export type JobRejection =
   | "not-worn"
   | "no-fire"
   | "not-burnt-out"
-  | "no-extinguishers";
+  | "no-extinguishers"
+  | "no-scrutiny"
+  | "no-money";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
@@ -506,6 +512,30 @@ export function queueRefit(station: Station, moduleId: ModuleId): Result {
   return addJob(station, { kind: "refit", moduleId, duration: JOB_TICKS.refit, spares: REFIT_SPARES }, { ...c.cargo, spares: held - REFIT_SPARES });
 }
 
+/**
+ * Queues an Independent review (#201): while a bloc is under Scrutiny and the
+ * station runs one of its contracts, one crew member spends some orbits on it
+ * in the pressurised module with the most crew, and its fee is paid now. Once
+ * done, the bloc's contracts cost no interest for the rest of the spell.
+ */
+export function queueReview(station: Station): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const s = c.world?.scrutiny;
+  if (!s) return refuse("no-scrutiny", "No bloc is under scrutiny.");
+  if (s.reviewed) return refuse("no-scrutiny", "An independent review has already cleared the station's name for this scrutiny.");
+  if (c.jobs.some((j) => j.kind === "review")) return refuse("slot-taken", "An independent review is already under way.");
+  if (!c.contracts.some((r) => blocOf(c, r.contract.sponsor) === s.bloc)) return refuse("no-scrutiny", "The station runs none of the bloc's contracts: there's nothing to review.");
+  const fee = WORLD.scrutiny.reviewMoney;
+  if (c.money < fee) return refuse("no-money", `An independent review costs $${fee}M, and the station has $${c.money.toFixed(1)}M.`);
+  const where = station.modules
+    .filter((m) => MODULE_TYPES[m.type].pressurised && !m.attachment && !isOffline(station, m.id) && MODULE_TYPES[m.type].maxCrew > 0)
+    .sort((a, b) => b.crew - a.crew || a.id - b.id)[0];
+  if (!where) return refuse("no-such-module", "There's nowhere aboard for crew to work on it.");
+  const paid = { ...station, campaign: moneyMoved(c, { source: "reviews", amount: -fee }) };
+  return addJob(paid, { kind: "review", moduleId: where.id, duration: JOB_TICKS.review, money: fee }, c.cargo);
+}
+
 export function cancelJob(station: Station, jobId: number): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
@@ -518,11 +548,13 @@ export function cancelJob(station: Station, jobId: number): Result {
   // A patch gives back the spares it took (#156); fighting a fire, its extinguishers (#165).
   const spares = (c.cargo.spares ?? 0) + (job.spares ?? 0);
   const extinguishers = (c.cargo.extinguishers ?? 0) + (job.extinguishers ?? 0);
+  // A review gives back its fee (#201).
+  const refunded = job.money ? moneyMoved(c, { source: "reviews", amount: job.money }) : c;
   return {
     ok: true,
     station: {
       ...station,
-      campaign: { ...c, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) }, jobs: c.jobs.filter((j) => j !== job) },
+      campaign: { ...refunded, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) }, jobs: c.jobs.filter((j) => j !== job) },
     },
   };
 }
@@ -558,6 +590,7 @@ export function stepJobs(before: Station, after: Station): Station {
   let wear = after.wear;
   let serviced = c.failures?.serviced ?? 0;
   let firesOut = c.failures?.firesOut ?? 0;
+  let reviewed = false;
   let fires = after.fires;
   let burntOut = after.burntOut;
   let offline = after.offline;
@@ -618,6 +651,12 @@ export function stepJobs(before: Station, after: Station): Station {
       news.push({ tick: after.tick, text: `The ${nameOf(job.moduleId)} is refitted and back online, everything inside it repaired.`, change: 0 });
       continue;
     }
+    if (job.kind === "review") {
+      // Reviewed (#201): the station's name is cleared for the rest of the spell.
+      reviewed = true;
+      news.push({ tick: after.tick, text: "The independent review clears the station's name: its work for the bloc under scrutiny costs no more interest while it lasts.", change: 0 });
+      continue;
+    }
     if (job.kind === "service") {
       // Serviced (#164): its wear is cleared.
       forget(mountKey(job.moduleId, job.mount ?? { kind: "hardpoint", index: -1 }));
@@ -662,6 +701,15 @@ export function stepJobs(before: Station, after: Station): Station {
     fires,
     burntOut,
     offline,
-    campaign: { ...c, jobs, deliveries, news, cargo: { ...c.cargo, equipment }, record: { ...c.record, installs }, ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}) },
+    campaign: {
+      ...c,
+      jobs,
+      deliveries,
+      news,
+      cargo: { ...c.cargo, equipment },
+      record: { ...c.record, installs },
+      ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}),
+      ...(reviewed && c.world?.scrutiny ? { world: { ...c.world, scrutiny: { ...c.world.scrutiny, reviewed: true as const } } } : {}),
+    },
   };
 }

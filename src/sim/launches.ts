@@ -16,7 +16,7 @@ import {
   type EquipmentTypeId,
   type LaunchVehicleId, EXTINGUISHER } from "./content";
 import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
-import { moduleUnlocked } from "./unlocks";
+import { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
 import { vehicleDiscount } from "./blocs";
@@ -220,6 +220,9 @@ export function bookLaunch(
   // Equipment that comes with a later chapter, such as shielding (E11).
   const early = (Object.keys(manifest.equipment) as EquipmentTypeId[]).find((id) => ((EQUIPMENT_TYPES[id] as EquipmentType).chapter ?? 1) > c.chapter);
   if (early) return refuse("bad-manifest", `${EQUIPMENT_TYPES[early].name} comes with chapter ${(EQUIPMENT_TYPES[early] as EquipmentType).chapter}.`);
+  // Equipment an unlock gates, until it's developed (#202).
+  const gated = (Object.keys(manifest.equipment) as EquipmentTypeId[]).find((id) => (manifest.equipment[id] ?? 0) > 0 && !equipmentUnlocked(station, id));
+  if (gated) return refuse("not-unlocked", `The ${EQUIPMENT_TYPES[gated].name.toLowerCase()} isn't unlocked yet. Develop it first.`);
   if (manifest.module && !MODULE_TYPES[manifest.module].orderable) {
     return refuse("bad-manifest", `The ${MODULE_TYPES[manifest.module].name.toLowerCase()} can't be ordered.`);
   }

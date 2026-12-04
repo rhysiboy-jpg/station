@@ -3,6 +3,7 @@
 // must be met within it, and a research contract's experiment must pass. Met,
 // it pays; missed or abandoned, it costs. The board, experiments,
 // complications and standing each have their own module. Campaign only.
+import { moveInterest } from "./interest";
 import { moneyMoved } from "./money";
 import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
@@ -321,8 +322,7 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   // Paid now: its money, and money off an unlock already under way or done, paid as money (#122).
   const paid = end.money + (off && offAlready ? off.money : 0);
   const money = moneyMoved(c, { source: paid >= 0 ? "payout" : "fee", amount: paid, title: k.title });
-  const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, Math.max(0, c.publicInterest + end.publicInterest));
-  const moved = publicInterest - c.publicInterest;
+  const { interest: publicInterest, moved, full } = moveInterest(c.publicInterest, end.publicInterest);
   // Abandoning a contract for a bloc under Scrutiny costs no Standing (#175).
   const own = end.keepStanding ? { standing: c.standing, news: undefined } : shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
   // Rivalry (#173): work for one bloc strains the other's sponsors.
@@ -351,7 +351,7 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     ...(rival && (rival.strained.length > 0 || c.strained) ? { strained: rival.strained } : {}),
     news: [
       ...c.news,
-      { tick, text: end.text, change: moved },
+      { tick, text: end.text, change: moved, ...(full !== undefined ? { full } : {}) },
       ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
       ...(rival?.news ?? []).map((text) => ({ tick, text, change: 0 })),
     ].slice(-CAMPAIGN_ECONOMY.newsKept),

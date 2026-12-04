@@ -13,7 +13,7 @@ import {
   type Contract,
   type Station,
 } from "../sim";
-import { scrutinyWords, blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
+import { REVIEW_TITLE, scrutinyWords, blocWords, complicationWords, contractCards, heldBoard, outcomeWords, rewardWords, sponsorsPage, verdictOf } from "./contractCards";
 
 const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(`expected ok, got ${result.reason}: ${result.message}`);
@@ -223,6 +223,29 @@ describe("Breakthrough programmes (#174)", () => {
   });
 });
 
+describe("a hot Breakthrough step (#200)", () => {
+  /** Chapter 5 with a lab of two racks, both crew in it, and no radiator of its own. */
+  const withLab = (contract: Contract) => {
+    const base = offering({ offerId: 30, contract });
+    const lab = { id: 6, type: "lab" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: ["lab-rack", "lab-rack", null, null] as Station["modules"][number]["slots"], hardpoints: [null, null], crew: 2 };
+    const modules = [...base.modules.map((m) => (m.id === 3 ? { ...m, crew: 0 } : m)), lab];
+    return { ...base, modules, nextModuleId: 7, campaign: { ...campaign(base), chapter: 5, breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } };
+  };
+
+  it("its offer asks for the extra cooling, unmet when the lab's cooling can't carry it", () => {
+    const [card] = cardsOf(withLab(breakthroughContract(1, "aster", 2))).cards;
+    expect(card?.detail?.needs).toContainEqual({ text: "cooling for 3 kW more at the lab: its rack runs hot", met: false });
+  });
+
+  it("running, its card says why the lab's heat can't get out", () => {
+    const taken = ok(applyCommand(withLab(breakthroughContract(1, "aster", 2)), { type: "accept-contract", offerId: 30 }));
+    const id = campaign(taken).contracts[0]?.id ?? -1;
+    const placed = ok(applyCommand(taken, { type: "assign-experiment", contractId: id, rack: { moduleId: 6, slot: 0 } }));
+    const card = cardsOf(placed).cards.find((c) => c.state === "running");
+    expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/⚠ Its rack runs 3 kW hot, and the radiators on its cooling loop can't take it all: fit more radiators/);
+  });
+});
+
 describe("Scrutiny (#175)", () => {
   const report = { blocs: { of: { "Nordvik Space Agency": "talon" as const }, strained: [] }, world: { scrutiny: { bloc: "talon" as const, name: "the Talon Compact", why: "a weapons test in orbit", orbitsLeft: 7.5 }, disinformation: [] } };
   it("an offer of the bloc under scrutiny shows what running it costs; a running one that abandoning costs no Standing", () => {
@@ -230,6 +253,27 @@ describe("Scrutiny (#175)", () => {
     expect(scrutinyWords(report, "Nordvik Space Agency", true).scrutiny).toMatch(/Abandoning it costs no Standing\.$/);
     expect(scrutinyWords(report, "Halden Biomedical", false)).toEqual({});
     expect(scrutinyWords({ ...report, world: { scrutiny: null, disinformation: [] } }, "Nordvik Space Agency", false)).toEqual({});
+  });
+
+  it("an Independent review (#201) under way, then done, changes what a running card says", () => {
+    const under = { ...report, world: { ...report.world, scrutiny: { ...report.world.scrutiny, review: "under way" as const } } };
+    expect(scrutinyWords(under, "Nordvik Space Agency", true).scrutiny).toMatch(/until the independent review under way clears the station's name/);
+    const done = { ...report, world: { ...report.world, scrutiny: { ...report.world.scrutiny, review: "done" as const } } };
+    expect(scrutinyWords(done, "Nordvik Space Agency", true).scrutiny).toMatch(/an independent review has cleared the station's name: this costs no interest\.$/);
+  });
+
+  it("a running contract of the bloc under scrutiny offers an Independent review (#201), sending queue-review", () => {
+    const base = offering({ offerId: 40, contract: contractById("sleep-study") });
+    const taken = ok(applyCommand(base, { type: "accept-contract", offerId: 40 }));
+    const r = campaignOf(taken);
+    if (!r) throw new Error("not a campaign");
+    const sponsor = r.contracts[0]?.contract.sponsor ?? "";
+    const scrutinised = { ...r, blocs: { ...r.blocs, of: { ...r.blocs.of, [sponsor]: "talon" as const } }, world: report.world };
+    const card = contractCards(taken, scrutinised).cards.find((c) => c.state === "running");
+    expect(card?.actions).toContainEqual({ label: "Independent review", title: REVIEW_TITLE, command: { type: "queue-review" } });
+    // Once one is under way, it isn't offered again.
+    const under = { ...scrutinised, world: { ...report.world, scrutiny: { ...report.world.scrutiny, review: "under way" as const } } };
+    expect(contractCards(taken, under).cards.find((c) => c.state === "running")?.actions.some((a) => a.label === "Independent review")).toBe(false);
   });
 });
 

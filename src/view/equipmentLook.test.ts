@@ -28,7 +28,10 @@ describe("equipment looks", () => {
       "deployable-radiator": network.heat,
       // Shielding (#157) serves no network: hull grey, drawn as a plate.
       shielding: 0xb8c2cf,
+      // The open-data antenna (#202): gold, for the public.
+      "open-data-antenna": 0xf2c94c,
     });
+    expect(equipmentLook("open-data-antenna").shape).toBe("dish");
     expect(equipmentLook("shielding").shape).toBe("plate");
   });
 });

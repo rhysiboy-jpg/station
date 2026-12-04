@@ -1,7 +1,7 @@
 // Unlocks (campaign): a chapter makes each one available, then it's developed
 // for money over some orbits before it can be ordered or used.
 import { moneyMoved } from "./money";
-import { UNLOCKS, type ModuleTypeId, type Unlock, type UnlockId } from "./content";
+import { UNLOCKS, type EquipmentTypeId, type ModuleTypeId, type Unlock, type UnlockId } from "./content";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -59,6 +59,12 @@ export type UnlockRejection = "sandbox" | "locked" | "already-developing" | "alr
 type Result = { ok: true; station: Station } | { ok: false; reason: UnlockRejection; message: string };
 const refuse = (reason: UnlockRejection, message: string): Result => ({ ok: false, reason, message });
 
+/** Whether a piece of equipment can be ordered: always, unless an unlock gates it and isn't developed yet (#202). */
+export function equipmentUnlocked(station: Station, equipment: EquipmentTypeId): boolean {
+  const gate = (Object.keys(UNLOCKS) as UnlockId[]).find((id) => UNLOCKS[id].equipment === equipment);
+  return gate === undefined || unlockStatus(station, gate) === "developed";
+}
+
 /** Starts developing an available unlock, paying for it now. */
 export function developUnlock(station: Station, id: UnlockId): Result {
   const c = station.campaign;
@@ -95,7 +101,7 @@ export function finishDevelopment(station: Station): { developing: Development[]
     developed: [...c.developed, ...done.map((d) => d.id)],
     news: done.map((d) => {
       const u = UNLOCKS[d.id];
-      return `Development is finished: the ${u.name.toLowerCase()} is ready${u.module ? " to order" : ""}.`;
+      return `Development is finished: the ${u.name.toLowerCase()} is ready${u.module || u.equipment ? " to order" : ""}.`;
     }),
   };
 }
