@@ -437,20 +437,37 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
 /* Contracts (campaign). */
 .contract { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; font-size: 11px; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
 .contract small { color: var(--muted); }
+/* A small line's state colour wins over the quiet default (#197): "✓ Ready" is green, a warning yellow. */
+.contract small.good { color: var(--good); }
+.contract small.warn { color: var(--warning); }
+.contract small.bad { color: var(--bad); }
 .contract button { width: auto; padding: 2px 8px; }
 .contract .conditions { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
 .contract select { width: 100%; font-size: 11px; margin: 2px 0; }
 /* A choice of reward: one button per reward, in a row under the offer. */
 .contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
 .contract .complication { grid-column: 1 / -1; display: grid; gap: 4px; padding: 4px 6px; border-left: 2px solid var(--warning); }
-/* Standing with a sponsor: new is quiet, trusted and favoured stand out. */
-.contract .standing { text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
-.contract .standing-1 { color: var(--good); }
-.contract .standing-2 { color: var(--sun); }
+/*
+ * Standing with a sponsor and the sponsor's bloc are both a sponsor's tags, so they share one
+ * style (#197): a small outlined chip in its colour. New standing is quiet; trusted and favoured
+ * stand out; a bloc is in the accent colour.
+ */
+.contract .standing, .offer-detail .standing, .contract .bloc, .offer-detail .bloc {
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-size: 9px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+.contract .standing-0, .offer-detail .standing-0 { color: var(--muted); }
+.contract .standing-1, .offer-detail .standing-1 { color: var(--good); }
+.contract .standing-2, .offer-detail .standing-2 { color: var(--sun); }
+.contract .bloc, .offer-detail .bloc { color: var(--accent); }
 .contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
 .offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
-.contract .bloc, .offer-detail .bloc { color: var(--accent, var(--ink)); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; border: 1px solid currentColor; border-radius: 3px; padding: 0 3px; }
 .contract .rivalry, .offer-detail .rivalry, .contract .scrutiny, .offer .scrutiny { font-style: italic; }
 .offer-detail .pitch { font-style: italic; color: var(--muted); }
 .offer-detail .bonus { color: var(--good); }
@@ -678,7 +695,7 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .contract.offer { cursor: pointer; }
 .contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
 /* An offer the chapter guide points at (#191): pinned to the top, and outlined. */
-.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; background: rgba(127, 212, 255, 0.08); border-radius: 4px; padding-left: 6px; padding-right: 6px; }
+.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 4px; padding-left: 6px; padding-right: 6px; }
 .contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
 /* A choice of reward: its buttons take a row of their own under the face. */
 .contract.offer .face-actions:has(.reward-choices) { grid-column: 1 / -1; justify-content: flex-start; }

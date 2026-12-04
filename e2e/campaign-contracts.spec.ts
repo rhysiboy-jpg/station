@@ -586,3 +586,30 @@ test("at chapter 5's Breakthrough step the guide opens Contracts onto the progra
   await guide.getByRole("button", { name: "Skip guide" }).click();
   await expect(page.locator("#contracts .offer.guided")).toHaveCount(0);
 });
+
+test("Standing words and Bloc tags share one style, a ready offer's verdict keeps its colour, and quiet text keeps 4.5:1 contrast (#197)", async ({ page }) => {
+  const base = createCampaign(1);
+  const c = base.campaign as NonNullable<typeof base.campaign>;
+  await load(page, { ...base, campaign: { ...c, chapter: 5, roles: { scientists: 0, chosen: true }, board: [{ offerId: 60, contract: contractById("bone-cells") }] } }, "tags.json");
+  const offer = (await win(page, "contracts")).locator(".offer").first();
+  const look = (el: Element) => {
+    const s = getComputedStyle(el);
+    return [s.textTransform, s.fontSize, s.borderTopStyle, s.borderTopWidth, s.borderRadius, s.paddingLeft].join(" ");
+  };
+  expect(await offer.locator(".standing").evaluate(look)).toBe(await offer.locator(".bloc").evaluate(look));
+  // A small line's state colour isn't lost to the quiet default.
+  // Its verdict is green (ready) or red (not yet): never the quiet default.
+  const verdict = await offer.locator(".verdict").evaluate((el) => [el.classList.contains("good") ? "good" : "bad", getComputedStyle(el).color]);
+  expect(verdict[1]).toBe(verdict[0] === "good" ? "rgb(139, 224, 139)" : "rgb(255, 77, 94)");
+  // Muted text on the panel's navy: at least 4.5:1.
+  const ratio = await page.evaluate(() => {
+    const css = getComputedStyle(document.documentElement);
+    const lum = (hex: string) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.trim().slice(i, i + 2), 16) / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * (c[0] ?? 0) + 0.7152 * (c[1] ?? 0) + 0.0722 * (c[2] ?? 0);
+    };
+    const [a, b] = [lum(css.getPropertyValue("--muted")), lum(css.getPropertyValue("--bg"))].sort((x, y) => y - x);
+    return ((a ?? 0) + 0.05) / ((b ?? 0) + 0.05);
+  });
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
