@@ -17,6 +17,7 @@ import {
   type LaunchVehicleId, EXTINGUISHER } from "./content";
 import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
 import { moduleUnlocked } from "./unlocks";
+import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** What a launch carries. Supplies in kg. */
@@ -113,7 +114,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -245,6 +246,11 @@ export function bookLaunch(
         `That would make ${crew} crew, but the station has ${beds} beds and there would be ${seats} escape seats. Build a habitat first.`,
       );
     }
+  }
+  // Every launch is grounded through the Launch stand-down (#168).
+  if (grounded(station)) {
+    const left = standDownTicksLeft(station) ?? 0;
+    return refuse("stand-down", `Launches are grounded while a launch failure is investigated: about ${Math.max(1, Math.ceil(left / TICKS_PER_ORBIT))} more orbits. What's in flight still arrives.`);
   }
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);

@@ -30,6 +30,7 @@ import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
+import { stepStandDown, type StandDownState } from "./standDown";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
 import type { Leaning, ProgrammeId, Side, SponsorTier } from "./content";
@@ -170,6 +171,8 @@ export interface CampaignState {
   crossing?: CrossingState;
   /** Wear and failures (#164), from chapter 4: their own generator, and services done. */
   failures?: FailureState;
+  /** The Launch stand-down (#168), from chapter 4: when it comes, and how far along it is. */
+  standDown?: StandDownState;
 }
 
 /**
@@ -641,8 +644,11 @@ const wear: Stage = (station, { power }) => stepWear(station, power);
 /** Fires grow and spread (#165). */
 const fire: Stage = (station) => stepFires(station);
 
+/** The Launch stand-down (#168): a launch fails, and every launch is grounded for a while. */
+const standDown: Stage = (station) => stepStandDown(station);
+
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
-const STAGES: Stage[] = [events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+const STAGES: Stage[] = [events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -656,4 +662,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { events, contracts, board, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { events, contracts, board, standDown, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

@@ -65,6 +65,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R10. Fire** (#165) is paced and sized in data (`FIRE`), never in code. A share of failures of internal equipment that draws power (`FIRE.startChance`, 1 in 3) also start a fire in its module. A fire grows from small to large after `FIRE.growOrbits`; by size it burns oxygen, makes heat and makes **Smoke**; a large one spreads to its neighbours through open **Hatches** after a further `FIRE.spreadOrbits`. Smoke is an air reading with yellow and red limits (`SMOKE`), spreads like CO2, counts towards **Offline** whether or not crew are aboard, and the CO2 scrubber clears it slowly (`SMOKE.scrubPerDay`). A large fire burns more of everything than a small one. Sealed off behind its hatches, a fire starves after `FIRE.starveOrbits`, leaving its module **Burnt out**: offline, with its internal equipment **Damaged**, until a **Refit** (`REFIT_SPARES`, 40 kg of spare parts, more than any repair) brings it back. A battery can **Burst** (`BURST`): rarely, likelier as it wears and as its module heats up; a burst damages it and starts a fire in its module. **[tested]**
 
+**R11. Reserve and the Launch stand-down** (#168) are in data (`RESERVE`, `STAND_DOWN`), never in code. From chapter 4 the **Reserve** is the orbits the station could last with no launches: the shortest of food, water, spare parts and extinguishers. Spare parts allow for **Wear** (a service for every working piece each time it reaches half worn, and any repairs owed now); extinguishers for the fires failures and **Bursts** can be expected to start. It is yellow below `RESERVE.yellow` (12) orbits and red below `RESERVE.red` (6). The **Launch stand-down** comes without warning `STAND_DOWN.startOrbits` (20 to 35) into chapter 4 and grounds every launch for `STAND_DOWN.lengthOrbits` (10 to 14), both seeded; mission control estimates `STAND_DOWN.estimateOrbits`. A booked cargo launch of the player's fails, paying back `STAND_DOWN.insurance` (half) of its price; launches already in flight still arrive. **[tested]**
+
 ## Modules
 
 | Rule | |
@@ -249,6 +251,7 @@ Add it to `CHALLENGES` following C1, then add a test that wins it.
 | Priorities and battery floors | `BATTERY_FLOORS`, `MODULE_SYSTEMS_PRIORITY`, `LOWEST_PRIORITY` |
 | Wear, failures and servicing | `WEAR`, `SERVICE_SPARES`, `REPAIR_SPARES` |
 | Fire, smoke and extinguishers | `FIRE`, `SMOKE`, `EXTINGUISHER`, `REFIT_SPARES`, `BURST` |
+| Reserve and the Launch stand-down | `RESERVE`, `STAND_DOWN` |
 | Warning limits and grace | `TEMPERATURE_LIMITS`, `AIR_LIMITS`, `WATER_LOW_FRACTION`, `FOOD_LOW_ORBITS`, `OFFLINE_AFTER_TICKS` |
 | Heat behaviour | `NOMINAL_TEMPERATURE`, `HEAT_LEAK_KW_PER_C`, `HEAT_RECOVERY_SECONDS` |
 | Crew tending | `RACKS_PER_CREW` |

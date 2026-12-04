@@ -113,6 +113,8 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   FIRE,
   SMOKE,
   EXTINGUISHER,
+  RESERVE,
+  STAND_DOWN,
   PRESSURE_LIMITS,
   LEAKS,
   ATTITUDE,
@@ -175,3 +177,5 @@ export { damageKey, debrisStrike, isDamaged, stepDebris, type DebrisState, type 
 export { fireHeatKw, fireIn, withFire } from "./fire";
 export { burstChancePerOrbit, dueForService, failureChancePerOrbit, moduleWear, startWear, wearOf, wearRuns, wornPieces, type FailureState, type WornPiece } from "./wear";
 export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";
+export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./reserve";
+export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";

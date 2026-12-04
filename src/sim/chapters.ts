@@ -7,6 +7,7 @@ import { fillBoard } from "./board";
 import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
 import { newCrossing } from "./crossing";
+import { newStandDown } from "./standDown";
 import { startWear } from "./wear";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -45,6 +46,8 @@ function meets(station: Station, m: Milestone): boolean {
       return (c.failures?.serviced ?? 0) > 0;
     case "fireOut":
       return (c.failures?.firesOut ?? 0) > 0;
+    case "throughStandDown":
+      return c.standDown?.through === true && !station.abandoned;
     case "publicInterest":
       return c.publicInterest >= m.atLeast - 1e-9;
     case "funding":
@@ -73,6 +76,7 @@ export function openChapter(station: Station, number: number): Station {
       },
       ...(opening.firstLeakOrbits !== undefined ? { debris: { ...newDebris(c.seed), held: true, firstLeakAt: station.tick + opening.firstLeakOrbits * TICKS_PER_ORBIT } } : {}),
       ...(opening.crossing ? { crossing: newCrossing(station.tick) } : {}),
+      ...(opening.standDown ? { standDown: newStandDown(c.seed, station.tick) } : {}),
     },
   };
   return opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
@@ -84,7 +88,10 @@ export function openingIfMissed(station: Station): Station {
   const opening = c && chapterOf(c.chapter)?.opening;
   if (!c || !opening) return station;
   const missed = (opening.firstLeakOrbits !== undefined && c.debris === undefined) || (opening.wear === true && c.failures === undefined);
-  return missed ? openChapter(station, c.chapter) : station;
+  if (missed) return openChapter(station, c.chapter);
+  // A chapter 4 save from before the Launch stand-down (#168) gets just that.
+  if (opening.standDown === true && c.standDown === undefined) return { ...station, campaign: { ...c, standDown: newStandDown(c.seed, station.tick) } };
+  return station;
 }
 
 export function milestoneProgress(station: Station): MilestoneProgress[] {

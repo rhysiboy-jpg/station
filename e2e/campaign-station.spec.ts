@@ -558,3 +558,32 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   await expect(inspector.locator('[data-repair="hardpoint:1"]')).toBeVisible();
   await expect(inspector.locator('[data-service="slot:1"]')).toBeVisible();
 });
+
+test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a countdown and the news (#168)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = stepChapters({ ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } });
+  const oc = opened.campaign as NonNullable<Station["campaign"]>;
+  const f = oc.failures as NonNullable<typeof oc.failures>;
+  const { firstFireAt: _due, ...past } = f;
+  // Past the first fire, nothing worn, and the stand-down about to come.
+  const soon: Station = {
+    ...opened,
+    wear: {},
+    campaign: { ...oc, failures: { ...past, firstFire: "out" }, standDown: { ...(oc.standDown as NonNullable<typeof oc.standDown>), at: opened.tick + 60 } },
+  };
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await expect(page.locator("#reserve")).toBeHidden();
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "standdown.json", mimeType: "application/json", buffer: Buffer.from(saveStation(soon)) });
+  await closeBriefing(page);
+  await expect(page.locator("#reserve-label")).toBeVisible();
+  await expect(page.locator("#reserve")).toHaveText(/orbits?( · (food|water|spare parts|extinguishers))?$/);
+  await expect(page.locator("#stand-down")).toBeHidden();
+
+  await page.locator('[data-speed="1"]').click();
+  await expect(page.locator("#stand-down")).toHaveText(/^launches return in \d+\.\d orbits$/, { timeout: 20_000 });
+  await expect(page.locator("#stand-down-label")).toBeVisible();
+  await expect(page.locator("#ticker-text")).toContainText(/Launch failure|grounded/);
+});

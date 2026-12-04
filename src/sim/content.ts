@@ -691,6 +691,17 @@ export const BURST = { perOrbit: 0.001, wornPerOrbit: 0.02, hotAbove: 25, hotPer
 /** An extinguisher (#165, R9): a supply by the unit, $M and kg each. */
 export const EXTINGUISHER = { price: 0.5, mass: 10 } as const;
 
+/**
+ * The Launch stand-down (#168, R11): without warning, a launch fails at a
+ * seeded point `startOrbits` into chapter 4, and every launch is grounded for
+ * a seeded `lengthOrbits`. Mission control estimates `estimateOrbits`. A
+ * booked cargo launch of the player's that fails pays back `insurance` of its price.
+ */
+export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { min: 10, max: 14 }, estimateOrbits: 12, insurance: 0.5 } as const;
+
+/** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
+export const RESERVE = { yellow: 12, red: 6 } as const;
+
 /** Cabin air pressure at sea level, in kPa (#155). */
 export const NOMINAL_PRESSURE_KPA = 101.3;
 
@@ -1650,7 +1661,9 @@ export type Milestone =
   /** A first fire put out with extinguishers (#165). */
   | { kind: "fireOut"; label: string }
   /** Public interest of at least this many points (#167). */
-  | { kind: "publicInterest"; atLeast: number; label: string };
+  | { kind: "publicInterest"; atLeast: number; label: string }
+  /** Through the Launch stand-down without being Abandoned (#168). */
+  | { kind: "throughStandDown"; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1673,7 +1686,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1752,12 +1765,13 @@ export const CHAPTERS: Chapter[] = [
       { kind: "serviced", label: "Service a first piece of equipment" },
       { kind: "fireOut", label: "Put out a first fire with extinguishers" },
       { kind: "publicInterest", atLeast: 70, label: "Hold public interest at 70" },
+      { kind: "throughStandDown", label: "Come through the launch stand-down without being abandoned" },
     ],
     publicInterest: 15,
     guide: [
       { title: "Put it out", text: "A fire! The game paused. Click the burning module (or its alert) and press Fight fire: crew use an extinguisher. Quick, before it grows large." },
       { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
     ],
-    opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3 },
+    opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3, standDown: true },
   },
 ];

@@ -385,6 +385,10 @@ const CAMPAIGN: Fields<Campaign> = {
   ),
   // Wear and failures (#164): none in older saves; they start with chapter 4.
   failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
+  // The Launch stand-down (#168): none in older saves.
+  standDown: optional(
+    shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
+  ),
   // The debris crossing (#160): none in older saves.
   crossing: optional(
     shape<NonNullable<Campaign["crossing"]>>({

@@ -6,6 +6,9 @@
 // them through eclipse, when lab racks are shed to save the batteries). In
 // chapter 3 it also chooses the front, shields it, seals off and patches
 // leaks, repairs damage, and shelters the crew for each pass of the crossing.
+// In chapter 4 it services anything past half worn, fights fires (or seals
+// them off when it has no extinguishers), refits what burns out, keeps spare
+// parts and extinguishers stocked, and comes through the Launch stand-down.
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -17,6 +20,9 @@ import {
   createCampaign,
   crewSourceFor,
   crossingStatus,
+  dueForService,
+  grounded,
+  reserveOf,
   facesOf,
   frontShielding,
   holdReading,
@@ -109,7 +115,7 @@ function canMeet(station: Station, k: Contract): boolean {
 }
 
 /** What the autopilot has done, to check it really docked and decided. */
-const tally = { cargoShipsDocked: 0, crewDecisions: 0, shelters: 0 };
+const tally = { cargoShipsDocked: 0, crewDecisions: 0, shelters: 0, services: 0, firesFought: 0, lowestReserve: Infinity, lowestReserveOf: "" };
 /** Hatches the chapter 3 autopilot closed to seal off a leak, to open again for the patch. */
 const sealed = new Set<string>();
 
@@ -292,11 +298,15 @@ function decide3(station: Station): Station {
     s = tryRun(s, { type: "toggle-hatch", hatch: h.key });
     sealed.delete(h.key);
   }
-  // Damaged equipment: repaired on a spacewalk.
+  // Damaged equipment: repaired, inside or on a spacewalk.
   for (const key of s.damaged) {
-    const [moduleId, index] = key.split(":").map(Number) as [number, number];
-    if (!report(s).jobs.some((j) => j.kind === "repair" && j.moduleId === moduleId && j.mount?.index === index)) {
-      s = tryRun(s, { type: "queue-repair", moduleId, hardpoint: index });
+    const [module, at] = key.split(":") as [string, string];
+    const moduleId = Number(module);
+    const kind = at.startsWith("s") ? "slot" : "hardpoint";
+    const index = Number(at.replace("s", ""));
+    if (s.burntOut.includes(moduleId)) continue;
+    if (!report(s).jobs.some((j) => j.kind === "repair" && j.moduleId === moduleId && j.mount?.kind === kind && j.mount.index === index)) {
+      s = tryRun(s, kind === "slot" ? { type: "queue-repair", moduleId, slot: index } : { type: "queue-repair", moduleId, hardpoint: index });
     }
   }
   // Shielding in the hold goes on the front, taking off whatever's on a face with no hardpoint free.
@@ -319,6 +329,52 @@ function decide3(station: Station): Station {
   return decide(s);
 }
 
+/** What a chapter 4 player does on top: fights fires, refits, services what's due, and keeps a reserve. */
+function decide4(station: Station): Station {
+  let s = station;
+  if (report(s).chapter < 4) return decide3(s);
+  const queued = (kind: string, moduleId: number) => report(s).jobs.some((j) => j.kind === kind && j.moduleId === moduleId);
+  // Fires: extinguishers if the hold has them; otherwise seal the module off and let it starve.
+  for (const fire of s.fires) {
+    if (queued("fight-fire", fire.moduleId)) continue;
+    const next = tryRun(s, { type: "queue-fight-fire", moduleId: fire.moduleId });
+    if (next !== s) {
+      tally.firesFought += 1;
+      s = next;
+      continue;
+    }
+    for (const h of hatchesOf(s).filter(({ closed, connection: { a, b } }) => !closed && (a.moduleId === fire.moduleId || b.moduleId === fire.moduleId))) {
+      const sealing = tryRun(s, { type: "toggle-hatch", hatch: h.key, seal: fire.moduleId });
+      if (sealing !== s) sealed.add(h.key);
+      s = sealing;
+    }
+  }
+  // Burnt out: refit it.
+  for (const id of s.burntOut) if (!queued("refit", id)) s = tryRun(s, { type: "queue-refit", moduleId: id });
+  // Service what's due, most worn first, a few at a time.
+  for (const p of dueForService(s).slice(0, 3)) {
+    const already = report(s).jobs.some((j) => j.kind === "service" && j.moduleId === p.moduleId && j.mount?.kind === p.mount.kind && j.mount.index === p.mount.index);
+    if (!already) {
+      const next = tryRun(s, { type: "queue-service", moduleId: p.moduleId, mount: p.mount });
+      if (next !== s) tally.services += 1;
+      s = next;
+    }
+  }
+  // Keep a reserve: extinguishers and spare parts on the next launch, when the reserve or the stock runs low.
+  const r = report(s);
+  const reserve = reserveOf(s);
+  const low = (r.cargo.extinguishers ?? 0) < 4 || (r.cargo.spares ?? 0) < 80 || (reserve !== null && reserve.orbits < 20);
+  if (low && !grounded(s) && r.launches.length === 0 && r.money > LAUNCH_VEHICLES["light-cargo"].price + 10) {
+    const extinguishers = Math.max(0, 6 - (r.cargo.extinguishers ?? 0));
+    s = tryRun(s, { type: "order-launch", vehicle: "light-cargo", window: r.windows[0] ?? 0, manifest: { equipment: {}, food: 80, water: 20, spares: 120, extinguishers } });
+  }
+  if (reserve && reserve.orbits < tally.lowestReserve) {
+    tally.lowestReserve = reserve.orbits;
+    tally.lowestReserveOf = reserve.shortest + " at orbit " + orbitOf(s).orbit;
+  }
+  return decide3(s);
+}
+
 /**
  * Plays from a fresh campaign, deciding every tenth of an orbit, until `done`
  * or the orbit budget runs out. Yields every orbit: a long synchronous run
@@ -334,9 +390,11 @@ async function play(seed: number, done: (s: Station) => boolean, orbits: number,
   return s;
 }
 
-/** Chapters 1 and 2, played once and shared. */
+/** Chapters 1 and 2, played once and shared; then chapter 3. */
 let chapters12: Promise<Station> | undefined;
 const throughChapter2 = () => (chapters12 ??= play(1, (s) => report(s).chapter > 2, 400));
+let chapter3: Promise<Station> | undefined;
+const throughChapter3 = () => (chapter3 ??= throughChapter2().then((start) => play(1, (s) => report(s).chapter > 3, 150, decide3, start)));
 
 describe("the first campaign build", { timeout: 300_000 }, () => {
   it("is winnable: chapters 1 and 2 played through on Standard", async () => {
@@ -369,8 +427,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
   });
 
   it("is winnable through chapter 3: the first leak patched, the front shielded, $5M an orbit, and through the crossing", async () => {
-    const start = await throughChapter2();
-    const end = await play(1, (s) => report(s).chapter > 3, 150, decide3, start);
+    const end = await throughChapter3();
     // How long it took, for balancing: 45 orbits to the crossing, and three passes 2 orbits apart.
     // Orbit 168 with $190.2M on 2026-12-03, 49 orbits after chapter 2: the front with fewest faces that can't
     // be shielded, every leak sealed off and patched through its hatches, and the crew sheltered for each pass.
@@ -380,6 +437,22 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     expect(frontShielding(end)).toMatchObject({ all: true, shielded: expect.any(Number) });
     expect(frontShielding(end)?.shielded).toBeGreaterThan(0);
     expect(tally.shelters).toBe(3);
+  });
+
+  it("is winnable through chapter 4: services, fires put out, interest at 70, and through the launch stand-down", async () => {
+    const start = await throughChapter3();
+    const end = await play(1, (s) => report(s).chapter > 4, 200, decide4, start);
+    const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
+    console.log(
+      "Chapter 4 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 3, with $" + report(end).money.toFixed(1) + "M and " +
+        report(end).publicInterest.toFixed(0) + " interest; " + tally.services + " services, " + tally.firesFought + " fires fought, lowest reserve " +
+        tally.lowestReserve.toFixed(1) + " orbits (" + tally.lowestReserveOf + ").",
+    );
+    expect(end.abandoned).toBe(false);
+    expect(report(end).chapter).toBe(5);
+    expect(tally.services).toBeGreaterThanOrEqual(1);
+    expect(tally.firesFought).toBeGreaterThanOrEqual(1);
+    expect(end.campaign?.standDown?.through).toBe(true);
   });
 
   it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {

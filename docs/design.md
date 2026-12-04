@@ -490,6 +490,14 @@ Built (#167), and decided while building:
 - **Paced failures and bursts are held from chapter 4's opening until the first fire is out**, as debris was for chapter 3's first leak. Wear still builds meanwhile.
 - **Chapter 4's guide is Put it out, then Service something.** Chapter 4 had no guide checks before this, so its card never moved on; it does now.
 
+Built (#168), and decided while building:
+
+- **The Reserve counts services as wear builds**: every working piece needs a service (5 kg) each time it reaches half worn, about every 30 orbits, plus repairs owed for damaged pieces not yet queued. Extinguishers count the fires failures and bursts can be expected to start, and any fire burning that isn't being fought. With no extinguishers the Reserve is 0 and red: there is always some chance of a fire.
+- **The Reserve row shows how long and what runs out first** ("8 orbits · spare parts"), from chapter 4.
+- **The failing launch is the soonest cargo launch still on the ground**, whatever its window; crew launches and module carriers are never the one lost, only refunded if they fall inside the stand-down. With nothing of the player's booked, the news says a launcher failed with no cargo of theirs aboard.
+- **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
+- **Pace:** the autopilot finished chapter 4 by orbit 209, 41 orbits after chapter 3, with $257M and 76 interest, after 23 services and 2 fires fought (2026-12-04). Its lowest Reserve was 4 orbits of spare parts at the chapter's opening: 30 kg doesn't go far on a grown station, which is the point.
+
 ## Deferred
 
 Revisit after the prototype has been played:

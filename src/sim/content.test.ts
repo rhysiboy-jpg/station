@@ -28,6 +28,8 @@ import {
   BURST,
   FIRE,
   REFIT_SPARES,
+  RESERVE,
+  STAND_DOWN,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -320,6 +322,20 @@ describe("fire (rule R10)", () => {
     expect(BURST.perOrbit).toBeLessThan(0.01);
     expect(BURST.wornPerOrbit).toBeGreaterThan(0);
     expect(BURST.hotPerDegree).toBeGreaterThan(0);
+  });
+});
+
+describe("reserve and the launch stand-down (rule R11)", () => {
+  it("colours the Reserve red below yellow, and paces the stand-down inside chapter 4", () => {
+    expect(RESERVE.red).toBeGreaterThan(0);
+    expect(RESERVE.yellow).toBeGreaterThan(RESERVE.red);
+    expect(STAND_DOWN.startOrbits.min).toBeGreaterThan(0);
+    expect(STAND_DOWN.startOrbits.max).toBeGreaterThan(STAND_DOWN.startOrbits.min);
+    expect(STAND_DOWN.lengthOrbits.max).toBeGreaterThan(STAND_DOWN.lengthOrbits.min);
+    expect(STAND_DOWN.estimateOrbits).toBeGreaterThanOrEqual(STAND_DOWN.lengthOrbits.min);
+    expect(STAND_DOWN.estimateOrbits).toBeLessThanOrEqual(STAND_DOWN.lengthOrbits.max);
+    expect(STAND_DOWN.insurance).toBeGreaterThan(0);
+    expect(STAND_DOWN.insurance).toBeLessThan(1);
   });
 });
 

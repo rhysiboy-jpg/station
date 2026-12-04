@@ -64,10 +64,12 @@ export function renderStatus(station: Station): void {
     if (line.className === undefined) text(id, line.text);
     else status(id, line.text, line.className);
   }
-  // The crossing's countdown shows only while one is coming (#160).
-  for (const id of ["crossing", "crossing-label"]) {
-    const el = document.getElementById(id);
-    if (el) el.hidden = lines["crossing"] === undefined;
+  // The crossing's countdown shows only while one is coming (#160); the Reserve from chapter 4, and the stand-down while it lasts (#168).
+  for (const row of ["crossing", "reserve", "stand-down"]) {
+    for (const id of [row, `${row}-label`]) {
+      const el = document.getElementById(id);
+      if (el) el.hidden = lines[row] === undefined;
+    }
   }
   const phase = document.getElementById("phase-label");
   if (phase) {
