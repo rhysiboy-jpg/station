@@ -68,23 +68,59 @@ export interface StationDrawOptions {
   overlay?: Overlay;
   /** Timed waits on modules (docking, hook-up, unloading, handover): each fills its module from its docking side. */
   waits?: ModuleWait[];
-  /** 0 to 1 while a spacecraft waits in orbit: free docking ports pulse. */
-  pulse?: number;
   /** How visible labels and figures are, 0 to 1: they fade when zoomed out, leaving shapes and colours. */
   labels?: number;
   /** Warning level and offline state per module, drawn as a ring whatever the overlay. */
   status?: Record<number, { level: "ok" | "yellow" | "red"; offline: boolean }>;
   /** Air pressure below nominal (#155), per module: its share of nominal and its level, drawn as a thin gauge. */
   pressure?: Record<number, { share: number; level: "ok" | "yellow" | "red" }>;
-  /** 0 to 1: modules in red pulse with it (#155), while any is red. */
-  redPulse?: number;
   /** The direction of travel (#157): a faint arrow beyond the station on that side. Campaign only. */
   travel?: "north" | "east" | "south" | "west";
 }
 
+/** What moves every frame on a drawn station (#186): set without drawing it again. */
+export interface Animation {
+  /** 0 to 1: modules in red pulse with it (#155), while any is red. */
+  redPulse?: number;
+  /** 0 to 1 while a spacecraft waits in orbit: free docking ports pulse. */
+  pulse?: number;
+}
+
+export interface StationDrawing {
+  layer: Container;
+  animate(animation: Animation): void;
+}
+
+/**
+ * Everything a station drawing shows, as text (#186): when it's the same, the
+ * drawing already made still stands. Readings are rounded as finely as they're
+ * drawn.
+ */
+export function stationDrawKey(station: Station, options: StationDrawOptions = {}): string {
+  const round = (v: number) => Math.round(v * 100);
+  return JSON.stringify([
+    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.slots, m.hardpoints, m.attachment?.stage ?? null]),
+    station.closedHatches,
+    station.damaged,
+    station.fires.map((f) => [f.moduleId, f.size]),
+    options.removing ?? null,
+    options.selected ?? null,
+    options.pointedOut ?? null,
+    options.showFreeHardpoints === true,
+    options.travel ?? null,
+    round(options.labels ?? 1),
+    options.status ?? null,
+    Object.entries(options.pressure ?? {}).map(([id, p]) => [id, round(p.share), p.level]),
+    (options.waits ?? []).map((w) => [w.moduleId, w.kind, Math.floor(w.progress * 100)]),
+    options.overlay ? [options.overlay.modules, options.overlay.connections.map((c) => [c.port, round(c.load), c.bottleneck, c.label ?? null])] : null,
+  ]);
+}
+
 /** The station in grid space: (0, 0) is the corner of grid cell (0, 0). */
-export function drawStation(station: Station, options: StationDrawOptions = {}): Container {
+export function drawStation(station: Station, options: StationDrawOptions = {}): StationDrawing {
   const layer = new Container();
+  const redRings: Graphics[] = [];
+  const pulses: { port: PlacedModulePort; g: Graphics }[] = [];
   // Each joined port, and what its connection is: a hatch between two pressurised
   // modules (crew and air pass), or a truss joint (power, heat and data only).
   const pressurised = new Map(station.modules.map((m) => [m.id, MODULE_TYPES[m.type].pressurised]));
@@ -109,7 +145,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (status && (status.offline || status.level !== "ok")) {
       const ring = drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning));
       // A module in red pulses while it counts down to offline (#155).
-      if (!status.offline && status.level === "red" && options.redPulse !== undefined) ring.alpha = 0.35 + 0.65 * Math.abs(Math.sin(options.redPulse * Math.PI));
+      if (!status.offline && status.level === "red") redRings.push(ring);
       layer.addChild(ring);
     }
     layer.addChild(body);
@@ -123,7 +159,12 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     for (const port of portsOf(module)) {
       const joint = joints.get(portKey(port));
       layer.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
-      if (port.kind === "docking" && !joint && options.pulse !== undefined) layer.addChild(drawPulse(port, options.pulse));
+      if (port.kind === "docking" && !joint) {
+        const g = new Graphics();
+        g.visible = false;
+        pulses.push({ port, g });
+        layer.addChild(g);
+      }
     }
     if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module));
     for (const hardpoint of hardpointsOf(station, module)) {
@@ -151,7 +192,16 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (label.alpha > 0) layer.addChild(label);
   }
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
-  return layer;
+  return {
+    layer,
+    animate: ({ redPulse, pulse }) => {
+      for (const ring of redRings) ring.alpha = redPulse === undefined ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(redPulse * Math.PI));
+      for (const { port, g } of pulses) {
+        g.visible = pulse !== undefined;
+        if (pulse !== undefined) drawPulse(g.clear(), port, pulse);
+      }
+    },
+  };
 }
 
 /** A ring just outside a module: yellow or red for warnings, grey when offline, white (further out) when selected. */
@@ -364,9 +414,9 @@ function drawFill(placement: Placement, progress: number, from: Side): Graphics 
 }
 
 /** A ring widening and fading out of a free docking port while a spacecraft waits. */
-function drawPulse(port: PlacedModulePort, pulse: number): Graphics {
+function drawPulse(g: Graphics, port: PlacedModulePort, pulse: number): Graphics {
   const f = edgeFrame(port);
-  return new Graphics()
+  return g
     .circle(f.x + f.out[0] * DOCKING_RING, f.y + f.out[1] * DOCKING_RING, DOCKING_RING + 7 * pulse)
     .stroke({ width: 2, color: palette.dockingPort, alpha: 1 - pulse });
 }
