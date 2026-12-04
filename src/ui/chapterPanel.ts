@@ -47,6 +47,11 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
     (s) => s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
     (s) => s.campaign?.debris?.firstLeak === "patched",
   ],
+  // Chapter 4 (#167): the first fire, put out; then a first service.
+  [
+    (s) => s.campaign?.failures?.firstFire === "out" || (s.campaign?.failures?.firesOut ?? 0) > 0,
+    (s) => (s.campaign?.failures?.serviced ?? 0) > 0,
+  ],
 ];
 
 export interface ChapterPanel {

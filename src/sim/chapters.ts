@@ -45,6 +45,8 @@ function meets(station: Station, m: Milestone): boolean {
       return (c.failures?.serviced ?? 0) > 0;
     case "fireOut":
       return (c.failures?.firesOut ?? 0) > 0;
+    case "publicInterest":
+      return c.publicInterest >= m.atLeast - 1e-9;
     case "funding":
       return CAMPAIGN_ECONOMY.funding.base + CAMPAIGN_ECONOMY.funding.perPoint * c.publicInterest >= m.atLeast - 1e-9;
   }
@@ -73,7 +75,7 @@ export function openChapter(station: Station, number: number): Station {
       ...(opening.crossing ? { crossing: newCrossing(station.tick) } : {}),
     },
   };
-  return opening.wear ? startWear(opened) : opened;
+  return opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
 }
 
 /** A campaign saved in a chapter whose opening it never had (from before the chapter existed) gets it now. */

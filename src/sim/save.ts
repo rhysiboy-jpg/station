@@ -384,7 +384,7 @@ const CAMPAIGN: Fields<Campaign> = {
     }),
   ),
   // Wear and failures (#164): none in older saves; they start with chapter 4.
-  failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0) })),
+  failures: optional(shape<NonNullable<Campaign["failures"]>>({ random: wholeNumber, serviced: wholeNumber, firesOut: absentAs(wholeNumber, () => 0), firstFireAt: optional(wholeNumber), firstFire: optional(oneOf("burning", "out")) })),
   // The debris crossing (#160): none in older saves.
   crossing: optional(
     shape<NonNullable<Campaign["crossing"]>>({

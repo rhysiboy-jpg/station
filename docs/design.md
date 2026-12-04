@@ -484,6 +484,12 @@ Built (#166), and decided while building:
 - **Burnt out damages every slot piece but Shielding**; hardpoints outside are untouched. The module stays offline whatever its temperature until a Refit: 40 kg of spare parts and half an orbit of crew work, reaching it through closed hatches like the other leak and fire jobs.
 - **A battery's burst is rolled every tick it runs**, whatever its wear: about one in a thousand an orbit cool and new, plus up to 2% at full wear and 1% for each °C above 25. A burst damages it and, in a pressurised module, starts a small fire.
 
+Built (#167), and decided while building:
+
+- **The first fire picks a worn piece that draws power, never a battery**, in a pressurised module joined to the station's air; a crewed one first, else any (the starting habitat has no slots, so it's usually the life support module). The piece fails, fully worn, and a small fire starts there.
+- **Paced failures and bursts are held from chapter 4's opening until the first fire is out**, as debris was for chapter 3's first leak. Wear still builds meanwhile.
+- **Chapter 4's guide is Put it out, then Service something.** Chapter 4 had no guide checks before this, so its card never moved on; it does now.
+
 ## Deferred
 
 Revisit after the prototype has been played:

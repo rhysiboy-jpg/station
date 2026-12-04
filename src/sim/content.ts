@@ -1648,7 +1648,9 @@ export type Milestone =
   /** A first piece of equipment serviced (#164). */
   | { kind: "serviced"; label: string }
   /** A first fire put out with extinguishers (#165). */
-  | { kind: "fireOut"; label: string };
+  | { kind: "fireOut"; label: string }
+  /** Public interest of at least this many points (#167). */
+  | { kind: "publicInterest"; atLeast: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1671,7 +1673,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1743,16 +1745,19 @@ export const CHAPTERS: Chapter[] = [
     briefing: [
       "The station came through the crossing. Now it has to keep going, day in, day out, and that means looking after it.",
       "Everything aboard wears as it runs. Past half worn, a piece can fail at any time. Service it before then: a little crew time and 5 kg of spare parts each.",
-      "A piece that fails inside can start a fire. Put it out with extinguishers: you have 4 in the hold.",
+      "A piece that fails inside can start a fire. Put it out with extinguishers: you have 4 in the hold. Or close the hatches around it and let it starve, at the cost of everything inside.",
+      "And launchers fail. When one does, every launch stands down while it's investigated, for orbits at a time. Always keep a reserve aboard: food, water, spare parts and extinguishers to see the station through.",
     ],
     milestones: [
       { kind: "serviced", label: "Service a first piece of equipment" },
       { kind: "fireOut", label: "Put out a first fire with extinguishers" },
+      { kind: "publicInterest", atLeast: 70, label: "Hold public interest at 70" },
     ],
     publicInterest: 15,
     guide: [
+      { title: "Put it out", text: "A fire! The game paused. Click the burning module (or its alert) and press Fight fire: crew use an extinguisher. Quick, before it grows large." },
       { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
     ],
-    opening: { spares: 30, wear: true, extinguishers: 4 },
+    opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3 },
   },
 ];

@@ -509,3 +509,52 @@ test("a burnt-out module shows in the inspector, and Refit queues the crew work 
   await expect(page.locator("#message")).toContainText("crew will refit the burnt-out module");
   await expect(await win(page, "jobs")).toContainText("Refit the burnt-out life support");
 });
+
+test("chapter 4 opens with its briefing and a first fire that pauses the game; a failure at 10× drops to 1× (#167)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const opened = stepChapters({ ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } });
+  // Just before the first fire is due.
+  const due = advance(opened, 3 * TICKS_PER_ORBIT - 60);
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator("#import-file").setInputFiles({ name: "ch4.json", mimeType: "application/json", buffer: Buffer.from(saveStation(due)) });
+  const briefing = page.getByRole("dialog", { name: /^Chapter 4/ });
+  await expect(briefing).toContainText("launchers fail");
+  await closeBriefing(page);
+
+  // The first fire pauses the game; the guide and the inspector say put it out.
+  await page.locator('[data-speed="1"]').click();
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true", { timeout: 20_000 });
+  await expect(page.locator(".tour-title")).toHaveText("Put it out");
+  await page.locator("#alerts").getByRole("button", { name: /Fire: small/ }).click();
+  await expect(page.locator("#inspector").getByRole("button", { name: "Fight fire" })).toBeVisible();
+
+  // Later, past the first fire: a worn radiator fails at 10×, and time drops to 1×.
+  const f = due.campaign?.failures as NonNullable<NonNullable<Station["campaign"]>["failures"]>;
+  const { firstFireAt: _due, ...after } = f;
+  const radiator = mountKey(4, { kind: "hardpoint", index: 1 });
+  // Find a failure sequence where the radiator fails first, within an orbit, and load the station just before then.
+  const wornFrom = (random: number): Station => ({
+    ...due,
+    wear: { ...Object.fromEntries(Object.keys(due.wear).map((k) => [k, 0.2])), [radiator]: 1, [mountKey(4, { kind: "slot", index: 1 })]: 0.6 },
+    campaign: { ...(due.campaign as NonNullable<Station["campaign"]>), failures: { ...after, random, firstFire: "out" } },
+  });
+  let worn = wornFrom(1);
+  let failing = worn;
+  for (let random = 1; random < 50; random++) {
+    worn = wornFrom(random);
+    failing = worn;
+    for (let i = 0; i < TICKS_PER_ORBIT && failing.damaged.length === 0; i += 10) failing = advance(failing, 10);
+    if (failing.damaged.includes(radiator) && failing.fires.length === 0) break;
+  }
+  expect(failing.damaged).toEqual([radiator]);
+  const before = advance(worn, Math.max(0, failing.tick - worn.tick - 40));
+  await page.locator("#import-file").setInputFiles({ name: "worn.json", mimeType: "application/json", buffer: Buffer.from(saveStation(before)) });
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator('[data-speed="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
+  await clickCell(page, 1, 4);
+  const inspector = page.locator("#inspector");
+  await expect(inspector.locator('[data-repair="hardpoint:1"]')).toBeVisible();
+  await expect(inspector.locator('[data-service="slot:1"]')).toBeVisible();
+});
