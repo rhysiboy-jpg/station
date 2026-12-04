@@ -648,3 +648,14 @@ test("in chapter 5, the Escalation grounds a bloc's launch vehicles: the planner
   await expect(carrier).toContainText("(grounded)");
   await expect(planner.locator('select[data-field="vehicle"] option[value="light-cargo"]')).toContainText("25% more, Escalation");
 });
+
+test("a save with markup in it is refused, and nothing in it reaches the page (#189)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  const file = JSON.parse(saveStation(createCampaign(7))) as { station: { campaign: Record<string, unknown> } };
+  file.station.campaign.news = [{ tick: 0, text: '<img id="injected" src="x">Hello', change: 0 }];
+  await page.locator("#import-file").setInputFiles({ name: "marked.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await expect(page.locator("#message")).toContainText("Couldn't import marked.json");
+  await expect(page.locator("#message")).toContainText("holds markup");
+  await expect(page.locator("#injected")).toHaveCount(0);
+});

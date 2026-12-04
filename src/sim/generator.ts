@@ -7,6 +7,7 @@
 import {
   BOARD,
   CONTRACTS,
+  PROGRAMMES,
   EQUIPMENT_TYPES,
   COLDEST_TARGET,
   FLAGSHIP_EXPERIMENT,
@@ -189,6 +190,21 @@ function castFor(seed: number): readonly Sponsor[] {
   }
   return Object.freeze(cast);
 }
+
+/**
+ * Whether the game could have named this sponsor in a campaign of this seed
+ * (#189): one of its cast, a story sponsor, or the sponsor of a hand-made
+ * contract or programme. A save naming anyone else is refused.
+ */
+export function knownSponsor(seed: number, name: string): boolean {
+  return HAND_MADE_SPONSORS.has(name) || sponsorByName(sponsorsFor(seed), name) !== undefined;
+}
+
+const HAND_MADE_SPONSORS = new Set<string>([
+  ...Object.keys(STORY_SPONSORS),
+  ...CONTRACTS.map((k) => k.sponsor),
+  ...Object.values(PROGRAMMES).map((p) => p.sponsor),
+]);
 
 /** Whether public interest has opened a sponsor tier. */
 export const tierOpen = (tier: SponsorTier, publicInterest: number) => publicInterest >= SPONSOR_TIERS[tier].publicInterest;

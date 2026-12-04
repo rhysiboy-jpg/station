@@ -53,7 +53,17 @@ export const boolean: Reader<boolean> = (value, field) => {
   return value;
 };
 
-export const text: Reader<string> = (value, field) => (typeof value === "string" ? value : fail(`Part of the save is broken: ${field} isn't text.`));
+export const text: Reader<string> = (value, field) => (typeof value === "string" ? plain(value, field) : fail(`Part of the save is broken: ${field} isn't text.`));
+
+/**
+ * Text from a save is shown in the game's panels, so it may not carry markup
+ * (#189): nothing the game writes has angle brackets, and a save someone
+ * shared could otherwise inject elements or script.
+ */
+export function plain(value: string, field: string): string {
+  if (/[<>]/.test(value)) fail(`Part of the save is broken: ${field} holds markup.`);
+  return value;
+}
 
 /** One of a fixed set of words. */
 export const oneOf =
@@ -71,7 +81,7 @@ export const list =
 export const recordOf =
   <T>(item: Reader<T>): Reader<Record<string, T>> =>
   (value, field) =>
-    Object.fromEntries(Object.entries(object(value, field)).map(([k, v]) => [k, item(v, `${field}.${k}`)]));
+    Object.fromEntries(Object.entries(object(value, field)).map(([k, v]) => [plain(k, `${field} (a name)`), item(v, `${field}.${k}`)]));
 
 /** Null, or a value. */
 export const nullable =
