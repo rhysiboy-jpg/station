@@ -15,6 +15,8 @@
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  loadStation,
+  saveStation,
   ATTITUDES,
   BOARD,
   applyCommand,
@@ -467,6 +469,9 @@ const throughChapter3 = () => (chapter3 ??= throughChapter2().then((start) => pl
 let chapter4: Promise<Station> | undefined;
 const throughChapter4 = () => (chapter4 ??= throughChapter3().then((start) => play(1, (s) => report(s).chapter > 4, 200, decide4, start)));
 
+/** A save made anywhere in the campaign loads again (#189: every sponsor it names is one the game knows). */
+const reloads = (s: Station) => expect(loadStation(saveStation(s))).toMatchObject({ ok: true });
+
 describe("the first campaign build", { timeout: 300_000 }, () => {
   it("is winnable: chapters 1 and 2 played through on Standard", async () => {
     const end = await throughChapter2();
@@ -487,6 +492,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // Orbit 119 with $19.8M on 2026-12-04, once public interest fades faster the higher it is (#171).
     console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
+    reloads(end);
 
     // Playing on: the new crew's capsule is decided (the old escape vehicle goes home), so a
     // docking port is free again for the next cargo ship.
@@ -507,6 +513,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
     // pace holds, but high interest no longer piles up money.
     console.log(`Chapter 3 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
     expect(end.abandoned).toBe(false);
+    reloads(end);
     expect(report(end).chapter).toBe(4);
     expect(frontShielding(end)).toMatchObject({ all: true, shielded: expect.any(Number) });
     expect(frontShielding(end)?.shielded).toBeGreaterThan(0);
@@ -523,6 +530,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
         tally.lowestReserve.toFixed(1) + " orbits (" + tally.lowestReserveOf + ").",
     );
     expect(end.abandoned).toBe(false);
+    reloads(end);
     expect(report(end).chapter).toBe(5);
     expect(tally.services).toBeGreaterThanOrEqual(1);
     expect(tally.firesFought).toBeGreaterThanOrEqual(1);
@@ -543,6 +551,7 @@ describe("the first campaign build", { timeout: 300_000 }, () => {
         "; Escalation " + (watch5.escalated ? "came" : "never came") + ".",
     );
     expect(end.abandoned).toBe(false);
+    reloads(end);
     expect(report(end).chapter).toBe(6);
     expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
     expect(end.campaign?.escalation?.through).toBe(true);

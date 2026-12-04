@@ -3,7 +3,6 @@
 // the fixed-tick loop. Panels, banners, keys and saves live in src/ui.
 import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
-  advance,
   applyCommand,
   createCampaign,
   createStation,
@@ -50,6 +49,7 @@ import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
+import { runTicks } from "./ui/frameBudget";
 import { createTour } from "./ui/tour";
 import { bindSaveControls, readAutosave } from "./ui/saves";
 import {
@@ -60,6 +60,9 @@ import {
   drawModuleOutline,
   drawSpacewalker,
   drawStation,
+  stationDrawKey,
+  type StationDrawing,
+  type StationDrawOptions,
 } from "./view/stationView";
 import { overlayFor, type OverlayKind } from "./view/overlays";
 import { spacewalkerCells } from "./view/spacewalkers";
@@ -133,6 +136,12 @@ let usedOverlay = false;
 /** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */
 const camera = { x: (-CELL / 2) * zoom, y: (-CELL / 2) * zoom };
 let dirty = true;
+/** Time has moved the station since the panels were last rendered. */
+let moved = false;
+/** When the panels were last rendered (performance.now()). */
+let panelsAt = 0;
+/** Above 1×, time moving updates the panels at most this often (#187). */
+const PANEL_INTERVAL_MS = 200;
 
 const message = document.getElementById("message") as HTMLElement;
 const modulesEl = document.getElementById("modules") as HTMLElement;
@@ -415,54 +424,80 @@ async function start(): Promise<void> {
     y: Math.round(app.screen.height / 2 + camera.y),
   });
 
-  const render = (): void => {
-    scene.removeChildren().forEach((child) => child.destroy({ children: true }));
+  // The view in layers (#186): the grid, redrawn only when the screen, camera
+  // or zoom move; the station, redrawn only when something it shows changes;
+  // and on top what follows the pointer, redrawn each time. Pulses animate
+  // the station's drawing in place.
+  const gridLayer = new Container();
+  const world = new Container();
+  const top = new Container();
+  scene.addChild(gridLayer, world);
+  let gridKey = "";
+  let drawn: { key: string; drawing: StationDrawing } | null = null;
+  const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
+
+  /** The canvas: grid, station and what follows the pointer. */
+  const renderView = (): void => {
     const { width, height } = app.screen;
     const o = origin();
-    scene.addChild(drawGrid(width, height, o.x, o.y, zoom));
+    const nextGridKey = `${width}x${height}@${o.x},${o.y}x${zoom}`;
+    if (nextGridKey !== gridKey) {
+      clear(gridLayer);
+      gridLayer.addChild(drawGrid(width, height, o.x, o.y, zoom));
+      gridKey = nextGridKey;
+    }
     // For tests and tools: where grid (0, 0) is on screen, and the zoom.
     view.dataset.originX = String(o.x);
     view.dataset.originY = String(o.y);
     view.dataset.zoom = String(zoom);
     view.dataset.pointedOut = pointedOut === null ? "" : String(pointedOut);
 
-    const world = new Container();
     world.position.set(o.x, o.y);
     world.scale.set(zoom);
     const hovered = hover ? moduleAt(hover) : undefined;
     const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
-    world.addChild(
-      drawStation(station, {
-        removing: tool?.kind === "remove" ? hovered?.id : undefined,
-        selected: selectedId ?? undefined,
-        pointedOut: pointedOut ?? undefined,
-        showFreeHardpoints: external,
-        overlay: overlay ? overlayFor(overlay, station) : undefined,
-        status: stationReadings(station).failure.modules,
-        pressure: pressureGauges(station),
-        redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
-        // The direction of travel (#157): east until the player picks an attitude in chapter 3.
-        travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
-        waits: station.campaign ? moduleWaitsOf(station) : undefined,
-        pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-        labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
-      }),
-    );
+    const options: StationDrawOptions = {
+      removing: tool?.kind === "remove" ? hovered?.id : undefined,
+      selected: selectedId ?? undefined,
+      pointedOut: pointedOut ?? undefined,
+      showFreeHardpoints: external,
+      overlay: overlay ? overlayFor(overlay, station) : undefined,
+      status: stationReadings(station).failure.modules,
+      pressure: pressureGauges(station),
+      // The direction of travel (#157): east until the player picks an attitude in chapter 3.
+      travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
+      waits: station.campaign ? moduleWaitsOf(station) : undefined,
+      labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
+    };
+    const key = stationDrawKey(station, options);
+    if (drawn?.key !== key) {
+      world.removeChild(top);
+      clear(world);
+      drawn = { key, drawing: drawStation(station, options) };
+      world.addChild(drawn.drawing.layer, top);
+    }
+    drawn.drawing.animate({
+      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
+      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
+    });
 
     // What pointing here with the tool in hand would do: its preview and hint.
+    clear(top);
     const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
     const ghost = intent.ghost;
-    if (ghost?.kind === "module") world.addChild(drawGhost(ghost.placement, ghost.ok));
-    else if (ghost?.kind === "equipment") world.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
-    else if (ghost?.kind === "outline") world.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));
+    if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
+    else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
+    else if (ghost?.kind === "outline") top.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));
     if (intent.hint) hint(intent.hint.text, intent.hint.bad ?? false);
     else if (!tool) hint("");
-    if (dockPreview) world.addChild(drawGhost(dockPreview, true));
+    if (dockPreview) top.addChild(drawGhost(dockPreview, true));
     // Crew outside on spacewalks.
-    for (const cell of spacewalkerCells(station)) world.addChild(drawSpacewalker(cell));
-    scene.addChild(world);
+    for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
     renderReadout();
+  };
 
+  /** The HUD, panels, pop-ups and banners. */
+  const renderPanels = (): void => {
     renderStatus(station);
     systems.render(station);
     renderEconomy(station);
@@ -539,7 +574,14 @@ async function start(): Promise<void> {
         dirty = true;
       },
     });
+  };
+
+  const render = (): void => {
+    renderView();
+    renderPanels();
+    panelsAt = performance.now();
     dirty = false;
+    moved = false;
   };
 
   /** Points at a spot in the view (CSS pixels): the cell, and the edge if near one. */
@@ -638,15 +680,17 @@ async function start(): Promise<void> {
   let pending = 0;
   app.ticker.add((ticker) => {
     pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * speed;
-    const ticks = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
+    // Ticks run until the frame's time budget is spent (#188); the rest carry over, never more than a frame's worth.
+    const wanted = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
+    const { station: next, ran: ticks } = runTicks(station, wanted);
     pending = Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
     if (ticks > 0) {
       const before = station;
-      station = advance(station, ticks);
+      station = next;
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
       const slowed = speedAfter(alarmBetween(before, station), speed);
       if (slowed !== speed) applySpeed(slowed);
-      dirty = true;
+      moved = true;
     }
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
     const paused = decisionPause.update(waitingDecisions(station), speed, pauseSettingOn());
@@ -660,9 +704,11 @@ async function start(): Promise<void> {
       dockPopup.open(nextDock.id);
       dirty = true;
     }
-    // Free docking ports pulse while a spacecraft waits: keep drawing.
-    if (spacecraftWaiting() || anyRed(station)) dirty = true;
-    if (dirty) render();
+    // Time moving updates the panels at most a few times a second above 1× (#187);
+    // anything the player does updates them at once.
+    if (dirty || (moved && performance.now() - panelsAt >= (speed > 1 ? PANEL_INTERVAL_MS : 0))) render();
+    // Free docking ports and red modules pulse: keep drawing the view.
+    else if (moved || spacecraftWaiting() || anyRed(station)) renderView();
   });
   app.renderer.on("resize", () => {
     dirty = true;

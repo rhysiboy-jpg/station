@@ -56,7 +56,9 @@ import {
   wholeNumber,
   type Fields,
   type Reader,
+  plain,
 } from "./schema";
+import { knownSponsor } from "./generator";
 import { contractById, type ContractRun } from "./contracts";
 import type { Offer } from "./board";
 import type { ExperimentRun } from "./experiments";
@@ -442,7 +444,19 @@ const CAMPAIGN: Fields<Campaign> = {
 };
 
 function readCampaign(value: unknown): CampaignState | null {
-  return value === null ? null : shape(CAMPAIGN)(value, "campaign");
+  if (value === null) return null;
+  const c = shape(CAMPAIGN)(value, "campaign");
+  // Every sponsor a campaign names is one the game could have written (#189).
+  const named = [
+    ...c.contracts.map((r) => r.contract.sponsor),
+    ...c.board.map((o) => o.contract.sponsor),
+    ...c.outcomes.map((o) => o.sponsor),
+    ...Object.keys(c.standing),
+    ...(c.strained ?? []),
+  ];
+  const unknown = named.find((name) => !knownSponsor(c.seed, name));
+  if (unknown !== undefined) fail("Part of the save is broken: it names a sponsor the game doesn't know.");
+  return c;
 }
 
 function readEquipmentCounts(value: unknown, field: string): Partial<Record<EquipmentTypeId, number>> {
@@ -478,7 +492,7 @@ function contractIdOf(value: unknown, field: string): ContractId {
 function readContract(value: unknown, field: string): Contract {
   if (typeof value === "string") return contractById(contractIdOf(value, field));
   const k = object(value, field);
-  const text = (v: unknown, f: string) => (typeof v === "string" && v.length > 0 ? v : fail(`Part of the save is broken: ${field}.${f} isn't text.`));
+  const text = (v: unknown, f: string) => (typeof v === "string" && v.length > 0 ? plain(v, `${field}.${f}`) : fail(`Part of the save is broken: ${field}.${f} isn't text.`));
   if (k.kind !== "commercial" && k.kind !== "research") fail(`Part of the save is broken: ${field}.kind isn't valid.`);
   const terms = (v: unknown, f: string) => {
     const t = object(v, `${field}.${f}`);

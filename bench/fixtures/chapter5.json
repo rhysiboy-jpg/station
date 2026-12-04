@@ -1,0 +1,1314 @@
+{
+ "game": "orbitwright",
+ "version": 4,
+ "station": {
+  "orbit": "LEO",
+  "tick": 250440,
+  "modules": [
+   {
+    "id": 1,
+    "type": "docking-hub",
+    "position": {
+     "x": 0,
+     "y": 0
+    },
+    "rotation": 0,
+    "slots": [
+     "battery"
+    ],
+    "hardpoints": [],
+    "crew": 2
+   },
+   {
+    "id": 2,
+    "type": "truss",
+    "position": {
+     "x": 0,
+     "y": -3
+    },
+    "rotation": 0,
+    "hardpoints": [
+     "solar-panel",
+     "solar-panel",
+     "shielding",
+     "radiator"
+    ],
+    "slots": [],
+    "crew": 0
+   },
+   {
+    "id": 3,
+    "type": "habitat",
+    "position": {
+     "x": 0,
+     "y": 1
+    },
+    "rotation": 0,
+    "crew": 0,
+    "slots": [
+     "data-storage",
+     "data-storage",
+     "battery",
+     "battery"
+    ],
+    "hardpoints": [
+     "antenna",
+     "shielding"
+    ]
+   },
+   {
+    "id": 4,
+    "type": "life-support",
+    "position": {
+     "x": 1,
+     "y": 4
+    },
+    "rotation": 0,
+    "slots": [
+     "oxygen-generator",
+     "water-recycler",
+     null
+    ],
+    "hardpoints": [
+     "shielding",
+     "radiator"
+    ],
+    "crew": 0
+   },
+   {
+    "id": 8,
+    "type": "lab",
+    "position": {
+     "x": 1,
+     "y": 6
+    },
+    "rotation": 0,
+    "slots": [
+     "lab-rack",
+     "lab-rack",
+     null,
+     null
+    ],
+    "hardpoints": [
+     "radiator",
+     "shielding"
+    ],
+    "crew": 2,
+    "scientists": 2
+   },
+   {
+    "id": 10,
+    "type": "crew-vehicle",
+    "position": {
+     "x": 1,
+     "y": 0
+    },
+    "rotation": 180,
+    "slots": [],
+    "hardpoints": [],
+    "crew": 0
+   }
+  ],
+  "nextModuleId": 17,
+  "batteries": {
+   "1:0": 4.141333333333357,
+   "3:2": 0,
+   "3:3": 0
+  },
+  "powerLoadsRunning": {
+   "1": 2,
+   "2": 5,
+   "3": 7,
+   "4": 5,
+   "8": 5,
+   "10": 1
+  },
+  "air": {
+   "1": {
+    "o2": 5.484600494694596,
+    "co2": 0.013121031746032148
+   },
+   "3": {
+    "o2": 32.94045164386991,
+    "co2": 0.03968253968254153
+   },
+   "4": {
+    "o2": 10.991154164670274,
+    "co2": 0.00021296296296296986
+   },
+   "8": {
+    "o2": 20.588002518075314,
+    "co2": 0.02469510582010627
+   },
+   "10": {
+    "o2": 2.7422540168130074,
+    "co2": 0.0066137566137568285
+   }
+  },
+  "water": {
+   "3": 5,
+   "4": 10
+  },
+  "temperature": {
+   "1": 21.000000000000213,
+   "2": 21.00000000000023,
+   "3": 21.00000000000023,
+   "4": 21.00000000000023,
+   "8": 21.00000000000023,
+   "10": 21.000000000000227
+  },
+  "data": {
+   "3:0": 0,
+   "3:1": 0
+  },
+  "downlinked": 278.39583333284287,
+  "dataLost": 0,
+  "challenge": null,
+  "redTicks": {},
+  "offline": [],
+  "abandoned": false,
+  "abandonedBecause": null,
+  "pressure": {},
+  "leaks": [],
+  "closedHatches": [],
+  "damaged": [],
+  "wear": {
+   "2:3": 0.503624999999679,
+   "3:s3": 0.43834722222199535,
+   "4:s1": 0.43834722222199535,
+   "3:s2": 0.4183472222220242,
+   "3:s1": 0.3416527777776904,
+   "3:s0": 0.32065277777772067,
+   "1:s0": 0.13668055555553738,
+   "8:0": 0.09487499999998869,
+   "2:0": 0.09445833333332221,
+   "8:s0": 0.08161111111110568,
+   "4:1": 0.08570833333332609,
+   "2:1": 0.07445833333333107,
+   "4:s0": 0.06668055555555674,
+   "3:0": 0.051250000000002405,
+   "8:s1": 0.04805555555555778
+  },
+  "fires": [],
+  "burntOut": [],
+  "difficulty": "standard",
+  "campaign": {
+   "seed": 1,
+   "money": 291.68378974041104,
+   "publicInterest": 99.29924129032827,
+   "publicInterestAtOrbitStart": 84.29924129032827,
+   "ledger": [
+    {
+     "orbit": 204,
+     "funding": 4.88750961835982,
+     "operatingCost": 1.5,
+     "publicInterestChange": -1.0875096183598174,
+     "lines": [
+      {
+       "source": "funding",
+       "amount": 4.88750961835982,
+       "base": 1.5,
+       "fromInterest": 3.38750961835982,
+       "interest": 67.75019236719639
+      },
+      {
+       "source": "crew",
+       "amount": -1
+      },
+      {
+       "source": "modules",
+       "amount": -0.5
+      }
+     ]
+    },
+    {
+     "orbit": 205,
+     "funding": 4.833134137441829,
+     "operatingCost": 1.5,
+     "publicInterestChange": -1.0331341374418344,
+     "lines": [
+      {
+       "source": "funding",
+       "amount": 4.833134137441829,
+       "base": 1.5,
+       "fromInterest": 3.333134137441829,
+       "interest": 66.66268274883657
+      },
+      {
+       "source": "crew",
+       "amount": -1
+      },
+      {
+       "source": "modules",
+       "amount": -0.5
+      }
+     ]
+    },
+    {
+     "orbit": 206,
+     "funding": 5.4803843352882655,
+     "operatingCost": 1.5,
+     "publicInterestChange": 12.297753759082298,
+     "lines": [
+      {
+       "source": "payout",
+       "amount": 6.48815813445072,
+       "title": "Drug crystal growth"
+      },
+      {
+       "source": "funding",
+       "amount": 5.4803843352882655,
+       "base": 1.5,
+       "fromInterest": 3.9803843352882655,
+       "interest": 79.6076867057653
+      },
+      {
+       "source": "crew",
+       "amount": -1
+      },
+      {
+       "source": "modules",
+       "amount": -0.5
+      }
+     ]
+    },
+    {
+     "orbit": 207,
+     "funding": 5.3963651185238515,
+     "operatingCost": 1.5,
+     "publicInterestChange": -1.596365118523849,
+     "lines": [
+      {
+       "source": "funding",
+       "amount": 5.3963651185238515,
+       "base": 1.5,
+       "fromInterest": 3.8963651185238515,
+       "interest": 77.92730237047704
+      },
+      {
+       "source": "crew",
+       "amount": -1
+      },
+      {
+       "source": "modules",
+       "amount": -0.5
+      }
+     ]
+    },
+    {
+     "orbit": 208,
+     "funding": 5.815749541596225,
+     "operatingCost": 1.5,
+     "publicInterestChange": 7.968304038375081,
+     "lines": [
+      {
+       "source": "payout",
+       "amount": 3.9936214319885184,
+       "title": "Bone cell culture"
+      },
+      {
+       "source": "funding",
+       "amount": 5.815749541596225,
+       "base": 1.5,
+       "fromInterest": 4.315749541596225,
+       "interest": 86.31499083192449
+      },
+      {
+       "source": "crew",
+       "amount": -1
+      },
+      {
+       "source": "modules",
+       "amount": -0.5
+      }
+     ]
+    }
+   ],
+   "moneyThisOrbit": [],
+   "news": [
+    {
+     "tick": 223680,
+     "text": "The data storage in the habitat is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 224917,
+     "text": "Aldbury University: “Muscle cell study” is delivered at 100% quality. $10.0M paid. +3 interest more for finishing early. Your work has been noted, filed and cross-referenced.",
+     "change": 20
+    },
+    {
+     "tick": 224917,
+     "text": "Aldbury University now counts the station as trusted: bigger offers, better paid.",
+     "change": 0
+    },
+    {
+     "tick": 229242,
+     "text": "Debris hit the shielding on the truss segment's front. No damage.",
+     "change": 0
+    },
+    {
+     "tick": 230400,
+     "text": "Corvid Optics: “Detector calibration” is complete. $18.0M paid.",
+     "change": 0
+    },
+    {
+     "tick": 234756,
+     "text": "Halden Telecom asks to change “Downlink benchmark”: The relay needs a longer soak: 3 orbits more to send it all, for a little more pay.",
+     "change": 0
+    },
+    {
+     "tick": 235797,
+     "text": "Halden Telecom: “Downlink benchmark” is complete. $22.0M paid. A thank-you card is on the next cargo ship.",
+     "change": 0
+    },
+    {
+     "tick": 235797,
+     "text": "Halden Telecom now counts the station as trusted: bigger offers, better paid.",
+     "change": 0
+    },
+    {
+     "tick": 235905,
+     "text": "Debris hit the shielding on the lab's front. No damage.",
+     "change": 0
+    },
+    {
+     "tick": 236792,
+     "text": "Kestrel University: “Cool flames” is delivered at 100% quality. $2.0M paid.",
+     "change": 6
+    },
+    {
+     "tick": 236792,
+     "text": "Kestrel University now counts the station as favoured: bigger offers, better paid.",
+     "change": 0
+    },
+    {
+     "tick": 237266,
+     "text": "Launch failure! A launcher broke up on its way to orbit. No cargo of yours was aboard.",
+     "change": 0
+    },
+    {
+     "tick": 237266,
+     "text": "Mission control: every launch is grounded while the failure is investigated, for about 12 orbits. Launches already in flight will still arrive. Live on what's aboard.",
+     "change": 0
+    },
+    {
+     "tick": 240600,
+     "text": "The battery in the docking hub is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 241273,
+     "text": "Debris hit the shielding on the habitat's front. No damage.",
+     "change": 0
+    },
+    {
+     "tick": 243600,
+     "text": "Halden Biomedical: “Long-stay study” is complete. $5.0M paid.",
+     "change": 0
+    },
+    {
+     "tick": 243610,
+     "text": "The radiator on the lab is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 243640,
+     "text": "The solar panel on the truss segment is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 243730,
+     "text": "The lab rack in the lab is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 244270,
+     "text": "The radiator on the life support module is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 245080,
+     "text": "The solar panel on the truss segment is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 245640,
+     "text": "The oxygen generator / CO2 scrubber in the life support module is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 246079,
+     "text": "Meridian Research Council: “Drug crystal growth” is delivered at 100% quality. $6.5M paid. +2 interest more for 80% quality or better. Your work has been noted, filed and cross-referenced.",
+     "change": 13.978138094370564
+    },
+    {
+     "tick": 246079,
+     "text": "Meridian Research Council now counts the station as trusted: bigger offers, better paid.",
+     "change": 0
+    },
+    {
+     "tick": 246250,
+     "text": "The antenna on the habitat is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 246480,
+     "text": "The lab rack in the lab is serviced: as good as new.",
+     "change": 0
+    },
+    {
+     "tick": 246895,
+     "text": "Debris hit the shielding on the life support module's front. No damage.",
+     "change": 0
+    },
+    {
+     "tick": 248421,
+     "text": "Aurelian Space Agency: “Bone cell culture” is delivered at 100% quality. $4.0M paid.",
+     "change": 9.984053579971302
+    },
+    {
+     "tick": 250345,
+     "text": "Mission control: the investigation is done, and launches are cleared to fly again. Order what the station needs.",
+     "change": 0
+    },
+    {
+     "tick": 250345,
+     "text": "Chapter 4, “Keep it running”, is complete. Next: “Breakthroughs”.",
+     "change": 15
+    }
+   ],
+   "cargo": {
+    "food": 466.13800000026686,
+    "water": 112.13168367917146,
+    "spares": 190,
+    "extinguishers": 8,
+    "equipment": {
+     "data-storage": 0,
+     "lab-rack": 0,
+     "antenna": 0,
+     "radiator": 0,
+     "battery": 0,
+     "shielding": 0
+    }
+   },
+   "waterAtOrbitStart": 127.35602915619637,
+   "waterUsedLastOrbit": 0.3327402924825833,
+   "launches": [],
+   "nextLaunchId": 12,
+   "jobs": [
+    {
+     "kind": "service",
+     "moduleId": 2,
+     "mount": {
+      "kind": "hardpoint",
+      "index": 3
+     },
+     "equipment": "radiator",
+     "duration": 460,
+     "spares": 5,
+     "id": 70,
+     "progress": 263.75
+    }
+   ],
+   "nextJobId": 71,
+   "board": [
+    {
+     "offerId": 224,
+     "contract": {
+      "id": "space-tourists#224",
+      "template": "space-tourists",
+      "kind": "commercial",
+      "work": "host",
+      "tier": "local",
+      "bonus": {
+       "for": "reliability",
+       "money": 5.5,
+       "publicInterest": 0
+      },
+      "pitch": "Our budget is modest, but our enthusiasm is enormous.",
+      "sponsor": "Brightwater Voyages",
+      "title": "A week in space",
+      "brief": "Our guests have paid a fortune: 1 visitor for 5 orbits, a bed each, nothing to do.",
+      "orbits": 11,
+      "holds": [
+       {
+        "kind": "housed"
+       }
+      ],
+      "goals": [],
+      "host": {
+       "kind": "visitors",
+       "visitors": 1,
+       "wish": {
+        "kind": "fitted",
+        "equipment": "antenna",
+        "atLeast": 1
+       },
+       "stay": 5
+      },
+      "reward": {
+       "money": 36.5,
+       "publicInterest": 0
+      },
+      "penalty": {
+       "money": 11,
+       "publicInterest": 0
+      }
+     }
+    },
+    {
+     "offerId": 225,
+     "contract": {
+      "id": "crew-health#225",
+      "template": "crew-health",
+      "kind": "commercial",
+      "work": "service",
+      "tier": "national",
+      "pitch": "A committee has approved this. A second committee approved the first.",
+      "sponsor": "Tamsin Biomedical Group",
+      "title": "Crew health survey",
+      "brief": "Host 6 crew for 6 orbits for a study of health in long spaceflight.",
+      "orbits": 6,
+      "holds": [
+       {
+        "kind": "crew",
+        "atLeast": 6
+       }
+      ],
+      "goals": [],
+      "reward": {
+       "money": 13,
+       "publicInterest": 0
+      },
+      "penalty": {
+       "money": 4,
+       "publicInterest": 0
+      }
+     }
+    },
+    {
+     "offerId": 226,
+     "contract": {
+      "id": "crew-expansion#226",
+      "template": "crew-expansion",
+      "kind": "commercial",
+      "work": "build",
+      "tier": "national",
+      "bonus": {
+       "for": "speed",
+       "money": 2.5,
+       "publicInterest": 0
+      },
+      "pitch": "A committee has approved this. A second committee approved the first.",
+      "sponsor": "Nordvik Space Agency",
+      "title": "Crew expansion",
+      "brief": "The agency wants a bigger team in orbit: 6 crew aboard within 10 orbits.",
+      "orbits": 10,
+      "holds": [
+       {
+        "kind": "crew",
+        "atLeast": 6
+       }
+      ],
+      "goals": [],
+      "reward": {
+       "money": 18,
+       "publicInterest": 1
+      },
+      "complication": {
+       "kind": "tighter",
+       "at": 0.3,
+       "text": "The programme is growing: 8 crew aboard by the deadline, for more pay.",
+       "orbits": 0,
+       "hold": {
+        "kind": "crew",
+        "atLeast": 8
+       },
+       "reward": {
+        "money": 9,
+        "publicInterest": 0
+       }
+      },
+      "penalty": {
+       "money": 5.5,
+       "publicInterest": 0
+      }
+     }
+    },
+    {
+     "offerId": 227,
+     "contract": {
+      "id": "materials-exposure#227",
+      "template": "materials-exposure",
+      "kind": "commercial",
+      "work": "host",
+      "tier": "local",
+      "bonus": {
+       "for": "reliability",
+       "money": 1.5,
+       "publicInterest": 0
+      },
+      "pitch": "We're a small team, so we'll be refreshing the tracker a lot.",
+      "sponsor": "Halden Materials",
+      "title": "Materials exposure test",
+      "brief": "Host a tray of new materials for 4 orbits, powered and in touch with the ground.",
+      "orbits": 10,
+      "holds": [
+       {
+        "kind": "payloadPowered"
+       },
+       {
+        "kind": "payloadLinked"
+       }
+      ],
+      "goals": [],
+      "host": {
+       "kind": "payload",
+       "stay": 4
+      },
+      "reward": {
+       "money": 10.5,
+       "publicInterest": 0
+      },
+      "penalty": {
+       "money": 3,
+       "publicInterest": 0
+      }
+     }
+    },
+    {
+     "offerId": 228,
+     "contract": {
+      "id": "breakthrough-aster-0",
+      "kind": "research",
+      "work": "experiment",
+      "sponsor": "Kestrel Institute of Technology",
+      "tier": "flagship",
+      "title": "Bone regrowth: cell lines",
+      "brief": "Grow bone-forming cell lines in microgravity, to find the ones that respond. Step 1 of 3 of the Aster Accord's Breakthrough programme, “Bone Regrowth”: a medicine that regrows bone. Its experiments: 1. 4 orbits of rack time at 18–24 °C; 2. 8 orbits of rack time at 19–23 °C, undisturbed; 3. 16 orbits of rack time at 19–23 °C, never shed through eclipse, never paused or moved. Each passes at 70%.",
+      "orbits": 14,
+      "holds": [],
+      "goals": [],
+      "experiment": {
+       "rackHours": 6.133333333333334,
+       "minC": 18,
+       "maxC": 24,
+       "dataGB": 4,
+       "pass": 0.7,
+       "disturbanceAllowed": true
+      },
+      "reward": {
+       "money": 10,
+       "publicInterest": 5
+      },
+      "penalty": {
+       "money": 0,
+       "publicInterest": 4
+      },
+      "breakthrough": {
+       "bloc": "aster",
+       "step": 0
+      }
+     }
+    },
+    {
+     "offerId": 229,
+     "contract": {
+      "id": "breakthrough-talon-0",
+      "kind": "research",
+      "work": "experiment",
+      "sponsor": "Boreal Space Directorate",
+      "tier": "flagship",
+      "title": "Flawless alloy: melt trials",
+      "brief": "Melt and cool trial alloys without gravity mixing them, to find the ones that set evenly. Step 1 of 3 of the Talon Compact's Breakthrough programme, “Flawless Alloy”: a material that heals its own cracks. Its experiments: 1. 4 orbits of rack time at 18–24 °C; 2. 8 orbits of rack time at 19–23 °C, undisturbed; 3. 16 orbits of rack time at 19–23 °C, never shed through eclipse, never paused or moved. Each passes at 70%.",
+      "orbits": 14,
+      "holds": [],
+      "goals": [],
+      "experiment": {
+       "rackHours": 6.133333333333334,
+       "minC": 18,
+       "maxC": 24,
+       "dataGB": 4,
+       "pass": 0.7,
+       "disturbanceAllowed": true
+      },
+      "reward": {
+       "money": 10,
+       "publicInterest": 5
+      },
+      "penalty": {
+       "money": 0,
+       "publicInterest": 4
+      },
+      "breakthrough": {
+       "bloc": "talon",
+       "step": 0
+      }
+     }
+    }
+   ],
+   "nextOfferId": 230,
+   "random": 415453768,
+   "contracts": [
+    {
+     "id": 55,
+     "contract": {
+      "id": "sleep-study",
+      "kind": "commercial",
+      "work": "service",
+      "sponsor": "Halden Biomedical",
+      "title": "Sleep study",
+      "brief": "Keep 2 crew aboard for 6 orbits while a wearable tracks how they sleep.",
+      "orbits": 6,
+      "holds": [
+       {
+        "kind": "crew",
+        "atLeast": 2
+       }
+      ],
+      "goals": [],
+      "reward": {
+       "money": 4,
+       "publicInterest": 0
+      },
+      "penalty": {
+       "money": 1,
+       "publicInterest": 0
+      },
+      "starter": true
+     },
+     "acceptedTick": 243600,
+     "downlinkedAtStart": 263.0752777773467,
+     "lapses": [
+      0
+     ]
+    },
+    {
+     "id": 56,
+     "contract": {
+      "id": "combustion#219",
+      "template": "combustion",
+      "kind": "research",
+      "work": "experiment",
+      "tier": "local",
+      "bonus": {
+       "for": "quality",
+       "money": 0,
+       "publicInterest": 1
+      },
+      "pitch": "This is the biggest thing we've ever done. No pressure.",
+      "sponsor": "Linmouth Polytechnic",
+      "title": "Cool flames",
+      "brief": "Run 3 rack-hours of combustion tests for cleaner engines, at 19 to 23 °C.",
+      "orbits": 19,
+      "holds": [],
+      "goals": [],
+      "experiment": {
+       "rackHours": 3,
+       "minC": 19,
+       "maxC": 23,
+       "dataGB": 3
+      },
+      "reward": {
+       "money": 4,
+       "publicInterest": 7
+      },
+      "complication": {
+       "kind": "extension",
+       "at": 0.35,
+       "text": "A second fuel to test: 2 more rack-hours, with 3 more orbits to do them in.",
+       "orbits": 3,
+       "rackHours": 2,
+       "reward": {
+        "money": 0,
+        "publicInterest": 4
+       }
+      },
+      "penalty": {
+       "money": 0,
+       "publicInterest": 4
+      }
+     },
+     "acceptedTick": 246120,
+     "downlinkedAtStart": 268.636166666214,
+     "lapses": [],
+     "experiment": {
+      "rack": null,
+      "runTicks": 2348,
+      "goodTicks": 2348,
+      "progressTicks": 2348,
+      "downlinkedAtFinish": 277.03372222173704
+     }
+    },
+    {
+     "id": 57,
+     "contract": {
+      "id": "cell-culture#222",
+      "template": "cell-culture",
+      "kind": "research",
+      "work": "experiment",
+      "tier": "local",
+      "bonus": {
+       "for": "quality",
+       "money": 0,
+       "publicInterest": 2
+      },
+      "pitch": "Our budget is modest, but our enthusiasm is enormous.",
+      "sponsor": "Linmouth Polytechnic",
+      "title": "Stem cell growth",
+      "brief": "Culture bone cells to study osteoporosis: 7 rack-hours held at 20 to 23 °C.",
+      "orbits": 21,
+      "holds": [],
+      "goals": [],
+      "experiment": {
+       "rackHours": 7,
+       "minC": 20,
+       "maxC": 23,
+       "dataGB": 3
+      },
+      "reward": {
+       "money": 7.5,
+       "publicInterest": 13
+      },
+      "complication": {
+       "kind": "extension",
+       "at": 0.42,
+       "text": "The cells are thriving: 4 more rack-hours, with 3 more orbits to do them in.",
+       "orbits": 3,
+       "rackHours": 4,
+       "reward": {
+        "money": 0,
+        "publicInterest": 7
+       }
+      },
+      "penalty": {
+       "money": 0,
+       "publicInterest": 7
+      }
+     },
+     "acceptedTick": 248520,
+     "downlinkedAtStart": 273.91594444397134,
+     "lapses": [],
+     "experiment": {
+      "rack": null,
+      "runTicks": 1320,
+      "goodTicks": 1320,
+      "progressTicks": 1320,
+      "downlinkedAtFinish": null
+     }
+    }
+   ],
+   "nextContractId": 58,
+   "completed": [
+    {
+     "id": "sleep-study",
+     "kind": "commercial"
+    },
+    {
+     "id": "thermal-soak",
+     "kind": "commercial"
+    },
+    {
+     "id": "long-stay",
+     "kind": "commercial"
+    },
+    {
+     "id": "sleep-study",
+     "kind": "commercial"
+    },
+    {
+     "id": "optics-coating#44",
+     "kind": "commercial"
+    },
+    {
+     "id": "long-stay",
+     "kind": "commercial"
+    },
+    {
+     "id": "cold-retainer#47",
+     "kind": "commercial"
+    },
+    {
+     "id": "crew-retainer#49",
+     "kind": "commercial"
+    },
+    {
+     "id": "sleep-study",
+     "kind": "commercial"
+    },
+    {
+     "id": "crew-health#72",
+     "kind": "commercial"
+    },
+    {
+     "id": "long-stay",
+     "kind": "commercial"
+    },
+    {
+     "id": "cold-retainer#81",
+     "kind": "commercial"
+    },
+    {
+     "id": "sleep-study",
+     "kind": "commercial"
+    },
+    {
+     "id": "thermal-soak",
+     "kind": "commercial"
+    },
+    {
+     "id": "crew-health#92",
+     "kind": "commercial"
+    },
+    {
+     "id": "combustion#101",
+     "kind": "research"
+    },
+    {
+     "id": "protein-crystals#102",
+     "kind": "research"
+    },
+    {
+     "id": "cell-culture#107",
+     "kind": "research"
+    },
+    {
+     "id": "cool-flames",
+     "kind": "research"
+    },
+    {
+     "id": "combustion#119",
+     "kind": "research"
+    },
+    {
+     "id": "protein-crystals#123",
+     "kind": "research"
+    },
+    {
+     "id": "cold-retainer#129",
+     "kind": "commercial"
+    },
+    {
+     "id": "bone-cells",
+     "kind": "research"
+    },
+    {
+     "id": "long-stay",
+     "kind": "commercial"
+    },
+    {
+     "id": "optics-coating#141",
+     "kind": "commercial"
+    },
+    {
+     "id": "combustion#146",
+     "kind": "research"
+    },
+    {
+     "id": "cool-flames",
+     "kind": "research"
+    },
+    {
+     "id": "cell-culture#148",
+     "kind": "research"
+    },
+    {
+     "id": "protein-crystals#154",
+     "kind": "research"
+    },
+    {
+     "id": "crew-retainer#160",
+     "kind": "commercial"
+    },
+    {
+     "id": "surveillance-imaging#167",
+     "kind": "commercial"
+    },
+    {
+     "id": "combustion#166",
+     "kind": "research"
+    },
+    {
+     "id": "relay-test",
+     "kind": "commercial"
+    },
+    {
+     "id": "sleep-study",
+     "kind": "commercial"
+    },
+    {
+     "id": "protein-crystals",
+     "kind": "research"
+    },
+    {
+     "id": "combustion#189",
+     "kind": "research"
+    },
+    {
+     "id": "thermal-soak",
+     "kind": "commercial"
+    },
+    {
+     "id": "earth-imaging#199",
+     "kind": "commercial"
+    },
+    {
+     "id": "cell-culture#195",
+     "kind": "research"
+    },
+    {
+     "id": "detector-calibration",
+     "kind": "commercial"
+    },
+    {
+     "id": "ground-relay#204",
+     "kind": "commercial"
+    },
+    {
+     "id": "cool-flames",
+     "kind": "research"
+    },
+    {
+     "id": "long-stay",
+     "kind": "commercial"
+    },
+    {
+     "id": "protein-crystals#208",
+     "kind": "research"
+    },
+    {
+     "id": "bone-cells",
+     "kind": "research"
+    }
+   ],
+   "resting": [
+    {
+     "contract": "cool-flames",
+     "until": 251192
+    },
+    {
+     "contract": "long-stay",
+     "until": 258000
+    },
+    {
+     "contract": "protein-crystals",
+     "until": 260479
+    },
+    {
+     "contract": "bone-cells",
+     "until": 262821
+    }
+   ],
+   "arrivals": [],
+   "nextArrivalId": 12,
+   "deliveries": [],
+   "outcomes": [
+    {
+     "id": 45,
+     "tick": 219752,
+     "title": "Cool flames",
+     "sponsor": "Kestrel Institute of Technology",
+     "met": true,
+     "reason": null,
+     "money": 10.5,
+     "publicInterest": 17
+    },
+    {
+     "id": 46,
+     "tick": 220800,
+     "title": "Thermal soak",
+     "sponsor": "Corvid Optics",
+     "met": true,
+     "reason": null,
+     "money": 5,
+     "publicInterest": 0
+    },
+    {
+     "id": 47,
+     "tick": 222925,
+     "title": "Crop survey",
+     "sponsor": "Cascadia Orbital Society",
+     "met": true,
+     "reason": null,
+     "money": 34.5,
+     "publicInterest": 1
+    },
+    {
+     "id": 48,
+     "tick": 224917,
+     "title": "Muscle cell study",
+     "sponsor": "Aldbury University",
+     "met": true,
+     "reason": null,
+     "money": 10,
+     "publicInterest": 20
+    },
+    {
+     "id": 49,
+     "tick": 230400,
+     "title": "Detector calibration",
+     "sponsor": "Corvid Optics",
+     "met": true,
+     "reason": null,
+     "money": 18,
+     "publicInterest": 0
+    },
+    {
+     "id": 50,
+     "tick": 235797,
+     "title": "Downlink benchmark",
+     "sponsor": "Halden Telecom",
+     "met": true,
+     "reason": null,
+     "money": 22,
+     "publicInterest": 0
+    },
+    {
+     "id": 51,
+     "tick": 236792,
+     "title": "Cool flames",
+     "sponsor": "Kestrel University",
+     "met": true,
+     "reason": null,
+     "money": 2,
+     "publicInterest": 6
+    },
+    {
+     "id": 52,
+     "tick": 243600,
+     "title": "Long-stay study",
+     "sponsor": "Halden Biomedical",
+     "met": true,
+     "reason": null,
+     "money": 5,
+     "publicInterest": 0
+    },
+    {
+     "id": 53,
+     "tick": 246079,
+     "title": "Drug crystal growth",
+     "sponsor": "Meridian Research Council",
+     "met": true,
+     "reason": null,
+     "money": 6.48815813445072,
+     "publicInterest": 13.978138094370564
+    },
+    {
+     "id": 54,
+     "tick": 248421,
+     "title": "Bone cell culture",
+     "sponsor": "Aurelian Space Agency",
+     "met": true,
+     "reason": null,
+     "money": 3.9936214319885184,
+     "publicInterest": 9.984053579971302
+    }
+   ],
+   "nextOutcomeId": 55,
+   "decisions": [],
+   "nextDecisionId": 2,
+   "chapter": 5,
+   "chapterStartTick": 250345,
+   "milestonesMet": [
+    1,
+    2
+   ],
+   "record": {
+    "launchesArrived": 11,
+    "installs": 13
+   },
+   "developing": [],
+   "developed": [],
+   "discounts": [],
+   "launchCredit": 0,
+   "crewJoining": 0,
+   "standing": {
+    "Halden Biomedical": 2,
+    "Corvid Optics": 2,
+    "Brightwater Optics": 1,
+    "Corvid Cryogenics": 1,
+    "Pacifica Orbital Society": 2,
+    "Corvid Biomedical": 2,
+    "Halden Cryogenics": 2,
+    "Rosmund College": 1,
+    "Linmouth Polytechnic": 1,
+    "Kestrel University": 2,
+    "Halloway Polytechnic": 1,
+    "Cascadia Orbital Society": 2,
+    "Aurelian Space Agency": 2,
+    "Varga Telecom Global": 0,
+    "Kestrel Institute of Technology": 1,
+    "Pell Materials": 0,
+    "Greystone Security Group": 0,
+    "Thornbury University": 1,
+    "Ironvale Security Group": 1,
+    "Orrery Foundation": 0,
+    "Meridian Telecom": 1,
+    "Aldbury University": 1,
+    "Halden Telecom": 1,
+    "Meridian Research Council": 1
+   },
+   "programmes": [],
+   "programmesEnded": [
+    "orrery-deep-survey"
+   ],
+   "cooled": [
+    "Varga Telecom Global",
+    "Kestrel Institute of Technology"
+   ],
+   "debris": {
+    "random": 197718339,
+    "held": false,
+    "firstLeak": "patched",
+    "nextAt": 252853
+   },
+   "crossing": {
+    "at": 195601,
+    "passesDone": 3,
+    "passesScheduled": 3,
+    "strikes": [],
+    "warned": 3,
+    "told": [
+     20,
+     10,
+     5,
+     1
+    ],
+    "sheltered": [],
+    "shelterHatches": [],
+    "through": true
+   },
+   "attitude": "east",
+   "standDown": {
+    "at": 237266,
+    "length": 13079,
+    "began": true,
+    "through": true
+   },
+   "failures": {
+    "random": 829676582,
+    "serviced": 23,
+    "firesOut": 1,
+    "firstFire": "out"
+   },
+   "roles": {
+    "scientists": 2,
+    "chosen": false
+   },
+   "breakthrough": {
+    "rest": {},
+    "delivered": []
+   },
+   "world": {
+    "rng": 2135587860,
+    "quietUntil": 256345,
+    "disinformation": {},
+    "seen": {
+     "aster": 0,
+     "talon": 0
+    }
+   },
+   "interestHeldSince": 250346
+  }
+ }
+}

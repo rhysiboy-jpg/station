@@ -1,6 +1,6 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
-import { rememberedByKey } from "./memo";
+import { remembered, rememberedByKey } from "./memo";
 import { facingCell, footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
 import { MODULE_TYPES, type Resource } from "./content";
 import type { ModuleId, PlacedModule, Station } from "./station";
@@ -143,7 +143,10 @@ export function connectionsOf(station: Station): Connection[] {
 /** A layout as text: each module's id, type, place and rotation. Connections depend on nothing else. */
 const layoutKey = (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}`).join("|");
 
-const connectionsIn = rememberedByKey(layoutKey, (modules: PlacedModule[]): Connection[] => {
+/** The layout as text, worked out once per modules list: what anything depending only on the layout can be kept by (#185). */
+export const layoutKeyOf = remembered(layoutKey);
+
+const connectionsIn = rememberedByKey(layoutKeyOf, (modules: PlacedModule[]): Connection[] => {
   const connections: Connection[] = [];
   modules.forEach((first, i) => {
     for (const second of modules.slice(i + 1)) {

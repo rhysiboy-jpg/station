@@ -63,34 +63,33 @@ export class FlowGraph {
   /** Pushes as much more as possible from `source` to `sink`, keeping existing flow. Returns the extra. */
   augment(source: number, sink: number): number {
     let total = 0;
-    for (;;) {
-      const via = this.shortestPath(source, sink);
-      if (!via) return total;
+    while (this.shortestPath(source, sink)) {
+      const { prevNode, prevArc } = this;
       let push = Infinity;
       for (let node = sink; node !== source; ) {
-        const [from, index] = via[node] as [number, number];
-        const arc = (this.arcs[from] as Arc[])[index] as Arc;
+        const from = prevNode[node] as number;
+        const arc = (this.arcs[from] as Arc[])[prevArc[node] as number] as Arc;
         push = Math.min(push, arc.capacity - arc.flow);
         node = from;
       }
       for (let node = sink; node !== source; ) {
-        const [from, index] = via[node] as [number, number];
-        const arc = (this.arcs[from] as Arc[])[index] as Arc;
+        const from = prevNode[node] as number;
+        const arc = (this.arcs[from] as Arc[])[prevArc[node] as number] as Arc;
         arc.flow += push;
         ((this.arcs[arc.to] as Arc[])[arc.pair] as Arc).flow -= push;
         node = from;
       }
       total += push;
     }
+    return total;
   }
 
   /** Nodes reachable from `source` through arcs with room left: the source side of a minimum cut. */
   reachable(source: number): Set<number> {
     const seen = new Set([source]);
     const queue = [source];
-    while (queue.length > 0) {
-      const node = queue.shift() as number;
-      for (const arc of this.arcs[node] as Arc[]) {
+    for (let head = 0; head < queue.length; head++) {
+      for (const arc of this.arcs[queue[head] as number] as Arc[]) {
         if (!seen.has(arc.to) && arc.capacity - arc.flow > EPSILON) {
           seen.add(arc.to);
           queue.push(arc.to);
@@ -105,13 +104,16 @@ export class FlowGraph {
     const into = new Map<number, number[]>();
     this.arcs.forEach((list, node) => {
       for (const arc of list) {
-        if (arc.capacity - arc.flow > EPSILON) into.set(arc.to, [...(into.get(arc.to) ?? []), node]);
+        if (arc.capacity - arc.flow <= EPSILON) continue;
+        const froms = into.get(arc.to);
+        if (froms) froms.push(node);
+        else into.set(arc.to, [node]);
       }
     });
     const seen = new Set([target]);
     const queue = [target];
-    while (queue.length > 0) {
-      for (const from of into.get(queue.shift() as number) ?? []) {
+    for (let head = 0; head < queue.length; head++) {
+      for (const from of into.get(queue[head] as number) ?? []) {
         if (!seen.has(from)) {
           seen.add(from);
           queue.push(from);
@@ -121,6 +123,58 @@ export class FlowGraph {
     return seen;
   }
 
+  /** Every arc's flow, to put back later with `setFlows` (#184). */
+  flows(): Float64Array {
+    let n = 0;
+    for (const list of this.arcs) n += list.length;
+    const out = new Float64Array(n);
+    let i = 0;
+    for (const list of this.arcs) for (const arc of list) out[i++] = arc.flow;
+    return out;
+  }
+
+  /** Puts back flows saved with `flows`, or clears every arc's flow when given none. */
+  setFlows(saved?: Float64Array): void {
+    let i = 0;
+    for (const list of this.arcs) for (const arc of list) arc.flow = saved ? (saved[i++] as number) : 0;
+  }
+
+  /**
+   * Marks where the graph is now, to roll back to with `rollback` after trying
+   * something (#185): cheaper than a `clone`, as nothing is copied but the
+   * numbers.
+   */
+  checkpoint(): Checkpoint {
+    const lengths = new Int32Array(this.arcs.length);
+    let n = 0;
+    this.arcs.forEach((list, node) => {
+      lengths[node] = list.length;
+      n += list.length;
+    });
+    const flows = new Float64Array(n);
+    const capacities = new Float64Array(n);
+    let i = 0;
+    for (const list of this.arcs) {
+      for (const arc of list) {
+        flows[i] = arc.flow;
+        capacities[i++] = arc.capacity;
+      }
+    }
+    return { lengths, flows, capacities };
+  }
+
+  /** Back to a checkpoint: arcs added since are dropped, and every flow and capacity is as it was. */
+  rollback(to: Checkpoint): void {
+    let i = 0;
+    this.arcs.forEach((list, node) => {
+      list.length = to.lengths[node] as number;
+      for (const arc of list) {
+        arc.flow = to.flows[i] as number;
+        arc.capacity = to.capacities[i++] as number;
+      }
+    });
+  }
+
   /** A copy to try things on without disturbing this one. */
   clone(): FlowGraph {
     const copy = new FlowGraph(0);
@@ -128,39 +182,54 @@ export class FlowGraph {
     return copy;
   }
 
-  /** Restores every arc's flow and capacity from a copy taken earlier with `clone`. */
-  restore(from: FlowGraph): void {
-    const saved = (from as unknown as { arcs: Arc[][] }).arcs;
-    this.arcs.forEach((list, node) => {
-      list.forEach((arc, i) => {
-        const old = (saved[node] as Arc[])[i];
-        if (old) {
-          arc.flow = old.flow;
-          arc.capacity = old.capacity;
-        } else {
-          arc.flow = 0;
-          arc.capacity = 0;
-        }
-      });
-    });
-  }
+  // The breadth-first search's working space, reused from search to search
+  // (#183): each node's arc in (by the node it's from and its index there),
+  // and a stamp marking the nodes this search has seen.
+  private prevNode = new Int32Array(0);
+  private prevArc = new Int32Array(0);
+  private seenAt = new Uint32Array(0);
+  private queue = new Int32Array(0);
+  private stamp = 0;
 
-  private shortestPath(source: number, sink: number): ([number, number] | undefined)[] | undefined {
-    const via: ([number, number] | undefined)[] = new Array(this.arcs.length);
-    const seen = new Set([source]);
-    const queue = [source];
-    while (queue.length > 0) {
-      const node = queue.shift() as number;
-      (this.arcs[node] as Arc[]).forEach((arc, index) => {
-        if (seen.has(arc.to) || arc.capacity - arc.flow <= EPSILON) return;
-        seen.add(arc.to);
-        via[arc.to] = [node, index];
-        queue.push(arc.to);
-      });
-      if (seen.has(sink)) return via;
+  /** Finds a shortest path with room left from `source` to `sink`, leaving it in `prevNode`/`prevArc`. False if there's none. */
+  private shortestPath(source: number, sink: number): boolean {
+    const n = this.arcs.length;
+    if (this.seenAt.length < n) {
+      this.prevNode = new Int32Array(n);
+      this.prevArc = new Int32Array(n);
+      this.seenAt = new Uint32Array(n);
+      this.queue = new Int32Array(n);
+      this.stamp = 0;
     }
-    return undefined;
+    if (++this.stamp === 0xffffffff) {
+      this.seenAt.fill(0);
+      this.stamp = 1;
+    }
+    const { prevNode, prevArc, seenAt, queue, stamp } = this;
+    seenAt[source] = stamp;
+    queue[0] = source;
+    let tail = 1;
+    for (let head = 0; head < tail; head++) {
+      const node = queue[head] as number;
+      const list = this.arcs[node] as Arc[];
+      for (let index = 0; index < list.length; index++) {
+        const arc = list[index] as Arc;
+        if (seenAt[arc.to] === stamp || arc.capacity - arc.flow <= EPSILON) continue;
+        seenAt[arc.to] = stamp;
+        prevNode[arc.to] = node;
+        prevArc[arc.to] = index;
+        queue[tail++] = arc.to;
+      }
+      if (seenAt[sink] === stamp) return true;
+    }
+    return false;
   }
+}
+
+export interface Checkpoint {
+  lengths: Int32Array;
+  flows: Float64Array;
+  capacities: Float64Array;
 }
 
 export interface ArcHandle {

@@ -9,7 +9,7 @@ import {
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
 } from "./content";
-import { addLimits, FlowGraph, limitFlows } from "./flow";
+import { addLimits, FlowGraph, limitFlows, type ArcHandle } from "./flow";
 import { fireHeatKw } from "./fire";
 import { connectionLimitsOf, networksOf } from "./networks";
 import { connectionsFor } from "./placement";
@@ -65,8 +65,11 @@ function radiatorCapacity(module: PlacedModule, power: PowerReport): number {
  * the most heat warm fastest and leak into their neighbours. Heat reaches the
  * radiators through connections with a capacity: modules behind a full connection share
  * what gets through, and the rest are cooled as before.
+ *
+ * Without `detail` the connections' flows are left out (an empty list): a
+ * tick needs only what each module sheds.
  */
-export function heatFlows(station: Station, power: PowerReport): HeatReport {
+export function heatFlows(station: Station, power: PowerReport, detail = true): HeatReport {
   const modules: Record<ModuleId, ModuleHeat> = {};
   const byId = new Map(station.modules.map((m) => [m.id, m]));
 
@@ -103,52 +106,79 @@ export function heatFlows(station: Station, power: PowerReport): HeatReport {
       graph.augment(SOURCE, SINK);
       return { graph, twoWays, takes };
     };
-    const feasible = (amounts: number[]) => {
-      const { graph, takes } = build(amounts);
-      return takes.every((t) => graph.saturated(t));
-    };
 
-    // Progressive filling: raise everyone's share together; when someone can't
-    // get more (a connection or radiator on their way is full), hold them there and
-    // keep raising the rest.
     const removed = wants.map(() => 0);
-    const fixed = wants.map((w) => w <= 0);
-    let floor = 0;
-    while (fixed.some((f) => !f)) {
-      const at = (share: number) => wants.map((w, i) => (fixed[i] ? (removed[i] as number) : share * w));
-      const spare = capacity - removed.reduce((sum, r, i) => sum + (fixed[i] ? r : 0), 0);
-      const open = wants.reduce((sum, w, i) => sum + (fixed[i] ? 0 : w), 0);
-      // Usually no connection binds and the radiators set the share for everyone.
-      let share = Math.max(floor, Math.min(1, open > 0 ? spare / open : 1));
-      if (!feasible(at(share))) {
-        let low = floor;
-        let high = share;
-        while (high - low > SHARE_PRECISION) {
-          const mid = (low + high) / 2;
-          if (feasible(at(mid))) low = mid;
-          else high = mid;
+    const total = wants.reduce((sum, w) => sum + Math.max(0, w), 0);
+    if (connections.every((c) => c.capacity >= total)) {
+      // No connection can bind (#184): each carries at most everything the
+      // loop takes, so the radiators alone set one share for everyone.
+      const share = Math.min(1, total > 0 ? capacity / total : 1);
+      wants.forEach((w, i) => (removed[i] = w > 0 ? share * w : 0));
+    } else {
+      // One loop graph for every check, its takes set to the amounts tried (#184).
+      const { graph, takes } = build(wants.map(() => 0));
+      const tryAmounts = (amounts: number[], from?: Float64Array) => {
+        graph.setFlows(from);
+        amounts.forEach((a, i) => graph.setCapacity(takes[i] as ArcHandle, a));
+        graph.augment(SOURCE, SINK);
+        return takes.every((t) => graph.saturated(t));
+      };
+
+      // Progressive filling: raise everyone's share together; when someone can't
+      // get more (a connection or radiator on their way is full), hold them there and
+      // keep raising the rest.
+      const fixed = wants.map((w) => w <= 0);
+      let floor = 0;
+      // The flows at `floor`'s share: a search for more starts from them, since a larger share only raises takes.
+      let atFloor: Float64Array | undefined;
+      while (fixed.some((f) => !f)) {
+        const at = (share: number) => wants.map((w, i) => (fixed[i] ? (removed[i] as number) : share * w));
+        const spare = capacity - removed.reduce((sum, r, i) => sum + (fixed[i] ? r : 0), 0);
+        const open = wants.reduce((sum, w, i) => sum + (fixed[i] ? 0 : w), 0);
+        // Usually no connection binds and the radiators set the share for everyone.
+        let share = Math.max(floor, Math.min(1, open > 0 ? spare / open : 1));
+        if (!tryAmounts(at(share), atFloor)) {
+          let low = floor;
+          let high = share;
+          let atLow = atFloor;
+          while (high - low > SHARE_PRECISION) {
+            const mid = (low + high) / 2;
+            if (tryAmounts(at(mid), atLow)) {
+              low = mid;
+              atLow = graph.flows();
+            } else high = mid;
+          }
+          share = low;
         }
-        share = low;
+        const amounts = at(share);
+        amounts.forEach((a, i) => (removed[i] = a));
+        if (share >= 1) break;
+        // Whoever can't push more on to a radiator is held at this share.
+        tryAmounts(amounts);
+        atFloor = graph.flows();
+        const canGrow = graph.reaching(SINK);
+        let held = 0;
+        members.forEach((_, i) => {
+          if (!fixed[i] && !canGrow.has(i + 2)) {
+            fixed[i] = true;
+            held++;
+          }
+        });
+        if (held === 0) break;
+        floor = share;
       }
-      const amounts = at(share);
-      amounts.forEach((a, i) => (removed[i] = a));
-      if (share >= 1) break;
-      // Whoever can't push more on to a radiator is held at this share.
-      const { graph } = build(amounts);
-      const canGrow = graph.reaching(SINK);
-      let held = 0;
-      members.forEach((_, i) => {
-        if (!fixed[i] && !canGrow.has(i + 2)) {
-          fixed[i] = true;
-          held++;
-        }
-      });
-      if (held === 0) break;
-      floor = share;
     }
     members.forEach((m, i) => {
       (modules[m.id] as ModuleHeat).removed = removed[i] as number;
     });
+
+    const report = {
+      moduleIds: network.moduleIds,
+      load: members.reduce((sum, m) => sum + (modules[m.id] as ModuleHeat).made, 0),
+      capacity,
+    };
+    // A tick needs only what each module sheds; the connections' flows are for the overlays and readouts.
+    if (!detail) return report;
 
     // Report each connection's flow, and which connections keep heat from the radiators.
     const { graph, twoWays } = build(removed);
@@ -164,12 +194,7 @@ export function heatFlows(station: Station, power: PowerReport): HeatReport {
     for (const { onCut, ...c } of limitFlows(graph, connections, twoWays, nodeOf, reach)) {
       allConnections.push({ ...c, bottleneck: unmet && onCut });
     }
-
-    return {
-      moduleIds: network.moduleIds,
-      load: members.reduce((sum, m) => sum + (modules[m.id] as ModuleHeat).made, 0),
-      capacity,
-    };
+    return report;
   });
 
   for (const { a, b } of connectionsFor(station, "heat")) {
@@ -190,7 +215,7 @@ export function heatOf(station: Station): HeatReport {
 
 /** One tick of heating, cooling and leakage. */
 export function stepHeat(station: Station, power: PowerReport): Pick<Station, "temperature"> {
-  const report = heatFlows(station, power);
+  const report = heatFlows(station, power, false);
   const temperature: Record<ModuleId, number> = {};
   for (const m of station.modules) {
     const heat = report.modules[m.id] as ModuleHeat;

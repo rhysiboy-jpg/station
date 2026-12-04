@@ -1,0 +1,77 @@
+// The browser benchmark: `npm run bench:fps`. Builds the game, serves the
+// build, imports each bench station and measures frames per second paused
+// and at 10× over a few seconds each, in headless Chromium.
+import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { chromium, type Page } from "@playwright/test";
+import { BENCH_STATIONS, fixturePath } from "./stations";
+
+const PORT = 4199;
+const URL = `http://localhost:${PORT}/`;
+const SECONDS = 4;
+
+async function waitForServer(): Promise<void> {
+  for (let i = 0; i < 100; i++) {
+    try {
+      if ((await fetch(URL)).ok) return;
+    } catch {
+      // Not up yet.
+    }
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  throw new Error("the preview server didn't start");
+}
+
+/** Clicks through whatever opening pop-ups show. */
+async function dismiss(page: Page): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    const b = page.getByRole("dialog").getByRole("button", { name: /^(Begin|Close|Got it|Start|Continue|OK|Assign)/ });
+    if (await b.count()) await b.first().click().catch(() => undefined);
+  }
+}
+
+/** Frame times over `SECONDS`, in milliseconds. */
+const frames = (page: Page): Promise<number[]> =>
+  page.evaluate(
+    (seconds) =>
+      new Promise<number[]>((done) => {
+        const times: number[] = [];
+        let last = performance.now();
+        const end = last + seconds * 1000;
+        const frame = (t: number) => {
+          times.push(t - last);
+          last = t;
+          if (t < end) requestAnimationFrame(frame);
+          else done(times);
+        };
+        requestAnimationFrame(frame);
+      }),
+    SECONDS,
+  );
+
+const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+try {
+  await waitForServer();
+  const browser = await chromium.launch();
+  for (const b of BENCH_STATIONS) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(URL);
+    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await dismiss(page);
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+    await dismiss(page);
+    for (const speed of [0, 10]) {
+      await page.locator(`[data-speed="${speed}"]`).click();
+      await page.waitForTimeout(500);
+      const times = (await frames(page)).sort((a, z) => a - z);
+      const mean = times.reduce((a, t) => a + t, 0) / times.length;
+      const at = (q: number) => (times[Math.floor(times.length * q)] as number).toFixed(1);
+      console.log(`${b.name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms`);
+    }
+    await page.close();
+  }
+  await browser.close();
+} finally {
+  server.kill();
+}

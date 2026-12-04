@@ -2,13 +2,17 @@ import { describe, expect, it } from "vitest";
 import {
   advance,
   applyCommand,
+  createCampaign,
   createStation,
   loadStation,
+  sponsorName,
+  sponsorsFor,
   SAVE_VERSION,
   saveStation,
   type Command,
   type CommandResult,
   type EquipmentTypeId,
+  type Sponsor,
   type Station,
 } from "./index";
 
@@ -162,5 +166,33 @@ describe("loading a bad file", () => {
     const file = good();
     ((file.station.modules as { crew: number }[])[4] as { crew: number }).crew = 9;
     rejects(file, /beds/i);
+  });
+});
+
+// Saves can't inject markup (#189): text from a save is shown in the panels.
+describe("a save's text", () => {
+  const campaignSave = () => JSON.parse(saveStation(createCampaign(1))) as { station: { campaign: Record<string, unknown> } };
+
+  it("is refused if it holds markup", () => {
+    const file = campaignSave();
+    file.station.campaign.news = [{ tick: 0, text: '<img src=x onerror="alert(1)">', change: 0 }];
+    expect(loadStation(JSON.stringify(file))).toMatchObject({ ok: false, message: expect.stringMatching(/holds markup/) });
+  });
+
+  it("is refused if a name in it holds markup", () => {
+    const file = campaignSave();
+    file.station.campaign.standing = { "<b>Bold</b>": 1 };
+    expect(loadStation(JSON.stringify(file))).toMatchObject({ ok: false, message: expect.stringMatching(/holds markup/) });
+  });
+
+  it("is refused if it names a sponsor the game doesn't know; ones it does are kept", () => {
+    const unknown = campaignSave();
+    unknown.station.campaign.standing = { "Nobody Industries": 1 };
+    expect(loadStation(JSON.stringify(unknown))).toMatchObject({ ok: false, message: expect.stringMatching(/sponsor the game doesn't know/) });
+    const cast = sponsorsFor(1).find((s) => s.kind !== "company") as Sponsor;
+    const known = campaignSave();
+    known.station.campaign.standing = { [sponsorName(cast)]: 1, "Halden Biomedical": 2 };
+    const r = loadStation(JSON.stringify(known));
+    expect(r.ok).toBe(true);
   });
 });

@@ -1,8 +1,8 @@
 // Networks (ADR 0003): modules sharing one resource through their connections.
 import { carries, MODULE_TYPES, type Resource } from "./content";
 import type { PlacedPort } from "./geometry";
-import { rememberedBy } from "./memo";
-import { connectionsFor } from "./placement";
+import { rememberedBy, rememberedByKey } from "./memo";
+import { connectionsFor, layoutKeyOf } from "./placement";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export interface Network {
@@ -13,9 +13,26 @@ export interface Network {
 
 const networksKept = rememberedBy<Station, Network[]>();
 
-/** The networks for one resource, worked out once per station value. */
+/**
+ * What a resource's networks depend on, as text (#185): the layout, modules
+ * still joining, closed Hatches for air, and offline modules where they cut
+ * networks. Ticks that change none of these share the networks they found.
+ */
+function topologyKey(station: Station, resource: Resource): string {
+  const joining = station.modules.flatMap((m) => (m.attachment ? [`${m.id}:${m.attachment.stage}`] : [])).join(",");
+  const hatches = resource === "air" ? station.closedHatches.join(",") : "";
+  const offline = offlineCutsNetworks(station) ? station.offline.join(",") : "";
+  return `${resource}#${layoutKeyOf(station.modules)}#${joining}#${hatches}#${offline}`;
+}
+
+const networksByTopology = rememberedByKey(
+  ({ station, resource }: { station: Station; resource: Resource }) => topologyKey(station, resource),
+  ({ station, resource }: { station: Station; resource: Resource }) => findNetworks(station, resource),
+);
+
+/** The networks for one resource, worked out once per layout (and whatever else cuts or joins them). */
 export function networksOf(station: Station, resource: Resource): Network[] {
-  return networksKept(station, resource, () => findNetworks(station, resource));
+  return networksKept(station, resource, () => networksByTopology({ station, resource }));
 }
 
 function findNetworks(station: Station, resource: Resource): Network[] {
@@ -72,6 +89,17 @@ export interface ConnectionLimit {
 
 /** The connections between a network's modules, in station order. Each connection is one connection. */
 export function connectionLimitsOf(station: Station, network: Network, resource: LimitedResource): ConnectionLimit[] {
+  return limitsByTopology({ station, network, resource });
+}
+
+/** A network's connection limits depend only on what its networks do, and which network: kept by those (#185). */
+const limitsByTopology = rememberedByKey(
+  ({ station, network, resource }: { station: Station; network: Network; resource: LimitedResource }) => `${topologyKey(station, resource)}#${network.moduleIds.join(",")}`,
+  ({ station, network, resource }: { station: Station; network: Network; resource: LimitedResource }) => findConnectionLimits(station, network, resource),
+  64,
+);
+
+function findConnectionLimits(station: Station, network: Network, resource: LimitedResource): ConnectionLimit[] {
   const members = new Set(network.moduleIds);
   const byId = new Map(station.modules.map((m) => [m.id, m]));
   return connectionsFor(station, resource).flatMap(({ a, b }) => {

@@ -23,7 +23,11 @@ npm run test:watch # re-run tests on change
 npm run typecheck  # type-check the core (no browser APIs) and the app
 npm run build      # static build into dist/
 npm run e2e        # browser smoke tests with Playwright (builds first)
+npm run bench      # sim speed: ms per tick on the bench stations
+npm run bench:fps  # frames per second, paused and at 10× (builds first)
 ```
+
+The benchmark's stations and its recorded results are in [`bench/`](bench/baseline.md). It isn't part of the test run.
 
 ## Layout
 
@@ -31,6 +35,7 @@ npm run e2e        # browser smoke tests with Playwright (builds first)
 - `src/sim/content.ts`: module types as data, so balancing is editing numbers.
 - `src/view/`: the PixiJS 2D view. It reads simulation state and draws it.
 - `src/ui/`: HTML panels (status, alerts, inspector, challenge) and browser saves (autosave, export, import).
+- `bench/`: the performance benchmark, its stations and [results](bench/baseline.md).
 - `e2e/`: browser tests (Playwright), one file per area, run in CI after the unit tests. Each test chooses its start with `test.use` (see `e2e/helpers.ts`) and its game state by name from `e2e/scenarios.ts`.
 - `src/main.ts`: owns the current station and what the player is doing (tool, selection, camera, speed, overlay), draws each frame and runs the fixed-tick loop. Panels, banners, keyboard shortcuts and saves live in `src/ui/`.
 
