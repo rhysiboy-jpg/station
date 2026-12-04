@@ -331,7 +331,7 @@ A **Sponsor**'s small module or experiment that docks at a **Docking port** for 
 _Avoid_: Guest module, cargo
 
 **Public interest**:
-How much the public cares about the **Station**. It rises with **Research contract** results, fades slowly without them, falls with failures, sets the **Funding**, and unlocks some upgrades.
+How much the public cares about the **Station**. It rises with **Research contract** results, fades without them, falls with failures, sets the **Funding**, and unlocks some upgrades. The higher it is, the faster it fades and the less each result lifts it; a **Breakthrough** lifts it in full.
 _Avoid_: Reputation, fame, prestige
 
 **Operating cost**:

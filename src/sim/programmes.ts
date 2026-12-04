@@ -5,6 +5,7 @@
 // programme; the last step met pays its bonus and raises standing a further
 // level. Also here: the board's offers that run out (a rush offer, a
 // programme's next step). Campaign only.
+import { moveInterest } from "./interest";
 import { PROGRAMME, PROGRAMMES, STORY_SPONSORS, CAMPAIGN_ECONOMY, type Contract, type ProgrammeId } from "./content";
 import { generateContract, type Capability, type Sponsor } from "./generator";
 import { moneyMoved } from "./money";
@@ -50,8 +51,8 @@ export function programmeWords(k: Contract): string | null {
   return `${p.name}, step ${k.programme.step + 1} of ${p.steps.length}`;
 }
 
-const news = (c: CampaignState, tick: number, text: string, change = 0): CampaignState["news"] =>
-  [...c.news, { tick, text, change }].slice(-CAMPAIGN_ECONOMY.newsKept);
+const news = (c: CampaignState, tick: number, text: string, change = 0, full?: number): CampaignState["news"] =>
+  [...c.news, { tick, text, change, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept);
 
 /** The programme ends without finishing, with news. */
 function ended(c: CampaignState, id: ProgrammeId, tick: number, why: string): CampaignState {
@@ -95,7 +96,7 @@ export function afterSteps(station: Station, endings: readonly EndedContract[], 
     // The last step: the programme's bonus, and standing a further level up.
     const paid = moneyMoved(c, { source: "payout", amount: p.bonus.money, title: p.name });
     const shifted = shiftStanding(paid.standing, p.sponsor, 1);
-    const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, paid.publicInterest + p.bonus.publicInterest);
+    const { interest: publicInterest, full } = moveInterest(paid.publicInterest, p.bonus.publicInterest);
     c = {
       ...paid,
       publicInterest,
@@ -103,7 +104,7 @@ export function afterSteps(station: Station, endings: readonly EndedContract[], 
       programmes: paid.programmes.filter((r) => r.id !== step.id),
       programmesEnded: [...paid.programmesEnded, step.id],
       news: [
-        ...news(paid, tick, `${p.sponsor}'s programme “${p.name}” is complete: $${p.bonus.money.toFixed(1)}M and +${p.bonus.publicInterest} interest more.`, publicInterest - paid.publicInterest),
+        ...news(paid, tick, `${p.sponsor}'s programme “${p.name}” is complete: $${p.bonus.money.toFixed(1)}M and +${p.bonus.publicInterest} interest more.`, publicInterest - paid.publicInterest, full),
         ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
       ].slice(-CAMPAIGN_ECONOMY.newsKept),
     };

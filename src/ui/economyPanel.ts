@@ -9,6 +9,12 @@ import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
 
+/** What a piece of news did to interest; a rise that high interest shrank shows what it would have been (#203). */
+export function newsInterest(n: { change: number; full?: number }): string {
+  const shrank = n.full !== undefined ? ` (${signed(n.full, 0)}, less at high interest)` : "";
+  return `${signed(n.change, 0)} interest${shrank}`;
+}
+
 function escape(text: string): string {
   return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 }
@@ -89,7 +95,7 @@ export function renderEconomy(station: Station): void {
     html.push(`<ul class="news">`);
     for (const n of [...c.news].reverse().slice(0, 6)) {
       const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
-      const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${signed(n.change, 0)} interest</span>`;
+      const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
       html.push(`<li><span class="muted">Orbit ${orbit}</span>${change}<br />${escape(n.text)}</li>`);
     }
     html.push(`</ul>`);

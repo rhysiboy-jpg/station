@@ -1,6 +1,7 @@
 // Breakthrough programmes and the Long run (#174): each bloc's Flagship
 // sponsor offers a programme of three experiments with rising demands; one runs
 // at a time; delivering the Long run is a Breakthrough.
+import { moveInterest } from "./interest";
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -113,7 +114,8 @@ describe("Breakthrough programmes", () => {
     const done = ended(s, "talon", true);
     expect(campaign(done).breakthrough?.delivered).toEqual(["talon"]);
     expect(campaign(done).breakthrough?.running).toBeUndefined();
-    expect(campaign(done).publicInterest).toBeCloseTo(Math.min(100, interest + BREAKTHROUGH.steps[2].reward.publicInterest + BREAKTHROUGH.publicInterest), 6);
+    // The Long run's own reward shrinks at high interest (#203); the Breakthrough's doesn't.
+    expect(campaign(done).publicInterest).toBeCloseTo(Math.min(100, moveInterest(interest, BREAKTHROUGH.steps[2].reward.publicInterest).interest + BREAKTHROUGH.publicInterest), 6);
     expect(campaign(done).money - money).toBeCloseTo(BREAKTHROUGH.steps[2].reward.money + BREAKTHROUGH.money, 6);
     expect(campaign(done).news.at(-1)?.text).toMatch(/^Breakthrough! .*mend themselves/);
     // Its milestone.

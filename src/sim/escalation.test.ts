@@ -113,10 +113,26 @@ describe("the Escalation", () => {
 describe("chapter 5's interest milestone", () => {
   const index = CHAPTERS[4]?.milestones.findIndex((m) => m.kind === "interestHeld") ?? -1;
   const at = (s: Station, publicInterest: number): Station => ({ ...s, campaign: { ...campaign(s), publicInterest } });
+  // A Breakthrough delivered (#203): the hold only counts from then on.
+  const delivered = (s: Station): Station => {
+    const c = campaign(s);
+    return { ...s, campaign: { ...c, breakthrough: { delivered: ["aster"], rest: c.breakthrough?.rest ?? {} } } };
+  };
+
+  it("counts nothing before a Breakthrough, however high interest is (#203)", () => {
+    const s = stepChapters(at(opened(), 95));
+    expect(campaign(s).interestHeldSince).toBeUndefined();
+    expect(campaignOf(s)?.milestones[index]?.progress).toBe("Interest is 95: it counts once a Breakthrough is delivered");
+    const later = stepChapters(at({ ...s, tick: s.tick + 6 * ORBIT }, 95));
+    expect(campaign(later).milestonesMet).not.toContain(index);
+    // Once one is delivered, the count starts.
+    const after = stepChapters(delivered(later));
+    expect(campaign(after).interestHeldSince).toBe(after.tick);
+  });
 
   it("is met once interest has stayed at 85 or more for 5 orbits in a row, showing its progress", () => {
     expect(index).toBeGreaterThanOrEqual(0);
-    const s = stepChapters(at(opened(), 90));
+    const s = stepChapters(at(delivered(opened()), 90));
     expect(campaign(s).interestHeldSince).toBe(s.tick);
     // Held for 3 orbits, then it dips: the count starts again.
     let t = at({ ...s, tick: s.tick + 3 * ORBIT }, 90);
@@ -135,7 +151,7 @@ describe("chapter 5's interest milestone", () => {
   });
 
   it("is saved, and nothing is counted outside chapter 5", () => {
-    const s = stepChapters(at(opened(), 90));
+    const s = stepChapters(at(delivered(opened()), 90));
     const loaded = loadStation(saveStation(s));
     if (!loaded.ok) throw new Error("didn't load");
     expect(campaign(loaded.station).interestHeldSince).toBe(s.tick);

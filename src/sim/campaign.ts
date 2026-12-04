@@ -31,7 +31,7 @@ import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
-import { tidyRoles, type RolesState } from "./roles";
+import { rolesRun, tidyRoles, type RolesState } from "./roles";
 import { blocOf, blocsRun } from "./blocs";
 import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
 import { stepEscalation, type EscalationState } from "./escalation";
@@ -77,6 +77,8 @@ export interface NewsItem {
   text: string;
   /** Points of public interest it moved (0 for news that moves nothing). */
   change: number;
+  /** What a rise would have moved, when high interest shrank it (#203). */
+  full?: number;
 }
 
 /** What waits on the station to be installed or used. Supplies are in kg. */
@@ -297,7 +299,7 @@ const fundingFor = (campaign: CampaignState) => funding.base + funding.perPoint 
 /** Operating cost, split into crew and modules. */
 const operatingCostsFor = (station: Station) =>
   operatingCost.enabled
-    ? { crew: crewOf(station.modules) * operatingCost.perCrew, modules: station.modules.filter((m) => !isSpacecraft(m.type)).length * operatingCost.perModule }
+    ? { crew: crewOf(station.modules) * (rolesRun(station) ? operatingCost.perSpecialist : operatingCost.perCrew), modules: station.modules.filter((m) => !isSpacecraft(m.type)).length * operatingCost.perModule }
     : { crew: 0, modules: 0 };
 const operatingCostFor = (station: Station) => {
   const costs = operatingCostsFor(station);

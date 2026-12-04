@@ -2,6 +2,7 @@
 // Milestones are checked every tick and stay met once met; when all are met,
 // the chapter is finished: public interest rises, the news says so, and the
 // next chapter opens with a fresh contract board. Play carries on after the last.
+import { moveInterest } from "./interest";
 import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
 import { fillBoard } from "./board";
 import { frontShielding } from "./attitude";
@@ -128,16 +129,20 @@ export function milestoneProgress(station: Station): MilestoneProgress[] {
     const met = c.milestonesMet.includes(i);
     if (met || m.kind !== "interestHeld") return { label: m.label, met };
     const held = c.interestHeldSince === undefined ? 0 : (station.tick - c.interestHeldSince) / TICKS_PER_ORBIT;
+    if (m.afterBreakthrough && !breakthroughDelivered(c)) return { label: m.label, met, progress: `Interest is ${Math.floor(c.publicInterest)}: it counts once a Breakthrough is delivered` };
     return { label: m.label, met, progress: c.interestHeldSince === undefined ? `Interest is ${Math.floor(c.publicInterest)}` : `${held.toFixed(1)} of ${m.orbits} orbits at ${m.atLeast} or more` };
   });
 }
+
+const breakthroughDelivered = (c: NonNullable<Station["campaign"]>) => (c.breakthrough?.delivered.length ?? 0) > 0;
 
 /** Public interest held at the chapter's mark (#176): since when it has stayed there, or not at all. */
 function holdInterest(station: Station): Station {
   const c = station.campaign;
   const m = c && chapterOf(c.chapter)?.milestones.find((x) => x.kind === "interestHeld");
   if (!c) return station;
-  const since = m && m.kind === "interestHeld" && c.publicInterest >= m.atLeast - 1e-9 ? (c.interestHeldSince ?? station.tick) : undefined;
+  const counts = m && m.kind === "interestHeld" && (!m.afterBreakthrough || breakthroughDelivered(c));
+  const since = counts && m.kind === "interestHeld" && c.publicInterest >= m.atLeast - 1e-9 ? (c.interestHeldSince ?? station.tick) : undefined;
   if (since === c.interestHeldSince) return station;
   const { interestHeldSince: _was, ...rest } = c;
   return { ...station, campaign: since === undefined ? rest : { ...rest, interestHeldSince: since } };
@@ -155,7 +160,7 @@ export function stepChapters(before: Station): Station {
   }
 
   // Finished: public interest, news, and the next chapter with a fresh board.
-  const publicInterest = Math.min(CAMPAIGN_ECONOMY.publicInterest.max, c.publicInterest + chapter.publicInterest);
+  const { interest: publicInterest, full } = moveInterest(c.publicInterest, chapter.publicInterest);
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
   const fresh = fillBoard(station, "fresh", c.chapter + 1);
@@ -168,7 +173,7 @@ export function stepChapters(before: Station): Station {
       chapterStartTick: station.tick,
       milestonesMet: [],
       publicInterest,
-      news: [...c.news, { tick: station.tick, text, change: publicInterest - c.publicInterest }].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: [...c.news, { tick: station.tick, text, change: publicInterest - c.publicInterest, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept),
       ...fresh,
     },
   };

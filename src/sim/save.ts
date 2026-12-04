@@ -440,7 +440,7 @@ const CAMPAIGN: Fields<Campaign> = {
     }),
     () => [],
   ),
-  news: list(shape<Campaign["news"][number]>({ tick: wholeNumber, text, change: finite })),
+  news: list(shape<Campaign["news"][number]>({ tick: wholeNumber, text, change: finite, full: optional(finite) })),
 };
 
 function readCampaign(value: unknown): CampaignState | null {

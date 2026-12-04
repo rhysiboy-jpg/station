@@ -1048,6 +1048,8 @@ export const CAMPAIGN_ECONOMY = {
     /** One setting to switch operating cost off if playtests find it adds nothing (ADR 0007). */
     enabled: true,
     perCrew: 0.25,
+    /** A specialist, scientist or engineer, from chapter 5 (#203): twice a generalist. */
+    perSpecialist: 0.5,
     perModule: 0.1,
   },
   publicInterest: {
@@ -1058,6 +1060,11 @@ export const CAMPAIGN_ECONOMY = {
      * `perPointAbove` for each point above `pivot`, so high interest is hard to hold.
      */
     fade: { base: 0.2, pivot: 50, perPointAbove: 0.05 },
+    /**
+     * Diminishing gains (#203): a rise lands in full up to `full`, shrinking in
+     * a straight line to `floor` of its size at the maximum. Losses don't shrink.
+     */
+    gains: { full: 70, floor: 0.5 },
   },
   /** Orbits of income and spending the ledger keeps. */
   ledgerOrbits: 5,
@@ -1816,8 +1823,11 @@ export type Milestone =
   | { kind: "blocFavoured"; label: string }
   /** A Breakthrough delivered (#174). */
   | { kind: "breakthrough"; label: string }
-  /** Public interest held at this many points or more for this many orbits in a row (#176). */
-  | { kind: "interestHeld"; atLeast: number; orbits: number; label: string };
+  /**
+   * Public interest held at this many points or more for this many orbits in a row (#176); with
+   * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
+   */
+  | { kind: "interestHeld"; atLeast: number; orbits: number; afterBreakthrough?: boolean; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1936,13 +1946,13 @@ export const CHAPTERS: Chapter[] = [
       "The station has earned its place among the world's leading labs. The age of the generalist is over: from now on, every seat aboard goes to a specialist.",
       "Make each of your crew a scientist or an engineer. A scientist tending a lab rack runs its experiment a quarter faster; an engineer services, repairs, patches and fights fires a quarter faster. Either can do any work.",
       "Two rival blocs now court the station: the Aster Accord and the Talon Compact. Each wants its name on the next great result, and neither likes to share.",
-      "And public interest is harder to hold at the top: the higher it is, the faster it fades. Only steady results keep it there.",
+      "And public interest is harder to hold at the top: the higher it is, the faster it fades, and the less each result lifts it. Only a Breakthrough, and steady results after it, keep it there.",
     ],
     milestones: [
       { kind: "breakthrough", label: "Deliver a Breakthrough" },
       { kind: "blocFavoured", label: "Reach Favoured Standing with a bloc" },
       { kind: "crewRoles", scientists: 2, engineers: 2, label: "Have 2 scientists and 2 engineers aboard" },
-      { kind: "interestHeld", atLeast: 85, orbits: 5, label: "Hold public interest at 85 or more for 5 orbits in a row" },
+      { kind: "interestHeld", atLeast: 85, orbits: 5, afterBreakthrough: true, label: "After a Breakthrough, hold public interest at 85 or more for 5 orbits in a row" },
     ],
     publicInterest: 15,
     guide: [

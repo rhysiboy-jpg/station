@@ -525,7 +525,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
   - **Escalation:** once in the chapter, after the long run starts, the bloc the player didn't choose has its launchers grounded for 4–8 orbits. It works like the **Launch stand-down**, but partial: booked launches on those vehicles are refunded, and neutral vehicles cost more meanwhile.
 - **Milestones:**
   - Deliver a Breakthrough (its long run at 70% or better).
-  - Hold public interest at 85 or more for 5 orbits in a row.
+  - After a Breakthrough, hold public interest at 85 or more for 5 orbits in a row (#203: only once one is delivered).
   - Reach Favoured Standing with a bloc.
   - Have at least 2 scientists and 2 engineers aboard.
 - **Opening:**
@@ -596,6 +596,14 @@ Built (#202): Disinformation gets a layout answer, the **Open-data antenna**.
 - **An unlock gates it.** The **Open-data** unlock comes with chapter 5 ($30M, 4 orbits); until it's developed, the antenna is left out of the launch planner and a launch carrying it is refused. Unlocks can now gate equipment as well as modules.
 - **Its cost is room.** By chapter 5 the autopilot's station has no free hardpoint and no spare power: the antenna needs a truss of its own, with solar panels to run it, or the Long run's rack is shed through eclipse. The autopilot launches one (a truss with the antenna and two solar panels), docked where its hardpoints face open space, and finishes chapter 5 by orbit 255.
 - **The news names it** when Disinformation begins.
+
+Built (#203): late pressure, on interest and on money.
+
+- **Diminishing gains.** Each rise in public interest lands in full up to 70, then shrinks in a straight line to half its size at 100. Losses never shrink, and the Breakthrough's +25 is exempt: news everyone hears. The news shows a shrunk rise with what it would have been, such as "+5 interest (+8, less at high interest)".
+- **Why 70 and half, not 50 and a quarter.** The ticket's first numbers (full at 50, a quarter at 100) also shrank chapter 4's climb to 70: the autopilot's interest fell below the National tier, its offers dried up, and chapter 4 took 179 orbits instead of 41. A quarter at 100 also meant nothing held 85 after a Breakthrough: steady research at a 4-crew station adds about 1 point an orbit there, against a fade of 2. Starting at 70 leaves chapters 1–4 as they were.
+- **The hold at 85 counts only after a Breakthrough.** Chapter 4's closing bonus and a couple of results carried chapter 5's opening above 85 for 6 orbits, which would have met the milestone before any Breakthrough. It now says "After a Breakthrough, …" and its progress line says the count waits.
+- **Specialists cost $0.5M an orbit**, twice a generalist: from chapter 5, every seat goes to one. Module upkeep stays at $0.1M: at $0.15M, chapter 2 took 20 orbits longer and the chapter 5 station ran out of money.
+- **Pace and money.** The autopilot finishes chapter 5 by orbit 257, 48 orbits after chapter 4, with $260M (it was $514M before #200–#203): less than three module carriers. A player at chapter 5 now picks work for interest or for money: the autopilot keeps one contract slot for other work and the rest for research, and buys one truss of solar panels and radiators as the programme starts, so the hot steps and the Long run's eclipses are covered.
 
 ## Deferred
 
