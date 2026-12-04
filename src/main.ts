@@ -329,7 +329,9 @@ const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecr
 function renderReadout(): void {
   const el = document.getElementById("readout");
   if (!el) return;
-  const part = !tool && hover && performance.now() - hoverSince >= READOUT_DELAY_MS ? partReadout(station, hover, hoverSide) : null;
+  // Not over the selected module: the inspector already has its figures, and the card would cover it (#192).
+  const overSelected = hover !== null && selectedId !== null && moduleAt(hover)?.id === selectedId;
+  const part = !tool && hover && !overSelected && performance.now() - hoverSince >= READOUT_DELAY_MS ? partReadout(station, hover, hoverSide) : null;
   if (!part) {
     el.hidden = true;
     return;

@@ -675,3 +675,25 @@ test("overlays keep out of each other's way: a window's own button shows no summ
   // Side by side: the message starts beyond the window's right edge.
   expect(m.x).toBeGreaterThanOrEqual(w.x + w.width);
 });
+
+test("at 1440×900 the module inspector fits the window and scrolls to its last section, and the readout keeps off the selected module (#192)", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const base = createCampaign(1);
+  await load(page, { ...base, campaign: { ...(base.campaign as NonNullable<typeof base.campaign>), chapter: 5, roles: { scientists: 1, chosen: true } } }, "tall.json");
+  await clickCell(page, 0, 1);
+  const inspector = page.locator("#inspector");
+  await expect(inspector).toContainText("Habitat");
+  const box = await inspector.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(900);
+  // Its last section is reachable by scrolling the inspector itself.
+  const last = inspector.locator("> *").last();
+  await last.scrollIntoViewIfNeeded();
+  await expect(last).toBeInViewport();
+  // Resting the pointer on the selected module shows no readout over it.
+  await pointAt(page, 0, 1);
+  await page.waitForTimeout(600);
+  await expect(page.locator("#readout")).toBeHidden();
+  // Another module still gets one.
+  await pointAt(page, 1, 4);
+  await expect(page.locator("#readout")).toBeVisible();
+});

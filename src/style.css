@@ -68,9 +68,12 @@ html, body {
 .right-column .panel { position: relative; pointer-events: auto; flex-shrink: 0; }
 .right-column .panel[hidden] { display: none; }
 
-.inspector {
-  min-height: 0;
+/* The inspector takes what height is left in the column and scrolls inside it (#192). */
+.right-column .inspector {
+  flex-shrink: 1;
+  min-height: 120px;
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .panel h1 {
