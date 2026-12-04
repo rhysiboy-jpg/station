@@ -39,7 +39,8 @@ describe("chapter 4's opening", () => {
     expect(CHAPTER_4.guide.map((g) => g.title)).toEqual(["Put it out", "Service something"]);
   });
 
-  it("brings a first small fire 3 orbits in, from worn internal equipment that isn't the battery", () => {
+  // Ten seeds' openings played through: given room for a slow CI runner, which once took 23s.
+  it("brings a first small fire 3 orbits in, from worn internal equipment that isn't the battery", { timeout: 60_000 }, () => {
     for (let seed = 1; seed <= 10; seed++) {
       const station = opened(seed);
       expect(advance(station, FIRST - 2).fires).toEqual([]);
