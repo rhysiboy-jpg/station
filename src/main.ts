@@ -136,6 +136,12 @@ let usedOverlay = false;
 /** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */
 const camera = { x: (-CELL / 2) * zoom, y: (-CELL / 2) * zoom };
 let dirty = true;
+/** Time has moved the station since the panels were last rendered. */
+let moved = false;
+/** When the panels were last rendered (performance.now()). */
+let panelsAt = 0;
+/** Above 1×, time moving updates the panels at most this often (#187). */
+const PANEL_INTERVAL_MS = 200;
 
 const message = document.getElementById("message") as HTMLElement;
 const modulesEl = document.getElementById("modules") as HTMLElement;
@@ -430,7 +436,8 @@ async function start(): Promise<void> {
   let drawn: { key: string; drawing: StationDrawing } | null = null;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
-  const render = (): void => {
+  /** The canvas: grid, station and what follows the pointer. */
+  const renderView = (): void => {
     const { width, height } = app.screen;
     const o = origin();
     const nextGridKey = `${width}x${height}@${o.x},${o.y}x${zoom}`;
@@ -487,7 +494,10 @@ async function start(): Promise<void> {
     // Crew outside on spacewalks.
     for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
     renderReadout();
+  };
 
+  /** The HUD, panels, pop-ups and banners. */
+  const renderPanels = (): void => {
     renderStatus(station);
     systems.render(station);
     renderEconomy(station);
@@ -564,7 +574,14 @@ async function start(): Promise<void> {
         dirty = true;
       },
     });
+  };
+
+  const render = (): void => {
+    renderView();
+    renderPanels();
+    panelsAt = performance.now();
     dirty = false;
+    moved = false;
   };
 
   /** Points at a spot in the view (CSS pixels): the cell, and the edge if near one. */
@@ -671,7 +688,7 @@ async function start(): Promise<void> {
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
       const slowed = speedAfter(alarmBetween(before, station), speed);
       if (slowed !== speed) applySpeed(slowed);
-      dirty = true;
+      moved = true;
     }
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
     const paused = decisionPause.update(waitingDecisions(station), speed, pauseSettingOn());
@@ -685,9 +702,11 @@ async function start(): Promise<void> {
       dockPopup.open(nextDock.id);
       dirty = true;
     }
-    // Free docking ports pulse while a spacecraft waits: keep drawing.
-    if (spacecraftWaiting() || anyRed(station)) dirty = true;
-    if (dirty) render();
+    // Time moving updates the panels at most a few times a second above 1× (#187);
+    // anything the player does updates them at once.
+    if (dirty || (moved && performance.now() - panelsAt >= (speed > 1 ? PANEL_INTERVAL_MS : 0))) render();
+    // Free docking ports and red modules pulse: keep drawing the view.
+    else if (moved || spacecraftWaiting() || anyRed(station)) renderView();
   });
   app.renderer.on("resize", () => {
     dirty = true;

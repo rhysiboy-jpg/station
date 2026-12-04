@@ -12,6 +12,7 @@ import {
   TICKS_PER_ORBIT,
   dueForService,
   equipmentName,
+  type CampaignReport,
   type Command,
   type JobReport,
   type MountRef,
@@ -57,6 +58,9 @@ export interface CampaignActions {
 }
 
 const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
+
+/** Whether a panel can be seen: none of it, or what holds it, is hidden (a closed window or another page). */
+export const shown = (el: HTMLElement): boolean => el.closest("[hidden]") === null;
 
 function render(el: HTMLElement, html: string): void {
   const next = document.createElement("div");
@@ -360,123 +364,145 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     render(station) {
       const c = stationReadings(station).campaign;
       if (!c) return;
-      const launches: string[] = [];
-      for (const l of c.launches) {
-        const when = l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`;
-        launches.push(
-          `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
-            (l.status === "ordered"
-              ? `<span class="launch-actions"><button type="button" data-change data-launch="${l.id}">Change</button><button type="button" data-cancel data-launch="${l.id}">Cancel</button></span>`
-              : "") +
-            `</div>`,
-        );
-      }
-      for (const a of c.arrivals) {
-        launches.push(
-          `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
-            `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
-        );
-      }
-      for (const d of c.decisions) {
-        launches.push(
-          `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
-            d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
-          }</small></span>` +
-            `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
-        );
-      }
-      if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);
-      render(listEl, launches.join(""));
-
-      const jobs: string[] = [];
-      const name = (id: number) => {
-        const m = station.modules.find((x) => x.id === id);
-        return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
-      };
-      c.jobs.forEach((j, i) => {
-        const what = describeJob(j, name(j.moduleId));
-        const state =
-          j.state === "working" ? (j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
-        jobs.push(
-          `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
-            `<span class="job-actions">` +
-            `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
-            `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
-            (j.kind === "hook-up" || j.kind === "unload" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button>`) +
-            `</span>` +
-            `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
-        );
-      });
-      if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
-      // Due for service (#164): everything past half worn, most worn first.
-      const due = serviceRows(station);
-      if (due.length > 0) {
-        jobs.push(`<h3 class="due">Due for service</h3>`);
-        for (const row of due) {
-          jobs.push(
-            `<div class="job due"><span>${row.text}</span><span class="job-actions">` +
-              (row.queued ? `<small>queued</small>` : `<button type="button" data-service="${row.mount.kind}:${row.mount.index}" data-module="${row.moduleId}">Service</button>`) +
-              `</span></div>`,
-          );
-        }
-      }
-      if (station.campaign?.developed.includes("robotic-arm")) {
-        const arm = externalMethod(station) === "arm";
-        jobs.push(
-          `<label class="setting">External work <select data-method>` +
-            `<option value="spacewalk"${arm ? "" : " selected"}>Spacewalk (2 crew)</option>` +
-            `<option value="arm"${arm ? " selected" : ""}>Robotic arm (no crew, slower)</option></select></label>`,
-        );
-      }
-      render(jobsEl, jobs.join(""));
-
-      const development = c.unlocks
-        .filter((u) => u.status !== "locked" || u.chapter === c.chapter + 1)
-        .map((u) => {
-          const state =
-            u.status === "developed"
-              ? `<span class="good">Ready</span>`
-              : u.status === "developing"
-                ? `<small>ready at orbit ${orbitOfTick(u.readyAt ?? 0)}</small>`
-                : u.status === "locked"
-                  ? `<small>chapter ${u.chapter}</small>`
-                  : `<button type="button" data-develop="${u.id}">Develop</button>`;
-          const off = u.discount > 0 && u.status === "available" ? ` (${money(Math.min(u.price, u.discount))} off, won from a contract)` : "";
-          const cost = u.price > 0 ? ` · ${money(Math.max(0, u.price - u.discount))}${off}, ${u.orbits} orbits` : "";
-          return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
-        });
-      render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
-
-      const open = contractsEl.closest("[hidden]") === null;
-      const { cards, notes, offers } = contractCards(station, c, open ? heldOffers : null);
-      heldOffers = open ? offers : null;
-      cardCommands = [];
-      const toCommand = (command: Command) => cardCommands.push(command) - 1;
-      const tabs =
-        `<div class="tabs" role="tablist" aria-label="Contracts">` +
-        (["offers", "sponsors"] as const)
-          .map((t) => `<button type="button" role="tab" data-contracts-tab="${t}" aria-selected="${contractsTab === t}">${t === "offers" ? "Contracts" : "Sponsors"}</button>`)
-          .join("") +
-        `</div>`;
-      const html =
-        contractsTab === "sponsors"
-          ? [tabs, sponsorsHtml(c)]
-          : [tabs, ...cards.map((card) => cardHtml(card, toCommand, card.offerId === detailOffer, pinned)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
-      render(contractsEl, html.join(""));
-      // The detail follows its offer while the window is open; it closes when the offer goes.
-      const shown = open && contractsTab === "offers" ? cards.find((card) => card.offerId !== undefined && card.offerId === detailOffer) : undefined;
-      if (!shown) {
-        detailOffer = null;
-        pinned = false;
-      }
-      detailEl.hidden = !shown;
-      if (shown) {
-        render(detailEl, detailHtml(shown, toCommand, pinned));
-        placeDetail();
-      }
-      renderPlanner(station);
+      // Only what can be seen is rendered (#187): a window shows up to date as soon as it opens.
+      if (shown(listEl)) renderLaunches(station, c);
+      if (shown(jobsEl)) renderJobs(station, c);
+      if (shown(developmentEl)) renderDevelopment(c);
+      renderContracts(station, c);
+      if (shown(plannerEl)) renderPlanner(station);
     },
   };
+
+  function renderLaunches(station: Station, c: CampaignReport): void {
+    const launches: string[] = [];
+    for (const l of c.launches) {
+      const when = l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`;
+      launches.push(
+        `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
+          (l.status === "ordered"
+            ? `<span class="launch-actions"><button type="button" data-change data-launch="${l.id}">Change</button><button type="button" data-cancel data-launch="${l.id}">Cancel</button></span>`
+            : "") +
+          `</div>`,
+      );
+    }
+    for (const a of c.arrivals) {
+      launches.push(
+        `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
+          `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
+      );
+    }
+    for (const d of c.decisions) {
+      launches.push(
+        `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
+          d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
+        }</small></span>` +
+          `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
+      );
+    }
+    if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);
+    render(listEl, launches.join(""));
+  }
+
+  function renderJobs(station: Station, c: CampaignReport): void {
+    const jobs: string[] = [];
+    const name = (id: number) => {
+      const m = station.modules.find((x) => x.id === id);
+      return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
+    };
+    c.jobs.forEach((j, i) => {
+      const what = describeJob(j, name(j.moduleId));
+      const state =
+        j.state === "working" ? (j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
+      jobs.push(
+        `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
+          `<span class="job-actions">` +
+          `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
+          `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
+          (j.kind === "hook-up" || j.kind === "unload" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button>`) +
+          `</span>` +
+          `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
+      );
+    });
+    if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
+    // Due for service (#164): everything past half worn, most worn first.
+    const due = serviceRows(station);
+    if (due.length > 0) {
+      jobs.push(`<h3 class="due">Due for service</h3>`);
+      for (const row of due) {
+        jobs.push(
+          `<div class="job due"><span>${row.text}</span><span class="job-actions">` +
+            (row.queued ? `<small>queued</small>` : `<button type="button" data-service="${row.mount.kind}:${row.mount.index}" data-module="${row.moduleId}">Service</button>`) +
+            `</span></div>`,
+        );
+      }
+    }
+    if (station.campaign?.developed.includes("robotic-arm")) {
+      const arm = externalMethod(station) === "arm";
+      jobs.push(
+        `<label class="setting">External work <select data-method>` +
+          `<option value="spacewalk"${arm ? "" : " selected"}>Spacewalk (2 crew)</option>` +
+          `<option value="arm"${arm ? " selected" : ""}>Robotic arm (no crew, slower)</option></select></label>`,
+      );
+    }
+    render(jobsEl, jobs.join(""));
+  }
+
+  function renderDevelopment(c: CampaignReport): void {
+    const development = c.unlocks
+      .filter((u) => u.status !== "locked" || u.chapter === c.chapter + 1)
+      .map((u) => {
+        const state =
+          u.status === "developed"
+            ? `<span class="good">Ready</span>`
+            : u.status === "developing"
+              ? `<small>ready at orbit ${orbitOfTick(u.readyAt ?? 0)}</small>`
+              : u.status === "locked"
+                ? `<small>chapter ${u.chapter}</small>`
+                : `<button type="button" data-develop="${u.id}">Develop</button>`;
+        const off = u.discount > 0 && u.status === "available" ? ` (${money(Math.min(u.price, u.discount))} off, won from a contract)` : "";
+        const cost = u.price > 0 ? ` · ${money(Math.max(0, u.price - u.discount))}${off}, ${u.orbits} orbits` : "";
+        return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
+      });
+    render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
+  }
+
+  function renderContracts(station: Station, c: CampaignReport): void {
+    const open = shown(contractsEl);
+    if (!open) {
+      // Closed: nothing is drawn, and the detail closes with it.
+      heldOffers = null;
+      detailOffer = null;
+      pinned = false;
+      detailEl.hidden = true;
+      return;
+    }
+    const { cards, notes, offers } = contractCards(station, c, open ? heldOffers : null);
+    heldOffers = open ? offers : null;
+    cardCommands = [];
+    const toCommand = (command: Command) => cardCommands.push(command) - 1;
+    const tabs =
+      `<div class="tabs" role="tablist" aria-label="Contracts">` +
+      (["offers", "sponsors"] as const)
+        .map((t) => `<button type="button" role="tab" data-contracts-tab="${t}" aria-selected="${contractsTab === t}">${t === "offers" ? "Contracts" : "Sponsors"}</button>`)
+        .join("") +
+      `</div>`;
+    const html =
+      contractsTab === "sponsors"
+        ? [tabs, sponsorsHtml(c)]
+        : [tabs, ...cards.map((card) => cardHtml(card, toCommand, card.offerId === detailOffer, pinned)), ...notes.map((n) => `<p class="muted">${n}</p>`)];
+    render(contractsEl, html.join(""));
+    // The detail follows its offer while the window is open; it closes when the offer goes.
+    const detailCard = open && contractsTab === "offers" ? cards.find((card) => card.offerId !== undefined && card.offerId === detailOffer) : undefined;
+    if (!detailCard) {
+      detailOffer = null;
+      pinned = false;
+    }
+    detailEl.hidden = !detailCard;
+    if (detailCard) {
+      render(detailEl, detailHtml(detailCard, toCommand, pinned));
+      placeDetail();
+    }
+  }
 }
 
 /** The Sponsors tab (#145): each sponsor met, and the public interest each tier needs. */
