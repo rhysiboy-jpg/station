@@ -139,28 +139,47 @@ export class FlowGraph {
     for (const list of this.arcs) for (const arc of list) arc.flow = saved ? (saved[i++] as number) : 0;
   }
 
+  /**
+   * Marks where the graph is now, to roll back to with `rollback` after trying
+   * something (#185): cheaper than a `clone`, as nothing is copied but the
+   * numbers.
+   */
+  checkpoint(): Checkpoint {
+    const lengths = new Int32Array(this.arcs.length);
+    let n = 0;
+    this.arcs.forEach((list, node) => {
+      lengths[node] = list.length;
+      n += list.length;
+    });
+    const flows = new Float64Array(n);
+    const capacities = new Float64Array(n);
+    let i = 0;
+    for (const list of this.arcs) {
+      for (const arc of list) {
+        flows[i] = arc.flow;
+        capacities[i++] = arc.capacity;
+      }
+    }
+    return { lengths, flows, capacities };
+  }
+
+  /** Back to a checkpoint: arcs added since are dropped, and every flow and capacity is as it was. */
+  rollback(to: Checkpoint): void {
+    let i = 0;
+    this.arcs.forEach((list, node) => {
+      list.length = to.lengths[node] as number;
+      for (const arc of list) {
+        arc.flow = to.flows[i] as number;
+        arc.capacity = to.capacities[i++] as number;
+      }
+    });
+  }
+
   /** A copy to try things on without disturbing this one. */
   clone(): FlowGraph {
     const copy = new FlowGraph(0);
     (copy as unknown as { arcs: Arc[][] }).arcs.push(...this.arcs.map((list) => list.map((arc) => ({ ...arc }))));
     return copy;
-  }
-
-  /** Restores every arc's flow and capacity from a copy taken earlier with `clone`. */
-  restore(from: FlowGraph): void {
-    const saved = (from as unknown as { arcs: Arc[][] }).arcs;
-    this.arcs.forEach((list, node) => {
-      list.forEach((arc, i) => {
-        const old = (saved[node] as Arc[])[i];
-        if (old) {
-          arc.flow = old.flow;
-          arc.capacity = old.capacity;
-        } else {
-          arc.flow = 0;
-          arc.capacity = 0;
-        }
-      });
-    });
   }
 
   // The breadth-first search's working space, reused from search to search
@@ -205,6 +224,12 @@ export class FlowGraph {
     }
     return false;
   }
+}
+
+export interface Checkpoint {
+  lengths: Int32Array;
+  flows: Float64Array;
+  capacities: Float64Array;
 }
 
 export interface ArcHandle {

@@ -285,7 +285,7 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
     const want = group.map((g) => ({ ...g }));
     for (;;) {
       if (want.every((w) => w.count === 0)) return;
-      const before = graph.clone();
+      const before = graph.checkpoint();
       const arcs = want.map(({ plan, count }) =>
         plan.loads.slice(plan.running, plan.running + count).map((l) => (l.kw > 0 ? graph.addArc(plan.node, SINK, l.kw) : undefined)),
       );
@@ -303,7 +303,7 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
         return;
       }
       // Drop the last item of the most recently built module that came up short, and try again.
-      graph.restore(before);
+      graph.rollback(before);
       (want[short] as { count: number }).count -= 1;
     }
   };
