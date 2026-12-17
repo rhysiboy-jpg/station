@@ -11,7 +11,8 @@ export type ModuleId = number;
  * A module still joining the station (campaign): docking, it joins nothing;
  * docked but waiting for its hook-up spacewalk, only air passes its hatch.
  */
-export type Attachment = { stage: "docking"; until: number } | { stage: "hook-up" };
+/** Docking until a tick; `ticks` is its full length when it isn't DOCKING_TICKS, as a slower re-berth (#223). */
+export type Attachment = { stage: "docking"; until: number; ticks?: number } | { stage: "hook-up" };
 
 export interface PlacedModule extends Placement {
   id: ModuleId;

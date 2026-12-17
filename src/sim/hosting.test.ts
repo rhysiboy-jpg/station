@@ -9,6 +9,7 @@ import {
   contractById,
   createCampaign,
   DOCKING_TICKS,
+  dockingPortsFreeAt,
   dockingSpots,
   failureOf,
   freeDockingPorts,
@@ -198,5 +199,22 @@ describe("a save mid-visit", () => {
       if (!loaded.ok) continue;
       expect(advance(loaded.station, TICKS_PER_ORBIT + 5)).toEqual(advance(s, TICKS_PER_ORBIT + 5));
     }
+  });
+});
+
+describe("the docking port forecast (#223)", () => {
+  it("counts a Host contract's guests on their way, and frees their port when their stay is done", () => {
+    const start = createCampaign(1);
+    expect(dockingPortsFreeAt(start, hostArrival(0))).toBe(1);
+    const s = accepted(payload, start);
+    // On their way: they take the free port when they arrive, not before.
+    expect(dockingPortsFreeAt(s, hostArrival(0) - 1)).toBe(1);
+    expect(dockingPortsFreeAt(s, hostArrival(0))).toBe(0);
+    // Docked: the port comes free once the stay is done.
+    const aboard = docked(s);
+    const stayed = campaign(aboard).contracts[0]?.host?.stayed ?? 0;
+    const leaves = aboard.tick + 2 * TICKS_PER_ORBIT - stayed;
+    expect(dockingPortsFreeAt(aboard, leaves - 1)).toBe(0);
+    expect(dockingPortsFreeAt(aboard, leaves)).toBe(1);
   });
 });

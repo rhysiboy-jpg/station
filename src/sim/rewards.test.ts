@@ -9,6 +9,7 @@ import {
   contractById,
   createCampaign,
   DOCKING_TICKS,
+  moduleWaitsOf,
   checkPlacement,
   dockingSpots,
   EQUIPMENT_TYPES,
@@ -245,5 +246,10 @@ describe("the BEAM story contract", () => {
     const module = docking.modules.find((m) => m.type === "expandable");
     const until = module?.attachment?.stage === "docking" ? module.attachment.until : 0;
     expect(until - docking.tick).toBeGreaterThan(DOCKING_TICKS);
+    // Its progress runs from 0 to 100% over the slower re-berth (#223).
+    const progress = (s: Station) => moduleWaitsOf(s).find((w) => w.moduleId === module?.id)?.progress;
+    expect(progress(docking)).toBe(0);
+    expect(progress({ ...docking, tick: docking.tick + (until - docking.tick) / 2 })).toBeCloseTo(0.5);
+    expect(loadStation(saveStation(docking))).toEqual({ ok: true, station: docking });
   });
 });

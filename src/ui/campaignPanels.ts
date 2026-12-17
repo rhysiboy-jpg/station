@@ -23,7 +23,7 @@ import {
   stationReadings,
 } from "../sim";
 import { contractCards, money, sponsorsPage, type CardAction, type CardLine, type ContractCard, type ShownOffer } from "./contractCards";
-import { chooseVehicle, chooseWindow, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
+import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { currentGuideStep } from "./chapterPanel";
 import { patch } from "./patch";
 
@@ -307,6 +307,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   });
 
   function renderPlanner(station: Station): void {
+    plan = currentPlan(station, plan);
     const view = planView(station, plan);
     orderCommand = view.command;
     const row = (r: PlanRow) =>

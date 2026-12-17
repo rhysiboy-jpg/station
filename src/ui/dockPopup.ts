@@ -2,7 +2,7 @@
 // crew capsule), it lists the free docking ports. Pointing at one previews
 // where the spacecraft would sit; picking one docks it there. "Later" leaves it
 // waiting in orbit, and Dock… in Launches brings the pop-up back.
-import { dockingSpots, equipmentCount, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
+import { dockingSpots, equipmentCount, isPayload, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
 
 export interface DockPopupActions {
   current(): Station;
@@ -76,7 +76,7 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
       // A Host contract's visitors (#147).
       title.textContent = "Dock the visitors' capsule";
       text.textContent = `${arrival.visitors} ${arrival.visitors === 1 ? "visitor is" : "visitors are"} waiting in orbit. Their stay starts once they've docked, and they leave in their capsule when it's done, freeing the port. The contract's clock is running.`;
-    } else if (arrival.module === "payload") {
+    } else if (isPayload(arrival.module)) {
       title.textContent = "Dock the payload";
       text.textContent = "A sponsor's payload is waiting in orbit. Dock it where it can be powered, cooled and linked to an antenna: its stay starts once it has docked, and it leaves when it's done, freeing the port. The contract's clock is running.";
     } else if (arrival.crew) {

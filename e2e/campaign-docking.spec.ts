@@ -2,6 +2,7 @@
 import {
   advance,
   applyCommand,
+  contractById,
   createCampaign,
   DOCKING_TICKS,
   dockingSpots,
@@ -267,4 +268,48 @@ test("Skip to next (#205) won't start while a Decision waits", async ({ page }) 
   await page.locator("#skip-next").click();
   await expect(page.locator("#message")).toContainText("Can't skip ahead: A Decision is waiting.");
   await expect(page.locator("#skip-next")).toHaveAttribute("aria-pressed", "false");
+});
+
+// The planner and docking ports see the Escalation, every arrival, and both payloads (#223).
+
+test("in a campaign, the planner never picks a vehicle the Escalation grounds, and says so", async ({ page }) => {
+  const base = createCampaign(7);
+  const escalating = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), escalation: { bloc: "aster" as const, at: 0, length: 100_000, began: true } } };
+  await load(page, escalating, "escalating.json");
+  const planner = (await win(page, "launches")).locator("#planner");
+  // Seven lab racks: 3,500 kg, too heavy for the light cargo vehicle; the medium one is grounded.
+  for (let i = 0; i < 7; i++) await planner.getByRole("button", { name: "More: Lab rack" }).click();
+  await expect(planner.locator("#planner-vehicle")).toHaveText("Module carrier: the medium cargo vehicle is grounded by the Escalation.");
+});
+
+test("in a campaign, changing a launch ends once it has lifted off", async ({ page }) => {
+  const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
+  const ordered = play(createCampaign(7), { type: "order-launch", vehicle: "light-cargo", window, manifest: { equipment: { battery: 1 }, food: 0, water: 0 } });
+  await load(page, advance(ordered, window - 30), "lifting.json");
+  const launches = await win(page, "launches");
+  await launches.getByRole("button", { name: "Change" }).click();
+  await expect(launches.locator("#planner-title")).toHaveText("Change a launch");
+  await page.locator('[data-speed="1"]').click();
+  await expect(launches.locator("#planner-title")).toHaveText("Plan a launch", { timeout: 15_000 });
+  await expect(launches.locator("#planner")).toContainText("That launch has lifted off: there's nothing left to change.");
+});
+
+test("in a campaign, the planner counts a Host contract's guests on their way against the docking ports", async ({ page }) => {
+  // The payload of a Host contract accepted at the start arrives with a launch ordered for the same window.
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const host = contractById("beam-test");
+  const offered = { ...base, campaign: { ...c, board: [{ offerId: 9, contract: host }] } };
+  await load(page, play(offered, { type: "accept-contract", offerId: 9 }), "guests.json");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-ports")).toHaveText("0");
+});
+
+test("in a campaign, a large payload is docked as a payload, not a cargo ship", async ({ page }) => {
+  const base = createCampaign(7);
+  const waiting = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "large-payload" as const, hostFor: 5 }], nextArrivalId: 2 } };
+  await load(page, waiting, "payload.json");
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  await expect(page.getByRole("dialog", { name: "Dock the payload" })).toContainText("A sponsor's payload is waiting in orbit");
 });

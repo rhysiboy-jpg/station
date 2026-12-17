@@ -450,6 +450,11 @@ describe("when docking ports run out", () => {
     expect(dockingPortsFreeAt(alone, leaves - 1)).toBe(0);
     expect(dockingPortsFreeAt(alone, leaves)).toBe(1);
     expect(dockingPortsFreeAt(createCampaign(1), 0)).toBe(1);
+    // A rotation's old escape vehicle goes home once the handover is done, freeing its port (#223).
+    const start = createCampaign(1);
+    const handover = { ...start, campaign: { ...campaign(start), decisions: [{ id: 1, capsuleId: 99, rotation: { crew: 2, handoverUntil: 500, leaving: null } }] } };
+    expect(dockingPortsFreeAt(handover, 499)).toBe(1);
+    expect(dockingPortsFreeAt(handover, 500)).toBe(2);
   });
 });
 

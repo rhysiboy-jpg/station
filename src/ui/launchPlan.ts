@@ -90,8 +90,13 @@ export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = G
 const lower = (vehicle: LaunchVehicleId) => LAUNCH_VEHICLES[vehicle].name.toLowerCase();
 
 /** Why the cheapest vehicle that fits is that one: what on the plan needs it (#134). */
-function whyPicked(vehicle: LaunchVehicleId, m: Manifest): string {
+function whyPicked(vehicle: LaunchVehicleId, m: Manifest, station: Station): string {
   const name = LAUNCH_VEHICLES[vehicle].name;
+  // A cheaper vehicle that could carry it, but the Escalation grounds (#223).
+  const grounded = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).find(
+    (id) => escalationGrounds(station.campaign, id) && vehicleCannotCarry(id, m) === null && vehiclePrice(id, station.campaign) < vehiclePrice(vehicle, station.campaign),
+  );
+  if (grounded) return `${name}: the ${lower(grounded)} is grounded by the Escalation.`;
   if (m.crew) return `${name}: carries ${m.crew} crew.`;
   if (m.module) return `${name}: carries the ${MODULE_TYPES[m.module].name.toLowerCase()}.`;
   // The nearest cheaper vehicle that would have flown it but for its mass.
@@ -111,6 +116,17 @@ export const planFor = (launch: LaunchReport): Plan => ({
   window: launch.window,
   manifest: structuredClone(launch.manifest),
 });
+
+/**
+ * The plan as it stands now: changing a launch ends once that launch has
+ * lifted off or is no longer ordered (#223), saying so.
+ */
+export function currentPlan(station: Station, plan: Plan): Plan {
+  if (plan.launchId === null) return plan;
+  const launch = station.campaign?.launches.find((l) => l.id === plan.launchId);
+  if (launch && station.tick < launch.window) return plan;
+  return { ...emptyPlan(), note: launch ? "That launch has lifted off: there's nothing left to change." : "That launch is no longer ordered: there's nothing left to change." };
+}
 
 /** A chosen vehicle that can't carry the new manifest goes back to the cheapest that fits, saying so. */
 function keepingFit(plan: Plan, manifest: Manifest): Plan {
@@ -225,13 +241,13 @@ export function planView(station: Station, plan: Plan): PlanView {
   const windows = c?.windows ?? [];
   // A window that has passed while planning moves to the soonest one.
   const window = plan.window !== null && windows.includes(plan.window) ? plan.window : (windows[0] ?? 0);
-  const pick = cheapestVehicle(m);
+  const pick = cheapestVehicle(m, station.campaign);
   const vehicle = plan.vehicle ?? (pick.ok ? pick.vehicle : null);
   const vehicleWhy =
     plan.vehicle !== null
       ? `${LAUNCH_VEHICLES[plan.vehicle].name}: as chosen.`
       : pick.ok
-        ? whyPicked(pick.vehicle, m)
+        ? whyPicked(pick.vehicle, m, station)
         : pick.reason === "empty-launch"
           ? "The cheapest vehicle that can carry it is picked once something is on it."
           : pick.message;

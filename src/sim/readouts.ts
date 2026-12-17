@@ -46,7 +46,8 @@ export function moduleWaitsOf(station: Station): ModuleWait[] {
   for (const m of station.modules) {
     if (m.attachment?.stage === "docking") {
       const left = Math.max(0, m.attachment.until - station.tick);
-      waits.push({ moduleId: m.id, kind: "docking", progress: 1 - left / DOCKING_TICKS, ticksLeft: left });
+      const length = m.attachment.ticks ?? DOCKING_TICKS;
+      waits.push({ moduleId: m.id, kind: "docking", progress: Math.min(1, Math.max(0, 1 - left / length)), ticksLeft: left });
       continue;
     }
     const job = c?.jobs.find((j) => j.moduleId === m.id && (j.kind === "hook-up" || j.kind === "unload"));

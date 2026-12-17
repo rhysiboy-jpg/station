@@ -1134,6 +1134,9 @@ export const HANDOVER_TICKS = 300;
 export const CARGO_SHIP = { unloadTicksPerKg: 0.1, minUnloadTicks: 60, leaveTicks: 60 } as const;
 
 /** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
+/** A sponsor's Visiting payload, of either size (#223). */
+export const isPayload = (type: ModuleTypeId): boolean => type === "payload" || type === "large-payload";
+
 export function isSpacecraft(type: ModuleTypeId): boolean {
   return MODULE_TYPES[type].ports.every((p: Port) => p.kind === "docking");
 }

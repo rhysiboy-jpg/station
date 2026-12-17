@@ -149,12 +149,19 @@ export function vehicleCannotCarry(vehicle: LaunchVehicleId, manifest: Manifest)
 /** The vehicle a plan flies on: the cheapest that can carry it, or why none can. */
 export type VehiclePick = { ok: true; vehicle: LaunchVehicleId } | { ok: false; reason: "empty-launch" | "nothing-fits"; message: string };
 
-/** The cheapest vehicle that can carry a manifest (#126); a manifest nothing can carry is refused with a reason. */
-export function cheapestVehicle(manifest: Manifest): VehiclePick {
+/**
+ * The cheapest vehicle that can carry a manifest (#126), at the price this
+ * campaign pays and never one the Escalation grounds (#223); a manifest
+ * nothing can carry is refused with a reason.
+ */
+export function cheapestVehicle(manifest: Manifest, c?: CampaignState | null): VehiclePick {
   if (manifestMass(manifest) === 0 && !manifest.crew) return { ok: false, reason: "empty-launch", message: "Put something on the launch first." };
-  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).sort((a, b) => LAUNCH_VEHICLES[a].price - LAUNCH_VEHICLES[b].price);
+  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => !escalationGrounds(c, id)).sort((a, b) => vehiclePrice(a, c) - vehiclePrice(b, c));
   const fits = ids.find((id) => vehicleCannotCarry(id, manifest) === null);
   if (fits) return { ok: true, vehicle: fits };
+  // Only a grounded vehicle could carry it.
+  const grounded = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).find((id) => escalationGrounds(c, id) && vehicleCannotCarry(id, manifest) === null);
+  if (grounded) return { ok: false, reason: "nothing-fits", message: `Only the ${LAUNCH_VEHICLES[grounded].name.toLowerCase()} can carry that, and the Escalation grounds it.` };
   // Nothing fits: either nothing carries this kind of load, or it's too heavy for all that do.
   const kind = ids.filter((id) => {
     const why = vehicleCannotCarry(id, manifest);
