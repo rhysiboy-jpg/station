@@ -198,6 +198,15 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
     }
   }
 
+  // On Hard an offline module is on no air network, so no scrubber reaches it: once its fire is out, its smoke
+  // settles at the scrubber's rate, so it can recover (#215).
+  if (offlineCutsNetworks(station)) {
+    for (const m of pressurised) {
+      const gas = air[m.id] as Air;
+      if (gas.smoke && isOffline(station, m.id) && !fireIn(station, m.id)) gas.smoke -= Math.min(SMOKE.scrubPerDay * DAYS_PER_TICK, gas.smoke);
+    }
+  }
+
   // Fans swap a little air across each connection between pressurised modules,
   // all computed from the same snapshot so the order of connections doesn't matter.
   const cut = offlineCutsNetworks(station);

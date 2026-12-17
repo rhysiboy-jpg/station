@@ -256,3 +256,34 @@ describe("load shedding (ADR 0004)", () => {
     });
   });
 });
+
+// #215: what draws nothing is never shed, and "powered" means the modules' own systems run.
+describe("power readings (#215)", () => {
+  const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 0, y: 1 }, rotation: 0 };
+  const oxygen = (moduleId: number, index: number): Command => ({ type: "fit", moduleId, mount: { kind: "slot", index }, equipment: "oxygen-generator" });
+  const withSun = () => run(createStation(), truss, solar, battery);
+
+  it("keeps solar panels and batteries running in a shortage: they draw nothing", () => {
+    const dark = { ...run(withSun(), lifeSupport, oxygen(3, 0)), tick: DAY, batteries: {} };
+    const power = powerOf(dark);
+    expect(power.modules[3]?.running.slots[0]).toBe(false);
+    expect(power.modules[2]?.running.hardpoints[0]).toBe(true);
+    expect(power.modules[1]?.running.slots[0]).toBe(true);
+  });
+
+  it("reads powered while the modules' own systems run, though tier-1 equipment is shed", () => {
+    // 6.9 kW asked of 5.4 kW of sun: every module's systems run, the lab's oxygen generator doesn't.
+    const short = run(withSun(), lifeSupport, oxygen(3, 0), oxygen(3, 1), oxygen(3, 2), { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 }, oxygen(4, 0));
+    const power = powerOf(short);
+    expect(power.modules[4]?.running.slots[0]).toBe(false);
+    expect(power.networks[0]?.powered).toBe(true);
+    expect(power.powered).toBe(true);
+  });
+
+  it("isn't powered with every module offline on Hard, where they belong to no network", () => {
+    const station = withSun();
+    const dark: Station = { ...station, difficulty: "hard", offline: station.modules.map((m) => m.id) };
+    expect(powerOf(dark).networks).toEqual([]);
+    expect(powerOf(dark).powered).toBe(false);
+  });
+});

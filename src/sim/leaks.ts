@@ -7,7 +7,7 @@
 // hole keeps falling: that's how a leak is hunted.
 import { LEAKS, MODULE_TYPES, NOMINAL_PRESSURE_KPA, PRESSURE_LIMITS } from "./content";
 import { networksOf } from "./networks";
-import type { Leak, ModuleId, Station } from "./station";
+import { isOffline, offlineCutsNetworks, type Leak, type ModuleId, type Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
 
 /** A module's air pressure, in kPa. */
@@ -33,9 +33,15 @@ interface AirSpace {
   outflow: number;
 }
 
-/** Each open air network with a volume: its pressure, evened out, and its leaks. */
+/**
+ * Each open air network with a volume: its pressure, evened out, and its leaks. On Hard an offline module is on no
+ * network, but it's still a room with air: it's its own space, so once patched it fills back up and can recover (#215).
+ */
 function airSpaces(station: Station): AirSpace[] {
-  return networksOf(station, "air").flatMap((n) => {
+  const alone = offlineCutsNetworks(station)
+    ? station.modules.filter((m) => isOffline(station, m.id) && m.attachment === undefined && volume(station, m.id) > 0).map((m) => ({ moduleIds: [m.id] }))
+    : [];
+  return [...networksOf(station, "air"), ...alone].flatMap((n) => {
     const ids = n.moduleIds.filter((id) => volume(station, id) > 0);
     const total = ids.reduce((sum, id) => sum + volume(station, id), 0);
     if (total === 0) return [];

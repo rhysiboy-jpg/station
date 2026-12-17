@@ -224,7 +224,10 @@ describe("water", () => {
   });
 
   it("lasts far longer with a powered recycler, which still loses part of what it treats", () => {
-    const base = [...powered, habitat, lifeSupport, crew(3, 4)];
+    // A radiator keeps the life support module cool enough to stay online with the recycler's heat: offline, its
+    // tank would be kept apart (#215).
+    const radiator: Command = { type: "fit", moduleId: 4, mount: { kind: "hardpoint", index: 1 }, equipment: "radiator" };
+    const base = [...powered, habitat, lifeSupport, radiator, crew(3, 4)];
     const without = lifeSupportOf(advance(run(createStation(), ...base), TICKS_PER_ORBIT * 3)).water.stored;
     const withRecycler = lifeSupportOf(
       advance(run(createStation(), ...base, fit(4, 0, "water-recycler")), TICKS_PER_ORBIT * 3),

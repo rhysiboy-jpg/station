@@ -11,3 +11,5 @@ When a **Module** goes **Offline**, its own equipment and crew are out, but what
 ## Three levels in the campaign (decided in the campaign design session)
 
 The campaign widens this setting to **Easy, Standard and Hard**. Easy gives more funding, cheaper and more frequent launches, no wear or debris and longer warning grace. Hard gives less funding, pricier and rarer launches, more frequent debris, shorter grace, offline modules that cut their networks, and a single save slot that is overwritten (ironman). Standard sits between, as designed. The sandbox keeps Standard and Hard as they are.
+
+**Recovering on Hard (#215).** Cut from every network, an offline module still has to be able to recover (Pillar 4: problems are local and recoverable). Its air is its own space: once its leaks are patched it fills back up, and once its fire is out its smoke settles at a scrubber's rate, though no scrubber reaches it.

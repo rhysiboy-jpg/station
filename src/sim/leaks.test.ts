@@ -173,3 +173,25 @@ describe("saves", () => {
     expect(older.station.pressure).toEqual({});
   });
 });
+
+// Pillar 4 on Hard (#215): an offline module is on no network, but once patched it fills back up and recovers.
+describe("on Hard", () => {
+  it("brings a module offline from low pressure back online once it's patched", () => {
+    const hard: Station = { ...built(), difficulty: "hard" };
+    const red = advance(withLeak(hard, 3, "large"), 900);
+    expect(red.offline).toContain(3);
+    const back = advance({ ...red, leaks: [] }, 2 * TICKS_PER_ORBIT);
+    expect(back.pressure[3]).toBeUndefined();
+    expect(back.offline).not.toContain(3);
+  });
+
+  it("brings a module offline from smoke back online once its fire is out", () => {
+    const hard: Station = { ...built(), difficulty: "hard" };
+    // Smoke well into red, and nothing on the network to scrub it.
+    const smoky = { ...hard, offline: [3], air: { ...hard.air, 3: { o2: 4, co2: 0, smoke: 0.1 } } };
+    expect(failureOf(smoky).modules[3]?.warnings.some((w) => w.condition === "smoke" && w.level === "red")).toBe(true);
+    const later = advance(smoky, 2 * TICKS_PER_ORBIT);
+    expect(later.air[3]?.smoke ?? 0).toBeLessThan(0.01);
+    expect(later.offline).not.toContain(3);
+  });
+});
