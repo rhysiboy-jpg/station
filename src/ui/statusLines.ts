@@ -141,10 +141,14 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     const food = foodLevel(c.cargo.food, c.foodOrbitsLeft === null ? 0 : c.cargo.food / c.foodOrbitsLeft);
     lines["food"] = { text: c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft), className: food === "ok" ? "" : LEVEL_CLASS[food] };
     // Until an orbit has measured how fast it goes, say how much there is.
-    lines["water-left"] = {
-      text: c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft),
-      className: c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
-    };
+    // None left is red (#225), as food's is.
+    lines["water-left"] =
+      c.waterAboard <= 0
+        ? { text: "none left", className: "bad" }
+        : {
+            text: c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft),
+            className: c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
+          };
     // The debris crossing's countdown (#160), until the station is through.
     const x = crossingStatus(station);
     if (x && x.phase !== "through") lines["crossing"] = crossingLine(x);

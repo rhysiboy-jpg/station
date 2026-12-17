@@ -68,6 +68,8 @@ export interface RackPicker {
   /** "" pauses it. */
   options: { value: string; label: string }[];
   current: string;
+  /** Why it can't be changed now (#225): the Long run, once started. */
+  locked?: string;
 }
 
 /**
@@ -324,14 +326,18 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     if (e.stage === "sending") {
       lines.push({ text: `✓ Passed at ${quality}. Sending results: ${e.dataSent.toFixed(1)} / ${e.dataGB} GB`, tone: "good", kind: "check" });
     } else {
-      const racks = station.modules.flatMap((m) =>
-        m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: `${m.id}:${i}`, label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])),
-      );
+      // Experiments run in lab racks fitted in a lab (#225): a rack anywhere else can't be picked.
+      const racks = station.modules
+        .filter((m) => m.type === "lab")
+        .flatMap((m) => m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: `${m.id}:${i}`, label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
+      // Quality is measured once it has run at all: then the Long run is under way.
+      const started = k.contract.experiment?.longRun === true && e.rack !== null && e.quality !== null;
       rackPicker = {
         contractId: k.id,
         label: `Rack for ${k.contract.title}`,
         options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
         current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
+        ...(started ? { locked: "The Long run can't be paused or moved once it has started." } : {}),
       };
       lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${Number.isInteger(e.rackHours) ? e.rackHours : e.rackHours.toFixed(1)} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
       // The Long run (#174): orbits of rack time left, and what threatens it.

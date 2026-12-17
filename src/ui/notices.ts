@@ -37,7 +37,7 @@ export function bindNotices(actions: NoticeActions): Notices {
   const tickerText = document.getElementById("ticker-text") as HTMLElement;
   let seenArrivals = new Set<number>();
   let docking = new Set<number>();
-  let newsSeen = 0;
+  let newsSeen = "";
   let outcomesSeen = 0;
   /** Contracts whose complication has had its notice. */
   let complicationsSeen = new Set<number>();
@@ -106,7 +106,7 @@ export function bindNotices(actions: NoticeActions): Notices {
     const c = stationReadings(station).campaign;
     seenArrivals = new Set(c?.arrivals.map((a) => a.id) ?? []);
     docking = new Set(station.modules.filter((m) => m.attachment?.stage === "docking").map((m) => m.id));
-    newsSeen = c?.news.at(-1)?.tick ?? -1;
+    newsSeen = c ? storyKey(c.news) : "";
     outcomesSeen = c?.outcomes.at(-1)?.id ?? 0;
     complicationsSeen = new Set(c?.contracts.filter((k) => k.complication !== undefined).map((k) => k.id) ?? []);
   };
@@ -183,8 +183,8 @@ export function bindNotices(actions: NoticeActions): Notices {
 
       // The ticker shows the newest story, sliding in when it changes.
       const latest = c.news.at(-1);
-      if (latest && latest.tick !== newsSeen) {
-        newsSeen = latest.tick;
+      if (latest && storyKey(c.news) !== newsSeen) {
+        newsSeen = storyKey(c.news);
         const change = latest.change === 0 ? "" : ` (${latest.change > 0 ? "+" : "−"}${Math.abs(latest.change).toFixed(0)} interest)`;
         tickerText.textContent = `${latest.text}${change}`;
         ticker.title = `${latest.text}${change} (click for money and all the news)`;
@@ -197,4 +197,13 @@ export function bindNotices(actions: NoticeActions): Notices {
       }
     },
   };
+}
+
+/**
+ * Which story the ticker last showed (#225): its tick alone would miss a second
+ * story in the same tick, such as one the player's choice made while paused.
+ */
+export function storyKey(news: readonly { tick: number; text: string }[]): string {
+  const latest = news.at(-1);
+  return latest ? `${latest.tick}:${news.length}:${latest.text}` : "";
 }

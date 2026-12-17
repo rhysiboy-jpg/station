@@ -48,3 +48,14 @@ describe("the air row with smoke in it (#225)", () => {
     expect(overlayFor("air", smoky).modules[hab.id]?.figure).toBe("Smoke 2.00");
   });
 });
+
+describe("the water row (#225)", () => {
+  it("goes red with nothing left, measured or not", () => {
+    const s = createCampaign(1);
+    const c = s.campaign as NonNullable<typeof s.campaign>;
+    const dry = { ...s, water: Object.fromEntries(s.modules.map((m) => [m.id, 0])), campaign: { ...c, cargo: { ...c.cargo, water: 0 } } };
+    expect(statusLines(dry)["water-left"]).toEqual({ text: "none left", className: "bad" });
+    const measured = { ...dry, campaign: { ...dry.campaign, waterUsedLastOrbit: 5 } };
+    expect(statusLines(measured)["water-left"]).toEqual({ text: "none left", className: "bad" });
+  });
+});

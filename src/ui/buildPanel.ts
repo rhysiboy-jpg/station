@@ -33,7 +33,7 @@ export function buildPanel(actions: BuildPanelActions): void {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.id = id;
-    button.innerHTML = `<span>${type.name}</span><small>${type.width}×${type.height} <kbd>${index + 1}</kbd></small>`;
+    button.innerHTML = `<span>${type.name}</span><small>${type.width}×${type.height} ${index < 9 ? ` <kbd>${index + 1}</kbd>` : ""}</small>`;
     button.addEventListener("click", () => actions.pickModule(id));
     modules.appendChild(button);
   });

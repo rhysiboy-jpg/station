@@ -120,12 +120,20 @@ let hoverSide: "north" | "east" | "south" | "west" | undefined;
 /** The edge of the hovered cell nearest the pointer, however far: with a tool, it picks between two hardpoints facing one cell (#225). */
 let hoverEdge: "north" | "east" | "south" | "west" | undefined;
 let pointer = { x: 0, y: 0 };
+/** Whether the pointer has been over the view yet: until then there's nothing to point at again. */
+let pointed = false;
+/** Points again at where the pointer is (#225): the view moved under it (a pan, a zoom), so the cell beneath changed. */
+let repoint = (): void => {};
 /** When the pointer last moved: the part readout waits for it to settle. */
 let hoverSince = 0;
 let readoutTimer: number | undefined;
 const READOUT_DELAY_MS = 350;
 /** How near an edge, in pixels, the pointer must be to read that edge's port. */
 const EDGE_PX = 12;
+/** However far out the view is zoomed, a port's edge takes this many screen pixels (#225). */
+const EDGE_MIN_SCREEN_PX = 4;
+/** Half a port's length along its edge, with a little give (unzoomed pixels): beside it is the port, past it the module's corner. */
+const PORT_HALF_PX = 12;
 let selectedId: number | null = null;
 /** A module a hovered contract line points out (#120), ringed until the pointer leaves the line. */
 let pointedOut: number | null = null;
@@ -308,6 +316,7 @@ function zoomAt(at: { x: number; y: number } | null, to: number): void {
   } catch {
     // Storage blocked: the zoom lasts for this visit only.
   }
+  repoint();
   dirty = true;
 }
 
@@ -329,6 +338,7 @@ function fitStation(): void {
   } catch {
     // Storage blocked: the zoom lasts for this visit only.
   }
+  repoint();
   dirty = true;
 }
 
@@ -358,8 +368,11 @@ function renderReadout(): void {
   const html = `<strong>${part.title}</strong>` + lines.map((l) => `<span class="${l.net ? `net ${l.net}` : ""}">${l.text}</span>`).join("");
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = false;
-  el.style.left = `${Math.round(pointer.x + 16)}px`;
-  el.style.top = `${Math.round(pointer.y + 16)}px`;
+  // Beside the pointer, but kept inside the window (#225): flipped to the other side near an edge.
+  const right = pointer.x + 16 + el.offsetWidth > window.innerWidth - 8;
+  const below = pointer.y + 16 + el.offsetHeight > window.innerHeight - 8;
+  el.style.left = `${Math.max(8, Math.round(right ? pointer.x - 16 - el.offsetWidth : pointer.x + 16))}px`;
+  el.style.top = `${Math.max(8, Math.round(below ? pointer.y - 16 - el.offsetHeight : pointer.y + 16))}px`;
 }
 
 
@@ -468,6 +481,8 @@ function endSkip(why: string | null): void {
 
 /** Shows an overlay, or hides it if it is already showing. */
 function toggleOverlay(kind: OverlayKind): void {
+  // The Wear overlay is there once wear runs, from chapter 4 (#164): its key does nothing before (#225).
+  if (kind === "wear" && overlay !== "wear" && !wearRuns(station)) return;
   overlay = overlay === kind ? null : kind;
   if (overlay) usedOverlay = true;
   for (const button of overlaysEl.querySelectorAll<HTMLButtonElement>("button")) {
@@ -686,6 +701,7 @@ async function start(): Promise<void> {
 
   /** Points at a spot in the view (CSS pixels): the cell, and the edge if near one. */
   const pointTo = (x: number, y: number): void => {
+    pointed = true;
     const o = origin();
     const cell = CELL * zoom;
     hover = { x: Math.floor((x - o.x) / cell), y: Math.floor((y - o.y) / cell) };
@@ -698,9 +714,20 @@ async function start(): Promise<void> {
       { side: "north" as const, d: ly },
       { side: "south" as const, d: CELL - ly },
     ].sort((a, b) => a.d - b.d);
-    hoverSide = edges[0] && edges[0].d <= EDGE_PX ? edges[0].side : undefined;
+    // A port's edge counts only beside its middle, not in a module's corners, and
+    // takes at least a few screen pixels however far out the view is zoomed (#225).
+    const near = Math.min(CELL / 3, Math.max(EDGE_PX, EDGE_MIN_SCREEN_PX / zoom));
+    const along = edges[0] && (edges[0].side === "west" || edges[0].side === "east" ? ly : lx);
+    const besideMiddle = along !== undefined && Math.abs(along - CELL / 2) <= PORT_HALF_PX;
+    hoverSide = edges[0] && edges[0].d <= near && besideMiddle ? edges[0].side : undefined;
     hoverEdge = edges[0]?.side;
     pointer = { x, y };
+  };
+  repoint = () => {
+    if (!pointed) return;
+    pointTo(pointer.x, pointer.y);
+    hoverSince = performance.now();
+    dirty = true;
   };
 
   app.stage.on("pointermove", (e: FederatedPointerEvent) => {
@@ -1025,6 +1052,7 @@ bindKeyboard({
   pan: (dx, dy) => {
     camera.x -= dx * PAN_STEP;
     camera.y -= dy * PAN_STEP;
+    repoint();
   },
   zoom: (step) => zoomAt(null, step > 0 ? zoom * ZOOM_STEP : zoom / ZOOM_STEP),
   fit: () => fitStation(),

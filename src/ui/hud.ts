@@ -421,7 +421,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const campaign = stationReadings(station).campaign;
     if (campaign && module.crew > 0) {
       const working = campaign.jobs.filter((j) => j.workersFrom.includes(module.id));
-      const tending = module.crew - working.length;
+      // Two spacewalkers can both come from this module (#225): count crew, not jobs.
+      const tending = module.crew - (campaign.crewOnJobs[module.id] ?? 0);
       const doing = working.map((j) => {
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
         if (j.kind === "find-leak") return "searching for a leak";

@@ -33,6 +33,17 @@ describe("the Contracts button", () => {
   });
 });
 
+describe("a Retainer past its minimum term (#225)", () => {
+  it("lists last, says it's free to end, and doesn't fill the button", () => {
+    const free = { ...running("Weather watch", 1, 0), retainer: { perOrbit: 2, freeFrom: 0, free: true, lapses: 0 } } as Contracts[number];
+    const p = contractsProgress([free, running("Sleep study", 0.3, 4)]);
+    expect(p.list.map((l) => l.title)).toEqual(["Sleep study", "Weather watch"]);
+    expect(p.list[1]).toMatchObject({ detail: "free to end" });
+    expect(p.fill).toBeCloseTo(0.3);
+    expect(contractsProgress([free]).fill).toBeNull();
+  });
+});
+
 describe("the Launches button", () => {
   it("is empty with nothing on its way", () => {
     expect(launchesProgress([])).toEqual({ fill: null, alert: false, list: [] });

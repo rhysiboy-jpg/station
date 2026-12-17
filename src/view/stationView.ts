@@ -7,6 +7,7 @@ import {
   footprintOf,
   hardpointsOf,
   isDamaged,
+  mountKey,
   isSpacecraft,
   MODULE_TYPES,
   portsOf,
@@ -102,6 +103,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.slots, m.hardpoints, m.attachment?.stage ?? null]),
     station.closedHatches,
     station.damaged,
+    station.burntOut,
     station.fires.map((f) => [f.moduleId, f.size]),
     options.removing ?? null,
     options.selected ?? null,
@@ -180,14 +182,14 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       else if (hardpoint.blocked || hardpoint.taken) layer.addChild(drawBlocked(hardpoint));
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
-    layer.addChild(drawSlots(module));
+    layer.addChild(drawSlots(station, module));
     // A fire (#165): flames on the module, bigger when large.
     const fire = station.fires.find((f) => f.moduleId === module.id);
     if (fire) layer.addChild(drawFire(module, fire.size));
     const joining =
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
-    const label = drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : joining || options.overlay?.modules[module.id]);
+    const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]));
     label.alpha = options.labels ?? 1;
     if (label.alpha > 0) layer.addChild(label);
   }
@@ -336,14 +338,33 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
 /** How far a module's overlay figure keeps inside its outline. */
 const FIGURE_INSET = 5;
 
-/** Internal slots as a row of small pips along the module's top-left edge. */
-function drawSlots(module: PlacedModule): Graphics {
+/**
+ * The figure a module's label shows: OFFLINE, or BURNT OUT for a module a fire
+ * burnt out (#166, #225); else a timed wait's, or the overlay's.
+ */
+export function moduleFigure(
+  station: Station,
+  module: PlacedModule,
+  status: { level?: string; offline: boolean } | undefined,
+  joining?: { figure?: string; figureColour?: number },
+  overlay?: { figure?: string; figureColour?: number },
+): { figure?: string; figureColour?: number } | undefined {
+  if (station.burntOut.includes(module.id)) return { figure: "BURNT OUT", figureColour: palette.danger };
+  if (status?.offline) return { figure: "OFFLINE", figureColour: palette.danger };
+  return joining ?? overlay;
+}
+
+/** Internal slots as a row of small pips along the module's top-left edge; a damaged one (#158, #225) in red, crossed. */
+function drawSlots(station: Station, module: PlacedModule): Graphics {
   const { left, top } = bounds(module);
   const g = new Graphics();
   module.slots.forEach((equipment, i) => {
     const x = left + 5 + i * 9;
     const y = top + 5;
-    if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentLook(equipment).colour });
+    if (equipment && station.damaged.includes(mountKey(module.id, { kind: "slot", index: i }))) {
+      g.rect(x, y, 6, 6).fill({ color: palette.danger });
+      g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
+    } else if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentLook(equipment).colour });
     else g.rect(x + 0.5, y + 0.5, 5, 5).stroke({ width: 1, color: palette.hardpointFree });
   });
   return g;

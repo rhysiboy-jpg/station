@@ -69,7 +69,7 @@ export function createBanners(actions: { pause(by: string): void; resume(by: str
               button.addEventListener("click", () => actions.restore(start.save, 0));
               backups.append(button);
             }
-            for (const backup of readBackups().filter((b) => b.orbit < orbit).reverse()) {
+            for (const backup of readBackups(station.campaign.seed).filter((b) => b.orbit < orbit).reverse()) {
               const button = document.createElement("button");
               button.type = "button";
               button.textContent = `Back to orbit ${backup.orbit}`;

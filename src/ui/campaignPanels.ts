@@ -603,7 +603,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
   const p = card.rackPicker;
   const picker = p
     ? [
-        `<li><select data-experiment="${p.contractId}" aria-label="${p.label}">` +
+        `<li><select data-experiment="${p.contractId}" aria-label="${p.label}"${p.locked ? ` disabled title="${p.locked}"` : ""}>` +
           p.options.map((o) => `<option value="${o.value}"${o.value === p.current ? " selected" : ""}>${o.label}</option>`).join("") +
           `</select></li>`,
       ]

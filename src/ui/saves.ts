@@ -33,15 +33,19 @@ const BACKUPS_KEY = "orbitwright.campaign.backups";
 const BACKUPS_KEPT = 3;
 
 export interface Backup {
+  /** The campaign's seed (#225): another campaign's backups aren't offered. */
+  seed: number;
   orbit: number;
   save: string;
 }
 
-/** Campaign backups, oldest first: one per orbit, from before anything went wrong for good. */
-export function readBackups(): Backup[] {
+/** This campaign's backups, oldest first: one per orbit, from before anything went wrong for good. */
+export function readBackups(seed: number): Backup[] {
   try {
     const parsed = JSON.parse(localStorage.getItem(BACKUPS_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? (parsed as Backup[]).filter((b) => typeof b?.orbit === "number" && typeof b?.save === "string") : [];
+    return Array.isArray(parsed)
+      ? (parsed as Backup[]).filter((b) => b?.seed === seed && typeof b.orbit === "number" && typeof b.save === "string")
+      : [];
   } catch {
     return [];
   }
@@ -83,11 +87,13 @@ function writeBackup(station: Station): void {
   writeChapterSave(station);
   if (!station.campaign || station.abandoned) return;
   const orbit = orbitOf(station).orbit;
-  const backups = readBackups();
-  if (station.tick === 0) backups.length = 0;
+  const seed = station.campaign.seed;
+  const backups = station.tick === 0 ? [] : readBackups(seed);
   if (backups.at(-1)?.orbit === orbit) return;
+  // Gone back to an earlier orbit (#225): the backups after it are of a past that didn't happen.
+  const before = backups.filter((b) => b.orbit < orbit);
   try {
-    localStorage.setItem(BACKUPS_KEY, JSON.stringify([...backups, { orbit, save: saveStation(station) }].slice(-BACKUPS_KEPT)));
+    localStorage.setItem(BACKUPS_KEY, JSON.stringify([...before, { seed, orbit, save: saveStation(station) }].slice(-BACKUPS_KEPT)));
   } catch {
     // Storage full or blocked: no backups, as with autosave.
   }

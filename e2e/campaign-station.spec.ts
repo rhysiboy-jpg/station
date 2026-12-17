@@ -17,6 +17,7 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { statusLines } from "../src/ui/statusLines";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
+import { pixelAt } from "./pixels";
 
 test.use({ start: "start screen" });
 
@@ -103,6 +104,23 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await clickCell(page, hardpoint.x + (step[0] ?? 0), hardpoint.y + (step[1] ?? 0));
   await expect((await win(page, "jobs"))).toContainText("Install antenna");
   await expect(page.locator("#message")).toContainText("spacewalk");
+});
+
+test("the inspector counts both spacewalkers from one module: none left to tend racks (#225)", async ({ page }) => {
+  const base = createCampaign(1);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const stocked = { ...base, campaign: { ...c, cargo: { ...c.cargo, equipment: { antenna: 1 } } } };
+  const habitat = stocked.modules.find((m) => m.type === "habitat");
+  const hardpoint = habitat && hardpointsOf(stocked, habitat).find((h) => !h.blocked && !h.taken && !h.equipment);
+  if (!habitat || !hardpoint) throw new Error("no free hardpoint on the habitat");
+  const queued = applyCommand(stocked, { type: "queue-install", moduleId: habitat.id, mount: { kind: "hardpoint", index: hardpoint.index }, equipment: "antenna" });
+  if (!queued.ok) throw new Error(queued.message);
+  await load(page, advance(queued.station, 20), "spacewalk.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#inspector h2")).toHaveText("Habitat");
+  await expect(page.locator("#inspector")).toContainText("spacewalk: installing antenna");
+  await expect(page.locator("#inspector")).not.toContainText("free to tend racks");
 });
 
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
@@ -330,6 +348,57 @@ test("smoke turns the Air chip red and names itself; a closed docking-port hatch
   await page.mouse.move(5, 450);
   await pointAt(page, 0, 0, -21, 0);
   await expect(page.locator("#readout")).toContainText("Docking port · hatch closed");
+});
+
+test("a click in a module's corner selects it; only beside a port's middle is it a hatch, even zoomed out (#225)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.waitForTimeout(3100);
+  // The docking hub's bottom-left corner: near its south hatch and its west docking port, beside neither's middle.
+  await clickCell(page, 0, 0, -20, 20);
+  await expect(page.locator("#inspector h2")).toHaveText("Docking hub");
+  await expect(page.locator("#message")).not.toHaveText(/Hatch closed/);
+  await page.keyboard.press("Escape");
+  // Zoomed right out, the hatch still takes a few pixels either side of the edge.
+  for (let i = 0; i < 6; i++) await page.keyboard.press("-");
+  await page.waitForTimeout(300);
+  const zoom = Number(await page.locator("#view").getAttribute("data-zoom"));
+  expect(zoom).toBeLessThan(0.5);
+  // 3.5 screen pixels inside the habitat's top edge, below the hub's south hatch.
+  await pointAt(page, 0, 1, 0, -24 + 3.5 / zoom);
+  await expect(page.locator("#message")).toHaveText(/Hatch: click to close it/);
+});
+
+test("a damaged slot's equipment is marked on the station, as a damaged hardpoint's is (#225)", async ({ page }) => {
+  const base = createCampaign(1);
+  const habitat = base.modules.find((m) => m.type === "habitat");
+  if (!habitat) throw new Error("no habitat");
+  const fitted = { ...base, modules: base.modules.map((m) => (m.id === habitat.id ? { ...m, slots: m.slots.map((x, i) => (i === 0 ? ("battery" as const) : x)) } : m)) };
+  const marked = async () => {
+    // The first slot's pip: 5 to 11 pixels in from the habitat's inset corner, at (0, 1).
+    const [r, g, b] = await pixelAt(page, 0, 1, -24 + 6 + 8, -24 + 6 + 8);
+    return r > 150 && r > g + 60 && r > b + 60;
+  };
+  await load(page, fitted, "fitted.json");
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450);
+  expect(await marked()).toBe(false);
+  await page.locator("#import-file").setInputFiles({ name: "damaged.json", mimeType: "application/json", buffer: Buffer.from(saveStation({ ...fitted, damaged: [`${habitat.id}:s0`] })) });
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450);
+  await expect.poll(marked).toBe(true);
+});
+
+test("with no water left the Water chip says so, in red (#225)", async ({ page }) => {
+  const s = createCampaign(1);
+  const c = s.campaign as NonNullable<Station["campaign"]>;
+  const dry = { ...s, water: Object.fromEntries(s.modules.map((m) => [m.id, 0])), campaign: { ...c, cargo: { ...c.cargo, water: 0 } } };
+  await load(page, dry, "dry.json");
+  await page.locator('[data-speed="0"]').click();
+  const chip = page.locator('[data-system="water"] .chip-value');
+  await expect(chip).toHaveText("none left");
+  await expect(chip).toHaveClass(/bad/);
 });
 
 test("a leak shows in the alerts with its time to red, and in the module's pressure reading (#155)", async ({ page }) => {
