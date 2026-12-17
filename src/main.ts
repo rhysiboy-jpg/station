@@ -45,7 +45,8 @@ import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { alarmBetween, speedAfter } from "./ui/alarms";
-import { cantSkip, skipping, skipStop } from "./ui/skip";
+import { cantSkip, skipStop } from "./ui/skip";
+import { clock } from "./ui/clock";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -98,7 +99,10 @@ let station: Station = createStation();
 let tool: Tool = null;
 /** Pausing for Decisions: one rule, fed by what's waiting each frame (#91). */
 const decisionPause = pauseForDecisions();
-const skip = skipping();
+/** Speed, pause and Skip to next: one controller (#224). */
+const time = clock();
+/** Pop-ups and briefings open that must be answered: Skip to next waits for them (#224). */
+const waitingOn = new Set<string>();
 const PAUSE_KEY = "orbitwright.pauseDecisions";
 const pauseSettingOn = (): boolean => {
   try {
@@ -131,7 +135,6 @@ document.addEventListener("pointerover", (e) => {
     dirty = true;
   }
 });
-let speed = 1;
 let overlay: OverlayKind | null = null;
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
@@ -253,7 +256,8 @@ function replaceStation(next: Station): void {
   banners.reset(next);
   notices.reset(next);
   decisionPause.reset();
-  skip.cancel();
+  time.reset();
+  waitingOn.clear();
   if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
@@ -387,34 +391,58 @@ function setTool(next: Tool): void {
   dirty = true;
 }
 
-/** The player (or a pop-up) chose a speed. Playing on while Decisions wait puts them off; a skip is over. */
+/** The player chose a speed by hand. Playing on while Decisions wait puts them off; a skip is over. */
 function setSpeed(next: number): void {
-  skip.cancel();
   decisionPause.playerChose(next, waitingDecisions(station));
-  applySpeed(next);
+  time.choose(next);
+  showSpeed();
 }
 
-function applySpeed(next: number): void {
-  speed = next;
+/** Space: pause, or resume the speed it was paused from (#224). */
+function togglePause(): void {
+  const next = time.togglePause();
+  decisionPause.playerChose(next, waitingDecisions(station));
+  showSpeed();
+}
+
+/** The speed buttons show the clock's speed; Skip to next shows while skipping. */
+function showSpeed(): void {
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
-    button.setAttribute("aria-pressed", String(!skip.active() && Number(button.dataset.speed) === speed));
+    button.setAttribute("aria-pressed", String(!time.skipping() && Number(button.dataset.speed) === time.speed()));
   }
-  document.getElementById("skip-next")?.setAttribute("aria-pressed", String(skip.active()));
+  document.getElementById("skip-next")?.setAttribute("aria-pressed", String(time.skipping()));
+  dirty = true;
+}
+
+/**
+ * A pop-up or briefing that must be answered opened (#224): Skip to next waits
+ * for it, and it pauses the clock (a Decision's pop-up only with the setting on).
+ */
+function popupOpened(by: string, pauses = true): void {
+  waitingOn.add(by);
+  if (pauses) time.hold(by);
+  showSpeed();
+}
+/** It closed: once nothing holds the clock, the earlier speed comes back. */
+function popupClosed(by: string): void {
+  if (!waitingOn.delete(by)) return;
+  time.release(by);
+  showSpeed();
 }
 
 /** Skip to next (#205): top speed until something needs the player. Pressed again while skipping, it stops. */
 function skipToNext(): void {
-  if (skip.active()) return endSkip(null);
-  const why = cantSkip(station, decisionPause.facing(waitingDecisions(station)).length);
+  if (time.skipping()) return endSkip(null);
+  const why = cantSkip(station, decisionPause.facing(waitingDecisions(station)).length, waitingOn.size > 0);
   if (why) return say(`Can't skip ahead: ${why}`, true);
-  applySpeed(skip.start(speed));
+  time.startSkip();
+  showSpeed();
 }
 
 /** Ends a skip, back at the speed it started from, saying why it stopped. */
 function endSkip(why: string | null): void {
-  const was = skip.stop();
-  if (was === null) return;
-  applySpeed(was);
+  if (time.endSkip() === null) return;
+  showSpeed();
   if (why) say(`Skipped to orbit ${orbitOf(station).orbit}: ${why}.`);
 }
 
@@ -734,11 +762,11 @@ async function start(): Promise<void> {
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second.
   let pending = 0;
   app.ticker.add((ticker) => {
-    pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * speed;
+    pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * time.speed();
     // Ticks run until the frame's time budget is spent (#188); the rest carry over, never more than a frame's worth.
     const wanted = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
     // While skipping, ticks stop at the first one that needs the player.
-    const { station: next, ran: ticks, stopped } = runTicks(station, wanted, undefined, undefined, skip.active() ? skipStop : undefined);
+    const { station: next, ran: ticks, stopped } = runTicks(station, wanted, undefined, undefined, time.skipping() ? skipStop : undefined);
     pending = stopped ? 0 : Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
     if (ticks > 0) {
       const before = station;
@@ -748,16 +776,15 @@ async function start(): Promise<void> {
         dirty = true;
       }
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
-      const slowed = speedAfter(alarmBetween(before, station), speed);
-      if (slowed !== speed) applySpeed(slowed);
+      const speed = time.speed();
+      if (time.alarm(speedAfter(alarmBetween(before, station), speed)) !== speed) showSpeed();
       moved = true;
     }
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
-    const paused = decisionPause.update(waitingDecisions(station), speed, pauseSettingOn());
-    if (paused !== null) {
-      applySpeed(paused);
-      dirty = true;
-    }
+    const speed = time.speed();
+    if (decisionPause.update(waitingDecisions(station), pauseSettingOn())) time.hold("decisions");
+    else time.release("decisions");
+    if (time.speed() !== speed) showSpeed();
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
     const nextDock = decisionPause.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
     if (nextDock && !dockPopup.isOpen() && station.campaign) {
@@ -766,7 +793,7 @@ async function start(): Promise<void> {
     }
     // Time moving updates the panels at most a few times a second above 1× (#187);
     // anything the player does updates them at once.
-    if (dirty || (moved && performance.now() - panelsAt >= (speed > 1 ? PANEL_INTERVAL_MS : 0))) render();
+    if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
     // Free docking ports and red modules pulse: keep drawing the view.
     else if (moved || spacecraftWaiting() || anyRed(station)) renderView();
   });
@@ -776,8 +803,8 @@ async function start(): Promise<void> {
 }
 
 const chapterPanel = bindChapterPanel({
-  pause: () => setSpeed(0),
-  resume: () => setSpeed(1),
+  pause: () => popupOpened("briefing"),
+  resume: () => popupClosed("briefing"),
   turn: () => {
     toolbar.close();
     attitudePopup.open();
@@ -869,7 +896,8 @@ const crewPopup = bindCrewPopup({
 });
 const attitudePopup = bindAttitudePopup({
   current: () => station,
-  pause: () => setSpeed(0),
+  pause: () => popupOpened("attitude", pauseSettingOn()),
+  resume: () => popupClosed("attitude"),
   choose: (attitude) => {
     const first = station.campaign?.attitude === undefined;
     if (!run({ type: "set-attitude", attitude })) return false;
@@ -878,7 +906,8 @@ const attitudePopup = bindAttitudePopup({
   },
 });
 const rolesPopup = bindRolesPopup({
-  pause: () => setSpeed(0),
+  pause: () => popupOpened("roles", pauseSettingOn()),
+  resume: () => popupClosed("roles"),
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
     say("Roles assigned. New crew bring theirs with them: choose them in the launch planner.");
@@ -886,7 +915,8 @@ const rolesPopup = bindRolesPopup({
   },
 });
 const shelterPopup = bindShelterPopup({
-  pause: () => setSpeed(0),
+  pause: () => popupOpened("shelter", pauseSettingOn()),
+  resume: () => popupClosed("shelter"),
   shelter: () => {
     if (!run({ type: "shelter" })) return false;
     say("The crew are sheltering in the escape vehicles until the pass is over.");
@@ -927,7 +957,8 @@ document.getElementById("cargo")?.addEventListener("click", (e) => {
 });
 
 const banners = createBanners({
-  pause: () => setSpeed(0),
+  pause: (by) => popupOpened(by),
+  resume: (by) => popupClosed(by),
   changed: () => (dirty = true),
   restore: (save) => {
     const loaded = loadStation(save);
@@ -944,16 +975,9 @@ buildPanel({
   toggleOverlay,
 });
 
-let lastSpeed = 1;
 bindKeyboard({
   undo: () => run({ type: "undo" }),
-  togglePause: () => {
-    if (speed === 0) setSpeed(lastSpeed);
-    else {
-      lastSpeed = skip.active() ? skip.stop() || 1 : speed;
-      setSpeed(0);
-    }
-  },
+  togglePause,
   skipToNext,
   rotate: () => (rotation = ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % 4] as Rotation),
   toggleOverlay,

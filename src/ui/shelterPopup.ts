@@ -32,7 +32,10 @@ export function shelterPrompt(station: Station): ShelterPrompt | null {
 export interface ShelterPopupActions {
   /** Shelter the crew; false if the game refused (it says why). */
   shelter(): boolean;
+  /** Pause through the clock while it's open (#224). */
   pause(): void;
+  /** It's closed: the clock may resume. */
+  resume(): void;
 }
 
 export function bindShelterPopup(actions: ShelterPopupActions): { render(station: Station): void } {
@@ -43,11 +46,15 @@ export function bindShelterPopup(actions: ShelterPopupActions): { render(station
   const working = new Set<number>();
   let pass: number | null = null;
   document.getElementById("shelter-popup-shelter")?.addEventListener("click", () => {
-    if (actions.shelter()) popup.hidden = true;
+    if (actions.shelter()) {
+      popup.hidden = true;
+      actions.resume();
+    }
   });
   document.getElementById("shelter-popup-work")?.addEventListener("click", () => {
     if (pass !== null) working.add(pass);
     popup.hidden = true;
+    actions.resume();
   });
   return {
     render(station) {
@@ -55,6 +62,7 @@ export function bindShelterPopup(actions: ShelterPopupActions): { render(station
       // It waits for the chapter's briefing to be read.
       const briefing = document.getElementById("briefing");
       if (!prompt || working.has(prompt.pass) || (briefing && !briefing.hidden)) {
+        if (!popup.hidden) actions.resume();
         popup.hidden = true;
         pass = null;
         return;

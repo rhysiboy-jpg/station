@@ -186,7 +186,7 @@ export { ATTITUDES, exposureOf, facesOf, facingOf, frontShielding, manoeuvring, 
 export { damageKey, debrisStrike, isDamaged, stepDebris, type DebrisState, type Strike, type StrikeOutcome } from "./debris";
 export { fireHeatKw, fireIn, withFire } from "./fire";
 export { burstChancePerOrbit, dueForService, failureChancePerOrbit, moduleWear, startWear, wearOf, wearRuns, wornPieces, type FailureState, type WornPiece } from "./wear";
-export { crossingStatus, type CrossingState, type CrossingStatus } from "./crossing";
+export { crossingStatus, newCrossing, type CrossingState, type CrossingStatus } from "./crossing";
 export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./reserve";
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
 export { blocFlagship, breakthroughContract, type BreakthroughState } from "./breakthroughs";

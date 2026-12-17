@@ -2,10 +2,12 @@
 // player, then drop back to the speed they were at. It stops when a spacecraft
 // arrives or finishes docking, an Offer arrives the station can take on, a
 // Milestone is met, a Warning turns red, a Decision is waiting, a Contract
-// ends, an Experiment finishes its lab work, or a challenge ends. Fires, leaks
-// and damage stop it too, then change the speed as they always do (alarms.ts).
+// ends, an Experiment finishes its lab work, or a challenge ends; and at the
+// debris crossing's warning before a pass, a Launch stand-down or the
+// Escalation grounding launches (#224). Fires, leaks and damage stop it too,
+// then change the speed as they always do (alarms.ts).
 // Pure: no DOM, so it's tested directly.
-import { MODULE_TYPES, runningLimit, waitingDecisions, type Station } from "../sim";
+import { crossingStatus, escalating, grounded, MODULE_TYPES, runningLimit, waitingDecisions, type Station } from "../sim";
 import { alarmBetween } from "./alarms";
 
 /** Skipping asks for 100× (about 1.2 s an orbit); the frame's time budget slows it on a big station. */
@@ -36,6 +38,9 @@ export function skipStop(before: Station, after: Station): string | null {
   const a = after.campaign;
   if (!b || !a) return null;
   if (a.chapter !== b.chapter || a.milestonesMet.length > b.milestonesMet.length) return "A Milestone was met";
+  if (crossingStatus(after)?.phase === "warning" && crossingStatus(before)?.phase !== "warning") return "The debris crossing's next pass is close";
+  if (grounded(after) && !grounded(before)) return "Launches were grounded";
+  if (escalating(a) && !escalating(b)) return "The Escalation grounded launches";
   if (added(b.arrivals, a.arrivals, (x) => x.id).length > 0) return "A spacecraft arrived";
   if (added(waitingDecisions(before), waitingDecisions(after), (d) => `${d.kind}:${d.id}`).length > 0) return "A Decision is waiting";
   const docking = (s: Station) => s.modules.filter((m) => m.attachment?.stage === "docking");
@@ -51,39 +56,10 @@ export function skipStop(before: Station, after: Station): string | null {
 }
 
 /** Why skipping can't start now: something already needs the player. Null if it can. */
-export function cantSkip(station: Station, decisionsFacing: number): string | null {
+export function cantSkip(station: Station, decisionsFacing: number, popupOpen = false): string | null {
   if (station.abandoned) return "The station is abandoned.";
+  if (popupOpen) return "A pop-up is waiting for an answer.";
   if (Object.keys(station.redTicks).length > 0) return "A module is red: deal with it first.";
   if (decisionsFacing > 0) return "A Decision is waiting.";
   return null;
-}
-
-export interface Skipping {
-  /** Whether a skip is under way. */
-  active(): boolean;
-  /** Starts a skip from this speed: the speed to switch to. */
-  start(from: number): number;
-  /** Ends a skip: the speed it started from, to go back to, or null if none was under way. */
-  stop(): number | null;
-  /** The player or a pop-up chose a speed: the skip is over, and that speed stands. */
-  cancel(): void;
-}
-
-export function skipping(): Skipping {
-  let from: number | null = null;
-  return {
-    active: () => from !== null,
-    start(speed) {
-      from ??= speed;
-      return SKIP_SPEED;
-    },
-    stop() {
-      const was = from;
-      from = null;
-      return was;
-    },
-    cancel() {
-      from = null;
-    },
-  };
 }

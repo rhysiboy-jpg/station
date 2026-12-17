@@ -149,6 +149,8 @@ test("in a campaign, a docked cargo ship can be sent home from its inspector", a
   const spot = dockingSpots(waiting, 1)[0];
   if (!spot) throw new Error("no free docking port");
   await load(page, advance(play(waiting, { type: "dock", arrivalId: 1, ...spot }), DOCKING_TICKS), "ship.json");
+  // Closing the briefing keeps the pause it began from (#224): play on.
+  await page.locator('[data-speed="1"]').click();
 
   await clickCell(page, 1, 0);
   await page.locator("#inspector").getByRole("button", { name: /^Send home/ }).click();
@@ -264,6 +266,7 @@ test("Skip to next (#205): from a quiet station it runs ahead to the next arriva
 
 test("Skip to next (#205) won't start while a Decision waits", async ({ page }) => {
   await load(page, cargoArrivingSoon(), "soon.json");
+  await page.locator('[data-speed="1"]').click();
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
   await page.locator("#skip-next").click();
   await expect(page.locator("#message")).toContainText("Can't skip ahead: A Decision is waiting.");

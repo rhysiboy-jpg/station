@@ -263,11 +263,12 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
   const chip = page.locator('[data-system="power"]');
   const bar = chip.locator(".chip-bar");
   // Nothing is drawn through the number: no floor marks on the chip, the charge is a bar under it.
-  // The batteries hold 80% when loaded; a few ticks may run before the pause takes, so anything in the 80s.
+  // The batteries hold 80% when loaded; a few ticks may run before the pause takes, so anything in the 80s
+  // (none do since closing the briefing keeps the pause, #224).
   await expect(chip.locator(".floor")).toHaveCount(0);
   await expect(bar).toBeVisible();
   await expect(bar).toHaveClass(/good/);
-  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 8\d\.\d%/);
+  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 8\d(\.\d)?%/);
   await expect(chip.locator(".chip-value")).toHaveClass(/good/);
   await expect(chip).toHaveAttribute("title", /Batteries at 8\d%: nothing shed/);
 
@@ -425,6 +426,44 @@ test("the debris crossing counts down, and before a pass asks whether to shelter
   await expect(prompt).toBeHidden();
   await expect(page.locator("#message")).toContainText("sheltering in the escape vehicles");
   await expect(page.locator("#crossing")).toContainText("crew sheltering");
+});
+
+/** A chapter 3 station facing east, the crossing's first pass `orbits` away. */
+function crossingIn(orbits: number): Station {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const finishing: Station = { ...start, campaign: { ...c, chapter: 2, milestonesMet: CHAPTERS[1]?.milestones.map((_, i) => i) ?? [] } };
+  const turned = applyCommand(stepChapters(finishing), { type: "set-attitude", attitude: "east" });
+  if (!turned.ok) throw new Error(turned.message);
+  const x = (turned.station.campaign as NonNullable<Station["campaign"]>).crossing;
+  if (!x) throw new Error("no crossing");
+  return { ...turned.station, campaign: { ...(turned.station.campaign as NonNullable<Station["campaign"]>), crossing: { ...x, at: turned.station.tick + orbits * TICKS_PER_ORBIT } } };
+}
+
+test("Skip to next stops at the crossing's warning; its prompt can't be skipped past, and answering it brings the earlier speed back (#224)", async ({ page }) => {
+  await load(page, crossingIn(0.6), "crossing.json");
+  await page.locator('[data-speed="3"]').click();
+  await page.keyboard.press("n");
+  await expect(page.locator("#message")).toContainText("The debris crossing's next pass is close", { timeout: 20_000 });
+  const prompt = page.getByRole("dialog", { name: "Debris crossing: pass 1 of 3" });
+  await expect(prompt).toBeVisible();
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#skip-next").click();
+  await expect(page.locator("#message")).toContainText("Can't skip ahead: A pop-up is waiting for an answer.");
+  await prompt.getByRole("button", { name: "Keep working" }).click();
+  await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Space resumes the speed paused from, and closing a briefing brings the earlier speed back (#224)", async ({ page }) => {
+  await load(page, createCampaign(7), "start.json");
+  await page.locator('[data-speed="10"]').click();
+  await page.locator('[data-speed="0"]').click();
+  await page.keyboard.press("Space");
+  await expect(page.locator('[data-speed="10"]')).toHaveAttribute("aria-pressed", "true");
+  await (await win(page, "chapter")).getByRole("button", { name: "Briefing" }).click();
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await closeBriefing(page);
+  await expect(page.locator('[data-speed="10"]')).toHaveAttribute("aria-pressed", "true");
 });
 
 test("from chapter 4, the inspector shows wear with Service, and Jobs lists what's due (#164)", async ({ page }) => {
