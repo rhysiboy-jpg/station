@@ -79,6 +79,23 @@ describe("a reward of supplies", () => {
   });
 });
 
+describe("any reward in kind (#211)", () => {
+  const kinds: RewardChoice[] = [
+    { kind: "supplies", ...REWARDS_IN_KIND.supplies },
+    { kind: "launch", credit: 40 },
+    { kind: "crew" },
+    { kind: "prototype", equipment: "roll-out-solar", money: 10 },
+    { kind: "module", module: "expandable", money: 10 },
+  ];
+  it.each(kinds.map((k) => [k.kind, k] as const))("%s leaves the hold's spare parts and extinguishers as they were", (_, inKind) => {
+    const start = createCampaign(1);
+    const stocked = { ...start, campaign: { ...campaign(start), cargo: { ...campaign(start).cargo, spares: 120, extinguishers: 3 } } };
+    const done = finished(paying(inKind), 1, stocked);
+    expect(campaign(done).cargo.spares).toBe(120);
+    expect(campaign(done).cargo.extinguishers).toBe(3);
+  });
+});
+
 describe("a launch credit", () => {
   const won = () => finished(paying({ kind: "launch", credit: 40 }), 1);
   const window = (s: Station) => launchWindowsAfter(s.tick, 1)[0] ?? 0;

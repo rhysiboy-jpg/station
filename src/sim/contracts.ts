@@ -335,7 +335,9 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     // Rewards in kind (#148): to the hold, off the next launch, onto the next crew launch, or a module to re-berth.
     ...(kind
       ? {
+          // Spread first: the hold's spare parts and extinguishers stay as they were (#211).
           cargo: {
+            ...c.cargo,
             food: c.cargo.food + (kind.food ?? 0),
             water: c.cargo.water + (kind.water ?? 0),
             equipment: equipment ? { ...c.cargo.equipment, [equipment]: (c.cargo.equipment[equipment] ?? 0) + 1 } : c.cargo.equipment,
