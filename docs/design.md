@@ -202,6 +202,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-17 | orbit 80 | $79.1M | power fixes (#215): solar panels, batteries and shielding are never shed in a shortage. Chapters 1 to 4 barely move; chapter 5 ends with $43.4M on seed 1, $209.6M on seed 2, and by orbit 230 with $90.3M on seed 3 (was 218 with $78.2M) |
 | 2026-12-17 | orbit 80 | $79.1M | heat sharing (#216): a module beside free radiators is no longer held to the share of the modules behind a bottleneck. Only seed 3 moves: chapter 5 ends with $90.4M (was $90.3M) |
 | 2026-12-17 | orbit 80 | $79.1M | chapter order (#217): a new chapter's board is drawn at its own chapter and public interest, and chapter 5's Breakthrough programmes are on it from the first tick. Only seed 2 moves: chapter 4 ends by orbit 160 with $249.9M and 87 interest (was $468.7M and 99), and chapter 5 by orbit 209 with $261.9M (was 204 with $209.6M) |
+| 2026-12-17 | orbit 80 | $79.1M | shelter, patches and shielding (#219): sheltering crew come back only through open hatches, a patch closes the leak it was paid for, and visitors don't shape the front. Every seed moves from chapter 3: seed 1 ends chapter 5 by orbit 217 with $101.9M, seed 2 by 206 with $181.9M, seed 3 by 218 with $119.5M (was 230 with $90.4M) |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
@@ -209,9 +210,9 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 |---|---|---|---|
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
 | 2. Science station | 73, 39, wait 4: 46 min | 63, 32, wait 4: 38 min | 72, 34, wait 5: 42 min |
-| 3. Open for business | 49, 29, wait 4: 33 min | 49, 29, wait 5: 33 min | 50, 30, wait 4: 34 min |
-| 4. Keep it running | 41, 33, wait 3: 35 min | 41, 34, wait 2: 35 min | 42, 32, wait 2: 34 min |
-| 5. Breakthroughs | 49, 36, wait 3: 39 min | 49, 39, wait 2: 41 min | 47, 31, wait 4: 34 min |
+| 3. Open for business | 49, 29, wait 4: 33 min | 49, 30, wait 5: 34 min | 50, 30, wait 4: 34 min |
+| 4. Keep it running | 41, 35, wait 2: 36 min | 41, 34, wait 2: 35 min | 42, 31, wait 2: 33 min |
+| 5. Breakthroughs | 47, 33, wait 3: 36 min | 46, 33, wait 2: 36 min | 47, 36, wait 2: 38 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -219,11 +220,11 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1 | orbit 80, $79.1M | 129, $117.8M | 170, $154.5M | 219, $43.4M |
-| 2 | orbit 70, $133.2M | 119, $300.8M | 160, $249.9M | 209, $261.9M |
-| 3 | orbit 79, $62.5M | 129, $128.3M | 171, $214.1M | 230, $90.4M |
+| 1 | orbit 80, $79.1M | 129, $117.8M | 170, $197.6M | 217, $101.9M |
+| 2 | orbit 70, $133.2M | 119, $281.2M | 160, $288.0M | 206, $181.9M |
+| 3 | orbit 79, $62.5M | 129, $127.8M | 171, $240.3M | 218, $119.5M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 4 and 5 figures as of #217.) Seed 2 runs richest from chapter 3 on. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 3 to 5 figures as of #219.) Seed 2 runs richest from chapter 3 on. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
@@ -461,7 +462,7 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
   - At red, crew leave and won't enter, and the module goes offline after the usual quarter orbit. A red module pulses on the build view.
   - The alert says "Air is being lost: red in about N orbits" for the part of the network affected, updating as hatches change it.
   - A small leak's module is hidden. The player hunts it by closing hatches and watching which side keeps falling, then a "Find leak" **Job** (about a tenth of an orbit per module) confirms or rules out a module. A large leak's module shows at once.
-  - A "Patch" Job (about a fifth of an orbit) uses **Spare parts**: 20 kg for a small leak, 60 kg for a large one. A patched module fills back up over about half an orbit, free.
+  - A "Patch" Job (about a fifth of an orbit) uses **Spare parts**: 20 kg for a small leak, 60 kg for a large one. A patched module fills back up over about half an orbit, free. A patch closes the size of leak it was paid for (a large patch can close a small one); if that leak has gone, the spare parts go back to the hold (#219).
 - **Debris strikes:**
   - Each picks a side of the station (front 60%, each flank 15%, rear 10%), then a module face exposed on that side.
   - Most make a small leak, a few a large one, and some damage external equipment on that face, which stops working until a "Repair" **Spacewalk** (about a third of an orbit, 10 to 30 kg of spares) fixes it.
@@ -481,10 +482,12 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
 - **Shelter:** a pass's warning offers "Shelter crew". Sheltered crew wait in the **Escape vehicles**, can't be stranded and do no jobs, and come out when the pass ends.
   - Decided while building #160:
     - The countdown is a HUD row from the forecast to the last pass. The warning, a quarter orbit before each pass, pauses the game with a "Shelter crew" / "Keep working" prompt, after the chapter briefing if that's open; "Keep working" puts it away for that pass.
-    - Crew come out only to somewhere fit: online, its air not red, and not losing air if anywhere else will do. Anyone with nowhere fit stays in the escape vehicle, hatches shut, until somewhere is ("Seal off or patch the leaks"). Opening the hatches onto red air would strand the very crew Shelter protects.
+    - Crew come out only to somewhere fit: online, not burning, its air not red, not losing air if anywhere else will do, and reached through hatches that are open (the shelter's own open as the pass ends; hatches the player shut stay shut). If the hatches open only onto air that's red or losing, anyone with nowhere fit stays in the escape vehicle, hatches shut, until somewhere is ("Seal off or patch the leaks"): opening them would strand the very crew Shelter protects. If the air beyond is fine but every module there is full, the shelter still ends: the hatches open and they stay aboard the vehicle, breathing the station's air (#219).
+    - Shelter goes only to escape vehicles the crew can reach through open hatches and that aren't burning or in red. A crew that would have to cross a closed hatch is refused with "open the hatches on the way" (#219).
+    - The shielding milestone's front is shaped by the station's own modules and escape vehicles; visiting spacecraft and cargo ships don't count. A face counts as shieldable only if one of its hardpoints is free to take shielding: a hardpoint blocked by a neighbour doesn't (#219).
     - Leak work (Find leak, Patch) reaches a module sealed off behind its own hatches: crew go in suited and shut the hatch behind them. Before, a patch waited behind a closed hatch, so "seal it off, then patch it" meant opening a holed module back onto the station and draining it.
     - No paced strikes from the first warning to the last pass: the crossing's own strikes are the threat then.
-    - The campaign autopilot comes through chapter 3 by orbit 168, 49 orbits after chapter 2 (45 to the crossing, then its passes). It seals off every leak and patches it through the hatches, keeps a module holed more than once sealed, and shelters for each pass. Money is plentiful by then ($190M): chapter 3's pressure is air and time, not cash.
+    - The campaign autopilot comes through chapter 3 by orbit 168, 49 orbits after chapter 2 (45 to the crossing, then its passes). It seals off every leak and patches it through the hatches, keeps a module holed more than once sealed, and shelters for each pass. It opens a patched module's hatches once its air is back, or sooner if crew cut off from life support behind it are short of air (#219: with crew no longer walking through closed hatches, seed 1's sheltering crew were otherwise stuck where CO2 built up). Money is plentiful by then ($190M): chapter 3's pressure is air and time, not cash.
 - **Saves already in chapter 3** get the opening when they next load: the attitude choice, a fresh 45-orbit countdown and the starting spares.
 - **Easy and Hard** wait for the difficulty work after chapter 3.
 

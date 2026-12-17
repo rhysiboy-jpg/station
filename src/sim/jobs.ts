@@ -443,11 +443,16 @@ export function queueFindLeak(station: Station, moduleId: ModuleId): Result {
   return addJob(station, { kind: "find-leak", moduleId, duration: JOB_TICKS["find-leak"] }, c.cargo);
 }
 
+/** The size of leak a patch job was paid for, from the spare parts it took. */
+const patchedSize = (job: Pick<Job, "spares">): "small" | "large" => ((job.spares ?? 0) >= PATCH_SPARES.large ? "large" : "small");
+
 /** Queues patching a found leak (#156), taking its Spare parts from the hold now. */
 export function queuePatch(station: Station, moduleId: ModuleId): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
-  const leak = station.leaks.find((l) => l.moduleId === moduleId && l.found);
+  // The largest found leak there: a patch is paid for its size (#219).
+  const found = station.leaks.filter((l) => l.moduleId === moduleId && l.found);
+  const leak = found.find((l) => l.size === "large") ?? found[0];
   if (!leak) return refuse("no-leak", station.leaks.some((l) => l.moduleId === moduleId) ? "Find the leak first." : "There's no leak found there.");
   if (c.jobs.some((j) => j.moduleId === moduleId && j.kind === "patch")) return refuse("slot-taken", "A patch is already queued there.");
   const needed = PATCH_SPARES[leak.size];
@@ -619,6 +624,7 @@ export function stepJobs(before: Station, after: Station): Station {
   };
   const nameOf = (id: ModuleId) => MODULE_TYPES[after.modules.find((m) => m.id === id)?.type ?? "core-node"].name.toLowerCase();
   let extinguishers = c.cargo.extinguishers ?? 0;
+  let spares = c.cargo.spares ?? 0;
   for (const job of c.jobs) {
     // A fire that has gone out, or burnt out, before crew reached it: they stand down and the extinguishers go
     // back to the hold (#214).
@@ -640,7 +646,16 @@ export function stepJobs(before: Station, after: Station): Station {
       continue;
     }
     if (job.kind === "patch") {
-      const leak = leaks.find((l) => l.moduleId === job.moduleId && l.found);
+      // The leak it was paid for (#219): one of that size, or, if that's gone, any found leak it covers.
+      const size = patchedSize(job);
+      const here = leaks.filter((l) => l.moduleId === job.moduleId && l.found);
+      const leak = here.find((l) => l.size === size) ?? (size === "large" ? here[0] : undefined);
+      if (!leak) {
+        // Paid for a small leak, and only a large one is left there: the spare parts go back to the hold.
+        spares += job.spares ?? 0;
+        news.push({ tick: after.tick, text: `The patch was for a small leak, and the leak in the ${nameOf(job.moduleId)} is large: its spare parts are back in the hold. Patch it again.`, change: 0 });
+        continue;
+      }
       leaks = leaks.filter((l) => l !== leak);
       news.push({ tick: after.tick, text: `The leak in the ${nameOf(job.moduleId)} is patched. Its air is coming back up.`, change: 0 });
       continue;
@@ -742,7 +757,7 @@ export function stepJobs(before: Station, after: Station): Station {
       jobs,
       deliveries,
       news,
-      cargo: { ...c.cargo, equipment, ...(extinguishers > 0 ? { extinguishers } : {}) },
+      cargo: { ...c.cargo, equipment, ...(extinguishers > 0 ? { extinguishers } : {}), ...(spares !== (c.cargo.spares ?? 0) ? { spares } : {}) },
       record: { ...c.record, installs },
       ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}),
       ...(reviewed && c.world?.scrutiny ? { world: { ...c.world, scrutiny: { ...c.world.scrutiny, reviewed: true as const } } } : {}),

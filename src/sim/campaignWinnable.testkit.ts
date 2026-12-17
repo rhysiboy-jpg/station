@@ -34,6 +34,7 @@ import {
   grounded,
   reserveOf,
   facesOf,
+  failureOf,
   frontShielding,
   holdReading,
   powerOf,
@@ -372,6 +373,11 @@ function frontHardpoints(station: Station): { moduleId: number; index: number; o
     });
 }
 
+/** Whether any crew are breathing air with CO2 in yellow or worse. */
+function shortOfAir(station: Station): boolean {
+  return Object.values(failureOf(station).modules).some((m) => m.warnings.some((w) => w.condition === "co2"));
+}
+
 /** What a chapter 3 player does on top: chooses the front, deals with leaks and damage, shields the front, shelters for each pass. */
 function decide3(station: Station): Station {
   let s = station;
@@ -410,8 +416,9 @@ function decide3(station: Station): Station {
   for (const h of hatchesOf(s)) {
     const { a, b } = h.connection;
     if (!h.closed || !sealed.has(h.key) || leaking.has(a.moduleId) || leaking.has(b.moduleId)) continue;
-    // Once the patched module has filled back up, so opening it doesn't drag the rest down.
-    if (Math.min(pressureOf(s, a.moduleId), pressureOf(s, b.moduleId)) < PRESSURE_LIMITS.yellow) continue;
+    // Once the patched module has filled back up, so opening it doesn't drag the rest down; sooner if crew
+    // cut off from life support behind it are short of air.
+    if (Math.min(pressureOf(s, a.moduleId), pressureOf(s, b.moduleId)) < PRESSURE_LIMITS.yellow && !shortOfAir(s)) continue;
     s = tryRun(s, { type: "toggle-hatch", hatch: h.key });
     sealed.delete(h.key);
   }
