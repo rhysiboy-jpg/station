@@ -24,6 +24,14 @@ export function withFire(station: Station, moduleId: ModuleId): Station {
   return { ...station, fires: [...station.fires, { moduleId, size: "small", since: station.tick }] };
 }
 
+/** Below this much oxygen, in kg, or this much pressure, in kPa, a fire has nothing left to burn (#214). */
+const NO_OXYGEN_KG = 0.01;
+const VACUUM_KPA = 1;
+
+/** Whether a module's air has run out: no oxygen left, or vented to vacuum. */
+const airless = (station: Station, id: ModuleId): boolean =>
+  (station.air[id]?.o2 ?? Infinity) <= NO_OXYGEN_KG || (station.pressure[id] ?? Infinity) <= VACUUM_KPA;
+
 const nameOf = (station: Station, id: ModuleId) => MODULE_TYPES[station.modules.find((m) => m.id === id)?.type ?? "core-node"].name.toLowerCase();
 
 /**
@@ -39,24 +47,30 @@ export function stepFires(station: Station): Station {
   let fires = station.fires.filter((f) => station.modules.some((m) => m.id === f.moduleId));
   const news: string[] = [];
   fires = fires.map((f) => {
-    if (f.size === "small" && station.tick - f.since >= grow) {
+    if (f.size === "small" && station.tick - f.since >= grow && !airless(station, f.moduleId)) {
       news.push(`The fire in the ${nameOf(station, f.moduleId)} has grown large. Put it out, or seal it off.`);
       return { ...f, size: "large", since: station.tick };
     }
     return f;
   });
-  // Sealed off: no open way for air in or out. Starved, it leaves the module burnt out.
-  const open = connectionsFor(station, "air");
+  // Sealed off: no open way for air in or out. Only a pressurised neighbour feeds it air: a truss joint
+  // has no hatch but carries none (#214). Starved, it leaves the module burnt out.
+  const pressurised = (id: ModuleId) => {
+    const m = station.modules.find((x) => x.id === id);
+    return m !== undefined && MODULE_TYPES[m.type].pressurised;
+  };
+  const open = connectionsFor(station, "air").filter(({ a, b }) => pressurised(a.moduleId) && pressurised(b.moduleId));
   const sealed = (id: ModuleId) => !open.some(({ a, b }) => a.moduleId === id || b.moduleId === id);
   const starve = FIRE.starveOrbits * TICKS_PER_ORBIT;
   let { burntOut, offline, damaged } = station;
   fires = fires.flatMap((f) => {
-    if (!sealed(f.moduleId)) {
+    if (!sealed(f.moduleId) && !airless(station, f.moduleId)) {
       const { sealedSince: _open, ...rest } = f;
       return [rest];
     }
     const since = f.sealedSince ?? station.tick;
-    if (station.tick - since < starve) return [{ ...f, sealedSince: since }];
+    // With no oxygen left it starves at once (#214); otherwise it burns what's left until the timer runs out.
+    if (station.tick - since < starve && !airless(station, f.moduleId)) return [{ ...f, sealedSince: since }];
     const module = station.modules.find((m) => m.id === f.moduleId);
     burntOut = [...burntOut, f.moduleId];
     if (!offline.includes(f.moduleId)) offline = [...offline, f.moduleId].sort((x, y) => x - y);
@@ -65,19 +79,21 @@ export function stepFires(station: Station): Station {
     news.push(`The fire in the ${nameOf(station, f.moduleId)} has burnt itself out behind its hatches. The module is burnt out: offline, everything inside damaged, until crew refit it.`);
     return [];
   });
+  // A large fire spreads through open hatches, then waits its spread time again before spreading on (#214): so a
+  // neighbour just put out isn't relit the next tick. A burnt-out module has nothing left to burn.
   const burning = new Set(fires.map((f) => f.moduleId));
-  for (const f of [...fires]) {
-    if (f.size !== "large" || station.tick - f.since < spread) continue;
-    for (const { a, b } of connectionsFor(station, "air")) {
+  fires = fires.flatMap((f) => {
+    if (f.size !== "large" || station.tick - f.since < spread || airless(station, f.moduleId)) return [f];
+    const caught: typeof fires = [];
+    for (const { a, b } of open) {
       const other = a.moduleId === f.moduleId ? b.moduleId : b.moduleId === f.moduleId ? a.moduleId : undefined;
-      if (other === undefined || burning.has(other)) continue;
-      const module = station.modules.find((m) => m.id === other);
-      if (!module || !MODULE_TYPES[module.type].pressurised) continue;
+      if (other === undefined || burning.has(other) || burntOut.includes(other) || airless(station, other)) continue;
       burning.add(other);
-      fires.push({ moduleId: other, size: "small", since: station.tick });
+      caught.push({ moduleId: other, size: "small", since: station.tick });
       news.push(`The fire has spread from the ${nameOf(station, f.moduleId)} to the ${nameOf(station, other)}, through an open hatch.`);
     }
-  }
+    return [{ ...f, since: station.tick }, ...caught];
+  });
   const c = station.campaign;
   return {
     ...station,

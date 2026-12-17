@@ -618,7 +618,15 @@ export function stepJobs(before: Station, after: Station): Station {
     }
   };
   const nameOf = (id: ModuleId) => MODULE_TYPES[after.modules.find((m) => m.id === id)?.type ?? "core-node"].name.toLowerCase();
+  let extinguishers = c.cargo.extinguishers ?? 0;
   for (const job of c.jobs) {
+    // A fire that has gone out, or burnt out, before crew reached it: they stand down and the extinguishers go
+    // back to the hold (#214).
+    if (job.kind === "fight-fire" && !fires.some((f) => f.moduleId === job.moduleId)) {
+      extinguishers += job.extinguishers ?? 0;
+      news.push({ tick: after.tick, text: `The fire in the ${nameOf(job.moduleId)} is out before crew reached it: the extinguishers are back in the hold.`, change: 0 });
+      continue;
+    }
     const progress = job.progress + workRate(job, assignments);
     if (progress < job.duration) {
       jobs.push({ ...job, progress });
@@ -734,7 +742,7 @@ export function stepJobs(before: Station, after: Station): Station {
       jobs,
       deliveries,
       news,
-      cargo: { ...c.cargo, equipment },
+      cargo: { ...c.cargo, equipment, ...(extinguishers > 0 ? { extinguishers } : {}) },
       record: { ...c.record, installs },
       ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}),
       ...(reviewed && c.world?.scrutiny ? { world: { ...c.world, scrutiny: { ...c.world.scrutiny, reviewed: true as const } } } : {}),
