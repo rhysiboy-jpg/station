@@ -36,8 +36,11 @@ export interface ExperimentRun {
   goodTicks: number;
   /** Ticks the rack was working on it (powered and tended). */
   progressTicks: number;
-  /** Once passed: GB sent when it finished, so delivery counts only what comes after. */
-  downlinkedAtFinish: number | null;
+  /**
+   * Once passed, its results (#220): the lab they wait in, and GB of them sent so far. Antennas on that lab's
+   * data network send them ahead of stored data; null while it runs.
+   */
+  sending: { lab: ModuleId; sent: number } | null;
 }
 
 export interface ExperimentProgress {
@@ -74,7 +77,7 @@ export function rackConditions(station: Station, power: PowerReport, rack: RackR
 
 export function experimentProgress(station: Station, power: PowerReport, run: ExperimentRun, e: Experiment): ExperimentProgress {
   const conditions = rackConditions(station, power, run.rack, e);
-  const sending = run.downlinkedAtFinish !== null;
+  const sending = run.sending !== null;
   return {
     rack: run.rack,
     rackHours: e.rackHours,
@@ -83,7 +86,7 @@ export function experimentProgress(station: Station, power: PowerReport, run: Ex
     stage: sending ? "sending" : !run.rack ? "unassigned" : conditions.powered && conditions.tended ? "running" : "waiting",
     conditions,
     pass: passMarkOf(e),
-    dataSent: sending ? Math.max(0, station.downlinked - (run.downlinkedAtFinish ?? 0)) : 0,
+    dataSent: run.sending?.sent ?? 0,
     dataGB: e.dataGB,
   };
 }
@@ -94,7 +97,7 @@ export function assignExperiment(station: Station, contractId: number, rack: Rac
   if (!c) return refuse("sandbox", "Experiments are part of the campaign.");
   const run = c.contracts.find((r) => r.id === contractId);
   if (!run) return refuse("no-such-contract", "There's no such contract running.");
-  if (!run.experiment || run.experiment.downlinkedAtFinish !== null) return refuse("no-experiment", "That contract has no experiment left to run.");
+  if (!run.experiment || run.experiment.sending !== null) return refuse("no-experiment", "That contract has no experiment left to run.");
   if (rack) {
     const module = station.modules.find((m) => m.id === rack.moduleId);
     if (!module || module.slots[rack.slot] !== "lab-rack") return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
@@ -141,15 +144,16 @@ export type ExperimentStep =
 /**
  * One tick of an experiment, from the tick's starting state: while it runs, a
  * tick in a working rack counts towards its hours, and towards its quality if
- * every condition held and its lab wasn't disturbed. Passed, it sends its results; once they're all sent,
- * it's delivered.
+ * every condition held and its lab wasn't disturbed. Passed, it sends its own results (`sentNow` GB this
+ * tick, from `resultsSending`); once they're all sent, it's delivered.
  */
-export function stepExperiment(before: Station, power: PowerReport, e: ExperimentRun, experiment: Experiment, timeUp: boolean): ExperimentStep {
+export function stepExperiment(before: Station, power: PowerReport, e: ExperimentRun, experiment: Experiment, timeUp: boolean, sentNow = 0): ExperimentStep {
   const quality = e.runTicks > 0 ? e.goodTicks / e.runTicks : 0;
-  if (e.downlinkedAtFinish !== null) {
-    if (before.downlinked - e.downlinkedAtFinish >= experiment.dataGB) return { kind: "delivered", quality };
+  if (e.sending !== null) {
+    const sent = e.sending.sent + sentNow;
+    if (sent >= experiment.dataGB - 1e-9) return { kind: "delivered", quality };
     if (timeUp) return { kind: "missed", reason: "its results didn't reach Earth in time" };
-    return { kind: "running", experiment: e };
+    return { kind: "running", experiment: { ...e, sending: { ...e.sending, sent } } };
   }
   let next = e;
   if (e.rack) {
@@ -167,7 +171,7 @@ export function stepExperiment(before: Station, power: PowerReport, e: Experimen
   if (next.progressTicks >= experiment.rackHours * TICKS_PER_HOUR) {
     const q = next.goodTicks / next.runTicks;
     if (q < passMarkOf(experiment)) return { kind: "failed", quality: q };
-    return { kind: "running", experiment: { ...next, rack: null, downlinkedAtFinish: before.downlinked } };
+    return { kind: "running", experiment: { ...next, rack: null, sending: { lab: e.rack?.moduleId ?? -1, sent: 0 } } };
   }
   if (timeUp) return { kind: "missed", reason: "the experiment didn't finish in time" };
   return { kind: "running", experiment: next };

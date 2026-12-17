@@ -129,7 +129,7 @@ A small working station that just holds 2 crew through eclipse: a **Docking hub*
 
 ### Science
 
-Science is **Experiments** with a quality, not raw data. A contract's experiment needs rack-hours in a chosen lab under conditions (power never shed, temperature in a band, crew tending); quality is the share of run time every condition held; it passes above a mark (such as 60%) and is delivered when its data reaches Earth. Quality scales the reward. Run time counts while the experiment is assigned to a rack; it makes progress only while the rack is powered and tended, so a shed or untended rack costs quality and time. It can be paused or moved to another rack without losing progress. Once passed, the first GB the station sends to Earth are its results. A quiet, well-cooled, well-powered lab earns more: the layout puzzle applied to science. Vibration conditions and experiments needing particular lab equipment come later.
+Science is **Experiments** with a quality, not raw data. A contract's experiment needs rack-hours in a chosen lab under conditions (power never shed, temperature in a band, crew tending); quality is the share of run time every condition held; it passes above a mark (such as 60%) and is delivered when its data reaches Earth. Quality scales the reward. Run time counts while the experiment is assigned to a rack; it makes progress only while the rack is powered and tended, so a shed or untended rack costs quality and time. It can be paused or moved to another rack without losing progress. Once passed, it has its own results to send, held aboard in its lab: antennas on the lab's data network send them ahead of anything in data storage, and it's delivered when they're all sent, racks running or not. Two passed experiments send two lots (#220). A quiet, well-cooled, well-powered lab earns more: the layout puzzle applied to science. Vibration conditions and experiments needing particular lab equipment come later.
 
 ### Getting parts and people up
 
@@ -203,16 +203,17 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-17 | orbit 80 | $79.1M | heat sharing (#216): a module beside free radiators is no longer held to the share of the modules behind a bottleneck. Only seed 3 moves: chapter 5 ends with $90.4M (was $90.3M) |
 | 2026-12-17 | orbit 80 | $79.1M | chapter order (#217): a new chapter's board is drawn at its own chapter and public interest, and chapter 5's Breakthrough programmes are on it from the first tick. Only seed 2 moves: chapter 4 ends by orbit 160 with $249.9M and 87 interest (was $468.7M and 99), and chapter 5 by orbit 209 with $261.9M (was 204 with $209.6M) |
 | 2026-12-17 | orbit 80 | $79.1M | shelter, patches and shielding (#219): sheltering crew come back only through open hatches, a patch closes the leak it was paid for, and visitors don't shape the front. Every seed moves from chapter 3: seed 1 ends chapter 5 by orbit 217 with $101.9M, seed 2 by 206 with $181.9M, seed 3 by 218 with $119.5M (was 230 with $90.4M) |
+| 2026-12-17 | orbit 78 | $59.0M | experiments' own results (#220): each passed experiment sends its own data, ahead of stored data, so research takes longer to deliver and every seed moves from chapter 1. Seed 3's chapter 5 took 116 orbits: after the Breakthrough the board offered almost no research and interest slid from 81 to 46. The autopilot now takes another programme's first step for interest once the Breakthrough is in, as a player chasing the last milestone would, and seed 3 ends chapter 5 by orbit 233 (63 orbits) |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
 | Chapter | Seed 1 | Seed 2 | Seed 3 |
 |---|---|---|---|
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
-| 2. Science station | 73, 39, wait 4: 46 min | 63, 32, wait 4: 38 min | 72, 34, wait 5: 42 min |
-| 3. Open for business | 49, 29, wait 4: 33 min | 49, 30, wait 5: 34 min | 50, 30, wait 4: 34 min |
-| 4. Keep it running | 41, 35, wait 2: 36 min | 41, 34, wait 2: 35 min | 42, 31, wait 2: 33 min |
-| 5. Breakthroughs | 47, 33, wait 3: 36 min | 46, 33, wait 2: 36 min | 47, 36, wait 2: 38 min |
+| 2. Science station | 71, 37, wait 4: 44 min | 68, 35, wait 5: 42 min | 71, 34, wait 5: 41 min |
+| 3. Open for business | 49, 29, wait 3: 33 min | 49, 31, wait 3: 35 min | 50, 34, wait 3: 37 min |
+| 4. Keep it running | 41, 32, wait 2: 34 min | 41, 30, wait 3: 32 min | 42, 38, wait 1: 39 min |
+| 5. Breakthroughs | 46, 29, wait 4: 32 min | 46, 37, wait 3: 39 min | 63, 44, wait 2: 48 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -220,14 +221,15 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1 | orbit 80, $79.1M | 129, $117.8M | 170, $197.6M | 217, $101.9M |
-| 2 | orbit 70, $133.2M | 119, $281.2M | 160, $288.0M | 206, $181.9M |
-| 3 | orbit 79, $62.5M | 129, $127.8M | 171, $240.3M | 218, $119.5M |
+| 1 | orbit 78, $59.0M | 127, $165.3M | 168, $260.2M | 214, $73.1M |
+| 2 | orbit 75, $92.7M | 124, $248.8M | 165, $273.5M | 211, $127.9M |
+| 3 | orbit 78, $64.9M | 128, $242.2M | 170, $293.8M | 233, $139.2M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 3 to 5 figures as of #219.) Seed 2 runs richest from chapter 3 on. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of #220.) Seed 2 runs richest from chapter 3 on. Four autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
+- **Another programme's first step after the Breakthrough (#220).** With each experiment's results its own to send, seed 3 reached the Breakthrough at lower interest and then found almost no research on the board, so interest faded away from 80 for 75 orbits while another bloc's first step sat there.
 - **Experiments beside the Breakthrough.** The limit of two experiments counted the Breakthrough's steps, so seed 3's lab ran too few interest-paying experiments and interest held at 80 for 4 orbits, one short.
 
 Seeds 4 and 5 still lose: seed 4 ends chapter 4 at −$3.7M and is abandoned in chapter 5, and seed 5 ends chapter 2 at −$0.2M and is abandoned in chapter 3.
@@ -340,7 +342,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - Contracts generated from 14 templates with fictional **Sponsors**, sized to the station, worded several ways.
 - **Story contracts**, about one offer in four, some only in their chapter.
 - **Reward choices** on about one commercial contract in four: money, public interest, or money off an unlock.
-- **Complications** on about a third: an extension, a tighter demand or an urgent add-on, offered as a choice.
+- **Complications** on about a third: an extension, a tighter demand or an urgent add-on, offered as a choice. None comes once an experiment has passed and is sending its results. A contract with holds runs its full time even when an add-on's data goal is met early: the holds are for its length (#220).
 - **Standing** with each sponsor: new, trusted, favoured, for bigger and better-paid offers.
 - Layout-based holds: equipment fitted and working, a module online, docking ports free, one module kept cool. Five templates use them, and a seventh sandbox challenge, **Broadcast**.
 
@@ -428,7 +430,7 @@ The session answered the playtest's four questions (what keeps contracts differe
   - **When:** from chapter 3 and public interest 40, offered more often the higher it is (about 1 offer in 10 at 40, 1 in 4 at 80).
   - **What they pay:** 2 to 3 times the money.
   - **What they cost:** on accepting, public interest and a level of standing with every Flagship sponsor.
-- **Experiments are disturbed** by docking, undocking or unloading at or next to the lab, a spacewalk next door, or a crowded lab. Disturbed time counts against quality, and the card names the cause.
+- **Experiments are disturbed** by docking, undocking or unloading at or next to the lab, a spacewalk next door, or a crowded lab. Disturbed time counts against quality, and the card names the cause. Only work under way disturbs: an unload waiting for crew doesn't, and a spacewalk is judged at the airlock its crew go out from, not the nearest one (#220).
 - **The contract limit** is two (one before #204), plus one for every 2 crew, plus 2 with Mission control. Everything counts against it.
 - **The board and its cards:**
   - **Mix:** the board prefers a kind it isn't showing.
@@ -552,7 +554,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
 - **Breakthrough programmes:** each bloc's Flagship sponsor offers one, a **Programme** of three experiments, each offered once the last is met and each passing at 70%. Only one runs at a time, and taking it is working for that bloc.
   1. 4 orbits in a ±3 °C band.
   2. 8 orbits in a ±2 °C band with no **Disturbance**.
-  3. The **Long run**: 16 orbits at ±2 °C, never shed through eclipse. It can't be paused or moved once started; a break costs quality rather than restarting it.
+  3. The **Long run**: 16 orbits at ±2 °C, never shed through eclipse. It can't be paused or moved once started, nor its rack removed (#220); a break costs quality rather than restarting it.
 
   Each step makes the lab's layout matter more: cooling, then quiet, then power through eclipse. A Breakthrough gives +25 interest and the Flagship sponsor's money.
 - **Crew roles:** a crew member is a scientist or an engineer, chosen in the launch planner and shown on the crew picker. A scientist tending a rack adds 25% to its run speed. An engineer is 25% faster on Service, repair, Patch, Find leak, Fight fire and Refit. Either can do any work, with no penalty. A rotation is how the mix changes. When chapter 5 opens, a pop-up has the player assign roles to the crew aboard.
@@ -620,7 +622,7 @@ Built (#176), and decided while building:
 Built (#200), from the design critique's finding that nothing in chapter 5 needed a layout change:
 
 - **A Breakthrough programme's later steps run hot.** The rack running step 2 gives off 1.5 kW more heat, and the Long run's 3 kW more, while it's powered; the first step none. The heat comes from the rack, so there's nothing new to place: the layout has to carry it to the radiators.
-- **The offer says so first.** Its Needs ask for "cooling for 3 kW more at the lab", judged with everything on the station running, not at a quiet moment in eclipse when shed equipment makes less heat.
+- **The offer says so first.** Its Needs ask for "cooling for 3 kW more at the lab", judged with everything on the station running, not at a quiet moment in eclipse when shed equipment makes less heat, and with every radiator working, though eclipse may shed some (#220). The band is met by any lab with a rack in it at that temperature, not only the warmest lab (#220).
 - **The readout says where the heat is held back.** A module whose cooling can't keep up shows it in its inspector, and the running step's card says why: a full connection named, or the loop's radiators too few.
 - **Pace:** the autopilot's chapter 4 station (9 kW of radiators for a 7 kW load, the lab's hardpoints taken by a radiator and shielding) can't carry the Long run. It waits for a truss of three radiators, about 5 orbits, and finishes chapter 5 by orbit 255, 46 orbits after chapter 4 (was 42). Before it learned to wait, it took the Long run in eclipse, failed it, and took 96 orbits.
 

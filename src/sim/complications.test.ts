@@ -144,3 +144,28 @@ describe("a complication, running", () => {
     for (const station of [come, taken]) expect(loadStation(saveStation(station))).toEqual({ ok: true, station });
   });
 });
+
+describe("complications, coming and taken (#220)", () => {
+  it("never come once an experiment has passed and is sending its results", () => {
+    const k: Contract = { ...contractById("cool-flames"), complication: { kind: "extension", at: 0.05, text: "More hours, for more pay.", orbits: 2, rackHours: 2, reward: { money: 0, publicInterest: 2 } } };
+    const s = running(k);
+    const r = run(s);
+    if (!r?.experiment) throw new Error("no experiment");
+    const sending = { ...s, campaign: { ...campaign(s), contracts: [{ ...r, experiment: { ...r.experiment, sending: { lab: -1, sent: 0 } } }] } };
+    const later = advance(sending, k.orbits * 0.1 * TICKS_PER_ORBIT);
+    expect(run(later)?.complication).toBeUndefined();
+  });
+
+  it("an add-on doesn't end a contract with timed holds before its time", () => {
+    const k = withComplication({ kind: "addon", orbits: 0, downlinkGB: 5, text: "Send 5 GB too, for more pay." });
+    const due = advance(running(k), HALFWAY + 1);
+    expect(run(due)?.complication).toBe("pending");
+    const taken = ok(applyCommand(due, { type: "decide-complication", contractId: run(due)?.id ?? 0, take: true }));
+    // The data sent at once: the crew hold still runs to the end.
+    const sent = advance({ ...taken, downlinked: taken.downlinked + 10 }, 2);
+    expect(report(sent).contracts).toHaveLength(1);
+    const done = advance(sent, 3 * TICKS_PER_ORBIT);
+    expect(report(done).completed.map((c) => c.id)).toContain("sleep-study");
+  });
+});
+

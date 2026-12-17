@@ -260,7 +260,7 @@ export function experimentHeat(station: Station, power: PowerReport): Record<Mod
   for (const r of station.campaign?.contracts ?? []) {
     const kw = r.contract.experiment?.heatKw;
     const rack = r.experiment?.rack;
-    if (!kw || !rack || r.experiment?.downlinkedAtFinish !== null) continue;
+    if (!kw || !rack || r.experiment?.sending !== null) continue;
     if (power.modules[rack.moduleId]?.running.slots[rack.slot] !== true) continue;
     out[rack.moduleId] = (out[rack.moduleId] ?? 0) + kw;
   }

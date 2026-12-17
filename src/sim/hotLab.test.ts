@@ -88,6 +88,15 @@ describe("Breakthrough labs run hot (#200)", () => {
     expect(offerNeeds(withLab(), breakthroughContract(1, "aster", 0)).some((n) => n.text.includes("runs hot"))).toBe(false);
   });
 
+  it("judge the lab's cooling with its radiators running, even while they're shed in eclipse (#220)", () => {
+    const step = breakthroughContract(1, "aster", 1);
+    const power = powerOf(withLab());
+    // Every radiator shed, as they might be in eclipse.
+    const modules = Object.fromEntries(Object.entries(power.modules).map(([id, p]) => [id, { ...p, running: { ...p.running, hardpoints: p.running.hardpoints.map(() => false) } }]));
+    const shed = { ...power, modules };
+    expect(offerNeeds(withLab(), step, shed).find((n) => n.text.includes("runs hot"))?.met).toBe(true);
+  });
+
   it("say where the lab's heat is held back when its cooling can't keep up", () => {
     const step = breakthroughContract(1, "aster", 2);
     const hot: Contract = { ...step, id: "hot", experiment: { ...(step.experiment as NonNullable<Contract["experiment"]>), heatKw: 40 } };

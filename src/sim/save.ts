@@ -753,6 +753,14 @@ function readHostRun(value: unknown, field: string): HostRun {
   };
 }
 
+/** A passed experiment's results on their way (#220). Older saves kept only when it passed: its results start again. */
+function readSending(e: Record<string, unknown>, field: string): ExperimentRun["sending"] {
+  if (e.sending === undefined) return e.downlinkedAtFinish === undefined || e.downlinkedAtFinish === null ? null : { lab: -1, sent: 0 };
+  if (e.sending === null) return null;
+  const s = object(e.sending, `${field}.sending`);
+  return { lab: Number.isInteger(s.lab) ? (s.lab as number) : wholeNumber(s.lab, `${field}.sending.lab`), sent: amount(s.sent, `${field}.sending.sent`) };
+}
+
 function readExperimentRun(value: unknown, field: string): ExperimentRun {
   const e = object(value, field);
   const rack = e.rack === null ? null : object(e.rack, `${field}.rack`);
@@ -761,7 +769,7 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
     runTicks: wholeNumber(e.runTicks, `${field}.runTicks`),
     goodTicks: wholeNumber(e.goodTicks, `${field}.goodTicks`),
     progressTicks: amount(e.progressTicks, `${field}.progressTicks`),
-    downlinkedAtFinish: e.downlinkedAtFinish === null ? null : amount(e.downlinkedAtFinish, `${field}.downlinkedAtFinish`),
+    sending: readSending(e, field),
   };
 }
 

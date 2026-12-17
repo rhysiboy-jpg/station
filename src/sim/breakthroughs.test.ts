@@ -154,6 +154,9 @@ describe("Breakthrough programmes", () => {
     s = advance(s, 2);
     expect(applyCommand(s, { type: "assign-experiment", contractId: id, rack: null })).toMatchObject({ ok: false, reason: "long-run" });
     expect(applyCommand(s, { type: "assign-experiment", contractId: id, rack: { moduleId: LAB, slot: 1 } })).toMatchObject({ ok: false, reason: "long-run" });
+    // Nor its rack taken out from under it (#220); the other rack can go.
+    expect(applyCommand(s, { type: "queue-removal", moduleId: LAB, mount: { kind: "slot", index: 0 } })).toMatchObject({ ok: false, reason: "long-run" });
+    expect(applyCommand(s, { type: "queue-removal", moduleId: LAB, mount: { kind: "slot", index: 1 } })).toMatchObject({ ok: true });
   });
 
   it("are saved, the programme and its steps", () => {

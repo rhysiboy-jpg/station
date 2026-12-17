@@ -69,6 +69,19 @@ describe("an offer's needs", () => {
     expect(offerNeeds(hot, wanting({ experiment }), powerReport(start, false)).map((n) => n.met)).toEqual([true, true, false]);
   });
 
+  it("an experiment's band is met by any lab with a rack in it, not just the warmest (#220)", () => {
+    const experiment = { rackHours: 6, minC: 19, maxC: 23, dataGB: 2 };
+    const habitat = start.modules.find((m) => m.type === "habitat");
+    if (!habitat) throw new Error("no habitat");
+    const lab = (id: number) => ({ ...habitat, id, type: "lab" as const, slots: ["lab-rack", null, null, null] as typeof habitat.slots });
+    // A hot lab at 26 °C and a cool one at 21 °C.
+    const two = { ...start, modules: [...start.modules, lab(98), lab(99)], temperature: { ...start.temperature, 98: 26, 99: 21 } };
+    expect(offerNeeds(two, wanting({ experiment }), powerReport(start, false)).map((n) => n.met)).toEqual([true, true, true]);
+    // The cool lab has no rack: only the hot one can run it.
+    const bare = { ...two, modules: two.modules.map((m) => (m.id === 99 ? { ...m, slots: [null, null, null, null] as typeof habitat.slots } : m)) };
+    expect(offerNeeds(bare, wanting({ experiment }), powerReport(start, false)).map((n) => n.met)).toEqual([true, true, false]);
+  });
+
   it("lists the experiment's needs, then the holds', then the goals'", () => {
     const needs = needsOf(start, {
       experiment: { rackHours: 6, minC: 19, maxC: 23, dataGB: 2 },

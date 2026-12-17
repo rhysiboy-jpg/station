@@ -580,6 +580,12 @@ function decide5(station: Station): Station {
     if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
     s = next;
   }
+  // After the Breakthrough, with interest still to hold at 80, any programme's first step is research that pays
+  // interest, as a player chasing the last milestone would take, though it strains Aster's sponsors (#220).
+  if (s.campaign?.breakthrough?.delivered.length && !report(s).milestones.every((m) => m.met) && !report(s).contracts.some((k) => k.contract.breakthrough)) {
+    const first = report(s).board.find((o) => o.contract.breakthrough?.step === 0 && offerNeeds(s, o.contract).every((n) => n.met));
+    if (first) s = tryRun(s, { type: "accept-contract", offerId: first.offerId });
+  }
   // The programme's step goes in a rack first, and the Long run is never paused: it runs through eclipse.
   const step = report(s).contracts.find((k) => k.contract.breakthrough && k.experiment && !k.experiment.rack && k.experiment.stage !== "sending");
   if (step) {

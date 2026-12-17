@@ -56,6 +56,7 @@ export interface JobReport extends Job {
 
 export type JobRejection =
   | "sandbox"
+  | "long-run"
   | "no-such-module"
   | "no-such-slot"
   | "not-in-hold"
@@ -125,17 +126,16 @@ export function spacewalkTicks(station: Station, moduleId: ModuleId, hardpoint: 
   return ticksFrom(airlocksNear(station, worksiteOf(station, moduleId, hardpoint))[0]);
 }
 
-/** The airlocks spacewalks are going out from now: one per spacewalk crew are working on (#146). */
+/** The airlocks spacewalks are going out from now: one per spacewalk crew are working on (#146), from the airlock they use (#220). */
 export function activeSpacewalkAirlocks(station: Station): ModuleId[] {
-  const jobs = (station.campaign?.jobs ?? []).filter(isSpacewalk);
-  if (jobs.length === 0) return [];
-  const { workers } = jobAssignments(station);
-  return jobs.flatMap((job) => {
-    if (!workers.has(job.id)) return [];
-    const hardpoint = job.mount?.kind === "hardpoint" ? job.mount.index : undefined;
-    const airlock = airlocksNear(station, worksiteOf(station, job.moduleId, hardpoint))[0];
-    return airlock ? [airlock.id] : [];
-  });
+  if (!(station.campaign?.jobs ?? []).some(isSpacewalk)) return [];
+  return [...jobAssignments(station).airlocks.values()];
+}
+
+/** The jobs crew are working on this tick (#220). */
+export function jobsWorked(station: Station): Set<number> {
+  if ((station.campaign?.jobs ?? []).length === 0) return new Set();
+  return new Set(jobAssignments(station).workers.keys());
 }
 
 /** Queues the hook-up spacewalk for a newly docked module (campaign settling does this). */
@@ -171,6 +171,8 @@ export interface JobAssignments {
   busyScientists: Record<ModuleId, number>;
   /** Jobs with an engineer on them (#172): none unless roles run. */
   engineered: Set<number>;
+  /** The airlock each spacewalk being worked goes out from (#220). */
+  airlocks: Map<number, ModuleId>;
 }
 
 export function jobAssignments(station: Station): JobAssignments {
@@ -178,8 +180,9 @@ export function jobAssignments(station: Station): JobAssignments {
   const busy: Record<ModuleId, number> = {};
   const busyScientists: Record<ModuleId, number> = {};
   const engineered = new Set<number>();
+  const airlocks = new Map<number, ModuleId>();
   const jobs = station.campaign?.jobs ?? [];
-  if (jobs.length === 0) return { workers, busy, busyScientists, engineered };
+  if (jobs.length === 0) return { workers, busy, busyScientists, engineered, airlocks };
 
   const roles = rolesRun(station);
   const live = station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id));
@@ -223,7 +226,10 @@ export function jobAssignments(station: Station): JobAssignments {
     if (isSpacewalk(job)) {
       for (const airlock of airlocksFor(station, job)) {
         crew = take(airlock.id, SPACEWALK.crew);
-        if (crew) break;
+        if (crew) {
+          airlocks.set(job.id, airlock.id);
+          break;
+        }
       }
     } else if (leakWork(job)) {
       // Leak work reaches a module sealed off behind its own hatches: crew go in suited and shut the hatch behind them.
@@ -239,7 +245,7 @@ export function jobAssignments(station: Station): JobAssignments {
     if (roles && crew.some((w) => !w.scientist)) engineered.add(job.id);
     workers.set(job.id, crew.map((w) => w.id));
   }
-  return { workers, busy, busyScientists, engineered };
+  return { workers, busy, busyScientists, engineered, airlocks };
 }
 
 /** Air neighbours as if the hatches around one module were open: the way in to work on its leak. */
@@ -422,6 +428,11 @@ export function queueRemoval(station: Station, moduleId: ModuleId, mount: MountR
   const target = mountOf(station, moduleId, mount, "removal");
   if ("ok" in target) return target;
   if (!target.current) return refuse("slot-empty", `That ${mount.kind} is empty.`);
+  // The Long run (#174) can't be stopped once started, so its rack stays until it's done (#220).
+  const longRun = c.contracts.some(
+    (r) => r.contract.experiment?.longRun && r.experiment?.rack?.moduleId === moduleId && mount.kind === "slot" && r.experiment.rack.slot === mount.index && r.experiment.runTicks > 0,
+  );
+  if (longRun) return refuse("long-run", "That rack is running the Long run, which can't be stopped once it has started.");
   const arm = method === "arm" ? armJob(station, moduleId, mount, target.duration) : undefined;
   if (arm && "ok" in arm) return arm;
   return addJob(

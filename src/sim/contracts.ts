@@ -27,6 +27,7 @@ import {
 import { canMeet } from "./board";
 import { complicationDue, type ComplicationState } from "./complications";
 import { refuse, type ContractResult } from "./contractResult";
+import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
 import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
@@ -238,7 +239,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     lapses: offer.contract.holds.map(() => 0),
     ...(offer.contract.retainer ? { retainer: { lapses: 0 } } : {}),
     ...(offer.contract.experiment
-      ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
+      ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, sending: null } }
       : {}),
     // Its sponsor launches its guests, free, at the next window (#147).
     ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
@@ -475,6 +476,7 @@ export function judgeContracts(
   const ended: EndedContract[] = [];
   const paid: { title: string; money: number }[] = [];
   const tick = before.tick + 1;
+  const results = resultsSending(before, power).byRun;
   for (const run of runs) {
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
@@ -490,7 +492,7 @@ export function judgeContracts(
     }
     const timeUp = tick - run.acceptedTick >= contract.orbits * TICKS_PER_ORBIT;
     if (contract.experiment && run.experiment) {
-      const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp);
+      const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp, results.get(run.id) ?? 0);
       if (step.kind === "running") running.push({ ...run, experiment: step.experiment });
       else if (step.kind === "delivered") ended.push({ ...metWithBonus(delivered(contract, step.quality), contract, run, tick, step.quality), contract, met: true, runId: run.id });
       else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false, runId: run.id });
@@ -559,7 +561,8 @@ export function judgeContracts(
     const goals = contract.goals.map((goal) => goalReading(before, run, goal));
     const goalsMet = goals.every((g) => g.met);
     const short = goals.find((g) => !g.met);
-    if (contract.goals.length > 0 && goalsMet) finish(true);
+    // Goals alone end a contract once met; with holds too, it runs its time (#220): the holds are for its length.
+    if (contract.goals.length > 0 && goalsMet && contract.holds.length === 0) finish(true);
     else if (timeUp) finish(goalsMet, short ? `"${short.label}" reached only ${short.value.toFixed(1)} of ${short.target} in time` : undefined);
     else running.push({ ...run, lapses, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
   }

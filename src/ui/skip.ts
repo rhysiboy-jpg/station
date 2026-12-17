@@ -41,7 +41,7 @@ export function skipStop(before: Station, after: Station): string | null {
   const docking = (s: Station) => s.modules.filter((m) => m.attachment?.stage === "docking");
   if (docking(before).some((m) => !docking(after).some((n) => n.id === m.id))) return "A spacecraft finished docking";
   if (added(a.contracts, b.contracts, (x) => x.id).length > 0) return "A Contract ended";
-  const finished = (s: Station) => new Set((s.campaign?.contracts ?? []).filter((r) => r.experiment && r.experiment.downlinkedAtFinish !== null).map((r) => r.id));
+  const finished = (s: Station) => new Set((s.campaign?.contracts ?? []).filter((r) => r.experiment && r.experiment.sending !== null).map((r) => r.id));
   const wasFinished = finished(before);
   if ([...finished(after)].some((id) => !wasFinished.has(id))) return "An Experiment finished its lab work";
   if (a.board !== b.board && a.contracts.length < runningLimit(after) && added(b.board, a.board, (o) => o.offerId).some((o) => !o.teaser)) {
