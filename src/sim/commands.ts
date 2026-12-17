@@ -22,8 +22,9 @@ import { assignExperiment, type RackRef } from "./experiments";
 import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
-import { chooseRoles, engineersIn, rolesRun, scientistsIn, type CrewRole, type RolesRejection } from "./roles";
-import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { networksOf } from "./networks";
+import { chooseRoles, engineersIn, rolesRun, scientistsIn, tidyRoles, type CrewRole, type RolesRejection } from "./roles";
+import { bedsOf, crewOf, crewRoomOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export type Command =
   | { type: "place"; module: ModuleTypeId; position: GridCell; rotation: Rotation }
@@ -123,6 +124,7 @@ export type RejectionReason =
   | AttitudeRejection
   | ShelterRejection
   | "sealed"
+  | "no-way"
   | "depressurised"
   | RolesRejection
   | "no-such-role";
@@ -173,6 +175,12 @@ export function lockedFor(station: Station, type: Command["type"]): { reason: Re
 }
 
 export function applyCommand(station: Station, command: Command): CommandResult {
+  const result = applyOne(station, command);
+  // Whatever moved crew, each module's scientists stay among its crew (#218).
+  return result.ok ? { ...result, station: tidyRoles(result.station) } : result;
+}
+
+function applyOne(station: Station, command: Command): CommandResult {
   const locked = lockedFor(station, command.type);
   if (locked) return { ok: false, ...locked };
   switch (command.type) {
@@ -381,6 +389,12 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (!from || !to) return { ok: false, reason: "no-such-module", message: "There is no module there." };
   if (from.id === to.id) return { ok: false, reason: "bad-headcount", message: "They're already there." };
   if (from.crew === 0) return { ok: false, reason: "no-crew", message: `There's no one in the ${MODULE_TYPES[from.type].name.toLowerCase()} to move.` };
+  if (from.attachment?.stage === "docking") {
+    return { ok: false, reason: "docking", message: "It's still docking. Crew can come out once it has docked." };
+  }
+  if (to.hostFor !== undefined) {
+    return { ok: false, reason: "no-room", message: `The ${MODULE_TYPES[to.type].name.toLowerCase()} is a guest's: crew don't go aboard.` };
+  }
   const type = MODULE_TYPES[to.type];
   if (!type.pressurised) return { ok: false, reason: "unpressurised", message: "Crew can only work in pressurised modules." };
   if (isOffline(station, to.id)) {
@@ -395,7 +409,11 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (sealedApart(station, from.id, to.id)) {
     return { ok: false, reason: "sealed", message: "A closed hatch is in the way. Open it to let crew through." };
   }
-  if (to.crew + (to.visitors ?? 0) + 1 > type.maxCrew) {
+  // Crew walk through pressurised modules on one air network (#218): not across a truss, nor, on Hard, through an offline module.
+  if (!networksOf(station, "air").some((n) => n.moduleIds.includes(from.id) && n.moduleIds.includes(to.id))) {
+    return { ok: false, reason: "no-way", message: "There's no way through for crew: it isn't joined to them through pressurised modules." };
+  }
+  if (crewRoomOf(to) < 1) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
   }
   // Crew roles (#172): an engineer moves unless a scientist is asked for, or there's no engineer here.

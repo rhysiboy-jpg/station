@@ -116,6 +116,14 @@ describe("shelter", () => {
     expect(applyCommand(warned, { type: "shelter" }).ok).toBe(true);
   });
 
+  it("never puts crew in a visitors' capsule (#218)", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const own = warned.modules.find((m) => m.type === "crew-vehicle")?.id;
+    // The only escape vehicle is a visitors' capsule: there's nowhere for the crew to shelter.
+    const visiting = { ...warned, modules: warned.modules.map((m) => (m.id === own ? { ...m, crew: 0, hostFor: 99, visitors: 1 } : m)) };
+    expect(applyCommand(visiting, { type: "shelter" })).toMatchObject({ ok: false, reason: "no-seats" });
+  });
+
   it("puts the crew in the escape vehicles with the hatches shut; they do no jobs, can't be stranded, and come back when the pass ends", () => {
     const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
     const sheltered = run(warned, { type: "shelter" });

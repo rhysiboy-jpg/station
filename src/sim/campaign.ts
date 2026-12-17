@@ -48,7 +48,7 @@ import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type La
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
-import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, isOffline, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, escapeSeatsOf, isOffline, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** A contract met, by id and kind: chapter milestones count them by kind. */
@@ -307,8 +307,8 @@ const operatingCostFor = (station: Station) => {
 };
 
 /** Seats in the escape vehicles among these modules. */
-/** Escape seats for crew: a visitors' capsule's seats are theirs (#147). */
-export const seatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
+/** Escape seats for crew: a visitors' capsule's seats are theirs (#147, #218). */
+export const seatsOf = escapeSeatsOf;
 /** A sponsor met (#145): its tier, leaning and standing. */
 export interface SponsorReport extends Leaning {
   name: string;
@@ -388,7 +388,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     waiting: waitingDecisions(station),
     decisions: c.decisions.map((d) => ({
       ...d,
-      oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment).map((m) => m.id),
+      // A visitors' capsule is theirs, never the station's to send home (#218).
+      oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment && m.hostFor === undefined).map((m) => m.id),
     })),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
@@ -604,8 +605,9 @@ const arrivals: Stage = (before, { after }) => {
     const { food, water, spares, extinguishers, equipment } = launch.manifest;
     const cargo: Cargo = { food, water, ...(spares ? { spares } : {}), ...(extinguishers ? { extinguishers } : {}), equipment: { ...equipment } };
     const module = launch.manifest.crew ? "crew-vehicle" : (launch.manifest.module ?? "cargo-ship");
-    // Crew won as a reward ride along on a crew launch, in its spare seats (#148).
-    const joining = launch.manifest.crew ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
+    // Crew won as a reward ride along on a crew launch, in its spare seats (#148); never on a rotation, which
+    // swaps crew one for one (#218).
+    const joining = launch.manifest.crew && !launch.manifest.rotation ? Math.min(crewJoining, LAUNCH_VEHICLES[launch.vehicle].seats - launch.manifest.crew) : 0;
     crewJoining -= joining;
     const crew = (launch.manifest.crew ?? 0) + joining;
     const scientists = launch.manifest.scientists ?? 0;
@@ -720,7 +722,7 @@ const world: Stage = (station, { power }) => stepWorld(station, power);
 /** The Escalation (#176): a bloc's vehicles grounded for a while. */
 const escalation: Stage = (station) => stepEscalation(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters];
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see

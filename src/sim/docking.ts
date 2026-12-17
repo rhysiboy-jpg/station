@@ -14,7 +14,7 @@ import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placeme
 import { withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { engineersIn, scientistsIn } from "./roles";
-import { newModule, type ModuleId, type Station } from "./station";
+import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** Supplies and equipment travelling on a launch. Supplies are in kg. */
@@ -369,7 +369,7 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
     return refuseHome("not-an-old-vehicle", "Pick one of the escape vehicles that were already docked.");
   }
   if (vehicle.crew > 0) return refuseHome("crew-aboard", "Move the crew out of that escape vehicle first.");
-  const seatsLeft = station.modules.filter((m) => m.id !== sendHome).reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
+  const seatsLeft = escapeSeatsOf(station.modules.filter((m) => m.id !== sendHome));
   const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
   if (crew > seatsLeft) return refuseHome("too-few-seats", `There would be ${seatsLeft} escape seats for ${crew} crew. Keep it.`);
   return { ok: true, station: withNews(withoutSpacecraft(settled, sendHome), "The old escape vehicle has gone home empty, freeing its docking port.") };
@@ -445,8 +445,27 @@ export function finishRotations(station: Station): { station: Station; news: str
     }
     for (const m of rest) take(m, Math.min(engineersIn(m), toGo), 0);
     for (const m of rest) take(m, Math.min(scientistsIn(m), toGo), Math.min(scientistsIn(m), toGo));
-    const gone = d.rotation.crew - toGo;
-    const scientistsGone = [...scientistsTaken.values()].reduce((a, b) => a + b, 0);
+    // Anyone left in the old vehicle beyond the rotation moves out before it goes (#218), keeping their role.
+    let staying = vehicle.crew - (taken.get(vehicle.id) ?? 0);
+    let staySci = Math.max(0, scientistsIn(vehicle) - (scientistsTaken.get(vehicle.id) ?? 0));
+    const moved = new Map<ModuleId, { crew: number; scientists: number }>();
+    for (const m of next.modules) {
+      if (staying <= 0) break;
+      if (m.id === vehicle.id || m.attachment || !MODULE_TYPES[m.type].pressurised) continue;
+      const n = Math.min(staying, crewRoomOf(m, m.crew - (taken.get(m.id) ?? 0)));
+      if (n <= 0) continue;
+      const sci = Math.min(staySci, n);
+      moved.set(m.id, { crew: n, scientists: sci });
+      staying -= n;
+      staySci -= sci;
+    }
+    for (const [id, x] of moved) {
+      taken.set(id, (taken.get(id) ?? 0) - x.crew);
+      if (x.scientists > 0) scientistsTaken.set(id, (scientistsTaken.get(id) ?? 0) - x.scientists);
+    }
+    const gone = d.rotation.crew - toGo + Math.max(0, staying);
+    // Those who couldn't move out for want of room go home too, and are counted as gone.
+    const scientistsGone = [...scientistsTaken.values()].reduce((a, b) => a + b, 0) + Math.max(0, staySci);
     next = {
       ...next,
       modules: next.modules.map((m) =>

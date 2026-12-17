@@ -207,6 +207,17 @@ describe("a crew rotation", () => {
     expect(applyCommand(run(rich(), crewLaunch(2)), rotation(2, 2 * WINDOW))).toMatchObject({ ok: true });
   });
 
+  it("carries no crew won as a reward, so they don't block it at full beds and are never sent home in place of old crew (#218)", () => {
+    // 2 aboard and 4 beds, with 3 won as a reward and waiting for a crew launch with room for them.
+    const owed = { ...rich(), campaign: { ...campaign(rich()), crewJoining: 3 } };
+    const ordered = applyCommand(owed, rotation(2));
+    expect(ordered).toMatchObject({ ok: true });
+    if (!ordered.ok) return;
+    const here = advance(ordered.station, WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+    expect(report(here).arrivals.find((a) => a.rotation)?.crew).toBe(2);
+    expect(campaign(here).crewJoining).toBe(3);
+  });
+
   it("starts a quarter-orbit handover when it docks, with the old crew still aboard", () => {
     const station = docked();
 

@@ -10,7 +10,7 @@ import { debrisStrike, newDebris } from "./debris";
 import { hatchesOf } from "./hatches";
 import { leakAlerts, pressureLevel, pressureOf } from "./leaks";
 import { nextRandom } from "./random";
-import { isOffline, type ModuleId, type Station } from "./station";
+import { crewRoomOf, isOffline, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 export interface CrossingState {
@@ -97,8 +97,9 @@ export function shelterCrew(station: Station): Result {
   if (!x || !status || status.phase === "through") return refuse("no-crossing", "There's no debris crossing to shelter from.");
   if (status.sheltered > 0) return refuse("sheltering", "The crew are already sheltering.");
   if (!status.canShelter) return refuse("not-now", "Crew shelter when a pass is warned of or under way.");
-  const vehicles = station.modules.filter((m) => m.type === "crew-vehicle" && !m.attachment);
-  const room = new Map(vehicles.map((v) => [v.id, MODULE_TYPES[v.type].maxCrew - v.crew]));
+  // The crew's own escape vehicles: a visitors' capsule is theirs (#218).
+  const vehicles = station.modules.filter((m) => m.type === "crew-vehicle" && !m.attachment && m.hostFor === undefined);
+  const room = new Map(vehicles.map((v) => [v.id, crewRoomOf(v)]));
   const outside = crewOutside(station);
   if (outside.reduce((sum, m) => sum + m.crew, 0) > [...room.values()].reduce((a, b) => a + Math.max(0, b), 0)) {
     return refuse("no-seats", "There aren't enough seats in the escape vehicles for everyone.");
@@ -142,7 +143,7 @@ function fitFor(station: Station, id: ModuleId, crew: Map<ModuleId, number>): nu
   const m = station.modules.find((x) => x.id === id);
   if (!m || isSpacecraft(m.type) || !MODULE_TYPES[m.type].pressurised || m.attachment || isOffline(station, id)) return 0;
   if (pressureLevel(pressureOf(station, id)) === "red") return 0;
-  return Math.max(0, MODULE_TYPES[m.type].maxCrew - (crew.get(id) ?? 0));
+  return crewRoomOf(m, crew.get(id) ?? 0);
 }
 
 /** Sheltering crew come back: to where they were if it's fit, else anywhere fit; the hatches open again. */

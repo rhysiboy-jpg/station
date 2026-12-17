@@ -251,7 +251,7 @@ describe("a fire's air (#214)", () => {
   const starve = FIRE.starveOrbits * TICKS_PER_ORBIT;
   const spread = FIRE.spreadOrbits * TICKS_PER_ORBIT;
   const closeAround = (station: Station, id: number) =>
-    run(station, ...hatchesOf(station).filter(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(id)).map((h): Command => ({ type: "toggle-hatch", hatch: h.key })));
+    run(station, ...hatchesOf(station).filter(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(id)).map((h): Command => ({ type: "toggle-hatch", hatch: h.key, seal: id })));
 
   it("starves when sealed, even beside a truss: a truss joint has no hatch, but carries no air", () => {
     const hub = withFire(createCampaign(1), HUB);

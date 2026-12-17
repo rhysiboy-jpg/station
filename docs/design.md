@@ -134,7 +134,7 @@ Science is **Experiments** with a quality, not raw data. A contract's experiment
 ### Getting parts and people up
 
 - **Launches** are vehicles with a mass limit and a price, flying in **Launch windows** (every few orbits in LEO, rarer elsewhere), arriving after a transit. Parts and supplies have mass; vehicle types unlock over time, up to heavy lifters that carry whole modules.
-- **Crew** arrive on crew launches; their spacecraft stays docked as an **Escape vehicle**, taking a **Docking port**. Crew aboard can never outnumber escape seats (nor beds); a crew launch that would is refused when it's ordered, counting crew already on their way. A crew capsule seats 4, as Crew Dragon does, and docks at a free docking port the player picks in a pop-up. If an older escape vehicle is docked, a second pop-up asks whether to keep it (more seats, its port stays taken) or send it home empty (its port is freed); both stay until the player chooses. A crew launch can instead be a **Crew rotation**: after a quarter-orbit **Handover**, as many old crew go home in the old escape vehicle the player picks, freeing its port. A **Docking node** unlock in chapter 2 adds two more docking ports. The starting station has one escape vehicle. Abandonment means the crew leave in them, ending the campaign; earlier saves can be loaded (except on Hard): the game keeps a backup from each of the last 3 orbits.
+- **Crew** arrive on crew launches; their spacecraft stays docked as an **Escape vehicle**, taking a **Docking port**. Crew aboard can never outnumber escape seats (nor beds); a crew launch that would is refused when it's ordered, counting crew already on their way. A crew capsule seats 4, as Crew Dragon does, and docks at a free docking port the player picks in a pop-up. If an older escape vehicle is docked, a second pop-up asks whether to keep it (more seats, its port stays taken) or send it home empty (its port is freed); both stay until the player chooses. A crew launch can instead be a **Crew rotation**: after a quarter-orbit **Handover**, as many old crew go home in the old escape vehicle the player picks, freeing its port; anyone else aboard it moves out first (#218). A **Docking node** unlock in chapter 2 adds two more docking ports. The starting station has one escape vehicle. Abandonment means the crew leave in them, ending the campaign; earlier saves can be loaded (except on Hard): the game keeps a backup from each of the last 3 orbits.
 - A cargo launch arrives as a **Cargo ship** that docks at a free **Docking port** the player picks; its food and water go to the **Cargo hold** at once, crew **Unload** its equipment as a job, and then it leaves. With no free docking port it waits in orbit, cargo safe; the planner warns ahead, and a docked ship can be sent home early, losing what isn't unloaded.
 - Launched equipment and supplies wait in the **Cargo hold**. A launch is paid for when it's ordered, and can be changed or cancelled for a full refund until its window opens.
 - Modules fly on a module carrier, one per launch, and wait in a dock queue until the player picks a free port. They **Dock** themselves there, one at a time, over about a quarter orbit. Modules with equipment slots (habitat, lab, life support module) then need a **Hook-up** spacewalk, queued as soon as they dock: until then air passes through the hatch but nothing else, and the module belongs to no other network.
@@ -416,11 +416,11 @@ The session answered the playtest's four questions (what keeps contracts differe
   - **Rush offers:** about one orbit in eight. They're short, pay 1.5 times the usual, and are withdrawn after one orbit.
   - **Retainers:** paid every orbit, with a 6-orbit minimum term. Ending early costs 3 orbits' pay; after the term it's free.
   - **Visitors:**
-    - They need beds, air and food, and come in their own capsule.
+    - They need beds, air, water and food, and a module with only visitors aboard warns of them as a crewed one does. They come in their own capsule, which is theirs: its seats never count as the crew's escape seats, it's never offered to send home, and crew never go aboard, to shelter or otherwise (#218).
     - They pay 2 to 3 times a Service contract of the same length, plus 25% for a wish met.
     - Their offers show the investment and when it pays back.
 - **New rewards:**
-  - **Supplies, a free launch, or a crew member.**
+  - **Supplies, a free launch, or a crew member.** A crew member won rides on the next crew launch that isn't a rotation, in its spare seats: a rotation swaps crew one for one (#218).
   - **Keeping a hosted payload as a Prototype,** a part that can't be bought yet or is better than one that can. It's hard to earn: offered only by trusted National and Flagship sponsors, only on demanding payloads, and kept only after a clean stay.
   - **A whole module,** like BEAM, from one story contract.
 - **Controversial contracts:**
@@ -453,7 +453,7 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
 - **Milestones:** seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding (public interest 70, which controversial work pulls against); come through the crossing without being **Abandoned**.
 - **Hatches:**
   - The player closes or opens a **Hatch** with a click, at once, even while paused.
-  - A closed hatch stops air (the fans) and crew movement; power, heat and data still pass. [ADR 0005](adr/0005-per-module-air.md) gets an amendment; [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md) is untouched.
+  - A closed hatch stops air (the fans) and crew movement; power, heat and data still pass. Crew move only between pressurised modules on one air network (#218): never across a truss, out of a spacecraft still docking, or on Hard through an offline module. Closing a hatch sends the crew on the sealed side to the nearest modules beyond it with room, never into a burning module or one in red. [ADR 0005](adr/0005-per-module-air.md) gets an amendment; [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md) is untouched.
   - Closing a hatch seals off the side the player clicked beside. Crew there move out through it first; it won't close if they'd have no way out. (Decided while building #154: a size-based rule moved crew into the side the player meant to seal.)
 - **Leaks and Air pressure:**
   - Each pressurised module has an **Air pressure**, shown beside air quality and as a gauge on its drawing. A leak lowers it across every module its open air network reaches.
@@ -578,7 +578,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
 Built (#172), and decided while building:
 
 - **A module's crew stays its headcount, with how many are scientists beside it**; the rest are engineers. Nothing that counts crew (beds, seats, air, food) changed.
-- **The station keeps its count of scientists**, so crew moved by an evacuation, a shelter or a hatch keep their roles: each tick the scientists are put back where the crew are, labs first.
+- **The station keeps its count of scientists**, so crew moved by an evacuation, a shelter or a hatch keep their roles: after every command and each tick the scientists are put back where the crew are, labs first (#218).
 - **The pop-up is a count of scientists**, starting at half the crew, rather than a toggle per person: crew are anonymous headcounts, so only the mix matters.
 - **A job takes a free engineer when one can reach it**, from anywhere on the station, before a scientist nearby: scientists keep to their racks. A spacewalk with an engineer on it counts as engineered.
 - **Scientists tend a module's first racks**, two racks each, as crew always have.

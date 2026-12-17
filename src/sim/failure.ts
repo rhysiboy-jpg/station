@@ -13,7 +13,7 @@ import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
 import { pressureOf } from "./leaks";
 import { connectionsFor } from "./placement";
 import { powerOf, type PowerReport } from "./power";
-import { isOffline, offlineCutsNetworks, type AbandonCause, type ModuleId, type PlacedModule, type Station } from "./station";
+import { crewRoomOf, isOffline, occupied, offlineCutsNetworks, type AbandonCause, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY } from "./time";
 
 export type { Level } from "./levels";
@@ -118,8 +118,9 @@ export function failureOf(station: Station, power?: PowerReport): FailureReport 
   const readings = readingsOf(station, power);
   const modules: Record<ModuleId, ModuleStatus> = {};
   for (const m of station.modules) {
-    const warnings = warningsOf(station, m, readings, m.crew > 0);
-    const red = warnings.some((w) => w.level === "red" && counts(w, m.crew > 0));
+    // Visitors need air, water and food as crew do (#218).
+    const warnings = warningsOf(station, m, readings, occupied(m));
+    const red = warnings.some((w) => w.level === "red" && counts(w, occupied(m)));
     const offline = isOffline(station, m.id);
     modules[m.id] = {
       level: worst(warnings),
@@ -148,7 +149,7 @@ export function stepFailure(
   const offline = new Set(station.offline);
 
   for (const m of station.modules) {
-    const warnings = warningsOf(station, m, readings, m.crew > 0).filter((w) => counts(w, m.crew > 0));
+    const warnings = warningsOf(station, m, readings, occupied(m)).filter((w) => counts(w, occupied(m)));
     if (offline.has(m.id)) {
       // Recovers once every reading that counts is back below yellow. Its crew have left,
       // so in practice that is its temperature.
@@ -173,8 +174,8 @@ export function stepFailure(
     if (!offline.has(m.id) || leaving === 0) continue;
     const refuges = fitRefuges(after, m.id, readings);
     for (const refuge of refuges) {
-      const room = MODULE_TYPES[(byId.get(refuge) as PlacedModule).type].maxCrew - (crew.get(refuge) ?? 0);
-      const moving = Math.min(Math.max(0, room), leaving);
+      const room = crewRoomOf(byId.get(refuge) as PlacedModule, crew.get(refuge) ?? 0);
+      const moving = Math.min(room, leaving);
       crew.set(refuge, (crew.get(refuge) ?? 0) + moving);
       leaving -= moving;
       if (leaving === 0) break;

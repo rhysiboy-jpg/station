@@ -15,7 +15,7 @@ import {
   type EquipmentType,
   type EquipmentTypeId,
   type LaunchVehicleId, EXTINGUISHER } from "./content";
-import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
+import { bedsOf, crewOf, escapeSeatsOf, visitorsOf, type Station } from "./station";
 import { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
@@ -82,8 +82,6 @@ export function launchWindowsAfter(tick: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => (first + i) * WINDOW_TICKS);
 }
 
-// A visitors' capsule's seats are theirs (#147).
-const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
 
 const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTypeId, number][];
 
@@ -247,12 +245,13 @@ export function bookLaunch(
       return refuse("no-room-for-crew", `A rotation replaces old crew: there ${crewOf(station.modules) === 1 ? "is" : "are"} only ${crewOf(station.modules)} aboard to go home.`);
     }
     // Crew won as a reward join the next crew launch (#148).
-    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0) + c.crewJoining;
+    // They never ride on a rotation (#218), so it isn't held up by them.
+    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0) + (manifest.rotation ? 0 : c.crewJoining);
     const seatsComing =
       others.reduce((sum, l) => sum + (l.manifest.crew ? LAUNCH_VEHICLES[l.vehicle].seats : 0), 0) +
       c.arrivals.reduce((sum, a) => sum + MODULE_TYPES[a.module].seats, 0);
     const crew = crewOf(station.modules) + coming + manifest.crew - leaving;
-    const seats = seatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
+    const seats = escapeSeatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
     // Visitors sleep in beds too (#147).
     const beds = bedsOf(station.modules) - visitorsOf(station.modules);
     if (crew > Math.min(beds, seats)) {
