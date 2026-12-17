@@ -8,5 +8,5 @@
     "types": []
   },
   "include": ["src/sim/**/*.ts"],
-  "exclude": ["src/sim/**/*.test.ts"]
+  "exclude": ["src/sim/**/*.test.ts", "src/sim/**/*.testkit.ts"]
 }

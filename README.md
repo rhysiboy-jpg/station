@@ -19,7 +19,7 @@ Needs Node 22.
 npm install
 npm run dev        # dev server at http://localhost:5173
 npm test           # the quick tests (about 35 s): everything but the campaign playthrough
-npm run test:slow  # the campaign playthrough alone (about 80 s)
+npm run test:slow  # the campaign playthrough alone, on seeds 1 to 3 (about 2 minutes)
 npm run test:all   # every test, as CI runs them
 npm run check      # before a PR: typecheck, every test, browser tests
 npm run test:watch # re-run tests on change

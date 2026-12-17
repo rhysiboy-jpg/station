@@ -183,7 +183,7 @@ Contracts carry a fictional sponsor's name from the start. Later, sponsors becom
 
 Targets to tune toward: a chapter in about 30 to 60 minutes of real time (mostly at 3x and 10x), the campaign in about 4 to 6 hours; LEO launch windows every 2 orbits (5 felt like a needless penalty in the first campaign playtest); transit about 2 orbits; a spacewalk about a third of an orbit.
 
-Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard, seed 1):
+Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard, seed 1; seeds 2 and 3 from #210, below):
 
 | Date | Done by | Money left | What changed |
 |---|---|---|---|
@@ -198,20 +198,37 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-04 | orbit 119 | $19.8M | public interest fades faster the higher it is (#171): chapters 1 and 2 barely change (interest 69 at the end, against 70 before). Chapter 3 then finishes by orbit 168 with $115.7M and 77 interest (was $190.2M and 100), and chapter 4 by orbit 209 with $291.7M |
 | 2026-12-04 | orbit 63 | $40.5M | chapter 2 pacing (#204): the Lab partnership pays 55% of the lab, the contract limit starts at 2, and chapter 2 asks for four experiments. Chapter 2 takes 56 orbits (was 113), with a decision in 24 of them (was 26 of 113) |
 | 2026-12-04 | orbit 80 | $79.1M | an antenna on chapter 1's first cargo (#207): relay and imaging work fills chapter 2's wait for the lab. Chapter 2 takes 73 orbits, with a decision in 39 of them, and its longest wait is 4 orbits (was 7). The autopilot also keeps its power when shielding goes on, and stocks spares for the crossing, so chapter 4 no longer runs short |
+| 2026-12-17 | orbit 80 | $79.1M | seeds 2 and 3 (#210): unchanged on seed 1, which now ends chapter 5 by orbit 219 with $61.5M (was 217 with $272.8M) |
 
-**Real-play minutes (#204, #207).** Measured from the same run, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds):
+**Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
-| Chapter | Orbits | With a decision | Longest wait | About |
+| Chapter | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
+| 2. Science station | 73, 39, wait 4: 46 min | 63, 32, wait 4: 38 min | 72, 34, wait 5: 42 min |
+| 3. Open for business | 49, 29, wait 4: 33 min | 49, 29, wait 5: 33 min | 50, 30, wait 4: 34 min |
+| 4. Keep it running | 41, 33, wait 3: 35 min | 41, 30, wait 3: 32 min | 42, 32, wait 2: 34 min |
+| 5. Breakthroughs | 49, 36, wait 3: 39 min | 44, 32, wait 2: 34 min | 47, 31, wait 4: 34 min |
+
+On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
+
+**Seeds 2 and 3 (#210).** The test plays seeds 1, 2 and 3, one file each so they run side by side (about 2 minutes for all three). Where each ends:
+
+| Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1. Seed | 6 | 3 | 1 | 4 minutes (a tutorial, below the target as before) |
-| 2. Science station | 73 | 39 | 4 | 46 minutes (30 with #204's 56 orbits and a 7-orbit wait; 43 before it) |
-| 3. Open for business | 49 | 29 | 4 | 33 minutes |
-| 4. Keep it running | 41 | 30 | 2 | 32 minutes |
-| 5. Breakthroughs | 47 | 32 | 3 | 35 minutes |
+| 1 | orbit 80, $79.1M | 129, $117.8M | 170, $154.5M | 219, $61.5M |
+| 2 | orbit 70, $133.2M | 119, $300.8M | 160, $468.7M | 204, $164.0M |
+| 3 | orbit 79, $62.5M | 129, $127.2M | 171, $212.7M | 218, $78.2M |
 
-Chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). Seed 2 runs rich through chapter 4 and spends it down in chapter 5. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
-**What kept chapter 4 alive (#207).** An early antenna had closed chapter 2's wait before, but chapter 4 ran out of money every time. The cause wasn't the antenna's $1.5M: the autopilot's shielding took a solar panel off the front and had nowhere to put it back, so the lab lost power, experiments stalled and income stopped. Seen from another run, a debris pass in the crossing opened three leaks with 90 kg of spares in hand. The autopilot now takes off what the station can best spare for shielding (a second antenna before a radiator, a solar panel last), makes room for power waiting in the hold, and keeps 160 kg of spares until the crossing is through. These are player habits, not balance changes: the game's numbers are as they were. On seeds 2 and 3, chapters 1 to 4 now win too; seed 3 has an 8-orbit wait in chapter 4, and on seed 2 chapter 5 never holds interest at 80, so the test plays seed 1.
+- **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
+- **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
+- **Experiments beside the Breakthrough.** The limit of two experiments counted the Breakthrough's steps, so seed 3's lab ran too few interest-paying experiments and interest held at 80 for 4 orbits, one short.
+
+Seeds 4 and 5 still lose: seed 4 ends chapter 4 at −$3.7M and is abandoned in chapter 5, and seed 5 ends chapter 2 at −$0.2M and is abandoned in chapter 3.
+
+**What kept chapter 4 alive (#207).** An early antenna had closed chapter 2's wait before, but chapter 4 ran out of money every time. The cause wasn't the antenna's $1.5M: the autopilot's shielding took a solar panel off the front and had nowhere to put it back, so the lab lost power, experiments stalled and income stopped. Seen from another run, a debris pass in the crossing opened three leaks with 90 kg of spares in hand. The autopilot now takes off what the station can best spare for shielding (a second antenna before a radiator, a solar panel last), makes room for power waiting in the hold, and keeps 160 kg of spares until the crossing is through. These are player habits, not balance changes: the game's numbers are as they were. On seeds 2 and 3, chapters 1 to 4 won too, but seed 3 had an 8-orbit wait in chapter 4 and chapter 5 didn't always hold interest; #210 closed both.
 
 **Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, or a fire, leak or damage sets off an alarm. It checks after every tick, so it never runs past one. It won't start while a module is red or a Decision waits, and a speed chosen by hand, or by a pop-up pausing, ends it. A 7-orbit wait costs about 8 seconds.
 
@@ -223,7 +240,7 @@ Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
 
 Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the contract board with commercial and research contracts and experiments with quality; public interest, news and briefings; cargo and crew launches with windows and transit; the cargo hold, docking ports, cargo ships and crew rotation, hook-up, spacewalks from the docking hub, and the job queue; food and water supplies; escape vehicle seats; developing the airlock module and robotic arm unlocks. Later: wear, debris, damage (leaks, fires, hatches) and spare parts; controversial contracts; greenhouse, harvester and workshop; other orbits; partners; Easy and Hard. It is the smallest slice that tests whether the economy loop is fun, as the sandbox tested the layout.
 
-Built on 2026-11-30. The first automated run (`campaignWinnable.slow.test.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
+Built on 2026-11-30. The first automated run (now `campaignWinnable.testkit.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
 
 - A contract the starting station already meets pays at most $5M: a first step, not a living.
 - A contract that's been met rests off the board for 12 orbits.
