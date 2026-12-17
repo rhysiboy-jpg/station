@@ -12,6 +12,10 @@
 // In chapter 5 it assigns roles, takes on a Breakthrough programme and runs
 // its experiments (the Long run through eclipse too), keeps a reserve, and
 // comes through the Escalation.
+//
+// It's played on seeds 1, 2 and 3 (#210), one file each (campaignWinnable.seed1.slow.test.ts and so on) so
+// they run side by side: one seed passing shows little, as small changes reshuffle everything after them.
+// The balance notes below are seed 1's.
 import { describe, expect, it } from "vitest";
 import {
   advance,
@@ -173,7 +177,7 @@ function canMeet(station: Station, k: Contract): boolean {
   if (k.kind === "research") {
     // Experiments run in lab racks fitted in a lab.
     const racks = station.modules.filter((m) => m.type === "lab" && !m.attachment).flatMap((m) => m.slots).filter((e) => e === "lab-rack").length;
-    return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research").length < 2;
+    return racks > 0 && report(station).contracts.filter((r) => r.contract.kind === "research" && !r.contract.breakthrough).length < 2;
   }
   // From chapter 5, where interest is hard to hold (#203), other work takes one slot at most: the rest are kept for
   // research, and for work that pays in interest.
@@ -182,11 +186,12 @@ function canMeet(station: Station, k: Contract): boolean {
   const antenna = station.modules.some((m) => m.hardpoints.includes("antenna"));
   return (
     k.holds.every((h) => {
-      // Layout-based holds it leaves to the player, except in chapter 2's waits for the lab and its racks (#204),
-      // where it takes on those already met, and hosts payloads (it docks them at the first port that fits), as a
-      // player filling the wait would. Fitted work needs something bought first.
+      // Layout-based holds it takes on once they're met, and hosts payloads (it docks them at the first port that
+      // fits), as a player filling a wait would: from chapter 2's waits for the lab and its racks (#204). In chapter 3
+      // only work for something already fitted, such as the antenna, until the crossing is through: leaks and debris
+      // break the rest, and the penalties sank seeds 1 and 3 (#210). Fitted work needs something bought first.
       const layout = h.kind !== "crew" && h.kind !== "racks" && h.kind !== "coolerThan";
-      if (layout && (report(station).chapter !== 2 || h.kind === "fitted")) return false;
+      if (layout && (report(station).chapter < 2 || (report(station).chapter === 3 && h.kind !== "fitted" && crossingStatus(station)?.phase !== "through"))) return false;
       const reading = holdReading(station, h, power);
       // A little margin on cooling, so a warm moment doesn't break it straight away.
       return h.kind === "coolerThan" ? reading.value < h.celsius - 0.5 : reading.met;
@@ -640,9 +645,12 @@ async function play(seed: number, done: (s: Station) => boolean, orbits: number,
   return s;
 }
 
+/** The seed this file's campaign is played on: each test file plays one (#210). */
+let seed = 1;
+
 /** Chapters 1 and 2, played once and shared; then chapter 3. */
 let chapters12: Promise<Station> | undefined;
-const throughChapter2 = () => (chapters12 ??= play(1, (s) => report(s).chapter > 2, 400, decide, undefined, true));
+const throughChapter2 = () => (chapters12 ??= play(seed, (s) => report(s).chapter > 2, 400, decide, undefined, true));
 let chapter3: Promise<Station> | undefined;
 const throughChapter3 = () => (chapter3 ??= throughChapter2().then((start) => play(1, (s) => report(s).chapter > 3, 150, decide3, start, true)));
 let chapter4: Promise<Station> | undefined;
@@ -653,159 +661,166 @@ const throughChapter5 = () => (chapter5 ??= throughChapter4().then((start) => pl
 /** A save made anywhere in the campaign loads again (#189: every sponsor it names is one the game knows). */
 const reloads = (s: Station) => expect(loadStation(saveStation(s))).toMatchObject({ ok: true });
 
-describe("the first campaign build", { timeout: 300_000 }, () => {
-  it("is winnable: chapters 1 and 2 played through on Standard", async () => {
-    const end = await throughChapter2();
+/** The campaign played through on one seed: chapter by chapter, then its pace. */
+export function playthrough(chosen: number): void {
+  seed = chosen;
+  describe(`the first campaign build, seed ${chosen}`, { timeout: 300_000 }, () => {
+    it("is winnable: chapters 1 and 2 played through on Standard", async () => {
+      const end = await throughChapter2();
 
-    expect(end.abandoned).toBe(false);
-    expect(report(end).chapter).toBe(3);
-    // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
-    // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits; orbit 115 with
-    // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded; orbit
-    // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit;
-    // orbit 131 with $47.6M once contracts were generated from templates; orbit 113 with $60.9M once
-    // story contracts came back to the board beside them; orbit 116 with $123.0M with complications
-    // (the reshuffled draws: the autopilot never answers them); orbit 111 with $74.2M with sponsor standing;
-    // orbit 119 with $85.5M once layout-based contracts joined the board (the autopilot leaves those).
-    // Orbit 127 with $38.7M on 2026-12-03 with contracts, take two: the contract limit, Host work, retainers
-    // (the autopilot ends them after their term), rush offers, programmes and a board that mixes kinds.
-    // Orbit 119 with $19.9M later on 2026-12-03, with chapter 3 (#154 to #160) in the build.
-    // Orbit 119 with $19.8M on 2026-12-04, once public interest fades faster the higher it is (#171).
-    // Orbit 63 with $40.5M on 2026-12-04 with chapter 2 pacing (#204): the Lab partnership's credit, a limit of
-    // 3 contracts for 2 crew, met layout work and hosted payloads to fill the waits, and four experiments to deliver.
-    // Orbit 80 with $79.1M on 2026-12-04 with an antenna on chapter 1's first cargo (#207): more work taken on in chapter 2.
-    console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
-    expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
-    reloads(end);
+      expect(end.abandoned).toBe(false);
+      expect(report(end).chapter).toBe(3);
+      // How long it took, for balancing: the design aims at 30 to 60 minutes a chapter.
+      // Orbit 99 with $42M to spare on 2026-11-30, with launch windows every 2 orbits; orbit 115 with
+      // $28.7M on 2026-12-01, once supplies came by cargo ship and waited to dock and be unloaded; orbit
+      // 112 with $30.2M once the board offered only contracts the station could meet, topped up every orbit;
+      // orbit 131 with $47.6M once contracts were generated from templates; orbit 113 with $60.9M once
+      // story contracts came back to the board beside them; orbit 116 with $123.0M with complications
+      // (the reshuffled draws: the autopilot never answers them); orbit 111 with $74.2M with sponsor standing;
+      // orbit 119 with $85.5M once layout-based contracts joined the board (the autopilot leaves those).
+      // Orbit 127 with $38.7M on 2026-12-03 with contracts, take two: the contract limit, Host work, retainers
+      // (the autopilot ends them after their term), rush offers, programmes and a board that mixes kinds.
+      // Orbit 119 with $19.9M later on 2026-12-03, with chapter 3 (#154 to #160) in the build.
+      // Orbit 119 with $19.8M on 2026-12-04, once public interest fades faster the higher it is (#171).
+      // Orbit 63 with $40.5M on 2026-12-04 with chapter 2 pacing (#204): the Lab partnership's credit, a limit of
+      // 3 contracts for 2 crew, met layout work and hosted payloads to fill the waits, and four experiments to deliver.
+      // Orbit 80 with $79.1M on 2026-12-04 with an antenna on chapter 1's first cargo (#207): more work taken on in chapter 2.
+      // Unchanged on 2026-12-17 with seeds 2 and 3 (#210): seed 2 orbit 70 with $133.2M, seed 3 orbit 79 with $62.5M.
+      console.log(`Chapters 1 and 2 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
+      expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
+      reloads(end);
 
-    // Playing on: the new crew's capsule is decided (the old escape vehicle goes home), so a
-    // docking port is free again for the next cargo ship.
-    const later = await play(1, () => false, 30, decide, end);
-    expect(later.abandoned).toBe(false);
-    expect(tally.crewDecisions).toBeGreaterThanOrEqual(1);
-    expect(report(later).decisions).toEqual([]);
-    expect(later.modules.filter((m) => m.type === "crew-vehicle")).toHaveLength(1);
-    expect(dockingPortsFreeAt(later, later.tick)).toBeGreaterThanOrEqual(1);
+      // Playing on: the new crew's capsule is decided (the old escape vehicle goes home), so a
+      // docking port is free again for the next cargo ship.
+      const later = await play(1, () => false, 30, decide, end);
+      expect(later.abandoned).toBe(false);
+      expect(tally.crewDecisions).toBeGreaterThanOrEqual(1);
+      expect(report(later).decisions).toEqual([]);
+      expect(later.modules.filter((m) => m.type === "crew-vehicle")).toHaveLength(1);
+      expect(dockingPortsFreeAt(later, later.tick)).toBeGreaterThanOrEqual(1);
+    });
+
+    it("is winnable through chapter 3: the first leak patched, the front shielded, $5M an orbit, and through the crossing", async () => {
+      const end = await throughChapter3();
+      // How long it took, for balancing: 45 orbits to the crossing, and three passes 2 orbits apart.
+      // Orbit 168 with $190.2M on 2026-12-03, 49 orbits after chapter 2: the front with fewest faces that can't
+      // be shielded, every leak sealed off and patched through its hatches, and the crew sheltered for each pass.
+      // Orbit 168 with $115.7M and 77 interest on 2026-12-04, with the steeper fade (#171): the chapter's
+      // pace holds, but high interest no longer piles up money.
+      console.log(`Chapter 3 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
+      expect(end.abandoned).toBe(false);
+      reloads(end);
+      expect(report(end).chapter).toBe(4);
+      expect(frontShielding(end)).toMatchObject({ all: true, shielded: expect.any(Number) });
+      expect(frontShielding(end)?.shielded).toBeGreaterThan(0);
+      expect(tally.shelters).toBe(3);
+    });
+
+    it("is winnable through chapter 4: services, fires put out, interest at 70, and through the launch stand-down", async () => {
+      const start = await throughChapter3();
+      const end = await throughChapter4();
+      const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
+      console.log(
+        "Chapter 4 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 3, with $" + report(end).money.toFixed(1) + "M and " +
+          report(end).publicInterest.toFixed(0) + " interest; " + tally.services + " services, " + tally.firesFought + " fires fought, lowest reserve " +
+          tally.lowestReserve.toFixed(1) + " orbits (" + tally.lowestReserveOf + ").",
+      );
+      expect(end.abandoned).toBe(false);
+      reloads(end);
+      expect(report(end).chapter).toBe(5);
+      expect(tally.services).toBeGreaterThanOrEqual(1);
+      expect(tally.firesFought).toBeGreaterThanOrEqual(1);
+      expect(end.campaign?.standDown?.through).toBe(true);
+    });
+
+    it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 80", async () => {
+      const start = await throughChapter4();
+      const end = await throughChapter5();
+      const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
+      // How long it took, for balancing: orbit 251, 42 orbits after chapter 4, with $514.8M and 94 interest on
+      // 2026-12-04: the Aster Accord's programme met step by step, the Long run lit through every eclipse, and
+      // interest held at 85 from the Breakthrough on. Before its scientists moved into the lab, the racks went
+      // untended while engineers left for upkeep, and the chapter took 154 orbits. Orbit 255, 46 orbits after chapter 4,
+      // with $417.5M on 2026-12-04 once hot steps (#200) made it wait about 5 orbits for a truss of radiators.
+      // Orbit 257, 48 orbits after chapter 4, with $260.0M on 2026-12-04 with late pressure (#203): rises shrink
+      // above 70, specialists cost twice as much, and it buys a truss of solar panels and radiators as the programme starts.
+      // Orbit 199, 45 orbits after chapter 4, with $206.5M on 2026-12-04 with chapter 2 pacing (#204): about 60 orbits
+      // sooner, and the hold after the Breakthrough at 80 (at 85 the Breakthrough landed it at 82 to 86, then it faded).
+      // Orbit 217, 47 orbits after chapter 4, with $272.8M on 2026-12-04 with the early antenna, power kept when
+      // shielding goes on, and spares for the crossing (#207).
+      // Orbit 219, 49 orbits after chapter 4, with $61.5M on 2026-12-17 with met layout work taken on from chapter 4 and
+      // experiments beside the Breakthrough (#210). Seed 2: orbit 204 with $164.0M; seed 3: orbit 218 with $78.2M.
+      console.log(
+        "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
+          report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + ", " + watch5.longestHighBefore.toFixed(1) + " orbits at 80 before the Breakthrough); steps: " + watch5.steps.join("; ") +
+          "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews; Disinformation " + (watch5.disinformation ? `came, an open-data antenna ${watch5.openData || "never ordered"}, ${watch5.fitted || "never fitted"}` : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + "; " + (watch5.sunFitted || "no solar truss fitted") + ".",
+      );
+      expect(end.abandoned).toBe(false);
+      reloads(end);
+      expect(report(end).chapter).toBe(6);
+      expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
+      expect(end.campaign?.escalation?.through).toBe(true);
+      expect(watch5.refusedGrounded).toBeGreaterThan(0);
+      // The chapter 4 station couldn't carry a hot step's heat (#200), nor light the Long run through eclipse:
+      // the layout had to change first, with a truss of radiators and solar panels.
+      expect(watch5.rebuilt.length).toBeGreaterThan(0);
+      // Late pressure (#203): the chapter ends with less than three launches' worth of money (its trusses go up on
+      // module carriers), and the hold at 80 only counts after the Breakthrough.
+      expect(report(end).money).toBeLessThan(3 * LAUNCH_VEHICLES["module-carrier"].price);
+      // Scrutiny came, and was answered (#201).
+      expect(watch5.reviews).toBeGreaterThan(0);
+    });
+
+    // Pacing (#204, #207). Chapter 2's early wait, saving for the lab once the Lab partnership's credit is in, is filled
+    // by data work: chapter 1's first cargo brings an antenna as well as data storage, so relay and imaging contracts fit.
+    it("keeps a decision about every orbit (#204, #207): no chapter waits more than 5 orbits in a row", async () => {
+      await throughChapter5();
+      const paces = [1, 2, 3, 4, 5].map((chapter) => ({ chapter, ...paceOf(chapter) }));
+      console.log("Pace: " + paces.map((p) => `chapter ${p.chapter} ${p.orbits} orbits, ${p.idle} with no decision, longest gap ${p.longestGap}`).join("; ") + ".");
+      for (const p of paces) expect(p.longestGap, `chapter ${p.chapter}`).toBeLessThanOrEqual(5);
+    });
+
+    it.runIf(chosen === 1)("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {
+      const kinds: Set<string>[] = [];
+      const sponsors = new Set<string>();
+      const metAt = new Map<string, number>();
+      const repeats: string[] = [];
+      let running = new Map<string, string>();
+      const watch = (s: Station): Station => {
+        const c = report(s);
+        const orbit = Math.floor(s.tick / TICKS_PER_ORBIT);
+        const seen = (kinds[orbit] ??= new Set());
+        for (const o of c.board) {
+          if (o.teaser) continue;
+          seen.add(o.contract.work);
+          sponsors.add(o.contract.sponsor);
+          const key = o.contract.template ?? o.contract.id;
+          const met = metAt.get(key);
+          if (met !== undefined && s.tick < met + BOARD.restOrbits * TICKS_PER_ORBIT) repeats.push(`${key} at orbit ${orbit}`);
+        }
+        // Contracts met since the last look start their rest.
+        const now = new Map(c.contracts.map((k) => [k.contract.title, k.contract.template ?? k.contract.id]));
+        for (const [title, key] of running) {
+          if (!now.has(title) && c.outcomes.some((x) => x.title === title && x.met && x.tick <= s.tick)) metAt.set(key, s.tick);
+        }
+        running = now;
+        return decide(s);
+      };
+      await play(1, () => false, 100, watch);
+      const windows = Array.from({ length: kinds.length - 9 }, (_, i) => new Set(kinds.slice(i, i + 10).flatMap((k) => [...(k ?? [])])).size);
+      console.log(`Variety: kinds per 10 orbits ${Math.min(...windows)} to ${Math.max(...windows)}; ${sponsors.size} sponsors; repeats ${repeats.length}.`);
+      expect(Math.min(...windows)).toBeGreaterThanOrEqual(3);
+      expect(repeats).toEqual([]);
+      expect(sponsors.size).toBeGreaterThanOrEqual(12);
+    });
+
+    it.runIf(chosen === 1)("chapter 1 can't be finished without ordering a launch", async () => {
+      // The same player, who never orders a launch.
+      const end = await play(1, () => false, 20, (s) => decide(s, { launches: false }));
+
+      expect(report(end).chapter).toBe(1);
+      expect(report(end).milestones.find((m) => /launch/.test(m.label))?.met).toBe(false);
+      expect(report(end).milestones.filter((m) => m.met).length).toBeGreaterThanOrEqual(2);
+    });
   });
-
-  it("is winnable through chapter 3: the first leak patched, the front shielded, $5M an orbit, and through the crossing", async () => {
-    const end = await throughChapter3();
-    // How long it took, for balancing: 45 orbits to the crossing, and three passes 2 orbits apart.
-    // Orbit 168 with $190.2M on 2026-12-03, 49 orbits after chapter 2: the front with fewest faces that can't
-    // be shielded, every leak sealed off and patched through its hatches, and the crew sheltered for each pass.
-    // Orbit 168 with $115.7M and 77 interest on 2026-12-04, with the steeper fade (#171): the chapter's
-    // pace holds, but high interest no longer piles up money.
-    console.log(`Chapter 3 done by orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ${report(end).publicInterest.toFixed(0)} interest.`);
-    expect(end.abandoned).toBe(false);
-    reloads(end);
-    expect(report(end).chapter).toBe(4);
-    expect(frontShielding(end)).toMatchObject({ all: true, shielded: expect.any(Number) });
-    expect(frontShielding(end)?.shielded).toBeGreaterThan(0);
-    expect(tally.shelters).toBe(3);
-  });
-
-  it("is winnable through chapter 4: services, fires put out, interest at 70, and through the launch stand-down", async () => {
-    const start = await throughChapter3();
-    const end = await throughChapter4();
-    const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
-    console.log(
-      "Chapter 4 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 3, with $" + report(end).money.toFixed(1) + "M and " +
-        report(end).publicInterest.toFixed(0) + " interest; " + tally.services + " services, " + tally.firesFought + " fires fought, lowest reserve " +
-        tally.lowestReserve.toFixed(1) + " orbits (" + tally.lowestReserveOf + ").",
-    );
-    expect(end.abandoned).toBe(false);
-    reloads(end);
-    expect(report(end).chapter).toBe(5);
-    expect(tally.services).toBeGreaterThanOrEqual(1);
-    expect(tally.firesFought).toBeGreaterThanOrEqual(1);
-    expect(end.campaign?.standDown?.through).toBe(true);
-  });
-
-  it("is winnable through chapter 5: roles, a Breakthrough, a bloc Favoured, through the Escalation, and interest held at 80", async () => {
-    const start = await throughChapter4();
-    const end = await throughChapter5();
-    const orbits = orbitOf(end).orbit - orbitOf(start).orbit;
-    // How long it took, for balancing: orbit 251, 42 orbits after chapter 4, with $514.8M and 94 interest on
-    // 2026-12-04: the Aster Accord's programme met step by step, the Long run lit through every eclipse, and
-    // interest held at 85 from the Breakthrough on. Before its scientists moved into the lab, the racks went
-    // untended while engineers left for upkeep, and the chapter took 154 orbits. Orbit 255, 46 orbits after chapter 4,
-    // with $417.5M on 2026-12-04 once hot steps (#200) made it wait about 5 orbits for a truss of radiators.
-    // Orbit 257, 48 orbits after chapter 4, with $260.0M on 2026-12-04 with late pressure (#203): rises shrink
-    // above 70, specialists cost twice as much, and it buys a truss of solar panels and radiators as the programme starts.
-    // Orbit 199, 45 orbits after chapter 4, with $206.5M on 2026-12-04 with chapter 2 pacing (#204): about 60 orbits
-    // sooner, and the hold after the Breakthrough at 80 (at 85 the Breakthrough landed it at 82 to 86, then it faded).
-    // Orbit 217, 47 orbits after chapter 4, with $272.8M on 2026-12-04 with the early antenna, power kept when
-    // shielding goes on, and spares for the crossing (#207).
-    console.log(
-      "Chapter 5 done by orbit " + orbitOf(end).orbit + ", " + orbits + " orbits after chapter 4, with $" + report(end).money.toFixed(1) + "M and " +
-        report(end).publicInterest.toFixed(0) + " interest (peak " + watch5.peakInterest.toFixed(0) + ", " + watch5.longestHighBefore.toFixed(1) + " orbits at 80 before the Breakthrough); steps: " + watch5.steps.join("; ") +
-        "; Escalation " + (watch5.escalated ? "came" : "never came") + "; " + watch5.reviews + " independent reviews; Disinformation " + (watch5.disinformation ? `came, an open-data antenna ${watch5.openData || "never ordered"}, ${watch5.fitted || "never fitted"}` : "never came") + "; rebuilt for the heat: " + (watch5.rebuilt.join("; ") || "never") + "; " + (watch5.sunFitted || "no solar truss fitted") + ".",
-    );
-    expect(end.abandoned).toBe(false);
-    reloads(end);
-    expect(report(end).chapter).toBe(6);
-    expect(end.campaign?.breakthrough?.delivered).toEqual(["aster"]);
-    expect(end.campaign?.escalation?.through).toBe(true);
-    expect(watch5.refusedGrounded).toBeGreaterThan(0);
-    // The chapter 4 station couldn't carry a hot step's heat (#200), nor light the Long run through eclipse:
-    // the layout had to change first, with a truss of radiators and solar panels.
-    expect(watch5.rebuilt.length).toBeGreaterThan(0);
-    // Late pressure (#203): the chapter ends with less than three launches' worth of money (its trusses go up on
-    // module carriers), and the hold at 80 only counts after the Breakthrough.
-    expect(report(end).money).toBeLessThan(3 * LAUNCH_VEHICLES["module-carrier"].price);
-    // Scrutiny came, and was answered (#201).
-    expect(watch5.reviews).toBeGreaterThan(0);
-  });
-
-  // Pacing (#204, #207). Chapter 2's early wait, saving for the lab once the Lab partnership's credit is in, is filled
-  // by data work: chapter 1's first cargo brings an antenna as well as data storage, so relay and imaging contracts fit.
-  it("keeps a decision about every orbit (#204, #207): no chapter waits more than 5 orbits in a row", async () => {
-    await throughChapter5();
-    const paces = [1, 2, 3, 4, 5].map((chapter) => ({ chapter, ...paceOf(chapter) }));
-    console.log("Pace: " + paces.map((p) => `chapter ${p.chapter} ${p.orbits} orbits, ${p.idle} with no decision, longest gap ${p.longestGap}`).join("; ") + ".");
-    for (const p of paces) expect(p.longestGap, `chapter ${p.chapter}`).toBeLessThanOrEqual(5);
-  });
-
-  it("offers variety (#150): 3 kinds of work in every 10 orbits; no template back within its rest; 12 sponsors", async () => {
-    const kinds: Set<string>[] = [];
-    const sponsors = new Set<string>();
-    const metAt = new Map<string, number>();
-    const repeats: string[] = [];
-    let running = new Map<string, string>();
-    const watch = (s: Station): Station => {
-      const c = report(s);
-      const orbit = Math.floor(s.tick / TICKS_PER_ORBIT);
-      const seen = (kinds[orbit] ??= new Set());
-      for (const o of c.board) {
-        if (o.teaser) continue;
-        seen.add(o.contract.work);
-        sponsors.add(o.contract.sponsor);
-        const key = o.contract.template ?? o.contract.id;
-        const met = metAt.get(key);
-        if (met !== undefined && s.tick < met + BOARD.restOrbits * TICKS_PER_ORBIT) repeats.push(`${key} at orbit ${orbit}`);
-      }
-      // Contracts met since the last look start their rest.
-      const now = new Map(c.contracts.map((k) => [k.contract.title, k.contract.template ?? k.contract.id]));
-      for (const [title, key] of running) {
-        if (!now.has(title) && c.outcomes.some((x) => x.title === title && x.met && x.tick <= s.tick)) metAt.set(key, s.tick);
-      }
-      running = now;
-      return decide(s);
-    };
-    await play(1, () => false, 100, watch);
-    const windows = Array.from({ length: kinds.length - 9 }, (_, i) => new Set(kinds.slice(i, i + 10).flatMap((k) => [...(k ?? [])])).size);
-    console.log(`Variety: kinds per 10 orbits ${Math.min(...windows)} to ${Math.max(...windows)}; ${sponsors.size} sponsors; repeats ${repeats.length}.`);
-    expect(Math.min(...windows)).toBeGreaterThanOrEqual(3);
-    expect(repeats).toEqual([]);
-    expect(sponsors.size).toBeGreaterThanOrEqual(12);
-  });
-
-  it("chapter 1 can't be finished without ordering a launch", async () => {
-    // The same player, who never orders a launch.
-    const end = await play(1, () => false, 20, (s) => decide(s, { launches: false }));
-
-    expect(report(end).chapter).toBe(1);
-    expect(report(end).milestones.find((m) => /launch/.test(m.label))?.met).toBe(false);
-    expect(report(end).milestones.filter((m) => m.met).length).toBeGreaterThanOrEqual(2);
-  });
-});
+}
