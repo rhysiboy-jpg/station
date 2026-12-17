@@ -117,6 +117,8 @@ let rotation: Rotation = 0;
 let hover: GridCell | null = null;
 /** The edge of the hovered cell the pointer is near, for a port's readout, and the pointer on screen. */
 let hoverSide: "north" | "east" | "south" | "west" | undefined;
+/** The edge of the hovered cell nearest the pointer, however far: with a tool, it picks between two hardpoints facing one cell (#225). */
+let hoverEdge: "north" | "east" | "south" | "west" | undefined;
 let pointer = { x: 0, y: 0 };
 /** When the pointer last moved: the part readout waits for it to settle. */
 let hoverSince = 0;
@@ -457,7 +459,7 @@ function toggleOverlay(kind: OverlayKind): void {
 }
 
 function click(): void {
-  const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
+  const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
   if (intent.select !== undefined) {
     selectedId = intent.select;
     dirty = true;
@@ -556,7 +558,7 @@ async function start(): Promise<void> {
 
     // What pointing here with the tool in hand would do: its preview and hint.
     clear(top);
-    const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
+    const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
     const ghost = intent.ghost;
     if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
     else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
@@ -673,6 +675,7 @@ async function start(): Promise<void> {
       { side: "south" as const, d: CELL - ly },
     ].sort((a, b) => a.d - b.d);
     hoverSide = edges[0] && edges[0].d <= EDGE_PX ? edges[0].side : undefined;
+    hoverEdge = edges[0]?.side;
     pointer = { x, y };
   };
 

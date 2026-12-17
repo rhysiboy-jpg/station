@@ -10,7 +10,7 @@ import { lifeSupportOf } from "./lifeSupport";
 import { cutOffFromAirOf } from "./networks";
 import { sealedOff } from "./hatches";
 import { pressureOf } from "./leaks";
-import { connectionsOf } from "./placement";
+import { connectionsOf, hatchKey } from "./placement";
 import { powerOf, type PowerReport } from "./power";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
@@ -99,11 +99,16 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
       const key = `${port.x},${port.y},${port.side}`;
       const link = connectionsOf(station).find(({ a, b }) => [a, b].some((e) => `${e.port.x},${e.port.y},${e.port.side}` === key));
       const other = link && (link.a.moduleId === module.id ? link.b.moduleId : link.a.moduleId);
+      // A closed hatch (#154), a docking port's included (#225): the player closed it, so say so.
+      const shut = link !== undefined && station.closedHatches.includes(hatchKey(link));
       if (port.kind === "docking") {
         return {
           kind: "port",
-          title: other === undefined ? "Docking port · free" : "Docking port",
-          lines: [{ text: other === undefined ? "Kept for spacecraft: a cargo ship or crew capsule can dock here." : `Joined to the ${nameOf(station, other)}.` }],
+          title: other === undefined ? "Docking port · free" : shut ? "Docking port · hatch closed" : "Docking port",
+          lines: [
+            { text: other === undefined ? "Kept for spacecraft: a cargo ship or crew capsule can dock here." : `Joined to the ${nameOf(station, other)}.` },
+            ...(shut ? [{ text: "Closed: no crew or air pass. Click it to open." }] : []),
+          ],
         };
       }
       if (other === undefined) return { kind: "port", title: "Module port · free", lines: [{ text: "A module can join here." }] };
@@ -111,10 +116,16 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
       const hatch = MODULE_TYPES[module.type].pressurised && otherModule !== undefined && MODULE_TYPES[otherModule.type].pressurised;
       return {
         kind: "port",
-        title: hatch ? "Hatch" : "Truss joint",
+        title: hatch ? (shut ? "Hatch · closed" : "Hatch") : "Truss joint",
         lines: [
           { text: `${MODULE_TYPES[module.type].name} to ${nameOf(station, other)}.` },
-          { text: hatch ? "Carries crew, air, power, heat and data." : "Carries power, heat and data: no crew or air." },
+          {
+            text: !hatch
+              ? "Carries power, heat and data: no crew or air."
+              : shut
+                ? "Closed: no crew or air pass; power, heat and data still do. Click it to open."
+                : "Carries crew, air, power, heat and data.",
+          },
         ],
       };
     }

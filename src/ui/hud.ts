@@ -556,49 +556,55 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   // structure is unchanged, so buttons survive long enough to be clicked.
   const next = document.createElement("template");
   next.innerHTML = markup;
-  if (panel.dataset.module === String(module.id) && patch(panel, next.content)) return;
+  if (panel.dataset.module === String(module.id) && patch(panel, next.content)) {
+    inspectorActions = actions;
+    return;
+  }
   panel.dataset.module = String(module.id);
   panel.replaceChildren(next.content);
-  panel.querySelector(".close")?.addEventListener("click", actions.close);
-  // Buttons that can't act say why when clicked (data-why), rather than being disabled.
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-why]")) {
-    button.addEventListener("click", () => actions.explain(button, button.dataset.why ?? ""));
+  inspectorActions = actions;
+  if (!panel.dataset.bound) {
+    panel.dataset.bound = "1";
+    panel.addEventListener("click", (e) => inspectorClick(panel, e));
   }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-move-from]")) {
-    button.addEventListener("click", () => actions.moveCrew(Number(button.dataset.moveFrom), module.id));
-  }
-  panel.querySelector("[data-move]")?.addEventListener("click", () => {
-    const from = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.value;
-    if (!from) return;
-    const [id, role] = from.split(":");
-    actions.moveCrew(Number(id), module.id, role === "scientist" || role === "engineer" ? role : undefined);
-  });
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-crew]")) {
-    // The station moves on after this panel is built, so the action reads the live headcount.
-    button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
-  }
-  panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
-  panel.querySelector("[data-fight-fire]:not([data-why])")?.addEventListener("click", () => actions.fightFire(module.id));
-  panel.querySelector("[data-refit]:not([data-why])")?.addEventListener("click", () => actions.refit(module.id));
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
-    button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
-  }
+}
+
+/** The inspector's actions, as last rendered: its one click handler reads them live. */
+let inspectorActions: InspectorActions | null = null;
+
+/**
+ * Every click in the inspector (#225): one handler, reading the clicked
+ * button's data as it is now. Patching the panel in place changes a button's
+ * attributes without rebuilding it, so per-button listeners went stale.
+ */
+function inspectorClick(panel: HTMLElement, e: Event): void {
+  const actions = inspectorActions;
+  const button = (e.target as Element).closest<HTMLButtonElement>("button");
+  if (!actions || !button || !panel.contains(button)) return;
+  const moduleId = Number(panel.dataset.module);
+  const d = button.dataset;
   const mountIn = (value: string | undefined): MountRef => {
     const [kind, index] = (value ?? "").split(":");
     return { kind: kind as MountRef["kind"], index: Number(index) };
   };
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-repair]:not([data-why])")) {
-    button.addEventListener("click", () => actions.repair(module.id, mountIn(button.dataset.repair)));
+  if (button.classList.contains("close")) return actions.close();
+  // Buttons that can't act say why when clicked (data-why), rather than being disabled.
+  if (d.why !== undefined) return actions.explain(button, d.why);
+  if (d.moveFrom !== undefined) return actions.moveCrew(Number(d.moveFrom), moduleId);
+  if (d.move !== undefined) {
+    const from = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.value;
+    if (!from) return;
+    const [id, role] = from.split(":");
+    return actions.moveCrew(Number(id), moduleId, role === "scientist" || role === "engineer" ? role : undefined);
   }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-service]:not([data-why])")) {
-    button.addEventListener("click", () => actions.service(module.id, mountIn(button.dataset.service)));
-  }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
-    const [kind, index] = (button.dataset.unfit ?? "").split(":");
-    button.addEventListener("click", () =>
-      actions.unfit(module.id, { kind: kind as "slot" | "hardpoint", index: Number(index) }),
-    );
-  }
+  if (d.crew !== undefined) return actions.changeCrew(moduleId, Number(d.crew));
+  if (d.sendHome !== undefined) return actions.sendHome(moduleId);
+  if (d.fightFire !== undefined) return actions.fightFire(moduleId);
+  if (d.refit !== undefined) return actions.refit(moduleId);
+  if (d.leakJob !== undefined) return actions.leakJob(moduleId, d.leakJob as "find-leak" | "patch");
+  if (d.repair !== undefined) return actions.repair(moduleId, mountIn(d.repair));
+  if (d.service !== undefined) return actions.service(moduleId, mountIn(d.service));
+  if (d.unfit !== undefined) return actions.unfit(moduleId, mountIn(d.unfit) as { kind: "slot" | "hardpoint"; index: number });
 }
 
 /**

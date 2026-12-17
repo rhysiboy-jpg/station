@@ -67,15 +67,27 @@ export function placementAt(module: ModuleTypeId, cell: GridCell, rotation: Rota
   return { type: module, rotation, position: { x: cell.x - Math.floor((width - 1) / 2), y: cell.y - Math.floor((height - 1) / 2) } };
 }
 
-/** A free hardpoint facing a cell, for external equipment. */
-export function freeHardpointFacing(station: Station, cell: GridCell): { module: PlacedModule; hardpoint: HardpointState } | null {
+const OPPOSITE_SIDE = { north: "south", south: "north", east: "west", west: "east" } as const;
+
+/**
+ * A free hardpoint facing a cell, for external equipment. Where two face the
+ * same cell (#225), the one on the edge pointed at: pointing near a cell's west
+ * edge means the module to the west, whose hardpoint faces east.
+ */
+export function freeHardpointFacing(
+  station: Station,
+  cell: GridCell,
+  side?: string,
+): { module: PlacedModule; hardpoint: HardpointState } | null {
+  const free: { module: PlacedModule; hardpoint: HardpointState }[] = [];
   for (const module of station.modules) {
     for (const hardpoint of hardpointsOf(station, module)) {
       const f = facingCell(hardpoint);
-      if (f.x === cell.x && f.y === cell.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken) return { module, hardpoint };
+      if (f.x === cell.x && f.y === cell.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken) free.push({ module, hardpoint });
     }
   }
-  return null;
+  const wanted = side && side in OPPOSITE_SIDE ? OPPOSITE_SIDE[side as keyof typeof OPPOSITE_SIDE] : undefined;
+  return free.find((t) => t.hardpoint.side === wanted) ?? free[0] ?? null;
 }
 
 /** The kind of command a tool sends, for asking the sim whether it's locked. */
@@ -151,7 +163,7 @@ export function intentAt(station: Station, tool: Tool, cell: GridCell | null, ro
   const equipment = tool.equipment;
   const name = lower(EQUIPMENT_TYPES[equipment].name);
   if (EQUIPMENT_TYPES[equipment].mount === "external") {
-    const target = freeHardpointFacing(station, cell);
+    const target = freeHardpointFacing(station, cell, side);
     if (!target) return { refusal: "Point at the empty cell beside a free hardpoint." };
     const mount = { kind: "hardpoint" as const, index: target.hardpoint.index };
     const ghost: Ghost = { kind: "equipment", hardpoint: target.hardpoint, equipment };

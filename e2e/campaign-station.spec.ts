@@ -312,6 +312,26 @@ test("clicking a hatch closes it, sealing off that side, and clicking again open
   await expect(page.locator("#message")).toHaveText(/Hatch opened/);
 });
 
+test("smoke turns the Air chip red and names itself; a closed docking-port hatch reads as closed (#225)", async ({ page }) => {
+  const base = advance(createCampaign(1), 1);
+  const hab = base.modules.find((m) => m.type === "habitat");
+  const air = hab && base.air[hab.id];
+  if (!hab || !air) throw new Error("no habitat air");
+  await load(page, { ...base, air: { ...base.air, [hab.id]: { ...air, smoke: 0.24 } } }, "smoky.json");
+  await page.locator('[data-speed="0"]').click();
+  const chip = page.locator('[data-system="air"] .chip-value');
+  await expect(chip).toHaveText("Smoky");
+  await expect(chip).toHaveClass(/bad/);
+
+  // The escape vehicle's hatch, on the docking hub's west port: closed, its readout says so.
+  await page.waitForTimeout(3100);
+  await clickCell(page, 0, 0, -21, 0);
+  await expect(page.locator("#message")).toHaveText(/Hatch closed/);
+  await page.mouse.move(5, 450);
+  await pointAt(page, 0, 0, -21, 0);
+  await expect(page.locator("#readout")).toContainText("Docking port · hatch closed");
+});
+
 test("a leak shows in the alerts with its time to red, and in the module's pressure reading (#155)", async ({ page }) => {
   // The life support module (4) has had a small leak for 700 ticks: the whole station is losing air, and is yellow.
   await load(page, advance(withLeak(createCampaign(1), 4, "small"), 700), "leak.json");

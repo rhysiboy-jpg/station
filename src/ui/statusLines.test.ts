@@ -1,7 +1,8 @@
 // The station's headline rows (#101), worked out without a page: the status
 // panel and the systems strip show the same lines.
 import { describe, expect, it } from "vitest";
-import { createCampaign, createStation } from "../sim";
+import { advance, createCampaign, createStation, MODULE_TYPES } from "../sim";
+import { overlayFor } from "../view/overlays";
 import { interestLine, statusLines } from "./statusLines";
 
 describe("the public interest row (#171)", () => {
@@ -32,5 +33,18 @@ describe("status lines", () => {
   it("are worked out once per station value", () => {
     const s = createCampaign(1);
     expect(statusLines(s)).toBe(statusLines(s));
+  });
+});
+
+describe("the air row with smoke in it (#225)", () => {
+  it("turns red and names the smoke, as the overlay does", () => {
+    const s = advance(createCampaign(1), 1);
+    const hab = s.modules.find((m) => m.type === "habitat");
+    const air = hab && s.air[hab.id];
+    if (!hab || !air) throw new Error("no habitat air");
+    // Smoke at twice its red line, in mg per litre: kg = level × volume / 1000.
+    const smoky = { ...s, air: { ...s.air, [hab.id]: { ...air, smoke: (2 * MODULE_TYPES.habitat.volume) / 1000 } } };
+    expect(statusLines(smoky)["air-worst"]).toMatchObject({ text: expect.stringMatching(/^Smoke 2\.00 · /), className: "bad" });
+    expect(overlayFor("air", smoky).modules[hab.id]?.figure).toBe("Smoke 2.00");
   });
 });

@@ -86,6 +86,22 @@ describe("fitting equipment", () => {
     expect(intentAt(queued, { kind: "equip", equipment: "lab-rack" }, cellOf(s, 3), 0, undefined).click?.command).toMatchObject({ mount: { index: 1 } });
   });
 
+  it("a cell two hardpoints face goes to the module on the edge pointed at (#225)", () => {
+    let s = createStation();
+    for (const c of [
+      { module: "corridor", position: { x: 0, y: 1 }, rotation: 0 },
+      { module: "truss", position: { x: 1, y: 0 }, rotation: 90 },
+      { module: "corridor", position: { x: 2, y: 1 }, rotation: 0 },
+    ] as const) s = ok(applyCommand(s, { type: "place", ...c }));
+    const [left, right] = s.modules.filter((m) => m.type === "corridor").map((m) => m.id);
+    const cell = { x: 1, y: 2 };
+    expect(freeHardpointFacing(s, cell, "west")?.module.id).toBe(left);
+    expect(freeHardpointFacing(s, cell, "east")?.module.id).toBe(right);
+    const fit = (side: "east" | "west") => intentAt(s, { kind: "equip", equipment: "radiator" }, cell, 0, undefined, side).click?.command;
+    expect(fit("east")).toMatchObject({ type: "fit", moduleId: right });
+    expect(fit("west")).toMatchObject({ type: "fit", moduleId: left });
+  });
+
   it("outside, it needs the cell beside a free hardpoint; there it previews and fits", () => {
     const s = ok(applyCommand(createStation(), { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 }));
     expect(intentAt(s, { kind: "equip", equipment: "radiator" }, { x: 30, y: 30 }, 0, undefined).refusal).toBe("Point at the empty cell beside a free hardpoint.");

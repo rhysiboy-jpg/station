@@ -6,6 +6,7 @@ import {
   NOMINAL_TEMPERATURE,
   waterLevel,
   airLevel,
+  smokeLevel,
   NOMINAL_PRESSURE_KPA,
   temperatureLevel,
   type ConnectionFlow,
@@ -103,7 +104,15 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
         overlay[Number(id)] = {
           tint: levelColour(level, palette.air),
           // Low pressure (#155) shows first: a leak is the emergency.
-          figure: a.pressure < NOMINAL_PRESSURE_KPA - 0.05 ? `${a.pressure.toFixed(1)} kPa` : co2Closer ? `CO₂ ${a.co2.toFixed(2)}` : `O₂ ${a.o2.toFixed(1)}`,
+          // Then smoke (#225), once there's enough to warn of: it's what turned the tint.
+          figure:
+            a.pressure < NOMINAL_PRESSURE_KPA - 0.05
+              ? `${a.pressure.toFixed(1)} kPa`
+              : smokeLevel(a.smoke) !== "ok"
+                ? `Smoke ${a.smoke.toFixed(2)}`
+                : co2Closer
+                  ? `CO₂ ${a.co2.toFixed(2)}`
+                  : `O₂ ${a.o2.toFixed(1)}`,
           figureColour: levelColour(level, palette.label),
         };
       }

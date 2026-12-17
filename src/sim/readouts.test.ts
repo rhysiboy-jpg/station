@@ -6,6 +6,7 @@ import {
   createCampaign,
   DOCKING_TICKS,
   hardpointsOf,
+  hatchAt,
   HANDOVER_TICKS,
   moduleWaitsOf,
   orbitOf,
@@ -98,6 +99,19 @@ describe("the part readout", () => {
     expect(partReadout(station, { x: 0, y: 0 }, "north")?.lines[1]?.text).toMatch(/no crew or air/);
     expect(partReadout(station, { x: 0, y: 0 }, "east")).toMatchObject({ title: "Docking port · free" });
     expect(partReadout(station, { x: 0, y: 0 }, "west")?.lines[0]?.text).toMatch(/escape vehicle/);
+  });
+
+  it("says when a hatch is closed, a docking port's too (#225)", () => {
+    let closed = station;
+    for (const side of ["south", "west"]) {
+      const hatch = hatchAt(closed, { x: 0, y: 0 }, side);
+      if (!hatch) throw new Error(`no hatch ${side}`);
+      closed = { ...closed, closedHatches: [...closed.closedHatches, hatch.key] };
+    }
+    expect(partReadout(closed, { x: 0, y: 0 }, "south")).toMatchObject({ title: "Hatch · closed" });
+    expect(partReadout(closed, { x: 0, y: 0 }, "south")?.lines[1]?.text).toMatch(/Closed: no crew or air pass/);
+    expect(partReadout(closed, { x: 0, y: 0 }, "west")).toMatchObject({ title: "Docking port · hatch closed" });
+    expect(partReadout(station, { x: 0, y: 0 }, "west")).toMatchObject({ title: "Docking port" });
   });
 
   it("names external equipment in the cell it hangs in", () => {

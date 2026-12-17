@@ -199,3 +199,23 @@ test("F fits the whole station, and building works when zoomed out", async ({ pa
   expect(Math.abs(middle.x - (box.x + box.width / 2))).toBeLessThan(30);
   expect(Math.abs(middle.y - (box.y + box.height / 2))).toBeLessThan(30);
 });
+
+test("the inspector's buttons act on what they say now, after it updates in place (#225)", async ({ page }) => {
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await clickCell(page, 0, 2);
+  await page.keyboard.press("Escape");
+  await clickCell(page, 0, 2);
+  // Full, + only says why; once − frees a place, the same + adds someone again.
+  const plus = page.getByRole("button", { name: "One more crew" });
+  for (let i = 1; i <= 4; i++) {
+    await plus.click();
+    await expect(page.locator("#crew-total")).toHaveText(`${i} / 4 beds`);
+  }
+  // Reopened while full, the panel is built with + only able to say why.
+  await page.keyboard.press("Escape");
+  await clickCell(page, 0, 2);
+  await page.getByRole("button", { name: "One fewer crew" }).click();
+  await expect(page.locator("#crew-total")).toHaveText("3 / 4 beds");
+  await plus.click();
+  await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
+});

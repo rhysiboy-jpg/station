@@ -453,7 +453,10 @@ function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphi
     const x = f.x + f.out[0] * DOCKING_RING;
     const y = f.y + f.out[1] * DOCKING_RING;
     if (joint) g.circle(x, y, DOCKING_RING).fill({ color: colour, alpha: 0.35 });
-    return g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
+    g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
+    // Closed (#225): the same warning bar as a module hatch, across the ring's mouth.
+    if (joint === "closed-hatch") g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+    return g;
   }
   if (joint === "closed-hatch") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
   if (joint === "hatch") return g.poly(outwardRect(port, 1, 2.5, PORT_LENGTH + 2)).fill({ color: colour });
