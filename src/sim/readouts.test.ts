@@ -112,7 +112,9 @@ describe("the part readout", () => {
   });
 
   it("says a module joined only through truss is cut off from air, and finds nothing in empty space", () => {
-    const docked = advance(accepted(applyCommand(waiting("lab"), { type: "dock", arrivalId: 1, position: { x: -2, y: -2 }, rotation: 90 })), DOCKING_TICKS);
+    // The truss's west radiator hangs where the lab goes: it's off first (Rule E2a, #213).
+    const bare = { ...waiting("lab"), modules: waiting("lab").modules.map((m) => (m.type === "truss" ? { ...m, hardpoints: m.hardpoints.map((h, i) => (i === 3 ? null : h)) } : m)) };
+    const docked = advance(accepted(applyCommand(bare, { type: "dock", arrivalId: 1, position: { x: -2, y: -2 }, rotation: 90 })), DOCKING_TICKS);
     expect(partReadout(docked, { x: -2, y: -2 })?.lines.some((l) => /Cut off/.test(l.text))).toBe(true);
     expect(partReadout(station, { x: 9, y: 9 })).toBeNull();
   });

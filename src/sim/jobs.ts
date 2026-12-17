@@ -8,7 +8,7 @@ import { blocOf } from "./blocs";
 import { moneyMoved } from "./money";
 import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
-import { equipmentName, hardpointsOf, mountKey, type MountRef } from "./equipment";
+import { equipmentName, hardpointFacing, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
@@ -387,6 +387,10 @@ export function queueInstall(
   const target = mountOf(station, moduleId, mount, "install");
   if ("ok" in target) return target;
   if (target.current) return refuse("slot-full", `That ${mount.kind} is in use. Queue a removal first.`);
+  // Two installs can't hang equipment in the same cell (Rule E2a, #213).
+  if (mount.kind === "hardpoint" && queuedInstallFacing(station, moduleId, mount.index)) {
+    return refuse("blocked", "Another install queued will hang its equipment in the cell that hardpoint faces.");
+  }
   const held = c.cargo.equipment[equipment] ?? 0;
   if (held < 1) return refuse("not-in-hold", `There's no ${type.name.toLowerCase()} in the cargo hold. Order one on a launch.`);
   const arm = method === "arm" ? armJob(station, moduleId, mount, target.duration) : undefined;
@@ -396,6 +400,19 @@ export function queueInstall(
     { kind: "install", moduleId, mount, equipment, duration: arm?.duration ?? target.duration, ...(arm ? { method: "arm" as const } : {}) },
     { ...c.cargo, equipment: { ...c.cargo.equipment, [equipment]: held - 1 } },
   );
+}
+
+/** Whether an install already queued hangs its equipment in the cell this hardpoint faces. */
+function queuedInstallFacing(station: Station, moduleId: ModuleId, index: number): boolean {
+  const module = station.modules.find((m) => m.id === moduleId);
+  const f = module && hardpointFacing(module, index);
+  if (!f) return false;
+  return (station.campaign?.jobs ?? []).some((j) => {
+    if (j.kind !== "install" || j.mount?.kind !== "hardpoint") return false;
+    const other = station.modules.find((m) => m.id === j.moduleId);
+    const g = other && hardpointFacing(other, j.mount.index);
+    return g !== undefined && g.x === f.x && g.y === f.y;
+  });
 }
 
 /** Queues taking a piece of equipment out, back to the hold. */
@@ -673,9 +690,20 @@ export function stepJobs(before: Station, after: Station): Station {
       news.push({ tick: after.tick, text: "The cargo ship is unloaded: its equipment is in the hold. It will leave shortly.", change: 0 });
       continue;
     }
+    const mount = job.mount;
+    // The layout may have changed since it was queued: equipment can't go on a blocked hardpoint or into a
+    // taken cell (Rule E2a, #213), so it goes back to the hold.
+    if (job.kind === "install" && mount?.kind === "hardpoint" && job.equipment) {
+      const module = modules.find((m) => m.id === job.moduleId);
+      const h = module && hardpointsOf({ ...after, modules }, module)[mount.index];
+      if (!h || h.blocked || h.taken) {
+        equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+        news.push({ tick: after.tick, text: `The ${EQUIPMENT_TYPES[job.equipment].name.toLowerCase()} couldn't be fitted on the ${nameOf(job.moduleId)}: something now uses that space. It's back in the hold.`, change: 0 });
+        continue;
+      }
+    }
     if (job.kind === "install") installs += 1;
     const fitted = job.kind === "install" ? (job.equipment ?? null) : null;
-    const mount = job.mount;
     modules = modules.map((m) => {
       if (m.id !== job.moduleId) return m;
       if (job.kind === "hook-up" || !mount) {

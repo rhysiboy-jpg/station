@@ -382,7 +382,9 @@ describe("a pressurised module joined only through truss", () => {
   });
 
   it("is named as cut off from the station's air once it has docked", () => {
-    const docked = advance(run(arrived("lab"), { type: "dock", arrivalId: 1, position: offTruss.position, rotation: offTruss.rotation }), DOCKING_TICKS);
+    // The truss's west radiator hangs where the lab goes: it's off first (Rule E2a, #213).
+    const bare = { ...arrived("lab"), modules: arrived("lab").modules.map((m) => (m.type === "truss" ? { ...m, hardpoints: m.hardpoints.map((h, i) => (i === 3 ? null : h)) } : m)) };
+    const docked = advance(run(bare, { type: "dock", arrivalId: 1, position: offTruss.position, rotation: offTruss.rotation }), DOCKING_TICKS);
 
     expect(cutOffFromAirOf(docked)).toEqual([lab(docked)?.id]);
     expect(cutOffFromAirOf(createCampaign(1))).toEqual([]);
@@ -518,5 +520,44 @@ describe("the docking node and escape vehicle in the sandbox", () => {
   it("keeps the escape vehicle out of the campaign's orders, while the docking node stays orderable once developed", () => {
     expect(MODULE_TYPES["crew-vehicle"]).toMatchObject({ buildable: true, orderable: false });
     expect(MODULE_TYPES["docking-node"]).toMatchObject({ buildable: true, orderable: true });
+  });
+});
+
+// Rule E2a: external equipment takes the cell it faces, so nothing docks there (#213).
+describe("docking where equipment hangs", () => {
+  // The truss's east solar panel hangs at (1, -3); its free east hardpoint at (0, -1) faces (1, -1).
+  const overPanel: Command = { type: "dock", arrivalId: 1, position: { x: 1, y: -3 }, rotation: 90 };
+  const panelInstall: Command = { type: "queue-install", moduleId: 2, equipment: "solar-panel", mount: { kind: "hardpoint", index: 2 } };
+  const withPanel = (s: Station): Station => ({ ...s, campaign: { ...campaign(s), cargo: { ...campaign(s).cargo, equipment: { "solar-panel": 2 } } } });
+
+  it("is refused with a reason", () => {
+    expect(applyCommand(arrived("lab"), overPanel)).toMatchObject({ ok: false, reason: "buries-equipment" });
+  });
+
+  it("is refused where an install is queued to hang equipment, and allowed again once it's cancelled", () => {
+    // The east solar panel off the truss, and queued to go back on.
+    const bare = withPanel(arrived("lab"));
+    const off = { ...bare, modules: bare.modules.map((m) => (m.id === 2 ? { ...m, hardpoints: m.hardpoints.map((h, i) => (i === 0 ? null : h)) } : m)) };
+    expect(applyCommand(off, overPanel).ok).toBe(true);
+    const queued = run(off, { ...panelInstall, mount: { kind: "hardpoint", index: 0 } } as Command);
+    expect(applyCommand(queued, overPanel)).toMatchObject({ ok: false, reason: "buries-equipment" });
+    const cancelled = run(queued, { type: "cancel-job", jobId: campaign(queued).jobs[0]?.id ?? 0 });
+    expect(applyCommand(cancelled, overPanel).ok).toBe(true);
+  });
+
+  it("can't take two installs into one cell, and an install whose cell was taken goes back to the hold", () => {
+    // A second truss east of the first: its west hardpoint at (2, -1) faces the same cell, (1, -1).
+    const base = withPanel(createCampaign(1));
+    const second = { ...(base.modules[1] as Station["modules"][number]), id: 9, position: { x: 2, y: -3 }, hardpoints: [null, null, null, null] };
+    const twin: Station = { ...base, modules: [...base.modules, second], nextModuleId: 10 };
+    const queued = run(twin, panelInstall);
+    expect(applyCommand(queued, { type: "queue-install", moduleId: 9, equipment: "solar-panel", mount: { kind: "hardpoint", index: 3 } })).toMatchObject({ ok: false, reason: "blocked" });
+
+    // As an older save might have it: the cell filled after the install was queued.
+    const taken = { ...queued, modules: queued.modules.map((m) => (m.id === 9 ? { ...m, hardpoints: [null, null, null, "solar-panel" as const] } : m)) };
+    const done = advance(taken, (campaign(taken).jobs[0]?.duration ?? 0) * 4 + 10);
+    expect(done.modules.find((m) => m.id === 2)?.hardpoints[2]).toBeNull();
+    expect(campaign(done).cargo.equipment["solar-panel"]).toBe(2);
+    expect(campaign(done).news.at(-1)?.text).toMatch(/back in the hold/);
   });
 });

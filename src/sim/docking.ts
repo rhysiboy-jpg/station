@@ -9,7 +9,8 @@
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
 import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
-import { facingCell, opposite, portsOf, type GridCell, type Rotation } from "./geometry";
+import { claimedCells } from "./equipment";
+import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
 import { withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { engineersIn, scientistsIn } from "./roles";
@@ -83,7 +84,13 @@ export const equipmentMass = (equipment: Cargo["equipment"]) =>
 export const unloadTicks = (equipment: Cargo["equipment"]) =>
   Math.max(CARGO_SHIP.minUnloadTicks, Math.round(equipmentMass(equipment) * CARGO_SHIP.unloadTicksPerKg));
 
-export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | Extract<PlacementCheck, { ok: false }>["reason"];
+export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | "buries-equipment" | Extract<PlacementCheck, { ok: false }>["reason"];
+
+/** Whether a module placed here would sit where external equipment hangs, or is queued to (Rule E2a, #213). */
+const buriesEquipment = (station: Station, placement: Placement): boolean => {
+  const claimed = claimedCells(station);
+  return footprintOf(placement).some((c) => claimed.has(`${c.x},${c.y}`));
+};
 type Result = { ok: true; station: Station } | { ok: false; reason: DockRejection; message: string };
 
 export function dockModule(station: Station, arrivalId: number, position: GridCell, rotation: Rotation): Result {
@@ -100,6 +107,13 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const placement = { type: arrival.module, position, rotation };
   const check = checkPlacement(station, placement);
   if (!check.ok) return check;
+  if (buriesEquipment(station, placement)) {
+    return {
+      ok: false,
+      reason: "buries-equipment",
+      message: "External equipment hangs in that space, or is queued to be fitted there. Remove it or cancel the install first, or dock somewhere else.",
+    };
+  }
   const module = {
     ...newModule(station.nextModuleId, placement),
     crew: arrival.crew ?? 0,
@@ -163,7 +177,8 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
       // Turn the spacecraft so its own port faces this one.
       const turns = (SIDES.indexOf(opposite(port.side)) - SIDES.indexOf(own.side) + 4) % 4;
       const spot = { moduleId: m.id, side: port.side, position: facingCell(port), rotation: (turns * 90) as Rotation };
-      if (checkPlacement(station, { type, position: spot.position, rotation: spot.rotation }).ok) spots.push(spot);
+      const placement = { type, position: spot.position, rotation: spot.rotation };
+      if (checkPlacement(station, placement).ok && !buriesEquipment(station, placement)) spots.push(spot);
     }
   }
   return spots;
