@@ -729,6 +729,19 @@ export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: Record<
   },
 };
 
+/**
+ * First words generated sponsors had before #222, which shared them with story
+ * sponsors, and what they became: a save from before is renamed as it loads.
+ */
+export const FORMER_SPONSOR_WORDS: Record<string, string[]> = {
+  Aurelian: ["Solano"],
+  Meridian: ["Caledon"],
+  Halden: ["Ashby"],
+  Corvid: ["Fenwick"],
+  Pell: ["Marlow"],
+  Kestrel: ["Quillon", "Ravensworth"],
+};
+
 /** The tiers of a campaign's sponsors of each kind: three Local, two National and one Flagship; contractors, two National. */
 export const CAST_TIERS: SponsorTier[] = ["local", "local", "local", "national", "national", "flagship"];
 export const KIND_TIERS: Partial<Record<SponsorKind, SponsorTier[]>> = { contractor: ["national", "national"] };

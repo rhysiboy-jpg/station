@@ -237,3 +237,18 @@ describe("a save's yes/no fields and text (#212)", () => {
     expect(loadStation(JSON.stringify(sandbox))).toMatchObject({ ok: false, message: expect.stringMatching(/holds markup/) });
   });
 });
+
+describe("a save from before generated sponsors were renamed (#222)", () => {
+  it("loads, with its generated sponsors' names as they are now and the story's kept", async () => {
+    const { readFileSync } = await import("node:fs");
+    const json = readFileSync("bench/fixtures/chapter5.json", "utf8");
+    expect(json).toContain('"Halden Telecom"');
+    const loaded = loadStation(json);
+    if (!loaded.ok) throw new Error(loaded.message);
+    const names = JSON.stringify(loaded.station.campaign);
+    expect(names).toContain('"Ashby Telecom"');
+    expect(names).toContain('"Ravensworth Institute of Technology"');
+    expect(names).not.toContain('"Halden Telecom"');
+    expect(names).toContain('"Halden Biomedical"');
+  });
+});

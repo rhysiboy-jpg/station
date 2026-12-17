@@ -61,6 +61,7 @@ import {
   plain,
 } from "./schema";
 import { knownSponsor } from "./generator";
+import { FORMER_SPONSOR_WORDS } from "./templates";
 import { contractById, type ContractRun } from "./contracts";
 import type { Offer } from "./board";
 import type { ExperimentRun } from "./experiments";
@@ -206,7 +207,7 @@ function readModule(value: unknown, index: number): PlacedModule {
 
 function readAttachment(value: unknown, field: string): Attachment {
   const a = object(value, field);
-  if (a.stage === "docking") return { stage: "docking", until: wholeNumber(a.until, `${field}.until`) };
+  if (a.stage === "docking") return { stage: "docking", until: wholeNumber(a.until, `${field}.until`), ...(a.ticks === undefined ? {} : { ticks: wholeNumber(a.ticks, `${field}.ticks`) }) };
   if (a.stage === "hook-up") return { stage: "hook-up" };
   return fail(`Part of the save is broken: ${field}.stage isn't valid.`);
 }
@@ -454,9 +455,28 @@ const CAMPAIGN: Fields<Campaign> = {
   news: list(shape<Campaign["news"][number]>({ tick: wholeNumber, text, change: finite, full: optional(finite) })),
 };
 
+/** A generated sponsor's name from before #222, as it is now; undefined if it isn't one. */
+function renamedSponsor(seed: number, name: string): string | undefined {
+  const [first, ...rest] = name.split(" ");
+  const now = FORMER_SPONSOR_WORDS[first ?? ""];
+  if (!now || knownSponsor(seed, name)) return undefined;
+  return now.map((word) => [word, ...rest].join(" ")).find((renamed) => knownSponsor(seed, renamed));
+}
+
+/** A save's campaign with its generated sponsors' former names (keys and values alike) renamed (#222). */
+function renamingSponsors(value: unknown, seed: number): unknown {
+  if (typeof value === "string") return renamedSponsor(seed, value) ?? value;
+  if (Array.isArray(value)) return value.map((v) => renamingSponsors(v, seed));
+  if (value !== null && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [renamedSponsor(seed, k) ?? k, renamingSponsors(v, seed)]));
+  }
+  return value;
+}
+
 function readCampaign(value: unknown): CampaignState | null {
   if (value === null) return null;
-  const c = shape(CAMPAIGN)(value, "campaign");
+  const seed = (value as { seed?: unknown }).seed;
+  const c = shape(CAMPAIGN)(typeof seed === "number" ? renamingSponsors(value, seed) : value, "campaign");
   // Every sponsor a campaign names is one the game could have written (#189).
   const named = [
     ...c.contracts.map((r) => r.contract.sponsor),
