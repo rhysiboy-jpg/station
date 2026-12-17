@@ -126,7 +126,7 @@ export function serviceRows(station: Station): ServiceRow[] {
   });
 }
 
-export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void } {
+export function bindCampaignPanels(actions: CampaignActions): { render(station: Station): void; reset(): void } {
   const jobsEl = document.getElementById("jobs") as HTMLElement;
   const developmentEl = document.getElementById("development") as HTMLElement;
   developmentEl.addEventListener("click", (e) => {
@@ -370,6 +370,11 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   }
 
   return {
+    /** Another station (#225): the launch being planned and the offers held in view belong to the old one. */
+    reset() {
+      plan = emptyPlan();
+      heldOffers = null;
+    },
     render(station) {
       const c = stationReadings(station).campaign;
       if (!c) return;

@@ -263,6 +263,15 @@ function replaceStation(next: Station): void {
   if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
+  // Nothing of the old station's carries over (#225): its plan and held offers,
+  // pop-ups, an overlay left on, and the camera panned away from it.
+  campaignPanels.reset();
+  dockPopup.close();
+  crewPopup.reset();
+  shelterPopup.reset();
+  if (overlay) toggleOverlay(overlay);
+  camera.x = (-CELL / 2) * zoom;
+  camera.y = (-CELL / 2) * zoom;
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement | null;
   if (difficulty) difficulty.value = station.difficulty;
   saves.saveNow();
@@ -432,6 +441,15 @@ function popupClosed(by: string): void {
   showSpeed();
 }
 
+/**
+ * Whether the pop-up place (#225) is taken by another than `mine`, a briefing is
+ * being read, or a tool is in hand: a Decision's pop-up then waits to open by itself.
+ */
+function popupPlaceTaken(mine: "dock" | "crew"): boolean {
+  if (tool !== null || waitingOn.has("briefing")) return true;
+  return shelterPopup.isOpen() || rolesPopup.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
+}
+
 /** Skip to next (#205): top speed until something needs the player. Pressed again while skipping, it stops. */
 function skipToNext(): void {
   if (time.skipping()) return endSkip(null);
@@ -581,11 +599,17 @@ async function start(): Promise<void> {
     chapterPanel.render(station);
     toolbar.render(station);
     notices.render(station);
+    // One pop-up place (#225): the shelter prompt first, then roles, then a Decision's
+    // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
+    shelterPopup.render(station);
+    rolesPopup.render(station);
+    if (shelterPopup.isOpen() || rolesPopup.isOpen() || waitingOn.has("briefing")) {
+      if (dockPopup.isOpen()) dockPopup.close();
+      if (crewPopup.isOpen()) crewPopup.close();
+    }
     dockPopup.render(station);
     crewPopup.render(station);
     attitudePopup.render(station);
-    rolesPopup.render(station);
-    shelterPopup.render(station);
     // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
     const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
     if (wearButton) wearButton.hidden = !wearRuns(station);
@@ -790,7 +814,7 @@ async function start(): Promise<void> {
     if (time.speed() !== speed) showSpeed();
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
     const nextDock = decisionPause.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
-    if (nextDock && !dockPopup.isOpen() && station.campaign) {
+    if (nextDock && !dockPopup.isOpen() && station.campaign && !popupPlaceTaken("dock")) {
       dockPopup.open(nextDock.id);
       dirty = true;
     }
@@ -855,6 +879,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   toolbar.close();
   if (isSpacecraft(module)) {
     if (tool) setTool(null);
+    // The player asked for this one: a crew pop-up gives way, and comes back after.
+    if (crewPopup.isOpen()) crewPopup.close();
     dockPopup.open(arrivalId);
     dirty = true;
   } else {
@@ -881,6 +907,7 @@ const dockPopup = bindDockPopup({
   },
 });
 const crewPopup = bindCrewPopup({
+  waiting: () => popupPlaceTaken("crew"),
   bringBack: (id) => decisionPause.bringBack({ kind: "crew", id }),
   putOff: (id) => decisionPause.putOff({ kind: "crew", id }),
   current: () => station,
@@ -909,6 +936,7 @@ const attitudePopup = bindAttitudePopup({
   },
 });
 const rolesPopup = bindRolesPopup({
+  waiting: () => shelterPopup.isOpen(),
   pause: () => popupOpened("roles", pauseSettingOn()),
   resume: () => popupClosed("roles"),
   choose: (scientists) => {
@@ -930,7 +958,7 @@ const notices = bindNotices({
   dock: startDocking,
   spacecraftArrived: (arrivalId) => {
     // Not while a module is being docked or something placed: it waits until that's done.
-    if (tool !== null) return false;
+    if (tool !== null || popupPlaceTaken("dock")) return false;
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
     return true;
   },
@@ -946,6 +974,8 @@ const campaignPanels = bindCampaignPanels({
   dock: startDocking,
   decide: (decisionId) => {
     toolbar.close();
+    if (tool) setTool(null);
+    if (dockPopup.isOpen()) dockPopup.close();
     crewPopup.open(decisionId);
   },
 });

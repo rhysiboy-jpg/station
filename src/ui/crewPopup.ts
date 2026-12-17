@@ -13,10 +13,16 @@ export interface CrewPopupActions {
   /** The player opened this Decision (it's in front of them again), or put it off with Later. */
   bringBack?(decisionId: number): void;
   putOff?(decisionId: number): void;
+  /** True while it must wait to open by itself: another pop-up has the place, or a tool is in hand (#225). */
+  waiting?(): boolean;
 }
 
 export interface CrewPopup {
   open(decisionId: number): void;
+  /** Closes it without putting the Decision off: it comes back once the pop-up place is free (#225). */
+  close(): void;
+  /** Another station (#225): forget the Decisions put off with Later, and close. */
+  reset(): void;
   isOpen(): boolean;
   render(station: Station): void;
 }
@@ -71,6 +77,8 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       return close();
     }
     if (decisionId === null) {
+      // Another pop-up has the place, or a tool is in hand (#225): it waits.
+      if (actions.waiting?.()) return;
       const next = c.decisions.find((d) => !later.has(d.id));
       if (!next) return;
       decisionId = next.id;
@@ -129,6 +137,11 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       shown = "";
       popup.hidden = false;
       render(actions.current());
+    },
+    close,
+    reset() {
+      later.clear();
+      close();
     },
     isOpen: () => decisionId !== null,
     render,

@@ -105,6 +105,9 @@ export function createBanners(actions: { pause(by: string): void; resume(by: str
       }
     },
     reset(station) {
+      // Another station (#225): an old banner doesn't stay up over it.
+      abandoned.hidden = true;
+      result.hidden = true;
       abandonedSeen = false;
       resultShownFor = resultKey(station);
     },

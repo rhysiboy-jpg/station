@@ -25,6 +25,8 @@ export interface RolesPopupActions {
   pause(): void;
   /** It's closed: the clock may resume. */
   resume(): void;
+  /** True while it must wait to open: the shelter prompt has the pop-up place (#225). */
+  waiting?(): boolean;
 }
 
 export interface RolesPopup {
@@ -72,7 +74,7 @@ export function bindRolesPopup(actions: RolesPopupActions): RolesPopup {
       }
       // It waits for the chapter's briefing to be read.
       const briefing = document.getElementById("briefing");
-      if (popup.hidden && (!briefing || briefing.hidden)) {
+      if (popup.hidden && (!briefing || briefing.hidden) && !actions.waiting?.()) {
         popup.hidden = false;
         const aboard = crewByRole(station);
         crew = aboard.scientists + aboard.engineers;

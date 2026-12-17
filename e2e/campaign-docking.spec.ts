@@ -316,3 +316,37 @@ test("in a campaign, a large payload is docked as a payload, not a cargo ship", 
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
   await expect(page.getByRole("dialog", { name: "Dock the payload" })).toContainText("A sponsor's payload is waiting in orbit");
 });
+
+test("pop-ups take one place in turn: a crew Decision and a waiting cargo ship never stack (#225)", async ({ page }) => {
+  const crew = newCrewDocked();
+  const c = crew.campaign as NonNullable<Station["campaign"]>;
+  const both = { ...crew, campaign: { ...c, arrivals: [...c.arrivals, { id: 90, module: "cargo-ship" as const }], nextArrivalId: 91 } };
+  await load(page, both, "both.json");
+  const crewPopup = page.getByRole("dialog", { name: "New crew aboard" });
+  const dockPopup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(crewPopup.or(dockPopup)).toBeVisible();
+  // Only one shows; answering it brings the other.
+  await page.waitForTimeout(500);
+  const open = (await crewPopup.isVisible()) ? crewPopup : dockPopup;
+  const other = open === crewPopup ? dockPopup : crewPopup;
+  await expect(other).toBeHidden();
+  if (open === crewPopup) await crewPopup.getByRole("button", { name: /^Keep it/ }).click();
+  else await dockPopup.getByRole("button", { name: "Later" }).click();
+  await expect(open).toBeHidden();
+  await expect(other).toBeVisible();
+});
+
+test("a spacecraft arriving while a build tool is in hand waits until it's put down (#225)", async ({ page }) => {
+  const soon = cargoArrivingIn(10);
+  const c = soon.campaign as NonNullable<Station["campaign"]>;
+  await load(page, { ...soon, campaign: { ...c, cargo: { ...c.cargo, equipment: { battery: 1 } } } }, "soon.json");
+  // With a battery to install in hand, the ship arrives.
+  await (await win(page, "cargo")).getByRole("button", { name: "Install" }).click();
+  await expect(page.locator("#message")).toContainText("Click a module with a free slot");
+  await page.locator('[data-speed="1"]').click();
+  await page.waitForTimeout(2500);
+  const dockPopup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(dockPopup).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dockPopup).toBeVisible();
+});

@@ -38,7 +38,14 @@ export interface ShelterPopupActions {
   resume(): void;
 }
 
-export function bindShelterPopup(actions: ShelterPopupActions): { render(station: Station): void } {
+export interface ShelterPopup {
+  isOpen(): boolean;
+  render(station: Station): void;
+  /** Another station (#225): forget the passes the player chose to work through, and close. */
+  reset(): void;
+}
+
+export function bindShelterPopup(actions: ShelterPopupActions): ShelterPopup {
   const popup = document.getElementById("shelter-popup") as HTMLElement;
   const title = document.getElementById("shelter-popup-title") as HTMLElement;
   const text = document.getElementById("shelter-popup-text") as HTMLElement;
@@ -57,6 +64,13 @@ export function bindShelterPopup(actions: ShelterPopupActions): { render(station
     actions.resume();
   });
   return {
+    isOpen: () => !popup.hidden,
+    reset() {
+      working.clear();
+      pass = null;
+      if (!popup.hidden) actions.resume();
+      popup.hidden = true;
+    },
     render(station) {
       const prompt = shelterPrompt(station);
       // It waits for the chapter's briefing to be read.
