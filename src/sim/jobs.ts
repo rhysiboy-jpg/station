@@ -6,7 +6,7 @@
 // Campaign only.
 import { blocOf } from "./blocs";
 import { moneyMoved } from "./money";
-import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, hardpointFacing, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
@@ -335,6 +335,7 @@ function mountOf(
   moduleId: ModuleId,
   mount: MountRef,
   kind: "install" | "removal" | "service" | "repair",
+  arm = false,
 ): { module: PlacedModule; current: EquipmentTypeId | null; duration: number } | Result {
   const module = station.modules.find((m) => m.id === moduleId);
   if (!module) return refuse("no-such-module", "There's no such module.");
@@ -347,7 +348,8 @@ function mountOf(
   }
   const hardpoint = hardpointsOf(station, module)[mount.index];
   if (!Number.isInteger(mount.index) || !hardpoint) return refuse("no-such-slot", `The ${name} has no such hardpoint.`);
-  const duration = spacewalkTicks(station, moduleId, mount.index);
+  // The robotic arm needs no airlock (#221): it takes as long as a spacewalk from the nearest, if there's one.
+  const duration = spacewalkTicks(station, moduleId, mount.index) ?? (arm ? SPACEWALK.baseTicks : null);
   if (duration === null) return refuse("no-airlock", "Spacewalks start from an airlock, and none is online.");
   if (kind === "install" && !hardpoint.equipment) {
     if (hardpoint.blocked) return refuse("blocked", "That hardpoint is blocked: another module is attached on that face.");
@@ -390,7 +392,7 @@ export function queueInstall(
   if ((type.mount === "external") !== (mount.kind === "hardpoint")) {
     return refuse("wrong-mount", `A ${type.name.toLowerCase()} goes ${type.mount === "external" ? "on a hardpoint" : "in a slot"}.`);
   }
-  const target = mountOf(station, moduleId, mount, "install");
+  const target = mountOf(station, moduleId, mount, "install", method === "arm");
   if ("ok" in target) return target;
   if (target.current) return refuse("slot-full", `That ${mount.kind} is in use. Queue a removal first.`);
   // Two installs can't hang equipment in the same cell (Rule E2a, #213).
@@ -425,7 +427,7 @@ function queuedInstallFacing(station: Station, moduleId: ModuleId, index: number
 export function queueRemoval(station: Station, moduleId: ModuleId, mount: MountRef, method?: "arm"): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign. In the sandbox, remove equipment straight away.");
-  const target = mountOf(station, moduleId, mount, "removal");
+  const target = mountOf(station, moduleId, mount, "removal", method === "arm");
   if ("ok" in target) return target;
   if (!target.current) return refuse("slot-empty", `That ${mount.kind} is empty.`);
   // The Long run (#174) can't be stopped once started, so its rack stays until it's done (#220).
@@ -562,11 +564,30 @@ export function queueReview(station: Station): Result {
   const fee = WORLD.scrutiny.reviewMoney;
   if (c.money < fee) return refuse("no-money", `An independent review costs $${fee}M, and the station has $${c.money.toFixed(1)}M.`);
   const where = station.modules
-    .filter((m) => MODULE_TYPES[m.type].pressurised && !m.attachment && !isOffline(station, m.id) && MODULE_TYPES[m.type].maxCrew > 0)
+    // The station's own modules, never a spacecraft, which could leave with it (#221).
+    .filter((m) => MODULE_TYPES[m.type].pressurised && !isSpacecraft(m.type) && !m.attachment && !isOffline(station, m.id) && MODULE_TYPES[m.type].maxCrew > 0)
     .sort((a, b) => b.crew - a.crew || a.id - b.id)[0];
   if (!where) return refuse("no-such-module", "There's nowhere aboard for crew to work on it.");
   const paid = { ...station, campaign: moneyMoved(c, { source: "reviews", amount: -fee }) };
   return addJob(paid, { kind: "review", moduleId: where.id, duration: JOB_TICKS.review, money: fee }, c.cargo);
+}
+
+/** Drops the jobs on a module that's leaving, giving back what they took: parts, spares, extinguishers and fees (#221). */
+export function dropJobsOn(c: NonNullable<Station["campaign"]>, moduleId: ModuleId): NonNullable<Station["campaign"]> {
+  const dropped = c.jobs.filter((j) => j.moduleId === moduleId);
+  if (dropped.length === 0) return c;
+  const equipment = { ...c.cargo.equipment };
+  for (const j of dropped) if (j.kind === "install" && j.equipment) equipment[j.equipment] = (equipment[j.equipment] ?? 0) + 1;
+  const sum = (f: (j: Job) => number | undefined) => dropped.reduce((t, j) => t + (f(j) ?? 0), 0);
+  const spares = (c.cargo.spares ?? 0) + sum((j) => j.spares);
+  const extinguishers = (c.cargo.extinguishers ?? 0) + sum((j) => j.extinguishers);
+  const money = sum((j) => j.money);
+  const back = money > 0 ? moneyMoved(c, { source: "reviews", amount: money }) : c;
+  return {
+    ...back,
+    jobs: c.jobs.filter((j) => j.moduleId !== moduleId),
+    cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) },
+  };
 }
 
 export function cancelJob(station: Station, jobId: number): Result {
@@ -636,7 +657,26 @@ export function stepJobs(before: Station, after: Station): Station {
   const nameOf = (id: ModuleId) => MODULE_TYPES[after.modules.find((m) => m.id === id)?.type ?? "core-node"].name.toLowerCase();
   let extinguishers = c.cargo.extinguishers ?? 0;
   let spares = c.cargo.spares ?? 0;
+  let refunded = 0;
+  /** What a job took, back: its parts, spares, extinguishers and fee (#221). */
+  const giveBack = (job: Job) => {
+    if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+    spares += job.spares ?? 0;
+    extinguishers += job.extinguishers ?? 0;
+    refunded += job.money ?? 0;
+  };
   for (const job of c.jobs) {
+    // A job whose module has gone, as a spacecraft leaves, gives back what it took (#221).
+    if (!after.modules.some((m) => m.id === job.moduleId)) {
+      giveBack(job);
+      continue;
+    }
+    // A Service on a piece that has failed since is called off, its spares back: it needs a Repair now (#221).
+    if (job.kind === "service" && job.mount && (damaged.includes(mountKey(job.moduleId, job.mount)) || burntOut.includes(job.moduleId))) {
+      giveBack(job);
+      news.push({ tick: after.tick, text: `The ${job.equipment ? equipmentName(job.equipment) : "equipment"} on the ${nameOf(job.moduleId)} failed before its service: the service is called off and its spare parts are back in the hold.`, change: 0 });
+      continue;
+    }
     // A fire that has gone out, or burnt out, before crew reached it: they stand down and the extinguishers go
     // back to the hold (#214).
     if (job.kind === "fight-fire" && !fires.some((f) => f.moduleId === job.moduleId)) {
@@ -764,7 +804,7 @@ export function stepJobs(before: Station, after: Station): Station {
     burntOut,
     offline,
     campaign: {
-      ...c,
+      ...(refunded > 0 ? moneyMoved(c, { source: "reviews", amount: refunded }) : c),
       jobs,
       deliveries,
       news,

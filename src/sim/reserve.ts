@@ -4,7 +4,7 @@
 // service for every piece each time it reaches half worn, plus any repairs
 // owed now); extinguishers for the fires it can expect from failures and bursts.
 import { campaignOf } from "./campaign";
-import { EQUIPMENT_TYPES, FIRE, NOMINAL_TEMPERATURE, RESERVE, REPAIR_SPARES, SERVICE_SPARES, WEAR } from "./content";
+import { EQUIPMENT_TYPES, FIRE, NOMINAL_TEMPERATURE, REFIT_SPARES, RESERVE, REPAIR_SPARES, SERVICE_SPARES, WEAR } from "./content";
 import type { Level } from "./levels";
 import type { Station } from "./station";
 import { burstChancePerOrbit, failureChancePerOrbit, wearRuns, wornPieces } from "./wear";
@@ -42,7 +42,11 @@ export function reserveOf(station: Station): Reserve | null {
   // Jobs already queued have taken what they need from the hold: those aren't owed again.
   const queued = (kind: string, p: { moduleId: number; mount?: { kind: string; index: number } }) =>
     c.jobs.some((j) => j.kind === kind && j.moduleId === p.moduleId && (p.mount === undefined || (j.mount?.kind === p.mount.kind && j.mount.index === p.mount.index)));
-  const owed = pieces.filter((p) => p.damaged && !queued("repair", p)).reduce((sum, p) => sum + (REPAIR_SPARES[p.equipment] ?? 0), 0);
+  // A burnt-out module is owed once, as its Refit, which repairs its pieces too; nothing once that's queued (#221).
+  const burnt = new Set(station.burntOut);
+  const repairs = pieces.filter((p) => p.damaged && !burnt.has(p.moduleId) && !queued("repair", p)).reduce((sum, p) => sum + (REPAIR_SPARES[p.equipment] ?? 0), 0);
+  const refits = [...burnt].filter((moduleId) => !queued("refit", { moduleId })).length * REFIT_SPARES;
+  const owed = repairs + refits;
   const spares = lasts(c.cargo.spares ?? 0, owed, working.length * SPARES_PER_PIECE_ORBIT);
   // Extinguishers: fires burning now, and those failures and bursts can be expected to start.
   const burning = station.fires.filter((f) => !queued("fight-fire", f)).reduce((sum, f) => sum + FIRE.extinguishers[f.size], 0);

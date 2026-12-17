@@ -11,7 +11,7 @@
 import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
 import { claimedCells } from "./equipment";
 import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
-import { withHookUp, withUnload } from "./jobs";
+import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { engineersIn, scientistsIn } from "./roles";
 import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
@@ -290,7 +290,7 @@ export function departShips(station: Station): { station: Station; news: string[
     station: {
       ...station,
       modules: station.modules.filter((m) => !gone.has(m.id)),
-      campaign: { ...c, deliveries: c.deliveries.filter((d) => !gone.has(d.moduleId)) },
+      campaign: { ...[...gone].reduce(dropJobsOn, c), deliveries: c.deliveries.filter((d) => !gone.has(d.moduleId)) },
     },
     news: leaving.map((d) => {
       const m = station.modules.find((x) => x.id === d.moduleId);
@@ -308,9 +308,8 @@ function withoutSpacecraft(station: Station, moduleId: ModuleId): Station {
     ...station,
     modules: station.modules.filter((m) => m.id !== moduleId),
     campaign: c && {
-      ...c,
+      ...dropJobsOn(c, moduleId),
       deliveries: c.deliveries.filter((d) => d.moduleId !== moduleId),
-      jobs: c.jobs.filter((j) => j.moduleId !== moduleId),
     },
   };
 }

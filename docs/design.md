@@ -138,7 +138,7 @@ Science is **Experiments** with a quality, not raw data. A contract's experiment
 - A cargo launch arrives as a **Cargo ship** that docks at a free **Docking port** the player picks; its food and water go to the **Cargo hold** at once, crew **Unload** its equipment as a job, and then it leaves. With no free docking port it waits in orbit, cargo safe; the planner warns ahead, and a docked ship can be sent home early, losing what isn't unloaded.
 - Launched equipment and supplies wait in the **Cargo hold**. A launch is paid for when it's ordered, and can be changed or cancelled for a full refund until its window opens.
 - Modules fly on a module carrier, one per launch, and wait in a dock queue until the player picks a free port. They **Dock** themselves there, one at a time, over about a quarter orbit. Modules with equipment slots (habitat, lab, life support module) then need a **Hook-up** spacewalk, queued as soon as they dock: until then air passes through the hatch but nothing else, and the module belongs to no other network.
-- **Installing** internal equipment needs crew time inside; external equipment needs a **Spacewalk** by two crew from an airlock, taking longer the further the hardpoint is from it (about a third of an orbit, plus a little per grid cell). Crew outside still count as aboard their module for air: suits are charged from the station's supplies. The robotic arm, once developed, does external fitting without spacewalks, slowly, and later moves modules.
+- **Installing** internal equipment needs crew time inside; external equipment needs a **Spacewalk** by two crew from an airlock, taking longer the further the hardpoint is from it (about a third of an orbit, plus a little per grid cell). Crew outside still count as aboard their module for air: suits are charged from the station's supplies. The robotic arm, once developed, does external fitting without spacewalks, slowly, and later moves modules. It needs no airlock (#221).
 - All this work is **Jobs** in a visible queue that crew take in turn; crew on a job aren't tending lab racks ([ADR 0008](adr/0008-crew-time-is-a-job-queue.md)). Each job is taken by whoever can reach it first: the nearest free crew member through the station's pressurised modules; installed equipment is reserved from the hold when the job is queued, and returned if it's cancelled.
 
 ### Supplies and self-sufficiency
@@ -527,6 +527,7 @@ Built (#165), and decided while building:
 Built (#166), and decided while building:
 
 - **A fire is sealed when no open air connection touches its module**; the starve clock starts then and resets if a hatch opens. Sealed, it starves after a quarter orbit, the same time a large fire takes to spread, so closing the hatches is a real alternative to extinguishers, at the module's cost.
+- **A job gives back what it took when it can't go on (#221):** its parts, spares, extinguishers and fee, when the spacecraft it's on leaves, and a Service whose piece fails first is called off, as a Repair is needed now.
 - **Burnt out damages every slot piece but Shielding**; hardpoints outside are untouched. The module stays offline whatever its temperature until a Refit: 40 kg of spare parts and half an orbit of crew work, reaching it through closed hatches like the other leak and fire jobs.
 - **A battery's burst is rolled every tick it runs**, whatever its wear: about one in a thousand an orbit cool and new, plus up to 2% at full wear and 1% for each °C above 25. A burst damages it and, in a pressurised module, starts a small fire.
 
@@ -538,7 +539,7 @@ Built (#167), and decided while building:
 
 Built (#168), and decided while building:
 
-- **The Reserve counts services as wear builds**: every working piece needs a service (5 kg) each time it reaches half worn, about every 30 orbits, plus repairs owed for damaged pieces not yet queued. Extinguishers count the fires failures and bursts can be expected to start, and any fire burning that isn't being fought. With no extinguishers the Reserve is 0 and red: there is always some chance of a fire.
+- **The Reserve counts services as wear builds**: every working piece needs a service (5 kg) each time it reaches half worn, about every 30 orbits, plus repairs owed for damaged pieces not yet queued. A burnt-out module is owed once, as its Refit (40 kg, which repairs what's inside), and nothing once the Refit is queued (#221). Extinguishers count the fires failures and bursts can be expected to start, and any fire burning that isn't being fought. With no extinguishers the Reserve is 0 and red: there is always some chance of a fire.
 - **The Reserve row shows how long and what runs out first** ("8 orbits · spare parts"), from chapter 4.
 - **The failing launch is the soonest cargo launch still on the ground**, whatever its window; crew launches and module carriers are never the one lost, only refunded if they fall inside the stand-down. With nothing of the player's booked, the news says a launcher failed with no cargo of theirs aboard.
 - **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
@@ -628,7 +629,7 @@ Built (#200), from the design critique's finding that nothing in chapter 5 neede
 
 Built (#201): Scrutiny gets a crew answer, the **Independent review**.
 
-- **A Job, paid up front.** While a bloc is under Scrutiny and the station runs one of its contracts, a running card of that bloc offers it: $5M now, and one crew member's time in the pressurised module with the most crew. Once done, the bloc's contracts cost no interest for the rest of the spell. One per spell; a review still under way when the spell ends is called off and refunded, as is one cancelled.
+- **A Job, paid up front.** While a bloc is under Scrutiny and the station runs one of its contracts, a running card of that bloc offers it: $5M now, and one crew member's time in the station's own pressurised module with the most crew, never a spacecraft, which could leave with it (#221). Once done, the bloc's contracts cost no interest for the rest of the spell. One per spell; a review still under way when the spell ends is called off and refunded, as is one cancelled.
 - **2 orbits of crew time, not the 6 crew-hours first suggested.** At 92-minute orbits, 6 hours is 4 orbits, more than half the shortest spell, leaving little to save. About 3 hours (2 orbits) leaves the review worth doing early, and still costs a crew member who isn't tending racks or doing upkeep.
 - **The news names it** when Scrutiny begins, and the running card says when a review is under way or has cleared the station's name.
 - **Pace:** the autopilot orders one whenever it can (2 in chapter 5) and still finishes by orbit 255.
