@@ -6,6 +6,7 @@
 import { type Station, stationReadings } from "../sim";
 import { contractsProgress, launchesProgress, type ButtonProgress } from "./buttonProgress";
 import { patch } from "./patch";
+import { esc } from "./html";
 
 export type WindowId = "chapter" | "contracts" | "launches" | "jobs" | "development" | "cargo" | "money";
 
@@ -83,7 +84,7 @@ export function bindToolbar(opened: () => void = () => {}): Toolbar {
 
   bar.innerHTML = BUTTONS.map(
     (b) =>
-      `<button type="button" class="tool" data-window="${b.id}" aria-label="${b.label}" aria-pressed="false" title="${b.label}">` +
+      `<button type="button" class="tool" data-window="${b.id}" aria-label="${esc(b.label)}" aria-pressed="false" title="${esc(b.label)}">` +
       `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}" /></svg>` +
       `<span class="tool-label">${b.label}</span><span class="tool-badge" hidden></span>` +
       (b.id === "contracts" || b.id === "launches" ? `<span class="tool-fill" hidden></span><span class="tool-pop" role="tooltip" hidden></span>` : "") +
@@ -136,9 +137,9 @@ export function bindToolbar(opened: () => void = () => {}): Toolbar {
         next.innerHTML = p.list
           .map(
             (item) =>
-              `<span class="pop-item"><span class="pop-title">${item.title}</span>` +
+              `<span class="pop-item"><span class="pop-title">${esc(item.title)}</span>` +
               (item.lights ? `<span class="pop-lights">${item.lights.map((l) => `<span class="light ${l}"></span>`).join("")}</span>` : "") +
-              `<span class="pop-detail">${item.detail}</span>` +
+              `<span class="pop-detail">${esc(item.detail)}</span>` +
               `<span class="job-bar"><span style="width:${Math.round(item.share * 100)}%"></span></span></span>`,
           )
           .join("");

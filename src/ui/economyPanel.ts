@@ -5,6 +5,7 @@ import { patch } from "./patch";
 import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
 import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
+import { esc } from "./html";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
@@ -13,10 +14,6 @@ const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}
 export function newsInterest(n: { change: number; full?: number }): string {
   const shrank = n.full !== undefined ? ` (${signed(n.full, 0)}, less at high interest)` : "";
   return `${signed(n.change, 0)} interest${shrank}`;
-}
-
-function escape(text: string): string {
-  return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 }
 
 function text(id: string, value: string, className?: string): void {
@@ -57,12 +54,12 @@ export function renderEconomy(station: Station): void {
     html.push(`<p class="muted">Funding and operating cost settle at the end of each orbit.</p>`);
   } else {
     // Each orbit's money line by line, newest first: in, then out, then the net (#122).
-    html.push(`<p class="muted interest-explained">${escape(INTEREST_EXPLAINED)}</p>`);
+    html.push(`<p class="muted interest-explained">${esc(INTEREST_EXPLAINED)}</p>`);
     for (const e of [...c.ledger].reverse()) {
       const { rows, net } = ledgerRows(e);
       const interest = `<span class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : "muted"}">${signed(e.publicInterestChange)} interest</span>`;
       html.push(`<table class="ledger" data-orbit="${e.orbit}"><caption>Orbit ${e.orbit} · ${interest}</caption><tbody>`);
-      for (const r of rows) html.push(`<tr><td>${escape(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`);
+      for (const r of rows) html.push(`<tr><td>${esc(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`);
       html.push(`</tbody><tfoot><tr><th>Net</th><td class="${net.className}">${net.amount}</td></tr></tfoot></table>`);
     }
   }
@@ -96,7 +93,7 @@ export function renderEconomy(station: Station): void {
     for (const n of [...c.news].reverse().slice(0, 6)) {
       const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
       const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
-      html.push(`<li><span class="muted">Orbit ${orbit}</span>${change}<br />${escape(n.text)}</li>`);
+      html.push(`<li><span class="muted">Orbit ${orbit}</span>${change}<br />${esc(n.text)}</li>`);
     }
     html.push(`</ul>`);
   }

@@ -2,6 +2,7 @@
 import { CHALLENGES, CHALLENGE_LAPSE_TICKS, holdValueText, TICKS_PER_SECOND_AT_1X, type ChallengeId, type Station, stationReadings } from "../sim";
 import { bestFor, scoreBreakdown } from "./bests";
 import { patch } from "./patch";
+import { esc } from "./html";
 
 export interface ChallengeActions {
   start(id: ChallengeId): void;
@@ -52,7 +53,7 @@ export function renderChallenge(station: Station, actions: ChallengeActions): vo
       html.push(`<p class="good">Complete.</p>`);
       if (progress.score) html.push(`<p>Score ${scoreBreakdown(progress.score, challenge.goals.length > 0)}.</p>`);
     }
-    if (outcome === "failed") html.push(`<p class="bad">Failed: ${progress.failedBecause ?? ""}</p>`);
+    if (outcome === "failed") html.push(`<p class="bad">Failed: ${esc(progress.failedBecause)}</p>`);
     html.push(`<button type="button" data-quit>${outcome === "running" ? "Give up (free play)" : "Back to free play"}</button>`);
   }
 

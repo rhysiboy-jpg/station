@@ -5,6 +5,7 @@
 // it says who leaves, when, and which port frees, and asks which vehicle the
 // old crew go home in.
 import { connectionsOf, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
+import { esc } from "./html";
 
 export interface CrewPopupActions {
   current(): Station;
@@ -124,7 +125,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
           const vehicle = station.modules.find((m) => m.id === id);
           const left = c.seats - seats;
           const why = vehicle && vehicle.crew > 0 ? "Crew are aboard it: move them out first." : crew > left ? `Its seats are needed: ${left} seats would be left for ${crew} crew.` : "";
-          return `<button type="button" data-choice="${id}"${why ? ` disabled title="${why}"` : ""}>Send it home empty · ${left} seats${whereIs(station, id) ? `, frees the port${whereIs(station, id).replace(" at the", " on the")}` : ""}</button>`;
+          return `<button type="button" data-choice="${id}"${why ? ` disabled title="${esc(why)}"` : ""}>Send it home empty · ${left} seats${whereIs(station, id) ? `, frees the port${whereIs(station, id).replace(" at the", " on the")}` : ""}</button>`;
         })
         .join("");
   };

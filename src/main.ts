@@ -71,6 +71,7 @@ import { spacewalkerCells } from "./view/spacewalkers";
 import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } from "./ui/intent";
 import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
+import { esc } from "./ui/html";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 const PAN_STEP = CELL * 2;
@@ -365,7 +366,7 @@ function renderReadout(): void {
     return;
   }
   const lines = [...part.lines].sort((a, b) => Number(b.net === overlay) - Number(a.net === overlay));
-  const html = `<strong>${part.title}</strong>` + lines.map((l) => `<span class="${l.net ? `net ${l.net}` : ""}">${l.text}</span>`).join("");
+  const html = `<strong>${esc(part.title)}</strong>` + lines.map((l) => `<span class="${l.net ? `net ${l.net}` : ""}">${esc(l.text)}</span>`).join("");
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = false;
   // Beside the pointer, but kept inside the window (#225): flipped to the other side near an edge.

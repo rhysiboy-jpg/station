@@ -54,6 +54,7 @@ import {
   scientistsIn,
   type CrewRole,
 } from "../sim";
+import { esc } from "./html";
 
 
 const kw = (n: number) => `${n.toFixed(1)} kW`;
@@ -333,7 +334,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     if (!ship.docking) {
       const lost = items.reduce((sum, [, n]) => sum + n, 0);
       html.push(
-        `<button type="button" data-send-home title="Frees its docking port now.${lost > 0 ? " Equipment not yet unloaded goes with it and is lost." : ""}">Send home${lost > 0 ? ` (${lost} not unloaded)` : ""}</button>`,
+        `<button type="button" data-send-home title="${esc(`Frees its docking port now.${lost > 0 ? " Equipment not yet unloaded goes with it and is lost." : ""}`)}">Send home${lost > 0 ? ` (${lost} not unloaded)` : ""}</button>`,
       );
     }
   }
@@ -636,7 +637,7 @@ function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipme
   const service = queued("service")
     ? `<small>Service queued</small>`
     : wear > 0
-      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.">Service</button>`
+      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="${esc(`Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.`)}">Service</button>`
       : "";
   return `<li><span>${name}${notes}${wearNote}${where}</span>${service}${remove}</li>`;
 }
@@ -648,7 +649,7 @@ function equipmentNote(equipment: EquipmentTypeId, power: ModulePower | undefine
   const floor = BATTERY_FLOORS[type.priority];
   const tip = `Priority ${type.priority} of ${LOWEST_PRIORITY} (${LOWEST_PRIORITY} is shed first). Runs on batteries down to ${Math.round(floor * 100)}% charge.`;
   const stopped = running === false ? `<br><small class="bad">Off: ${shedText(power?.shed[type.priority])}</small>` : "";
-  return ` <small title="${tip}">P${type.priority}</small>${stopped}`;
+  return ` <small title="${esc(tip)}">P${type.priority}</small>${stopped}`;
 }
 
 /** Why a tier is shed, in player terms. */
@@ -673,11 +674,10 @@ function attrs(a: { crew?: string; moveFrom?: string; why?: string; title?: stri
   if (a.crew) out.push(`data-crew="${a.crew}"`);
   if (a.moveFrom) out.push(`data-move-from="${a.moveFrom}"`);
   // Not aria-disabled: clicking it does something (it explains why), and the title carries the reason.
-  if (a.why) out.push(`data-why="${escapeAttr(a.why)}" class="unavailable" title="${escapeAttr(a.why)}"`);
-  else if (a.title) out.push(`title="${escapeAttr(a.title)}"`);
+  if (a.why) out.push(`data-why="${esc(a.why)}" class="unavailable" title="${esc(a.why)}"`);
+  else if (a.title) out.push(`title="${esc(a.title)}"`);
   return out.join(" ");
 }
 
-const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 const text = setText;

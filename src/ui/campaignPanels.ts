@@ -26,6 +26,7 @@ import { contractCards, money, sponsorsPage, type CardAction, type CardLine, typ
 import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { currentGuideStep } from "./chapterPanel";
 import { patch } from "./patch";
+import { esc } from "./html";
 
 const METHOD_KEY = "orbitwright.externalMethod";
 /** Room kept free at the foot of the screen for the bottom bar and the message above it, in pixels. */
@@ -312,8 +313,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     orderCommand = view.command;
     const row = (r: PlanRow) =>
       `<li><span>${r.name} <small>${r.note}</small></span><span class="stepper">` +
-      `<button type="button" data-item="${r.item}" data-step="-1" aria-label="Fewer: ${r.name}">−</button>${r.count}` +
-      `<button type="button" data-item="${r.item}" data-step="1" aria-label="More: ${r.name}">+</button></span></li>`;
+      `<button type="button" data-item="${r.item}" data-step="-1" aria-label="Fewer: ${esc(r.name)}">−</button>${r.count}` +
+      `<button type="button" data-item="${r.item}" data-step="1" aria-label="More: ${esc(r.name)}">+</button></span></li>`;
     const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
     const html: string[] = [
       `<h3 id="planner-title">${view.title}</h3>`,
@@ -332,7 +333,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
         `<label class="setting">Vehicle <select data-field="vehicle">` +
           `<option value=""${view.chosen ? "" : " selected"}>Cheapest that fits</option>` +
           view.vehicles
-            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${v.cannot}"` : ""}>${v.label}${v.grounded ? " (grounded)" : v.cannot ? " (can't carry this)" : ""}</option>`)
+            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${esc(v.cannot)}"` : ""}>${v.label}${v.grounded ? " (grounded)" : v.cannot ? " (can't carry this)" : ""}</option>`)
             .join("") +
           `</select></label>` +
           `<p class="small" id="planner-vehicle">${view.vehicleWhy}</p>` +
@@ -430,9 +431,9 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       jobs.push(
         `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
           `<span class="job-actions">` +
-          `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${what}">↑</button>` +
-          `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${what}">↓</button>` +
-          (j.kind === "hook-up" || j.kind === "unload" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${what}">✕</button>`) +
+          `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${esc(what)}">↑</button>` +
+          `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${esc(what)}">↓</button>` +
+          (j.kind === "hook-up" || j.kind === "unload" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${esc(what)}">✕</button>`) +
           `</span>` +
           `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
       );
@@ -529,8 +530,8 @@ function sponsorsHtml(report: Parameters<typeof sponsorsPage>[0]): string {
   const page = sponsorsPage(report);
   const cards = page.cards.map(
     (s) =>
-      `<div class="contract sponsor"><span><strong>${s.name}</strong> <small class="tier">${s.tier}</small> ${s.bloc ? `<small class="bloc">${s.bloc}</small> ` : ""}` +
-      `<small class="standing standing-${s.standing.level}" title="${s.standing.title}">${s.standing.word}</small><br />` +
+      `<div class="contract sponsor"><span><strong>${esc(s.name)}</strong> <small class="tier">${esc(s.tier)}</small> ${s.bloc ? `<small class="bloc">${esc(s.bloc)}</small> ` : ""}` +
+      `<small class="standing standing-${s.standing.level}" title="${esc(s.standing.title)}">${esc(s.standing.word)}</small><br />` +
       `<small>${s.progress}</small><br /><small>${s.leaning}</small><br /><small>${s.offers}</small></span></div>`,
   );
   return [...(page.empty ? [`<p class="muted">${page.empty}</p>`] : []), ...cards, `<p class="muted tiers-note">${page.tiers}</p>`].join("");
@@ -539,15 +540,15 @@ function sponsorsHtml(report: Parameters<typeof sponsorsPage>[0]): string {
 /** A card's button: it sends its command, or shows disabled with why. */
 function buttonHtml(a: CardAction, command: (c: Command) => number): string {
   return a.command
-    ? `<button type="button" data-action="${command(a.command)}"${a.command.type === "accept-contract" ? " data-accept" : ""}${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`
-    : `<button type="button" disabled${a.title ? ` title="${a.title}"` : ""}>${a.label}</button>`;
+    ? `<button type="button" data-action="${command(a.command)}"${a.command.type === "accept-contract" ? " data-accept" : ""}${a.title ? ` title="${esc(a.title)}"` : ""}>${esc(a.label)}</button>`
+    : `<button type="button" disabled${a.title ? ` title="${esc(a.title)}"` : ""}>${esc(a.label)}</button>`;
 }
 const actionsHtml = (card: ContractCard, command: (c: Command) => number) =>
   card.actions.length > 1
     ? `<span class="reward-choices">${card.actions.map((a) => buttonHtml(a, command)).join("")}</span>`
     : card.actions.map((a) => buttonHtml(a, command)).join("");
 const sponsorHtml = (card: ContractCard) =>
-  `<small>${card.sponsor}</small>${card.tier ? ` <small class="tier">${card.tier}</small>` : ""}${card.bloc ? ` <small class="bloc">${card.bloc}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${card.standing.title}">${card.standing.word}</small>`;
+  `<small>${esc(card.sponsor)}</small>${card.tier ? ` <small class="tier">${esc(card.tier)}</small>` : ""}${card.bloc ? ` <small class="bloc">${esc(card.bloc)}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${esc(card.standing.title)}">${esc(card.standing.word)}</small>`;
 
 /**
  * An offer's detail (#144): its brief, every Need ticked or crossed against
@@ -558,21 +559,21 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
   if (!d) return "";
   const needs = d.needs.map(
     (n) =>
-      `<li class="need ${n.met ? "good" : "bad"}" title="${n.met ? "The station has this now" : "The station doesn't have this yet"}">${n.met ? "✓" : "✗"} ${n.text}` +
+      `<li class="need ${n.met ? "good" : "bad"}" title="${esc(n.met ? "The station has this now" : "The station doesn't have this yet")}">${n.met ? "✓" : "✗"} ${esc(n.text)}` +
       // What would meet it, and how soon it pays for itself (#147).
-      (n.payback ? `<br /><small class="payback">${n.payback}</small>` : "") +
+      (n.payback ? `<br /><small class="payback">${esc(n.payback)}</small>` : "") +
       `</li>`,
   );
   return (
-    `<header class="window-header"><h2>${card.title}</h2>${pinned ? `<button type="button" data-close-detail aria-label="Close">✕</button>` : ""}</header>` +
-    `<p>${sponsorHtml(card)}</p>${d.pitch ? `<p class="pitch">“${d.pitch}”</p>` : ""}<p class="brief">${d.brief}</p>` +
-    (d.host ? d.host.map((line) => `<p class="host">${line}</p>`).join("") : "") +
+    `<header class="window-header"><h2>${esc(card.title)}</h2>${pinned ? `<button type="button" data-close-detail aria-label="Close">✕</button>` : ""}</header>` +
+    `<p>${sponsorHtml(card)}</p>${d.pitch ? `<p class="pitch">“${esc(d.pitch)}”</p>` : ""}<p class="brief">${esc(d.brief)}</p>` +
+    (d.host ? d.host.map((line) => `<p class="host">${esc(line)}</p>`).join("") : "") +
     (needs.length > 0 ? `<h3>Needs</h3><ul class="needs-list">${needs.join("")}</ul>` : `<p class="good">Needs nothing more.</p>`) +
-    `<p class="terms">${card.face?.pay ?? ""}<br /><small>${d.terms}</small></p>` +
-    (d.bonus ? `<p class="bonus">Their leaning: ${d.bonus}.</p>` : "") +
-    (card.rivalry ? `<p class="rivalry warn">${card.rivalry}</p>` : "") +
-    (card.scrutiny ? `<p class="scrutiny warn">${card.scrutiny}</p>` : "") +
-    (d.withdraw ? `<p class="withdraw">${d.withdraw}</p>` : "") +
+    `<p class="terms">${esc(card.face?.pay ?? "")}<br /><small>${esc(d.terms)}</small></p>` +
+    (d.bonus ? `<p class="bonus">Their leaning: ${esc(d.bonus)}.</p>` : "") +
+    (card.rivalry ? `<p class="rivalry warn">${esc(card.rivalry)}</p>` : "") +
+    (card.scrutiny ? `<p class="scrutiny warn">${esc(card.scrutiny)}</p>` : "") +
+    (d.withdraw ? `<p class="withdraw">${esc(d.withdraw)}</p>` : "") +
     `<div class="detail-actions">${actionsHtml(card, command)}</div>`
   );
 }
@@ -582,40 +583,40 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
   const button = (a: CardAction) => buttonHtml(a, command);
   const buttons = actionsHtml(card, command);
   const sponsor = sponsorHtml(card);
-  const tags = card.tags.map((t) => ` <small class="${t.className}">${t.text}</small>`).join("");
+  const tags = card.tags.map((t) => ` <small class="${t.className}">${esc(t.text)}</small>`).join("");
   if (card.state !== "running") {
     // The face (#144): title, sponsor and standing, flags, pay and one Needs verdict. A click or tap opens the detail.
     const f = card.face;
-    const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${f.verdict.text}</small>` : "";
+    const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${esc(f.verdict.text)}</small>` : "";
     return (
       `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.guided ? " guided" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
-      `<span><strong>${card.title}</strong> ${sponsor}${tags}<br /><small class="pay">${f?.pay ?? ""}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${card.rivalry}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${card.scrutiny}</small>` : ""}</span>` +
+      `<span><strong>${esc(card.title)}</strong> ${sponsor}${tags}<br /><small class="pay">${esc(f?.pay ?? "")}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${esc(card.rivalry)}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${esc(card.scrutiny)}</small>` : ""}</span>` +
       `<span class="face-actions">${buttons}</span></div>`
     );
   }
   const line = (l: CardLine) =>
     l.kind === "hold"
-      ? `<li class="${l.tone} hold"${l.moduleId === undefined ? "" : ` data-point-out="${l.moduleId}" title="Hover to see where"`}><span class="light ${l.tone}"></span>${l.text}</li>`
+      ? `<li class="${l.tone} hold"${l.moduleId === undefined ? "" : ` data-point-out="${l.moduleId}" title="Hover to see where"`}><span class="light ${l.tone}"></span>${esc(l.text)}</li>`
       : l.kind === "goal"
-        ? `<li class="${l.tone}">${l.text}<span class="job-bar goal-bar"><span style="width:${Math.round((l.progress ?? 0) * 100)}%"></span></span></li>`
-        : `<li class="${l.tone}">${l.text}</li>`;
+        ? `<li class="${l.tone}">${esc(l.text)}<span class="job-bar goal-bar"><span style="width:${Math.round((l.progress ?? 0) * 100)}%"></span></span></li>`
+        : `<li class="${l.tone}">${esc(l.text)}</li>`;
   const tracked = card.lines.filter((l) => l.kind === "hold" || l.kind === "goal").map(line);
   const p = card.rackPicker;
   const picker = p
     ? [
-        `<li><select data-experiment="${p.contractId}" aria-label="${p.label}"${p.locked ? ` disabled title="${p.locked}"` : ""}>` +
-          p.options.map((o) => `<option value="${o.value}"${o.value === p.current ? " selected" : ""}>${o.label}</option>`).join("") +
+        `<li><select data-experiment="${p.contractId}" aria-label="${esc(p.label)}"${p.locked ? ` disabled title="${esc(p.locked)}"` : ""}>` +
+          p.options.map((o) => `<option value="${o.value}"${o.value === p.current ? " selected" : ""}>${esc(o.label)}</option>`).join("") +
           `</select></li>`,
       ]
     : [];
   const rest = card.lines.filter((l) => l.kind !== "hold" && l.kind !== "goal").map(line);
   const share = Math.round((card.elapsed?.share ?? 0) * 100);
   const comp = card.complication
-    ? `<div class="complication"><small>${card.complication.text}</small><span class="reward-choices">${card.complication.actions.map(button).join("")}</span></div>`
+    ? `<div class="complication"><small>${esc(card.complication.text)}</small><span class="reward-choices">${card.complication.actions.map(button).join("")}</span></div>`
     : "";
   return (
-    `<div class="contract running"><span><strong>${card.title}</strong> ${sponsor}${card.tags.map((t) => ` <small class="${t.className}">${t.text}</small>`).join("")}<br /><small>${card.terms}</small></span>${buttons}` +
-    `<span class="job-bar contract-bar" title="${card.elapsed?.title ?? ""}"><span style="width:${share}%"></span></span>` +
+    `<div class="contract running"><span><strong>${esc(card.title)}</strong> ${sponsor}${tags}<br /><small>${esc(card.terms)}</small></span>${buttons}` +
+    `<span class="job-bar contract-bar" title="${esc(card.elapsed?.title ?? "")}"><span style="width:${share}%"></span></span>` +
     `<ul class="conditions">${[...tracked, ...picker, ...rest].join("")}</ul>${comp}</div>`
   );
 }

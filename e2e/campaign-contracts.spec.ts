@@ -613,3 +613,28 @@ test("Standing words and Bloc tags share one style, a ready offer's verdict keep
   });
   expect(ratio).toBeGreaterThanOrEqual(4.5);
 });
+
+test("a contract's title from a save shows as text, quotes and ampersands too, in every attribute (#226)", async ({ page }) => {
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const lab = {
+    id: base.nextModuleId,
+    type: "lab" as const,
+    position: { x: 1, y: 6 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
+    hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
+    crew: 2,
+  };
+  const title = 'Cool " data-pwned="1 flames & co';
+  const contract = { ...contractById("cool-flames"), title };
+  const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
+  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract }] } };
+  await load(page, ready, "quotes.json");
+  const contracts = await win(page, "contracts");
+  await expect(contracts.locator(".offer", { hasText: title })).toBeVisible();
+  await contracts.locator(".offer", { hasText: title }).getByRole("button", { name: "Accept" }).click();
+  await expect(contracts.getByLabel(`Rack for ${title}`)).toBeVisible();
+  await expect(contracts.locator(".running")).toContainText(title);
+  expect(await page.locator("[data-pwned]").count()).toBe(0);
+});

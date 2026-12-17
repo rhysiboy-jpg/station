@@ -8,6 +8,7 @@ import { type Station, stationReadings } from "../sim";
 import { powerGauge } from "./powerGauge";
 import { overlayKey, type OverlayKind } from "../view/overlays";
 import { statusLines } from "./statusLines";
+import { esc } from "./html";
 
 export type SystemId = "power" | "heat" | "air" | "water" | "data" | "crew" | "food";
 
@@ -79,7 +80,7 @@ export function bindSystems(actions: SystemsActions): Systems {
   strip.innerHTML = CHIPS.map(
     (c) =>
       `<button type="button" class="chip net ${c.overlay ?? ""}${c.campaignOnly ? " campaign-only" : ""}" data-system="${c.id}"` +
-      `${c.overlay ? ` data-overlay="${c.overlay}"` : ""} aria-pressed="false" title="${c.label}: show the detail${c.overlay ? ` and the ${c.label.toLowerCase()} overlay (${overlayKey(c.overlay)})` : ""}">` +
+      `${c.overlay ? ` data-overlay="${c.overlay}"` : ""} aria-pressed="false" title="${esc(`${c.label}: show the detail${c.overlay ? ` and the ${c.label.toLowerCase()} overlay (${overlayKey(c.overlay)})` : ""}`)}">` +
       `<span class="chip-label">${c.label}${c.overlay ? ` <kbd>${overlayKey(c.overlay)}</kbd>` : ""}</span><span class="chip-value">–</span>` +
       (c.id === "power" ? `<span class="chip-bar" hidden><span class="chip-bar-fill"></span></span>` : "") +
       `</button>`,
