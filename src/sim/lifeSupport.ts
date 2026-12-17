@@ -132,6 +132,35 @@ function lifeSupportReport(station: Station): LifeSupportReport {
 }
 
 /** One tick of breathing, drinking, life support equipment and air mixing. */
+/**
+ * Shares what a water network holds across its tanks by size. On Standard an offline module stays on the network,
+ * so its crew-mates can still drink from its tank, but the tank is never refilled while offline (#215): it keeps at
+ * most what it held, and what is left goes to the online tanks.
+ */
+function shareWater(station: Station, members: PlacedModule[], stored: number, capacity: number, water: Record<ModuleId, number>): void {
+  const tanks = members.filter((m) => MODULE_TYPES[m.type].waterTank > 0);
+  const offline = tanks.filter((m) => isOffline(station, m.id));
+  const online = tanks.filter((m) => !isOffline(station, m.id));
+  let left = stored;
+  const kept = new Map<ModuleId, number>();
+  for (const m of offline) {
+    const share = capacity > 0 ? (stored * MODULE_TYPES[m.type].waterTank) / capacity : 0;
+    kept.set(m.id, Math.min(tankOf(station, m), share));
+    left -= kept.get(m.id) ?? 0;
+  }
+  const room = online.reduce((sum, m) => sum + MODULE_TYPES[m.type].waterTank, 0);
+  const poured = Math.min(left, room);
+  for (const m of online) water[m.id] = room > 0 ? (poured * MODULE_TYPES[m.type].waterTank) / room : 0;
+  // What the online tanks can't take stays in the offline ones, up to what they held.
+  left -= poured;
+  for (const m of offline) {
+    const held = kept.get(m.id) ?? 0;
+    const back = Math.min(left, tankOf(station, m) - held);
+    water[m.id] = held + back;
+    left -= back;
+  }
+}
+
 export function stepLifeSupport(station: Station, power: PowerReport): Pick<Station, "air" | "water"> {
   const air: Record<ModuleId, Air> = {};
   const pressurised = station.modules.filter((m) => MODULE_TYPES[m.type].pressurised && volumeOf(m) > 0);
@@ -192,10 +221,7 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
     stored -= drunk;
     stored = Math.min(capacity, stored + recovery * Math.min(drunk, treatable * DAYS_PER_TICK));
 
-    for (const m of members) {
-      const tank = MODULE_TYPES[m.type].waterTank;
-      if (tank > 0) water[m.id] = capacity > 0 ? (stored * tank) / capacity : 0;
-    }
+    shareWater(station, members, stored, capacity, water);
   }
 
   // On Hard an offline module is on no air network, so no scrubber reaches it: once its fire is out, its smoke

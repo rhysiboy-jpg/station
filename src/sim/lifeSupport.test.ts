@@ -237,6 +237,26 @@ describe("water", () => {
     expect(withRecycler.stored).toBeLessThan(withRecycler.capacity);
   });
 
+  describe("in an offline module (#215)", () => {
+    // The habitat (2) holds the crew; the life support module (3) is offline.
+    const sealedOff = (water: Record<number, number>, difficulty?: Station["difficulty"]): Station => {
+      const station = run(createStation(), habitat, lifeSupport, crew(2, 4));
+      return { ...station, water, offline: [3], ...(difficulty ? { difficulty } : {}) };
+    };
+
+    it("is still drunk on Standard", () => {
+      expect(advance(sealedOff({ 2: 0, 3: 5 }), 1).water[3]).toBeLessThan(5);
+    });
+
+    it("is never refilled from the rest of the station on Standard", () => {
+      expect(advance(sealedOff({ 2: MODULE_TYPES.habitat.waterTank, 3: 1 }), 1).water[3]).toBeLessThanOrEqual(1);
+    });
+
+    it("is locked away on Hard, cut from the network", () => {
+      expect(advance(sealedOff({ 2: 0, 3: 5 }, "hard"), 1).water[3]).toBe(5);
+    });
+  });
+
   it("is used by the oxygen generator to make oxygen", () => {
     const base = [...powered, habitat, lifeSupport, crew(3, 4)];
     const recyclerOnly = run(createStation(), ...base, fit(4, 0, "water-recycler"));

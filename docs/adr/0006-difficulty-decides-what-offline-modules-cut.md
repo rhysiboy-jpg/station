@@ -5,7 +5,7 @@ When a **Module** goes **Offline**, its own equipment and crew are out, but what
 ## Consequences
 
 - Network formation depends on station state (`offline` plus `difficulty`), not only the layout, so networks are recomputed every tick rather than cached on layout changes.
-- Batteries and water tanks in a module that is cut out keep what they hold until it recovers.
+- Batteries and water tanks in a module that is cut out keep what they hold until it recovers. On Standard an offline module's water tank stays on its network, so the crew elsewhere can still drink from it, but nothing refills it, neither the network nor the hold, until it recovers (#215).
 - Further difficulty levers (failure grace period, recovery rules) can join this setting later rather than becoming separate options.
 
 ## Three levels in the campaign (decided in the campaign design session)

@@ -48,7 +48,7 @@ import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type La
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
-import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, isOffline, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** A contract met, by id and kind: chapter milestones count them by kind. */
@@ -426,7 +426,10 @@ const waterAboard = (station: Station) => lifeSupportOf(station).water.stored + 
 function topUpTanks(station: Station, hold: number): { water: Station["water"]; hold: number } {
   const water = { ...station.water };
   for (const network of networksOf(station, "water")) {
-    const members = network.moduleIds.map((id) => moduleById(station, id)).filter((m) => MODULE_TYPES[m.type].waterTank > 0);
+    // An offline module's tank isn't refilled (#215).
+    const members = network.moduleIds
+      .map((id) => moduleById(station, id))
+      .filter((m) => MODULE_TYPES[m.type].waterTank > 0 && !isOffline(station, m.id));
     const capacity = members.reduce((sum, m) => sum + MODULE_TYPES[m.type].waterTank, 0);
     const stored = members.reduce((sum, m) => sum + Math.min(water[m.id] ?? MODULE_TYPES[m.type].waterTank, MODULE_TYPES[m.type].waterTank), 0);
     const poured = Math.min(hold, capacity - stored);
