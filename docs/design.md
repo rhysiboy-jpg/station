@@ -204,16 +204,17 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-17 | orbit 80 | $79.1M | chapter order (#217): a new chapter's board is drawn at its own chapter and public interest, and chapter 5's Breakthrough programmes are on it from the first tick. Only seed 2 moves: chapter 4 ends by orbit 160 with $249.9M and 87 interest (was $468.7M and 99), and chapter 5 by orbit 209 with $261.9M (was 204 with $209.6M) |
 | 2026-12-17 | orbit 80 | $79.1M | shelter, patches and shielding (#219): sheltering crew come back only through open hatches, a patch closes the leak it was paid for, and visitors don't shape the front. Every seed moves from chapter 3: seed 1 ends chapter 5 by orbit 217 with $101.9M, seed 2 by 206 with $181.9M, seed 3 by 218 with $119.5M (was 230 with $90.4M) |
 | 2026-12-17 | orbit 78 | $59.0M | experiments' own results (#220): each passed experiment sends its own data, ahead of stored data, so research takes longer to deliver and every seed moves from chapter 1. Seed 3's chapter 5 took 116 orbits: after the Breakthrough the board offered almost no research and interest slid from 81 to 46. The autopilot now takes another programme's first step for interest once the Breakthrough is in, as a player chasing the last milestone would, and seed 3 ends chapter 5 by orbit 233 (63 orbits) |
+| 2026-12-17 | orbit 64 | $38.6M | contract pay (#222): rush and controversial offers scale their fee, bonus and complication pay and keep the $5M cap on work already done, and generated sponsors no longer share names with the story's. Every seed moves; seed 1 reaches chapter 3 by orbit 64 and then waited 6 orbits for the crossing with only payload work on the board. The autopilot now hosts a payload that asks only for power and a link before the crossing, and every seed ends chapter 5 sooner: seed 1 by orbit 200 with $95.2M, seed 2 by 208 with $67.6M, seed 3 by 214 with $142.6M |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
 | Chapter | Seed 1 | Seed 2 | Seed 3 |
 |---|---|---|---|
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
-| 2. Science station | 71, 37, wait 4: 44 min | 68, 35, wait 5: 42 min | 71, 34, wait 5: 41 min |
-| 3. Open for business | 49, 29, wait 3: 33 min | 49, 31, wait 3: 35 min | 50, 34, wait 3: 37 min |
-| 4. Keep it running | 41, 32, wait 2: 34 min | 41, 30, wait 3: 32 min | 42, 38, wait 1: 39 min |
-| 5. Breakthroughs | 46, 29, wait 4: 32 min | 46, 37, wait 3: 39 min | 63, 44, wait 2: 48 min |
+| 2. Science station | 57, 27, wait 4: 33 min | 68, 35, wait 5: 42 min | 71, 34, wait 5: 41 min |
+| 3. Open for business | 49, 29, wait 3: 33 min | 49, 31, wait 3: 35 min | 50, 35, wait 3: 38 min |
+| 4. Keep it running | 42, 29, wait 3: 32 min | 41, 34, wait 1: 35 min | 42, 32, wait 2: 34 min |
+| 5. Breakthroughs | 45, 34, wait 1: 36 min | 43, 33, wait 3: 35 min | 44, 29, wait 5: 32 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -221,14 +222,15 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1 | orbit 78, $59.0M | 127, $165.3M | 168, $260.2M | 214, $73.1M |
-| 2 | orbit 75, $92.7M | 124, $248.8M | 165, $273.5M | 211, $127.9M |
-| 3 | orbit 78, $64.9M | 128, $242.2M | 170, $293.8M | 233, $139.2M |
+| 1 | orbit 64, $38.6M | 113, $44.5M | 155, $166.8M | 200, $95.2M |
+| 2 | orbit 75, $91.7M | 124, $223.6M | 165, $168.4M | 208, $67.6M |
+| 3 | orbit 78, $64.9M | 128, $275.1M | 170, $406.4M | 214, $142.6M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of #220.) Seed 2 runs richest from chapter 3 on. Four autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of #222.) Seed 2 runs richest from chapter 3 on. Five autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
+- **A payload that needs only power and a link, before the crossing (#222).** Seed 1 met chapter 3's other milestones early and waited 6 orbits for the crossing, with only payload work on the board. A payload asking for power and a link is safe to host through debris; one asking for cooling still waits.
 - **Another programme's first step after the Breakthrough (#220).** With each experiment's results its own to send, seed 3 reached the Breakthrough at lower interest and then found almost no research on the board, so interest faded away from 80 for 75 orbits while another bloc's first step sat there.
 - **Experiments beside the Breakthrough.** The limit of two experiments counted the Breakthrough's steps, so seed 3's lab ran too few interest-paying experiments and interest held at 80 for 4 orbits, one short.
 
@@ -248,7 +250,7 @@ Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the cont
 
 Built on 2026-11-30. The first automated run (now `campaignWinnable.testkit.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
 
-- A contract the starting station already meets pays at most $5M: a first step, not a living.
+- A contract the starting station already meets pays at most $5M: a first step, not a living. A rush or controversial offer keeps the cap, and scales its fee, bonus and complication pay with its reward (#222).
 - A contract that's been met rests off the board for 12 orbits.
 - Experiments run only in lab racks fitted in a lab.
 
@@ -341,7 +343,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 
 - Contracts generated from 14 templates with fictional **Sponsors**, sized to the station, worded several ways.
 - **Story contracts**, about one offer in four, some only in their chapter.
-- **Reward choices** on about one commercial contract in four: money, public interest, or money off an unlock.
+- **Reward choices** on about one commercial contract in four: money, public interest, or money off an unlock. Money off an unlock already under way or developed is paid as money instead, and the outcome notice shows what was paid (#222).
 - **Complications** on about a third: an extension, a tighter demand or an urgent add-on, offered as a choice. None comes once an experiment has passed and is sending its results. A contract with holds runs its full time even when an add-on's data goal is met early: the holds are for its length (#220).
 - **Standing** with each sponsor: new, trusted, favoured, for bigger and better-paid offers.
 - Layout-based holds: equipment fitted and working, a module online, docking ports free, one module kept cool. Five templates use them, and a seventh sandbox challenge, **Broadcast**.
@@ -416,7 +418,7 @@ The session answered the playtest's four questions (what keeps contracts differe
   The tone is gentle satire of types of institution (the billionaire's rocket company, the energy-drink brand, the agency that wants everything in triplicate), never of real ones, and never on controversial work: closer to Kerbal Space Program's warmth with a serious undertone.
 - **New shapes:**
   - **Programmes:** 2 to 4 linked contracts. The next step waits 4 orbits, and finishing pays a bonus and raises standing.
-  - **Rush offers:** about one orbit in eight. They're short, pay 1.5 times the usual, and are withdrawn after one orbit.
+  - **Rush offers:** about one orbit in eight. They're short, pay 1.5 times the usual (fee, bonus and complication pay too, under the $5M cap on work already done), and are withdrawn after one orbit.
   - **Retainers:** paid every orbit, with a 6-orbit minimum term. Ending early costs 3 orbits' pay; after the term it's free.
   - **Visitors:**
     - They need beds, air, water and food, and a module with only visitors aboard warns of them as a crewed one does. They come in their own capsule, which is theirs: its seats never count as the crew's escape seats, it's never offered to send home, and crew never go aboard, to shelter or otherwise (#218).

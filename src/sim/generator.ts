@@ -372,7 +372,25 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
  * Fills a template in for the station. `draw` gives numbers in [0, 1) from the
  * campaign's seeded generator; `serial` makes the contract's id unique.
  */
-export function generateContract(template: ContractTemplate, cap: Capability, cast: readonly Sponsor[], draw: () => number, serial: number): Contract {
+/**
+ * A contract's money scaled by `factor`, every amount with it (#222): its reward, its penalty, its leaning bonus
+ * and its complication's pay. Work the station already meets keeps the $5M cap.
+ */
+function scaledPay(contract: Contract, factor: number, alreadyMet: boolean, penaltyShare: number): Contract {
+  const times = (m: number) => halfMillion(m * factor);
+  const money = alreadyMet ? Math.min(times(contract.reward.money), 5) : times(contract.reward.money);
+  const share = contract.reward.money > 0 ? money / contract.reward.money : factor;
+  const by = (m: number) => halfMillion(m * share);
+  return {
+    ...contract,
+    reward: { ...contract.reward, money },
+    penalty: { ...contract.penalty, money: contract.kind === "research" ? contract.penalty.money : halfMillion(money * penaltyShare) },
+    ...(contract.bonus ? { bonus: { ...contract.bonus, money: by(contract.bonus.money) } } : {}),
+    ...(contract.complication ? { complication: { ...contract.complication, reward: { ...contract.complication.reward, money: by(contract.complication.reward.money) } } } : {}),
+  };
+}
+
+export function generateContract(template: ContractTemplate, cap: Capability, cast: readonly Sponsor[], draw: () => number, serial: number, pay = 1): Contract {
   const between = ([lo, hi]: [number, number]) => lo + Math.floor(draw() * (hi - lo + 1));
   const orbits = between(template.orbits);
   const blanks: Record<string, string> = { orbits: String(orbits) };
@@ -488,10 +506,14 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     // Controversial work (#150): 2 to 3 times the money, and public interest on accepting.
     const [lo, hi] = CONTROVERSIAL.pay;
     const [plo, phi] = CONTROVERSIAL.publicInterest;
-    const paid = halfMillion(contract.reward.money * (lo + draw() * (hi - lo)));
+    const factor = lo + draw() * (hi - lo);
     const cost = between([plo, phi]);
     const { rewardChoices: _r, ...plain } = contract;
-    return { ...plain, controversial: { publicInterest: cost }, reward: { ...contract.reward, money: paid }, penalty: { ...contract.penalty, money: halfMillion(paid * template.penaltyShare) } };
+    return { ...scaledPay(plain, factor * pay, alreadyMet, template.penaltyShare), controversial: { publicInterest: cost } };
+  }
+  if (pay !== 1) {
+    const { rewardChoices: _r, ...plain } = contract;
+    return scaledPay(plain, pay, alreadyMet, template.penaltyShare);
   }
   return template.retainer ? asRetainer(contract, orbits) : contract;
 }
@@ -518,9 +540,8 @@ function asRetainer(k: Contract, sizedFor: number): Contract {
  * paying RUSH.pay times as much, with no choice of reward.
  */
 export function rushContract(template: ContractTemplate, cap: Capability, cast: readonly Sponsor[], draw: () => number, serial: number): Contract {
-  const k = generateContract({ ...template, orbits: RUSH.orbits }, cap, cast, draw, serial);
-  const { rewardChoices: _r, ...plain } = k;
-  return { ...plain, rush: true, reward: { ...k.reward, money: halfMillion(k.reward.money * RUSH.pay) } };
+  // Paid RUSH.pay times as much, every amount with it (#222), with no choice of reward.
+  return { ...generateContract({ ...template, orbits: RUSH.orbits }, cap, cast, draw, serial, RUSH.pay), rush: true };
 }
 
 /**

@@ -711,15 +711,15 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
  */
 export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: Record<SponsorTier, string[]> }> = {
   agency: {
-    first: ["Aurelian", "Nordvik", "Pacifica", "Andean", "Meridian", "Sahel", "Boreal", "Cascadia"],
+    first: ["Solano", "Nordvik", "Pacifica", "Andean", "Caledon", "Sahel", "Boreal", "Cascadia"],
     last: { local: ["Regional Space Office", "Orbital Society"], national: ["Space Agency", "Research Council"], flagship: ["Space Directorate", "Exploration Programme"] },
   },
   company: {
-    first: ["Halden", "Corvid", "Pell", "Kestrel", "Varga", "Orrin", "Tamsin", "Brightwater"],
+    first: ["Ashby", "Fenwick", "Marlow", "Quillon", "Varga", "Orrin", "Tamsin", "Brightwater"],
     last: { local: [""], national: ["Group"], flagship: ["Global"] },
   },
   university: {
-    first: ["Kestrel", "Linmouth", "Aldbury", "Cairnhill", "Rosmund", "Thornbury", "Westmarch", "Halloway"],
+    first: ["Ravensworth", "Linmouth", "Aldbury", "Cairnhill", "Rosmund", "Thornbury", "Westmarch", "Halloway"],
     last: { local: ["College", "Polytechnic"], national: ["University"], flagship: ["Institute of Technology", "Institute for Advanced Study"] },
   },
   // Defence and surveillance contractors (#150): National only, and never comic.

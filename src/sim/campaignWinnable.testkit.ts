@@ -192,7 +192,9 @@ function canMeet(station: Station, k: Contract): boolean {
       // only work for something already fitted, such as the antenna, until the crossing is through: leaks and debris
       // break the rest, and the penalties sank seeds 1 and 3 (#210). Fitted work needs something bought first.
       const layout = h.kind !== "crew" && h.kind !== "racks" && h.kind !== "coolerThan";
-      if (layout && (report(station).chapter < 2 || (report(station).chapter === 3 && h.kind !== "fitted" && crossingStatus(station)?.phase !== "through"))) return false;
+      // A payload only asking for power and a link is safe enough to host while the crossing is still to come (#222).
+      const hostable = h.kind === "fitted" || h.kind === "payloadPowered" || h.kind === "payloadLinked";
+      if (layout && (report(station).chapter < 2 || (report(station).chapter === 3 && !hostable && crossingStatus(station)?.phase !== "through"))) return false;
       const reading = holdReading(station, h, power);
       // A little margin on cooling, so a warm moment doesn't break it straight away.
       return h.kind === "coolerThan" ? reading.value < h.celsius - 0.5 : reading.met;

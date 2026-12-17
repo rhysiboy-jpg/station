@@ -323,6 +323,8 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   // Paid now: its money, and money off an unlock already under way or done, paid as money (#122).
   const paid = end.money + (off && offAlready ? off.money : 0);
   const money = moneyMoved(c, { source: paid >= 0 ? "payout" : "fee", amount: paid, title: k.title });
+  // Its notice and news say what was paid, not money off (#222).
+  const text = off && offAlready ? `${k.sponsor}: “${k.title}” is complete. $${paid.toFixed(1)}M paid, as the ${UNLOCKS[off.unlock].name.toLowerCase()} is already ${c.developed.includes(off.unlock) ? "developed" : "under way"}.` : end.text;
   const { interest: publicInterest, moved, full } = moveInterest(c.publicInterest, end.publicInterest);
   // Abandoning a contract for a bloc under Scrutiny costs no Standing (#175).
   const own = end.keepStanding ? { standing: c.standing, news: undefined } : shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
@@ -354,13 +356,13 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     ...(rival && (rival.strained.length > 0 || c.strained) ? { strained: rival.strained } : {}),
     news: [
       ...c.news,
-      { tick, text: end.text, change: moved, ...(full !== undefined ? { full } : {}) },
+      { tick, text, change: moved, ...(full !== undefined ? { full } : {}) },
       ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
       ...(rival?.news ?? []).map((text) => ({ tick, text, change: 0 })),
     ].slice(-CAMPAIGN_ECONOMY.newsKept),
     outcomes: [
       ...c.outcomes,
-      { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
+      { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: paid, publicInterest: moved },
     ].slice(-OUTCOMES_KEPT),
     nextOutcomeId: c.nextOutcomeId + 1,
     ...(end.met

@@ -2,6 +2,7 @@
 // Every module and equipment type, existing or new, must pass these. If a new
 // part genuinely needs to break one, change the rule in the doc first, then here.
 import { describe, expect, it } from "vitest";
+import { SPONSOR_WORDS } from "./templates";
 import {
   CHALLENGES,
   CREW,
@@ -36,6 +37,7 @@ import {
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   CONTRACTS,
+  STORY_SPONSORS,
   BOARD,
   EXPERIMENT_PASS,
   UNLOCKS,
@@ -503,6 +505,12 @@ describe("costs and launches (rule L1)", () => {
 });
 
 describe("contracts (rule C2)", () => {
+  it("no generated sponsor shares a first word with a story sponsor, so no name is in both lists", () => {
+    const firsts = new Set(Object.values(SPONSOR_WORDS).flatMap((w) => w.first));
+    const story = new Set([...Object.keys(STORY_SPONSORS), ...CONTRACTS.map((c) => c.sponsor)]);
+    for (const name of story) expect(firsts.has(name.split(" ")[0] as string), name).toBe(false);
+  });
+
   it.each(CONTRACTS.map((c) => [c.id, c] as const))("%s names its sponsor, says what and why, and has terms", (_id, c) => {
     expect(c.sponsor.length).toBeGreaterThan(0);
     expect(c.title.length).toBeGreaterThan(0);

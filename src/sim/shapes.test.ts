@@ -157,7 +157,8 @@ describe("rush offers", () => {
     const cap = capabilityOf(createCampaign(1));
     const usual = generateContract({ ...t, orbits: RUSH.orbits }, cap, sponsorsFor(1), randomStream(5).draw, 1);
     const rush = rushContract(t, cap, sponsorsFor(1), randomStream(5).draw, 1);
-    expect(rush.reward.money).toBe(Math.round(usual.reward.money * RUSH.pay * 2) / 2);
+    // Work the station already does pays at most $5M, rushed or not (#222).
+    expect(rush.reward.money).toBe(Math.min(5, Math.round(usual.reward.money * RUSH.pay * 2) / 2));
   });
 
   it("leave the board after their orbit, untaken", () => {

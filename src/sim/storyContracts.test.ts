@@ -146,7 +146,9 @@ describe("a choice of reward", () => {
     const developing = ok(applyCommand({ ...accepted, campaign: { ...campaign(accepted), money: 100 } }, { type: "develop", unlock: "airlock-module" }));
     const done = advance(developing, choosing.orbits * TICKS_PER_ORBIT + 1);
     expect(campaign(done).discounts).toEqual([]);
-    expect(report(done).news.some((n) => n.text.includes("off developing the airlock"))).toBe(true);
+    // The notice and the news show the cash paid, not $0.0M (#222).
+    expect(outcome(done)).toMatchObject({ met: true, money: 9 });
+    expect(report(done).news.some((n) => n.text.includes("$9.0M paid, as the airlock module is already"))).toBe(true);
   });
 
   it("refuses a reward that isn't on offer", () => {
