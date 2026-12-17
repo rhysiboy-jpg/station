@@ -65,6 +65,10 @@ export function plain(value: string, field: string): string {
   return value;
 }
 
+/** A flag that's either there and true, or left out (#212): false reads as left out, anything else is broken. */
+export const flag: Reader<true | undefined> = (value, field) =>
+  value === undefined || value === false ? undefined : value === true ? true : fail(`Part of the save is broken: ${field} isn't yes or no.`);
+
 /** One of a fixed set of words. */
 export const oneOf =
   <T extends string>(...values: T[]): Reader<T> =>

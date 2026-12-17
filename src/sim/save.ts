@@ -13,6 +13,7 @@ import {
   type BlocId,
   type ProgrammeId,
   type Contract,
+  type Experiment,
   type Goal,
   type Hold,
   type HostTerms,
@@ -51,6 +52,7 @@ import {
   record,
   recordOf,
   SaveError,
+  flag,
   shape,
   text,
   wholeNumber,
@@ -209,6 +211,17 @@ function readAttachment(value: unknown, field: string): Attachment {
   return fail(`Part of the save is broken: ${field}.stage isn't valid.`);
 }
 
+/**
+ * Crew a crew rotation will send home (#212): while its capsule docks and the handover runs, old and new
+ * crew are both aboard, so for that time there can be more crew than beds.
+ */
+function rotatingOut(station: Station): number {
+  const c = station.campaign;
+  if (!c) return 0;
+  const docking = c.deliveries.filter((d) => d.rotation).reduce((n, d) => n + (station.modules.find((m) => m.id === d.moduleId)?.crew ?? 0), 0);
+  return docking + c.decisions.reduce((n, d) => n + (d.rotation?.crew ?? 0), 0);
+}
+
 /** The layout must be one the game itself would have let you build. */
 function checkLayout(station: Station): void {
   const { modules } = station;
@@ -233,7 +246,7 @@ function checkLayout(station: Station): void {
     if (hardpointsOf(station, m).some((h) => h.taken && h.equipment)) fail("Two pieces of external equipment share one cell.");
     if (m.crew > 0 && !MODULE_TYPES[m.type].pressurised) fail("Crew are aboard an unpressurised module.");
   }
-  if (crewOf(modules) > bedsOf(modules)) fail("There are more crew than beds.");
+  if (crewOf(modules) - rotatingOut(station) > bedsOf(modules)) fail("There are more crew than beds.");
 }
 
 function readChallenge(value: unknown): ChallengeRun | null {
@@ -255,7 +268,7 @@ function readChallenge(value: unknown): ChallengeRun | null {
     endedTick: c.endedTick === null ? null : wholeNumber(c.endedTick, "challenge.endedTick"),
     failedBecause:
       c.failedBecause === null || typeof c.failedBecause === "string"
-        ? c.failedBecause
+        ? c.failedBecause && plain(c.failedBecause, "challenge.failedBecause")
         : fail("Part of the save is broken: challenge.failedBecause isn't text."),
   };
 }
@@ -264,8 +277,6 @@ const uint32 = checked(wholeNumber, (n) => (n > 0xffffffff ? "is too large" : nu
 const points = checked(amount, (n) => (n > CAMPAIGN_ECONOMY.publicInterest.max ? `is above ${CAMPAIGN_ECONOMY.publicInterest.max}` : null));
 const unlockId: Reader<UnlockId> = (v, f) => unlockIdOf(v, f);
 const moduleType: Reader<ModuleTypeId> = (v, f) => moduleTypeOf(v, f);
-/** A flag that's either there and true, or left out. */
-const flag: Reader<true | undefined> = (v) => (v === true ? true : undefined);
 type Campaign = CampaignState;
 
 /**
@@ -336,7 +347,7 @@ const CAMPAIGN: Fields<Campaign> = {
         tick: wholeNumber,
         title: text,
         sponsor: text,
-        met: (v) => v === true,
+        met: absentAs(boolean, () => false),
         reason: (v, f) => (v === null || v === undefined ? null : text(v, f)),
         money: finite,
         publicInterest: finite,
@@ -387,7 +398,7 @@ const CAMPAIGN: Fields<Campaign> = {
     shape<NonNullable<Campaign["debris"]>>({
       random: wholeNumber,
       nextAt: optional(wholeNumber),
-      held: optional((v) => v === true),
+      held: optional(boolean),
       firstLeakAt: optional(wholeNumber),
       firstLeak: optional(oneOf("leaking", "patched")),
     }),
@@ -398,7 +409,7 @@ const CAMPAIGN: Fields<Campaign> = {
   breakthrough: optional((v, field) => readBreakthroughs(v, field)),
   // The Escalation and interest held (#176): none in older saves.
   escalation: optional(
-    shape<NonNullable<Campaign["escalation"]>>({ bloc: blocId, at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
+    shape<NonNullable<Campaign["escalation"]>>({ bloc: blocId, at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),
   ),
   interestHeldSince: optional(wholeNumber),
   // World events (#175): none in older saves; they start with chapter 5.
@@ -406,10 +417,10 @@ const CAMPAIGN: Fields<Campaign> = {
   // Rival sponsors strained (#173): none in older saves.
   strained: optional(list(text)),
   // Crew roles (#172): none in older saves; they start with chapter 5.
-  roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: (v) => v === true })),
+  roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: absentAs(boolean, () => false) })),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
-    shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional((v) => v === true), through: optional((v) => v === true) }),
+    shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),
   ),
   // The debris crossing (#160): none in older saves.
   crossing: optional(
@@ -422,7 +433,7 @@ const CAMPAIGN: Fields<Campaign> = {
       told: list(wholeNumber),
       sheltered: list(shape<NonNullable<Campaign["crossing"]>["sheltered"][number]>({ from: wholeNumber, to: wholeNumber, crew: wholeNumber })),
       shelterHatches: list(text),
-      through: optional((v) => v === true),
+      through: optional(boolean),
     }),
   ),
   // Campaigns saved before sponsor standing: every sponsor is new.
@@ -489,6 +500,23 @@ function contractIdOf(value: unknown, field: string): ContractId {
  * A contract as saved: in full, or (in saves from before contracts were
  * carried in full) the id of a hand-written one.
  */
+/**
+ * A contract's experiment, field by field, so a field added to `Experiment` and not read here is a type error
+ * (#212: the hot steps' `heatKw` was once dropped on load).
+ */
+const readExperiment: Reader<Experiment> = shape<Experiment>({
+  rackHours: amount,
+  minC: finite,
+  maxC: finite,
+  dataGB: amount,
+  // Experiments saved before pass marks were their own (#146) pass at EXPERIMENT_PASS.
+  pass: optional(amount),
+  // A Breakthrough programme's demands (#174), and its hot steps (#200).
+  disturbanceAllowed: flag,
+  longRun: flag,
+  heatKw: optional(amount),
+});
+
 function readContract(value: unknown, field: string): Contract {
   if (typeof value === "string") return contractById(contractIdOf(value, field));
   const k = object(value, field);
@@ -504,7 +532,6 @@ function readContract(value: unknown, field: string): Contract {
     if (g.kind === "downlinked") return { kind: "downlinked", atLeast: amount(g.atLeast, `${field}.goals.${i}.atLeast`) };
     return fail(`Part of the save is broken: ${field}.goals.${i} isn't a goal the game knows.`);
   });
-  const e = k.experiment === undefined ? undefined : object(k.experiment, `${field}.experiment`);
   // Contracts saved before kinds of work: an experiment makes it an Experiment contract, otherwise Service.
   const works = ["service", "build", "host", "experiment"] as const;
   const work = k.work === undefined ? (k.experiment === undefined ? "service" : "experiment") : works.find((w) => w === k.work);
@@ -521,27 +548,13 @@ function readContract(value: unknown, field: string): Contract {
     goals,
     reward: terms(k.reward, "reward"),
     penalty: terms(k.penalty, "penalty"),
-    ...(e
-      ? {
-          experiment: {
-            rackHours: amount(e.rackHours, `${field}.experiment.rackHours`),
-            minC: finite(e.minC, `${field}.experiment.minC`),
-            maxC: finite(e.maxC, `${field}.experiment.maxC`),
-            dataGB: amount(e.dataGB, `${field}.experiment.dataGB`),
-            // Experiments saved before pass marks were their own (#146) pass at EXPERIMENT_PASS.
-            ...(e.pass === undefined ? {} : { pass: amount(e.pass, `${field}.experiment.pass`) }),
-            // A Breakthrough programme's demands (#174).
-            ...(e.disturbanceAllowed === true ? { disturbanceAllowed: true as const } : {}),
-            ...(e.longRun === true ? { longRun: true as const } : {}),
-          },
-        }
-      : {}),
+    ...(k.experiment === undefined ? {} : { experiment: readExperiment(k.experiment, `${field}.experiment`) }),
     ...(typeof k.template === "string" ? { template: k.template } : {}),
     ...(k.rewardChoices === undefined
       ? {}
       : { rewardChoices: array(k.rewardChoices, `${field}.rewardChoices`).map((v, i) => readRewardChoice(v, `${field}.rewardChoices.${i}`)) }),
     ...(k.complication === undefined ? {} : { complication: readComplication(k.complication, `${field}.complication`, terms) }),
-    ...(k.starter === true ? { starter: true } : {}),
+    ...(flag(k.starter, `${field}.starter`) ? { starter: true as const } : {}),
     ...(k.fromChapter === undefined ? {} : { fromChapter: wholeNumber(k.fromChapter, `${field}.fromChapter`) }),
     ...(k.opens === undefined ? {} : { opens: wholeNumber(k.opens, `${field}.opens`) }),
     // Contracts saved before sponsor tiers (#145) have no tier, bonus or pitch.
@@ -554,7 +567,7 @@ function readContract(value: unknown, field: string): Contract {
     ...(k.host === undefined ? {} : { host: readHost(k.host, `${field}.host`) }),
     // Contracts saved before #149 aren't retainers, rush offers or programme steps.
     ...(k.retainer === undefined ? {} : { retainer: { perOrbit: amount(object(k.retainer, `${field}.retainer`).perOrbit, `${field}.retainer.perOrbit`) } }),
-    ...(k.rush === true ? { rush: true as const } : {}),
+    ...(flag(k.rush, `${field}.rush`) ? { rush: true as const } : {}),
     ...(k.programme === undefined ? {} : { programme: readProgrammeStep(k.programme, `${field}.programme`) }),
     ...(k.breakthrough === undefined ? {} : { breakthrough: readBreakthroughStep(k.breakthrough, `${field}.breakthrough`) }),
     ...(k.controversial === undefined
@@ -597,7 +610,7 @@ function readWorld(value: unknown, field: string): NonNullable<CampaignState["wo
     quietUntil: wholeNumber(w.quietUntil, `${field}.quietUntil`),
     ...(w.scrutinyAt === undefined ? {} : { scrutinyAt: wholeNumber(w.scrutinyAt, `${field}.scrutinyAt`) }),
     ...(w.scrutinyBloc === undefined ? {} : { scrutinyBloc: blocId(w.scrutinyBloc, `${field}.scrutinyBloc`) }),
-    ...(s === undefined ? {} : { scrutiny: { bloc: blocId(s.bloc, `${field}.scrutiny.bloc`), until: wholeNumber(s.until, `${field}.scrutiny.until`), why: text(s.why, `${field}.scrutiny.why`), ...(s.reviewed === true ? { reviewed: true as const } : {}) } }),
+    ...(s === undefined ? {} : { scrutiny: { bloc: blocId(s.bloc, `${field}.scrutiny.bloc`), until: wholeNumber(s.until, `${field}.scrutiny.until`), why: text(s.why, `${field}.scrutiny.why`), ...(flag(s.reviewed, `${field}.scrutiny.reviewed`) ? { reviewed: true as const } : {}) } }),
     disinformation: perBloc(w.disinformation, `${field}.disinformation`),
     seen: perBloc(w.seen, `${field}.seen`),
   };
@@ -666,12 +679,11 @@ function readComplication(
 ): Complication {
   const c = object(value, field);
   if (c.kind !== "extension" && c.kind !== "tighter" && c.kind !== "addon") fail(`Part of the save is broken: ${field}.kind isn't a complication the game knows.`);
-  if (typeof c.text !== "string") fail(`Part of the save is broken: ${field}.text isn't text.`);
   const hold = c.hold === undefined ? undefined : readHold(c.hold, `${field}.hold`);
   return {
     kind: c.kind,
     at: amount(c.at, `${field}.at`),
-    text: c.text,
+    text: text(c.text, `${field}.text`),
     orbits: wholeNumber(c.orbits, `${field}.orbits`),
     ...(hold ? { hold } : {}),
     ...(c.downlinkGB === undefined ? {} : { downlinkGB: amount(c.downlinkGB, `${field}.downlinkGB`) }),
@@ -702,7 +714,7 @@ function readOffer(value: unknown, field: string): Offer {
   return {
     offerId: wholeNumber(o.offerId, `${field}.offerId`),
     contract: readContract(o.contract, `${field}.contract`),
-    ...(o.teaser === true ? { teaser: true } : {}),
+    ...(flag(o.teaser, `${field}.teaser`) ? { teaser: true as const } : {}),
     ...(o.withdrawAt === undefined ? {} : { withdrawAt: wholeNumber(o.withdrawAt, `${field}.withdrawAt`) }),
   };
 }
@@ -725,7 +737,7 @@ function readContractRun(value: unknown, field: string): ContractRun {
         ? { complication: r.complication }
         : fail(`Part of the save is broken: ${field}.complication isn't valid.`)),
     ...(r.experiment === undefined ? {} : { experiment: readExperimentRun(r.experiment, `${field}.experiment`) }),
-    ...(r.lapsed === true ? { lapsed: true as const } : {}),
+    ...(flag(r.lapsed, `${field}.lapsed`) ? { lapsed: true as const } : {}),
     ...(r.host === undefined ? {} : { host: readHostRun(r.host, `${field}.host`) }),
     ...(r.retainer === undefined ? {} : { retainer: { lapses: wholeNumber(object(r.retainer, `${field}.retainer`).lapses, `${field}.retainer.lapses`) } }),
   };
@@ -737,7 +749,7 @@ function readHostRun(value: unknown, field: string): HostRun {
   return {
     arrives: wholeNumber(h.arrives, `${field}.arrives`),
     stayed: wholeNumber(h.stayed, `${field}.stayed`),
-    ...(h.arrived === true ? { arrived: true as const } : {}),
+    ...(flag(h.arrived, `${field}.arrived`) ? { arrived: true as const } : {}),
   };
 }
 
@@ -812,7 +824,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
       ...(m.module === undefined ? {} : { module: moduleTypeOf(m.module, `${field}.manifest.module`) }),
       ...(m.crew === undefined ? {} : { crew: wholeNumber(m.crew, `${field}.manifest.crew`) }),
       ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `${field}.manifest.scientists`) }),
-      ...(m.rotation === true ? { rotation: true } : {}),
+      ...(flag(m.rotation, `${field}.manifest.rotation`) ? { rotation: true } : {}),
     },
     paid: amount(l.paid, `${field}.paid`),
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),

@@ -253,4 +253,22 @@ describe("a crew rotation", () => {
 
     expect(loaded.ok && loaded.station).toEqual({ ...docked(), history: [] });
   });
+
+  it("can be saved and loaded at every moment of docking and handover, with beds full (#212)", () => {
+    const start = rich();
+    const full = { ...start, modules: start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 4 } : m)) };
+    const here = advance(run(full, rotation(2)), WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+    const id = report(here).arrivals[0]?.id ?? 0;
+    let s = run(here, { type: "dock", arrivalId: id, position: { x: 1, y: 0 }, rotation: 180 });
+    for (let t = 0; t <= DOCKING_TICKS + HANDOVER_TICKS + 1; t += 5) {
+      const loaded = loadStation(saveStation(s));
+      if (!loaded.ok) throw new Error(`tick ${t}: ${loaded.message}`);
+      expect(loaded.station.modules.map((m) => m.crew)).toEqual(s.modules.map((m) => m.crew));
+      expect(report(loaded.station).decisions).toEqual(report(s).decisions);
+      expect(campaign(loaded.station).deliveries).toEqual(campaign(s).deliveries);
+      const d = decision(s);
+      if (d?.rotation && d.rotation.leaving === null) s = run(s, { type: "decide-crew", decisionId: d.id, sendHome: old(s)?.id ?? 0 });
+      s = advance(s, 5);
+    }
+  });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  breakthroughContract,
   applyCommand,
   createCampaign,
   createStation,
@@ -194,5 +195,45 @@ describe("a save's text", () => {
     known.station.campaign.standing = { [sponsorName(cast)]: 1, "Halden Biomedical": 2 };
     const r = loadStation(JSON.stringify(known));
     expect(r.ok).toBe(true);
+  });
+});
+
+// Saves the game wrote load again, and broken values are refused (#212).
+describe("a chapter 5 save", () => {
+  it("keeps the hot steps' heat, on the board and running", () => {
+    const s = createCampaign(1);
+    const hot = breakthroughContract(1, "aster", 2);
+    expect(hot.experiment?.heatKw).toBeGreaterThan(0);
+    const running = { id: 1, contract: hot, acceptedTick: 0, downlinkedAtStart: 0, lapses: hot.holds.map(() => 0) };
+    const station: Station = { ...s, campaign: { ...(s.campaign as NonNullable<Station["campaign"]>), board: [{ offerId: 9, contract: hot }], contracts: [running] } };
+    const loaded = loadStation(saveStation(station));
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(loaded.station.campaign?.board[0]?.contract.experiment?.heatKw).toBe(hot.experiment?.heatKw);
+    expect(loaded.station.campaign?.contracts[0]?.contract.experiment?.heatKw).toBe(hot.experiment?.heatKw);
+  });
+});
+
+describe("a save's yes/no fields and text (#212)", () => {
+  const campaignSave = () => JSON.parse(saveStation(createCampaign(1))) as { station: { campaign: Record<string, unknown>; challenge: unknown } };
+
+  it("refuses a yes/no field that holds something else", () => {
+    const file = campaignSave();
+    file.station.campaign.roles = { scientists: 1, chosen: "yes" };
+    expect(loadStation(JSON.stringify(file))).toMatchObject({ ok: false, message: expect.stringMatching(/roles\.chosen/) });
+    const flagged = campaignSave();
+    const board = flagged.station.campaign.board as { contract: Record<string, unknown> }[];
+    (board[0] as { contract: Record<string, unknown> }).contract.rush = 1;
+    expect(loadStation(JSON.stringify(flagged))).toMatchObject({ ok: false, message: expect.stringMatching(/rush isn't yes or no/) });
+  });
+
+  it("refuses markup in a Complication's text or a challenge's reason", () => {
+    const file = campaignSave();
+    const board = file.station.campaign.board as { contract: Record<string, unknown> }[];
+    (board[0] as { contract: Record<string, unknown> }).contract.complication = { kind: "extension", at: 0.5, text: "<b>late</b>", orbits: 1, reward: { money: 1, publicInterest: 0 } };
+    expect(loadStation(JSON.stringify(file))).toMatchObject({ ok: false, message: expect.stringMatching(/holds markup/) });
+    const sandbox = JSON.parse(saveStation(run(createStation(), { type: "challenge", challenge: "shakedown" }))) as { station: { challenge: Record<string, unknown> } };
+    sandbox.station.challenge.outcome = "failed";
+    sandbox.station.challenge.failedBecause = "<img src=x>";
+    expect(loadStation(JSON.stringify(sandbox))).toMatchObject({ ok: false, message: expect.stringMatching(/holds markup/) });
   });
 });
