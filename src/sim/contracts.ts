@@ -503,9 +503,9 @@ export function judgeContracts(
     }
     if (contract.host && run.host) {
       // A Host contract (#147): judged only while its guests are docked, until their stay is done.
-      const guests = contract.host.kind === "visitors" ? "the visitors" : "the payload";
+      const who = contract.host.kind === "visitors" ? "the visitors" : "the payload";
       if (!guestsAboard(before, run)) {
-        if (timeUp) finish(false, `${guests} never docked for their stay`);
+        if (timeUp) finish(false, `${who} never docked for their stay`);
         else running.push(run);
         continue;
       }
@@ -518,7 +518,7 @@ export function judgeContracts(
       }
       const stayed = run.host.stayed + 1;
       if (stayed >= contract.host.stay * TICKS_PER_ORBIT) finish(true);
-      else if (timeUp) finish(false, `${guests}' stay wasn't over in time`);
+      else if (timeUp) finish(false, `${who}' stay wasn't over in time`);
       else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
       continue;
     }

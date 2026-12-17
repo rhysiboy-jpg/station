@@ -38,3 +38,32 @@ describe("the chapter guide (#217)", () => {
     expect(currentGuideStep(burning)?.title).toBe("Put it out");
   });
 });
+
+describe("the chapter guide says what the game does (#227)", () => {
+  it("names only windows the bottom bar has", async () => {
+    const { BUTTONS } = await import("./toolbar");
+    const windows = new Set(BUTTONS.map((b) => b.label));
+    const named = CHAPTERS.flatMap((c) => c.guide.flatMap((s) => [...s.text.matchAll(/\bOpen ([A-Z][a-z]+)/g)].map((m) => m[1] as string)));
+    expect(named.length).toBeGreaterThan(0);
+    expect(named.filter((w) => !windows.has(w))).toEqual([]);
+  });
+
+  it("in chapter 1, asks for a launch that the install step can use: equipment, not supplies", () => {
+    expect(CHAPTERS[0]?.guide[1]?.text).not.toMatch(/supplies/);
+  });
+
+  it("in chapter 2, orders the lab the way the planner does: under Module, with the vehicle picked to fit", () => {
+    const text = CHAPTERS[1]?.guide[0]?.text ?? "";
+    expect(text).toMatch(/Module/);
+    expect(text).not.toMatch(/module carrier/);
+  });
+
+  it("in chapter 2, stays past the experiment step once an experiment has left its rack delivered", () => {
+    const start = opened(2);
+    const lab = { ...(start.modules[0] as Station["modules"][number]), id: 9999, type: "lab" as const };
+    const withLab: Station = { ...start, modules: [...start.modules, lab] };
+    expect(currentGuideStep(withLab)?.title).toBe("Run an experiment");
+    const delivered = withCampaign(withLab, { completed: [...campaign(withLab).completed, { id: "cool-flames", kind: "research" }] });
+    expect(currentGuideStep(delivered)).toBeNull();
+  });
+});

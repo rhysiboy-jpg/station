@@ -219,7 +219,7 @@ How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of 
 _Avoid_: Reputation, relationship, relations, loyalty
 
 **Decision**:
-A choice the game waits on the player for: where a spacecraft docks, whether an old crew capsule goes home, or whether to take a **Complication**'s new terms. Pauses the game until answered or put off, if the setting says so.
+A choice the game waits on the player for: where a spacecraft docks, whether an old escape vehicle goes home, or whether to take a **Complication**'s new terms. Pauses the game until answered or put off, if the setting says so.
 _Avoid_: Prompt, pop-up, choice
 
 **Outcome notice**:

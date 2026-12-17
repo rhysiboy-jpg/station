@@ -125,6 +125,39 @@ describe("the part readout", () => {
     expect(partReadout(station, cell)?.lines.some((l) => l.net === "power")).toBe(true);
   });
 
+  describe("says what a piece of external equipment does and why it's off (#227)", () => {
+    // The truss's solar panel swapped for an Open-data antenna, which draws power.
+    const truss = station.modules.find((m) => m.type === "truss") as Station["modules"][number];
+    const index = truss.hardpoints.findIndex((h) => h === "solar-panel");
+    const swapped = (s: Station, change: (m: Station["modules"][number]) => Station["modules"][number] = (m) => m): Station => ({
+      ...s,
+      modules: s.modules.map((m) => (m.id === truss.id ? change({ ...m, hardpoints: m.hardpoints.map((h, i) => (i === index ? "open-data-antenna" : h)) }) : m)),
+    });
+    const at = (s: Station) => {
+      const h = hardpointsOf(s, s.modules.find((m) => m.id === truss.id) as Station["modules"][number])[index];
+      if (!h) throw new Error("no hardpoint");
+      const step = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[h.side];
+      return partReadout(s, { x: h.x + (step[0] ?? 0), y: h.y + (step[1] ?? 0) });
+    };
+    const texts = (s: Station) => at(s)?.lines.map((l) => l.text) ?? [];
+
+    it("the Open-data antenna says what it answers", () => {
+      expect(at(swapped(station))?.title).toBe("Open-data antenna");
+      expect(texts(swapped(station))).toContain("Answers Disinformation: while it works, Disinformation drains no public interest.");
+    });
+
+    it("damage isn't blamed on debris: a failure damages too", () => {
+      const damaged = { ...swapped(station), damaged: [`${truss.id}:${index}`] };
+      expect(texts(damaged).some((t) => /^Damaged: does nothing until crew repair it/.test(t))).toBe(true);
+      expect(texts(damaged).some((t) => /debris/i.test(t))).toBe(false);
+    });
+
+    it("equipment on an offline module, or one waiting for its hook-up, is off, not Shed", () => {
+      expect(texts({ ...swapped(station), offline: [truss.id] })).toContain("Off: its module is offline.");
+      expect(texts(swapped(station, (m) => ({ ...m, attachment: { stage: "hook-up" } })))).toContain("Off: its module is waiting for its hook-up.");
+    });
+  });
+
   it("says a module joined only through truss is cut off from air, and finds nothing in empty space", () => {
     // The truss's west radiator hangs where the lab goes: it's off first (Rule E2a, #213).
     const bare = { ...waiting("lab"), modules: waiting("lab").modules.map((m) => (m.type === "truss" ? { ...m, hardpoints: m.hardpoints.map((h, i) => (i === 3 ? null : h)) } : m)) };

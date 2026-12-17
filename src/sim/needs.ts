@@ -77,7 +77,7 @@ export function offerNeeds(station: Station, contract: Contract, power: PowerRep
     const ports = freeDockingPorts(station) >= 1;
     const spare = bedsOf(station.modules) - peopleOf(station.modules);
     needs.push(
-      { text: "a free docking port for their capsule", met: ports, ...(ports ? {} : { payback: payback(contract, "docking-node") }) },
+      { text: "a free docking port for their spacecraft", met: ports, ...(ports ? {} : { payback: payback(contract, "docking-node") }) },
       { text: `${host.visitors} spare ${host.visitors === 1 ? "bed" : "beds"} for the visitors`, met: spare >= host.visitors, ...(spare >= host.visitors ? {} : { payback: payback(contract, "habitat") }) },
     );
   }

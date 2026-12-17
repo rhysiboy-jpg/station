@@ -1,6 +1,6 @@
 // The campaign's bar of buttons along the bottom, as management games do it:
-// each button opens one window (Chapter, Contracts, Launches, Jobs,
-// Development, Ledger), one at a time, and shows a badge when there's
+// each button opens one window (Mission, Contracts, Launches, Crew,
+// Research, Cargo, Money), one at a time, and shows a badge when there's
 // something to see. Icons are drawn inline in the schematic style: thin
 // strokes in the current text colour, so they follow the palette.
 import { type Station, stationReadings } from "../sim";
@@ -20,7 +20,7 @@ interface ToolbarButton {
 // One idea per icon, readable at 20 px: a flag for the mission's goals, a
 // clipboard with a tick for contracts, a rocket for launches, a person for the
 // crew, a flask for research, a crate for cargo, and a coin for money.
-const BUTTONS: ToolbarButton[] = [
+export const BUTTONS: ToolbarButton[] = [
   { id: "chapter", label: "Mission", icon: "M6 21V4M6 4h11l-2 4 2 4H6" },
   { id: "contracts", label: "Contracts", icon: "M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 13.5l2.5 2.5 4.5-5" },
   {

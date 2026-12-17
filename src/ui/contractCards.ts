@@ -460,7 +460,7 @@ export function paybackWords(p: NonNullable<Need["payback"]>, k: Contract): stri
 function hostWords(k: Contract): string[] {
   const h = k.host;
   if (!h) return [];
-  const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own capsule` : "Their payload";
+  const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own spacecraft` : "Their payload";
   const lines = [`${who}: launched free at the next window, staying ${h.stay} orbits once docked.`];
   if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(Math.max(0.5, Math.round(k.reward.money * HOSTING.wishBonus * 2) / 2))} more.`);
   return lines;

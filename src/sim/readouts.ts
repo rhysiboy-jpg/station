@@ -12,7 +12,7 @@ import { sealedOff } from "./hatches";
 import { pressureOf } from "./leaks";
 import { connectionsOf, hatchKey } from "./placement";
 import { powerOf, type PowerReport } from "./power";
-import type { ModuleId, Station } from "./station";
+import { isOffline, type ModuleId, type Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
 import type { Side } from "./content";
 
@@ -106,7 +106,7 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
           kind: "port",
           title: other === undefined ? "Docking port · free" : shut ? "Docking port · hatch closed" : "Docking port",
           lines: [
-            { text: other === undefined ? "Kept for spacecraft: a cargo ship or crew capsule can dock here." : `Joined to the ${nameOf(station, other)}.` },
+            { text: other === undefined ? "Kept for spacecraft: a cargo ship or escape vehicle can dock here." : `Joined to the ${nameOf(station, other)}.` },
             ...(shut ? [{ text: "Closed: no crew or air pass. Click it to open." }] : []),
           ],
         };
@@ -156,12 +156,15 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
     if (type.rejects) lines.push({ text: `Rejects up to ${kw(type.rejects)} of heat.`, net: "heat" });
     if (type.downlinkPerHour) lines.push({ text: `Sends up to ${type.downlinkPerHour} GB/h to Earth.`, net: "data" });
     if (type.shields) lines.push({ text: `Stops ${Math.round(type.shields * 100)}% of debris strikes on this face from doing damage.` });
+    if (type.answersDisinformation) lines.push({ text: "Answers Disinformation: while it works, Disinformation drains no public interest." });
     if (isDamaged(station, m.id, hardpoint.index)) {
-      // Damaged by debris (#158): it does nothing, so no running line.
-      lines.push({ text: "Damaged by debris: does nothing until crew repair it on a spacewalk." });
+      // Damaged by a debris strike (#158) or a failure (#164): it does nothing, so no running line.
+      lines.push({ text: "Damaged: does nothing until crew repair it on a spacewalk." });
       return { kind: "equipment", title: type.name, lines };
     }
-    if (type.draw > 0) lines.push({ text: running ? `Running · draws ${kw(type.draw)}` : "Shed: not running", net: "power" });
+    // Off for its module's sake (#227): Shed means the power ran short, which isn't why.
+    const off = isOffline(station, m.id) ? "Off: its module is offline." : m.attachment ? "Off: its module is waiting for its hook-up." : "Shed: not running";
+    if (type.draw > 0) lines.push({ text: running ? `Running · draws ${kw(type.draw)}` : off, net: "power" });
     return { kind: "equipment", title: type.name, lines };
   }
   return null;

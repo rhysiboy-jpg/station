@@ -10,6 +10,15 @@ import { esc } from "./html";
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
 
+/** The news history (#227): every story the campaign keeps, newest first, as design.md promises. */
+export function newsHistory(news: readonly { tick: number; text: string; change: number; full?: number }[]): string[] {
+  return [...news].reverse().map((n) => {
+    const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
+    const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
+    return `<li><span class="muted">Orbit ${orbit}</span>${change}<br />${esc(n.text)}</li>`;
+  });
+}
+
 /** What a piece of news did to interest; a rise that high interest shrank shows what it would have been (#203). */
 export function newsInterest(n: { change: number; full?: number }): string {
   const shrank = n.full !== undefined ? ` (${signed(n.full, 0)}, less at high interest)` : "";
@@ -89,13 +98,7 @@ export function renderEconomy(station: Station): void {
   if (c.news.length === 0) {
     html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
   } else {
-    html.push(`<ul class="news">`);
-    for (const n of [...c.news].reverse().slice(0, 6)) {
-      const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
-      const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
-      html.push(`<li><span class="muted">Orbit ${orbit}</span>${change}<br />${esc(n.text)}</li>`);
-    }
-    html.push(`</ul>`);
+    html.push(`<ul class="news">${newsHistory(c.news).join("")}</ul>`);
   }
   const next = document.createElement("div");
   next.innerHTML = html.join("");

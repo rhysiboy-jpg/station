@@ -12,7 +12,9 @@ import {
   cutOffFromAirOf,
   sealedOff,
   BATTERY_FLOORS,
-  TEMPERATURE_LIMITS,
+  offlineWhy,
+  cargoSupplies,
+  inWords,
   EQUIPMENT_TYPES,
   LOWEST_PRIORITY,
   RACKS_PER_CREW,
@@ -256,7 +258,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(`<h3>Status</h3><dl class="totals">`);
     if (failure.offline) {
       html.push(`<dt>State</dt><dd class="bad">Offline</dd>`);
-      html.push(`<dt></dt><dd class="muted">Crew moved out. Recovers below ${TEMPERATURE_LIMITS.yellow} °C.</dd>`);
+      html.push(`<dt></dt><dd class="muted">${esc(offlineWhy(station, module))}</dd>`);
     } else if (failure.ticksToOffline !== null) {
       html.push(`<dt>State</dt><dd class="bad">Offline in ${seconds(failure.ticksToOffline)} at 1×</dd>`);
     }
@@ -322,7 +324,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   if (ship) {
     const items = (Object.entries(ship.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
     html.push(`<h3>Cargo</h3><dl class="totals">`);
-    if (ship.docking) html.push(`<dt>Food / water</dt><dd>${ship.cargo.food.toFixed(0)} / ${ship.cargo.water.toFixed(0)} kg, to the hold on docking</dd>`);
+    // Every supply it carries, spare parts and extinguishers too (#227), to the hold on docking.
+    const supplies = cargoSupplies(ship.cargo);
+    if (ship.docking && supplies.length > 0) html.push(`<dt>Supplies</dt><dd>${esc(inWords(supplies))}, to the hold on docking</dd>`);
     for (const [id, n] of items) html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}</dd>`);
     if (items.length === 0 && !ship.docking) html.push(`<dt>Aboard</dt><dd class="muted">Nothing: it's unloaded</dd>`);
     if (ship.unloading) {
@@ -401,7 +405,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       const sci = scientistsIn(module);
       html.push(`<dt>Roles</dt><dd data-roles>${sci} scientist${sci === 1 ? "" : "s"}, ${module.crew - sci} engineer${module.crew - sci === 1 ? "" : "s"}</dd>`);
     }
-    if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}: guests, not crew. They do no jobs.</dd>`);
+    if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.
     const others = station.modules.filter((m) => m.id !== module.id && m.crew > 0);
     if (others.length > 0 && roomFree > 0) {

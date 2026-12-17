@@ -34,7 +34,7 @@ function label(line: MoneyLine): string {
     case "launches":
       return `${line.amount >= 0 ? "Refund" : "Launch"}: ${line.title ?? "a launch"}`;
     case "development":
-      return `Research: ${line.title ?? "an unlock"}`;
+      return `Developing: ${line.title ?? "an unlock"}`;
     case "manoeuvres":
       return `Turning the station: ${line.title ?? "a new attitude"}`;
     case "reviews":

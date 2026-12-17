@@ -616,7 +616,7 @@ const arrivals: Stage = (before, { after }) => {
     const n = crew;
     news.push(
       n
-        ? `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a docking port for their capsule.`
+        ? `${n} new crew member${n === 1 ? " has" : "s have"} arrived. Choose a docking port for their escape vehicle.`
         : module === "cargo-ship"
           ? `A cargo ship has arrived from the ${LAUNCH_VEHICLES[launch.vehicle].name.toLowerCase()}. Choose a docking port for it.`
           : `A ${MODULE_TYPES[module].name.toLowerCase()} has arrived. Choose a port for it to dock at.`,

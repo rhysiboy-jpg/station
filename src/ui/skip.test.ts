@@ -104,7 +104,7 @@ describe("Skip to next stops for what the clock can't run past (#224)", () => {
   });
 
   it("won't start while a pop-up that must be answered is open", () => {
-    expect(cantSkip(start, 0, true)).toBe("A pop-up is waiting for an answer.");
+    expect(cantSkip(start, 0, true)).toBe("A Decision is waiting for an answer.");
     expect(cantSkip(start, 0, false)).toBeNull();
   });
 });

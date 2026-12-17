@@ -376,7 +376,7 @@ export const MODULE_TYPES = {
   // (#148). Never ordered: only the BEAM story contract gives one.
   expandable: {
     name: "Expandable module",
-    short: "BEAM",
+    short: "EXP",
     width: 1,
     height: 1,
     pressurised: true,
@@ -1117,7 +1117,7 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   /** A heavy rocket that delivers one module, which then docks itself. */
   "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true, maker: "talon" },
   /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
-  "crew-capsule": { name: "Crew capsule", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
+  "crew-capsule": { name: "Crew vehicle", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */
@@ -1651,8 +1651,8 @@ export const CONTRACTS = [
     work: "host",
     fromChapter: 2,
     sponsor: "Aurelian Space Agency",
-    title: "Inflatable module test",
-    brief: "Dock our folded inflatable module for 6 orbits and keep it powered and below 26 °C while it's tested.",
+    title: "Expandable module test",
+    brief: "Dock our folded expandable module for 6 orbits and keep it powered and below 26 °C while it's tested.",
     orbits: 6 + HOSTING.slackOrbits,
     holds: [{ kind: "payloadCooler", celsius: 26 }, { kind: "payloadPowered" }],
     goals: [],
@@ -1906,8 +1906,8 @@ export const CHAPTERS: Chapter[] = [
     publicInterest: 10,
     guide: [
       { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Accept one your crew already meet, such as Sleep study on the first board." },
-      { title: "Plan a launch", text: "Open Launches and use the planner below the launch list: pick some equipment or supplies and order it for the next window. It arrives 2 orbits later." },
-      { title: "Install it", text: "It arrives as a cargo ship: pick the free docking port in the pop-up. Once crew have unloaded it, open Cargo, press Install, then click a module." },
+      { title: "Plan a launch", text: "Open Launches and use the planner below the launch list: pick a piece of equipment and order it for the next window. It arrives 2 orbits later." },
+      { title: "Install it", text: "It arrives as a cargo ship: pick the free docking port when the game asks. Once crew have unloaded it, open Cargo, press Install, then click a module." },
     ],
   },
   {
@@ -1924,7 +1924,7 @@ export const CHAPTERS: Chapter[] = [
     ],
     publicInterest: 15,
     guide: [
-      { title: "Order a lab", text: "In Launches, plan a launch on a module carrier and choose the lab. Mind the mass and the price." },
+      { title: "Order a lab", text: "Open Launches and choose the lab under Module in the planner: the cheapest vehicle that can carry it is picked for you. Mind the mass and the price." },
       { title: "Dock it", text: "When it arrives, press Dock… on the notice (or in Launches) and pick a free port. A hook-up spacewalk follows." },
       { title: "Run an experiment", text: "Accept a research contract, fit a lab rack in the lab, and choose the rack in the contract. Keep the lab in its temperature band.", offers: "research" },
     ],
@@ -1969,7 +1969,7 @@ export const CHAPTERS: Chapter[] = [
     publicInterest: 15,
     guide: [
       { title: "Put it out", text: "A fire! The game paused. Click the burning module (or its alert) and press Fight fire: crew use an extinguisher. Quick, before it grows large." },
-      { title: "Service something", text: "Open Jobs: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
+      { title: "Service something", text: "Open Crew: everything past half worn is due for service. Press Service on one, or on any piece in a module's inspector." },
     ],
     opening: { spares: 30, wear: true, extinguishers: 4, firstFireOrbits: 3, standDown: true },
   },

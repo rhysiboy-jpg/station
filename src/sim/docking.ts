@@ -186,11 +186,18 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
   return spots;
 }
 
-/** What a cargo ship's supplies are, in words, for its docking news. */
-const supplies = (cargo: Cargo): string => {
-  const extra = [cargo.spares ? "spare parts" : "", cargo.extinguishers ? "extinguishers" : ""].filter(Boolean);
-  return extra.length === 0 ? "food and water are" : `food, water${extra.length === 2 ? ", spare parts and extinguishers" : ` and ${extra[0]}`} are`;
-};
+/**
+ * A cargo ship's supplies, in words, one per kind it carries (#227): "40 kg of food", "2 extinguishers".
+ * Only what it has: the news, the dock pop-up and the inspector all read this.
+ */
+export function cargoSupplies(cargo: Pick<Cargo, "food" | "water" | "spares" | "extinguishers">): string[] {
+  const kg = (n: number | undefined, what: string) => ((n ?? 0) > 0 ? [`${Math.round(n ?? 0)} kg of ${what}`] : []);
+  const units = cargo.extinguishers ?? 0;
+  return [...kg(cargo.food, "food"), ...kg(cargo.water, "water"), ...kg(cargo.spares, "spare parts"), ...(units > 0 ? [`${units} ${units === 1 ? "extinguisher" : "extinguishers"}`] : [])];
+}
+
+/** Words as a list: "a", "a and b", "a, b and c". */
+export const inWords = (parts: string[]): string => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
 const addTo = (hold: Cargo, cargo: Partial<Cargo>): Cargo => {
   const equipment = { ...hold.equipment };
@@ -243,15 +250,16 @@ export function finishDocking(station: Station): { station: Station; news: strin
         campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
       };
       if (unload) next = withUnload(next, m.id, unloadTicks(cargo.equipment));
+      const aboard = cargoSupplies(cargo);
+      const hold = aboard.length > 0 ? `${inWords(aboard)} went to the hold` : "";
       news.push(
-        unload
-          ? `The cargo ship has docked: its ${supplies(cargo)} in the hold, and its equipment is waiting to be unloaded.`
-          : `The cargo ship has docked: its ${supplies(cargo)} in the hold. It will leave shortly.`,
+        `The cargo ship has docked: ` +
+          (unload ? `${hold ? `${hold}, and ` : ""}its equipment is waiting to be unloaded.` : `${hold ? `${hold}. ` : ""}It will leave shortly.`),
       );
       continue;
     }
     if (m.hostFor !== undefined) {
-      news.push(m.visitors ? `The visitors' capsule has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
+      news.push(m.visitors ? `The visitors' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
       continue;
     }
     if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment && x.hostFor === undefined)) {
@@ -262,7 +270,7 @@ export function finishDocking(station: Station): { station: Station; news: strin
       };
     }
     const handover = delivery?.rotation
-      ? `The crew rotation's capsule has docked. After a handover of about a quarter orbit, ${m.crew} of the old crew will go home.`
+      ? `The crew rotation's escape vehicle has docked. After a handover of about a quarter orbit, ${m.crew} of the old crew will go home.`
       : null;
     const after = next.campaign;
     if (after && delivery) {
@@ -297,7 +305,7 @@ export function departShips(station: Station): { station: Station; news: string[
     news: leaving.map((d) => {
       const m = station.modules.find((x) => x.id === d.moduleId);
       if (m && isPayload(m.type)) return "The visiting payload has left, freeing its docking port.";
-      if (m?.hostFor !== undefined) return "The visitors have gone home in their capsule, freeing its docking port.";
+      if (m?.hostFor !== undefined) return "The visitors have gone home in their spacecraft, freeing its docking port.";
       return "The cargo ship has left, freeing its docking port.";
     }),
   };

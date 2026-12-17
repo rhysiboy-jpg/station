@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cargoSupplies,
   advance,
   applyCommand,
   campaignOf,
@@ -304,6 +305,20 @@ describe("a cargo ship", () => {
     expect(c.jobs).toEqual([expect.objectContaining({ kind: "unload", moduleId: ship(docked)?.id, spacewalk: false, state: "working" })]);
     expect(c.cargoShips).toEqual([expect.objectContaining({ cargo: { food: 0, water: 0, equipment: load.equipment }, leavesAt: null })]);
     expect(c.news.at(-1)?.text).toMatch(/cargo ship has docked/i);
+  });
+
+  it("says in its docking news only what it carried, spare parts and extinguishers too (#227)", () => {
+    const news = (cargo: Cargo) => report(advance(dockAtSpot(shipWaiting(cargo)), DOCKING_TICKS)).news.at(-1)?.text;
+    expect(news({ food: 0, water: 0, equipment: { battery: 1 } })).toBe("The cargo ship has docked: its equipment is waiting to be unloaded.");
+    expect(news({ food: 0, water: 0, spares: 30, extinguishers: 2, equipment: {} })).toBe(
+      "The cargo ship has docked: 30 kg of spare parts and 2 extinguishers went to the hold. It will leave shortly.",
+    );
+    expect(news(load)).toBe("The cargo ship has docked: 40 kg of food and 20 kg of water went to the hold, and its equipment is waiting to be unloaded.");
+  });
+
+  it("lists its supplies in words, one kind each and only those it has (#227)", () => {
+    expect(cargoSupplies({ food: 40, water: 0, spares: 10, extinguishers: 1 })).toEqual(["40 kg of food", "10 kg of spare parts", "1 extinguisher"]);
+    expect(cargoSupplies({ food: 0, water: 0 })).toEqual([]);
   });
 
   it("takes crew time to unload, by the mass of its equipment", () => {

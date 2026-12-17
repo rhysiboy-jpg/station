@@ -70,7 +70,7 @@ describe("the vehicle a plan flies on", () => {
   });
 
   it("says what on the plan picked the vehicle: crew, a module, or mass (#134)", () => {
-    expect(planView(station, stepItem(emptyPlan(), "crew", 2)).vehicleWhy).toBe("Crew capsule: carries 2 crew.");
+    expect(planView(station, stepItem(emptyPlan(), "crew", 2)).vehicleWhy).toBe("Crew vehicle: carries 2 crew.");
     expect(planView(station, setModule(emptyPlan(), "core-node")).vehicleWhy).toBe("Module carrier: carries the core node.");
     const heavy = { ...emptyPlan(), manifest: { equipment: {}, food: 3500, water: 0 } };
     expect(planView(station, heavy).vehicleWhy).toBe("Medium cargo vehicle: 3,500 kg is more than the light cargo vehicle carries.");
@@ -95,7 +95,7 @@ describe("the vehicle a plan flies on", () => {
     const vehicles = planView(station, withBattery()).vehicles;
     expect(vehicles.map((v) => v.id)).toEqual(["light-cargo", "medium-cargo", "module-carrier", "crew-capsule"]);
     expect(vehicles.find((v) => v.id === "medium-cargo")?.cannot).toBeUndefined();
-    expect(vehicles.find((v) => v.id === "crew-capsule")?.cannot).toBe("A crew capsule flies with crew aboard.");
+    expect(vehicles.find((v) => v.id === "crew-capsule")?.cannot).toBe("A crew vehicle flies with crew aboard.");
   });
 
   it("lets the player choose another that can carry it, and go back to the cheapest", () => {

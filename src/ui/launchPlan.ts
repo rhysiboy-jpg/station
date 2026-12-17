@@ -268,7 +268,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const row = (item: PlanItem, name: string, count: string, note: string): PlanRow => ({ item, name, count, note });
   return {
     title: plan.launchId === null ? "Plan a launch" : "Change a launch",
-    crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew capsule that stays as their escape vehicle`),
+    crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew vehicle that stays as their escape vehicle`),
     scientists:
       station.campaign?.roles && m.crew
         ? row("scientists", "Scientists", String(m.scientists ?? 0), `of them; ${m.crew - (m.scientists ?? 0)} engineer${m.crew - (m.scientists ?? 0) === 1 ? "" : "s"}`)

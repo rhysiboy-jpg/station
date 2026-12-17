@@ -393,7 +393,7 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
     return { ok: false, reason: "docking", message: "It's still docking. Crew can come out once it has docked." };
   }
   if (to.hostFor !== undefined) {
-    return { ok: false, reason: "no-room", message: `The ${MODULE_TYPES[to.type].name.toLowerCase()} is a guest's: crew don't go aboard.` };
+    return { ok: false, reason: "no-room", message: `The ${MODULE_TYPES[to.type].name.toLowerCase()} is the visitors': crew don't go aboard.` };
   }
   const type = MODULE_TYPES[to.type];
   if (!type.pressurised) return { ok: false, reason: "unpressurised", message: "Crew can only work in pressurised modules." };

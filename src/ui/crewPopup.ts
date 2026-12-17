@@ -116,7 +116,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
     shown = key;
     const seats = MODULE_TYPES["crew-vehicle"].seats;
     text.textContent =
-      `The new crew's capsule has docked, so there are ${c.seats} escape seats for ${crew} crew. ` +
+      `The new crew's escape vehicle has docked, so there are ${c.seats} escape seats for ${crew} crew. ` +
       `Keep the old escape vehicle for the extra seats (its docking port stays taken), or send it home empty to free its docking port.`;
     choices.innerHTML =
       `<button type="button" data-choice="keep">Keep it · ${c.seats} seats</button>` +

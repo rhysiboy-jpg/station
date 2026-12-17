@@ -58,7 +58,7 @@ export function skipStop(before: Station, after: Station): string | null {
 /** Why skipping can't start now: something already needs the player. Null if it can. */
 export function cantSkip(station: Station, decisionsFacing: number, popupOpen = false): string | null {
   if (station.abandoned) return "The station is abandoned.";
-  if (popupOpen) return "A pop-up is waiting for an answer.";
+  if (popupOpen) return "A Decision is waiting for an answer.";
   if (Object.keys(station.redTicks).length > 0) return "A module is red: deal with it first.";
   if (decisionsFacing > 0) return "A Decision is waiting.";
   return null;

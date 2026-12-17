@@ -94,7 +94,7 @@ test("in a campaign, a crew capsule's pop-up offers only the free docking ports,
 
   // Dock… in Launches opens the pop-up: the one free docking port, and no module ports.
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
-  const popup = page.getByRole("dialog", { name: "Dock the crew capsule" });
+  const popup = page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" });
   await expect(popup).toContainText("1 new crew");
   await expect(popup.locator("[data-spot]")).toHaveCount(1);
   await popup.getByRole("button", { name: "Docking hub · east docking port" }).click();
@@ -168,7 +168,7 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await page.locator('[data-speed="0"]').click();
   const planner = (await win(page, "launches")).locator("#planner");
   await planner.getByRole("button", { name: "More: Crew" }).click();
-  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew capsule: carries \d crew\.$/);
+  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
   await planner.getByRole("button", { name: "Clear" }).click();
 
@@ -179,7 +179,7 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await page.locator("#import-file").setInputFiles({ name: "rotation.json", mimeType: "application/json", buffer: Buffer.from(saveStation(advance(ordered, window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT - 20))) });
   await closeBriefing(page);
   await page.locator('[data-speed="1"]').click();
-  const dock = page.getByRole("dialog", { name: "Dock the crew capsule" });
+  const dock = page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" });
   await expect(dock).toBeVisible({ timeout: 15_000 });
   await dock.getByRole("button", { name: "Docking hub · east docking port" }).click();
 

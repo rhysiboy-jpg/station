@@ -891,3 +891,47 @@ test("a campaign window opens on the side of the screen away from the station (#
   expect(right.x + right.width / 2).toBeGreaterThan(view.x + view.width / 2);
   expect(right.x).toBeGreaterThan(left.x + left.width);
 });
+
+test("the inspector says what holds an offline module, and a cargo ship's pop-up lists its spare parts and extinguishers (#227)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  const station: Station = {
+    ...base,
+    offline: [lifeSupport.id],
+    temperature: { ...base.temperature, [lifeSupport.id]: 35 },
+    modules: base.modules.map((m) => (m.id === lifeSupport.id ? { ...m, crew: 0 } : m)),
+    campaign: { ...c, arrivals: [{ id: 1, module: "cargo-ship", cargo: { food: 0, water: 0, spares: 30, extinguishers: 2, equipment: {} } }], nextArrivalId: 2 },
+  };
+  await load(page, station, "offline.json");
+  await page.locator('[data-speed="0"]').click();
+  // Hot, so it waits to cool: not a fixed "below 30 °C" whatever took it offline.
+  await clickCell(page, lifeSupport.position.x, lifeSupport.position.y);
+  await expect(page.locator("#inspector h2")).toHaveText("Life support module");
+  await expect(page.locator("#inspector")).toContainText("Recovers once it cools below 27 °C.");
+
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  const popup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(popup).toContainText("Its 30 kg of spare parts and 2 extinguishers go to the hold as soon as it docks.");
+  await expect(popup).not.toContainText("food");
+});
+
+test("the Money window shows the whole news history, and the Wear mark has its swatch (#227)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const news = Array.from({ length: 12 }, (_, i) => ({ tick: i, text: `Story ${i + 1}`, change: 0 }));
+  await load(page, { ...base, campaign: { ...c, news } }, "news.json");
+  const money = await win(page, "money");
+  await expect(money.locator(".news li")).toHaveCount(12);
+  await expect(money.locator(".news li").first()).toContainText("Story 12");
+
+  const swatch = await page.evaluate(() => {
+    const mark = document.createElement("span");
+    mark.className = "net wear";
+    document.body.append(mark);
+    const colour = getComputedStyle(mark, "::before").backgroundColor;
+    mark.remove();
+    return colour;
+  });
+  expect(swatch).toBe("rgb(255, 225, 77)");
+});

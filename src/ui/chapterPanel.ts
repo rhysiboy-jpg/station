@@ -38,7 +38,8 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
       (s.campaign?.arrivals.some((a) => a.module === "lab") ?? false) ||
       s.modules.some((m) => m.type === "lab"),
     (s) => s.modules.some((m) => m.type === "lab"),
-    (s) => s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false,
+    // An experiment counts once it's in a rack, and stays counted once it's delivered and out of it (#227).
+    (s) => (s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false) || (s.campaign?.completed.some((c) => c.kind === "research") ?? false),
   ],
   // Chapter 3 (#159): choose the front, then the first leak: seal it off, find it, patch it.
   [

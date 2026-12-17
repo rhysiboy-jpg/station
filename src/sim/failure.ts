@@ -8,6 +8,8 @@ import {
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
   OFFLINE_AFTER_TICKS,
+  PRESSURE_LIMITS,
+  TEMPERATURE_LIMITS,
 } from "./content";
 import { lifeSupportOf, type LifeSupportReport } from "./lifeSupport";
 import { pressureOf } from "./leaks";
@@ -233,4 +235,29 @@ function fitRefuges(station: Station, from: ModuleId, readings: Readings): Modul
     frontier = next;
   }
   return fit;
+}
+
+/** What each condition that holds a module offline needs before it recovers (#227). */
+const RECOVERS_ONCE: Record<Exclude<Condition, "power">, string> = {
+  temperature: `it cools below ${TEMPERATURE_LIMITS.yellow} °C`,
+  pressure: `its air pressure is back above ${PRESSURE_LIMITS.yellow} kPa`,
+  smoke: "its smoke clears",
+  o2: "its oxygen is back up",
+  co2: "its CO2 is back down",
+  water: "it has water again",
+  food: "it has food again",
+};
+
+/**
+ * Why an offline module is still offline, in words (#227): a burnt-out module waits for a Refit;
+ * any other recovers once every reading that counts is back below yellow, so say which are still out.
+ */
+export function offlineWhy(station: Station, module: PlacedModule): string {
+  if (station.burntOut.includes(module.id)) return "Burnt out: it stays offline until a Refit.";
+  const holding = [...new Set(warningsOf(station, module, readingsOf(station), occupied(module)).filter((w) => counts(w, occupied(module))).map((w) => w.condition))]
+    .filter((c): c is Exclude<Condition, "power"> => c !== "power")
+    .map((c) => RECOVERS_ONCE[c]);
+  if (holding.length === 0) return "Crew moved out. It's recovering now.";
+  const list = holding.length === 1 ? holding[0] : `${holding.slice(0, -1).join(", ")} and ${holding[holding.length - 1]}`;
+  return `Crew moved out. Recovers once ${list}.`;
 }

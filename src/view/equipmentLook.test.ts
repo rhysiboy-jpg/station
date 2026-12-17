@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT_TYPES, type EquipmentTypeId } from "../sim";
 import { equipmentLook } from "./equipmentLook";
-import { network } from "./palette";
+import { network, palette } from "./palette";
 
 describe("equipment looks", () => {
   it("are drawn by what they do: solar wings, radiator fins, or a dish", () => {
@@ -28,10 +28,35 @@ describe("equipment looks", () => {
       "deployable-radiator": network.heat,
       // Shielding (#157) serves no network: hull grey, drawn as a plate.
       shielding: 0xb8c2cf,
-      // The open-data antenna (#202): gold, for the public.
-      "open-data-antenna": 0xf2c94c,
+      // The open-data antenna (#202): lime, clear of the warning yellow (R4, #227).
+      "open-data-antenna": 0x9fe35a,
     });
     expect(equipmentLook("open-data-antenna").shape).toBe("dish");
     expect(equipmentLook("shielding").shape).toBe("plate");
+  });
+});
+
+/** A colour's hue in degrees and its saturation, 0 to 1. */
+function hueOf(colour: number): { hue: number; saturation: number } {
+  const [r, g, b] = [(colour >> 16) & 255, (colour >> 8) & 255, colour & 255].map((c) => c / 255) as [number, number, number];
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  if (d === 0) return { hue: 0, saturation: 0 };
+  const hue = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return { hue: (hue * 60 + 360) % 360, saturation: max === 0 ? 0 : d / max };
+}
+
+describe("equipment colours keep clear of warnings (R4, #227)", () => {
+  it("no coloured piece sits within 20° of hue of the warning yellow or the danger red", () => {
+    const near = (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
+      const { hue, saturation } = hueOf(equipmentLook(id).colour);
+      if (saturation < 0.25) return false;
+      return [palette.warning, palette.danger].some((w) => {
+        const apart = Math.abs(hue - hueOf(w).hue);
+        return Math.min(apart, 360 - apart) < 20;
+      });
+    });
+    expect(near).toEqual([]);
   });
 });
