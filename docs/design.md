@@ -200,6 +200,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-04 | orbit 80 | $79.1M | an antenna on chapter 1's first cargo (#207): relay and imaging work fills chapter 2's wait for the lab. Chapter 2 takes 73 orbits, with a decision in 39 of them, and its longest wait is 4 orbits (was 7). The autopilot also keeps its power when shielding goes on, and stocks spares for the crossing, so chapter 4 no longer runs short |
 | 2026-12-17 | orbit 80 | $79.1M | seeds 2 and 3 (#210): unchanged on seed 1, which now ends chapter 5 by orbit 219 with $61.5M (was 217 with $272.8M) |
 | 2026-12-17 | orbit 80 | $79.1M | power fixes (#215): solar panels, batteries and shielding are never shed in a shortage. Chapters 1 to 4 barely move; chapter 5 ends with $43.4M on seed 1, $209.6M on seed 2, and by orbit 230 with $90.3M on seed 3 (was 218 with $78.2M) |
+| 2026-12-17 | orbit 80 | $79.1M | heat sharing (#216): a module beside free radiators is no longer held to the share of the modules behind a bottleneck. Only seed 3 moves: chapter 5 ends with $90.4M (was $90.3M) |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
@@ -219,9 +220,9 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 |---|---|---|---|---|
 | 1 | orbit 80, $79.1M | 129, $117.8M | 170, $154.5M | 219, $43.4M |
 | 2 | orbit 70, $133.2M | 119, $300.8M | 160, $468.7M | 204, $209.6M |
-| 3 | orbit 79, $62.5M | 129, $128.3M | 171, $214.1M | 230, $90.3M |
+| 3 | orbit 79, $62.5M | 129, $128.3M | 171, $214.1M | 230, $90.4M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 5 figures as of #215.) Seed 2 runs rich through chapter 4 and spends it down in chapter 5. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 5 figures as of #216.) Seed 2 runs rich through chapter 4 and spends it down in chapter 5. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.

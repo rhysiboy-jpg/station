@@ -35,6 +35,7 @@ Sim, ms per tick, as each change landed (one run each; the chapter 5 figure move
 | #183 faster flow solver | 0.23 | 0.77 | 2.1 |
 | #184 heat solver skips needless work | 0.21 | 0.70 | 1.55 |
 | #185 networks kept by layout | 0.22 | 0.48 | 1.5 |
+| #216 heat shares follow the binding cut | 0.18 | 0.42 | 0.97 |
 
 Browser at 10×, frames per second:
 
