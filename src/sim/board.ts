@@ -74,7 +74,8 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
           const { teaser: _no, ...offer } = o;
           return offer;
         })
-      : [];
+      : // A fresh board keeps a programme's waiting step: board turnover never withdraws them (#217).
+        c.board.filter((o) => (o.contract.programme?.step ?? 0) > 0);
   const offer = (contract: Contract, teaser = false, withdrawAt?: number) => {
     board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}), ...(withdrawAt === undefined ? {} : { withdrawAt }) });
     serial += 1;

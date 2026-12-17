@@ -107,7 +107,7 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 | 5. Breakthroughs | Deliver a **Breakthrough**; hold public interest at 80 for 5 orbits after it (85 before #204); reach Favoured **Standing** with a **Bloc**; have 2 scientists and 2 engineers aboard | **Crew roles**, **Breakthrough programmes** and the **Long run**, **Partners** as two rival **Blocs**, **Scrutiny**, **Disinformation**, **Escalation** |
 | 6. Self-sufficient | Run a set number of orbits without a supply launch | The **Greenhouse**, the **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop**; Partner unlocks |
 
-Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest, makes the news, redraws the contract board and opens the next briefing. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
+Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest and makes the news, then opens the next chapter and redraws the contract board for it, so the board offers what the new chapter and the raised interest open (#217); a Programme's waiting step stays on it. Then the next briefing opens. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
 
 ### Starting station
 
@@ -201,6 +201,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-17 | orbit 80 | $79.1M | seeds 2 and 3 (#210): unchanged on seed 1, which now ends chapter 5 by orbit 219 with $61.5M (was 217 with $272.8M) |
 | 2026-12-17 | orbit 80 | $79.1M | power fixes (#215): solar panels, batteries and shielding are never shed in a shortage. Chapters 1 to 4 barely move; chapter 5 ends with $43.4M on seed 1, $209.6M on seed 2, and by orbit 230 with $90.3M on seed 3 (was 218 with $78.2M) |
 | 2026-12-17 | orbit 80 | $79.1M | heat sharing (#216): a module beside free radiators is no longer held to the share of the modules behind a bottleneck. Only seed 3 moves: chapter 5 ends with $90.4M (was $90.3M) |
+| 2026-12-17 | orbit 80 | $79.1M | chapter order (#217): a new chapter's board is drawn at its own chapter and public interest, and chapter 5's Breakthrough programmes are on it from the first tick. Only seed 2 moves: chapter 4 ends by orbit 160 with $249.9M and 87 interest (was $468.7M and 99), and chapter 5 by orbit 209 with $261.9M (was 204 with $209.6M) |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
@@ -209,8 +210,8 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
 | 2. Science station | 73, 39, wait 4: 46 min | 63, 32, wait 4: 38 min | 72, 34, wait 5: 42 min |
 | 3. Open for business | 49, 29, wait 4: 33 min | 49, 29, wait 5: 33 min | 50, 30, wait 4: 34 min |
-| 4. Keep it running | 41, 33, wait 3: 35 min | 41, 30, wait 3: 32 min | 42, 32, wait 2: 34 min |
-| 5. Breakthroughs | 49, 36, wait 3: 39 min | 44, 32, wait 2: 34 min | 47, 31, wait 4: 34 min |
+| 4. Keep it running | 41, 33, wait 3: 35 min | 41, 34, wait 2: 35 min | 42, 32, wait 2: 34 min |
+| 5. Breakthroughs | 49, 36, wait 3: 39 min | 49, 39, wait 2: 41 min | 47, 31, wait 4: 34 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -219,10 +220,10 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
 | 1 | orbit 80, $79.1M | 129, $117.8M | 170, $154.5M | 219, $43.4M |
-| 2 | orbit 70, $133.2M | 119, $300.8M | 160, $468.7M | 204, $209.6M |
+| 2 | orbit 70, $133.2M | 119, $300.8M | 160, $249.9M | 209, $261.9M |
 | 3 | orbit 79, $62.5M | 129, $128.3M | 171, $214.1M | 230, $90.4M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 5 figures as of #216.) Seed 2 runs rich through chapter 4 and spends it down in chapter 5. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Chapter 4 and 5 figures as of #217.) Seed 2 runs richest from chapter 3 on. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
@@ -497,7 +498,7 @@ Chapter 3 ends at the crossing, so 3b becomes **chapter 4, "Keep it running"**: 
 - **Putting it out:** **Fight fire** is a quick job using 1 **Extinguisher** on a small fire, 2 on a large one; crew go in even when it's sealed off, as for leak work. Sealing it off instead starves it in about a quarter orbit, leaving the module **Burnt out** until a **Refit** (about half an orbit, 40 kg of spares) brings it back and repairs what's inside. Chapter 4 opens with 4 extinguishers; more are $0.5M and 10 kg each.
 - **Bursts:** batteries only for now (no pressure tank exists), likelier when worn or hot; a burst damages the battery and starts a fire.
 - **When something goes wrong:** a fire starting pauses the game. Bursts, failures, leaks and debris damage drop the speed to 1×, only ever slowing it, never unpausing.
-- **Pacing:** failures roll from wear on a seeded generator of their own, saved. A guided first fire comes 3 orbits in ("Put it out", then "Service something"); paced failures wait until it's out.
+- **Pacing:** failures roll from wear on a seeded generator of their own, saved. A guided first fire comes 3 orbits in ("Put it out", shown once it starts, then "Service something"); paced failures wait until it's out.
 - **The finale is a Launch stand-down, with no warning,** as real ones come: a launch fails at a seeded point 20 to 35 orbits in (the player's booked cargo launch if there is one, its cargo lost and half its price back from insurance), and every launch is grounded for a seeded 10 to 14 orbits ("about 12"). Booked launches inside it are refunded; anything in flight still arrives. The briefing says launchers fail, and the **Reserve** HUD row (orbits the station could last alone; yellow under 12, red under 6) keeps it fair.
 - **Milestones:** service a first piece of equipment; put out a first fire with extinguishers; hold public interest at 70; come through the stand-down without being **Abandoned**.
 - **Left out:** pressure tanks, docking mishaps, module wear, Easy and Hard tuning; the Control centre and crew roles stay in 3c.

@@ -64,21 +64,32 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
   ],
 ];
 
+/**
+ * Steps that wait for an event before they show (#217), by chapter and step: chapter 3's leak steps for the first
+ * leak, and chapter 4's fire step for the first fire. Until then the card shows what's left of the chapter.
+ */
+const GUIDE_WAITS: Partial<Record<number, Partial<Record<number, (s: Station) => boolean>>>> = {
+  3: { 1: (s) => s.campaign?.debris?.firstLeak !== undefined },
+  4: { 0: (s) => s.campaign?.failures?.firstFire !== undefined || (s.campaign?.failures?.firesOut ?? 0) > 0 },
+};
+
 const guideKey = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
 
-/** The chapter's current guided step and its place, or -1 once they're all done. */
-function guideAt(station: Station): { steps: readonly GuideStep[]; step: number } {
+/** The chapter's current guided step and its place, or -1 once they're all done; `waiting` while its event hasn't come. */
+function guideAt(station: Station): { steps: readonly GuideStep[]; step: number; waiting: boolean } {
   const chapter = station.campaign?.chapter ?? 0;
   const steps = CHAPTERS[chapter - 1]?.guide ?? [];
   const done = GUIDE_DONE[chapter - 1] ?? [];
-  return { steps, step: steps.findIndex((_, i) => !done[i]?.(station)) };
+  const step = steps.findIndex((_, i) => !done[i]?.(station));
+  const ready = GUIDE_WAITS[chapter]?.[step];
+  return { steps, step, waiting: ready !== undefined && !ready(station) };
 }
 
-/** The guided step showing now (#191): none with hints off, the guide skipped, or its steps done. */
+/** The guided step showing now (#191): none with hints off, the guide skipped, its steps done, or waiting for its event. */
 export function currentGuideStep(station: Station): GuideStep | null {
   if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
-  const { steps, step } = guideAt(station);
-  return steps[step] ?? null;
+  const { steps, step, waiting } = guideAt(station);
+  return waiting ? null : (steps[step] ?? null);
 }
 
 export interface ChapterPanel {
@@ -154,7 +165,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       if (c.chapterTitle && dialog.hidden && !read(SEEN_KEY)[key(station)]) showBriefing(station);
 
       // Guided first steps, while hints are on.
-      const { steps, step } = guideAt(station);
+      const { steps, step, waiting } = guideAt(station);
       const skipped = read(GUIDE_KEY)[key(station)] === "done";
       // Once the first steps are done, the card carries on with what's left of the chapter.
       const left = c.milestones.filter((m) => !m.met);
@@ -163,7 +174,8 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
         hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden && !document.body.classList.contains("starting");
       card.hidden = !show;
       if (show) {
-        const s = steps[step];
+        // A step waiting for its event (#217) leaves the card showing what's left of the chapter.
+        const s = waiting ? undefined : steps[step];
         const progress = `${met} of ${c.milestones.length} milestones done`;
         const inner = s
           ? `<p class="tour-count">Chapter ${c.chapter} · first step ${step + 1} of ${steps.length} · ${progress}</p>` +

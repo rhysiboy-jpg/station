@@ -13,7 +13,7 @@ import { newWorld } from "./world";
 import { startWear } from "./wear";
 import { crewByRole, startRoles } from "./roles";
 import { BLOC_IDS, blocFavoured } from "./blocs";
-import { newBreakthroughs } from "./breakthroughs";
+import { newBreakthroughs, stepBreakthroughs } from "./breakthroughs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -163,18 +163,21 @@ export function stepChapters(before: Station): Station {
   const { interest: publicInterest, full } = moveInterest(c.publicInterest, chapter.publicInterest);
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
-  const fresh = fillBoard(station, "fresh", c.chapter + 1);
-  const opened = openChapter(station, c.chapter + 1);
-  return {
-    ...opened,
+  // The new chapter and its public interest first, so its opening and its board see them (#217): the bloc world
+  // starts with blocs running, and the board offers the tiers the reward just opened.
+  const advanced: Station = {
+    ...station,
     campaign: {
-      ...(opened.campaign ?? c),
+      ...c,
       chapter: c.chapter + 1,
       chapterStartTick: station.tick,
       milestonesMet: [],
       publicInterest,
       news: [...c.news, { tick: station.tick, text, change: publicInterest - c.publicInterest, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept),
-      ...fresh,
     },
   };
+  const opened = openChapter(advanced, c.chapter + 1);
+  const withBoard: Station = { ...opened, campaign: { ...(opened.campaign ?? c), ...fillBoard(opened, "fresh") } };
+  // ...and its Breakthrough programmes are on the board from the first tick, not the next.
+  return stepBreakthroughs(withBoard);
 }
