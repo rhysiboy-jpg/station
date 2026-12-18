@@ -69,6 +69,8 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   "answers-disinformation": "Comms",
   "stores-data": "Records",
   protects: "Protection",
+  // Grow lights (#237) are built in, never ordered: listed only to name a group.
+  "grows-food": "Life support",
 };
 const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Protection"];
 
@@ -81,7 +83,8 @@ export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = G
   title,
   // Prototypes are won, never ordered (#148).
   items: (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
-    if ((EQUIPMENT_TYPES[id] as { prototype?: true }).prototype) return false;
+    // ...and built-in pieces come only with their module (#237, E12).
+    if ((EQUIPMENT_TYPES[id] as { prototype?: true }).prototype || (EQUIPMENT_TYPES[id] as { builtIn?: true }).builtIn) return false;
     const role = primaryRole(id);
     return role !== undefined && ROLE_GROUP[role] === title;
   }),

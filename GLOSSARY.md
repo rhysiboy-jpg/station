@@ -362,6 +362,10 @@ _Avoid_: Log, feed (fine in UI text)
 An unlockable **Module** that grows part of the crew's food, using water and power and making a little oxygen.
 _Avoid_: Farm, garden
 
+**Grow lights**:
+The **Greenhouse**'s built-in **Equipment**: they light its crop, draw heavily, and wear, fail and burn like any other piece, but come only with the module.
+_Avoid_: Lamps, LEDs
+
 **Harvester**:
 An unlockable craft that brings ice and **Ore** from a nearby body to the **Station** on a schedule, docking at a free **Docking port**. It isn't flown by the player.
 _Avoid_: Miner, mining ship

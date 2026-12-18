@@ -64,6 +64,8 @@ function meets(station: Station, m: Milestone): boolean {
       return c.interestHeldSince !== undefined && station.tick - c.interestHeldSince >= m.orbits * TICKS_PER_ORBIT;
     case "breakthrough":
       return (c.breakthrough?.delivered.length ?? 0) > 0;
+    case "harvested":
+      return (c.harvests ?? 0) > 0;
     case "blocFavoured":
       return BLOC_IDS.some((b) => blocFavoured(c, b));
     case "publicInterest":
@@ -161,7 +163,8 @@ export function stepChapters(before: Station): Station {
   const milestonesMet = chapter.milestones.flatMap((m, i) => (c.milestonesMet.includes(i) || meets(station, m) ? [i] : []));
   // A chapter with no milestones yet can't finish (#236): chapter 6's arrive with what they ask for.
   if (chapter.milestones.length === 0) return station;
-  if (milestonesMet.length < chapter.milestones.length) {
+  // The last chapter doesn't finish here: Campaign complete comes with #243. Its milestones stay met.
+  if (milestonesMet.length < chapter.milestones.length || !chapterOf(c.chapter + 1)) {
     return milestonesMet.length === c.milestonesMet.length ? station : { ...station, campaign: { ...c, milestonesMet } };
   }
 

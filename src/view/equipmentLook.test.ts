@@ -30,6 +30,8 @@ describe("equipment looks", () => {
       shielding: 0xb8c2cf,
       // The open-data antenna (#202): lime, clear of the warning yellow (R4, #227).
       "open-data-antenna": 0x9fe35a,
+      // Grow lights (#237): horticultural violet-pink.
+      "grow-lights": 0xe07bd8,
     });
     expect(equipmentLook("open-data-antenna").shape).toBe("dish");
     expect(equipmentLook("shielding").shape).toBe("plate");

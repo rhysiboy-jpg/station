@@ -5,6 +5,7 @@ import { heatWhy } from "./contractCards";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import { crewLine } from "./fatigueText";
+import { cropLines } from "./cropText";
 import {
   o2Level,
   mountKey,
@@ -57,6 +58,7 @@ import {
   engineersIn,
   rolesRun,
   crewFatigueIn,
+  cropReading,
   scientistsIn,
   type CrewRole,
 } from "../sim";
@@ -257,6 +259,16 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const what = { docking: "Docking", "hook-up": "Hook-up", unloading: "Unloading", handover: "Handover" }[wait.kind];
     const crewWork = wait.kind === "hook-up" || wait.kind === "unloading";
     html.push(`<p class="small wait">${what} · ${Math.floor(wait.progress * 100)}% · ${crewWork ? `about ${left} of crew work left` : `${left} left`} at 1×</p>`);
+  }
+  // A Greenhouse's crop (#237).
+  const crop = cropReading(station, module.id);
+  if (crop) {
+    const lines = cropLines(crop);
+    html.push(
+      `<h3>Crop</h3><dl class="totals"><dt>Crop</dt><dd data-crop class="${crop.state === "stopped" ? "bad" : ""}">${esc(lines.state)}</dd>` +
+        `<dt>Food</dt><dd>${esc(lines.food)}</dd></dl>` +
+        (lines.warn ? `<p class="small bad">${esc(lines.warn)}</p>` : ""),
+    );
   }
   if (failure && (failure.offline || failure.level !== "ok")) {
     html.push(`<h3>Status</h3><dl class="totals">`);
@@ -640,7 +652,10 @@ function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipme
       `</li>`
     );
   }
-  const remove = `<button type="button" data-unfit="${key}">Remove</button>`;
+  // Built-in pieces (#237, E12) stay: Remove says why.
+  const remove = (EQUIPMENT_TYPES[equipment] as EquipmentType).builtIn
+    ? `<button type="button" ${attrs({ why: `The ${name.toLowerCase()} are built in: they come with the module and can't be taken out.` })}>Remove</button>`
+    : `<button type="button" data-unfit="${key}">Remove</button>`;
   const wear = wearRuns(station) && (EQUIPMENT_TYPES[equipment] as EquipmentType).shields === undefined ? wearOf(station, moduleId, mount) : null;
   if (wear === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
   const level = wear >= WEAR.safeBelow ? "warn" : "muted";

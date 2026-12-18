@@ -1,4 +1,4 @@
-import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId } from "./content";
+import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type ModuleType } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Placement } from "./geometry";
 
@@ -205,7 +205,8 @@ export function newModule(id: ModuleId, placement: Placement): PlacedModule {
   return {
     id,
     ...placement,
-    slots: Array.from({ length: type.slots }, () => null),
+    // Built-in equipment (#237, E12) fills the first slots.
+    slots: Array.from({ length: type.slots }, (_, i) => (type as ModuleType).builtIn?.[i] ?? null),
     hardpoints: type.hardpoints.map(() => null),
     crew: 0,
   };

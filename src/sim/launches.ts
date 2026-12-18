@@ -193,6 +193,8 @@ function checkManifest(m: Manifest): Manifest | string {
     if (!(id in EQUIPMENT_TYPES)) return "That launch lists equipment the game doesn't know.";
     // Prototypes are won, never bought (#148).
     if ((EQUIPMENT_TYPES[id as EquipmentTypeId] as EquipmentType).prototype && m.equipment[id as EquipmentTypeId]) return `The ${EQUIPMENT_TYPES[id as EquipmentTypeId].name.toLowerCase()} is a prototype: it can't be ordered.`;
+    // ...and built-in pieces come only with their module (#237, E12).
+    if ((EQUIPMENT_TYPES[id as EquipmentTypeId] as EquipmentType).builtIn && m.equipment[id as EquipmentTypeId]) return `The ${EQUIPMENT_TYPES[id as EquipmentTypeId].name.toLowerCase()} come built into their module: they can't be ordered.`;
     if (n === undefined || n === 0) continue;
     if (!Number.isInteger(n) || n < 0) return "Equipment comes in whole pieces.";
     equipment[id as EquipmentTypeId] = n;

@@ -22,9 +22,9 @@ describe("the planner's sections", () => {
     expect(view.supplies.map((r) => r.item)).toEqual(["food", "water"]);
   });
 
-  it("puts every kind of equipment that can be ordered in exactly one group, and no Prototype (#148)", () => {
+  it("puts every kind of equipment that can be ordered in exactly one group, and no Prototype (#148) or built-in piece (#237)", () => {
     const listed = EQUIPMENT_GROUPS.flatMap((g) => g.items);
-    const orderable = Object.entries(EQUIPMENT_TYPES).filter(([, t]) => !("prototype" in t)).map(([id]) => id);
+    const orderable = Object.entries(EQUIPMENT_TYPES).filter(([, t]) => !("prototype" in t) && !("builtIn" in t)).map(([id]) => id);
     expect([...listed].sort()).toEqual(orderable.sort());
   });
 

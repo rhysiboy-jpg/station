@@ -47,6 +47,7 @@ import { sendGuestsHome, sponsorArrivals } from "./hosting";
 import { stepScrubs } from "./scrubs";
 import { tidyCrew, type CrewMember } from "./crewRecords";
 import { stepFatigue } from "./fatigue";
+import { stepGreenhouses, type Crop } from "./greenhouse";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
@@ -204,6 +205,10 @@ export interface CampaignState {
   fatigueSince?: number;
   /** Set once the news has explained Fatigue, the first time anyone is fatigued (#236). */
   fatigueNoticed?: boolean;
+  /** Each Greenhouse's crop, by module (#237). Absent until one is aboard. */
+  crops?: Record<ModuleId, Crop>;
+  /** Harvests from Greenhouses so far (#237). Absent before the first. */
+  harvests?: number;
 }
 
 /**
@@ -729,6 +734,8 @@ const roles: Stage = (station) => tidyRoles(station);
 const crew: Stage = (station) => tidyCrew(station);
 /** Fatigue's first news (#236), once the records are in line. */
 const fatigue: Stage = (station) => stepFatigue(station);
+/** Greenhouses grow, harvest into the hold or lose their crop (#237), after the crew have eaten. */
+const greenhouses: Stage = (station, { power }) => stepGreenhouses(station, power);
 
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
 /** Each bloc's Breakthrough programme stays on the board (#174). */
@@ -742,7 +749,7 @@ const escalation: Stage = (station) => stepEscalation(station);
 /** Launches reaching their window may be scrubbed to the next one (#234). */
 const scrubs: Stage = (station) => stepScrubs(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles, crew, fatigue];
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, greenhouses, orbitEnd, development, jobs, wear, fire, debris, chapters, roles, crew, fatigue];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -756,4 +763,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, crew, fatigue } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, greenhouses, orbitEnd, development, jobs, wear, fire, debris, chapters, crew, fatigue } as const;

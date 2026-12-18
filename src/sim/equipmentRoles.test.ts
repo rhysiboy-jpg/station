@@ -24,6 +24,7 @@ describe("equipment roles", () => {
       "deployable-radiator": ["rejects-heat"],
       shielding: ["protects"],
       "open-data-antenna": ["answers-disinformation"],
+      "grow-lights": ["grows-food"],
     });
   });
 

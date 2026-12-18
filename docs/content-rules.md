@@ -83,13 +83,15 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R19. Fatigue** (#236) is in data (`FATIGUE`), never in code. It counts from chapter 6's opening, never in the sandbox or a challenge. Each crew member's orbits aboard count from that opening or from when they came aboard, whichever is later; at `FATIGUE.orbits` for the **Difficulty** (40 on Standard, 30 on Hard, 60 on Easy once Easy exists) they are fatigued, and a **Job** a fatigued crew member works on takes `FATIGUE.jobSlowdown` (1.5) times as long. The most rested crew in a module take its jobs first. A **Crew rotation** sends the longest aboard home unless the player picks who goes; their replacements start fresh. The first time anyone is fatigued, the news explains it. **[tested]**
 
+**R20. The Greenhouse** (#237) is in data (`GREENHOUSE`, the `greenhouse` module and its built-in `grow-lights`), never in code. It's a chapter 6 **Unlock**, developed for **Money**, then launched, docked and hooked up like any module. It holds no crew and has no slots to fill: its one slot holds its **Grow lights**, a built-in piece of **Equipment** that can't be ordered, installed or removed, and that wears, fails, catches fire and is serviced like any other. The grow lights draw heavily (so its place on the power and thermal networks matters) and grow a crop: while they run and there's water on the Greenhouse's water network, the crop grows, takes water and gives a little oxygen and takes in some CO2. The first crop takes `GREENHOUSE.firstCropOrbits` (4) orbits; after that food lands in the **Cargo hold** every orbit, enough for about 2 crew. A crop that goes `GREENHOUSE.dieAfterOrbits` (1) full orbit without power or water dies and starts again, with news. **[tested]**
+
 ## Modules
 
 | Rule | |
 |---|---|
 | **M1** **[tested]** | A whole-cell rectangle with at least one **Port**. Sizes are small: 1×1 to 2×3 so far. |
 | **M2** **[tested]** | Ports and **Hardpoints** sit on the module's outer edges, at most one per cell edge, and never share an edge. Listed for rotation 0. |
-| **M3** **[tested]** | **Pressurised** if and only if it has volume, crew room and fans. Unpressurised parts (truss) carry power, heat and data only. |
+| **M3** **[tested]** | **Pressurised** if and only if it has volume, crew room and fans. Unpressurised parts (truss) carry power, heat and data only. The one exception is a module whose room its built-in equipment fills (the **Greenhouse**'s grow racks): pressurised, with no crew room. |
 | **M4** **[tested]** | Water tanks and beds only in pressurised modules. Beds never exceed the module's crew room. |
 | **M5** **[tested]** | Thermal mass is 300 kJ/°C per grid cell. |
 | **M6** **[tested]** | Port ratings are positive, and heat never exceeds power. Guide: heat ≈ ⅔ of power. Truss is the trunk (15 kW / 10 kW), corridors are narrow (6 / 4), working modules sit between (8 to 12 / 6 to 8). |
@@ -119,6 +121,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | records | `dataStorage` (GB) | internal | 4 | data storage |
 | protection | `shields` (share of **Debris strikes** it stops doing damage, 0 to 1) | external | 1 | shielding |
 | publicity | `answersDisinformation` (share of **Disinformation**'s drain it stops while working, 0 to 1) | external | 4 | open-data antenna |
+| growing | `foodPerOrbit` (kg of food a crop gives the hold each orbit) | internal | 2 | grow lights (built in) |
 
 | Rule | |
 |---|---|
@@ -132,6 +135,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | E8 | Crew-tended equipment states its crew ratio (lab racks: one crew member tends `RACKS_PER_CREW` = 2). |
 | **E10** **[tested]** | A **Prototype** is marked `prototype`: it can't be ordered on a launch, and comes only as a reward, to the cargo hold. It does what an orderable part does (the same role), better (a bigger figure). |
 | **E11** **[tested]** | **Shielding** (#157) covers the whole face of the **Module** its hardpoint is on, and the external equipment on that face: so a face with no hardpoint can't be shielded, and that's a layout choice. Equipment can name the chapter it's first orderable in (`chapter`); shielding comes with chapter 3, when **Debris strikes** begin. It's heavy for its size (300 kg, a whipple panel set) and costs $3M: two to four of them are a launch's worth. |
+| **E12** **[tested]** | A piece marked `builtIn` comes with a module (named in the module's `builtIn`) and only with it: it can't be ordered, installed or taken out, and fills one of the module's slots from the start. |
 | E9 | Ratios between partner parts are deliberate and written next to the data. Today: 1 antenna keeps up with 3 lab racks; 1 radiator (3 kW) rejects a little over half a solar panel (5.4 kW); 20 GB of storage is about 5 hours of a full lab. |
 
 ## Naming (N1) **[tested]**

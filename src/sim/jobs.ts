@@ -6,7 +6,7 @@
 // Campaign only.
 import { blocOf } from "./blocs";
 import { moneyMoved } from "./money";
-import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentType, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
 import type { CargoHold } from "./campaign";
@@ -93,7 +93,8 @@ export type JobRejection =
   | "not-burnt-out"
   | "no-extinguishers"
   | "no-scrutiny"
-  | "no-money";
+  | "no-money"
+  | "built-in";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
@@ -474,6 +475,7 @@ export function queueRemoval(station: Station, moduleId: ModuleId, mount: MountR
   const target = mountOf(station, moduleId, mount, "removal", method === "arm");
   if ("ok" in target) return target;
   if (!target.current) return refuse("slot-empty", `That ${mount.kind} is empty.`);
+  if ((EQUIPMENT_TYPES[target.current] as EquipmentType).builtIn) return refuse("built-in", `The ${equipmentName(target.current)} are built in: they can't be taken out.`);
   // The Long run (#174) can't be stopped once started, so its rack stays until it's done (#220).
   const longRun = c.contracts.some(
     (r) => r.contract.experiment?.longRun && r.experiment?.rack?.moduleId === moduleId && mount.kind === "slot" && r.experiment.rack.slot === mount.index && r.experiment.runTicks > 0,

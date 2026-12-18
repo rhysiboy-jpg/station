@@ -44,6 +44,8 @@ export interface ModuleType {
   ports: Port[];
   /** Number of internal slots for equipment. */
   slots: number;
+  /** Built-in equipment (#237, E12): fills its first slots from the start, and can't be taken out. */
+  builtIn?: readonly EquipmentTypeId[];
   /** External hardpoints, each on one face of one cell. Never on the same edge as a port. */
   hardpoints: PortDefinition[];
   /** Power the module's own systems draw (lights, fans, avionics), in kW. */
@@ -235,6 +237,33 @@ export const MODULE_TYPES = {
     waterTank: 0,
     beds: 0,
     maxCrew: 4,
+    heatCapacity: 1200,
+  },
+  // The Greenhouse (#237): racks of plants under grow lights, fed from the water network. Its room is all
+  // plants, so it holds no crew (M3's exception); crew reach it to service the lights.
+  greenhouse: {
+    name: "Greenhouse",
+    short: "GRN",
+    width: 2,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 1, side: "south" },
+    ],
+    slots: 1,
+    builtIn: ["grow-lights"],
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 75,
+    waterTank: 10,
+    beds: 0,
+    maxCrew: 0,
     heatCapacity: 1200,
   },
   truss: {
@@ -497,6 +526,10 @@ export interface EquipmentType {
   answersDisinformation?: number;
   /** The chapter it's first orderable in, if not from the start (E11). */
   chapter?: number;
+  /** Grow lights (#237): kg of food the crop they grow gives the hold each orbit, once it's grown. */
+  foodPerOrbit?: number;
+  /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
+  builtIn?: true;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -546,6 +579,9 @@ export const EQUIPMENT_TYPES = {
   // A whipple panel set (#157): layered sheets that break up debris before it
   // reaches the hull. Passive, so it draws nothing and never sheds (E4, E11).
   shielding: { name: "Shielding", short: "SHLD", mount: "external", draw: 0, priority: 1, shields: 0.75, chapter: 3 },
+  // A Greenhouse's grow lights (#237), built in: LED arrays over the crop, as on the ISS's Veggie but rack-sized.
+  // The heaviest draw aboard. Their crop feeds 2 crew: 2 x 1.8 kg a day is 0.23 kg an orbit.
+  "grow-lights": { name: "Grow lights", short: "GROW", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -635,6 +671,8 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "lab-rack": 20,
   "oxygen-generator": 30,
   "water-recycler": 30,
+  // Built into the Greenhouse (#237).
+  "grow-lights": 20,
 };
 
 /**
@@ -734,6 +772,13 @@ export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number 
   orbits: { standard: 40, hard: 30 },
   jobSlowdown: 1.5,
 };
+
+/**
+ * The Greenhouse's crop (#237, rule R20): the first takes this many orbits to grow, then it gives food every orbit.
+ * A full orbit without power or water kills it. While it grows it drinks water from the Greenhouse's network,
+ * makes a little oxygen and takes in some CO2 (kg a day): plants, not a scrubber, so a fraction of crew needs.
+ */
+export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 2, oxygenPerDay: 0.4, co2PerDay: 0.5 } as const;
 
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
@@ -1207,6 +1252,8 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "data-storage": { mass: 30, price: 0.5 },
   // ISS micrometeoroid panels run to a few hundred kg a module (E11).
   shielding: { mass: 300, price: 3 },
+  // Built into the Greenhouse (#237): what a replacement would cost, though it comes only with the module.
+  "grow-lights": { mass: 400, price: 4 },
 };
 
 /** Modules arrive on vehicles that can carry them (later). */
@@ -1218,6 +1265,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   habitat: { mass: 15000, price: 90 },
   "life-support": { mass: 8000, price: 50 },
   lab: { mass: 14000, price: 80 },
+  // The size of a lab, its racks planted (#237).
+  greenhouse: { mass: 14000, price: 70 },
   truss: { mass: 6000, price: 25 },
   // Like the ISS's Quest airlock, about 6 tonnes.
   airlock: { mass: 6000, price: 30 },
@@ -1796,7 +1845,7 @@ export interface Unlock {
   equipment?: EquipmentTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1845,6 +1894,15 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     orbits: 0,
     module: "lab",
   },
+  // Chapter 6 (#237): food grown aboard.
+  greenhouse: {
+    name: "Greenhouse",
+    description: "A module of crops under grow lights: with power and water it feeds about 2 crew, every orbit once the first crop is grown.",
+    chapter: 6,
+    price: 40,
+    orbits: 5,
+    module: "greenhouse",
+  },
 };
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
@@ -1886,6 +1944,8 @@ export type Milestone =
   | { kind: "blocFavoured"; label: string }
   /** A Breakthrough delivered (#174). */
   | { kind: "breakthrough"; label: string }
+  /** A first harvest from a Greenhouse (#237). */
+  | { kind: "harvested"; label: string }
   /**
    * Public interest held at this many points or more for this many orbits in a row (#176); with
    * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
@@ -2033,10 +2093,11 @@ export const CHAPTERS: Chapter[] = [
       "Build them, then run the station for 30 orbits in a row with no supplies from Earth. Crew, modules and equipment can still fly up; food, water, spare parts and extinguishers can't.",
       "Long stays are now part of the job, and they wear people down. From today the station keeps count of how long each of your crew has been aboard: past a point they're fatigued and work slower, until a crew rotation sends them home.",
     ],
-    // The milestones arrive with the Greenhouse, Harvester and Workshop (#237 onwards); until then the chapter can't finish.
-    milestones: [],
+    // More milestones arrive with the Harvester and Workshop (#238 onwards) and the run (#242).
+    milestones: [{ kind: "harvested", label: "Harvest a first crop from a Greenhouse" }],
     publicInterest: 10,
     guide: [
+      { title: "Develop the Greenhouse", text: "Open Research and develop the Greenhouse. Then order one in the Launches planner, dock it and let crew hook it up. Give it power, cooling and water: its first crop takes 4 orbits." },
       { title: "Watch for Fatigue", text: "Click a module with crew: the inspector lists who is aboard and for how many orbits. Past the limit they're marked fatigued and their jobs go slower." },
       { title: "Rotate the tired", text: "In the Launches planner, add crew and tick Crew rotation. When they dock, the Crew rotation Decision lists the old crew, most fatigued first: pick who goes home." },
     ],

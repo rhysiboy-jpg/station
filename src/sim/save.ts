@@ -36,6 +36,7 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
+import type { Crop } from "./greenhouse";
 import {
   absentAs,
   amount,
@@ -426,6 +427,9 @@ const CAMPAIGN: Fields<Campaign> = {
   // Fatigue (#236): none before chapter 6.
   fatigueSince: optional(wholeNumber),
   fatigueNoticed: optional(boolean),
+  // Greenhouses (#237): none before chapter 6.
+  crops: optional(recordOf(shape<Crop>({ grown: wholeNumber, dry: wholeNumber }))),
+  harvests: optional(wholeNumber),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),

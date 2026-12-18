@@ -34,6 +34,7 @@ import {
   STAND_DOWN,
   SCRUBS,
   FATIGUE,
+  GREENHOUSE,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -69,6 +70,7 @@ const ROLES = {
   records: { fields: ["dataStorage"], mount: "internal", priority: 4 },
   protection: { fields: ["shields"], mount: "external", priority: 1 },
   publicity: { fields: ["answersDisinformation"], mount: "external", priority: 4 },
+  growing: { fields: ["foodPerOrbit"], mount: "internal", priority: 2 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {
@@ -136,7 +138,8 @@ describe.each(modules)("module %s", (_id, type) => {
 
   it("M3: pressurised if and only if it has volume, crew room and fans", () => {
     expect(type.volume > 0).toBe(type.pressurised);
-    expect(type.maxCrew > 0).toBe(type.pressurised);
+    // ...except a module its built-in equipment fills (the Greenhouse, #237): pressurised, with no crew room.
+    expect(type.maxCrew > 0).toBe(type.pressurised && !type.builtIn);
     expect(type.capacity.air > 0).toBe(type.pressurised);
   });
 
@@ -437,6 +440,32 @@ describe("scrubbed launches (rule R18)", () => {
   });
 });
 
+describe("built-in equipment (rule E12)", () => {
+  it("comes only with a module that names it, fills one of its slots, and can't be ordered", () => {
+    const named = modules.flatMap(([, t]) => [...(t.builtIn ?? [])]);
+    for (const [id, type] of equipment) expect(named.includes(id as never)).toBe(type.builtIn === true);
+    for (const [, t] of modules) expect((t.builtIn ?? []).length).toBeLessThanOrEqual(t.slots);
+    for (const id of named) expect(EQUIPMENT_TYPES[id].mount).toBe("internal");
+  });
+});
+
+describe("the Greenhouse (rule R20)", () => {
+  it("is a chapter 6 unlock whose grow lights draw heavily and feed about 2 crew, the first crop in 4 orbits", () => {
+    expect(UNLOCKS.greenhouse).toMatchObject({ chapter: 6, module: "greenhouse" });
+    expect(MODULE_TYPES.greenhouse.maxCrew).toBe(0);
+    expect(MODULE_TYPES.greenhouse.builtIn).toEqual(["grow-lights"]);
+    const lights = EQUIPMENT_TYPES["grow-lights"];
+    // The heaviest draw of any piece of equipment.
+    for (const [, type] of equipment) expect(lights.draw).toBeGreaterThanOrEqual(type.draw);
+    const perOrbitFor2 = (2 * CREW.foodPerDay) / ORBITS_PER_DAY;
+    expect(lights.foodPerOrbit).toBeCloseTo(perOrbitFor2, 1);
+    expect(GREENHOUSE.firstCropOrbits).toBe(4);
+    expect(GREENHOUSE.dieAfterOrbits).toBe(1);
+    expect(GREENHOUSE.oxygenPerDay).toBeLessThan(CREW.oxygenPerDay);
+    expect(CHAPTERS[5]?.milestones[0]).toMatchObject({ kind: "harvested" });
+  });
+});
+
 describe("fatigue (rule R19)", () => {
   it("starts at chapter 6's opening, comes sooner on Hard, and slows jobs without stopping them", () => {
     expect(FATIGUE.orbits.standard).toBe(40);
@@ -618,8 +647,7 @@ describe("chapters (rule S2)", () => {
       expect(p).toMatch(/^[A-Z].*[.!]$/);
       expect(p.length).toBeLessThanOrEqual(260);
     }
-    // Chapter 6's milestones come with the self-sufficient run (#242); until then it has none, and can't finish.
-    if (_n !== 6) expect(c.milestones.length).toBeGreaterThan(0);
+    expect(c.milestones.length).toBeGreaterThan(0);
     for (const m of c.milestones) expect(m.label).toMatch(/^[A-Z]/);
     expect(c.publicInterest).toBeGreaterThan(0);
     expect(c.guide.length).toBeGreaterThan(0);

@@ -15,6 +15,7 @@ import {
   type Station,
 } from "../src/sim";
 import { stepChapters } from "../src/sim/chapters";
+import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
@@ -1041,4 +1042,19 @@ test("in chapter 6, the inspector shows who is fatigued, and the planner offers 
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toBeChecked();
+});
+
+test("in chapter 6, the inspector shows a Greenhouse's crop and its built-in grow lights (#237)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // A Greenhouse below the life support module, its first crop a quarter grown.
+  const id = start.nextModuleId;
+  const greenhouse = newModule(id, { type: "greenhouse", position: { x: 1, y: 6 }, rotation: 0 });
+  const station: Station = { ...start, nextModuleId: id + 1, modules: [...start.modules, greenhouse], campaign: { ...c, chapter: 6, fatigueSince: 0, crops: { [id]: { grown: TICKS_PER_ORBIT, dry: 0 } } } };
+  await load(page, station, "greenhouse.json");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector h2")).toHaveText("Greenhouse");
+  await expect(page.locator("#inspector [data-crop]")).toContainText("first food in 3 orbits");
+  await expect(page.locator("#inspector")).toContainText("Grow lights");
+  await expect(page.locator("#inspector")).toContainText("0.23 kg of food an orbit");
 });
