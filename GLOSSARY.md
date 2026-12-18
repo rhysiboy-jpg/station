@@ -80,7 +80,7 @@ Something that is produced, stored and consumed: power, heat, air, water and dat
 _Avoid_: Material, commodity
 
 **Supplies**:
-The consumables crew live on that must be **Launched** from Earth until the station can make them: water and food.
+The consumables crew live on that must be **Launched** from Earth until the station can make them: water, food, **Spare parts** and **Extinguishers**.
 _Avoid_: Provisions, consumables (in player-facing text)
 
 **Network**:
@@ -135,7 +135,7 @@ A free-building mode with no economy pressure. The prototype is a sandbox.
 The long mode that grows one **Station** in a chosen starting **Orbit** type, through **Chapters** ending in self-sufficiency. It shares the **Sandbox**'s simulation and adds money, **Launches**, **Contracts** and **Installing**.
 
 **Chapter**:
-A stage of the **Campaign**, completed by reaching its **Milestones**, such as "first crew" or "a working science station". The last is a self-sufficient station; play can continue after it.
+A stage of the **Campaign**, completed by reaching its **Milestones**, such as "first crew" or "a working science station". The last is a self-sufficient station; after it comes **Campaign complete** and **Free play**.
 _Avoid_: Level, act, era
 
 **Milestone**:
@@ -262,6 +262,10 @@ _Avoid_: Hold contract, maintenance contract
 A **Contract** to have something done by a deadline, such as two antennas fitted and working. It's met the moment it's done, and what was built stays.
 _Avoid_: Construction contract, delivery contract
 
+**Relay contract**:
+A **Contract**, only in geostationary orbit, to keep antenna downlink spare for others' signals for a number of **Orbits**.
+_Avoid_: Comms contract, broadcast contract
+
 **Host contract**:
 A **Contract** to look after a **Visiting payload** or **Visitors** while they're docked: keeping a payload powered, cool and in touch with Earth, or giving visitors a bed each. Its sponsor launches them free.
 _Avoid_: Hosting job
@@ -359,16 +363,40 @@ An unlockable **Module** that grows part of the crew's food, using water and pow
 _Avoid_: Farm, garden
 
 **Harvester**:
-An unlockable craft that brings ice and ore from a nearby body to the **Station** on a schedule. It isn't flown by the player.
+An unlockable craft that brings ice and **Ore** from a nearby body to the **Station** on a schedule, docking at a free **Docking port**. It isn't flown by the player.
 _Avoid_: Miner, mining ship
 
 **Workshop**:
-An unlockable **Module** that makes **Spare parts** from the **Harvester**'s ore.
+An unlockable **Module** that makes **Spare parts** from the **Harvester**'s **Ore**, and **Extinguishers** from spare parts.
 _Avoid_: Factory, fabricator
 
+**Ore**:
+Rock the **Harvester** brings, kept in the **Cargo hold** until the **Workshop** turns it into **Spare parts**.
+_Avoid_: Minerals, regolith
+
 **Self-sufficient**:
-A **Station** that runs for a set number of **Orbits** without any **Supplies** **Launch**: food from **Greenhouses**, water from recycling and the **Harvester**, **Spare parts** from the **Workshop**. Reaching it completes the last **Chapter**.
+A **Station** that runs for a set number of **Orbits** without any **Supplies** **Launch**: food from **Greenhouses**, water from recycling and the **Harvester**, **Spare parts** from the **Workshop**. Launches of crew, **Modules** or **Equipment** alone don't break it. Reaching it completes the last **Chapter**.
 _Avoid_: Independent, autonomous
+
+**Campaign complete**:
+The screen shown when the last **Chapter** is finished, with the run's record.
+_Avoid_: Victory, ending
+
+**Free play**:
+Carrying on with the same **Station** after **Campaign complete**, with no more **Milestones**.
+_Avoid_: Endless mode, post-game
+
+**Fatigue**:
+How worn down a crew member is from a long stay aboard, counted in **Orbits** aboard. Past a threshold their **Jobs** go slower. Sending them home in a **Crew rotation** ends it.
+_Avoid_: Tiredness, stress, health
+
+**Control centre**:
+An unlockable **Module** that sets each system it reaches over the data **Network** to Normal, Boost or Economy. Boost adds **Wear**.
+_Avoid_: Control room, bridge, Mission control (which is on Earth)
+
+**Scrubbed launch**:
+A **Launch** that weather or a fault holds on the ground until the next **Launch window**. Nothing is lost.
+_Avoid_: Delay, cancelled launch
 
 **Unlock**:
 A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by a **Contract**, **Chapter** or **Public interest**. It must then be developed for **Money** before it can be bought.

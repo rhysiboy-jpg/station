@@ -358,7 +358,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come**, from the arc and the first campaign build's "later" list: chapters 3 to 5 (wear, debris, damage and spare parts; controversial contracts and breakthroughs; greenhouse, harvester and workshop); partners; Easy and Hard; other orbits; long-stay crew effects (which would bring crew rotation back).
+**Still to come** (updated 2026-12-18; chapters 3 to 5 and the Partners as Blocs are built): chapter 6 (the Greenhouse, Harvester and Workshop, Partner unlocks), the Control centre, long-stay crew effects, scrubbed launches, Easy and Hard tuning, and geostationary orbit. See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -663,6 +663,49 @@ Built (#204): chapter 2 pacing. Chapter 2 was mostly fast-forwarding: 113 orbits
 - **The autopilot plays more like a player**, which the shorter campaign needed: it moves crew into an empty lab from wherever they are if the habitat is offline (it only looked in the habitat, so the racks went untended); it keeps 100 kg of spare parts through chapter 3 (60 wasn't enough to patch a large leak and two small ones from one debris pass); it patches small leaks first; it turns down controversial work from chapter 4, when interest is a milestone; and in chapter 5 it takes public interest where a reward offers the choice.
 - **Pace and money.** Chapters 1 and 2 are done by orbit 63 (was 119), chapter 3 by 112, chapter 4 by 154, and chapter 5 by 199, 45 orbits after chapter 4, with $206.5M: still under three module carriers (#203).
 
+## Chapter 6 and after (design session, 2026-12-18)
+
+Everything left in the design after chapter 5, settled before any tickets. Decided in rounds; later rounds fill in numbers.
+
+Round 1:
+
+- **Chapter 6, Self-sufficient, is the last chapter.** Completing it shows a **Campaign complete** screen with the run's record, then the player may carry on in **Free play**: the same station, no more milestones.
+- **Only supplies launches break self-sufficiency.** A launch carrying food, water, **Spare parts** or **Extinguishers** resets the count. Launches of crew, modules or equipment alone may still fly, so the player can still grow and rotate.
+- **Fatigue** arrives in chapter 6: it rises the longer crew stay aboard, past a threshold it slows their **Jobs**, and a **Crew rotation** clears it. One number, one effect, so rotation matters again without a health model.
+- **The Control centre** stays, as a chapter 6 **Unlock** developed like any other. It is a module that sets each system it reaches over the data network to Normal, Boost or Economy; Boost costs extra **Wear**. No per-crew skill bonus.
+- **Other orbits come after the first campaign.** Geostationary is the only new one, offered at New campaign once a campaign has been completed. Dawn-dusk, lunar orbit and Lagrange points stay deferred.
+- **Scrubbed launches**: weather or a technical fault slips a launch to the next window, with news; nothing is lost. Seeded like other causes: never on Easy, sometimes on Standard, more often on Hard, from chapter 2.
+- **Easy and Hard get one tuning pass after chapter 6**, measured by the autopilot on each difficulty: Easy is won with a wide margin, Standard stays as it is, Hard is won by the autopilot on at least one of the three seeds.
+- **Partner unlocks**: each **Bloc**'s Favoured **Standing** brings a discount on one chapter 6 unlock and one exclusive, better tier of a piece of equipment.
+
+Round 2 (numbers are starting points for the tuning pass):
+
+- **The run is 30 orbits.** Its count starts once a **Greenhouse** has harvested, the **Harvester** has delivered and a **Workshop** is built; a supplies launch lifting off sets it back to zero. The milestone reads "12 of 30 orbits without a supplies launch".
+- **Chapter 6's milestones**, in order: a first harvest from a Greenhouse; a first Harvester delivery; first **Spare parts** made in a Workshop; the 30-orbit run.
+- **Greenhouse**: a module (developed, launched, docked, hooked up) that takes power, water and heat rejection and gives food, a little oxygen and takes in some CO2. One feeds 2 crew. The first crop takes 4 orbits, then food lands in the hold every orbit. A full orbit without power or water kills the crop, which starts again. A heavy power draw makes its place on the power and thermal networks matter. No tending job.
+- **Harvester**: a chapter 6 **Unlock** with no module. Every 6 orbits it docks at a free **Docking port** with 60 kg of water (as ice) and 40 kg of **Ore**. With no free port it waits an orbit, then leaves without delivering, with news: keep a port free.
+- **Workshop**: makes Spare parts from Ore, kg for kg, about 5 kg an orbit, while powered with a crew member aboard. "Make an extinguisher" is a Job using 10 kg of Spare parts. No separate better-recycler unlock.
+- **Fatigue is per crew member**: each counts their orbits aboard; from 40 they are fatigued and their Jobs take 1.5 times as long. A **Crew rotation** sends home the crew the player picks. The Crew panel shows each person's orbits aboard. Crowding doesn't speed it, for now.
+- **Control centre**: the setting is per module, in the inspector, and applies to every piece of Equipment with an output (life support, recyclers, Greenhouses, the Workshop) on its data network; never experiment racks or antennas. Boost: output, draw and wear +25%. Economy: output −25%, draw −40%, wear halved. Needs power, not crew.
+- **Scrubbed launches**: 0% of launches on Easy, 10% on Standard, 20% on Hard; never twice in a row for one launch; never during a **Launch stand-down**. The news gives the reason. Contract deadlines are not extended.
+- **Geostationary**: the same six chapters. Launches cost 3 times as much, windows every 8 orbits; no **Eclipse**; radiators lose a third of their capacity to the sun; **Fatigue** rises 1.5 times as fast (radiation); half the **Debris strikes**; a new contract kind, **Relay contracts**, pays for keeping antenna downlink spare for a run of orbits.
+- **Partner unlocks**: the Aster Accord gives the Greenhouse at half its development cost and an exclusive Closed-loop recycler (98% water recovery); the Talon Compact gives the Workshop at half cost and an exclusive Hardened life support (half the wear).
+- **Campaign complete** shows orbits taken, difficulty, seed, money at the end, peak public interest, contracts completed, Breakthroughs and the Favoured bloc, kept as a personal best per difficulty, and says geostationary is now open at New campaign. **Free play** keeps the board, wear and damage, with no milestones.
+- **Chapter 6's unlocks** (Greenhouse, Harvester, Workshop, Control centre) are all offered when it opens, developed for **Money**; prices come from the tuning pass, and Partner discounts apply if already Favoured.
+
+Round 3:
+
+- **Fatigue starts at 0 for everyone when chapter 6 opens**; later crew start at 0 when they arrive. It applies in the campaign from chapter 6 and in **Free play**, never in the sandbox or challenges. Threshold: 60 orbits aboard on Easy, 40 on Standard, 30 on Hard, checked in the tuning pass.
+- **Supplies arriving from Earth set the run back to zero**, by launch or as a contract's reward in kind; from chapter 6 the board stops offering supplies as a reward, so it can't catch the player out.
+- **What the new modules hold**: the Greenhouse has no slots and no crew; the Workshop has 1 crew place and makes parts only while someone is in it; the Control centre has no slots and no crew and must be on a data network.
+- **Built-in pieces**: the Greenhouse's grow lights and the Workshop's fabricator are **Equipment** that wears, fails, can catch fire and is serviced like any other, which makes Boost a real trade-off.
+- **Chapter 6 opens like the others**: a briefing ("Earth can't fly food up forever"), guided first steps (develop the Greenhouse, dock and hook it up, develop the Harvester and keep a port free, the Workshop), and a public interest reward on completion before **Campaign complete**.
+- **No story contract up front.** The autopilot's pacing count decides whether chapter 6 needs one.
+- **Tested by the three-seed playthrough to Campaign complete**: the autopilot develops and places the Greenhouse, Harvester and Workshop, keeps a port free, staffs the Workshop, rotates its most fatigued crew and stops supplies launches. Chapter 6 aims for 45 to 60 orbits, with the pacing count covering it.
+- **Geostationary starts with twice the money**, and the tuning pass also has the autopilot win Standard geostationary on at least one of the three seeds.
+- **Crew become records**: [ADR 0009](adr/0009-crew-carry-a-record-each.md).
+- **Specs and tickets**: one spec for chapter 6 (with Fatigue, the Control centre and Partner unlocks), one for scrubbed launches, one for geostationary and the tuning pass. Tickets, under one parent issue: scrubbed launches; crew records; Fatigue; Greenhouse; Harvester; Workshop; Control centre; Partner unlocks; chapter 6 opening, run, Campaign complete and Free play, proven winnable; Easy and Hard tuning; geostationary.
+
 ## Deferred
 
 Revisit after the prototype has been played:
@@ -672,6 +715,5 @@ Revisit after the prototype has been played:
 - Individual walking crew.
 - Hand-routed conduits, if shared networks feel too abstract.
 - A real name.
-- Launch delays, weather and scrubbed launches, for scenarios.
-- The **Control centre** (Normal, Boost, Economy), from chapter 3's slice 3c: revisit once chapter 5 has been played.
-- Long-stay crew effects (fatigue, health), which would give crew rotation a purpose beyond changing the mix of **Crew roles**.
+- Long-stay health effects beyond **Fatigue**.
+- Dawn-dusk sun-synchronous orbit, lunar orbit and Lagrange points.
