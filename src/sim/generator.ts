@@ -137,7 +137,7 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
   let freeHardpoints = 0;
   for (const m of joined) {
     for (const e of m.hardpoints) if (e) fitted[e] = (fitted[e] ?? 0) + 1;
-    freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken).length;
+    freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken && !h.inEnvelope).length;
     modules[m.type] = (modules[m.type] ?? 0) + 1;
     warmest[m.type] = warmestOf(station, m.type);
   }

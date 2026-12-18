@@ -234,6 +234,13 @@ export function drawGhost(placement: Placement, valid: boolean): Container {
   return layer;
 }
 
+/** The Centrifuge's spin envelope (#255, R31), shown while placing: cells where nothing but the ring may go. */
+export function drawSpinEnvelope(cells: readonly { x: number; y: number }[]): Graphics {
+  const g = new Graphics();
+  for (const c of cells) g.rect(c.x * CELL + 4, c.y * CELL + 4, CELL - 8, CELL - 8);
+  return g.fill({ color: palette.invalid, alpha: 0.08 }).stroke({ width: 1, color: palette.invalid, alpha: 0.35 });
+}
+
 /** A preview of external equipment about to go on a hardpoint. */
 export function drawEquipmentGhost(hardpoint: PlacedPort, equipment: EquipmentTypeId): Container {
   const layer = new Container();
@@ -427,7 +434,7 @@ function drawConnection(connection: ConnectionOverlay): Container {
   return layer;
 }
 
-const WAIT_LABEL: Record<ModuleWait["kind"], string> = { docking: "DOCKING", "hook-up": "HOOK-UP", unloading: "UNLOAD", handover: "HANDOVER" };
+const WAIT_LABEL: Record<ModuleWait["kind"], string> = { docking: "DOCKING", "hook-up": "HOOK-UP", unloading: "UNLOAD", handover: "HANDOVER", "spin-up": "SPIN-UP" };
 
 /** The side of a module that's joined to the station (its docking side), if any. */
 function sideJoined(station: Station, module: PlacedModule): Side | undefined {

@@ -31,6 +31,8 @@ export interface PlacedModule extends Placement {
   scientists?: number;
   /** Boost or Economy, set through a Control centre (#240); absent for Normal. */
   mode?: "boost" | "economy";
+  /** A Centrifuge ring's spin-up (#255, R31): the tick it's done. Its beds don't count until then. Absent once spun up. */
+  spinUntil?: number;
 }
 
 /** A challenge in progress or finished on this station. */
@@ -185,7 +187,7 @@ export const isOffline = (station: Station, id: ModuleId) => station.offline.inc
 export const offlineCutsNetworks = (station: Station) => DIFFICULTIES[station.difficulty].offlineCutsNetworks;
 
 export const crewOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + m.crew, 0);
-export const bedsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].beds, 0);
+export const bedsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.spinUntil === undefined ? MODULE_TYPES[m.type].beds : 0), 0);
 /** Visitors aboard (#147): they sleep, breathe, eat and drink, but aren't crew. */
 export const visitorsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.visitors ?? 0), 0);
 /** Everyone aboard who needs a bed, air, food and water: crew and visitors. */
@@ -198,7 +200,7 @@ export const occupied = (m: PlacedModule) => m.crew + (m.visitors ?? 0) > 0;
  */
 export const escapeSeatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.hostFor === undefined ? MODULE_TYPES[m.type].seats : 0), 0);
 /** How many more crew a module has room for (#218): none in a visitors' capsule or a payload, and visitors take room. */
-export const crewRoomOf = (m: PlacedModule, crew = m.crew) => (m.hostFor === undefined ? Math.max(0, MODULE_TYPES[m.type].maxCrew - crew - (m.visitors ?? 0)) : 0);
+export const crewRoomOf = (m: PlacedModule, crew = m.crew) => (m.hostFor === undefined && m.spinUntil === undefined ? Math.max(0, MODULE_TYPES[m.type].maxCrew - crew - (m.visitors ?? 0)) : 0);
 
 /** A freshly built module with all its mounts empty. */
 export function newModule(id: ModuleId, placement: Placement): PlacedModule {

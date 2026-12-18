@@ -2,6 +2,7 @@
 // how long until the batteries shed the next tier, how far along each timed
 // wait on a module is (docking, hook-up, unloading, a rotation's handover),
 // and the part readout: whatever is at a grid cell, described in words.
+import { spinUpProgress } from "./centrifuge";
 import { isDamaged } from "./debris";
 import { BATTERY_FLOORS, DOCKING_TICKS, EQUIPMENT_TYPES, HANDOVER_TICKS, MODULE_TYPES, NOMINAL_TEMPERATURE, ORBITS, type EquipmentType, type Priority } from "./content";
 import { hardpointsOf } from "./equipment";
@@ -32,7 +33,7 @@ export function timeToShed(power: PowerReport): { ticks: number; priority: Prior
 /** Something timed happening to a module, and how far along it is. */
 export interface ModuleWait {
   moduleId: ModuleId;
-  kind: "docking" | "hook-up" | "unloading" | "handover";
+  kind: "docking" | "hook-up" | "unloading" | "handover" | "spin-up";
   /** 0 to 1. */
   progress: number;
   /** Ticks left: of time for docking and a handover, of crew work for a hook-up or unloading. */
@@ -53,6 +54,11 @@ export function moduleWaitsOf(station: Station): ModuleWait[] {
     const job = c?.jobs.find((j) => j.moduleId === m.id && (j.kind === "hook-up" || j.kind === "unload"));
     if (job) {
       waits.push({ moduleId: m.id, kind: job.kind === "unload" ? "unloading" : "hook-up", progress: job.progress / job.duration, ticksLeft: job.duration - job.progress });
+      continue;
+    }
+    // A Centrifuge ring spinning up (#255): not a warning, just a wait.
+    if (m.spinUntil !== undefined) {
+      waits.push({ moduleId: m.id, kind: "spin-up", progress: spinUpProgress(station, m), ticksLeft: Math.max(0, m.spinUntil - station.tick) });
       continue;
     }
     const rotation = c?.decisions.find((d) => d.capsuleId === m.id && d.rotation)?.rotation;

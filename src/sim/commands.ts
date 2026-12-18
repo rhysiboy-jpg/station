@@ -389,6 +389,9 @@ function assignCrew(station: Station, command: Extract<Command, { type: "crew" }
   if (command.headcount > 0 && !MODULE_TYPES[module.type].pressurised) {
     return { ok: false, reason: "unpressurised", message: "Crew can only work in pressurised modules." };
   }
+  if (command.headcount > module.crew && module.spinUntil !== undefined) {
+    return { ok: false, reason: "no-room", message: "The Centrifuge ring is still spinning up. Crew can move in once it's done." };
+  }
   const room = MODULE_TYPES[module.type].maxCrew;
   if (command.headcount > room) {
     return { ok: false, reason: "no-room", message: `A ${MODULE_TYPES[module.type].name.toLowerCase()} has room for ${room} crew.` };
@@ -439,6 +442,9 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   // Crew walk through pressurised modules on one air network (#218): not across a truss, nor, on Hard, through an offline module.
   if (!networksOf(station, "air").some((n) => n.moduleIds.includes(from.id) && n.moduleIds.includes(to.id))) {
     return { ok: false, reason: "no-way", message: "There's no way through for crew: it isn't joined to them through pressurised modules." };
+  }
+  if (to.spinUntil !== undefined) {
+    return { ok: false, reason: "no-room", message: "The Centrifuge ring is still spinning up. Crew can move in once it's done." };
   }
   if (crewRoomOf(to) < 1) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };

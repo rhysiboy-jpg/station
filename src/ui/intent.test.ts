@@ -52,6 +52,17 @@ describe("placing and docking", () => {
     expect(clash.hint?.bad).toBe(true);
   });
 
+  it("the Centrifuge (#255): the ring fits only across a Spin hub's far end, and nothing else goes in its envelope, saying why", () => {
+    // A Spin hub below the core node: its Spin port faces (0,3), the ring's middle.
+    const s = ok(applyCommand(createStation(), { type: "place", module: "spin-hub", position: { x: 0, y: 1 }, rotation: 0 }));
+    const ring = intentAt(s, { kind: "place", module: "centrifuge-ring" }, { x: 0, y: 3 }, 0, undefined);
+    expect(ring.hint).toEqual({ text: "Centrifuge ring: click to place, R to rotate." });
+    const inside = intentAt(s, { kind: "place", module: "core-node" }, { x: 3, y: 3 }, 0, undefined);
+    expect(inside.hint).toEqual({ text: "It's in a Spin hub's spin envelope: the Centrifuge ring needs that space clear around it.", bad: true });
+    const elsewhere = intentAt(s, { kind: "place", module: "centrifuge-ring" }, { x: 4, y: 0 }, 0, undefined);
+    expect(elsewhere.hint?.text).toMatch(/joins only a Spin hub's Spin port/);
+  });
+
   it("docking sends dock, then says it's docking and puts the tool down", () => {
     const s = createCampaign(1);
     const i = intentAt(s, { kind: "dock", module: "corridor", arrivalId: 7 }, { x: 0, y: 3 }, 0, undefined);

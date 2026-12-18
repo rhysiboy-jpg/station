@@ -58,7 +58,7 @@ export function unlockReports(station: Station): UnlockReport[] {
 /** The Favoured bloc that discounts an unlock (#241), if any. */
 function partnerOf(station: Station, id: UnlockId): BlocId | undefined {
   const c = station.campaign;
-  return c ? BLOC_IDS.find((b) => BLOCS[b].partner.discounted === id && blocFavoured(c, b)) : undefined;
+  return c ? BLOC_IDS.find((b) => (BLOCS[b].partner.discounted === id || BLOCS[b].partner.capstone === id) && blocFavoured(c, b)) : undefined;
 }
 
 /** $M a Favoured partner bloc takes off developing an unlock (#241, R24). */
@@ -73,7 +73,7 @@ export function discountOn(station: Station, id: UnlockId): number {
 
 /** Whether a module can be ordered: always, unless an unlock gates it and isn't developed yet. */
 export function moduleUnlocked(station: Station, module: ModuleTypeId): boolean {
-  const gate = (Object.keys(UNLOCKS) as UnlockId[]).find((id) => UNLOCKS[id].module === module);
+  const gate = (Object.keys(UNLOCKS) as UnlockId[]).find((id) => UNLOCKS[id].module === module || UNLOCKS[id].alsoModule === module);
   return gate === undefined || unlockStatus(station, gate) === "developed";
 }
 

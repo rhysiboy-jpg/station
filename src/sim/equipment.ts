@@ -3,6 +3,10 @@ import { rememberedByKey } from "./memo";
 import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId } from "./content";
 import { facingCell, footprintOf, hardpointPositionsOf, type GridCell, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
+import { envelopeCells } from "./centrifuge";
+
+/** Why nothing hangs from a hardpoint facing into a Spin hub's envelope (#255, R31). */
+export const SPIN_ENVELOPE_HARDPOINT = "That hardpoint faces into a Spin hub's spin envelope: nothing may hang where the Centrifuge ring turns.";
 
 export type MountRef = { kind: "slot"; index: number } | { kind: "hardpoint"; index: number };
 
@@ -43,6 +47,8 @@ export interface HardpointState extends PlacedPort {
    * nothing can be fitted here until that is removed.
    */
   taken: boolean;
+  /** The cell it faces is in a Spin hub's envelope (#255, R31): nothing may hang there. */
+  inEnvelope: boolean;
 }
 
 /** Who is using a cell: external equipment fitted on some module's hardpoint. */
@@ -76,7 +82,7 @@ function occupiedCells(modules: PlacedModule[]): Set<string> {
   return new Set(modules.flatMap((m) => footprintOf(m).map((c) => `${c.x},${c.y}`)));
 }
 
-function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = new Map<string, CellUser>()): HardpointState[] {
+function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = new Map<string, CellUser>(), envelope = new Map<string, ModuleId>()): HardpointState[] {
   return hardpointPositionsOf(module).map((position, index) => {
     const facing = facingCell(position);
     const user = inUse.get(`${facing.x},${facing.y}`);
@@ -86,6 +92,7 @@ function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = ne
       equipment: module.hardpoints[index] ?? null,
       blocked: occupied.has(`${facing.x},${facing.y}`),
       taken: user !== undefined && !(user.moduleId === module.id && user.index === index),
+      inEnvelope: envelope.has(`${facing.x},${facing.y}`),
     };
   });
 }
@@ -93,7 +100,7 @@ function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = ne
 /** A module's hardpoints with their equipment and whether each is blocked or its cell taken. */
 export function hardpointsOf(station: Station, module: PlacedModule): HardpointState[] {
   const cells = cellsOf(station.modules);
-  return hardpointStates(module, cells.occupied, cells.inUse);
+  return hardpointStates(module, cells.occupied, cells.inUse, envelopeCells(station.modules));
 }
 
 /** The cells modules take and those external equipment uses, worked out once per layout. */
@@ -184,6 +191,9 @@ export function fitEquipment(
   }
   if (mount.kind === "hardpoint" && hardpointsOf(station, module)[mount.index]?.blocked) {
     return { ok: false, reason: "blocked", message: "That hardpoint is blocked by an attached module." };
+  }
+  if (mount.kind === "hardpoint" && hardpointsOf(station, module)[mount.index]?.inEnvelope) {
+    return { ok: false, reason: "blocked", message: SPIN_ENVELOPE_HARDPOINT };
   }
   const user = mount.kind === "hardpoint" ? cellUserFacing(station, module, mount.index) : undefined;
   if (user) {

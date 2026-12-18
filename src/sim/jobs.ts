@@ -10,7 +10,7 @@ import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentT
 import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
 import type { CargoHold } from "./campaign";
-import { equipmentName, hardpointFacing, hardpointsOf, mountKey, type MountRef } from "./equipment";
+import { equipmentName, hardpointFacing, hardpointsOf, mountKey, SPIN_ENVELOPE_HARDPOINT, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
@@ -398,6 +398,7 @@ function mountOf(
   if (kind === "install" && !hardpoint.equipment) {
     if (hardpoint.blocked) return refuse("blocked", "That hardpoint is blocked: another module is attached on that face.");
     if (hardpoint.taken) return refuse("blocked", "Other equipment already hangs in the cell that hardpoint faces.");
+    if (hardpoint.inEnvelope) return refuse("blocked", SPIN_ENVELOPE_HARDPOINT);
   }
   return { module, current: hardpoint.equipment, duration };
 }

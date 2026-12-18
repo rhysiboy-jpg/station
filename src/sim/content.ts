@@ -15,7 +15,8 @@ export interface PortDefinition {
  * New parts join only at ports of their own kind. Ports are module ports
  * unless they say otherwise.
  */
-export type PortKind = "module" | "docking";
+/** A Spin port (#255, R31) joins a Spin hub to its Centrifuge ring, and nothing else. */
+export type PortKind = "module" | "docking" | "spin";
 
 export interface Port extends PortDefinition {
   kind?: PortKind;
@@ -402,6 +403,55 @@ export const MODULE_TYPES = {
     beds: 0,
     maxCrew: 2,
     heatCapacity: 300,
+  },
+  // The Centrifuge (#255, R31), Free play's: a zero-g hub that doesn't rotate, joined to the station on its spin
+  // axis, with the spin motor (3 kW, M7's exception) and a Spin port at its far end for the ring.
+  "spin-hub": {
+    name: "Spin hub",
+    short: "SPIN",
+    width: 1,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south", kind: "spin" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 3,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 40,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 600,
+  },
+  // The Centrifuge's ring, drawn edge-on as a bar across the hub's far end: beds in partial gravity, and nothing
+  // else. It joins only a Spin hub's Spin port, and needs the hub's envelope clear around it (R31).
+  "centrifuge-ring": {
+    name: "Centrifuge ring",
+    short: "RING",
+    width: 7,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [{ x: 3, y: 0, side: "north", kind: "spin" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.7,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 140,
+    waterTank: 0,
+    beds: 8,
+    maxCrew: 8,
+    heatCapacity: 2100,
   },
   // An uncrewed cargo spacecraft, like Cargo Dragon or Cygnus (campaign). It
   // docks at a docking port; its food and water go to the hold at once, crew
@@ -901,8 +951,11 @@ export interface Bloc {
   /** How it speaks: a line for its news. */
   voice: string;
   rival: BlocId;
-  /** Partner unlocks (#241, R24): the chapter 6 unlock it discounts at Favoured, and its exclusive. */
-  partner: { discounted: UnlockId; exclusive: UnlockId };
+  /**
+   * Partner unlocks (#241, R24): the chapter 6 unlock it discounts at Favoured, and its exclusive; in Free play
+   * (#255), its capstone, which it discounts the same way.
+   */
+  partner: { discounted: UnlockId; exclusive: UnlockId; capstone?: UnlockId };
 }
 export const BLOCS: Record<BlocId, Bloc> = {
   aster: {
@@ -917,7 +970,7 @@ export const BLOCS: Record<BlocId, Bloc> = {
     short: "Talon Compact",
     voice: "The Compact prizes results, pays on time, and expects loyalty in return.",
     rival: "aster",
-    partner: { discounted: "workshop", exclusive: "hardened-life-support" },
+    partner: { discounted: "workshop", exclusive: "hardened-life-support", capstone: "centrifuge" },
   },
 };
 
@@ -1674,6 +1727,9 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   airlock: { mass: 6000, price: 30 },
   // Like the ISS's Harmony docking adapters on a small node.
   "docking-node": { mass: 7000, price: 35 },
+  // The Centrifuge (#255): a node with a spin motor and bearing, and a ring as heavy as a module carrier takes.
+  "spin-hub": { mass: 8000, price: 60 },
+  "centrifuge-ring": { mass: 16000, price: 150 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
   // Carries a cargo launch's cargo; its price is the launch's.
@@ -2243,6 +2299,8 @@ export interface Unlock {
   orbits: number;
   /** The module it lets you order, if any. */
   module?: ModuleTypeId;
+  /** A second module it lets you order (#255): the Centrifuge's ring, beside its hub. */
+  alsoModule?: ModuleTypeId;
   /** The equipment it lets you order, if any (#202). */
   equipment?: EquipmentTypeId;
   /** A Partner exclusive (#241, R24): developable only while this bloc is Favoured. */
@@ -2251,7 +2309,7 @@ export interface Unlock {
   freePlay?: true;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit" | "centrifuge";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -2364,7 +2422,25 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     equipment: "exercise-kit",
     freePlay: true,
   },
+  centrifuge: {
+    name: "Centrifuge",
+    description: "A Spin hub and a Centrifuge ring, each on its own module carrier: crew sleeping in the ring tire at half the rate, and fatigued crew there recover. It needs a clear space at an end of the station, and its spin disturbs labs nearby.",
+    chapter: 6,
+    price: 250,
+    orbits: 12,
+    module: "spin-hub",
+    alsoModule: "centrifuge-ring",
+    freePlay: true,
+  },
 };
+
+/**
+ * The Centrifuge (#255, R31). The envelope: `across` cells either side of the ring's middle and `along` cells
+ * either side of its row, the Spin hub's own cells apart (3×9). The ring spins up over `spinUpOrbits` once
+ * joined; crew sleeping in it gain Fatigue at `fatigueRate` (stacking with the Exercise kit), and fatigued crew
+ * there are fresh again after `recoveryOrbits`.
+ */
+export const CENTRIFUGE = { across: 4, along: 1, spinUpOrbits: 4, fatigueRate: 0.5, recoveryOrbits: 10 } as const;
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
 export const ROBOTIC_ARM = { slowdown: 2 } as const;

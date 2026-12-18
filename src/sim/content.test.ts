@@ -15,6 +15,7 @@ import {
   type PortDefinition,
   PUBLIC_INTEREST_EVENTS,
   AMBITIONS,
+  CENTRIFUGE,
   ERAS,
   CAMPAIGN_START,
   FOOD_LOW_ORBITS,
@@ -138,6 +139,8 @@ describe.each(modules)("module %s", (_id, type) => {
     expect(Number.isInteger(type.width) && type.width >= 1).toBe(true);
     expect(Number.isInteger(type.height) && type.height >= 1).toBe(true);
     expect(type.ports.length).toBeGreaterThanOrEqual(1);
+    // Small: up to 2×3, except the Centrifuge ring (#255), drawn edge-on at 7×1.
+    if (type.name !== "Centrifuge ring") expect(Math.max(type.width, type.height) <= 3 && Math.min(type.width, type.height) <= 2).toBe(true);
   });
 
   it("M2: every port and hardpoint sits on its own outer edge, never sharing an edge", () => {
@@ -176,7 +179,11 @@ describe.each(modules)("module %s", (_id, type) => {
 
   it("M12: a spacecraft has a single docking port; a module with docking ports also has module ports", () => {
     const kinds = type.ports.map((p) => ("kind" in p ? p.kind : "module"));
-    for (const kind of kinds) expect(["module", "docking"]).toContain(kind);
+    for (const kind of kinds) expect(["module", "docking", "spin"]).toContain(kind);
+    // Spin ports (#255, R31): the Spin hub has one, beside a module port to join by; the ring has only one.
+    if (kinds.includes("spin")) expect(kinds.filter((k) => k === "spin")).toHaveLength(1);
+    if (kinds.includes("spin") && type.name === "Spin hub") expect(kinds).toContain("module");
+    if (kinds.includes("spin") && type.name !== "Spin hub") expect(kinds).toEqual(["spin"]);
     const spacecraft = kinds.every((k) => k === "docking");
     if (spacecraft) expect(kinds).toHaveLength(1);
     if (spacecraft) expect(type.orderable).toBe(false);
@@ -189,9 +196,10 @@ describe.each(modules)("module %s", (_id, type) => {
     expect(type.buildable).toBe(!["Docking hub", "Cargo ship", "Visiting payload", "Large payload"].includes(type.name));
   });
 
-  it("M7: its own systems draw no more than 0.2 kW per cell; a visiting payload, up to 2 kW", () => {
+  it("M7: its own systems draw no more than 0.2 kW per cell; a visiting payload, up to 2 kW; the Spin hub's motor, 3 kW", () => {
     expect(type.draw).toBeGreaterThanOrEqual(0);
-    expect(type.draw).toBeLessThanOrEqual(["Visiting payload", "Large payload"].includes(type.name) ? 2 : 0.2 * cells + 1e-9);
+    const most = ["Visiting payload", "Large payload"].includes(type.name) ? 2 : type.name === "Spin hub" ? 3 : 0.2 * cells + 1e-9;
+    expect(type.draw).toBeLessThanOrEqual(most);
   });
 });
 
@@ -513,7 +521,8 @@ describe("Partner unlocks (rule R24)", () => {
   it("give each bloc one chapter 6 unlock at half price and one exclusive, better piece", () => {
     expect(PARTNER.discount).toBe(0.5);
     expect(BLOCS.aster.partner).toEqual({ discounted: "greenhouse", exclusive: "closed-loop-recycler" });
-    expect(BLOCS.talon.partner).toEqual({ discounted: "workshop", exclusive: "hardened-life-support" });
+    // The Talon Compact's Free play capstone (#255): the Centrifuge, discounted the same way.
+    expect(BLOCS.talon.partner).toEqual({ discounted: "workshop", exclusive: "hardened-life-support", capstone: "centrifuge" });
     for (const bloc of ["aster", "talon"] as const) {
       const { discounted, exclusive } = BLOCS[bloc].partner;
       expect(UNLOCKS[discounted].chapter).toBe(6);
@@ -523,6 +532,20 @@ describe("Partner unlocks (rule R24)", () => {
     expect(EQUIPMENT_TYPES["closed-loop-recycler"].recovery).toBe(0.98);
     expect(EQUIPMENT_TYPES["hardened-life-support"].wearRate).toBe(0.5);
     expect(EQUIPMENT_TYPES["hardened-life-support"].oxygenPerDay).toBe(EQUIPMENT_TYPES["oxygen-generator"].oxygenPerDay);
+  });
+});
+
+describe("The Centrifuge (rule R31)", () => {
+  it("is in data: a Free play unlock gating both parts, each filling a module carrier, the Talon Compact's capstone", () => {
+    expect(UNLOCKS.centrifuge).toMatchObject({ price: 250, orbits: 12, module: "spin-hub", alsoModule: "centrifuge-ring", freePlay: true });
+    expect(BLOCS.talon.partner.capstone).toBe("centrifuge");
+    for (const part of ["spin-hub", "centrifuge-ring"] as const) {
+      expect(MODULE_COSTS[part].mass).toBeLessThanOrEqual(LAUNCH_VEHICLES["module-carrier"].massLimit);
+      expect(MODULE_TYPES[part]).toMatchObject({ slots: 0, hardpoints: [], orderable: true, buildable: true });
+    }
+    expect(MODULE_TYPES["spin-hub"]).toMatchObject({ width: 1, height: 2, beds: 0, draw: 3 });
+    expect(MODULE_TYPES["centrifuge-ring"]).toMatchObject({ width: 7, height: 1, beds: 8 });
+    expect(CENTRIFUGE).toEqual({ across: 4, along: 1, spinUpOrbits: 4, fatigueRate: 0.5, recoveryOrbits: 10 });
   });
 });
 
@@ -774,7 +797,7 @@ describe("unlocks (rule U2)", () => {
 
   it("every module the campaign can't start with is behind an unlock, except spacecraft, the docking hub and a story contract's module", () => {
     const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "payload", "large-payload", "expandable", "docking-hub"];
-    const gated = Object.values(UNLOCKS).flatMap((u) => (u.module ? [u.module] : []));
+    const gated = Object.values(UNLOCKS).flatMap((u) => [...(u.module ? [u.module] : []), ...(u.alsoModule ? [u.alsoModule] : [])]);
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });
 });

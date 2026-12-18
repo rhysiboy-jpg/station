@@ -83,7 +83,7 @@ export function freeHardpointFacing(
   for (const module of station.modules) {
     for (const hardpoint of hardpointsOf(station, module)) {
       const f = facingCell(hardpoint);
-      if (f.x === cell.x && f.y === cell.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken) free.push({ module, hardpoint });
+      if (f.x === cell.x && f.y === cell.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken && !hardpoint.inEnvelope) free.push({ module, hardpoint });
     }
   }
   const wanted = side && side in OPPOSITE_SIDE ? OPPOSITE_SIDE[side as keyof typeof OPPOSITE_SIDE] : undefined;

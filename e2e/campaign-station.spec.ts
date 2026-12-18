@@ -1188,3 +1188,21 @@ test("in Free play, Research offers the Exercise kit, and the inspector says whe
   const research = await win(page, "development");
   await expect(research).toContainText("Exercise kit");
 });
+
+test("in Free play, the Centrifuge ring spins up with a progress line, and Research offers the Centrifuge (#255)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 300 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 56 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras: { next: { id: "launch-boom" as const, at: 400 * TICKS_PER_ORBIT }, drawn: 1 } };
+  // A Spin hub above the truss, and its ring halfway through spinning up.
+  const hub = { id: 10, type: "spin-hub" as const, position: { x: 0, y: -5 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 0 };
+  const ring = { id: 11, type: "centrifuge-ring" as const, position: { x: -3, y: -6 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 0, spinUntil: tick + 2 * TICKS_PER_ORBIT };
+  await load(page, { ...start, tick, modules: [...start.modules, hub, ring], nextModuleId: 12, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "centrifuge.json");
+  await clickCell(page, 2, -6);
+  await expect(page.locator("#inspector h2")).toHaveText("Centrifuge ring");
+  await expect(page.locator("#inspector [data-spin-up]")).toContainText("Spinning up · 50%");
+  await expect(page.locator("#inspector")).toContainText("Its beds can be used once it's spun up.");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Centrifuge");
+});

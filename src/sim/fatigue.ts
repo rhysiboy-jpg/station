@@ -3,7 +3,8 @@
 // whichever is later. Past a threshold (by difficulty) they are fatigued, and
 // a job they work on takes longer. A crew rotation sends them home; the crew
 // who replace them start fresh. Never in the sandbox or before chapter 6.
-import { EQUIPMENT_TYPES, EXERCISE, FATIGUE, ORBITS, type EquipmentType } from "./content";
+import { CENTRIFUGE, EQUIPMENT_TYPES, EXERCISE, FATIGUE, ORBITS, type EquipmentType } from "./content";
+import { workingRings } from "./centrifuge";
 import type { CrewMember } from "./crewRecords";
 import type { PowerReport } from "./power";
 import { crewOf, type Station } from "./station";
@@ -48,13 +49,39 @@ export const fatigueThreshold = (station: Station): number => Math.round(FATIGUE
 
 export const isFatigued = (station: Station, p: CrewMember): boolean => fatigueRuns(station) && fatigueOrbits(station, p) >= fatigueThreshold(station);
 
-/** One tick of rest (#254): below the full rate, each crew member counts less of this tick towards Fatigue. */
+/** Fatigue's rate for one crew member now: the Exercise kit's (#254), halved again in a working Centrifuge ring (#255). */
+export function memberFatigueRate(station: Station, power: PowerReport, p: CrewMember, rings = workingRings(station)): number {
+  return fatigueRate(station, power) * (rings.has(p.moduleId) ? CENTRIFUGE.fatigueRate : 1);
+}
+
+/**
+ * One tick of rest (#254): below the full rate, each crew member counts less of this tick towards Fatigue. A
+ * fatigued crew member in a working Centrifuge ring (#255, R31) recovers: their count falls to nothing over
+ * `CENTRIFUGE.recoveryOrbits`, and they stay recovering until it has.
+ */
 function rested(station: Station, power: PowerReport): Station {
   const c = station.campaign;
   if (!c || c.fatigueSince === undefined) return station;
-  const rate = fatigueRate(station, power);
-  if (rate >= 1) return station;
-  return { ...station, campaign: { ...c, members: c.members.map((p) => ({ ...p, rest: (p.rest ?? 0) + (1 - rate) })) } };
+  const base = fatigueRate(station, power);
+  const rings = workingRings(station);
+  if (base >= 1 && rings.size === 0 && !c.members.some((p) => p.recovering)) return station;
+  const since = c.fatigueSince;
+  const fallPerTick = fatigueThreshold(station) / CENTRIFUGE.recoveryOrbits;
+  const members = c.members.map((p): CrewMember => {
+    const inRing = rings.has(p.moduleId);
+    if (inRing && (p.recovering || isFatigued(station, p))) {
+      const most = station.tick - Math.max(p.arrived, since);
+      const rest = Math.min(most, (p.rest ?? 0) + 1 + fallPerTick);
+      if (rest >= most) {
+        const { recovering: _done, ...fresh } = p;
+        return { ...fresh, rest };
+      }
+      return { ...p, rest, recovering: true };
+    }
+    const rate = base * (inRing ? CENTRIFUGE.fatigueRate : 1);
+    return rate >= 1 ? p : { ...p, rest: (p.rest ?? 0) + (1 - rate) };
+  });
+  return { ...station, campaign: { ...c, members } };
 }
 
 /** One tick of Fatigue: rest from exercise (#254), and the first time anyone is fatigued, the news explains it, once. */

@@ -146,6 +146,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   AMBITIONS,
   ERAS,
   EXERCISE,
+  CENTRIFUGE,
 } from "./content";
 export type {
   ModuleType,
@@ -224,3 +225,4 @@ export { crewFatigueIn, exerciseNow, fatigueRate, fatigueRuns, fatigueThreshold,
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
 export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";
+export { envelopePreview, hubOf, inSpinEnvelope, ringWorking, spinEnvelope, spinningUp, spinUpProgress, workingRings } from "./centrifuge";

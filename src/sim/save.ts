@@ -212,6 +212,8 @@ function readModule(value: unknown, index: number): PlacedModule {
     ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `modules.${index}.scientists`) }),
     // A Control centre setting (#240).
     ...(m.mode === "boost" || m.mode === "economy" ? { mode: m.mode } : {}),
+    // A Centrifuge ring spinning up (#255).
+    ...(m.spinUntil === undefined ? {} : { spinUntil: wholeNumber(m.spinUntil, `modules.${index}.spinUntil`) }),
   };
 }
 
@@ -969,6 +971,8 @@ function readMember(value: unknown, field: string): CrewMember {
     moduleId: wholeNumber(p.moduleId, `${field}.moduleId`),
     // Rest from exercise (#254): none in older saves.
     ...(p.rest === undefined ? {} : { rest: amount(p.rest, `${field}.rest`) }),
+    // Recovering in a Centrifuge ring (#255).
+    ...(p.recovering === true ? { recovering: true as const } : {}),
   };
 }
 

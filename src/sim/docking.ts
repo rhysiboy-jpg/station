@@ -8,7 +8,8 @@
 // the hold; so does a module's or crew capsule's equipment. A cargo ship's
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
-import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { CARGO_SHIP, CENTRIFUGE, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { RING, spinUpTicks } from "./centrifuge";
 import { claimedCells } from "./equipment";
 import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
 import { dropJobsOn, withHookUp, withUnload } from "./jobs";
@@ -259,7 +260,8 @@ export function finishDocking(station: Station): { station: Station; news: strin
         if (x.id !== m.id) return x;
         if (needsHookUp) return { ...x, attachment: { stage: "hook-up" as const } };
         const { attachment: _done, ...joined } = x;
-        return joined;
+        // A Centrifuge ring (#255, R31) joins spinning up: its beds count once it's done.
+        return x.type === RING ? { ...joined, spinUntil: station.tick + spinUpTicks() } : joined;
       }),
     };
     if (needsHookUp) next = withHookUp(next, m.id);
@@ -313,7 +315,9 @@ export function finishDocking(station: Station): { station: Station; news: strin
       handover ??
         (needsHookUp
           ? `The ${type.name.toLowerCase()} has docked. A hook-up spacewalk will connect its power, cooling, water and data.`
-          : `The ${type.name.toLowerCase()} has docked and is connected.`),
+          : m.type === RING
+            ? `The Centrifuge ring has docked and is connected. It spins up over ${CENTRIFUGE.spinUpOrbits} orbits before its beds can be used.`
+            : `The ${type.name.toLowerCase()} has docked and is connected.`),
     );
   }
   return { station: next, news, water };

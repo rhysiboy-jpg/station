@@ -35,6 +35,7 @@ import {
   stationReadings,
   NOMINAL_PRESSURE_KPA,
   pressureLevel,
+  envelopePreview,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -63,6 +64,7 @@ import {
   CELL,
   drawEquipmentGhost,
   drawGhost,
+  drawSpinEnvelope,
   drawGrid,
   drawModuleOutline,
   drawSpacewalker,
@@ -505,6 +507,10 @@ async function start(): Promise<void> {
     clear(top);
     const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
     const ghost = intent.ghost;
+    // The Centrifuge's spin envelope (#255): shown while placing a module, where it matters.
+    const placing = ghost?.kind === "module" ? ghost.placement : (dockPreview ?? undefined);
+    const envelope = placing ? envelopePreview(station, placing) : [];
+    if (envelope.length > 0) top.addChild(drawSpinEnvelope(envelope));
     if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
     else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
     else if (ghost?.kind === "outline") top.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));
