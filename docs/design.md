@@ -678,6 +678,21 @@ Round 1:
 - **Easy and Hard get one tuning pass after chapter 6**, measured by the autopilot on each difficulty: Easy is won with a wide margin, Standard stays as it is, Hard is won by the autopilot on at least one of the three seeds.
 - **Partner unlocks**: each **Bloc**'s Favoured **Standing** brings a discount on one chapter 6 unlock and one exclusive, better tier of a piece of equipment.
 
+Round 2 (numbers are starting points for the tuning pass):
+
+- **The run is 30 orbits.** Its count starts once a **Greenhouse** has harvested, the **Harvester** has delivered and a **Workshop** is built; a supplies launch lifting off sets it back to zero. The milestone reads "12 of 30 orbits without a supplies launch".
+- **Chapter 6's milestones**, in order: a first harvest from a Greenhouse; a first Harvester delivery; first **Spare parts** made in a Workshop; the 30-orbit run.
+- **Greenhouse**: a module (developed, launched, docked, hooked up) that takes power, water and heat rejection and gives food, a little oxygen and takes in some CO2. One feeds 2 crew. The first crop takes 4 orbits, then food lands in the hold every orbit. A full orbit without power or water kills the crop, which starts again. A heavy power draw makes its place on the power and thermal networks matter. No tending job.
+- **Harvester**: a chapter 6 **Unlock** with no module. Every 6 orbits it docks at a free **Docking port** with 60 kg of water (as ice) and 40 kg of **Ore**. With no free port it waits an orbit, then leaves without delivering, with news: keep a port free.
+- **Workshop**: makes Spare parts from Ore, kg for kg, about 5 kg an orbit, while powered with a crew member aboard. "Make an extinguisher" is a Job using 10 kg of Spare parts. No separate better-recycler unlock.
+- **Fatigue is per crew member**: each counts their orbits aboard; from 40 they are fatigued and their Jobs take 1.5 times as long. A **Crew rotation** sends home the crew the player picks. The Crew panel shows each person's orbits aboard. Crowding doesn't speed it, for now.
+- **Control centre**: the setting is per module, in the inspector, and applies to every piece of Equipment with an output (life support, recyclers, Greenhouses, the Workshop) on its data network; never experiment racks or antennas. Boost: output, draw and wear +25%. Economy: output −25%, draw −40%, wear halved. Needs power, not crew.
+- **Scrubbed launches**: 0% of launches on Easy, 10% on Standard, 20% on Hard; never twice in a row for one launch; never during a **Launch stand-down**. The news gives the reason. Contract deadlines are not extended.
+- **Geostationary**: the same six chapters. Launches cost 3 times as much, windows every 8 orbits; no **Eclipse**; radiators lose a third of their capacity to the sun; **Fatigue** rises 1.5 times as fast (radiation); half the **Debris strikes**; a new contract kind, **Relay contracts**, pays for keeping antenna downlink spare for a run of orbits.
+- **Partner unlocks**: the Aster Accord gives the Greenhouse at half its development cost and an exclusive Closed-loop recycler (98% water recovery); the Talon Compact gives the Workshop at half cost and an exclusive Hardened life support (half the wear).
+- **Campaign complete** shows orbits taken, difficulty, seed, money at the end, peak public interest, contracts completed, Breakthroughs and the Favoured bloc, kept as a personal best per difficulty, and says geostationary is now open at New campaign. **Free play** keeps the board, wear and damage, with no milestones.
+- **Chapter 6's unlocks** (Greenhouse, Harvester, Workshop, Control centre) are all offered when it opens, developed for **Money**; prices come from the tuning pass, and Partner discounts apply if already Favoured.
+
 ## Deferred
 
 Revisit after the prototype has been played:

@@ -262,6 +262,10 @@ _Avoid_: Hold contract, maintenance contract
 A **Contract** to have something done by a deadline, such as two antennas fitted and working. It's met the moment it's done, and what was built stays.
 _Avoid_: Construction contract, delivery contract
 
+**Relay contract**:
+A **Contract**, only in geostationary orbit, to keep antenna downlink spare for others' signals for a number of **Orbits**.
+_Avoid_: Comms contract, broadcast contract
+
 **Host contract**:
 A **Contract** to look after a **Visiting payload** or **Visitors** while they're docked: keeping a payload powered, cool and in touch with Earth, or giving visitors a bed each. Its sponsor launches them free.
 _Avoid_: Hosting job
@@ -359,12 +363,16 @@ An unlockable **Module** that grows part of the crew's food, using water and pow
 _Avoid_: Farm, garden
 
 **Harvester**:
-An unlockable craft that brings ice and ore from a nearby body to the **Station** on a schedule. It isn't flown by the player.
+An unlockable craft that brings ice and **Ore** from a nearby body to the **Station** on a schedule, docking at a free **Docking port**. It isn't flown by the player.
 _Avoid_: Miner, mining ship
 
 **Workshop**:
-An unlockable **Module** that makes **Spare parts** from the **Harvester**'s ore.
+An unlockable **Module** that makes **Spare parts** from the **Harvester**'s **Ore**, and **Extinguishers** from spare parts.
 _Avoid_: Factory, fabricator
+
+**Ore**:
+Rock the **Harvester** brings, kept in the **Cargo hold** until the **Workshop** turns it into **Spare parts**.
+_Avoid_: Minerals, regolith
 
 **Self-sufficient**:
 A **Station** that runs for a set number of **Orbits** without any **Supplies** **Launch**: food from **Greenhouses**, water from recycling and the **Harvester**, **Spare parts** from the **Workshop**. Launches of crew, **Modules** or **Equipment** alone don't break it. Reaching it completes the last **Chapter**.
@@ -379,7 +387,7 @@ Carrying on with the same **Station** after **Campaign complete**, with no more 
 _Avoid_: Endless mode, post-game
 
 **Fatigue**:
-How worn down crew are from a long stay aboard. It rises over time; past a threshold their **Jobs** go slower. A **Crew rotation** clears it.
+How worn down a crew member is from a long stay aboard, counted in **Orbits** aboard. Past a threshold their **Jobs** go slower. Sending them home in a **Crew rotation** ends it.
 _Avoid_: Tiredness, stress, health
 
 **Control centre**:
