@@ -372,7 +372,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come** (updated 2026-12-18): nothing from the design sessions; chapters 1 to 6, Campaign complete, Free play, Easy and Hard with Hard's single save, and geostationary orbit are built. See "Chapter 6 and after (design session, 2026-12-18)".
+**Still to come** (updated 2026-12-18; chapters 1 to 6, Campaign complete, Free play, Easy and Hard with Hard's single save, and geostationary orbit are built): Free play's late game. See "Free play's late game (design session, 2026-12-18)". See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -789,6 +789,55 @@ Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a c
 Geostationary takes 120 to 140 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
 
 Built (#248): **Hard's single save**, as part of rule R26 (`singleSave` in `DIFFICULTIES`, Hard only). A Hard campaign's one autosave is overwritten as it plays: it keeps no save from each chapter's start and no backups of recent orbits, and starting one clears an earlier campaign's. Abandoned, it says the campaign is over and offers nothing to go back to; a reload shows the abandoned station. Export is off until Campaign complete, its button saying why, so no copy can be kept to go back to either; Import still loads a file over it once the player confirms. New campaign's Hard choice says so, the mode label adds "one save", and Free play keeps the same save. Easy, Standard and the sandbox keep their chapter saves, backups and Export.
+
+## Free play's late game (design session, 2026-12-18)
+
+Free play after Campaign complete kept the board, wear, damage and Fatigue running, with nothing to aim for. Planetbase's reviews name a repetitive late game as a top complaint (see Inspirations). Decided, in the [Free play late game spec](specs/free-play-late-game.md):
+
+- **Ambitions lead, with eras underneath.** Free play is still reached only through Campaign complete, on the station the player built. There's no endurance score: Free play ends only as the campaign does, with abandonment.
+- **Ambitions:** eight, all shown in Mission and met in any order, with no deadline. Each is recorded with the orbit it was met, and pays a public interest boost and news, but no money, since money piles up in Free play. They're the same on every difficulty and orbit:
+  1. **Full house:** 12 crew aboard at once.
+  2. **Research campus:** lab racks working in 3 labs at once.
+  3. **Cut the cord:** 100 orbits in a row with no supplies from Earth.
+  4. **Even hand:** both blocs at trusted or better at once, held for 10 orbits. Both at favoured would be close to impossible with rivalry.
+  5. **Well rested:** 50 orbits with no crew fatigued.
+  6. **Firehose:** 500 GB sent to Earth within 10 orbits.
+  7. **Grand hotel:** 8 visitors hosted at once.
+  8. **Weathered it:** a whole debris season with no module going offline.
+- **Eras:** each lasts 50 orbits, announced 10 orbits ahead in news and Mission, as the crossing is. They're drawn in a seeded order from a deck of six, with quiet gaps of 0 to 20 orbits between them. They rotate and never stack: variety, not decline.
+
+  | Era | What changes |
+  |---|---|
+  | Launch boom | launches cost 0.7× |
+  | Launch slump | launches cost 1.4× |
+  | Bloc ascendant | one bloc's contracts pay 1.5× |
+  | Debris season | paced strikes come twice as often |
+  | Science rush | experiments pay 2×, other contracts 0.8× |
+  | Supply strike | no cargo launches for 8 orbits mid-era |
+
+  Easy leaves out the debris season and the supply strike. Geostationary orbit uses the same deck, with its own multipliers on top.
+- **Capstone projects,** through Research from Free play's first orbit. Each turns an existing system into a new layout puzzle:
+  - **Centrifuge** ($250M, 12 orbits; the Talon Compact halves it while Favoured). It has two parts:
+    - **Spin hub:** a 1×2 zero-g module that doesn't rotate. It joins the station along the spin axis and carries crew, power, heat, air and water through to the ring. It holds the spin motor, drawing 3 kW, and has no beds, slots or hardpoints.
+    - **Ring:** in the top-down view it's drawn edge-on, as a 1×7 bar across the hub's far end. It has 8 beds in partial gravity, and no slots or external equipment, because it rotates.
+    - **Envelope:** nothing may be placed within a cell of the ring, or beyond it along the axis. That's a 3×9 space kept clear at an end of the station.
+    - **Delivery:** two module carrier launches. The ring docks only to a hub and spins up over 4 orbits after joining, offline but not red meanwhile.
+    - **Effect:** crew sleeping in the ring gain Fatigue at half the rate, and fatigued crew there recover over 10 orbits instead of having to go home.
+    - **Disturbance:** "spin" disturbs any lab joined to the hub, or one module further away.
+
+    Real partial-gravity rings are about 12 to 15 m across (Nautilus-X), 5 to 7 cells. A real 3D ring can come with decks or 3D.
+  - **Deep-space dish** (the Aster Accord halves it): external, taking two hardpoints on a flank face only, never the front. It adds 20 GB/h of downlink, against an antenna's 2 to 3. It draws 3 kW, and its heat needs a radiator on the same module. It's at risk outside like anything else.
+  - **Spaceport** (neither bloc discounts it): a module with 4 docking ports and no beds or slots. Visitors docked there need beds on the modules joined to it. It brings **Tourism contracts**: Host contracts for 4 to 8 visitors that pay well, but cost public interest if visitors are caught in an evacuation.
+  - The **Orbital fuel depot** stays deferred: reboost and fuel would be a new system, not a capstone.
+- **Exercise kit** ($20M, 3 orbits of Research, Free play only, so chapter 6 stays as tuned):
+  - **Size:** 1 internal slot, drawing 0.6 kW, its heat going to its module.
+  - **Effect:** each kit serves 3 crew. With enough kits for everyone aboard, Fatigue comes at 0.75×. It stacks with the ring, to about 0.4×.
+  - **Disturbance:** "exercise" disturbs the lab it's fitted in, or labs joined to its module. ISS exercise machines (T2, CEVIS, ARED) are known for shaking the station, and need vibration isolation for microgravity science.
+  - **Wear:** it wears like other equipment.
+  - **A "gym"** is just a module holding kits.
+- **Record:** the Campaign complete record and the save gain the Ambitions met, with their orbits, and the orbits spent in Free play. There's no separate best: Ambitions aren't a race.
+- **Stations already in Free play** join the late game when they load. Ambitions count from that moment, none are met in hindsight, and the first era is announced 10 orbits ahead.
+- **Proof:** on each of the three seeds, the autopilot meets at least one Ambition and lives through one era change.
 
 ## Deferred
 

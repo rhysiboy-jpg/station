@@ -335,7 +335,7 @@ A piece of science a **Contract** asks for: so many hours of lab work under cond
 _Avoid_: Research (for a single experiment), study
 
 **Disturbance**:
-Activity that spoils an **Experiment** while it lasts: a spacecraft docking or unloading at or beside its lab, a **Spacewalk** from a module beside it, or a crowded lab.
+Activity that spoils an **Experiment** while it lasts: a spacecraft docking or unloading at or beside its lab, a **Spacewalk** from a module beside it, a crowded lab, and in **Free play** a **Centrifuge** spinning or an **Exercise kit** in use nearby.
 _Avoid_: Vibration, noise, interference
 
 **Visiting payload**:
@@ -399,8 +399,44 @@ The screen shown when the last **Chapter** is finished, with the run's record.
 _Avoid_: Victory, ending
 
 **Free play**:
-Carrying on with the same **Station** after **Campaign complete**, with no more **Milestones**.
+Carrying on with the same **Station** after **Campaign complete**, with no more **Milestones**. Its late game is **Ambitions**, met against the changing conditions of **Eras**.
 _Avoid_: Endless mode, post-game
+
+**Ambition**:
+A long-term goal in **Free play**, such as 12 crew aboard at once, met in any order with no deadline. Meeting one raises **Public interest** and is kept in the run's record.
+_Avoid_: Achievement, goal (fine in UI text), quest
+
+**Era**:
+A stretch of 50 **Orbits** in **Free play** with one change to the world, such as cheaper launches or a debris season, announced 10 orbits ahead. Eras come one at a time and never stack.
+_Avoid_: Season (except the debris season era itself), event, phase
+
+**Centrifuge**:
+A **Free play** build in two parts: a zero-g **Spin hub** that joins the **Station**, and a **Centrifuge ring** that spins around it, with beds in partial gravity. It needs a clear space at an end of the station.
+_Avoid_: Gravity ring, wheel, spinner
+
+**Spin hub**:
+The **Centrifuge**'s part that doesn't rotate: it joins the **Station** and carries crew, power, heat, air and water through to the **Centrifuge ring**.
+_Avoid_: Bearing, axle
+
+**Centrifuge ring**:
+The **Centrifuge**'s spinning part, where crew sleep in partial gravity and **Fatigue** comes slower and wears off.
+_Avoid_: Gravity module, spin module
+
+**Deep-space dish**:
+A large antenna, built in **Free play**, on a flank face, with many times an antenna's downlink and a heavy power draw.
+_Avoid_: Big antenna, radio telescope
+
+**Spaceport**:
+A **Free play** **Module** with four **Docking ports** and nothing else, for hosting many **Visitors** at once.
+_Avoid_: Second docking hub, terminal
+
+**Tourism contract**:
+A **Host contract** from **Free play** for four to eight paying **Visitors**. It pays well, and costs **Public interest** if they're caught in an evacuation.
+_Avoid_: Holiday contract, hotel contract
+
+**Exercise kit**:
+**Equipment** in a slot, built in **Free play**, that crew train on: with enough for everyone aboard, **Fatigue** comes slower. Its use is a **Disturbance** to labs nearby.
+_Avoid_: Gym (fine in UI text for a module full of them), treadmill
 
 **Fatigue**:
 How worn down a crew member is from a long stay aboard, counted in **Orbits** aboard. Past a threshold their **Jobs** go slower. Sending them home in a **Crew rotation** ends it.
