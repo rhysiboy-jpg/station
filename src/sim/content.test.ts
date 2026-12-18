@@ -520,6 +520,13 @@ describe("Partner unlocks (rule R24)", () => {
   });
 });
 
+describe("the self-sufficient run (rule R25)", () => {
+  it("is chapter 6's last milestone: 30 orbits without supplies from Earth", () => {
+    expect(CHAPTERS[5]?.milestones.at(-1)).toMatchObject({ kind: "selfSufficient", orbits: 30 });
+    expect(CHAPTERS[5]?.milestones.map((m) => m.kind)).toEqual(["harvested", "harvesterDelivered", "partsMade", "selfSufficient"]);
+  });
+});
+
 describe("fatigue (rule R19)", () => {
   it("starts at chapter 6's opening, comes sooner on Hard, and slows jobs without stopping them", () => {
     expect(FATIGUE.orbits.standard).toBe(40);

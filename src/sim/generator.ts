@@ -78,6 +78,8 @@ export interface Capability {
   spareBeds?: number;
   /** An antenna fitted, for a payload's data link. */
   antenna?: boolean;
+  /** The chapter, from which rewards in kind change (#242). Absent is 1. */
+  chapter?: number;
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -111,6 +113,7 @@ export function capabilityOf(station: Station): Capability {
     publicInterest: c?.publicInterest ?? 0,
     spareBeds: Math.max(0, bedsOf(station.modules) - peopleOf(station.modules)),
     antenna: fitted.includes("antenna"),
+    chapter: c?.chapter ?? 1,
     ...layoutOf(station),
   };
 }
@@ -447,11 +450,13 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     if (unlock) rewardChoices.push({ kind: "discount", unlock, money: halfMillion(Math.min(UNLOCKS[unlock].price, money * 1.5)) });
     // And one in kind, where it makes sense (#148): supplies; a launch credit on bigger pay; a crew member with a bed spare.
     const inKind: RewardChoice[] = [
-      { kind: "supplies", ...REWARDS_IN_KIND.supplies },
+      // ...but no supplies from chapter 6, where they'd set the self-sufficient run back (#242).
+      ...((cap.chapter ?? 1) < 6 ? [{ kind: "supplies" as const, ...REWARDS_IN_KIND.supplies }] : []),
       ...(money >= REWARDS_IN_KIND.minMoneyForLaunch ? [{ kind: "launch" as const, credit: REWARDS_IN_KIND.launchCredit }] : []),
       ...((cap.spareBeds ?? 0) >= 1 ? [{ kind: "crew" as const }] : []),
     ];
-    rewardChoices.push(inKind[Math.floor(draw() * inKind.length)] as RewardChoice);
+    // In chapter 6, small pay with no bed spare leaves nothing in kind to offer.
+    if (inKind.length > 0) rewardChoices.push(inKind[Math.floor(draw() * inKind.length)] as RewardChoice);
   }
   // A demanding payload from a trusted National or Flagship sponsor may be kept as a Prototype (#148).
   if (host?.kind === "payload" && host.module === "large-payload" && tier !== "local" && level >= 1) {

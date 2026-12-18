@@ -2,6 +2,7 @@
 // Milestones are checked every tick and stay met once met; when all are met,
 // the chapter is finished: public interest rises, the news says so, and the
 // next chapter opens with a fresh contract board. Play carries on after the last.
+import { runWaitsFor } from "./selfSufficient";
 import { moveInterest } from "./interest";
 import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
 import { fillBoard } from "./board";
@@ -16,6 +17,7 @@ import { BLOC_IDS, blocFavoured } from "./blocs";
 import { newBreakthroughs, stepBreakthroughs } from "./breakthroughs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
+import { moneyMoved } from "./money";
 
 export interface MilestoneProgress {
   label: string;
@@ -70,6 +72,8 @@ function meets(station: Station, m: Milestone): boolean {
       return (c.harvester?.delivered ?? 0) > 0;
     case "partsMade":
       return (c.partsMade ?? 0) > 0;
+    case "selfSufficient":
+      return c.runSince !== undefined && station.tick - c.runSince >= m.orbits * TICKS_PER_ORBIT;
     case "blocFavoured":
       return BLOC_IDS.some((b) => blocFavoured(c, b));
     case "publicInterest":
@@ -89,10 +93,11 @@ export function openChapter(station: Station, number: number): Station {
   const c = station.campaign;
   const opening = chapterOf(number)?.opening;
   if (!c || !opening) return station;
+  const granted = opening.grant ? moneyMoved(c, { source: "grant", amount: opening.grant.amount, title: opening.grant.title }) : c;
   const opened: Station = {
     ...station,
     campaign: {
-      ...c,
+      ...granted,
       cargo: {
         ...c.cargo,
         spares: (c.cargo.spares ?? 0) + opening.spares,
@@ -137,6 +142,12 @@ export function milestoneProgress(station: Station): MilestoneProgress[] {
   if (!c || !chapter) return [];
   return chapter.milestones.map((m, i) => {
     const met = c.milestonesMet.includes(i);
+    // The self-sufficient run (#242): its count, or what it waits for.
+    if (!met && m.kind === "selfSufficient") {
+      const waits = runWaitsFor(station);
+      const counted = c.runSince === undefined ? 0 : Math.floor((station.tick - c.runSince) / TICKS_PER_ORBIT);
+      return { label: m.label, met, progress: c.runSince === undefined ? `Starts with ${waits.join(" and ")}` : `${counted} of ${m.orbits} orbits without supplies from Earth` };
+    }
     if (met || m.kind !== "interestHeld") return { label: m.label, met };
     const held = c.interestHeldSince === undefined ? 0 : (station.tick - c.interestHeldSince) / TICKS_PER_ORBIT;
     if (m.afterBreakthrough && !breakthroughDelivered(c)) return { label: m.label, met, progress: `Interest is ${Math.floor(c.publicInterest)}: it counts once a Breakthrough is delivered` };

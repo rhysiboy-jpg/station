@@ -346,6 +346,8 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
             equipment: equipment ? { ...c.cargo.equipment, [equipment]: (c.cargo.equipment[equipment] ?? 0) + 1 } : c.cargo.equipment,
           },
           launchCredit: c.launchCredit + (kind.launchCredit ?? 0),
+          // Supplies from Earth set the self-sufficient run back to zero (#242).
+          ...((kind.food || kind.water) && c.runSince !== undefined ? { runSince: tick } : {}),
           crewJoining: c.crewJoining + (kind.crew ?? 0),
           ...(kind.module ? { arrivals: [...c.arrivals, { id: c.nextArrivalId, module: kind.module, reberth: true as const }], nextArrivalId: c.nextArrivalId + 1 } : {}),
         }

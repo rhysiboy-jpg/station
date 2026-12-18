@@ -422,6 +422,10 @@ _Avoid_: Control room, ops centre
 The **Money** paid to the **Station** every **Orbit**, set by **Public interest**, on top of what **Contracts** pay.
 _Avoid_: Income, budget, salary
 
+**Grant**:
+**Money** paid once when a **Chapter** opens, for the projects it asks for: chapter 6's pays for becoming **Self-sufficient**.
+_Avoid_: Bonus, gift
+
 **Launch**:
 Delivery of **Modules**, **Equipment** and **Supplies** from Earth, limited by cost, cargo and launch windows.
 _Avoid_: Resupply (for parts), shipment

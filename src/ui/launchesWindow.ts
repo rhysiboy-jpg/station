@@ -11,6 +11,9 @@ import {
   MODULE_TYPES,
   needsDockingPort,
   scrubsPossible,
+  resetsRun,
+  runMilestone,
+  runOrbits,
   stationReadings,
   TICKS_PER_ORBIT,
   type CampaignReport,
@@ -21,6 +24,7 @@ import {
 } from "../sim";
 import { money } from "./contractCards";
 import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
+import { runWarningFor } from "./runText";
 import { esc } from "./html";
 import { harvesterLine } from "./harvesterText";
 import { renderHtml as render } from "./renderHtml";
@@ -150,6 +154,8 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
       `<dt>Arrives</dt><dd>orbit ${orbitOfTick(arrivalTick(view.window))}</dd>`,
       // Scrubs (#234): said up front, so a margin before a deadline is the player's choice.
       ...(scrubsPossible(station) ? [`<dt></dt><dd class="small muted" id="planner-scrubs">Weather or a fault can hold a launch to the next window.</dd>`] : []),
+      // The self-sufficient run (#242): supplies from Earth set it back to zero when they lift off.
+      ...(resetsRun(station, plan.manifest) ? [`<dt></dt><dd class="warn small" id="planner-run">${esc(runWarningFor(runOrbits(station), runMilestone(station)?.orbits ?? 0))}</dd>`] : []),
       ...(needsDockingPort(plan.manifest)
         ? (() => {
             const free = dockingPortsFreeAt(station, arrivalTick(view.window), plan.launchId ?? undefined);

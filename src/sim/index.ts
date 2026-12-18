@@ -204,6 +204,7 @@ export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } fro
 export { crewMembers, tidyCrew, type CrewMember, type CrewMemberReport } from "./crewRecords";
 export { harvesterReading, stepHarvester, type HarvesterReading } from "./harvester";
 export { isWorkshop, sparesPerOrbitOf, stepWorkshops, whyNotMaking, workshopReading, type WorkshopReading } from "./workshop";
+export { carriesSupplies, resetsRun, runMilestone, runOrbits, runWaitsFor, stepRun } from "./selfSufficient";
 export { controlReaches, hasControlled, isControlled, modeOf, modeReading, setMode, whyNotControlled, type ModeReading, type RunMode } from "./controlCentre";
 export { cropReading, foodPerOrbitOf, stepGreenhouses, whyNotGrowing, type Crop, type CropReading } from "./greenhouse";
 export { crewFatigueIn, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";

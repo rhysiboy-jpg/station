@@ -2128,7 +2128,12 @@ export type Milestone =
    * Public interest held at this many points or more for this many orbits in a row (#176); with
    * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
    */
-  | { kind: "interestHeld"; atLeast: number; orbits: number; afterBreakthrough?: boolean; label: string };
+  | { kind: "interestHeld"; atLeast: number; orbits: number; afterBreakthrough?: boolean; label: string }
+  /**
+   * The self-sufficient run (#242, R25): this many orbits in a row with no supplies from Earth, counted once a
+   * Greenhouse has harvested, the Harvester has delivered and a Workshop is joined.
+   */
+  | { kind: "selfSufficient"; orbits: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -2153,7 +2158,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true; fatigue?: true };
+  opening?: { spares: number; grant?: { amount: number; title: string }; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true; fatigue?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -2268,7 +2273,7 @@ export const CHAPTERS: Chapter[] = [
     briefing: [
       "The station has done everything Earth asked of it. Now Earth asks the hardest thing: to stop needing Earth. Every kilogram of food, water and spare parts still comes up on a rocket, and that can't go on forever.",
       "Four new projects are open to develop: a Greenhouse to grow food, a Harvester to bring ice and ore from a nearby body, a Workshop to turn that ore into spare parts, and a Control centre to run the station's systems harder or gentler.",
-      "Build them, then run the station for 30 orbits in a row with no supplies from Earth. Crew, modules and equipment can still fly up; food, water, spare parts and extinguishers can't.",
+      "Earth pays $450M once, today, toward them: spend it well. Build them, then run the station for 30 orbits in a row with no supplies from Earth. Crew, modules and equipment can still fly up; food, water, spare parts and extinguishers can't.",
       "Long stays are now part of the job, and they wear people down. From today the station keeps count of how long each of your crew has been aboard: past a point they're fatigued and work slower, until a crew rotation sends them home.",
     ],
     // More milestones arrive with the Harvester and Workshop (#238 onwards) and the run (#242).
@@ -2276,6 +2281,7 @@ export const CHAPTERS: Chapter[] = [
       { kind: "harvested", label: "Harvest a first crop from a Greenhouse" },
       { kind: "harvesterDelivered", label: "Take a first Harvester delivery" },
       { kind: "partsMade", label: "Make a first spare part in a Workshop" },
+      { kind: "selfSufficient", orbits: 30, label: "Run 30 orbits without supplies from Earth" },
     ],
     publicInterest: 10,
     guide: [
@@ -2285,6 +2291,8 @@ export const CHAPTERS: Chapter[] = [
       { title: "Watch for Fatigue", text: "Click a module with crew: the inspector lists who is aboard and for how many orbits. Past the limit they're marked fatigued and their jobs go slower." },
       { title: "Rotate the tired", text: "In the Launches planner, add crew and tick Crew rotation. When they dock, the Crew rotation Decision lists the old crew, most fatigued first: pick who goes home." },
     ],
-    opening: { spares: 0, fatigue: true },
+    // Earth pays once for the projects, so it never has to fly supplies up again (#242): set so the autopilot
+    // finishes the chapter in 45 to 60 orbits.
+    opening: { spares: 0, fatigue: true, grant: { amount: 450, title: "the self-sufficiency projects" } },
   },
 ];

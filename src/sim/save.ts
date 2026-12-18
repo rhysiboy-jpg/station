@@ -290,7 +290,7 @@ type Campaign = CampaignState;
  */
 /** One line of an orbit's money (#122). */
 const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
-  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres", "reviews"),
+  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres", "reviews", "grant"),
   amount: finite,
   title: optional(text),
   base: optional(finite),
@@ -437,6 +437,8 @@ const CAMPAIGN: Fields<Campaign> = {
   harvests: optional(wholeNumber),
   // Workshops (#239).
   partsMade: optional(amount),
+  // The self-sufficient run (#242).
+  runSince: optional(wholeNumber),
   // The Harvester (#238): none until it's developed.
   harvester: optional(shape<NonNullable<CampaignState["harvester"]>>({ nextAt: wholeNumber, delivered: wholeNumber })),
   // The Launch stand-down (#168): none in older saves.

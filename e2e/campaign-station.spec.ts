@@ -1115,3 +1115,14 @@ test("in chapter 6, Research shows a Partner exclusive locked until its bloc is 
   await expect(research.locator("[data-exclusive]").first()).toContainText("at Favoured");
   await expect(research).toContainText("needs the Aster Accord at Favoured");
 });
+
+test("in chapter 6, the planner warns that a launch with supplies sets the self-sufficient run back (#242)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // The run has counted 12 orbits.
+  const tick = 20 * TICKS_PER_ORBIT;
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, runSince: 8 * TICKS_PER_ORBIT } }, "run.json");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-run")).toContainText("the self-sufficient run goes back to zero (12 of 30 orbits so far)");
+});
