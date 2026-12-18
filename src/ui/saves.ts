@@ -1,7 +1,7 @@
 // Saves in the browser: autosave to local storage, and export/import as files.
 // Storage can be missing or blocked (private windows, cleared site data), so
 // every access is wrapped and the game carries on without it.
-import { loadStation, orbitOf, saveStation, type LoadResult, type Station } from "../sim";
+import { canExport, keepsOneSave, loadStation, orbitOf, saveStation, type LoadResult, type Station } from "../sim";
 
 const AUTOSAVE_KEY = "orbitwright.autosave";
 const BROKEN_KEY = "orbitwright.autosave.unreadable";
@@ -82,8 +82,18 @@ function writeChapterSave(station: Station): void {
   }
 }
 
-/** Keeps a backup of a running campaign once per orbit; a new campaign clears them. */
+/** Keeps a backup of a running campaign once per orbit; a new campaign clears them. A single-save campaign (#248) keeps none. */
 function writeBackup(station: Station): void {
+  if (keepsOneSave(station)) {
+    // Its one save is the autosave: an earlier campaign's chapter saves and backups go too.
+    try {
+      localStorage.removeItem(CHAPTER_SAVES_KEY);
+      localStorage.removeItem(BACKUPS_KEY);
+    } catch {
+      // Storage blocked: there's nothing kept to clear.
+    }
+    return;
+  }
   writeChapterSave(station);
   if (!station.campaign || station.abandoned) return;
   const orbit = orbitOf(station).orbit;
@@ -134,6 +144,23 @@ export async function importStation(file: File): Promise<LoadResult> {
   return loadStation(text);
 }
 
+/** Why Export is off in a single-save campaign (#248). */
+export const ONE_SAVE = "A Hard campaign keeps one save: Export opens once the campaign is complete.";
+
+const EXPORT_TITLE = "Download this station as a file to keep or share";
+
+/** Turns Export off while a single-save campaign runs (#248), saying why, and back on otherwise. */
+export function showSaveControls(station: Station): void {
+  const button = document.getElementById("export-station") as HTMLButtonElement | null;
+  if (!button) return;
+  const open = canExport(station);
+  if (button.disabled === !open) return;
+  button.disabled = !open;
+  button.title = open ? EXPORT_TITLE : ONE_SAVE;
+  const note = document.getElementById("save-state");
+  if (note && keepsOneSave(station)) note.textContent = "One save, overwritten as you play.";
+}
+
 export interface SaveControlActions {
   current(): Station;
   /** Swap in an imported station. */
@@ -153,10 +180,11 @@ export function bindSaveControls(actions: SaveControlActions): { saveNow(): void
     const ok = writeAutosave(station);
     autosaved = station;
     const note = document.getElementById("save-state");
-    if (note) note.textContent = ok ? "Autosaves in this browser." : "Can't autosave here (browser storage is off). Export to keep your station.";
+    if (note) note.textContent = !ok ? "Can't autosave here (browser storage is off). Export to keep your station." : keepsOneSave(station) ? "One save, overwritten as you play." : "Autosaves in this browser.";
   };
 
   document.getElementById("export-station")?.addEventListener("click", () => {
+    if (!canExport(actions.current())) return actions.say(ONE_SAVE, true);
     exportStation(actions.current());
     actions.say("Station exported.");
   });
@@ -166,6 +194,8 @@ export function bindSaveControls(actions: SaveControlActions): { saveNow(): void
     const chosen = file.files?.[0];
     file.value = "";
     if (!chosen) return;
+    // A single-save campaign (#248) is gone for good once something else is loaded over it.
+    if (keepsOneSave(actions.current()) && !actions.current().abandoned && !window.confirm(`Importing ${chosen.name} replaces this Hard campaign, and it keeps one save: it can't be got back. Import anyway?`)) return;
     const result = await importStation(chosen);
     if (!result.ok) {
       actions.say(`Couldn't import ${chosen.name}: ${result.message}`, true);

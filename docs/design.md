@@ -358,7 +358,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come** (updated 2026-12-18; chapters 3 to 6, Campaign complete, Free play, Easy and Hard, and geostationary orbit are built): Hard's single save. See "Chapter 6 and after (design session, 2026-12-18)".
+**Still to come** (updated 2026-12-18): nothing from the design sessions; chapters 1 to 6, Campaign complete, Free play, Easy and Hard with Hard's single save, and geostationary orbit are built. See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -773,6 +773,8 @@ Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a c
 | Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $326.5M | 318, $752.6M | **378**, $22.4M |
 
 Geostationary takes 120 to 140 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
+
+Built (#248): **Hard's single save**, as part of rule R26 (`singleSave` in `DIFFICULTIES`, Hard only). A Hard campaign's one autosave is overwritten as it plays: it keeps no save from each chapter's start and no backups of recent orbits, and starting one clears an earlier campaign's. Abandoned, it says the campaign is over and offers nothing to go back to; a reload shows the abandoned station. Export is off until Campaign complete, its button saying why, so no copy can be kept to go back to either; Import still loads a file over it once the player confirms. New campaign's Hard choice says so, the mode label adds "one save", and Free play keeps the same save. Easy, Standard and the sandbox keep their chapter saves, backups and Export.
 
 ## Deferred
 

@@ -1097,6 +1097,11 @@ export interface DifficultyLevel {
   worldEvents: boolean;
   /** How fast public interest fades each orbit. */
   interestFade: number;
+  /**
+   * Whether a campaign keeps a single save (#248), overwritten as it plays: no chapter-start saves or backups,
+   * and no Export until Campaign complete.
+   */
+  singleSave: boolean;
 }
 
 export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
@@ -1119,6 +1124,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
     bursts: 0,
     worldEvents: false,
     interestFade: 0.7,
+    singleSave: false,
   },
   /** An offline module's hull still carries power, heat, air and water through to the modules beyond. */
   standard: {
@@ -1134,8 +1140,9 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
     bursts: 1,
     worldEvents: true,
     interestFade: 1,
+    singleSave: false,
   },
-  /** An offline module cuts every network it sits on; less funding, pricier and rarer launches, more damage, shorter grace. */
+  /** An offline module cuts every network it sits on; less funding, pricier and rarer launches, more damage, shorter grace, one save. */
   hard: {
     name: "Hard",
     offlineCutsNetworks: true,
@@ -1149,6 +1156,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
     bursts: 1.25,
     worldEvents: true,
     interestFade: 1,
+    singleSave: true,
   },
 };
 
