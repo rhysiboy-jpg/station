@@ -3,7 +3,7 @@
 // the chapter's guided first steps, which reuse the tour's card and follow the
 // Show hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
-import { CHAPTERS, guideProgress, type AmbitionProgress, type GuideStep, type Station, stationReadings } from "../sim";
+import { CHAPTERS, guideProgress, type AmbitionProgress, type EraReport, type GuideStep, type Station, stationReadings } from "../sim";
 import { recordRows } from "./campaignComplete";
 import { hintsEnabled } from "./hints";
 import { patch } from "./patch";
@@ -43,8 +43,17 @@ export const freePlayText = (orbits: number) =>
 export const ambitionLine = (a: AmbitionProgress): string =>
   a.metOrbit !== null ? `${a.name}: met in orbit ${a.metOrbit}.` : `${a.name}: ${a.goal} (${a.progress ?? ""})`;
 
-/** Free play on the Mission page: the Ambitions, then the campaign's record. */
-function freePlayHtml(station: Station, ambitions: AmbitionProgress[]): string {
+/** The eras in Mission (#253): the one running, with what it changes and the orbits left, and the next once announced. */
+export function eraLines(r: EraReport): string[] {
+  const plural = (n: number) => `${n} orbit${n === 1 ? "" : "s"}`;
+  return [
+    r.current ? `Era: ${r.current.name}. ${r.current.says} ${plural(r.current.orbitsLeft)} left.` : "No era: a quiet stretch.",
+    ...(r.next ? [`Next: ${r.next.name}, in ${plural(r.next.inOrbits)}. ${r.next.says}`] : []),
+  ];
+}
+
+/** Free play on the Mission page: the era, the Ambitions, then the campaign's record. */
+function freePlayHtml(station: Station, ambitions: AmbitionProgress[], eras: EraReport | null): string {
   const complete = station.campaign?.complete;
   if (!complete) return "";
   const met = ambitions.filter((a) => a.metOrbit !== null).length;
@@ -53,6 +62,7 @@ function freePlayHtml(station: Station, ambitions: AmbitionProgress[]): string {
     .join("");
   return (
     `<p class="chapter-title" data-free-play>Free play</p><p class="muted">${freePlayText(complete.orbits)}</p>` +
+    (eras ? `<ul class="milestones" data-eras>${eraLines(eras).map((l) => `<li>${l}</li>`).join("")}</ul>` : "") +
     (ambitions.length > 0
       ? `<p class="small" data-ambitions-count>Ambitions: ${met} of ${ambitions.length} met</p><ul class="milestones" data-ambitions>` +
         ambitions.map((a) => `<li class="${a.metOrbit !== null ? "good" : ""}" data-ambition="${a.id}">${a.metOrbit !== null ? "✓" : "○"} ${ambitionLine(a)}</li>`).join("") +
@@ -126,7 +136,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       // The chapter and its milestones; in Free play (#243), the campaign's end.
       const complete = station.campaign?.complete;
       const html = (complete
-        ? freePlayHtml(station, c.ambitions)
+        ? freePlayHtml(station, c.ambitions, c.eras)
         : c.chapterTitle
         ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
           c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small class="progress">(${m.progress})</small>` : ""}</li>`).join("") +

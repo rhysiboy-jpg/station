@@ -15,6 +15,7 @@ import {
   type PortDefinition,
   PUBLIC_INTEREST_EVENTS,
   AMBITIONS,
+  ERAS,
   CAMPAIGN_START,
   FOOD_LOW_ORBITS,
   ORBITS_PER_DAY,
@@ -539,6 +540,25 @@ describe("Ambitions (rule R28)", () => {
       expect(a.news.startsWith(`${a.name}:`)).toBe(true);
       expect(a).not.toHaveProperty("money");
     }
+  });
+});
+
+describe("Eras (rule R29)", () => {
+  it("are in data, each changing one thing as a multiplier against no era, never stacking; Easy leaves out the two with debris and strikes", () => {
+    expect(ERAS.orbits).toBe(50);
+    expect(ERAS.warningOrbits).toBe(10);
+    expect(ERAS.gapOrbits.min).toBeGreaterThanOrEqual(0);
+    expect(ERAS.gapOrbits.max).toBeGreaterThanOrEqual(ERAS.gapOrbits.min);
+    for (const e of ERAS.deck) {
+      const levers = [e.launchPrice, e.blocPay, e.debris, e.experimentPay ?? e.otherPay, e.cargoStrike].filter((x) => x !== undefined);
+      expect(levers).toHaveLength(1);
+      for (const x of [e.launchPrice, e.blocPay, e.debris, e.experimentPay, e.otherPay]) if (x !== undefined) expect(x).toBeGreaterThan(0);
+      if (e.cargoStrike) expect(e.cargoStrike.fromOrbit + e.cargoStrike.orbits).toBeLessThanOrEqual(ERAS.orbits);
+      expect(e.says).toMatch(/^[A-Z{].*\.$/);
+      expect(e.news).toMatch(/^[A-Z{].*\.$/);
+      expect(e.news.length).toBeLessThanOrEqual(160);
+    }
+    expect(ERAS.deck.filter((e) => e.leftOut?.includes("easy")).map((e) => e.id)).toEqual(["debris-season", "supply-strike"]);
   });
 });
 

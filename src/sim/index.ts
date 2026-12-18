@@ -16,6 +16,7 @@ export { cargoSupplies, dockingPortsFreeAt, dockingSpots, equipmentCount, freeDo
 export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export { campaignRecord } from "./chapters";
+export { eraReport, type EraReport, type EraState } from "./eras";
 export { ambitionProgress, lateGameRuns, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
@@ -143,6 +144,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CROSSING,
   ORBITS,
   AMBITIONS,
+  ERAS,
 } from "./content";
 export type {
   ModuleType,
@@ -181,6 +183,8 @@ export type {
   GuideStep,
   Ambition,
   AmbitionId,
+  Era,
+  EraId,
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";

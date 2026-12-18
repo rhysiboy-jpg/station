@@ -13,6 +13,8 @@ import {
   BREAKTHROUGH,
   AMBITIONS,
   type AmbitionId,
+  ERAS,
+  type EraId,
   type BlocId,
   type ProgrammeId,
   type Contract,
@@ -40,6 +42,7 @@ import {
 import type { CampaignState } from "./campaign";
 import type { Crop } from "./greenhouse";
 import type { LateGameState } from "./ambitions";
+import type { EraState } from "./eras";
 import {
   absentAs,
   amount,
@@ -467,6 +470,15 @@ const CAMPAIGN: Fields<Campaign> = {
       since: wholeNumber,
       met: list(shape<LateGameState["met"][number]>({ id: ambitionId, tick: wholeNumber })),
       heldSince: optional(recordOf(wholeNumber) as Reader<Partial<Record<AmbitionId, number>>>),
+      // The eras (#253): none in a save from before them; they start on loading.
+      eras: optional(
+        shape<EraState>({
+          current: optional(shape<NonNullable<EraState["current"]>>({ id: eraId, at: wholeNumber, bloc: optional(blocId), until: wholeNumber, spoiled: flag })),
+          next: shape<EraState["next"]>({ id: eraId, at: wholeNumber, bloc: optional(blocId), announced: flag }),
+          drawn: wholeNumber,
+          weathered: optional(wholeNumber),
+        }),
+      ),
     }),
   ),
   // The Harvester (#238): none until it's developed.
@@ -667,6 +679,11 @@ function readContract(value: unknown, field: string): Contract {
 /** An Ambition's id (#252), or the file is refused. */
 function ambitionId(v: unknown, field: string): AmbitionId {
   return typeof v === "string" && AMBITIONS.some((a) => a.id === v) ? (v as AmbitionId) : fail(`Part of the save is broken: ${field} isn't an Ambition the game knows.`);
+}
+
+/** An era's id (#253), or the file is refused. */
+function eraId(v: unknown, field: string): EraId {
+  return typeof v === "string" && ERAS.deck.some((e) => e.id === v) ? (v as EraId) : fail(`Part of the save is broken: ${field} isn't an era the game knows.`);
 }
 
 function blocId(v: unknown, field: string): BlocId {

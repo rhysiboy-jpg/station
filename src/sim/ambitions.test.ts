@@ -39,7 +39,7 @@ function crewed(s: Station, crew: number): Station {
 
 describe("Ambitions (#252)", () => {
   it("are in data: each with a name, a goal, a reading, a target and a public interest reward, the same everywhere", () => {
-    expect(AMBITIONS.map((a) => a.id)).toEqual(["full-house", "research-campus", "cut-the-cord", "even-hand"]);
+    expect(AMBITIONS.map((a) => a.id)).toEqual(["full-house", "research-campus", "cut-the-cord", "even-hand", "weathered-it"]);
     for (const a of AMBITIONS) {
       expect(a.target).toBeGreaterThan(0);
       expect(a.publicInterest).toBeGreaterThan(0);
@@ -50,8 +50,8 @@ describe("Ambitions (#252)", () => {
   it("start with Free play: none before carrying on, and every Ambition listed after", () => {
     expect(campaignOf(createCampaign(1))?.ambitions).toEqual([]);
     const s = freePlay();
-    expect(campaign(s).late).toEqual({ since: 300 * ORBIT, met: [] });
-    expect(campaignOf(s)?.ambitions.map((a) => a.name)).toEqual(["Full house", "Research campus", "Cut the cord", "Even hand"]);
+    expect(campaign(s).late).toMatchObject({ since: 300 * ORBIT, met: [] });
+    expect(campaignOf(s)?.ambitions.map((a) => a.name)).toEqual(["Full house", "Research campus", "Cut the cord", "Even hand", "Weathered it"]);
     expect(campaign(s).complete).toMatchObject({ ambitions: [], freePlayOrbits: 0 });
   });
 
@@ -142,7 +142,7 @@ describe("Ambitions (#252)", () => {
     const { ambitions: _a, freePlayOrbits: _f, ...record } = older.complete as NonNullable<typeof older.complete>;
     const loaded = loadStation(saveStation({ ...saved, tick: 400 * ORBIT, campaign: { ...older, complete: record } }));
     if (!loaded.ok) throw new Error(loaded.message);
-    expect(campaign(loaded.station).late).toEqual({ since: 400 * ORBIT, met: [] });
+    expect(campaign(loaded.station).late).toMatchObject({ since: 400 * ORBIT, met: [] });
     // Cut the cord counts from loading, not from the run's start.
     expect(campaignOf(loaded.station)?.ambitions[2]?.progress).toBe("0 of 100 orbits without supplies from Earth");
   });

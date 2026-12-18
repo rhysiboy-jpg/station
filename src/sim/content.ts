@@ -919,8 +919,8 @@ export const BLOCS: Record<BlocId, Bloc> = {
  * difficulty and orbit. Each is judged on one reading: met once it reaches `target` (held for `heldOrbits` orbits,
  * if it has them). Meeting one moves public interest by `publicInterest`, with its `news`, and pays no money.
  */
-export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted";
-export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand";
+export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered";
+export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it";
 export interface Ambition {
   id: AmbitionId;
   name: string;
@@ -971,7 +971,62 @@ export const AMBITIONS: readonly Ambition[] = [
     publicInterest: 10,
     news: "Even hand: both blocs have trusted the station for ten orbits. Commentators call it neutral ground.",
   },
+  {
+    id: "weathered-it",
+    name: "Weathered it",
+    goal: "A whole debris season with no module going offline.",
+    reading: "debrisSeasonsWeathered",
+    target: 1,
+    publicInterest: 10,
+    news: "Weathered it: a whole debris season, and not one module went offline. Insurers take note.",
+  },
 ];
+
+/**
+ * Eras (#253, R29): in Free play, stretches of `orbits` orbits that each change one thing, announced `warningOrbits`
+ * ahead, drawn in a seeded order from the deck with quiet gaps between. They rotate and never stack. Each holds its
+ * multipliers against no era (all ones): a launch vehicle's price, one bloc's contract pay, the pace of paced Debris
+ * strikes, experiments' pay and other contracts' pay; or a strike on cargo launches part way through. Pay is set when
+ * an offer is drawn. `leftOut` names the difficulties that don't draw it.
+ */
+export type EraId = "launch-boom" | "launch-slump" | "bloc-ascendant" | "debris-season" | "science-rush" | "supply-strike";
+export interface Era {
+  id: EraId;
+  name: string;
+  /** What it changes, as Mission says it. `{bloc}` becomes the bloc's name. */
+  says: string;
+  launchPrice?: number;
+  /** One bloc, drawn with the era, has its contracts pay this much. */
+  blocPay?: number;
+  debris?: number;
+  experimentPay?: number;
+  otherPay?: number;
+  /** No cargo launches (none with crew aboard) fly from this orbit of the era, for this many. */
+  cargoStrike?: { fromOrbit: number; orbits: number };
+  leftOut?: Difficulty[];
+  /** The news as it begins. `{bloc}` becomes the bloc's name. */
+  news: string;
+}
+export const ERAS: { orbits: number; warningOrbits: number; gapOrbits: { min: number; max: number }; deck: readonly Era[] } = {
+  orbits: 50,
+  warningOrbits: 10,
+  gapOrbits: { min: 0, max: 20 },
+  deck: [
+    { id: "launch-boom", name: "Launch boom", says: "Launches cost 0.7×.", launchPrice: 0.7, news: "A launch boom: new rockets and price wars. Every launch costs less for the next 50 orbits." },
+    { id: "launch-slump", name: "Launch slump", says: "Launches cost 1.4×.", launchPrice: 1.4, news: "A launch slump: makers cut back and prices climb. Every launch costs more for the next 50 orbits." },
+    { id: "bloc-ascendant", name: "Bloc ascendant", says: "{bloc}'s contracts pay 1.5×.", blocPay: 1.5, news: "{bloc} is in the ascendant: its contracts pay half as much again for the next 50 orbits." },
+    { id: "debris-season", name: "Debris season", says: "Debris strikes come twice as often.", debris: 2, leftOut: ["easy"], news: "A debris season: a break-up in a nearby orbit. Strikes come twice as often for the next 50 orbits." },
+    { id: "science-rush", name: "Science rush", says: "Experiments pay 2×, other contracts 0.8×.", experimentPay: 2, otherPay: 0.8, news: "A science rush: experiments pay twice as much, other work a little less, for the next 50 orbits." },
+    {
+      id: "supply-strike",
+      name: "Supply strike",
+      says: "No cargo launches fly for 8 orbits mid-era.",
+      cargoStrike: { fromOrbit: 21, orbits: 8 },
+      leftOut: ["easy"],
+      news: "A supply strike looms: cargo launch crews walk out mid-era, for 8 orbits. Crew launches still fly. Stock up.",
+    },
+  ],
+};
 
 /** Partner unlocks (#241, R24): what a Favoured bloc takes off its discounted unlock, as a share of the price. */
 export const PARTNER = { discount: 0.5 } as const;

@@ -7,6 +7,7 @@
 import { AMBITIONS, type Ambition, type AmbitionId, type AmbitionReading } from "./content";
 import { BLOC_IDS, blocStanding, blocsRun } from "./blocs";
 import { moveInterest } from "./interest";
+import { eraDeck, newEras, type EraState } from "./eras";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
 import { crewOf, type Station } from "./station";
@@ -17,6 +18,8 @@ export interface LateGameState {
   since: number;
   met: { id: AmbitionId; tick: number }[];
   heldSince?: Partial<Record<AmbitionId, number>>;
+  /** The eras (#253): absent only in a save from before them, which gets them on loading. */
+  eras?: EraState;
 }
 
 export interface AmbitionProgress {
@@ -35,8 +38,10 @@ export const lateGameRuns = (station: Station): boolean => station.campaign?.lat
 /** The late game from now: on carrying on in Free play, or on loading a station already in it. */
 export function startLateGame(station: Station): Station {
   const c = station.campaign;
-  if (!c?.complete?.freePlay || c.late) return station;
-  return { ...station, campaign: { ...c, late: { since: station.tick, met: [] }, complete: { ...c.complete, ambitions: c.complete.ambitions ?? [], freePlayOrbits: c.complete.freePlayOrbits ?? 0 } } };
+  if (!c?.complete?.freePlay) return station;
+  // A late game from before the eras (#253) gets them now.
+  if (c.late) return c.late.eras ? station : { ...station, campaign: { ...c, late: { ...c.late, eras: newEras(station) } } };
+  return { ...station, campaign: { ...c, late: { since: station.tick, met: [], eras: newEras(station) }, complete: { ...c.complete, ambitions: c.complete.ambitions ?? [], freePlayOrbits: c.complete.freePlayOrbits ?? 0 } } };
 }
 
 /** Lab modules with at least one rack working now: powered and tended. */
@@ -61,6 +66,8 @@ function reading(station: Station, power: PowerReport, r: AmbitionReading): numb
       return c.runSince === undefined ? 0 : Math.floor((station.tick - Math.max(c.runSince, c.late.since)) / TICKS_PER_ORBIT);
     case "blocsTrusted":
       return blocsRun(c) ? BLOC_IDS.filter((b) => blocStanding(c, b) >= 1).length : 0;
+    case "debrisSeasonsWeathered":
+      return c.late.eras?.weathered ?? 0;
   }
 }
 
@@ -80,6 +87,12 @@ function progressWords(station: Station, power: PowerReport, a: Ambition): strin
       return `${value} of ${a.target} orbits without supplies from Earth`;
     case "blocsTrusted":
       return value < a.target ? `${value} of ${a.target} blocs at trusted or better` : `${heldOrbits(station, a)} of ${a.heldOrbits ?? 0} orbits held`;
+    case "debrisSeasonsWeathered": {
+      if (!eraDeck(station.difficulty).some((e) => e.id === "debris-season")) return `no debris seasons on ${station.difficulty === "easy" ? "Easy" : "this difficulty"}`;
+      const cur = station.campaign?.late?.eras?.current;
+      if (cur?.id !== "debris-season") return "waits for a debris season";
+      return cur.spoiled ? "a module went offline this season" : "a debris season is on: no module offline so far";
+    }
   }
 }
 

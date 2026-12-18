@@ -20,6 +20,7 @@ import {
 import { bedsOf, crewOf, escapeSeatsOf, visitorsOf, type Station } from "./station";
 import { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
+import { eraLaunchPrice, strikeHolds, strikeWords } from "./eras";
 import { TICKS_PER_ORBIT } from "./time";
 import { vehicleDiscount } from "./blocs";
 import { escalationGrounds, escalationSurcharge, escalationWords } from "./escalation";
@@ -107,7 +108,9 @@ export function manifestMass(m: Manifest): number {
  * the difficulty (#244) and the orbit type (#245).
  */
 export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): number {
-  return LAUNCH_VEHICLES[vehicle].price * DIFFICULTIES[on.difficulty].launchPrice * ORBITS[on.orbit].launchPrice * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
+  return (
+    LAUNCH_VEHICLES[vehicle].price * DIFFICULTIES[on.difficulty].launchPrice * ORBITS[on.orbit].launchPrice * eraLaunchPrice(c) * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle))
+  );
 }
 
 /** What a launch costs: the vehicle and everything on it, in $M. */
@@ -155,7 +158,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
   };
 }
 
-export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down" | "escalation";
+export type LaunchRejection = "sandbox" | "not-unlocked" | "no-module-room" | "no-seats" | "no-room-for-crew" | "campaign-over" | "too-heavy" | "in-debt" | "no-money" | "no-window" | "empty-launch" | "launched" | "no-such-launch" | "bad-manifest" | "nothing-fits" | "stand-down" | "escalation" | "supply-strike";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: LaunchRejection; message: string };
 
@@ -310,6 +313,8 @@ export function bookLaunch(
   }
   // A bloc's vehicles are grounded through the Escalation (#176).
   if (escalationGrounds(station.campaign, vehicle)) return refuse("escalation", escalationWords(station));
+  // No cargo launch flies through a supply strike (#253).
+  if (!manifest.crew && strikeHolds(c, window)) return refuse("supply-strike", strikeWords(c));
   if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD, launchWindowOrbits(station)).includes(window)) {
     return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${launchWindowOrbits(station)} orbits.`);
   }

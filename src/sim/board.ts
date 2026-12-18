@@ -2,6 +2,7 @@
 // each orbit, the oldest untaken withdrawn from a full board, and a teaser of
 // what the station can't meet yet. Campaign only.
 import { BOARD, CONTROVERSIAL, controversialShare, PROGRAMMES, RUSH, type Contract, type ProgrammeId } from "./content";
+import { eraPaid } from "./eras";
 import { buildable, capabilityOf, generateContract, needsLab, openersFor, rushContract, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
 import { programmeStep, programmesOpen, stepTemplate } from "./programmes";
 import { TICKS_PER_ORBIT } from "./time";
@@ -76,7 +77,9 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
         })
       : // A fresh board keeps a programme's waiting step: board turnover never withdraws them (#217).
         c.board.filter((o) => (o.contract.programme?.step ?? 0) > 0);
-  const offer = (contract: Contract, teaser = false, withdrawAt?: number) => {
+  const offer = (drawn: Contract, teaser = false, withdrawAt?: number) => {
+    // An era's pay (#253), set as it's drawn.
+    const contract = eraPaid(c, drawn);
     board.push({ offerId: serial, contract, ...(teaser ? { teaser: true } : {}), ...(withdrawAt === undefined ? {} : { withdrawAt }) });
     serial += 1;
   };

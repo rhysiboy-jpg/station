@@ -122,8 +122,8 @@ export function openChapter(station: Station, number: number): Station {
 export function openingIfMissed(station: Station): Station {
   const c = station.campaign;
   const opening = c && chapterOf(c.chapter)?.opening;
-  // A station already in Free play from before the late game (#252) starts it now.
-  if (c?.complete?.freePlay && !c.late) return openingIfMissed(startLateGame(station));
+  // A station already in Free play from before the late game (#252), or its eras (#253), starts them now.
+  if (c?.complete?.freePlay && !c.late?.eras) return openingIfMissed(startLateGame(station));
   if (!c || !opening) return station;
   const missed = (opening.firstLeakOrbits !== undefined && c.debris === undefined) || (opening.wear === true && c.failures === undefined);
   if (missed) return openChapter(station, c.chapter);

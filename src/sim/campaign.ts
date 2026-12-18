@@ -38,6 +38,7 @@ import { stepStandDown, type StandDownState } from "./standDown";
 import { rolesRun, tidyRoles, type RolesState } from "./roles";
 import { ambitionProgress, stepAmbitions, type AmbitionProgress, type LateGameState } from "./ambitions";
 import { blocOf, blocsRun } from "./blocs";
+import { eraReport, stepEras, type EraReport } from "./eras";
 import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
 import { stepEscalation, type EscalationState } from "./escalation";
 import { afterWorld, stepWorld, worldReport, type WorldReport, type WorldState } from "./world";
@@ -338,6 +339,8 @@ export interface CampaignReport {
   milestones: MilestoneProgress[];
   /** Free play's Ambitions (#252) and how each stands; empty before Free play. */
   ambitions: AmbitionProgress[];
+  /** Free play's eras (#253): the one running and the next once announced; null before Free play. */
+  eras: EraReport | null;
   unlocks: UnlockReport[];
   /** Standing with each sponsor met or failed so far, by name: 0 new, 1 trusted, 2 favoured. */
   standing: Record<string, number>;
@@ -471,6 +474,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     briefing: [...(chapterOf(c.chapter)?.briefing ?? []), ...(c.chapter === 1 ? ORBITS[station.orbit].briefing : [])],
     milestones: milestoneProgress(station),
     ambitions: ambitionProgress(station, power ?? powerReport(station, false)),
+    eras: eraReport(station),
     unlocks: unlockReports(station),
     standing: c.standing,
     blocs: blocsReport(c),
@@ -819,8 +823,10 @@ const run: Stage = (station) => stepRun(station);
 
 /** Free play's Ambitions (#252): met once their readings reach their targets, after the chapters. */
 const ambitions: Stage = (station, { power }) => stepAmbitions(station, power);
+/** Free play's eras (#253): announced, begun and ended, before the board draws at their pay. */
+const eras: Stage = (station) => stepEras(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
+const STAGES: Stage[] = [roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -834,4 +840,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;

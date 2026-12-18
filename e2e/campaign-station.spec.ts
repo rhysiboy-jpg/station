@@ -1142,7 +1142,7 @@ test("Campaign complete shows the run's record, then carries on in Free play wit
   // Mission shows Free play, with no milestones.
   await expect(page.locator("#chapter [data-free-play]")).toHaveText("Free play");
   // ...and its Ambitions (#252), none met yet.
-  await expect(page.locator("#chapter [data-ambitions-count]")).toHaveText("Ambitions: 0 of 4 met");
+  await expect(page.locator("#chapter [data-ambitions-count]")).toHaveText("Ambitions: 0 of 5 met");
 });
 
 test("a Free play save lists the Ambitions with their progress and the record keeps those met (#252)", async ({ page }) => {
@@ -1153,8 +1153,23 @@ test("a Free play save lists the Ambitions with their progress and the record ke
   const late = { since: 244 * TICKS_PER_ORBIT, met: [{ id: "cut-the-cord" as const, tick: 290 * TICKS_PER_ORBIT }] };
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, complete, late } }, "free-play.json");
   const chapter = page.locator("#chapter");
-  await expect(chapter.locator("[data-ambitions-count]")).toHaveText("Ambitions: 1 of 4 met");
+  await expect(chapter.locator("[data-ambitions-count]")).toHaveText("Ambitions: 1 of 5 met");
   await expect(chapter.locator('[data-ambition="full-house"]')).toContainText("Full house: 12 crew aboard at once. (2 of 12 crew aboard)");
   await expect(chapter.locator('[data-ambition="cut-the-cord"]')).toContainText("✓ Cut the cord: met in orbit 290.");
   await expect(chapter.locator("[data-record]")).toContainText("Ambitions metCut the cord (orbit 290)");
+});
+
+test("in Free play, Mission shows the era and the planner refuses a cargo launch in a supply strike (#253)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 321 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 77 };
+  // A supply strike began 21 orbits ago: its cargo strike runs for 8 orbits from now.
+  const eras = { current: { id: "supply-strike" as const, at: 300 * TICKS_PER_ORBIT, until: 350 * TICKS_PER_ORBIT }, next: { id: "launch-boom" as const, at: 360 * TICKS_PER_ORBIT }, drawn: 2 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras };
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "strike.json");
+  await expect(page.locator("#chapter [data-eras]")).toContainText("Era: Supply strike. No cargo launches fly for 8 orbits mid-era. 29 orbits left.");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-blockers")).toContainText("Cargo launch crews are on strike from orbit 321 to orbit 329");
 });
