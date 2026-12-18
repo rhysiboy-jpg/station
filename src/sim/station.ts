@@ -1,9 +1,8 @@
-import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type ModuleType } from "./content";
+import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type OrbitType, type ModuleType } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Placement } from "./geometry";
 
-/** Only low Earth orbit exists in the prototype; GEO and sun-synchronous come with the campaign. */
-export type OrbitType = "LEO";
+export type { OrbitType } from "./content";
 
 export type ModuleId = number;
 

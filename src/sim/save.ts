@@ -123,7 +123,7 @@ function readFile(file: unknown): Station {
 
   const modules = array(s.modules, "modules").map((m, i) => readModule(m, i));
   const station: Station = {
-    orbit: s.orbit === "LEO" ? "LEO" : fail("The station's orbit isn't one the game knows."),
+    orbit: s.orbit === "LEO" || s.orbit === "GEO" ? s.orbit : fail("The station's orbit isn't one the game knows."),
     tick: wholeNumber(s.tick, "tick"),
     modules,
     nextModuleId: wholeNumber(s.nextModuleId, "nextModuleId"),
@@ -445,6 +445,7 @@ const CAMPAIGN: Fields<Campaign> = {
     shape<NonNullable<CampaignState["complete"]>>({
       orbits: wholeNumber,
       difficulty: oneOf("easy", "standard", "hard"),
+      orbit: optional(oneOf("LEO", "GEO")),
       seed: integer,
       money: finite,
       peakInterest: amount,

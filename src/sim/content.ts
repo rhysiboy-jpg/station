@@ -1152,6 +1152,59 @@ export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
   },
 };
 
+/** Where a campaign flies (#245): low Earth orbit, or geostationary once a campaign is complete. The sandbox is in low Earth orbit. */
+export type OrbitType = "LEO" | "GEO";
+
+/**
+ * What an orbit type changes (#245, rule R27). Every number is a multiplier or setting against low Earth orbit,
+ * which is all ones and today's values, and applies on top of the difficulty's.
+ */
+export interface OrbitLevel {
+  /** In a sentence: "low Earth orbit". */
+  name: string;
+  /** A launch vehicle's price. */
+  launchPrice: number;
+  /** Orbits between launch windows. */
+  launchWindows: number;
+  /** The money a campaign starts with. */
+  startingMoney: number;
+  /** The share of each orbit in sunlight; 1 means no Eclipse. */
+  dayFraction: number;
+  /** What a radiator rejects. */
+  radiators: number;
+  /** How fast Fatigue comes: the orbits aboard before it are divided by this. */
+  fatigue: number;
+  /** Debris strikes, paced and in the crossing. */
+  debris: number;
+  /** Whether Relay contracts are drawn. */
+  relays: boolean;
+  /** What chapter 1's briefing adds, saying what's different; none in low Earth orbit. */
+  briefing: string[];
+}
+
+export const ORBITS: Record<OrbitType, OrbitLevel> = {
+  LEO: { name: "low Earth orbit", launchPrice: 1, launchWindows: 1, startingMoney: 1, dayFraction: 0.6, radiators: 1, fatigue: 1, debris: 1, relays: false, briefing: [] },
+  /**
+   * Far out, always in sunlight: launches are dearer and rarer, which the starting money pays towards, and the
+   * sun never sets, so radiators shed less heat. Crew tire faster so far from home; there's less debris.
+   */
+  GEO: {
+    name: "geostationary orbit",
+    launchPrice: 2,
+    launchWindows: 4,
+    startingMoney: 2,
+    dayFraction: 1,
+    radiators: 0.8,
+    fatigue: 1.5,
+    debris: 0.5,
+    relays: true,
+    briefing: [
+      "This station is in geostationary orbit, ten times further out. Launches cost twice as much and come every 8 orbits, so you start with twice the money: plan each one.",
+      "There's no eclipse, so you need few batteries, but radiators shed only four fifths of their heat in constant sunlight. Crew tire faster, debris is rarer, and relay contracts pay for antenna downlink kept spare.",
+    ],
+  },
+};
+
 /** Lab racks one crew member can tend. Untended racks idle. */
 export const RACKS_PER_CREW = 2;
 
@@ -1178,7 +1231,9 @@ export type Hold =
   /** A Host contract's payload linked to a working antenna, to send its data. */
   | { kind: "payloadLinked" }
   /** Everyone aboard, crew and visitors, has a bed. */
-  | { kind: "housed" };
+  | { kind: "housed" }
+  /** At least this much antenna downlink spare, in GB/h: what the antennas could send beyond what they're sending (#245). */
+  | { kind: "spareDownlink"; atLeast: number };
 
 /** Something to reach before a challenge's time runs out. */
 export type Goal =

@@ -98,6 +98,10 @@ One full trip around Earth, split into **Day** and **Eclipse**. Also the unit ch
 The part of an **Orbit** spent in Earth's shadow, when solar panels make no power.
 _Avoid_: Night (fine in UI text), dark side
 
+**Geostationary orbit**:
+The high orbit a campaign can start in once one campaign has been completed, as against low Earth orbit. No **Eclipse**, dearer and rarer launches, weaker radiators, faster **Fatigue**, less **Debris**, and **Relay contracts**.
+_Avoid_: GEO (fine in code), high orbit
+
 **Downlink**:
 Sending stored data to Earth through an antenna.
 

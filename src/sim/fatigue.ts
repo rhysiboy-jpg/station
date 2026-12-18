@@ -3,7 +3,7 @@
 // whichever is later. Past a threshold (by difficulty) they are fatigued, and
 // a job they work on takes longer. A crew rotation sends them home; the crew
 // who replace them start fresh. Never in the sandbox or before chapter 6.
-import { FATIGUE } from "./content";
+import { FATIGUE, ORBITS } from "./content";
 import type { CrewMember } from "./crewRecords";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -18,8 +18,8 @@ export function fatigueOrbits(station: Station, p: CrewMember): number {
   return Math.max(0, station.tick - Math.max(p.arrived, since)) / TICKS_PER_ORBIT;
 }
 
-/** The orbits aboard at which crew are fatigued, on this station's difficulty. */
-export const fatigueThreshold = (station: Station): number => FATIGUE.orbits[station.difficulty];
+/** The orbits aboard at which crew are fatigued, on this station's difficulty and orbit type (#245). */
+export const fatigueThreshold = (station: Station): number => Math.round(FATIGUE.orbits[station.difficulty] / ORBITS[station.orbit].fatigue);
 
 export const isFatigued = (station: Station, p: CrewMember): boolean => fatigueRuns(station) && fatigueOrbits(station, p) >= fatigueThreshold(station);
 

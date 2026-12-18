@@ -20,6 +20,8 @@ import {
   type Command,
   wearRuns,
   DIFFICULTIES,
+  ORBITS,
+  type OrbitType,
   type Difficulty,
   type EquipmentTypeId,
   type GridCell,
@@ -46,7 +48,7 @@ import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
-import { bindCampaignComplete } from "./ui/campaignComplete";
+import { bindCampaignComplete, geostationaryOpen } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { skipStop } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
@@ -219,6 +221,12 @@ const startScreen = document.getElementById("start") as HTMLElement;
 function showStart(firstVisit: boolean): void {
   (document.getElementById("start-cancel") as HTMLElement).hidden = firstVisit;
   (document.getElementById("start-warning") as HTMLElement).hidden = firstVisit;
+  // Geostationary opens with a first Campaign complete (#245); until then it says what opens it.
+  const geoOpen = geostationaryOpen();
+  const geo = document.querySelector<HTMLInputElement>('#start-geo input') as HTMLInputElement;
+  geo.disabled = !geoOpen;
+  if (!geoOpen && geo.checked) (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"][value="LEO"]') as HTMLInputElement).checked = true;
+  (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
   startScreen.hidden = false;
   document.body.classList.add("starting");
   (document.getElementById("start-sandbox") as HTMLElement).focus();
@@ -234,8 +242,11 @@ function startGame(mode: "sandbox" | "campaign"): void {
   closeStart();
   const difficulty = station.campaign ? "standard" : station.difficulty;
   const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
+  const where = (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"]:checked:not(:disabled)')?.value ?? "LEO") as OrbitType;
   replaceStation(
-    mode === "campaign" ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard") : { ...createStation(), difficulty },
+    mode === "campaign"
+      ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
+      : { ...createStation(), difficulty },
   );
   say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
@@ -245,7 +256,7 @@ function replaceStation(next: Station): void {
   station = next;
   document.body.classList.toggle("campaign", next.campaign !== null);
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
-    ? `Campaign · low Earth orbit${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}`
+    ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}`
     : "Sandbox";
   banners.reset(next);
   notices.reset(next);

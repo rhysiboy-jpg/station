@@ -185,6 +185,7 @@ export function campaignRecord(station: Station): CampaignRecord {
   return {
     orbits: Math.floor(station.tick / TICKS_PER_ORBIT),
     difficulty: station.difficulty,
+    orbit: station.orbit,
     seed: c.seed,
     money: c.money,
     peakInterest: Math.max(c.peakInterest ?? 0, c.publicInterest),

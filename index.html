@@ -255,6 +255,12 @@
         <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
         <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
       </fieldset>
+      <fieldset class="start-difficulty" id="start-orbit">
+        <legend>Campaign orbit</legend>
+        <label title="The campaign as designed: launches every 2 orbits, and an eclipse every orbit."><input type="radio" name="campaign-orbit" value="LEO" checked /> Low Earth orbit</label>
+        <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
+        <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
+      </fieldset>
       <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
       <div class="banner-actions">
         <button type="button" id="start-cancel">Cancel</button>

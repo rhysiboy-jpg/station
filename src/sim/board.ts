@@ -86,7 +86,7 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
 
   const offers = () => board.filter((o) => !o.teaser && !waiting(o)).length;
   const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
-  const open = templatesFor(ch).filter((t) => !away.has(t.id));
+  const open = templatesFor(ch, station.orbit).filter((t) => !away.has(t.id));
   const fits = open.filter((t) => (!needsLab(t) || cap.lab) && buildable(t, cap));
   // Controversial work is drawn apart, at its share (#150).
   const templates = fits.filter((t) => !t.controversial);

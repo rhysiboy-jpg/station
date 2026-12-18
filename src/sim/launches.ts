@@ -12,7 +12,7 @@ import {
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_WINDOWS_AHEAD,
   DIFFICULTIES,
-  type Difficulty,
+  ORBITS,
   SUPPLY_COSTS,
   type EquipmentType,
   type EquipmentTypeId,
@@ -77,8 +77,12 @@ export interface LaunchReport extends LaunchOrder {
   progress: number;
 }
 
-/** Orbits between launch windows on this station's difficulty (#244). */
-export const launchWindowOrbits = (station: Pick<Station, "difficulty">): number => DIFFICULTIES[station.difficulty].launchWindowOrbits;
+/** What a launch's price and windows depend on: the station's difficulty (#244) and orbit type (#245). */
+export type LaunchTerms = Pick<Station, "difficulty" | "orbit">;
+const STANDARD_LEO: LaunchTerms = { difficulty: "standard", orbit: "LEO" };
+
+/** Orbits between launch windows on this station's difficulty (#244) and orbit type (#245). */
+export const launchWindowOrbits = (station: LaunchTerms): number => DIFFICULTIES[station.difficulty].launchWindowOrbits * ORBITS[station.orbit].launchWindows;
 
 const TRANSIT_TICKS = LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
 
@@ -100,17 +104,17 @@ export function manifestMass(m: Manifest): number {
 
 /**
  * A vehicle's price for this campaign (#173): its maker's discount off when that bloc is Favoured, and scaled by
- * the difficulty (#244).
+ * the difficulty (#244) and the orbit type (#245).
  */
-export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null, difficulty: Difficulty = "standard"): number {
-  return LAUNCH_VEHICLES[vehicle].price * DIFFICULTIES[difficulty].launchPrice * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
+export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): number {
+  return LAUNCH_VEHICLES[vehicle].price * DIFFICULTIES[on.difficulty].launchPrice * ORBITS[on.orbit].launchPrice * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
 }
 
 /** What a launch costs: the vehicle and everything on it, in $M. */
 
-export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null, difficulty: Difficulty = "standard"): number {
+export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): number {
   return (
-    vehiclePrice(vehicle, c, difficulty) +
+    vehiclePrice(vehicle, c, on) +
     equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].price * n, 0) +
     m.food * SUPPLY_COSTS.food.pricePerKg +
     m.water * SUPPLY_COSTS.water.pricePerKg +
@@ -132,10 +136,10 @@ export function launchQuote(
   vehicle: LaunchVehicleId,
   manifest: Manifest,
   old?: LaunchOrder,
-  difficulty: Difficulty = "standard",
+  on: LaunchTerms = STANDARD_LEO,
 ): { price: number; credit: number } {
-  const credit = Math.min((c?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, c, difficulty));
-  return { price: launchPrice(vehicle, manifest, c, difficulty) - credit, credit };
+  const credit = Math.min((c?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, c, on));
+  return { price: launchPrice(vehicle, manifest, c, on) - credit, credit };
 }
 
 /** How far `now` is from `start` to `end`, 0 to 1. */
@@ -183,9 +187,9 @@ export type VehiclePick = { ok: true; vehicle: LaunchVehicleId } | { ok: false; 
  * campaign pays and never one the Escalation grounds (#223); a manifest
  * nothing can carry is refused with a reason.
  */
-export function cheapestVehicle(manifest: Manifest, c?: CampaignState | null, difficulty: Difficulty = "standard"): VehiclePick {
+export function cheapestVehicle(manifest: Manifest, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): VehiclePick {
   if (manifestMass(manifest) === 0 && !manifest.crew) return { ok: false, reason: "empty-launch", message: "Put something on the launch first." };
-  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => !escalationGrounds(c, id)).sort((a, b) => vehiclePrice(a, c, difficulty) - vehiclePrice(b, c, difficulty));
+  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => !escalationGrounds(c, id)).sort((a, b) => vehiclePrice(a, c, on) - vehiclePrice(b, c, on));
   const fits = ids.find((id) => vehicleCannotCarry(id, manifest) === null);
   if (fits) return { ok: true, vehicle: fits };
   // Only a grounded vehicle could carry it.
@@ -320,7 +324,7 @@ export function bookLaunch(
   }
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
   const creditHeld = c.launchCredit + (old?.credit ?? 0);
-  const { price, credit } = launchQuote(c, vehicle, manifest, old, station.difficulty);
+  const { price, credit } = launchQuote(c, vehicle, manifest, old, station);
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 

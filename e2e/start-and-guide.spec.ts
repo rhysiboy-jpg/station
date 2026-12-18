@@ -40,6 +40,30 @@ test("starts a campaign on a chosen difficulty (#244), kept in the save", async 
   await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard");
 });
 
+test("offers geostationary orbit once a campaign is complete (#245), and the HUD shows it", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  const geo = dialog.getByRole("radio", { name: "Geostationary" });
+  await expect(geo).toBeDisabled();
+  await expect(dialog.getByText("Geostationary opens once you complete a campaign.")).toBeVisible();
+
+  // A campaign completed before: its best is in the store.
+  await page.evaluate(() => localStorage.setItem("orbitwright.campaignBests", JSON.stringify({ standard: 244 })));
+  await dialog.getByRole("button", { name: /^Sandbox/ }).click();
+  await (await menu(page)).getByRole("button", { name: "New game…" }).click();
+  await expect(geo).toBeEnabled();
+  await expect(dialog.getByText("Geostationary opens once you complete a campaign.")).toBeHidden();
+  await geo.check();
+  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await expect(page.locator("#briefing-body")).toContainText("geostationary orbit");
+  await closeBriefing(page);
+
+  await expect(page.locator("#mode-label")).toHaveText("Campaign · geostationary orbit");
+  await expect(page.locator("#money")).toHaveText("$200.0M");
+  await expect(page.locator("#phase-countdown")).toHaveText("Always in sunlight");
+  await page.reload();
+  await expect(page.locator("#mode-label")).toHaveText("Campaign · geostationary orbit");
+});
+
 test("starts a campaign from the start screen, with money and no build tools", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);

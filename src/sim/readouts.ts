@@ -3,7 +3,7 @@
 // wait on a module is (docking, hook-up, unloading, a rotation's handover),
 // and the part readout: whatever is at a grid cell, described in words.
 import { isDamaged } from "./debris";
-import { BATTERY_FLOORS, DOCKING_TICKS, EQUIPMENT_TYPES, HANDOVER_TICKS, MODULE_TYPES, NOMINAL_TEMPERATURE, type EquipmentType, type Priority } from "./content";
+import { BATTERY_FLOORS, DOCKING_TICKS, EQUIPMENT_TYPES, HANDOVER_TICKS, MODULE_TYPES, NOMINAL_TEMPERATURE, ORBITS, type EquipmentType, type Priority } from "./content";
 import { hardpointsOf } from "./equipment";
 import { facingCell, footprintOf, portsOf, type GridCell } from "./geometry";
 import { lifeSupportOf } from "./lifeSupport";
@@ -153,7 +153,7 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
     const running = powerOf(station).modules[m.id]?.running.hardpoints[hardpoint.index] ?? false;
     const lines: ReadoutLine[] = [{ text: `On the ${MODULE_TYPES[m.type].name.toLowerCase()}.` }];
     if (type.solar) lines.push({ text: `Makes up to ${kw(type.solar)} in sunlight.`, net: "power" });
-    if (type.rejects) lines.push({ text: `Rejects up to ${kw(type.rejects)} of heat.`, net: "heat" });
+    if (type.rejects) lines.push({ text: `Rejects up to ${kw(type.rejects * ORBITS[station.orbit].radiators)} of heat.`, net: "heat" });
     if (type.downlinkPerHour) lines.push({ text: `Sends up to ${type.downlinkPerHour} GB/h to Earth.`, net: "data" });
     if (type.shields) lines.push({ text: `Stops ${Math.round(type.shields * 100)}% of debris strikes on this face from doing damage.` });
     if (type.answersDisinformation) lines.push({ text: "Answers Disinformation: while it works, Disinformation drains no public interest." });

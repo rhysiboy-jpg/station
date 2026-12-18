@@ -28,6 +28,7 @@ import {
   campaignOf,
   CHAPTERS,
   DIFFICULTIES,
+  ORBITS,
   carriesSupplies,
   checkPlacement,
   createCampaign,
@@ -50,6 +51,7 @@ import {
   dockingPortsFreeAt,
   dockingSpots,
   hardpointsOf,
+  stationReadings,
   hatchesOf,
   isSpacecraft,
   LAUNCH_VEHICLES,
@@ -69,6 +71,7 @@ import {
   type Placement,
   type Rotation,
   type Difficulty,
+  type OrbitType,
   type Station,
 } from "./index";
 
@@ -77,6 +80,8 @@ const report = (station: Station) => {
   if (!c) throw new Error("not a campaign");
   return c;
 };
+/** A vehicle's list price in this orbit type (#245): what the autopilot budgets for, as in low Earth orbit. */
+const priceOf = (vehicle: keyof typeof LAUNCH_VEHICLES, s: Station) => LAUNCH_VEHICLES[vehicle].price * ORBITS[s.orbit].launchPrice;
 const crewAboard = (s: Station) => s.modules.reduce((sum, m) => sum + m.crew, 0);
 const has = (s: Station, type: ModuleTypeId) => s.modules.some((m) => m.type === type);
 
@@ -203,6 +208,8 @@ function interestChoice(station: Station, k: Contract): number | undefined {
 function canMeet(station: Station, k: Contract): boolean {
   // Breakthrough programmes are the chapter 5 autopilot's to choose.
   if (k.breakthrough) return false;
+  // In geostationary (#245) visitors wait up to 8 orbits for a window, while the crew grows into their beds: none.
+  if (station.orbit === "GEO" && k.host?.kind === "visitors") return false;
   // In chapter 6 a docking port is kept free for the Harvester (#242): no guests.
   if (k.host && report(station).chapter >= 6) return false;
   // Once interest is a milestone (chapter 4 on), work the news would be unkind about isn't worth its pay.
@@ -261,18 +268,36 @@ function decide(station: Station, options = { launches: true }): Station {
     const order = (vehicle: keyof typeof LAUNCH_VEHICLES, manifest: Parameters<typeof launch>[1]) => launch(vehicle, manifest);
     const launch = (vehicle: keyof typeof LAUNCH_VEHICLES, manifest: { equipment: Partial<Record<EquipmentTypeId, number>>; food: number; water: number; module?: ModuleTypeId; crew?: number }) =>
       tryRun(s, { type: "order-launch", vehicle, window, manifest });
-    // Data storage, and an antenna to send data down: chapter 2's waits for the lab fill with data work (#207).
-    if (c.chapter === 1 && c.cargo.equipment["data-storage"] === undefined && !s.modules.some((m) => m.slots.includes("data-storage"))) {
-      s = order("light-cargo", { equipment: { "data-storage": 1, antenna: 1 }, food: 30, water: 0 });
+    // Geostationary (#245): radiators shed four fifths, so cooling comes first whenever a loop runs near its
+    // capacity: radiators for free hardpoints, or a truss of them when there are none.
+    const hot = s.orbit === "GEO" && stationReadings(s).heat.networks.some((n) => n.load > n.capacity * 0.9);
+    const free = s.modules.filter((m) => !m.attachment).reduce((n, m) => n + hardpointsOf(s, m).filter((h) => !h.equipment && !h.blocked && !h.taken).length, 0);
+    const radiatorsWaiting = (c.cargo.equipment.radiator ?? 0) > 0 || c.jobs.some((j) => j.equipment === "radiator") || c.arrivals.some((a) => a.module === "truss");
+    // An antenna lost to shielding (chapter 3 takes the front faces) comes back up, or experiments' results never reach Earth.
+    // With every hardpoint taken (radiators and shields), it comes up on a truss of its own, with radiators beside it.
+    const noAntenna = s.orbit === "GEO" && c.chapter >= 3 && !s.modules.some((m) => m.hardpoints.includes("antenna")) && !c.jobs.some((j) => j.equipment === "antenna");
+    const trussComing = c.arrivals.some((a) => a.module === "truss");
+    if (noAntenna && free === 0 && !trussComing && money > priceOf("module-carrier", s) + MODULE_COSTS.truss.price + 20) {
+      s = orderTruss(s, { antenna: (c.cargo.equipment.antenna ?? 0) > 0 ? 0 : 1, radiator: 3 });
+    } else if (noAntenna && !(c.cargo.equipment.antenna ?? 0) && money > priceOf("light-cargo", s) + 10) {
+      s = order("light-cargo", { equipment: { antenna: 1, ...(hot && !radiatorsWaiting ? { radiator: 1 } : {}) }, food: 40, water: 20 });
+    } else if (hot && !radiatorsWaiting && free > 0 && money > priceOf("light-cargo", s) + 10) {
+      s = order("light-cargo", { equipment: { radiator: Math.min(2, free) }, food: 40, water: 20 });
+    } else if (hot && free === 0 && !trussComing && money > priceOf("module-carrier", s) + MODULE_COSTS.truss.price + 20) {
+      // Radiators waiting in the hold with nowhere to go count toward the truss's.
+      s = orderTruss(s, { radiator: Math.max(1, 3 - (c.cargo.equipment.radiator ?? 0)) });
+    } else if (c.chapter === 1 && c.cargo.equipment["data-storage"] === undefined && !s.modules.some((m) => m.slots.includes("data-storage"))) {
+      // In geostationary (#245) radiators shed only four fifths: two more come up with it.
+      s = order("light-cargo", { equipment: { "data-storage": 1, antenna: 1, ...(s.orbit === "GEO" ? { radiator: 2 } : {}) }, food: 30, water: 0 });
     } else if (c.chapter >= 2 && !lab) {
       // Save up for the lab first: experiments need one. The Lab partnership's launch credit pays toward it (#204).
-      if (money + (s.campaign?.launchCredit ?? 0) > LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
+      if (money + (s.campaign?.launchCredit ?? 0) > priceOf("module-carrier", s) + MODULE_COSTS.lab.price + 5) s = order("module-carrier", { equipment: {}, food: 0, water: 0, module: "lab" });
     } else if (c.chapter >= 2 && racks === 0 && money > 60) {
       // Lab racks for experiments, an antenna to send results, a radiator for their heat, batteries for the night.
-      s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, battery: 2 }, food: 60, water: 20 });
-    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > LAUNCH_VEHICLES["crew-capsule"].price + 5) {
+      s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, ...(s.orbit === "GEO" ? {} : { battery: 2 }) }, food: 60, water: 20 });
+    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > priceOf("crew-capsule", s) + 5) {
       s = order("crew-capsule", { equipment: {}, food: 0, water: 0, crew: 2 });
-    } else if ((report(s).foodOrbitsLeft ?? Infinity) < 30 && money > 45) {
+    } else if (((report(s).foodOrbitsLeft ?? Infinity) < 30 || (s.orbit === "GEO" && (report(s).waterOrbitsLeft ?? Infinity) < 30)) && money > 45) {
       s = order("light-cargo", { equipment: {}, food: 150, water: 50 });
     }
   }
@@ -297,8 +322,13 @@ function decide(station: Station, options = { launches: true }): Station {
 
   // Install what's in the hold: racks and storage in the habitat, external equipment on free hardpoints.
   const held = Object.entries(report(s).cargo.equipment) as [EquipmentTypeId, number][];
-  // Power and cooling first, so a free hardpoint goes to what the station can least do without (#207).
-  for (const [id, n] of held.sort(([a], [b]) => keepRank(a) - keepRank(b))) {
+  // Power and cooling first, so a free hardpoint goes to what the station can least do without (#207). In
+  // geostationary a station without an antenna fits one first (#245).
+  const linkFirst = s.orbit === "GEO" && !s.modules.some((m) => m.hardpoints.includes("antenna"));
+  // In geostationary a loop running hot fits radiators before anything else.
+  const coolFirst = s.orbit === "GEO" && stationReadings(s).heat.networks.some((n) => n.load > n.capacity * 0.9);
+  const installRank = (id: EquipmentTypeId) => (linkFirst && id === "antenna" ? -2 : coolFirst && id === "radiator" ? -1 : keepRank(id, s));
+  for (const [id, n] of held.sort(([a], [b]) => installRank(a) - installRank(b))) {
     // Shielding goes on the front, by the chapter 3 autopilot.
     if (id === "shielding") continue;
     for (let i = 0; i < n; i++) {
@@ -368,8 +398,10 @@ function decide(station: Station, options = { launches: true }): Station {
 }
 
 /** How much the station needs a piece of equipment, lowest first: power and cooling before the rest (#207). */
-function keepRank(id: EquipmentTypeId): number {
-  const order: EquipmentTypeId[] = ["solar-panel", "radiator", "battery", "open-data-antenna", "antenna"];
+function keepRank(id: EquipmentTypeId, station?: Station): number {
+  // In geostationary (#245) the sun never sets: batteries go first, then radiators; the antenna and solar
+  // panels are kept, since the lab's results and power have nowhere else to come from.
+  const order: EquipmentTypeId[] = station?.orbit === "GEO" ? ["antenna", "solar-panel", "radiator", "open-data-antenna", "battery"] : ["solar-panel", "radiator", "battery", "open-data-antenna", "antenna"];
   const i = order.indexOf(id);
   return i === -1 ? order.length : i;
 }
@@ -404,7 +436,7 @@ function frontHardpoints(station: Station): { moduleId: number; index: number; o
       const free = onFace.find((h) => !h.equipment && !queued(m.id, h.index));
       if (free) return [{ moduleId: m.id, index: free.index, occupied: false }];
       // What the station can best spare goes: a second antenna before a radiator, a solar panel last (#207).
-      const fitted = onFace.filter((h) => h.equipment).sort((a, b) => keepRank(b.equipment as EquipmentTypeId) - keepRank(a.equipment as EquipmentTypeId))[0];
+      const fitted = onFace.filter((h) => h.equipment).sort((a, b) => keepRank(b.equipment as EquipmentTypeId, station) - keepRank(a.equipment as EquipmentTypeId, station))[0];
       return fitted ? [{ moduleId: m.id, index: fitted.index, occupied: true }] : [];
     });
 }
@@ -489,8 +521,8 @@ function decide3(station: Station): Station {
     const crossing = crossingStatus(s);
     const want = crossing && crossing.phase !== "through" ? 160 : 100;
     const spares = (r.cargo.spares ?? 0) < want ? want : 0;
-    const vehicle = shields > 0 && r.money > LAUNCH_VEHICLES["medium-cargo"].price + 10 ? "medium-cargo" : "light-cargo";
-    if ((spares > 0 || vehicle === "medium-cargo") && r.money > LAUNCH_VEHICLES[vehicle].price + 5) {
+    const vehicle = shields > 0 && r.money > priceOf("medium-cargo", s) + 10 ? "medium-cargo" : "light-cargo";
+    if ((spares > 0 || vehicle === "medium-cargo") && r.money > priceOf(vehicle, s) + 5) {
       s = tryRun(s, { type: "order-launch", vehicle, window: r.windows[0] ?? 0, manifest: { equipment: vehicle === "medium-cargo" ? { shielding: shields } : {}, food: 60, water: 20, spares } });
     }
   }
@@ -536,7 +568,7 @@ function decide4(station: Station): Station {
   const r = report(s);
   const reserve = reserveOf(s);
   const low = (r.cargo.extinguishers ?? 0) < 4 || (r.cargo.spares ?? 0) < 80 || (reserve !== null && reserve.orbits < 20);
-  if (low && !grounded(s) && r.launches.length === 0 && r.money > LAUNCH_VEHICLES["light-cargo"].price + 10) {
+  if (low && !grounded(s) && r.launches.length === 0 && r.money > priceOf("light-cargo", s) + 10) {
     const extinguishers = Math.max(0, 6 - (r.cargo.extinguishers ?? 0));
     s = tryRun(s, { type: "order-launch", vehicle: "light-cargo", window: r.windows[0] ?? 0, manifest: { equipment: {}, food: 80, water: 20, spares: 120, extinguishers } });
   }
@@ -725,7 +757,7 @@ function decide6(station: Station): Station {
   const develop = (u: "greenhouse" | "harvester" | "workshop") => ({ done: () => started(u), cost: UNLOCKS[u].price, run: () => tryRun(s, { type: "develop", unlock: u }), what: `${UNLOCKS[u].name} developing` });
   const order = (u: "greenhouse" | "workshop") => ({
     done: () => built(u),
-    cost: LAUNCH_VEHICLES["module-carrier"].price * DIFFICULTIES[s.difficulty].launchPrice + MODULE_COSTS[u].price,
+    cost: LAUNCH_VEHICLES["module-carrier"].price * DIFFICULTIES[s.difficulty].launchPrice * ORBITS[s.orbit].launchPrice + MODULE_COSTS[u].price,
     // The Workshop goes on after the Greenhouse, which needs the water network through the chain.
     run: () => (ready(u) && (u === "greenhouse" || s.modules.some((m) => m.type === "greenhouse")) ? orderModule(s, u) : s),
     what: `${UNLOCKS[u].name} ordered`,
@@ -736,7 +768,7 @@ function decide6(station: Station): Station {
   // support: the truss flies in the Workshop's own window and docks beyond it as soon as it's in.
   const cooling = {
     done: () => watch6.cooled !== "",
-    cost: LAUNCH_VEHICLES["module-carrier"].price * DIFFICULTIES[s.difficulty].launchPrice + MODULE_COSTS.truss.price + 20,
+    cost: LAUNCH_VEHICLES["module-carrier"].price * DIFFICULTIES[s.difficulty].launchPrice * ORBITS[s.orbit].launchPrice + MODULE_COSTS.truss.price + 20,
     run: () => {
       const workshopLaunch = c().launches.find((l) => l.manifest.module === "workshop");
       const early = s.difficulty === "hard" && workshopLaunch !== undefined;
@@ -796,7 +828,7 @@ function decide6(station: Station): Station {
  * starves the test worker, which then can't report back to the runner.
  */
 async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide, from?: Station, record = false): Promise<Station> {
-  let s = from ?? createCampaign(seed, difficulty);
+  let s = from ?? createCampaign(seed, difficulty, orbitType);
   const step = TICKS_PER_ORBIT / 10;
   for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) {
     if (record && !pace.chapterStarts.has(report(s).chapter)) pace.chapterStarts.set(report(s).chapter, Math.floor(s.tick / TICKS_PER_ORBIT));
@@ -813,6 +845,8 @@ async function play(seed: number, done: (s: Station) => boolean, orbits: number,
 let seed = 1;
 /** The difficulty it's played on (#244): Standard unless the file chooses another. */
 let difficulty: Difficulty = "standard";
+/** The orbit type played (#245). */
+let orbitType: OrbitType = "LEO";
 
 /** Chapters 1 and 2, played once and shared; then chapter 3. */
 let chapters12: Promise<Station> | undefined;
@@ -946,7 +980,7 @@ export function playthrough(chosen: number): void {
       // Late pressure (#203): the chapter ends with less than three launches' worth of money (its trusses go up on
       // module carriers), and the hold at 80 only counts after the Breakthrough.
       // Chapter 6's opening grant (#242) is in by now: it doesn't count.
-      expect(report(end).money - (CHAPTERS[5]?.opening?.grant?.amount ?? 0)).toBeLessThan(3 * LAUNCH_VEHICLES["module-carrier"].price);
+      expect(report(end).money - (CHAPTERS[5]?.opening?.grant?.amount ?? 0)).toBeLessThan(3 * priceOf("module-carrier", end));
       // Scrutiny came, and was answered (#201).
       expect(watch5.reviews).toBeGreaterThan(0);
     });
@@ -1054,10 +1088,12 @@ interface DifficultyRun {
  * and money, for design.md. The Standard playthrough's own checks (shelters, reviews, the Escalation) are left
  * out: Easy has no world events, and Hard may not get that far. `wins` says whether this seed reaches Campaign complete.
  */
-export function playthroughOn(chosen: number, level: Exclude<Difficulty, "standard">, wins: boolean): void {
+export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO"): void {
   seed = chosen;
   difficulty = level;
-  describe(`the campaign on ${DIFFICULTIES[level].name}, seed ${chosen}`, { timeout: 600_000 }, () => {
+  orbitType = orbit;
+  const where = orbit === "LEO" ? "" : ` in ${ORBITS[orbit].name}`;
+  describe(`the campaign on ${DIFFICULTIES[level].name}${where}, seed ${chosen}`, { timeout: 600_000 }, () => {
     it(wins ? "is won" : "is played as far as it goes", async () => {
       const run: DifficultyRun = { chapters: [], complete: false, abandoned: false, stoppedIn: 1 };
       const steps: [number, () => Promise<Station>][] = [
@@ -1067,7 +1103,7 @@ export function playthroughOn(chosen: number, level: Exclude<Difficulty, "standa
         [5, throughChapter5],
         [6, throughChapter6],
       ];
-      let end = createCampaign(chosen, level);
+      let end = createCampaign(chosen, level, orbit);
       for (const [last, through] of steps) {
         end = await through();
         run.stoppedIn = report(end).chapter;
@@ -1079,7 +1115,7 @@ export function playthroughOn(chosen: number, level: Exclude<Difficulty, "standa
       const paces = [1, 2, 3, 4, 5, 6].filter((c) => pace.chapterStarts.has(c + 1)).map((chapter) => ({ chapter, ...paceOf(chapter) }));
       const chapters = run.chapters.map((c) => `chapter${c.chapter === 2 ? "s 1 and 2" : " " + c.chapter} by orbit ${c.orbit} with $${c.money.toFixed(1)}M and ${c.interest.toFixed(0)} interest`);
       console.log(
-        `${DIFFICULTIES[level].name}, seed ${chosen}: ` +
+        `${DIFFICULTIES[level].name}${where}, seed ${chosen}: ` +
           (run.complete ? `Campaign complete by orbit ${orbitOf(end).orbit}` : `stopped in chapter ${run.stoppedIn}${run.abandoned ? " (abandoned)" : ""} at orbit ${orbitOf(end).orbit}`) +
           (run.complete ? "" : `; interest ${report(end).publicInterest.toFixed(0)}, peak ${watch5.peakInterest.toFixed(0)}, steps ${watch5.steps.join(", ")}, running ${report(end).contracts.map((k) => k.contract.title).join(", ")}, board ${report(end).board.map((o) => o.contract.title).join(", ")}, breakthroughs ${JSON.stringify(end.campaign?.breakthrough)}, money $${report(end).money.toFixed(1)}M, chapter 6 steps ${watch6.steps.join(", ")}, modules ${end.modules.map((m) => `${m.type}${m.crew ? `(${m.crew})` : ""}${end.offline.includes(m.id) ? "[off]" : ""}`).join(" ")}, arrivals ${report(end).arrivals.map((a) => a.module).join(" ")}, money by chapter 6 orbit: ${money6.join(" ")}`) +
           (run.complete ? "" : `; unmet: ${report(end).milestones.filter((m) => !m.met).map((m) => m.label).join(", ") || "none"}${end.abandoned ? `; abandoned (${JSON.stringify(end.abandonedBecause)}) after: ${report(end).news.slice(-12).map((n) => `[${(n.tick / TICKS_PER_ORBIT).toFixed(1)}] ${n.text}`).join(" | ")}` : ""}`) +
@@ -1088,7 +1124,7 @@ export function playthroughOn(chosen: number, level: Exclude<Difficulty, "standa
       reloads(end);
       if (wins) {
         expect(run.abandoned).toBe(false);
-        expect(end.campaign?.complete).toMatchObject({ difficulty: level, seed: chosen });
+        expect(end.campaign?.complete).toMatchObject({ difficulty: level, orbit, seed: chosen });
       }
     });
   });

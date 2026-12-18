@@ -6,6 +6,7 @@
 import {
   FOOD_LOW_ORBITS,
   orbitOf,
+  hasEclipse,
   stationReadings,
   TICKS_PER_SECOND_AT_1X,
   timeToShed,
@@ -75,7 +76,10 @@ export function statusLines(station: Station): Record<string, StatusLine> {
   const lines: Record<string, StatusLine> = {};
   const orbit = orbitOf(station);
   lines["orbit-label"] = { text: `Orbit ${orbit.orbit}` };
-  lines["phase-countdown"] = { text: `${orbit.phase === "day" ? "Eclipse" : "Sunrise"} in ${Math.ceil(orbit.ticksToNextPhase / TICKS_PER_SECOND_AT_1X)}s at 1×` };
+  // Geostationary has no Eclipse (#245): the sun never sets.
+  lines["phase-countdown"] = {
+    text: !hasEclipse(station) ? "Always in sunlight" : `${orbit.phase === "day" ? "Eclipse" : "Sunrise"} in ${Math.ceil(orbit.ticksToNextPhase / TICKS_PER_SECOND_AT_1X)}s at 1×`,
+  };
 
   const power = r.power;
   const net = `${power.balance >= 0 ? "+" : "−"}${kw(Math.abs(power.balance))}`;

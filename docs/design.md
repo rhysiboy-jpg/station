@@ -358,7 +358,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come** (updated 2026-12-18; chapters 3 to 6, Campaign complete, Free play, and Easy and Hard are built): geostationary orbit, and Hard's single save. See "Chapter 6 and after (design session, 2026-12-18)".
+**Still to come** (updated 2026-12-18; chapters 3 to 6, Campaign complete, Free play, Easy and Hard, and geostationary orbit are built): Hard's single save. See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -761,6 +761,18 @@ Results (orbit each chapter was done by, money then and public interest):
 | Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $219.1M | 233, $605.3M | **278**, $62.1M |
 
 Easy is won on all three seeds, from 38 orbits sooner than Standard to 11 later (the autopilot's pace is set by milestones, not money), with $550M to $930M to spare at the end (Standard: $8M to $108M); Hard on two of three, 13 to 20 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) is still to be built.
+
+Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a campaign has been completed (until then the choice is shown locked and says why); the campaign keeps its orbit, saves it and shows it in the mode label, and Campaign complete keeps a separate personal best for it. Every number an orbit changes is in `ORBITS`, as a multiplier against low Earth orbit, which is all ones and today's values. As tuned: launches cost twice as much (the design said 3 times; at 3 the autopilot's lab, $410M with its carrier, took chapter 2 to 200 to 280 orbits, so launches were softened to 2), windows come every 8 orbits, twice the starting money, no Eclipse ("Always in sunlight"), radiators reject four fifths as much (the design said two thirds; see below), Fatigue comes 1.5 times as fast, half the paced debris and crossing strikes, a Host contract's guests wait for the longer window, and **Relay contracts** (a Telecom sponsor's commercial service, chapter 1 on) pay for a run of orbits with antenna downlink kept spare. The chapter 1 briefing adds a paragraph on the orbit.
+
+**Tuning.** The autopilot plays Standard geostationary on the three seeds as three more slow tests. It brings two more radiators in chapter 1 and no batteries, restocks water as well as food, skips visitors, fits a radiator first whenever a loop runs near capacity (buying a truss of them when there's no hardpoint free), and when chapter 3's shielding needs a front hardpoint gives up batteries, then radiators, before solar panels or the antenna. With radiators at two thirds, shielding took 4 of the station's 10 hardpoints and left no room for two solar panels, an antenna and enough radiators; a $265M truss is out of reach on chapter 4's money, so every seed stalled in chapter 4 as experiments lost power. At four fifths, two seeds win:
+
+| Geostationary, Standard | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
+|---|---|---|---|---|---|
+| Seed 1 | 107, $82.0M, 81 | 159, $142.8M | 200, $157.7M, 34 | abandoned at orbit 396 for CO2 | |
+| Seed 2 | 115, $47.9M, 73 | 235, $127.4M | 276, $250.2M | 323, $600.5M | **386**, $51.4M |
+| Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $326.5M | 318, $752.6M | **378**, $22.4M |
+
+Geostationary takes 120 to 140 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
 
 ## Deferred
 

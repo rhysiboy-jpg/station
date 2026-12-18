@@ -78,7 +78,7 @@ describe("each lever", () => {
   });
 
   it("scales a vehicle's price, and the money an order takes", () => {
-    expect(vehiclePrice("light-cargo", null, "hard")).toBeCloseTo(LAUNCH_VEHICLES["light-cargo"].price * DIFFICULTIES.hard.launchPrice, 9);
+    expect(vehiclePrice("light-cargo", null, { difficulty: "hard", orbit: "LEO" })).toBeCloseTo(LAUNCH_VEHICLES["light-cargo"].price * DIFFICULTIES.hard.launchPrice, 9);
     const spent = (d: Difficulty) => {
       const s = createCampaign(1, d);
       const window = campaignOf(s)?.windows[0] as number;

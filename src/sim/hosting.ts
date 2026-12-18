@@ -5,7 +5,7 @@
 // Judging them is the contracts module's; this one moves them. Campaign only.
 import { LAUNCH_TRANSIT_ORBITS, type Contract } from "./content";
 import type { Arrival } from "./docking";
-import { launchWindowsAfter } from "./launches";
+import { launchWindowOrbits, launchWindowsAfter } from "./launches";
 import type { PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -21,6 +21,13 @@ export interface HostRun {
 
 /** When a Host contract accepted now brings its guests: the first launch window after, plus the transit. */
 export const hostArrival = (tick: number, windowOrbits?: number): number => (launchWindowsAfter(tick, 1, windowOrbits)[0] ?? tick) + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
+
+/**
+ * Orbits a Host contract accepted here runs longer than its offer says (#245): the sponsor's launch waits for
+ * the orbit type's rarer windows. None in low Earth orbit, on any difficulty.
+ */
+export const hostWaitOrbits = (station: Pick<Station, "difficulty" | "orbit">): number =>
+  launchWindowOrbits(station) - launchWindowOrbits({ difficulty: station.difficulty, orbit: "LEO" });
 
 /** A running contract's payload or visitors' capsule, docking or docked; undefined if it isn't at a port. */
 export const hostedModule = (station: Station, runId: number): PlacedModule | undefined => station.modules.find((m) => m.hostFor === runId);

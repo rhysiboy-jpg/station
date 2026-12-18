@@ -99,7 +99,7 @@ function whyPicked(vehicle: LaunchVehicleId, m: Manifest, station: Station): str
   const name = LAUNCH_VEHICLES[vehicle].name;
   // A cheaper vehicle that could carry it, but the Escalation grounds (#223).
   const grounded = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).find(
-    (id) => escalationGrounds(station.campaign, id) && vehicleCannotCarry(id, m) === null && vehiclePrice(id, station.campaign, station.difficulty) < vehiclePrice(vehicle, station.campaign, station.difficulty),
+    (id) => escalationGrounds(station.campaign, id) && vehicleCannotCarry(id, m) === null && vehiclePrice(id, station.campaign, station) < vehiclePrice(vehicle, station.campaign, station),
   );
   if (grounded) return `${name}: the ${lower(grounded)} is grounded by the Escalation.`;
   if (m.crew) return `${name}: carries ${m.crew} crew.`;
@@ -254,7 +254,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const windows = c?.windows ?? [];
   // A window that has passed while planning moves to the soonest one.
   const window = plan.window !== null && windows.includes(plan.window) ? plan.window : (windows[0] ?? 0);
-  const pick = cheapestVehicle(m, station.campaign, station.difficulty);
+  const pick = cheapestVehicle(m, station.campaign, station);
   const vehicle = plan.vehicle ?? (pick.ok ? pick.vehicle : null);
   const vehicleWhy =
     plan.vehicle !== null
@@ -267,7 +267,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const mass = manifestMass(m);
   const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
   // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
-  const { price, credit } = vehicle ? launchQuote(station.campaign, vehicle, m, old, station.difficulty) : { price: 0, credit: 0 };
+  const { price, credit } = vehicle ? launchQuote(station.campaign, vehicle, m, old, station) : { price: 0, credit: 0 };
   const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null
@@ -317,7 +317,7 @@ export function planView(station: Station, plan: Plan): PlanView {
       const v = LAUNCH_VEHICLES[id];
       // From chapter 5 (#173), who makes it, and a Favoured bloc's discount.
       const maker = blocsRun(station.campaign) ? ` · ${makerName(id)}` : "";
-      const priced = vehiclePrice(id, station.campaign, station.difficulty);
+      const priced = vehiclePrice(id, station.campaign, station);
       const cost =
         priced < v.price - 1e-9
           ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)`

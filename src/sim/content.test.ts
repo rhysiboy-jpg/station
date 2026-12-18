@@ -59,6 +59,7 @@ import {
   CREW_ROLES,
   RIVALRY,
   CONTRACT_TEMPLATES,
+  ORBITS,
   guideChecks,
 } from "./index";
 
@@ -636,6 +637,21 @@ describe("costs and launches (rule L1)", () => {
     expect(s.crossingStrikes).toEqual(CROSSING.strikes);
     expect(SCRUBS.odds.easy).toBeLessThanOrEqual(SCRUBS.odds.standard);
     expect(FATIGUE.orbits.easy).toBeGreaterThanOrEqual(FATIGUE.orbits.standard);
+  });
+
+  it("every orbit type is a multiplier on low Earth orbit, which is all ones; only geostationary draws Relay contracts (R27)", () => {
+    const { LEO } = ORBITS;
+    expect([LEO.launchPrice, LEO.launchWindows, LEO.startingMoney, LEO.radiators, LEO.fatigue, LEO.debris]).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(LEO.relays).toBe(false);
+    expect(LEO.briefing).toEqual([]);
+    for (const [id, o] of Object.entries(ORBITS)) {
+      expect(o.dayFraction, id).toBeGreaterThan(0);
+      expect(o.dayFraction, id).toBeLessThanOrEqual(1);
+      // Windows never come oftener than a launch's transit, on any difficulty.
+      for (const d of Object.values(DIFFICULTIES)) expect(d.launchWindowOrbits * o.launchWindows, id).toBeGreaterThanOrEqual(LAUNCH_TRANSIT_ORBITS);
+      if (id !== "LEO") expect(o.briefing.length, id).toBeGreaterThan(0);
+    }
+    for (const t of CONTRACT_TEMPLATES.filter((t) => t.orbit !== undefined)) expect(ORBITS[t.orbit as keyof typeof ORBITS].relays, t.id).toBe(true);
   });
 });
 

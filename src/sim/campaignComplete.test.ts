@@ -35,7 +35,7 @@ describe("Campaign complete (#243)", () => {
     expect(c.chapter).toBe(LAST);
     expect(c.publicInterest).toBe(60 + (CHAPTERS[LAST - 1]?.publicInterest ?? 0));
     expect(c.news.at(-1)?.text).toContain("The campaign is complete");
-    expect(c.complete).toEqual({ orbits: 250, difficulty: "standard", seed: 1, money: 120, peakInterest: 97, contracts: 0, breakthroughs: ["aster"], favoured: [] });
+    expect(c.complete).toEqual({ orbits: 250, difficulty: "standard", orbit: "LEO", seed: 1, money: 120, peakInterest: 97, contracts: 0, breakthroughs: ["aster"], favoured: [] });
   });
 
   it("then has no milestones, and the station runs on in Free play", () => {

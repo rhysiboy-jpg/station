@@ -31,7 +31,7 @@ import { refuse, type ContractResult } from "./contractResult";
 import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
-import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
+import { hostArrival, hostedModule, hostWaitOrbits, sendGuestsHome, type HostRun } from "./hosting";
 import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
@@ -232,7 +232,8 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   }
   const run: ContractRun = {
     id: c.nextContractId,
-    contract: offer.contract,
+    // A Host contract waits longer for its sponsor's launch where windows are rarer (#245).
+    contract: offer.contract.host && hostWaitOrbits(station) > 0 ? { ...offer.contract, orbits: offer.contract.orbits + hostWaitOrbits(station) } : offer.contract,
     // A choice of reward defaults to its money.
     ...(choices ? { rewardChoice: reward ?? 0 } : {}),
     acceptedTick: station.tick,

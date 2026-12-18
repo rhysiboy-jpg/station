@@ -15,6 +15,8 @@ import {
   type EquipmentTypeId,
   type PublicInterestEvent,
   DIFFICULTIES,
+  ORBITS,
+  type OrbitType,
   type Difficulty,
 } from "./content";
 import type { Placement } from "./geometry";
@@ -233,6 +235,8 @@ export interface CampaignRecord {
   /** Orbits from the start to the last milestone. */
   orbits: number;
   difficulty: Station["difficulty"];
+  /** Where it flew (#245); absent, from an older save, is low Earth orbit. */
+  orbit?: Station["orbit"];
   seed: number;
   /** $M at the end. */
   money: number;
@@ -454,7 +458,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     })),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
-    briefing: chapterOf(c.chapter)?.briefing ?? [],
+    // Chapter 1's briefing says what's different about the orbit type (#245).
+    briefing: [...(chapterOf(c.chapter)?.briefing ?? []), ...(c.chapter === 1 ? ORBITS[station.orbit].briefing : [])],
     milestones: milestoneProgress(station),
     unlocks: unlockReports(station),
     standing: c.standing,
@@ -522,7 +527,7 @@ const STARTING_LAYOUT: Fitted[] = [
 ];
 
 /** A new campaign in low Earth orbit, on Standard unless chosen (#244). The same seed and difficulty always give the same campaign. */
-export function createCampaign(seed: number, difficulty: Difficulty = "standard"): Station {
+export function createCampaign(seed: number, difficulty: Difficulty = "standard", orbit: OrbitType = "LEO"): Station {
   const modules: PlacedModule[] = STARTING_LAYOUT.map((part, i) => {
     const module = newModule(i + 1, part);
     (part.slots ?? []).forEach((e, s) => (module.slots[s] = e));
@@ -534,11 +539,12 @@ export function createCampaign(seed: number, difficulty: Difficulty = "standard"
   const station: Station = {
     ...createStation(),
     difficulty,
+    orbit,
     modules,
     nextModuleId: modules.length + 1,
     campaign: {
       seed: random,
-      money: CAMPAIGN_START.money,
+      money: CAMPAIGN_START.money * ORBITS[orbit].startingMoney,
       publicInterest: interest.start,
       publicInterestAtOrbitStart: interest.start,
       ledger: [],

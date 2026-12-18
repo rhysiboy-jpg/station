@@ -40,7 +40,7 @@ export { heatOf, heatHeldBack } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
 export { cutOffFromAirOf, networksOf } from "./networks";
 export type { Network } from "./networks";
-export { orbitOf, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
+export { orbitOf, hasEclipse, dayTicks, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
 export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
@@ -139,6 +139,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   DEBRIS,
   REPAIR_SPARES,
   CROSSING,
+  ORBITS,
 } from "./content";
 export type {
   ModuleType,
@@ -151,6 +152,7 @@ export type {
   Resource,
   Priority,
   Difficulty,
+  OrbitLevel,
   Challenge,
   ChallengeId,
   Hold,

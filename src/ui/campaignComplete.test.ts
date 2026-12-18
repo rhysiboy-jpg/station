@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { CampaignRecord } from "../sim";
-import { bestLine, campaignBestFor, recordCampaign, recordRows } from "./campaignComplete";
+import { bestLine, campaignBestFor, geostationaryOpen, recordCampaign, recordRows } from "./campaignComplete";
 
 const record: CampaignRecord = { orbits: 244, difficulty: "standard", seed: 1, money: 108, peakInterest: 99.4, contracts: 41, breakthroughs: ["aster"], favoured: ["aster", "talon"] };
 
@@ -9,6 +9,7 @@ describe("Campaign complete's record (#243)", () => {
     expect(recordRows(record)).toEqual([
       { label: "Orbits", value: "244" },
       { label: "Difficulty", value: "Standard" },
+      { label: "Orbit", value: "Low Earth orbit" },
       { label: "Seed", value: "1" },
       { label: "Money at the end", value: "$108.0M" },
       { label: "Peak public interest", value: "99" },
@@ -36,6 +37,17 @@ describe("Campaign complete's record (#243)", () => {
       expect(campaignBestFor("hard")).toBeUndefined();
       expect(recordCampaign({ ...record, difficulty: "hard", orbits: 300 })).toBe(true);
       expect(campaignBestFor("standard")).toBe(230);
+    });
+
+    it("keeps geostationary's bests apart from low Earth orbit's (#245), and the first opens it", () => {
+      expect(geostationaryOpen()).toBe(false);
+      expect(recordCampaign(record)).toBe(true);
+      expect(geostationaryOpen()).toBe(true);
+      expect(campaignBestFor("standard", "GEO")).toBeUndefined();
+      expect(recordCampaign({ ...record, orbit: "GEO", orbits: 280 })).toBe(true);
+      expect(campaignBestFor("standard", "GEO")).toBe(280);
+      expect(campaignBestFor("standard")).toBe(244);
+      expect(bestLine({ ...record, orbit: "GEO" }, false, 280)).toBe("Your best on Standard in geostationary orbit is 280 orbits.");
     });
 
     it("says whether it's a best", () => {

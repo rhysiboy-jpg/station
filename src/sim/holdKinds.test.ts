@@ -33,6 +33,7 @@ const SAMPLES: Hold[] = [
   { kind: "payloadCooler", celsius: 25 },
   { kind: "payloadLinked" },
   { kind: "housed" },
+  { kind: "spareDownlink", atLeast: 3 },
 ];
 
 const ok = (result: CommandResult): Station => {
