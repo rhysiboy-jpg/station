@@ -11,6 +11,8 @@ import {
   PROGRAMMES,
   BLOCS,
   BREAKTHROUGH,
+  AMBITIONS,
+  type AmbitionId,
   type BlocId,
   type ProgrammeId,
   type Contract,
@@ -37,6 +39,7 @@ import {
 } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Crop } from "./greenhouse";
+import type { LateGameState } from "./ambitions";
 import {
   absentAs,
   amount,
@@ -453,6 +456,17 @@ const CAMPAIGN: Fields<Campaign> = {
       breakthroughs: list(blocId),
       favoured: list(blocId),
       freePlay: flag,
+      // Free play's Ambitions (#252): none in older saves.
+      ambitions: optional(list(shape<{ id: AmbitionId; orbit: number }>({ id: ambitionId, orbit: wholeNumber }))),
+      freePlayOrbits: optional(wholeNumber),
+    }),
+  ),
+  // Free play's late game (#252): none in older saves; a station in Free play starts it on loading.
+  late: optional(
+    shape<LateGameState>({
+      since: wholeNumber,
+      met: list(shape<LateGameState["met"][number]>({ id: ambitionId, tick: wholeNumber })),
+      heldSince: optional(recordOf(wholeNumber) as Reader<Partial<Record<AmbitionId, number>>>),
     }),
   ),
   // The Harvester (#238): none until it's developed.
@@ -648,6 +662,11 @@ function readContract(value: unknown, field: string): Contract {
       ? {}
       : { controversial: { publicInterest: amount(object(k.controversial, `${field}.controversial`).publicInterest, `${field}.controversial.publicInterest`) } }),
   };
+}
+
+/** An Ambition's id (#252), or the file is refused. */
+function ambitionId(v: unknown, field: string): AmbitionId {
+  return typeof v === "string" && AMBITIONS.some((a) => a.id === v) ? (v as AmbitionId) : fail(`Part of the save is broken: ${field} isn't an Ambition the game knows.`);
 }
 
 function blocId(v: unknown, field: string): BlocId {

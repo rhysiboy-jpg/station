@@ -1,7 +1,7 @@
 // The chapter guide's steps that wait for an event (#217), worked out without a page.
 import { describe, expect, it } from "vitest";
 import { advance, CHAPTERS, createCampaign, type Station } from "../sim";
-import { currentGuideStep, freePlayText } from "./chapterPanel";
+import { ambitionLine, currentGuideStep, freePlayText } from "./chapterPanel";
 
 type Campaign = NonNullable<Station["campaign"]>;
 const campaign = (station: Station) => station.campaign as Campaign;
@@ -71,5 +71,12 @@ describe("the chapter guide says what the game does (#227)", () => {
 describe("Free play (#243)", () => {
   it("says the campaign is complete, and what still runs", () => {
     expect(freePlayText(244)).toBe("The campaign is complete, in 244 orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.");
+  });
+});
+
+describe("Ambitions in Mission (#252)", () => {
+  it("say the goal and how close it is, or the orbit it was met in", () => {
+    expect(ambitionLine({ id: "full-house", name: "Full house", goal: "12 crew aboard at once.", metOrbit: null, progress: "9 of 12 crew aboard" })).toBe("Full house: 12 crew aboard at once. (9 of 12 crew aboard)");
+    expect(ambitionLine({ id: "full-house", name: "Full house", goal: "12 crew aboard at once.", metOrbit: 312, progress: null })).toBe("Full house: met in orbit 312.");
   });
 });

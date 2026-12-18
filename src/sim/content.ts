@@ -914,6 +914,65 @@ export const BLOCS: Record<BlocId, Bloc> = {
   },
 };
 
+/**
+ * Ambitions (#252, R28): Free play's long-term goals, all shown in Mission and met in any order, the same on every
+ * difficulty and orbit. Each is judged on one reading: met once it reaches `target` (held for `heldOrbits` orbits,
+ * if it has them). Meeting one moves public interest by `publicInterest`, with its `news`, and pays no money.
+ */
+export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted";
+export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand";
+export interface Ambition {
+  id: AmbitionId;
+  name: string;
+  /** What it asks, as Mission lists it. */
+  goal: string;
+  reading: AmbitionReading;
+  target: number;
+  /** Orbits the reading must stay at its target, for a held Ambition. */
+  heldOrbits?: number;
+  publicInterest: number;
+  news: string;
+}
+export const AMBITIONS: readonly Ambition[] = [
+  {
+    id: "full-house",
+    name: "Full house",
+    goal: "12 crew aboard at once.",
+    reading: "crewAboard",
+    target: 12,
+    publicInterest: 10,
+    news: "Full house: twelve crew aboard at once. The station is a town now, and the public loves it.",
+  },
+  {
+    id: "research-campus",
+    name: "Research campus",
+    goal: "Lab racks working in 3 labs at once.",
+    reading: "labsWorking",
+    target: 3,
+    publicInterest: 10,
+    news: "Research campus: racks working in three labs at once. Universities queue to put their names on the station.",
+  },
+  {
+    id: "cut-the-cord",
+    name: "Cut the cord",
+    goal: "100 orbits in a row with no supplies from Earth.",
+    reading: "orbitsWithoutSupplies",
+    target: 100,
+    publicInterest: 10,
+    news: "Cut the cord: a hundred orbits with no supplies from Earth. The station feeds and mends itself.",
+  },
+  {
+    id: "even-hand",
+    name: "Even hand",
+    goal: "Both blocs at trusted or better, held for 10 orbits.",
+    reading: "blocsTrusted",
+    target: 2,
+    heldOrbits: 10,
+    publicInterest: 10,
+    news: "Even hand: both blocs have trusted the station for ten orbits. Commentators call it neutral ground.",
+  },
+];
+
 /** Partner unlocks (#241, R24): what a Favoured bloc takes off its discounted unlock, as a share of the price. */
 export const PARTNER = { discount: 0.5 } as const;
 

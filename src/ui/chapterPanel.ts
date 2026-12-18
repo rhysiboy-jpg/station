@@ -3,7 +3,8 @@
 // the chapter's guided first steps, which reuse the tour's card and follow the
 // Show hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
-import { CHAPTERS, guideProgress, type GuideStep, type Station, stationReadings } from "../sim";
+import { CHAPTERS, guideProgress, type AmbitionProgress, type GuideStep, type Station, stationReadings } from "../sim";
+import { recordRows } from "./campaignComplete";
 import { hintsEnabled } from "./hints";
 import { patch } from "./patch";
 
@@ -37,6 +38,29 @@ function guideAt(station: Station): { steps: readonly GuideStep[]; step: number;
 /** What the Mission page says in Free play (#243). */
 export const freePlayText = (orbits: number) =>
   `The campaign is complete, in ${orbits} orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.`;
+
+/** An Ambition's line in Mission (#252): met, with its orbit, or its goal and how close it is. */
+export const ambitionLine = (a: AmbitionProgress): string =>
+  a.metOrbit !== null ? `${a.name}: met in orbit ${a.metOrbit}.` : `${a.name}: ${a.goal} (${a.progress ?? ""})`;
+
+/** Free play on the Mission page: the Ambitions, then the campaign's record. */
+function freePlayHtml(station: Station, ambitions: AmbitionProgress[]): string {
+  const complete = station.campaign?.complete;
+  if (!complete) return "";
+  const met = ambitions.filter((a) => a.metOrbit !== null).length;
+  const rows = recordRows(complete)
+    .map(({ label, value }) => `<dt>${label}</dt><dd>${value}</dd>`)
+    .join("");
+  return (
+    `<p class="chapter-title" data-free-play>Free play</p><p class="muted">${freePlayText(complete.orbits)}</p>` +
+    (ambitions.length > 0
+      ? `<p class="small" data-ambitions-count>Ambitions: ${met} of ${ambitions.length} met</p><ul class="milestones" data-ambitions>` +
+        ambitions.map((a) => `<li class="${a.metOrbit !== null ? "good" : ""}" data-ambition="${a.id}">${a.metOrbit !== null ? "✓" : "○"} ${ambitionLine(a)}</li>`).join("") +
+        `</ul>`
+      : "") +
+    `<h3>Campaign record</h3><dl class="small complete-record" data-record>${rows}</dl>`
+  );
+}
 
 export function currentGuideStep(station: Station): GuideStep | null {
   if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
@@ -102,7 +126,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       // The chapter and its milestones; in Free play (#243), the campaign's end.
       const complete = station.campaign?.complete;
       const html = (complete
-        ? `<p class="chapter-title" data-free-play>Free play</p><p class="muted">${freePlayText(complete.orbits)}</p>`
+        ? freePlayHtml(station, c.ambitions)
         : c.chapterTitle
         ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
           c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small class="progress">(${m.progress})</small>` : ""}</li>`).join("") +

@@ -16,6 +16,7 @@ export { cargoSupplies, dockingPortsFreeAt, dockingSpots, equipmentCount, freeDo
 export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export { campaignRecord } from "./chapters";
+export { ambitionProgress, lateGameRuns, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
 export { hostArrival, hostedModule, type HostRun } from "./hosting";
@@ -141,6 +142,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   REPAIR_SPARES,
   CROSSING,
   ORBITS,
+  AMBITIONS,
 } from "./content";
 export type {
   ModuleType,
@@ -177,6 +179,8 @@ export type {
   Chapter,
   Milestone,
   GuideStep,
+  Ambition,
+  AmbitionId,
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";

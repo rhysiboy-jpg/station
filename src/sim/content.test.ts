@@ -14,6 +14,7 @@ import {
   type ModuleType,
   type PortDefinition,
   PUBLIC_INTEREST_EVENTS,
+  AMBITIONS,
   CAMPAIGN_START,
   FOOD_LOW_ORBITS,
   ORBITS_PER_DAY,
@@ -520,6 +521,24 @@ describe("Partner unlocks (rule R24)", () => {
     expect(EQUIPMENT_TYPES["closed-loop-recycler"].recovery).toBe(0.98);
     expect(EQUIPMENT_TYPES["hardened-life-support"].wearRate).toBe(0.5);
     expect(EQUIPMENT_TYPES["hardened-life-support"].oxygenPerDay).toBe(EQUIPMENT_TYPES["oxygen-generator"].oxygenPerDay);
+  });
+});
+
+describe("Ambitions (rule R28)", () => {
+  it("are in data, each judged on one reading with a target, paying public interest and news but no money", () => {
+    expect(new Set(AMBITIONS.map((a) => a.id)).size).toBe(AMBITIONS.length);
+    expect(new Set(AMBITIONS.map((a) => a.name)).size).toBe(AMBITIONS.length);
+    for (const a of AMBITIONS) {
+      expect(a.target).toBeGreaterThan(0);
+      if (a.heldOrbits !== undefined) expect(a.heldOrbits).toBeGreaterThan(0);
+      expect(a.goal).toMatch(/^[A-Z0-9].*\.$/);
+      expect(a.publicInterest).toBeGreaterThan(0);
+      expect(a.publicInterest).toBeLessThanOrEqual(25);
+      expect(a.news).toMatch(/^[A-Z].*[.!]$/);
+      expect(a.news.length).toBeLessThanOrEqual(160);
+      expect(a.news.startsWith(`${a.name}:`)).toBe(true);
+      expect(a).not.toHaveProperty("money");
+    }
   });
 });
 
