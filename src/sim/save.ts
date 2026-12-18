@@ -508,7 +508,21 @@ function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
     // Extinguishers (#165): none in older saves.
     ...(c.extinguishers === undefined ? {} : { extinguishers: wholeNumber(c.extinguishers, `${field}.extinguishers`) }),
     equipment,
+    // Worn pieces in the hold (#230): older saves have none, so every held piece is unworn.
+    ...(c.worn === undefined ? {} : { worn: readHeldWear(c.worn, `${field}.worn`) }),
   };
+}
+
+/** A piece's wear: a fraction, from unworn (0) to fully worn (1). */
+function wearValue(value: unknown, field: string): number {
+  return typeof value === "number" && value >= 0 && value <= 1 ? value : fail(`Part of the save is broken: ${field} isn't valid wear.`);
+}
+
+function readHeldWear(value: unknown, field: string): NonNullable<CampaignState["cargo"]["worn"]> {
+  return record(value, field, (v, k) => {
+    if (!(k in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
+    return array(v, `${field}.${k}`).map((w, i) => wearValue(w, `${field}.${k}[${i}]`));
+  }) as NonNullable<CampaignState["cargo"]["worn"]>;
 }
 
 function contractIdOf(value: unknown, field: string): ContractId {
@@ -812,6 +826,12 @@ function readJob(value: unknown, field: string): Job {
   if (kind === "review") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), money: amount(j.money, `${field}.money`) };
   if (kind === "patch" || kind === "refit") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
   if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+  // The wear of a piece taken from the hold (#230).
+  const held = j.wear === undefined ? {} : { wear: wearValue(j.wear, `${field}.wear`) };
+  // A service in the hold (#230): no mount, the piece it took and its spares.
+  if (kind === "service" && j.mount === undefined) {
+    return { ...base, equipment: j.equipment as EquipmentTypeId, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`), ...held };
+  }
   const mount = object(j.mount, `${field}.mount`);
   if (mount.kind !== "slot" && mount.kind !== "hardpoint") fail(`Part of the save is broken: ${field}.mount isn't a slot or hardpoint.`);
   return {
@@ -822,6 +842,7 @@ function readJob(value: unknown, field: string): Job {
     duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
     // A repair or service keeps the spares it took (#158, #164).
     ...(kind === "repair" || kind === "service" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
+    ...(kind === "install" ? held : {}),
   };
 }
 

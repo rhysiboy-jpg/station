@@ -19,7 +19,7 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, queueHeldService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { networksOf } from "./networks";
@@ -82,6 +82,8 @@ export type Command =
   | { type: "queue-repair"; moduleId: ModuleId; slot: number }
   /** Service a worn piece of equipment, clearing its Wear (#164). */
   | { type: "queue-service"; moduleId: ModuleId; mount: MountRef }
+  /** Service the most worn piece of a type in the cargo hold, before it's refitted (#230). */
+  | { type: "queue-held-service"; equipment: EquipmentTypeId }
   /** Fight a fire with extinguishers (#165). */
   | { type: "queue-fight-fire"; moduleId: ModuleId }
   /** Refit a burnt-out module (#166). */
@@ -248,6 +250,8 @@ function applyOne(station: Station, command: Command): CommandResult {
       return withNothingDisplaced(queueRepair(station, command.moduleId, "slot" in command ? { kind: "slot", index: command.slot } : command.hardpoint));
     case "queue-service":
       return withNothingDisplaced(queueService(station, command.moduleId, command.mount));
+    case "queue-held-service":
+      return withNothingDisplaced(queueHeldService(station, command.equipment));
     case "queue-fight-fire":
       return withNothingDisplaced(queueFightFire(station, command.moduleId));
     case "queue-refit":

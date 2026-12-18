@@ -11,6 +11,7 @@ import {
   createStation,
   dueForService,
   failureChancePerOrbit,
+  heldPieces,
   isDamaged,
   campaignOf,
   JOB_TICKS,
@@ -43,6 +44,8 @@ const campaign = (station: Station) => station.campaign as NonNullable<Station["
 const withSpares = (station: Station, spares: number): Station => ({ ...station, campaign: { ...campaign(station), cargo: { ...campaign(station).cargo, spares } } });
 const withWear = (station: Station, wear: Record<string, number>): Station => ({ ...station, wear });
 const reports = (station: Station) => campaignOf(station)?.jobs ?? [];
+/** Wear to the nearest tenth: a piece wears a little more while it's being taken off. */
+const tenths = (wears: number[]) => wears.map((w) => Math.round(w * 10) / 10);
 const news = (station: Station) => campaign(station).news.map((n) => n.text);
 
 // The starting campaign: docking hub (1, a battery), truss (2, two solar panels and a radiator),
@@ -94,12 +97,13 @@ describe("wear", () => {
     expect(wearOf(after, 2, { kind: "hardpoint", index: 0 })).toBe(0);
   });
 
-  it("is forgotten when the equipment is taken off: new equipment arrives with none", () => {
+  it("leaves the mount with the piece: it goes to the hold with its wear (#230)", () => {
     const station = withWear(worn(), { [mountKey(LSS, RADIATOR)]: 0.6 });
     const removing = run(station, { type: "queue-removal", moduleId: LSS, mount: RADIATOR });
     const done = advance(removing, (reports(removing)[0]?.duration ?? 0) + 5);
     expect(done.modules.find((m) => m.id === LSS)?.hardpoints[RADIATOR.index]).toBeNull();
     expect(mountKey(LSS, RADIATOR) in done.wear).toBe(false);
+    expect(tenths(heldPieces(campaign(done).cargo, "radiator"))).toEqual([0.6]);
   });
 
   it("is shown per module by the most worn piece, and listed when past half worn", () => {
@@ -193,6 +197,69 @@ describe("service", () => {
     expect(wearOf(done, LSS, OXYGEN)).toBeLessThan(0.01);
     expect(wearOf(done, LSS, RADIATOR)).toBeLessThan(0.01);
     expect(news(done).some((t) => /serviced: as good as new/.test(t))).toBe(true);
+  });
+});
+
+describe("wear in the hold (#230)", () => {
+  /** The life support module's radiator, taken off at 60% wear: it waits in the hold. */
+  const held = () => {
+    const station = withSpares(withWear(worn(), { [mountKey(LSS, RADIATOR)]: 0.6 }), 20);
+    const removing = run(station, { type: "queue-removal", moduleId: LSS, mount: RADIATOR });
+    return advance(removing, (reports(removing)[0]?.duration ?? 0) + 5);
+  };
+
+  it("comes back with the piece when it's refitted: taking it off and on is no service", () => {
+    const refitting = run(held(), { type: "queue-install", moduleId: LSS, mount: RADIATOR, equipment: "radiator" });
+    expect(heldPieces(campaign(refitting).cargo, "radiator")).toEqual([]);
+    const done = advance(refitting, (reports(refitting)[0]?.duration ?? 0) + 5);
+    expect(wearOf(done, LSS, RADIATOR)).toBeGreaterThanOrEqual(0.6);
+  });
+
+  it("installs the least worn piece of a type first, and a cancelled install gives back the piece it took", () => {
+    const station = held();
+    const c = campaign(station);
+    const two = { ...station, campaign: { ...c, cargo: { ...c.cargo, equipment: { ...c.cargo.equipment, radiator: 2 } } } };
+    expect(tenths(heldPieces(campaign(two).cargo, "radiator"))).toEqual([0, 0.6]);
+    const fitting = run(two, { type: "queue-install", moduleId: LSS, mount: RADIATOR, equipment: "radiator" });
+    expect(tenths(heldPieces(campaign(fitting).cargo, "radiator"))).toEqual([0.6]);
+    const second = run(fitting, { type: "queue-install", moduleId: 3, mount: { kind: "hardpoint", index: 0 }, equipment: "radiator" });
+    expect(heldPieces(campaign(second).cargo, "radiator")).toEqual([]);
+    const job = campaign(second).jobs.at(-1);
+    if (!job) throw new Error("no job");
+    expect(tenths(heldPieces(campaign(run(second, { type: "cancel-job", jobId: job.id })).cargo, "radiator"))).toEqual([0.6]);
+  });
+
+  it("can be serviced there: inside work for the usual spares, no spacewalk, and it comes back as good as new", () => {
+    const queued = run(held(), { type: "queue-held-service", equipment: "radiator" });
+    expect(campaign(queued).cargo.spares).toBe(20 - SERVICE_SPARES);
+    const [job] = reports(queued);
+    expect(job).toMatchObject({ kind: "service", equipment: "radiator", spacewalk: false });
+    expect(job?.mount).toBeUndefined();
+    expect(heldPieces(campaign(queued).cargo, "radiator")).toEqual([]);
+    const done = advance(queued, (job?.duration ?? 0) + 5);
+    expect(heldPieces(campaign(done).cargo, "radiator")).toEqual([0]);
+    expect(news(done).some((t) => /radiator in the hold is serviced/.test(t))).toBe(true);
+    // Cancelled, the piece goes back worn and the spares come back.
+    const cancelled = run(queued, { type: "cancel-job", jobId: job?.id ?? -1 });
+    expect(tenths(heldPieces(campaign(cancelled).cargo, "radiator"))).toEqual([0.6]);
+    expect(campaign(cancelled).cargo.spares).toBe(20);
+  });
+
+  it("is refused with a reason with no spares, or nothing worn of that type in the hold", () => {
+    expect(applyCommand(withSpares(held(), 4), { type: "queue-held-service", equipment: "radiator" })).toMatchObject({ ok: false, reason: "no-spares" });
+    expect(applyCommand(held(), { type: "queue-held-service", equipment: "battery" })).toMatchObject({ ok: false, reason: "not-worn" });
+  });
+
+  it("is kept by saves; older saves load with held pieces unworn", () => {
+    const station = held();
+    const loaded = loadStation(saveStation(station));
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(tenths(heldPieces(campaign(loaded.station).cargo, "radiator"))).toEqual([0.6]);
+    const file = JSON.parse(saveStation(station));
+    delete file.station.campaign.cargo.worn;
+    const old = loadStation(JSON.stringify(file));
+    if (!old.ok) throw new Error(old.message);
+    expect(heldPieces(campaign(old.station).cargo, "radiator")).toEqual([0]);
   });
 });
 

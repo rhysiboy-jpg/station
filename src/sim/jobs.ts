@@ -8,6 +8,8 @@ import { blocOf } from "./blocs";
 import { moneyMoved } from "./money";
 import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
+import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
+import type { CargoHold } from "./campaign";
 import { equipmentName, hardpointFacing, hardpointsOf, mountKey, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
@@ -38,7 +40,15 @@ export interface Job {
   extinguishers?: number;
   /** $M paid for it, given back if it's cancelled (#201): an Independent review's fee. */
   money?: number;
+  /**
+   * The wear of the piece it took from the hold (#230): an install fits it with this wear, and a service in the
+   * hold clears it. Given back with the piece if it's cancelled. None for an unworn piece.
+   */
+  wear?: number;
 }
+
+/** A job that took a piece of equipment out of the hold: an install, or a service in the hold (#230). */
+const tookPiece = (job: Job): boolean => !!job.equipment && (job.kind === "install" || (job.kind === "service" && job.mount === undefined));
 
 export interface JobReport extends Job {
   spacewalk: boolean;
@@ -407,10 +417,12 @@ export function queueInstall(
   if (held < 1) return refuse("not-in-hold", `There's no ${type.name.toLowerCase()} in the cargo hold. Order one on a launch.`);
   const arm = method === "arm" ? armJob(station, moduleId, mount, target.duration) : undefined;
   if (arm && "ok" in arm) return arm;
+  // The least worn piece of its type goes up (#230).
+  const taken = takePiece(c.cargo, equipment, "least");
   return addJob(
     station,
-    { kind: "install", moduleId, mount, equipment, duration: arm?.duration ?? target.duration, ...(arm ? { method: "arm" as const } : {}) },
-    { ...c.cargo, equipment: { ...c.cargo.equipment, [equipment]: held - 1 } },
+    { kind: "install", moduleId, mount, equipment, duration: arm?.duration ?? target.duration, ...(arm ? { method: "arm" as const } : {}), ...(taken.wear > 0 ? { wear: taken.wear } : {}) },
+    taken.cargo,
   );
 }
 
@@ -524,6 +536,32 @@ export function queueService(station: Station, moduleId: ModuleId, mount: MountR
   );
 }
 
+/**
+ * Queues servicing a worn piece in the hold (#230): the most worn of its type, inside work for one crew member
+ * in the pressurised module with the most crew, for the usual spare parts. The piece is out of the hold
+ * while it's worked on, and comes back as good as new.
+ */
+export function queueHeldService(station: Station, equipment: EquipmentTypeId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const name = equipmentName(equipment);
+  const worst = heldPieces(c.cargo, equipment).at(-1) ?? 0;
+  if (worst <= 0) return refuse("not-worn", `There's no worn ${name} in the hold to service.`);
+  const held = c.cargo.spares ?? 0;
+  if (held < SERVICE_SPARES) return refuse("no-spares", `Servicing the ${name} takes ${SERVICE_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.`);
+  const where = workRoom(station);
+  if (!where) return refuse("no-such-module", "There's nowhere aboard for crew to work on it.");
+  const taken = takePiece(c.cargo, equipment, "most");
+  return addJob(station, { kind: "service", moduleId: where.id, equipment, duration: JOB_TICKS.service, spares: SERVICE_SPARES, wear: taken.wear }, { ...taken.cargo, spares: held - SERVICE_SPARES });
+}
+
+/** Where crew do work that isn't on a module's own equipment: the station's own pressurised module with the most crew, never a spacecraft, which could leave with it (#221). */
+function workRoom(station: Station) {
+  return station.modules
+    .filter((m) => MODULE_TYPES[m.type].pressurised && !isSpacecraft(m.type) && !m.attachment && !isOffline(station, m.id) && MODULE_TYPES[m.type].maxCrew > 0)
+    .sort((a, b) => b.crew - a.crew || a.id - b.id)[0];
+}
+
 /** Queues fighting a fire (#165): quick inside work, taking 1 extinguisher for a small fire, 2 for a large one, from the hold now. */
 export function queueFightFire(station: Station, moduleId: ModuleId): Result {
   const c = station.campaign;
@@ -567,10 +605,7 @@ export function queueReview(station: Station): Result {
   if (!c.contracts.some((r) => blocOf(c, r.contract.sponsor) === s.bloc)) return refuse("no-scrutiny", "The station runs none of the bloc's contracts: there's nothing to review.");
   const fee = WORLD.scrutiny.reviewMoney;
   if (c.money < fee) return refuse("no-money", `An independent review costs $${fee}M, and the station has $${c.money.toFixed(1)}M.`);
-  const where = station.modules
-    // The station's own modules, never a spacecraft, which could leave with it (#221).
-    .filter((m) => MODULE_TYPES[m.type].pressurised && !isSpacecraft(m.type) && !m.attachment && !isOffline(station, m.id) && MODULE_TYPES[m.type].maxCrew > 0)
-    .sort((a, b) => b.crew - a.crew || a.id - b.id)[0];
+  const where = workRoom(station);
   if (!where) return refuse("no-such-module", "There's nowhere aboard for crew to work on it.");
   const paid = { ...station, campaign: moneyMoved(c, { source: "reviews", amount: -fee }) };
   return addJob(paid, { kind: "review", moduleId: where.id, duration: JOB_TICKS.review, money: fee }, c.cargo);
@@ -580,8 +615,8 @@ export function queueReview(station: Station): Result {
 export function dropJobsOn(c: NonNullable<Station["campaign"]>, moduleId: ModuleId): NonNullable<Station["campaign"]> {
   const dropped = c.jobs.filter((j) => j.moduleId === moduleId);
   if (dropped.length === 0) return c;
-  const equipment = { ...c.cargo.equipment };
-  for (const j of dropped) if (j.kind === "install" && j.equipment) equipment[j.equipment] = (equipment[j.equipment] ?? 0) + 1;
+  // Pieces taken from the hold go back with their wear (#230).
+  const hold = dropped.reduce((h, j) => (tookPiece(j) && j.equipment ? putPiece(h, j.equipment, j.wear ?? 0) : h), c.cargo);
   const sum = (f: (j: Job) => number | undefined) => dropped.reduce((t, j) => t + (f(j) ?? 0), 0);
   const spares = (c.cargo.spares ?? 0) + sum((j) => j.spares);
   const extinguishers = (c.cargo.extinguishers ?? 0) + sum((j) => j.extinguishers);
@@ -590,7 +625,7 @@ export function dropJobsOn(c: NonNullable<Station["campaign"]>, moduleId: Module
   return {
     ...back,
     jobs: c.jobs.filter((j) => j.moduleId !== moduleId),
-    cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) },
+    cargo: { ...hold, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) },
   };
 }
 
@@ -601,8 +636,8 @@ export function cancelJob(station: Station, jobId: number): Result {
   if (!job) return refuse("no-such-job", "There's no such job.");
   if (job.kind === "hook-up") return refuse("hook-up-needed", "A docked module needs its hook-up to work. Move the job later in the queue instead.");
   if (job.kind === "unload") return refuse("unload-needed", "The cargo ship can't leave until it's unloaded. Move the job later in the queue instead.");
-  const equipment = { ...c.cargo.equipment };
-  if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+  // A piece taken from the hold goes back with its wear (#230).
+  const hold = tookPiece(job) && job.equipment ? putPiece(c.cargo, job.equipment, job.wear ?? 0) : c.cargo;
   // A patch gives back the spares it took (#156); fighting a fire, its extinguishers (#165).
   const spares = (c.cargo.spares ?? 0) + (job.spares ?? 0);
   const extinguishers = (c.cargo.extinguishers ?? 0) + (job.extinguishers ?? 0);
@@ -612,7 +647,7 @@ export function cancelJob(station: Station, jobId: number): Result {
     ok: true,
     station: {
       ...station,
-      campaign: { ...refunded, cargo: { ...c.cargo, equipment, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) }, jobs: c.jobs.filter((j) => j !== job) },
+      campaign: { ...refunded, cargo: { ...hold, ...(spares > 0 ? { spares } : {}), ...(extinguishers > 0 ? { extinguishers } : {}) }, jobs: c.jobs.filter((j) => j !== job) },
     },
   };
 }
@@ -638,7 +673,11 @@ export function stepJobs(before: Station, after: Station): Station {
   if (!c || c.jobs.length === 0) return after;
   const assignments = jobAssignments(before);
   let modules = after.modules;
-  const equipment = { ...c.cargo.equipment };
+  /** The hold's equipment, each piece with its wear (#230). */
+  let hold: Pick<CargoHold, "equipment" | "worn"> = { equipment: c.cargo.equipment, ...(c.cargo.worn ? { worn: c.cargo.worn } : {}) };
+  const put = (id: EquipmentTypeId, wear = 0) => {
+    hold = putPiece(hold, id, wear);
+  };
   const jobs: Job[] = [];
   let installs = c.record.installs;
   let deliveries = c.deliveries;
@@ -664,7 +703,7 @@ export function stepJobs(before: Station, after: Station): Station {
   let refunded = 0;
   /** What a job took, back: its parts, spares, extinguishers and fee (#221). */
   const giveBack = (job: Job) => {
-    if (job.kind === "install" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+    if (tookPiece(job) && job.equipment) put(job.equipment, job.wear ?? 0);
     spares += job.spares ?? 0;
     extinguishers += job.extinguishers ?? 0;
     refunded += job.money ?? 0;
@@ -752,6 +791,13 @@ export function stepJobs(before: Station, after: Station): Station {
       news.push({ tick: after.tick, text: "The independent review clears the station's name: its work for the bloc under scrutiny costs no more interest while it lasts.", change: 0 });
       continue;
     }
+    if (job.kind === "service" && !job.mount) {
+      // Serviced in the hold (#230): back in it as good as new.
+      if (job.equipment) put(job.equipment, 0);
+      serviced += 1;
+      news.push({ tick: after.tick, text: `The ${job.equipment ? equipmentName(job.equipment) : "equipment"} in the hold is serviced: as good as new.`, change: 0 });
+      continue;
+    }
     if (job.kind === "service") {
       // Serviced (#164): its wear is cleared.
       forget(mountKey(job.moduleId, job.mount ?? { kind: "hardpoint", index: -1 }));
@@ -761,7 +807,7 @@ export function stepJobs(before: Station, after: Station): Station {
     }
     if (job.kind === "unload") {
       const delivery = deliveries.find((d) => d.moduleId === job.moduleId);
-      for (const [id, n] of Object.entries(delivery?.cargo.equipment ?? {}) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
+      for (const [id, n] of Object.entries(delivery?.cargo.equipment ?? {}) as [EquipmentTypeId, number][]) for (let i = 0; i < n; i++) put(id);
       deliveries = deliveries.map((d) =>
         d === delivery ? { ...d, cargo: { ...d.cargo, equipment: {} }, leavesAt: after.tick + CARGO_SHIP.leaveTicks } : d,
       );
@@ -775,12 +821,16 @@ export function stepJobs(before: Station, after: Station): Station {
       const module = modules.find((m) => m.id === job.moduleId);
       const h = module && hardpointsOf({ ...after, modules }, module)[mount.index];
       if (!h || h.blocked || h.taken) {
-        equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+        put(job.equipment, job.wear ?? 0);
         news.push({ tick: after.tick, text: `The ${EQUIPMENT_TYPES[job.equipment].name.toLowerCase()} couldn't be fitted on the ${nameOf(job.moduleId)}: something now uses that space. It's back in the hold.`, change: 0 });
         continue;
       }
     }
-    if (job.kind === "install") installs += 1;
+    if (job.kind === "install") {
+      installs += 1;
+      // Fitted with the wear it had in the hold (#230).
+      if (mount && (job.wear ?? 0) > 0) wear = { ...wear, [mountKey(job.moduleId, mount)]: job.wear ?? 0 };
+    }
     const fitted = job.kind === "install" ? (job.equipment ?? null) : null;
     modules = modules.map((m) => {
       if (m.id !== job.moduleId) return m;
@@ -796,7 +846,12 @@ export function stepJobs(before: Station, after: Station): Station {
     if (scrapped && mount) {
       damaged = damaged.filter((k) => k !== mountKey(job.moduleId, mount));
       news.push({ tick: after.tick, text: `The damaged ${job.equipment ? EQUIPMENT_TYPES[job.equipment].name.toLowerCase() : "equipment"} is off the ${nameOf(job.moduleId)}, and scrapped.`, change: 0 });
-    } else if (job.kind === "removal" && job.equipment) equipment[job.equipment] = (equipment[job.equipment] ?? 0) + 1;
+    } else if (job.kind === "removal" && job.equipment && mount) {
+      // Into the hold with its wear (#230).
+      const key = mountKey(job.moduleId, mount);
+      put(job.equipment, wear[key] ?? 0);
+      forget(key);
+    }
   }
   return {
     ...after,
@@ -812,7 +867,7 @@ export function stepJobs(before: Station, after: Station): Station {
       jobs,
       deliveries,
       news,
-      cargo: { ...c.cargo, equipment, ...(extinguishers > 0 ? { extinguishers } : {}), ...(spares !== (c.cargo.spares ?? 0) ? { spares } : {}) },
+      cargo: { ...withoutWorn(c.cargo), ...hold, ...(extinguishers > 0 ? { extinguishers } : {}), ...(spares !== (c.cargo.spares ?? 0) ? { spares } : {}) },
       record: { ...c.record, installs },
       ...(c.failures ? { failures: { ...c.failures, serviced, firesOut } } : {}),
       ...(reviewed && c.world?.scrutiny ? { world: { ...c.world, scrutiny: { ...c.world.scrutiny, reviewed: true as const } } } : {}),

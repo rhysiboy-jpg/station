@@ -1,6 +1,6 @@
 // The campaign's money, public interest and supplies: the figures in the status
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
-import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type CampaignReport, type EquipmentTypeId, type Station, stationReadings } from "../sim";
+import { EQUIPMENT_TYPES, heldPieces, SERVICE_SPARES, TICKS_PER_ORBIT, type CampaignReport, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
 import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
@@ -99,7 +99,14 @@ function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
   else {
     cargo.push(`<dl class="totals cargo">`);
     for (const [id, n] of equipment) {
-      cargo.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n} <button type="button" class="inline" data-install="${id}">Install</button></dd>`);
+      // Each worn piece's wear (#230): installs take the least worn first, and a worn one can be serviced here.
+      const wears = heldPieces(c.cargo, id).filter((w) => w > 0);
+      const worn = wears.length > 0 ? ` <small class="held-wear" data-held-wear="${id}">${wears.length === n ? "" : `${n - wears.length} unworn, `}wear ${wears.map((w) => `${Math.round(w * 100)}%`).join(", ")}</small>` : "";
+      const service =
+        wears.length > 0
+          ? ` <button type="button" class="inline" data-service-held="${id}" title="${esc(`Service the most worn one in the hold: ${SERVICE_SPARES} kg of spare parts and a little crew time, inside.`)}">Service</button>`
+          : "";
+      cargo.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}${worn} <button type="button" class="inline" data-install="${id}">Install</button>${service}</dd>`);
     }
     cargo.push(`</dl>`);
   }

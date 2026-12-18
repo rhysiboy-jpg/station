@@ -92,6 +92,8 @@ export interface CargoHold {
   extinguishers?: number;
   /** Pieces of each type of equipment. */
   equipment: Partial<Record<EquipmentTypeId, number>>;
+  /** The wear of each worn piece in the hold, by type (#230); the rest of that type are unworn. */
+  worn?: Partial<Record<EquipmentTypeId, number[]>>;
 }
 
 export interface CampaignState {

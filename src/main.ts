@@ -5,6 +5,7 @@ import { createCamera } from "./ui/camera";
 import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   applyCommand,
+  equipmentName,
   createCampaign,
   createStation,
   EQUIPMENT_TYPES,
@@ -888,6 +889,12 @@ const campaignPanels = bindCampaignPanels({
   },
 });
 document.getElementById("cargo")?.addEventListener("click", (e) => {
+  // Service a worn piece in the hold before it's refitted (#230).
+  const service = (e.target as Element).closest<HTMLButtonElement>("[data-service-held]")?.dataset.serviceHeld;
+  if (service) {
+    if (run({ type: "queue-held-service", equipment: service as EquipmentTypeId })) say(`Queued: crew will service the ${equipmentName(service as EquipmentTypeId)} in the hold.`);
+    return;
+  }
   const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;
   if (!id) return;
   setTool({ kind: "equip", equipment: id as EquipmentTypeId });

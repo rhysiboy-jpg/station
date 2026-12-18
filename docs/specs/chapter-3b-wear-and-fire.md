@@ -58,6 +58,8 @@ Then, without warning, a launch fails. A **Launch stand-down** grounds every lau
 18. As a player, I want a Repair to clear wear as well, so that fixing a failed piece leaves it as good as new.
 19. As a player, I want a service refused with a reason when there are no spares, so that I know to order more.
 20. As a player, I want a service's spares taken when it's queued and given back if it's cancelled, as with a patch.
+21. As a player, I want a piece I take off to keep its wear in the hold, and bring it back when it's refitted, so that removing and refitting isn't a free service (#230).
+22. As a player, I want to service a worn piece in the hold, inside, for the usual spares, so that I can refit it as good as new; installing takes the least worn piece first, and the hold shows each one's wear (#230).
 
 ### Fire
 

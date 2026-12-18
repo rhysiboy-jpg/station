@@ -195,3 +195,4 @@ export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState 
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
 export { guideProgress } from "./guide";
+export { heldPieces } from "./hold";

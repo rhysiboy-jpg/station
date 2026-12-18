@@ -1004,3 +1004,23 @@ test("the Money and Cargo pages draw only while they're open (#229)", async ({ p
   await expect(await win(page, "cargo")).toContainText("Supplies");
   await expect(page.locator("#money")).toHaveText(/^\$\d/);
 });
+
+test("a worn piece in the hold shows its wear, and Service there clears it before it's refitted (#230)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const stocked: Station = { ...base, campaign: { ...c, cargo: { ...c.cargo, spares: 20, equipment: { radiator: 2 }, worn: { radiator: [0.6] } } } };
+  await load(page, stocked, "worn-hold.json");
+  await page.locator('[data-speed="0"]').click();
+  const cargo = await win(page, "cargo");
+  await expect(cargo.locator('[data-held-wear="radiator"]')).toHaveText("1 unworn, wear 60%");
+  await cargo.locator('[data-service-held="radiator"]').click();
+  await expect(page.locator("#message")).toContainText("crew will service the radiator in the hold");
+  const jobs = await win(page, "jobs");
+  await expect(jobs).toContainText("Service the radiator from the hold, in the habitat");
+  await page.locator('[data-speed="10"]').click();
+  await expect(jobs).not.toContainText("from the hold", { timeout: 20_000 });
+  const after = await win(page, "cargo");
+  await expect(after).toContainText("Spare parts15 kg");
+  await expect(after.locator('[data-held-wear="radiator"]')).toHaveCount(0);
+  await expect(after.locator('[data-service-held="radiator"]')).toHaveCount(0);
+});
