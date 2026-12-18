@@ -4,6 +4,7 @@ import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
 import { shelterCrew, type ShelterRejection } from "./crossing";
 import { manoeuvring, setAttitude, type Attitude, type AttitudeRejection } from "./attitude";
 import { startChallenge } from "./challenge";
+import { carryOn } from "./chapters";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
 import {
   clearBlockedHardpoints,
@@ -67,6 +68,8 @@ export type Command =
   | { type: "decide-crew"; decisionId: number; sendHome: ModuleId | null }
   /** Who goes home in a crew rotation (#235), by crew record. */
   | { type: "choose-going-home"; decisionId: number; members: number[] }
+  /** Campaign complete (#243): close the screen and carry on in Free play. */
+  | { type: "carry-on" }
   /** Campaign: take an offer from the contract board. */
   /** `reward` picks one of the offer's reward choices, by index; without it, the first. */
   | { type: "accept-contract"; offerId: number; reward?: number }
@@ -134,6 +137,7 @@ export type RejectionReason =
   | HatchRejection
   | AttitudeRejection
   | ModeRejection
+  | "not-complete"
   | ShelterRejection
   | "sealed"
   | "no-way"
@@ -233,6 +237,8 @@ function applyOne(station: Station, command: Command): CommandResult {
       return withNothingDisplaced(sendShipHome(station, command.moduleId));
     case "decide-crew":
       return withNothingDisplaced(decideCrew(station, command.decisionId, command.sendHome));
+    case "carry-on":
+      return withNothingDisplaced(carryOn(station));
     case "choose-going-home":
       return withNothingDisplaced(chooseGoingHome(station, command.decisionId, command.members));
     case "accept-contract":

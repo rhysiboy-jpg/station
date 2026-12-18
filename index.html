@@ -193,6 +193,15 @@
       <p class="small muted attitude-key"><span class="key exposure-front"></span> head-on <span class="key exposure-flank"></span> from the side <span class="key exposure-rear"></span> from behind <span class="key exposure-covered"></span> covered or shielded</p>
       <div class="dock-popup-actions"><button type="button" id="attitude-popup-later">Keep it as it is</button></div>
     </section>
+    <!-- Campaign complete (#243): the run's record once the last chapter is finished, then Free play. -->
+    <section class="panel dock-popup complete-popup" id="complete-popup" role="dialog" aria-labelledby="complete-popup-title" hidden>
+      <h2 id="complete-popup-title">Campaign complete</h2>
+      <p class="small">The station feeds, waters and mends itself. Earth asked for everything, and you gave it.</p>
+      <dl class="small complete-record" id="complete-record"></dl>
+      <p class="small" id="complete-best"></p>
+      <p class="small muted">Carry on in Free play: the same station, with contracts, wear, damage and Fatigue still running, and no more milestones.</p>
+      <div class="dock-popup-actions"><button type="button" id="complete-carry-on">Carry on in Free play</button></div>
+    </section>
     <!-- Crew roles (#172): when chapter 5 opens, make each of the crew a scientist or an engineer. -->
     <section class="panel dock-popup roles-popup" id="roles-popup" role="dialog" aria-labelledby="roles-popup-title" hidden>
       <h2 id="roles-popup-title">Scientists and engineers</h2>

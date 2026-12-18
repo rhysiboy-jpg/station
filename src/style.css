@@ -812,3 +812,17 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .attitude-arrow { fill: none; stroke: #cfe3ff; stroke-width: 0.12; stroke-linecap: round; }
 .attitude-key .key { display: inline-block; width: 10px; height: 10px; vertical-align: middle; margin-left: 6px; }
 @media (max-width: 480px) { .attitude-choices { grid-template-columns: 1fr; } }
+
+/* Campaign complete (#243): the run's record, label beside value. */
+.complete-record {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 8px 0;
+}
+.complete-record dt {
+  color: var(--muted, inherit);
+}
+.complete-record dd {
+  margin: 0;
+}

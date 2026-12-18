@@ -788,11 +788,11 @@ let chapter4: Promise<Station> | undefined;
 const throughChapter4 = () => (chapter4 ??= throughChapter3().then((start) => play(1, (s) => report(s).chapter > 4, 200, decide4, start, true)));
 let chapter5: Promise<Station> | undefined;
 const throughChapter5 = () => (chapter5 ??= throughChapter4().then((start) => play(1, (s) => report(s).chapter > 5, 300, decide5, start, true)));
-/** Chapter 6, the last: done once its milestones are met. Its end is noted for the pace, as if chapter 7 began. */
+/** Chapter 6, the last: done at Campaign complete (#243). Its end is noted for the pace, as if chapter 7 began. */
 let chapter6: Promise<Station> | undefined;
 const throughChapter6 = () =>
   (chapter6 ??= throughChapter5()
-    .then((start) => play(1, (s) => report(s).milestones.every((m) => m.met), 150, decide6, start, true))
+    .then((start) => play(1, (s) => s.campaign?.complete !== undefined, 150, decide6, start, true))
     .then((end) => {
       pace.chapterStarts.set(7, Math.floor(end.tick / TICKS_PER_ORBIT));
       return end;
@@ -931,12 +931,24 @@ export function playthrough(chosen: number): void {
       expect(end.abandoned).toBe(false);
       reloads(end);
       expect(report(end).chapter).toBe(6);
-      expect(report(end).milestones.every((m) => m.met)).toBe(true);
+      // Campaign complete (#243), with the run's record.
+      expect(end.campaign?.complete).toMatchObject({ difficulty: "standard", seed: chosen });
+      expect(Math.floor(end.tick / TICKS_PER_ORBIT) - (end.campaign?.complete?.orbits ?? 0)).toBeLessThanOrEqual(1);
+      expect(end.campaign?.complete?.breakthroughs).toEqual(["aster"]);
       expect(end.modules.some((m) => m.type === "greenhouse")).toBe(true);
       expect(end.modules.some((m) => m.type === "workshop" && m.crew > 0)).toBe(true);
       expect(watch6.cooled).not.toBe("");
       // Fatigue came, and a rotation was booked for it.
       expect(watch6.steps.some((x) => x.startsWith("a crew rotation"))).toBe(true);
+
+      // Free play (#243): carrying on, the station runs with no milestones.
+      const carried = applyCommand(end, { type: "carry-on" });
+      if (!carried.ok) throw new Error(carried.message);
+      const later = await play(1, () => false, 10, decide6, carried.station);
+      expect(later.abandoned).toBe(false);
+      expect(report(later).milestones).toEqual([]);
+      expect(later.campaign?.complete?.freePlay).toBe(true);
+      reloads(later);
     });
 
     // Pacing (#204, #207). Chapter 2's early wait, saving for the lab once the Lab partnership's credit is in, is filled

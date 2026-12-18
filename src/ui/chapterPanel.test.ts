@@ -1,7 +1,7 @@
 // The chapter guide's steps that wait for an event (#217), worked out without a page.
 import { describe, expect, it } from "vitest";
 import { advance, CHAPTERS, createCampaign, type Station } from "../sim";
-import { currentGuideStep } from "./chapterPanel";
+import { currentGuideStep, freePlayText } from "./chapterPanel";
 
 type Campaign = NonNullable<Station["campaign"]>;
 const campaign = (station: Station) => station.campaign as Campaign;
@@ -65,5 +65,11 @@ describe("the chapter guide says what the game does (#227)", () => {
     expect(currentGuideStep(withLab)?.title).toBe("Run an experiment");
     const delivered = withCampaign(withLab, { completed: [...campaign(withLab).completed, { id: "cool-flames", kind: "research" }] });
     expect(currentGuideStep(delivered)).toBeNull();
+  });
+});
+
+describe("Free play (#243)", () => {
+  it("says the campaign is complete, and what still runs", () => {
+    expect(freePlayText(244)).toBe("The campaign is complete, in 244 orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.");
   });
 });

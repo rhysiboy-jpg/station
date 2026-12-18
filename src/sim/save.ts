@@ -439,6 +439,21 @@ const CAMPAIGN: Fields<Campaign> = {
   partsMade: optional(amount),
   // The self-sufficient run (#242).
   runSince: optional(wholeNumber),
+  // Campaign complete (#243): the peak kept for its record, and the record once it's done.
+  peakInterest: optional(amount),
+  complete: optional(
+    shape<NonNullable<CampaignState["complete"]>>({
+      orbits: wholeNumber,
+      difficulty: oneOf("standard", "hard"),
+      seed: integer,
+      money: finite,
+      peakInterest: amount,
+      contracts: wholeNumber,
+      breakthroughs: list(blocId),
+      favoured: list(blocId),
+      freePlay: flag,
+    }),
+  ),
   // The Harvester (#238): none until it's developed.
   harvester: optional(shape<NonNullable<CampaignState["harvester"]>>({ nextAt: wholeNumber, delivered: wholeNumber })),
   // The Launch stand-down (#168): none in older saves.

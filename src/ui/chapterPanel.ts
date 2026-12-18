@@ -34,6 +34,10 @@ function guideAt(station: Station): { steps: readonly GuideStep[]; step: number;
 }
 
 /** The guided step showing now (#191): none with hints off, the guide skipped, its steps done, or waiting for its event. */
+/** What the Mission page says in Free play (#243). */
+export const freePlayText = (orbits: number) =>
+  `The campaign is complete, in ${orbits} orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.`;
+
 export function currentGuideStep(station: Station): GuideStep | null {
   if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
   const { steps, step, waiting } = guideAt(station);
@@ -95,8 +99,11 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
         dialog.hidden = true;
         return;
       }
-      // The chapter and its milestones.
-      const html = (c.chapterTitle
+      // The chapter and its milestones; in Free play (#243), the campaign's end.
+      const complete = station.campaign?.complete;
+      const html = (complete
+        ? `<p class="chapter-title" data-free-play>Free play</p><p class="muted">${freePlayText(complete.orbits)}</p>`
+        : c.chapterTitle
         ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
           c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small class="progress">(${m.progress})</small>` : ""}</li>`).join("") +
           `</ul><button type="button" data-briefing>Briefing</button>`
@@ -119,7 +126,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       const left = c.milestones.filter((m) => !m.met);
       const met = c.milestones.length - left.length;
       const show =
-        hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden && !document.body.classList.contains("starting");
+        !complete && hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden && !document.body.classList.contains("starting");
       card.hidden = !show;
       if (show) {
         // A step waiting for its event (#217) leaves the card showing what's left of the chapter.

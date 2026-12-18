@@ -1126,3 +1126,19 @@ test("in chapter 6, the planner warns that a launch with supplies sets the self-
   await planner.getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-run")).toContainText("the self-sufficient run goes back to zero (12 of 30 orbits so far)");
 });
+
+test("Campaign complete shows the run's record, then carries on in Free play with no milestones (#243)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: ["aster" as const], favoured: ["aster" as const] };
+  await load(page, { ...start, tick: 244 * TICKS_PER_ORBIT, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, complete } }, "complete.json");
+  const screen = page.getByRole("dialog", { name: "Campaign complete" });
+  await expect(screen).toBeVisible();
+  await expect(screen.locator("#complete-record")).toContainText("Orbits244");
+  await expect(screen.locator("#complete-record")).toContainText("BreakthroughsAster Accord");
+  await expect(screen.locator("#complete-best")).toContainText("244 orbits");
+  await screen.getByRole("button", { name: "Carry on in Free play" }).click();
+  await expect(screen).toBeHidden();
+  // Mission shows Free play, with no milestones.
+  await expect(page.locator("#chapter [data-free-play]")).toHaveText("Free play");
+});

@@ -2,7 +2,7 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecisions } from "./campaign";
-export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
+export type { CampaignRecord, CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
 export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
@@ -15,6 +15,7 @@ export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { cargoSupplies, dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, inWords, needsDockingPort, unloadTicks } from "./docking";
 export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
+export { campaignRecord } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
 export { hostArrival, hostedModule, type HostRun } from "./hosting";

@@ -220,6 +220,29 @@ export interface CampaignState {
   runSince?: number;
   /** kg of Spare parts Workshops have made so far (#239). Absent before the first. */
   partsMade?: number;
+  /** The highest public interest reached (#243), for the campaign's record. Absent in older saves: interest now. */
+  peakInterest?: number;
+  /** Set when the last chapter is finished (#243): the run's record, and whether the player has carried on in Free play. */
+  complete?: CampaignRecord;
+}
+
+/** The record of a finished campaign (#243), shown on Campaign complete and kept as a personal best. */
+export interface CampaignRecord {
+  /** Orbits from the start to the last milestone. */
+  orbits: number;
+  difficulty: Station["difficulty"];
+  seed: number;
+  /** $M at the end. */
+  money: number;
+  peakInterest: number;
+  /** Contracts completed, of every kind. */
+  contracts: number;
+  /** The blocs whose Breakthrough programmes were delivered. */
+  breakthroughs: BlocId[];
+  /** The blocs Favoured at the end. */
+  favoured: BlocId[];
+  /** True once the player has carried on: the Campaign complete screen is closed for good. */
+  freePlay?: true;
 }
 
 /**

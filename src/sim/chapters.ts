@@ -18,6 +18,7 @@ import { newBreakthroughs, stepBreakthroughs } from "./breakthroughs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 import { moneyMoved } from "./money";
+import type { CampaignRecord, CampaignState } from "./campaign";
 
 export interface MilestoneProgress {
   label: string;
@@ -139,7 +140,8 @@ export function openingIfMissed(station: Station): Station {
 export function milestoneProgress(station: Station): MilestoneProgress[] {
   const c = station.campaign;
   const chapter = c && chapterOf(c.chapter);
-  if (!c || !chapter) return [];
+  // Free play (#243): no more milestones.
+  if (!c || !chapter || c.complete) return [];
   return chapter.milestones.map((m, i) => {
     const met = c.milestonesMet.includes(i);
     // The self-sufficient run (#242): its count, or what it waits for.
@@ -170,23 +172,58 @@ function holdInterest(station: Station): Station {
 }
 
 /** One tick of chapter progress, on the station after everything else has settled. */
+/** The highest public interest so far, kept for the record (#243). */
+function peakKept(station: Station): Station {
+  const c = station.campaign;
+  if (!c || c.publicInterest <= (c.peakInterest ?? -1)) return station;
+  return { ...station, campaign: { ...c, peakInterest: c.publicInterest } };
+}
+
+/** The run's record so far (#243): what Campaign complete shows and the bests keep. */
+export function campaignRecord(station: Station): CampaignRecord {
+  const c = station.campaign as CampaignState;
+  return {
+    orbits: Math.floor(station.tick / TICKS_PER_ORBIT),
+    difficulty: station.difficulty,
+    seed: c.seed,
+    money: c.money,
+    peakInterest: Math.max(c.peakInterest ?? 0, c.publicInterest),
+    contracts: c.completed.length,
+    breakthroughs: [...(c.breakthrough?.delivered ?? [])],
+    favoured: BLOC_IDS.filter((b) => blocFavoured(c, b)),
+  };
+}
+
+/** Carry on in Free play (#243): Campaign complete closes for good. */
+export function carryOn(station: Station): { ok: true; station: Station } | { ok: false; reason: "not-complete"; message: string } {
+  const c = station.campaign;
+  if (!c?.complete) return { ok: false, reason: "not-complete", message: "Free play opens once the campaign is complete." };
+  if (c.complete.freePlay) return { ok: true, station };
+  return { ok: true, station: { ...station, campaign: { ...c, complete: { ...c.complete, freePlay: true } } } };
+}
+
 export function stepChapters(before: Station): Station {
-  const station = holdInterest(before);
+  const station = peakKept(holdInterest(before));
   const c = station.campaign;
   const chapter = c && chapterOf(c.chapter);
-  if (!c || !chapter) return station;
+  // Free play (#243): the station runs on, with no chapter goals.
+  if (!c || !chapter || c.complete) return station;
   const milestonesMet = chapter.milestones.flatMap((m, i) => (c.milestonesMet.includes(i) || meets(station, m) ? [i] : []));
-  // A chapter with no milestones yet can't finish (#236): chapter 6's arrive with what they ask for.
+  // A chapter with no milestones yet can't finish (#236).
   if (chapter.milestones.length === 0) return station;
-  // The last chapter doesn't finish here: Campaign complete comes with #243. Its milestones stay met.
-  if (milestonesMet.length < chapter.milestones.length || !chapterOf(c.chapter + 1)) {
+  if (milestonesMet.length < chapter.milestones.length) {
     return milestonesMet.length === c.milestonesMet.length ? station : { ...station, campaign: { ...c, milestonesMet } };
   }
 
-  // Finished: public interest, news, and the next chapter with a fresh board.
+  // Finished: public interest, news, and the next chapter with a fresh board; or, after the last, Campaign complete.
   const { interest: publicInterest, full } = moveInterest(c.publicInterest, chapter.publicInterest);
   const next = chapterOf(c.chapter + 1);
-  const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The station carries on."}`;
+  const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The campaign is complete: the station is yours to carry on in Free play."}`;
+  if (!next) {
+    const news = [...c.news, { tick: station.tick, text, change: publicInterest - c.publicInterest, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept);
+    const done = { ...c, milestonesMet, publicInterest, peakInterest: Math.max(c.peakInterest ?? 0, publicInterest), news };
+    return { ...station, campaign: { ...done, complete: campaignRecord({ ...station, campaign: done }) } };
+  }
   // The new chapter and its public interest first, so its opening and its board see them (#217): the bloc world
   // starts with blocs running, and the board offers the tiers the reward just opened.
   const advanced: Station = {

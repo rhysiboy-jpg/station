@@ -45,6 +45,7 @@ import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
+import { bindCampaignComplete } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { skipStop } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
@@ -351,7 +352,7 @@ function setTool(next: Tool): void {
  */
 function popupPlaceTaken(mine: "dock" | "crew"): boolean {
   if (tool !== null || time.waiting("briefing")) return true;
-  return shelterPopup.isOpen() || rolesPopup.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
+  return shelterPopup.isOpen() || rolesPopup.isOpen() || completeScreen.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
 }
 
 /** Shows an overlay, or hides it if it is already showing. */
@@ -505,7 +506,8 @@ async function start(): Promise<void> {
     // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
     shelterPopup.render(station);
     rolesPopup.render(station);
-    if (shelterPopup.isOpen() || rolesPopup.isOpen() || time.waiting("briefing")) {
+    completeScreen.render(station);
+    if (shelterPopup.isOpen() || rolesPopup.isOpen() || completeScreen.isOpen() || time.waiting("briefing")) {
       if (dockPopup.isOpen()) dockPopup.close();
       if (crewPopup.isOpen()) crewPopup.close();
     }
@@ -858,6 +860,15 @@ const rolesPopup = bindRolesPopup({
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
     say("Roles assigned. New crew bring theirs with them: choose them in the launch planner.");
+    return true;
+  },
+});
+const completeScreen = bindCampaignComplete({
+  pause: () => time.popupOpened("complete", pauseSettingOn()),
+  resume: () => time.popupClosed("complete"),
+  carryOn: () => {
+    if (!run({ type: "carry-on" })) return false;
+    say("Free play: the station is yours. Contracts, wear and Fatigue carry on; there are no more milestones.");
     return true;
   },
 });
