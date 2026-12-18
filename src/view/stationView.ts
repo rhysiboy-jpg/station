@@ -7,7 +7,6 @@ import {
   footprintOf,
   hardpointsOf,
   isDamaged,
-  mountKey,
   isSpacecraft,
   MODULE_TYPES,
   portsOf,
@@ -372,7 +371,7 @@ function drawSlots(station: Station, module: PlacedModule): Graphics {
   module.slots.forEach((equipment, i) => {
     const x = left + 5 + i * 9;
     const y = top + 5;
-    if (equipment && station.damaged.includes(mountKey(module.id, { kind: "slot", index: i }))) {
+    if (equipment && isDamaged(station, module.id, i, "slot")) {
       g.rect(x, y, 6, 6).fill({ color: palette.danger });
       g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
     } else if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentLook(equipment).colour });

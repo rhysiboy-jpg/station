@@ -6,6 +6,8 @@ import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import {
   o2Level,
+  mountKey,
+  parseMountKey,
   co2Level,
   temperatureLevel,
   moduleWaitsOf,
@@ -417,7 +419,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
                 ? [`<option value="${m.id}">${MODULE_TYPES[m.type].short} (${m.crew})</option>`]
                 : (["engineer", "scientist"] as const)
                     .filter((r) => (r === "scientist" ? scientistsIn(m) : engineersIn(m)) > 0)
-                    .map((r) => `<option value="${m.id}:${r}">${MODULE_TYPES[m.type].short}: ${r} (${r === "scientist" ? scientistsIn(m) : engineersIn(m)})</option>`),
+                    .map((r) => `<option value="${m.id}" data-role="${r}">${MODULE_TYPES[m.type].short}: ${r} (${r === "scientist" ? scientistsIn(m) : engineersIn(m)})</option>`),
             )
             .join("") +
           `</select><button type="button" data-move>Move</button></span></dd>`,
@@ -589,19 +591,17 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
   if (!actions || !button || !panel.contains(button)) return;
   const moduleId = Number(panel.dataset.module);
   const d = button.dataset;
-  const mountIn = (value: string | undefined): MountRef => {
-    const [kind, index] = (value ?? "").split(":");
-    return { kind: kind as MountRef["kind"], index: Number(index) };
-  };
+  // Buttons name their piece by its mount key, which the sim reads back (#229).
+  const mountIn = (value: string | undefined): MountRef => parseMountKey(value ?? "")?.mount ?? { kind: "slot", index: -1 };
   if (button.classList.contains("close")) return actions.close();
   // Buttons that can't act say why when clicked (data-why), rather than being disabled.
   if (d.why !== undefined) return actions.explain(button, d.why);
   if (d.moveFrom !== undefined) return actions.moveCrew(Number(d.moveFrom), moduleId);
   if (d.move !== undefined) {
-    const from = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.value;
-    if (!from) return;
-    const [id, role] = from.split(":");
-    return actions.moveCrew(Number(id), moduleId, role === "scientist" || role === "engineer" ? role : undefined);
+    const picked = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.selectedOptions[0];
+    if (!picked?.value) return;
+    const role = picked.dataset.role;
+    return actions.moveCrew(Number(picked.value), moduleId, role === "scientist" || role === "engineer" ? role : undefined);
   }
   if (d.crew !== undefined) return actions.changeCrew(moduleId, Number(d.crew));
   if (d.sendHome !== undefined) return actions.sendHome(moduleId);
@@ -620,7 +620,7 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
  */
 function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId, notes: string, where: string): string {
   const name = EQUIPMENT_TYPES[equipment].name;
-  const key = `${mount.kind}:${mount.index}`;
+  const key = mountKey(moduleId, mount);
   const held = station.campaign?.cargo.spares ?? 0;
   const queued = (kind: string) => station.campaign?.jobs.some((j) => j.kind === kind && j.moduleId === moduleId && j.mount?.kind === mount.kind && j.mount.index === mount.index);
   const how = mount.kind === "hardpoint" ? "a spacewalk" : "inside work";

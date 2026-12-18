@@ -18,6 +18,10 @@ import { TICKS_PER_ORBIT } from "./time";
 /** A damaged mount's name: its module and index (a hardpoint unless said otherwise). */
 export const damageKey = (moduleId: ModuleId, index: number, kind: MountRef["kind"] = "hardpoint"): string => mountKey(moduleId, { kind, index });
 
+/** Whether anything fitted on this module is damaged (#229). */
+export const moduleDamaged = (station: Station, moduleId: ModuleId): boolean =>
+  station.damaged.length > 0 && station.damaged.some((key) => parseMountKey(key)?.moduleId === moduleId);
+
 /** Whether the equipment on this mount (a hardpoint unless said otherwise) is damaged: it does nothing until repaired. */
 export const isDamaged = (station: Station, moduleId: ModuleId, index: number, kind: MountRef["kind"] = "hardpoint"): boolean =>
   station.damaged.length > 0 && station.damaged.includes(damageKey(moduleId, index, kind));

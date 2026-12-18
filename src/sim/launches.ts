@@ -109,13 +109,25 @@ export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignS
   );
 }
 
+/** The tick a launch flying in `window` arrives at the station (#229). */
+export const arrivalTick = (window: number): number => window + TRANSIT_TICKS;
+
+/**
+ * What a launch would cost now (#229): its price less any launch credit won as a reward (#148), which comes off
+ * the vehicle; changing a booked launch gives back the credit it used first.
+ */
+export function launchQuote(c: CampaignState | null | undefined, vehicle: LaunchVehicleId, manifest: Manifest, old?: LaunchOrder): { price: number; credit: number } {
+  const credit = Math.min((c?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, c));
+  return { price: launchPrice(vehicle, manifest, c) - credit, credit };
+}
+
 /** How far `now` is from `start` to `end`, 0 to 1. */
 const progressBetween = (start: number, end: number, now: number): number => (end <= start ? 1 : Math.min(1, Math.max(0, (now - start) / (end - start))));
 
 export function launchReport(station: Station, order: LaunchOrder): LaunchReport {
   return {
     ...order,
-    arrives: order.window + TRANSIT_TICKS,
+    arrives: arrivalTick(order.window),
     mass: manifestMass(order.manifest),
     status: station.tick < order.window ? "ordered" : "in-flight",
     progress: progressBetween(order.booked ?? order.window - WINDOW_TICKS, order.window + TRANSIT_TICKS, station.tick),
@@ -288,10 +300,8 @@ export function bookLaunch(
     if (station.tick >= old.window) return refuse("launched", "That launch has already lifted off.");
   }
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
-  // Launch credit won as a reward comes off the vehicle (#148); a change gives back what the old one used first.
   const creditHeld = c.launchCredit + (old?.credit ?? 0);
-  const credit = Math.min(creditHeld, vehiclePrice(vehicle, c));
-  const price = launchPrice(vehicle, manifest, c) - credit;
+  const { price, credit } = launchQuote(c, vehicle, manifest, old);
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 
@@ -339,4 +349,4 @@ export function cancelLaunch(station: Station, launchId: number): Result {
 }
 
 /** Launches reaching the station on this tick. */
-export const arrivingAt = (launches: LaunchOrder[], tick: number) => launches.filter((l) => l.window + TRANSIT_TICKS === tick);
+export const arrivingAt = (launches: LaunchOrder[], tick: number) => launches.filter((l) => arrivalTick(l.window) === tick);

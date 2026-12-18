@@ -1,6 +1,7 @@
 // Network overlays: one per resource, each turning simulation readings into a
 // tint and a short figure per module. Reads state only.
 import {
+  moduleDamaged,
   AIR_LIMITS,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
@@ -173,7 +174,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
     case "wear": {
       // Each module by its most worn piece (#164): yellow when due for service, red when something's damaged.
       for (const [id, worst] of Object.entries(moduleWear(station))) {
-        const level = worst >= 1 && station.damaged.some((k) => k.startsWith(`${id}:`)) ? "red" : worst >= WEAR.safeBelow ? "yellow" : "ok";
+        const level = worst >= 1 && moduleDamaged(station, Number(id)) ? "red" : worst >= WEAR.safeBelow ? "yellow" : "ok";
         overlay[Number(id)] = {
           tint: levelColour(level, palette.label),
           figure: level === "red" ? "damaged" : `wear ${Math.round(worst * 100)}%`,

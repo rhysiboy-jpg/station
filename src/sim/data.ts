@@ -33,6 +33,8 @@ export interface DataNetwork {
   moduleIds: ModuleId[];
   produced: number;
   downlink: number;
+  /** GB per hour the antennas are sending now: their rate, or what there is to send if that's less. */
+  sending: number;
   stored: number;
   capacity: number;
 }
@@ -42,6 +44,8 @@ export interface DataReport {
   produced: number;
   /** GB per hour the station's antennas can send. */
   downlink: number;
+  /** GB per hour the antennas are sending now: their rate, or what there is to send if that's less (#229). */
+  sending: number;
   /** GB held in running data storage. */
   stored: number;
   capacity: number;
@@ -108,12 +112,15 @@ export function dataFlows(station: Station, power: PowerReport): DataReport {
       totals.stored += stored;
       totals.capacity += capacity;
     }
-    return { moduleIds: network.moduleIds, ...totals };
+    // What one tick can send, as stepData works it out, put back into GB per hour.
+    const sending = Math.min(totals.downlink * HOURS_PER_TICK, totals.stored + totals.produced * HOURS_PER_TICK) / HOURS_PER_TICK;
+    return { moduleIds: network.moduleIds, ...totals, sending };
   });
-  const sum = (key: "produced" | "downlink" | "stored" | "capacity") => networks.reduce((t, n) => t + n[key], 0);
+  const sum = (key: "produced" | "downlink" | "sending" | "stored" | "capacity") => networks.reduce((t, n) => t + n[key], 0);
   return {
     produced: sum("produced"),
     downlink: sum("downlink"),
+    sending: sum("sending"),
     stored: sum("stored"),
     capacity: sum("capacity"),
     downlinked: station.downlinked,

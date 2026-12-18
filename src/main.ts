@@ -1,6 +1,7 @@
 // The game in the browser: owns the current station and what the player is
 // doing (tool, selection, camera, speed, overlay), draws each frame and runs
 // the fixed-tick loop. Panels, banners, keys and saves live in src/ui.
+import { createCamera } from "./ui/camera";
 import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   applyCommand,
@@ -38,15 +39,13 @@ import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
-import { pauseForDecisions } from "./ui/pause";
+import { bindTimeControls, pauseSettingOn, setPauseSetting } from "./ui/timeControls";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
 import { bindShelterPopup } from "./ui/shelterPopup";
-import { alarmBetween, speedAfter } from "./ui/alarms";
-import { cantSkip, skipStop } from "./ui/skip";
-import { clock } from "./ui/clock";
+import { skipStop } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -74,44 +73,19 @@ import { palette } from "./view/palette";
 import { esc } from "./ui/html";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
-const PAN_STEP = CELL * 2;
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
-/** Zoom limits, the step per key, and where labels fade out (they're gone by ZOOM_LABELS_GONE). */
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 2;
-const ZOOM_STEP = 1.25;
-const ZOOM_LABELS_FULL = 0.6;
-const ZOOM_LABELS_GONE = 0.5;
-const ZOOM_KEY = "orbitwright.zoom";
-/** The map's zoom: 1 is a cell at CELL pixels. Kept across a reload. */
-let zoom = (() => {
-  try {
-    const saved = Number(localStorage.getItem(ZOOM_KEY));
-    return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
-  } catch {
-    return 1;
-  }
-})();
 /** Never run more than this many ticks in one frame, so a stalled tab doesn't freeze on return. */
 const MAX_TICKS_PER_FRAME = 50;
 
 let station: Station = createStation();
 let tool: Tool = null;
-/** Pausing for Decisions: one rule, fed by what's waiting each frame (#91). */
-const decisionPause = pauseForDecisions();
-/** Speed, pause and Skip to next: one controller (#224). */
-const time = clock();
-/** Pop-ups and briefings open that must be answered: Skip to next waits for them (#224). */
-const waitingOn = new Set<string>();
-const PAUSE_KEY = "orbitwright.pauseDecisions";
-const pauseSettingOn = (): boolean => {
-  try {
-    return localStorage.getItem(PAUSE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-};
+/** Speed, pause, Skip to next and the pop-ups that hold the clock (#224, #229). */
+const time = bindTimeControls(
+  () => station,
+  (text, bad) => say(text, bad),
+  () => (dirty = true),
+);
 /** Where the docking pop-up's pointed-at port would put a spacecraft. */
 let dockPreview: Placement | null = null;
 let rotation: Rotation = 0;
@@ -149,8 +123,11 @@ document.addEventListener("pointerover", (e) => {
 let overlay: OverlayKind | null = null;
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
-/** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */
-const camera = { x: (-CELL / 2) * zoom, y: (-CELL / 2) * zoom };
+/** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
+const camera = createCamera(view, () => {
+  repoint();
+  dirty = true;
+});
 let dirty = true;
 /** Time has moved the station since the panels were last rendered. */
 let moved = false;
@@ -266,9 +243,7 @@ function replaceStation(next: Station): void {
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
   banners.reset(next);
   notices.reset(next);
-  decisionPause.reset();
   time.reset();
-  waitingOn.clear();
   if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
@@ -279,8 +254,7 @@ function replaceStation(next: Station): void {
   crewPopup.reset();
   shelterPopup.reset();
   if (overlay) toggleOverlay(overlay);
-  camera.x = (-CELL / 2) * zoom;
-  camera.y = (-CELL / 2) * zoom;
+  camera.centre();
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement | null;
   if (difficulty) difficulty.value = station.difficulty;
   saves.saveNow();
@@ -296,52 +270,6 @@ function moduleAt(cell: GridCell): PlacedModule | undefined {
 }
 
 
-/**
- * Zooms to a level, keeping the grid point under `at` (screen pixels within
- * the view; the view's centre if null) where it is.
- */
-function zoomAt(at: { x: number; y: number } | null, to: number): void {
-  const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, to));
-  if (next === zoom) return;
-  const { width, height } = view.getBoundingClientRect();
-  const point = at ?? { x: width / 2, y: height / 2 };
-  const origin = { x: width / 2 + camera.x, y: height / 2 + camera.y };
-  // The grid point under the pointer, in grid pixels; then where the origin must go to keep it there.
-  const gx = (point.x - origin.x) / zoom;
-  const gy = (point.y - origin.y) / zoom;
-  camera.x = point.x - gx * next - width / 2;
-  camera.y = point.y - gy * next - height / 2;
-  zoom = next;
-  try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
-  } catch {
-    // Storage blocked: the zoom lasts for this visit only.
-  }
-  repoint();
-  dirty = true;
-}
-
-/** Frames the whole station: the zoom that fits it, centred. */
-function fitStation(): void {
-  const cells = station.modules.flatMap((m) => footprintOf(m));
-  if (cells.length === 0) return;
-  const xs = cells.map((c) => c.x);
-  const ys = cells.map((c) => c.y);
-  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1];
-  const { width, height } = view.getBoundingClientRect();
-  // Leave room for the panels: about 60% of the width and 70% of the height, plus a cell of margin.
-  const fit = Math.min((width * 0.6) / ((maxX - minX + 2) * CELL), (height * 0.7) / ((maxY - minY + 2) * CELL));
-  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit));
-  camera.x = -((minX + maxX) / 2) * CELL * zoom;
-  camera.y = -((minY + maxY) / 2) * CELL * zoom;
-  try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
-  } catch {
-    // Storage blocked: the zoom lasts for this visit only.
-  }
-  repoint();
-  dirty = true;
-}
 
 /** Whether a spacecraft waits in orbit for a docking port. */
 /** Modules below nominal air pressure (#155): a gauge each, by share of nominal and level. */
@@ -416,68 +344,13 @@ function setTool(next: Tool): void {
   dirty = true;
 }
 
-/** The player chose a speed by hand. Playing on while Decisions wait puts them off; a skip is over. */
-function setSpeed(next: number): void {
-  decisionPause.playerChose(next, waitingDecisions(station));
-  time.choose(next);
-  showSpeed();
-}
-
-/** Space: pause, or resume the speed it was paused from (#224). */
-function togglePause(): void {
-  const next = time.togglePause();
-  decisionPause.playerChose(next, waitingDecisions(station));
-  showSpeed();
-}
-
-/** The speed buttons show the clock's speed; Skip to next shows while skipping. */
-function showSpeed(): void {
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
-    button.setAttribute("aria-pressed", String(!time.skipping() && Number(button.dataset.speed) === time.speed()));
-  }
-  document.getElementById("skip-next")?.setAttribute("aria-pressed", String(time.skipping()));
-  dirty = true;
-}
-
-/**
- * A pop-up or briefing that must be answered opened (#224): Skip to next waits
- * for it, and it pauses the clock (a Decision's pop-up only with the setting on).
- */
-function popupOpened(by: string, pauses = true): void {
-  waitingOn.add(by);
-  if (pauses) time.hold(by);
-  showSpeed();
-}
-/** It closed: once nothing holds the clock, the earlier speed comes back. */
-function popupClosed(by: string): void {
-  if (!waitingOn.delete(by)) return;
-  time.release(by);
-  showSpeed();
-}
-
 /**
  * Whether the pop-up place (#225) is taken by another than `mine`, a briefing is
  * being read, or a tool is in hand: a Decision's pop-up then waits to open by itself.
  */
 function popupPlaceTaken(mine: "dock" | "crew"): boolean {
-  if (tool !== null || waitingOn.has("briefing")) return true;
+  if (tool !== null || time.waiting("briefing")) return true;
   return shelterPopup.isOpen() || rolesPopup.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
-}
-
-/** Skip to next (#205): top speed until something needs the player. Pressed again while skipping, it stops. */
-function skipToNext(): void {
-  if (time.skipping()) return endSkip(null);
-  const why = cantSkip(station, decisionPause.facing(waitingDecisions(station)).length, waitingOn.size > 0);
-  if (why) return say(`Can't skip ahead: ${why}`, true);
-  time.startSkip();
-  showSpeed();
-}
-
-/** Ends a skip, back at the speed it started from, saying why it stopped. */
-function endSkip(why: string | null): void {
-  if (time.endSkip() === null) return;
-  showSpeed();
-  if (why) say(`Skipped to orbit ${orbitOf(station).orbit}: ${why}.`);
 }
 
 /** Shows an overlay, or hides it if it is already showing. */
@@ -559,20 +432,20 @@ async function start(): Promise<void> {
     view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
     const { width, height } = app.screen;
     const o = origin();
-    const nextGridKey = `${width}x${height}@${o.x},${o.y}x${zoom}`;
+    const nextGridKey = `${width}x${height}@${o.x},${o.y}x${camera.zoom}`;
     if (nextGridKey !== gridKey) {
       clear(gridLayer);
-      gridLayer.addChild(drawGrid(width, height, o.x, o.y, zoom));
+      gridLayer.addChild(drawGrid(width, height, o.x, o.y, camera.zoom));
       gridKey = nextGridKey;
     }
     // For tests and tools: where grid (0, 0) is on screen, and the zoom.
     view.dataset.originX = String(o.x);
     view.dataset.originY = String(o.y);
-    view.dataset.zoom = String(zoom);
+    view.dataset.zoom = String(camera.zoom);
     view.dataset.pointedOut = pointedOut === null ? "" : String(pointedOut);
 
     world.position.set(o.x, o.y);
-    world.scale.set(zoom);
+    world.scale.set(camera.zoom);
     const hovered = hover ? moduleAt(hover) : undefined;
     const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
     const options: StationDrawOptions = {
@@ -586,7 +459,7 @@ async function start(): Promise<void> {
       // The direction of travel (#157): east until the player picks an attitude in chapter 3.
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
       waits: station.campaign ? moduleWaitsOf(station) : undefined,
-      labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
+      labels: camera.labels(),
     };
     const key = stationDrawKey(station, options);
     if (drawn?.key !== key) {
@@ -631,7 +504,7 @@ async function start(): Promise<void> {
     // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
     shelterPopup.render(station);
     rolesPopup.render(station);
-    if (shelterPopup.isOpen() || rolesPopup.isOpen() || waitingOn.has("briefing")) {
+    if (shelterPopup.isOpen() || rolesPopup.isOpen() || time.waiting("briefing")) {
       if (dockPopup.isOpen()) dockPopup.close();
       if (crewPopup.isOpen()) crewPopup.close();
     }
@@ -716,11 +589,11 @@ async function start(): Promise<void> {
   const pointTo = (x: number, y: number): void => {
     pointed = true;
     const o = origin();
-    const cell = CELL * zoom;
+    const cell = CELL * camera.zoom;
     hover = { x: Math.floor((x - o.x) / cell), y: Math.floor((y - o.y) / cell) };
     // Near an edge of the cell: that edge's port, if any (in unzoomed pixels).
-    const lx = (x - o.x - hover.x * cell) / zoom;
-    const ly = (y - o.y - hover.y * cell) / zoom;
+    const lx = (x - o.x - hover.x * cell) / camera.zoom;
+    const ly = (y - o.y - hover.y * cell) / camera.zoom;
     const edges = [
       { side: "west" as const, d: lx },
       { side: "east" as const, d: CELL - lx },
@@ -729,7 +602,7 @@ async function start(): Promise<void> {
     ].sort((a, b) => a.d - b.d);
     // A port's edge counts only beside its middle, not in a module's corners, and
     // takes at least a few screen pixels however far out the view is zoomed (#225).
-    const near = Math.min(CELL / 3, Math.max(EDGE_PX, EDGE_MIN_SCREEN_PX / zoom));
+    const near = Math.min(CELL / 3, Math.max(EDGE_PX, EDGE_MIN_SCREEN_PX / camera.zoom));
     const along = edges[0] && (edges[0].side === "west" || edges[0].side === "east" ? ly : lx);
     const besideMiddle = along !== undefined && Math.abs(along - CELL / 2) <= PORT_HALF_PX;
     hoverSide = edges[0] && edges[0].d <= near && besideMiddle ? edges[0].side : undefined;
@@ -760,7 +633,7 @@ async function start(): Promise<void> {
     (e) => {
       e.preventDefault();
       const r = host.getBoundingClientRect();
-      zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+      camera.zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, camera.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     },
     { passive: false },
   );
@@ -782,10 +655,8 @@ async function start(): Promise<void> {
     }
     for (const action of gesture.handle({ type, id: e.pointerId, pointerType: e.pointerType, button: e.button, x, y })) {
       if (action.kind === "pan") {
-        camera.x += action.dx;
-        camera.y += action.dy;
-        dirty = true;
-      } else if (action.kind === "zoom") zoomAt({ x: action.x, y: action.y }, zoom * action.factor);
+        camera.drag(action.dx, action.dy);
+      } else if (action.kind === "zoom") camera.zoomAt({ x: action.x, y: action.y }, camera.zoom * action.factor);
       else if (action.kind === "cancel") {
         if (tool) setTool(null);
       } else {
@@ -807,9 +678,9 @@ async function start(): Promise<void> {
   document.getElementById("tool-chip-cancel")?.addEventListener("click", () => setTool(null));
   document.getElementById("undo")?.addEventListener("click", () => run({ type: "undo" }));
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
-    button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
+    button.addEventListener("click", () => time.setSpeed(Number(button.dataset.speed)));
   }
-  document.getElementById("skip-next")?.addEventListener("click", skipToNext);
+  document.getElementById("skip-next")?.addEventListener("click", () => time.skipToNext());
 
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
@@ -839,21 +710,17 @@ async function start(): Promise<void> {
       const before = station;
       station = next;
       if (stopped) {
-        endSkip(stopped);
+        time.endSkip(stopped);
         dirty = true;
       }
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
-      const speed = time.speed();
-      if (time.alarm(speedAfter(alarmBetween(before, station), speed)) !== speed) showSpeed();
+      time.ticked(before, station);
       moved = true;
     }
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
-    const speed = time.speed();
-    if (decisionPause.update(waitingDecisions(station), pauseSettingOn())) time.hold("decisions");
-    else time.release("decisions");
-    if (time.speed() !== speed) showSpeed();
+    time.frame(station);
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
-    const nextDock = decisionPause.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
+    const nextDock = time.decisions.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
     if (nextDock && !dockPopup.isOpen() && station.campaign && !popupPlaceTaken("dock")) {
       dockPopup.open(nextDock.id);
       dirty = true;
@@ -871,8 +738,8 @@ async function start(): Promise<void> {
 }
 
 const chapterPanel = bindChapterPanel({
-  pause: () => popupOpened("briefing"),
-  resume: () => popupClosed("briefing"),
+  pause: () => time.popupOpened("briefing"),
+  resume: () => time.popupClosed("briefing"),
   turn: () => {
     toolbar.close();
     attitudePopup.open();
@@ -899,7 +766,7 @@ function placeWindow(): void {
   if (cells.length === 0) return;
   const xs = cells.map((c) => c.x);
   const box = view.getBoundingClientRect();
-  const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * zoom;
+  const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * camera.zoom;
   const span = [screenX(Math.min(...xs)), screenX(Math.max(...xs) + 1)] as const;
   const width = Math.max(300, Math.min(380, window.innerWidth - 640));
   const sides = { left: [16, 16 + width], right: [window.innerWidth - 352 - width, window.innerWidth - 352] } as const;
@@ -931,8 +798,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   }
 };
 const dockPopup = bindDockPopup({
-  bringBack: (id) => decisionPause.bringBack({ kind: "dock", id }),
-  putOff: (id) => decisionPause.putOff({ kind: "dock", id }),
+  bringBack: (id) => time.decisions.bringBack({ kind: "dock", id }),
+  putOff: (id) => time.decisions.putOff({ kind: "dock", id }),
   current: () => station,
   dock: (arrivalId, spot) => {
     const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
@@ -949,8 +816,8 @@ const dockPopup = bindDockPopup({
 });
 const crewPopup = bindCrewPopup({
   waiting: () => popupPlaceTaken("crew"),
-  bringBack: (id) => decisionPause.bringBack({ kind: "crew", id }),
-  putOff: (id) => decisionPause.putOff({ kind: "crew", id }),
+  bringBack: (id) => time.decisions.bringBack({ kind: "crew", id }),
+  putOff: (id) => time.decisions.putOff({ kind: "crew", id }),
   current: () => station,
   decide: (decisionId, sendHome) => {
     const rotation = stationReadings(station).campaign?.decisions.find((d) => d.id === decisionId)?.rotation;
@@ -967,8 +834,8 @@ const crewPopup = bindCrewPopup({
 });
 const attitudePopup = bindAttitudePopup({
   current: () => station,
-  pause: () => popupOpened("attitude", pauseSettingOn()),
-  resume: () => popupClosed("attitude"),
+  pause: () => time.popupOpened("attitude", pauseSettingOn()),
+  resume: () => time.popupClosed("attitude"),
   choose: (attitude) => {
     const first = station.campaign?.attitude === undefined;
     if (!run({ type: "set-attitude", attitude })) return false;
@@ -978,8 +845,8 @@ const attitudePopup = bindAttitudePopup({
 });
 const rolesPopup = bindRolesPopup({
   waiting: () => shelterPopup.isOpen(),
-  pause: () => popupOpened("roles", pauseSettingOn()),
-  resume: () => popupClosed("roles"),
+  pause: () => time.popupOpened("roles", pauseSettingOn()),
+  resume: () => time.popupClosed("roles"),
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
     say("Roles assigned. New crew bring theirs with them: choose them in the launch planner.");
@@ -987,8 +854,8 @@ const rolesPopup = bindRolesPopup({
   },
 });
 const shelterPopup = bindShelterPopup({
-  pause: () => popupOpened("shelter", pauseSettingOn()),
-  resume: () => popupClosed("shelter"),
+  pause: () => time.popupOpened("shelter", pauseSettingOn()),
+  resume: () => time.popupClosed("shelter"),
   shelter: () => {
     if (!run({ type: "shelter" })) return false;
     say("The crew are sheltering in the escape vehicles until the pass is over.");
@@ -1006,7 +873,7 @@ const notices = bindNotices({
   openMoney: () => toolbar.open("money"),
   openContracts: () => toolbar.open("contracts"),
   decideComplication: (contractId, take) => void run({ type: "decide-complication", contractId, take }),
-  putOffComplication: (id) => decisionPause.putOff({ kind: "complication", id }),
+  putOffComplication: (id) => time.decisions.putOff({ kind: "complication", id }),
 });
 const campaignPanels = bindCampaignPanels({
   run,
@@ -1031,8 +898,8 @@ document.getElementById("cargo")?.addEventListener("click", (e) => {
 });
 
 const banners = createBanners({
-  pause: (by) => popupOpened(by),
-  resume: (by) => popupClosed(by),
+  pause: (by) => time.popupOpened(by),
+  resume: (by) => time.popupClosed(by),
   changed: () => (dirty = true),
   restore: (save) => {
     const loaded = loadStation(save);
@@ -1051,8 +918,8 @@ buildPanel({
 
 bindKeyboard({
   undo: () => run({ type: "undo" }),
-  togglePause,
-  skipToNext,
+  togglePause: () => time.togglePause(),
+  skipToNext: () => time.skipToNext(),
   rotate: () => (rotation = ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % 4] as Rotation),
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),
@@ -1063,13 +930,9 @@ bindKeyboard({
     selectedId = null;
   },
   pickModule: (id) => setTool({ kind: "place", module: id }),
-  pan: (dx, dy) => {
-    camera.x -= dx * PAN_STEP;
-    camera.y -= dy * PAN_STEP;
-    repoint();
-  },
-  zoom: (step) => zoomAt(null, step > 0 ? zoom * ZOOM_STEP : zoom / ZOOM_STEP),
-  fit: () => fitStation(),
+  pan: (dx, dy) => camera.pan(dx, dy),
+  zoom: (step) => camera.zoomStep(step),
+  fit: () => camera.fit(station.modules.flatMap((m) => footprintOf(m))),
   changed: () => (dirty = true),
 });
 
@@ -1081,13 +944,7 @@ document.getElementById("restart-tour")?.addEventListener("click", () => {
 
 const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
 pauseSetting.checked = pauseSettingOn();
-pauseSetting.addEventListener("change", () => {
-  try {
-    localStorage.setItem(PAUSE_KEY, pauseSetting.checked ? "on" : "off");
-  } catch {
-    // Storage blocked: the setting lasts for this visit only.
-  }
-});
+pauseSetting.addEventListener("change", () => setPauseSetting(pauseSetting.checked));
 
 const showHints = document.getElementById("show-hints") as HTMLInputElement;
 showHints.checked = hintsEnabled();
@@ -1096,7 +953,7 @@ showHints.addEventListener("change", () => {
   if (!showHints.checked) hideHint();
 });
 
-setSpeed(1);
+time.setSpeed(1);
 {
   const restored = readAutosave();
   if (restored.station) replaceStation(restored.station);

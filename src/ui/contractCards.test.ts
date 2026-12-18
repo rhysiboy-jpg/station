@@ -255,7 +255,7 @@ describe("the rack picker (#225)", () => {
     const ready = { ...base, modules, nextModuleId: 7, campaign: { ...campaign(base), chapter: 5, breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } } as Station;
     const taken = ok(applyCommand(ready, { type: "accept-contract", offerId: 30 }));
     const picker = (s: Station) => cardsOf(s).cards.find((c) => c.state === "running")?.rackPicker;
-    expect(picker(taken)?.options.map((o) => o.value)).toEqual(["", "6:0"]);
+    expect(picker(taken)?.options.map((o) => o.value)).toEqual(["", "6:s0"]);
     expect(picker(taken)?.locked).toBeUndefined();
     const id = campaign(taken).contracts[0]?.id ?? -1;
     const placed = ok(applyCommand(taken, { type: "assign-experiment", contractId: id, rack: { moduleId: 6, slot: 0 } }));

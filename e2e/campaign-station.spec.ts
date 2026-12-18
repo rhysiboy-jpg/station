@@ -580,7 +580,7 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
   await clickCell(page, 1, 4);
   const inspector = page.locator("#inspector");
   await expect(inspector).toContainText("Wear 80%: due for service");
-  await inspector.locator('[data-service="slot:0"]').click();
+  await inspector.locator('[data-service="4:s0"]').click();
   await expect(page.locator("#message")).toContainText("crew will service it");
   await expect(jobs).toContainText("Service the oxygen generator / CO2 scrubber in the life support module");
 
@@ -690,8 +690,8 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   await expect(page.locator('[data-speed="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   await clickCell(page, 1, 4);
   const inspector = page.locator("#inspector");
-  await expect(inspector.locator('[data-repair="hardpoint:1"]')).toBeVisible();
-  await expect(inspector.locator('[data-service="slot:1"]')).toBeVisible();
+  await expect(inspector.locator('[data-repair="4:1"]')).toBeVisible();
+  await expect(inspector.locator('[data-service="4:s1"]')).toBeVisible();
 });
 
 test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a countdown and the news (#168)", async ({ page }) => {
@@ -745,6 +745,13 @@ test("chapter 5 opens with its briefing, then the roles pop-up; the inspector sh
   await expect(roles).toBeHidden();
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector [data-roles]")).toHaveText("1 scientist, 1 engineer");
+  // Move here picks a crew member by module and role (#229: the role rides on the option, not in its value).
+  await clickCell(page, 0, 0);
+  const picker = page.locator("#inspector [data-move-select]");
+  await expect(picker.locator("option")).toHaveText([/: engineer \(1\)$/, /: scientist \(1\)$/]);
+  await picker.selectOption({ index: 0 });
+  await page.locator("#inspector [data-move]").click();
+  await expect(page.locator("#inspector [data-roles]")).toHaveText("0 scientists, 1 engineer");
 });
 
 test("in chapter 5, Scrutiny of a bloc comes with news saying why, and a HUD row while it lasts (#175)", async ({ page }) => {
@@ -982,4 +989,18 @@ test("zoomed right out, the station drawing holds no labels, and a long run does
   await page.locator('[data-speed="0"]').click();
   await page.waitForTimeout(300);
   expect(await objects()).toBeLessThanOrEqual(near + 4);
+});
+
+test("the Money and Cargo pages draw only while they're open (#229)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="10"]').click();
+  // A few ticks with every window shut: the pages stay as they started, empty.
+  await expect(page.locator("#orbit-label")).toHaveText("Orbit 2", { timeout: 20_000 });
+  await expect(page.locator("#economy")).toBeEmpty();
+  await expect(page.locator("#cargo")).toBeEmpty();
+  // Open, they're drawn at once; the status bar's money was kept up all along.
+  await expect(await win(page, "money")).toContainText("Ledger");
+  await expect(await win(page, "cargo")).toContainText("Supplies");
+  await expect(page.locator("#money")).toHaveText(/^\$\d/);
 });

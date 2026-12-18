@@ -11,7 +11,7 @@ import {
   EQUIPMENT_COSTS,
   equipmentUnlocked,
   EQUIPMENT_TYPES,
-  launchPrice,
+  launchQuote,
   vehiclePrice,
   escalationGrounds,
   escalationWords,
@@ -254,8 +254,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const mass = manifestMass(m);
   const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
   // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
-  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, station.campaign)) : 0;
-  const price = vehicle ? launchPrice(vehicle, m, station.campaign) - credit : 0;
+  const { price, credit } = vehicle ? launchQuote(station.campaign, vehicle, m, old) : { price: 0, credit: 0 };
   const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null

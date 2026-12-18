@@ -1,11 +1,12 @@
 // The campaign's money, public interest and supplies: the figures in the status
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
-import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type EquipmentTypeId, type Station, stationReadings } from "../sim";
+import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type CampaignReport, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
 import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
 import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
 import { esc } from "./html";
+import { shown } from "./shown";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
@@ -56,8 +57,15 @@ export function renderEconomy(station: Station): void {
   const debt = document.getElementById("debt-note");
   if (debt) debt.hidden = c.canSpend;
 
+  // The Money and Cargo pages render only while they can be seen (#229).
   const panel = document.getElementById("economy");
-  if (!panel) return;
+  if (panel && shown(panel)) renderMoneyPage(panel, c);
+  const hold = document.getElementById("cargo");
+  if (hold && shown(hold)) renderCargoPage(hold, c);
+}
+
+/** The Money page: the ledger and the news. */
+function renderMoneyPage(panel: HTMLElement, c: CampaignReport): void {
   const html: string[] = [`<h2>Ledger</h2>`];
   if (c.ledger.length === 0) {
     html.push(`<p class="muted">Funding and operating cost settle at the end of each orbit.</p>`);
@@ -72,6 +80,19 @@ export function renderEconomy(station: Station): void {
       html.push(`</tbody><tfoot><tr><th>Net</th><td class="${net.className}">${net.amount}</td></tr></tfoot></table>`);
     }
   }
+  html.push(`<h2>News</h2>`);
+  if (c.news.length === 0) {
+    html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
+  } else {
+    html.push(`<ul class="news">${newsHistory(c.news).join("")}</ul>`);
+  }
+  const next = document.createElement("div");
+  next.innerHTML = html.join("");
+  if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
+}
+
+/** The Cargo page: equipment waiting to be installed, and supplies in the hold. */
+function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
   const cargo: string[] = [`<h2>Equipment</h2>`];
   const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
   if (equipment.length === 0) cargo.push(`<p class="muted">No equipment waiting to be installed. Order some in Launches.</p>`);
@@ -88,19 +109,7 @@ export function renderEconomy(station: Station): void {
   // Extinguishers (#165) from chapter 4.
   if (c.chapter >= 4 || (c.cargo.extinguishers ?? 0) > 0) cargo.push(`<dt>Extinguishers</dt><dd>${c.cargo.extinguishers ?? 0}</dd>`);
   cargo.push(`</dl>`);
-  const hold = document.getElementById("cargo");
-  if (hold) {
-    const next = document.createElement("div");
-    next.innerHTML = cargo.join("");
-    if (!patch(hold, next)) hold.replaceChildren(...next.childNodes);
-  }
-  html.push(`<h2>News</h2>`);
-  if (c.news.length === 0) {
-    html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
-  } else {
-    html.push(`<ul class="news">${newsHistory(c.news).join("")}</ul>`);
-  }
   const next = document.createElement("div");
-  next.innerHTML = html.join("");
-  if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
+  next.innerHTML = cargo.join("");
+  if (!patch(hold, next)) hold.replaceChildren(...next.childNodes);
 }

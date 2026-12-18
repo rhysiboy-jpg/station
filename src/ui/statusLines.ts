@@ -125,7 +125,7 @@ export function statusLines(station: Station): Record<string, StatusLine> {
 
   const data = r.data;
   lines["data-flow"] = {
-    text: `${data.produced.toFixed(1)} / ${Math.min(data.downlink, data.produced + data.stored).toFixed(1)} GB/h`,
+    text: dataFlowText(data),
     className: data.produced === 0 && data.downlink === 0 ? "muted" : data.produced > data.downlink ? "warn" : "good",
   };
   const filling = data.capacity > 0 && data.stored >= data.capacity * 0.95;
@@ -172,4 +172,9 @@ export function statusLines(station: Station): Record<string, StatusLine> {
   }
   kept.set(station, lines);
   return lines;
+}
+
+/** GB/h made and GB/h being sent, as the sim reports them (#229). */
+export function dataFlowText(data: { produced: number; sending: number }): string {
+  return `${data.produced.toFixed(1)} / ${data.sending.toFixed(1)} GB/h`;
 }

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { advance, createCampaign, createStation, MODULE_TYPES } from "../sim";
 import { overlayFor } from "../view/overlays";
-import { interestLine, statusLines } from "./statusLines";
+import { dataFlowText, interestLine, statusLines } from "./statusLines";
 
 describe("the public interest row (#171)", () => {
   it("shows the fade once it's steeper than its base", () => {
@@ -33,6 +33,16 @@ describe("status lines", () => {
   it("are worked out once per station value", () => {
     const s = createCampaign(1);
     expect(statusLines(s)).toBe(statusLines(s));
+  });
+});
+
+describe("the data row (#229)", () => {
+  it("shows GB/h made and GB/h being sent, not GB/h plus stored GB", () => {
+    const s = createStation();
+    const lines = statusLines({ ...s, data: {} });
+    expect(lines["data-flow"]?.text).toMatch(/GB\/h$/);
+    const report = { produced: 0, downlink: 3, sending: 0.5 };
+    expect(dataFlowText(report)).toBe("0.0 / 0.5 GB/h");
   });
 });
 

@@ -107,6 +107,15 @@ describe("antennas", () => {
     expect(dataOf(later).stored).toBeCloseTo(10 - ANTENNA * HOURS_PER_TICK * 100, 6);
   });
 
+  it("report the GB/h they're sending now, which can't be more than there is to send (#229)", () => {
+    expect(dataOf(lab(2, onTruss(3, "antenna"))).sending).toBeCloseTo(ANTENNA, 6);
+    expect(dataOf(lab(0, onTruss(3, "antenna"))).sending).toBe(0);
+    expect(dataOf({ ...lab(0, onTruss(3, "antenna")), data: { "4:0": 10 } }).sending).toBeCloseTo(ANTENNA, 6);
+    const trickle = dataOf({ ...lab(0, onTruss(3, "antenna")), data: { "4:0": 0.001 } });
+    expect(trickle.sending).toBeCloseTo(0.001 / HOURS_PER_TICK, 6);
+    expect(dataOf(lab(2)).sending).toBe(0);
+  });
+
   it("send nothing without power", () => {
     const stocked = { ...run(createStation(), ...base.filter((c) => !(c.type === "fit" && c.equipment === "solar-panel")), onTruss(3, "antenna")), data: { "4:0": 10 } };
 

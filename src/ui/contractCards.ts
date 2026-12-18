@@ -5,13 +5,14 @@
 // contract notices use the same wording. Pure: no DOM, tested directly.
 import {
   atLimitWords,
+  mountKey,
   BOARD,
   BONUS_WORDS,
   EQUIPMENT_TYPES,
   heatHeldBack,
   holdLabel,
   JOB_TICKS,
-  HOSTING,
+  wishBonus,
   RETAINER,
   SPONSOR_TIERS,
   STORY_SPONSORS,
@@ -329,14 +330,14 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       // Experiments run in lab racks fitted in a lab (#225): a rack anywhere else can't be picked.
       const racks = station.modules
         .filter((m) => m.type === "lab")
-        .flatMap((m) => m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: `${m.id}:${i}`, label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
+        .flatMap((m) => m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: mountKey(m.id, { kind: "slot", index: i }), label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
       // Quality is measured once it has run at all: then the Long run is under way.
       const started = k.contract.experiment?.longRun === true && e.rack !== null && e.quality !== null;
       rackPicker = {
         contractId: k.id,
         label: `Rack for ${k.contract.title}`,
         options: [{ value: "", label: racks.length === 0 ? "No lab rack yet" : "Not running" }, ...racks],
-        current: e.rack ? `${e.rack.moduleId}:${e.rack.slot}` : "",
+        current: e.rack ? mountKey(e.rack.moduleId, { kind: "slot", index: e.rack.slot }) : "",
         ...(started ? { locked: "The Long run can't be paused or moved once it has started." } : {}),
       };
       lines.push({ text: `Quality ${quality} (needs ${Math.round(e.pass * 100)}%) · ${e.hoursDone.toFixed(1)} / ${Number.isInteger(e.rackHours) ? e.rackHours : e.rackHours.toFixed(1)} rack-hours`, tone: passing ? "" : "warn", kind: "info" });
@@ -462,7 +463,7 @@ function hostWords(k: Contract): string[] {
   if (!h) return [];
   const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own spacecraft` : "Their payload";
   const lines = [`${who}: launched free at the next window, staying ${h.stay} orbits once docked.`];
-  if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(Math.max(0.5, Math.round(k.reward.money * HOSTING.wishBonus * 2) / 2))} more.`);
+  if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(wishBonus(k))} more.`);
   return lines;
 }
 

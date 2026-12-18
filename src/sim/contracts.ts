@@ -457,11 +457,14 @@ function metWithBonus(ending: ContractEnding, contract: Contract, run: ContractR
   };
 }
 
-/** A visitors' wish met at the end of their stay pays `HOSTING.wishBonus` more (#147). */
+/** What meeting visitors' wish pays on top of their reward (#147): a quarter of it, to the nearest $0.5M, at least $0.5M. */
+export const wishBonus = (contract: Contract): number => Math.max(0.5, Math.round(contract.reward.money * HOSTING.wishBonus * 2) / 2);
+
+/** A visitors' wish met at the end of their stay pays `wishBonus` more (#147). */
 function withWish(ending: ContractEnding, contract: Contract, station: Station, power: PowerReport): ContractEnding {
   const host = contract.host;
   if (host?.kind !== "visitors" || !host.wish || !holdReading(station, host.wish, power).met) return ending;
-  const bonus = Math.max(0.5, Math.round(contract.reward.money * HOSTING.wishBonus * 2) / 2);
+  const bonus = wishBonus(contract);
   return { ...ending, text: `${ending.text} $${bonus.toFixed(1)}M more for “${holdLabel(host.wish)}”, as they wished.`, money: ending.money + bonus };
 }
 
