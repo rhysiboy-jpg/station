@@ -4,7 +4,7 @@
 // one costs no Standing. Disinformation follows a bloc's Standing falling to
 // new: interest drains for some orbits, cut short by any research result.
 // Campaign only.
-import { BLOCS, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, WORLD, type BlocId, type EquipmentType } from "./content";
+import { BLOCS, CAMPAIGN_ECONOMY, DIFFICULTIES, EQUIPMENT_TYPES, WORLD, type BlocId, type EquipmentType } from "./content";
 import { powerReport, type PowerReport } from "./power";
 import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
 import type { CampaignState } from "./campaign";
@@ -66,7 +66,8 @@ export function firstScrutiny(c: CampaignState, bloc: BlocId, tick: number): Cam
 export function stepWorld(station: Station, power?: PowerReport): Station {
   const c = station.campaign;
   let w = c?.world;
-  if (!c || !w) return station;
+  // Easy has no world events (#244).
+  if (!c || !w || !DIFFICULTIES[station.difficulty].worldEvents) return station;
   const tick = station.tick;
   const news: string[] = [];
   let cancelled: Job | undefined;

@@ -69,6 +69,10 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   "answers-disinformation": "Comms",
   "stores-data": "Records",
   protects: "Protection",
+  // Grow lights (#237) are built in, never ordered: listed only to name a group.
+  "grows-food": "Life support",
+  // The fabricator (#239) is built in too.
+  "makes-spares": "Life support",
 };
 const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Protection"];
 
@@ -81,7 +85,8 @@ export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = G
   title,
   // Prototypes are won, never ordered (#148).
   items: (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
-    if ((EQUIPMENT_TYPES[id] as { prototype?: true }).prototype) return false;
+    // ...and built-in pieces come only with their module (#237, E12).
+    if ((EQUIPMENT_TYPES[id] as { prototype?: true }).prototype || (EQUIPMENT_TYPES[id] as { builtIn?: true }).builtIn) return false;
     const role = primaryRole(id);
     return role !== undefined && ROLE_GROUP[role] === title;
   }),
@@ -94,7 +99,7 @@ function whyPicked(vehicle: LaunchVehicleId, m: Manifest, station: Station): str
   const name = LAUNCH_VEHICLES[vehicle].name;
   // A cheaper vehicle that could carry it, but the Escalation grounds (#223).
   const grounded = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).find(
-    (id) => escalationGrounds(station.campaign, id) && vehicleCannotCarry(id, m) === null && vehiclePrice(id, station.campaign) < vehiclePrice(vehicle, station.campaign),
+    (id) => escalationGrounds(station.campaign, id) && vehicleCannotCarry(id, m) === null && vehiclePrice(id, station.campaign, station) < vehiclePrice(vehicle, station.campaign, station),
   );
   if (grounded) return `${name}: the ${lower(grounded)} is grounded by the Escalation.`;
   if (m.crew) return `${name}: carries ${m.crew} crew.`;
@@ -177,6 +182,14 @@ export function setModule(plan: Plan, module: ModuleTypeId | null): Plan {
   return keepingFit(plan, m);
 }
 
+/** A crew launch as a Crew rotation (#236): the new crew replace as many old crew, who go home. Only a launch with crew can be one. */
+export function setRotation(plan: Plan, on: boolean): Plan {
+  const m = structuredClone(plan.manifest);
+  if (on && (m.crew ?? 0) > 0) m.rotation = true;
+  else delete m.rotation;
+  return { ...plan, manifest: m };
+}
+
 /** The player's choice of vehicle, or null for the cheapest that fits. A vehicle that can't carry the plan isn't chosen. */
 export function chooseVehicle(plan: Plan, vehicle: LaunchVehicleId | null): Plan {
   const { note: _old, ...rest } = plan;
@@ -241,7 +254,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const windows = c?.windows ?? [];
   // A window that has passed while planning moves to the soonest one.
   const window = plan.window !== null && windows.includes(plan.window) ? plan.window : (windows[0] ?? 0);
-  const pick = cheapestVehicle(m, station.campaign);
+  const pick = cheapestVehicle(m, station.campaign, station);
   const vehicle = plan.vehicle ?? (pick.ok ? pick.vehicle : null);
   const vehicleWhy =
     plan.vehicle !== null
@@ -254,7 +267,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const mass = manifestMass(m);
   const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
   // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
-  const { price, credit } = vehicle ? launchQuote(station.campaign, vehicle, m, old) : { price: 0, credit: 0 };
+  const { price, credit } = vehicle ? launchQuote(station.campaign, vehicle, m, old, station) : { price: 0, credit: 0 };
   const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null
@@ -304,7 +317,7 @@ export function planView(station: Station, plan: Plan): PlanView {
       const v = LAUNCH_VEHICLES[id];
       // From chapter 5 (#173), who makes it, and a Favoured bloc's discount.
       const maker = blocsRun(station.campaign) ? ` · ${makerName(id)}` : "";
-      const priced = vehiclePrice(id, station.campaign);
+      const priced = vehiclePrice(id, station.campaign, station);
       const cost =
         priced < v.price - 1e-9
           ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)`

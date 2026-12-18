@@ -1,8 +1,10 @@
+import { setMode, type ModeRejection, type RunMode } from "./controlCentre";
 import { pressureLevel, pressureOf } from "./leaks";
 import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
 import { shelterCrew, type ShelterRejection } from "./crossing";
 import { manoeuvring, setAttitude, type Attitude, type AttitudeRejection } from "./attitude";
 import { startChallenge } from "./challenge";
+import { carryOn } from "./chapters";
 import { MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type LaunchVehicleId, type ModuleTypeId, type UnlockId } from "./content";
 import {
   clearBlockedHardpoints,
@@ -13,17 +15,18 @@ import {
   type MountRejection,
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
-import { decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
+import { chooseGoingHome, decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
 import { developUnlock, type UnlockRejection } from "./unlocks";
 import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, queueHeldService, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueMakeExtinguisher, queueService, queueHeldService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
 import { networksOf } from "./networks";
 import { chooseRoles, engineersIn, rolesRun, scientistsIn, tidyRoles, type CrewRole, type RolesRejection } from "./roles";
+import { tidyCrew } from "./crewRecords";
 import { bedsOf, crewOf, crewRoomOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { withoutLeftovers } from "./leftovers";
 
@@ -63,6 +66,10 @@ export type Command =
   | { type: "send-home"; moduleId: ModuleId }
   /** Campaign: after a crew capsule docks, keep the old escape vehicles (null) or send one home empty. */
   | { type: "decide-crew"; decisionId: number; sendHome: ModuleId | null }
+  /** Who goes home in a crew rotation (#235), by crew record. */
+  | { type: "choose-going-home"; decisionId: number; members: number[] }
+  /** Campaign complete (#243): close the screen and carry on in Free play. */
+  | { type: "carry-on" }
   /** Campaign: take an offer from the contract board. */
   /** `reward` picks one of the offer's reward choices, by index; without it, the first. */
   | { type: "accept-contract"; offerId: number; reward?: number }
@@ -90,10 +97,14 @@ export type Command =
   | { type: "queue-refit"; moduleId: ModuleId }
   /** An Independent review while a bloc is under Scrutiny (#201). */
   | { type: "queue-review" }
+  /** Make an extinguisher in a Workshop from Spare parts (#239). */
+  | { type: "queue-make-extinguisher"; moduleId: ModuleId }
   /** Close an open Hatch or open a closed one, by its connection's name (#154). */
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
   | { type: "set-attitude"; attitude: Attitude }
+  /** Run a module's output equipment at Normal, Boost or Economy, through a Control centre (#240). */
+  | { type: "set-mode"; moduleId: ModuleId; mode: RunMode }
   /** Shelter crew in the escape vehicles for a pass of the debris crossing (#160). */
   | { type: "shelter" }
   | { type: "undo" };
@@ -125,6 +136,8 @@ export type RejectionReason =
   | MountRejection
   | HatchRejection
   | AttitudeRejection
+  | ModeRejection
+  | "not-complete"
   | ShelterRejection
   | "sealed"
   | "no-way"
@@ -147,7 +160,7 @@ const BUILD_COMMANDS: ReadonlySet<Command["type"]> = new Set(["place", "remove",
 
 /**
  * Commands the campaign doesn't allow, and why: parts are bought, launched and
- * installed there, money and time can't be taken back, and it's played on Standard.
+ * installed there, money and time can't be taken back, and it keeps the difficulty it was started on (#244).
  */
 const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
   place: "In the campaign, modules arrive by launch and dock at a port you choose.",
@@ -156,7 +169,7 @@ const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
   unfit: "In the campaign, crew take equipment off as a job.",
   undo: "There's no undo in the campaign: money and time, once spent, are spent.",
   crew: "In the campaign, new crew arrive by launch. You can move crew between modules with +.",
-  difficulty: "The campaign is played on Standard.",
+  difficulty: "A campaign keeps the difficulty it was started on.",
   challenge: "Challenges are for the sandbox.",
 };
 
@@ -180,7 +193,8 @@ export function lockedFor(station: Station, type: Command["type"]): { reason: Re
 export function applyCommand(station: Station, command: Command): CommandResult {
   const result = applyOne(station, command);
   // Whatever moved crew, each module's scientists stay among its crew (#218).
-  return result.ok ? { ...result, station: tidyRoles(result.station) } : result;
+  // And the crew records follow the counts (#235).
+  return result.ok ? { ...result, station: tidyCrew(tidyRoles(result.station)) } : result;
 }
 
 function applyOne(station: Station, command: Command): CommandResult {
@@ -223,6 +237,10 @@ function applyOne(station: Station, command: Command): CommandResult {
       return withNothingDisplaced(sendShipHome(station, command.moduleId));
     case "decide-crew":
       return withNothingDisplaced(decideCrew(station, command.decisionId, command.sendHome));
+    case "carry-on":
+      return withNothingDisplaced(carryOn(station));
+    case "choose-going-home":
+      return withNothingDisplaced(chooseGoingHome(station, command.decisionId, command.members));
     case "accept-contract":
       return withNothingDisplaced(acceptContract(station, command.offerId, command.reward));
     case "assign-experiment":
@@ -258,10 +276,14 @@ function applyOne(station: Station, command: Command): CommandResult {
       return withNothingDisplaced(queueRefit(station, command.moduleId));
     case "queue-review":
       return withNothingDisplaced(queueReview(station));
+    case "queue-make-extinguisher":
+      return withNothingDisplaced(queueMakeExtinguisher(station, command.moduleId));
     case "toggle-hatch":
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "set-attitude":
       return withNothingDisplaced(setAttitude(station, command.attitude));
+    case "set-mode":
+      return withNothingDisplaced(setMode(station, command.moduleId, command.mode));
     case "shelter":
       return withNothingDisplaced(shelterCrew(station));
     case "undo":

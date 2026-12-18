@@ -4,13 +4,16 @@
 // player chooses; "Later" leaves the choice in Launches. For a crew rotation,
 // it says who leaves, when, and which port frees, and asks which vehicle the
 // old crew go home in.
-import { connectionsOf, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
+import { connectionsOf, goingHomeChoices, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
+import { crewLine } from "./fatigueText";
 import { esc } from "./html";
 
 export interface CrewPopupActions {
   current(): Station;
   /** Keep every vehicle (null) or send one home; false if the game refused (it says why). */
   decide(decisionId: number, sendHome: number | null): boolean;
+  /** Fatigue (#236): name the old crew a rotation sends home; false if the game refused. */
+  chooseGoingHome?(decisionId: number, members: number[]): boolean;
   /** The player opened this Decision (it's in front of them again), or put it off with Later. */
   bringBack?(decisionId: number): void;
   putOff?(decisionId: number): void;
@@ -32,6 +35,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
   const popup = document.getElementById("crew-popup") as HTMLElement;
   const text = document.getElementById("crew-popup-text") as HTMLElement;
   const choices = document.getElementById("crew-choices") as HTMLElement;
+  const goingHome = document.getElementById("crew-going-home") as HTMLElement;
   let decisionId: number | null = null;
   /** Decisions put off with Later: not opened again by themselves. */
   const later = new Set<number>();
@@ -42,6 +46,8 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
     decisionId = null;
     shown = "";
     popup.hidden = true;
+    goingHome.hidden = true;
+    goingHome.innerHTML = "";
   };
   choices.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("[data-choice]");
@@ -52,6 +58,17 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       later.add(decisionId);
       close();
     }
+  });
+  // Fatigue (#236): toggle who goes home. Past the rotation's number, the earliest picked drops off.
+  goingHome.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("[data-member]");
+    const station = actions.current();
+    const rotation = station.campaign?.decisions.find((d) => d.id === decisionId)?.rotation;
+    if (!button || decisionId === null || !rotation) return;
+    const id = Number(button.dataset.member);
+    const now = rotation.goingHome ?? [];
+    const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id].slice(-rotation.crew);
+    actions.chooseGoingHome?.(decisionId, next);
   });
   document.getElementById("crew-popup-later")?.addEventListener("click", () => {
     if (decisionId !== null) {
@@ -93,7 +110,9 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       const r = decision.rotation;
       const leaving = r.leaving ?? decision.oldVehicles[0] ?? null;
       const seconds = Math.max(0, Math.ceil((r.handoverUntil - station.tick) / TICKS_PER_SECOND_AT_1X));
-      const key = `r${decision.id}:${leaving}:${decision.oldVehicles.join(",")}`;
+      const people = goingHomeChoices(station, decision.id);
+      const picked = station.campaign?.decisions.find((d) => d.id === decision.id)?.rotation?.goingHome ?? [];
+      const key = `r${decision.id}:${leaving}:${decision.oldVehicles.join(",")}:${picked.join(",")}:${people.map((p) => `${p.id}${p.fatigued ? "f" : ""}`).join(",")}`;
       // The countdown changes every second; the buttons only when the choice does.
       const port = leaving === null ? "" : whereIs(station, leaving).replace(" at the", " the");
       text.textContent =
@@ -108,8 +127,17 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
             `<button type="button" data-choice="${id}" aria-pressed="${id === leaving}">They go home in the escape vehicle${whereIs(station, id)}</button>`,
         )
         .join("");
+      goingHome.hidden = people.length === 0;
+      goingHome.innerHTML =
+        people.length === 0
+          ? ""
+          : `<p class="small">Who goes home: pick up to ${r.crew}. Anyone not picked is chosen longest aboard first.</p>` +
+            people
+              .map((p) => `<button type="button" data-member="${p.id}" aria-pressed="${picked.includes(p.id)}"${p.fatigued ? ' class="fatigued"' : ""}>${esc(crewLine(p))}</button>`)
+              .join("");
       return;
     }
+    goingHome.hidden = true;
     title.textContent = "New crew aboard";
     const key = `${decision.id}:${c.seats}:${crew}:${decision.oldVehicles.map((id) => `${id}-${station.modules.find((m) => m.id === id)?.crew}`).join(",")}`;
     if (key === shown) return;

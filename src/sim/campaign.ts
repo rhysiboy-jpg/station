@@ -14,6 +14,10 @@ import {
   isSpacecraft,
   type EquipmentTypeId,
   type PublicInterestEvent,
+  DIFFICULTIES,
+  ORBITS,
+  type OrbitType,
+  type Difficulty,
 } from "./content";
 import type { Placement } from "./geometry";
 import {
@@ -44,7 +48,14 @@ import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } fr
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { sendGuestsHome, sponsorArrivals } from "./hosting";
-import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
+import { stepScrubs } from "./scrubs";
+import { tidyCrew, type CrewMember } from "./crewRecords";
+import { stepFatigue } from "./fatigue";
+import { stepGreenhouses, type Crop } from "./greenhouse";
+import { stepWorkshops } from "./workshop";
+import { stepRun } from "./selfSufficient";
+import { stepHarvester } from "./harvester";
+import { arrivingAt, launchReport, launchWindowOrbits, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
@@ -90,6 +101,8 @@ export interface CargoHold {
   spares?: number;
   /** Extinguishers (#165), by the unit, for fighting fires; none if absent. */
   extinguishers?: number;
+  /** Ore, kg (#238), from the Harvester, for the Workshop; none if absent. */
+  ore?: number;
   /** Pieces of each type of equipment. */
   equipment: Partial<Record<EquipmentTypeId, number>>;
   /** The wear of each worn piece in the hold, by type (#230); the rest of that type are unworn. */
@@ -194,6 +207,48 @@ export interface CampaignState {
   strained?: string[];
   /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
   roles?: RolesState;
+  /** Each crew member's record (#235, ADR 0009), kept in line with the modules' counts. */
+  members: CrewMember[];
+  nextMemberId: number;
+  /** The tick Fatigue began to count (#236): chapter 6's opening. Absent before it. */
+  fatigueSince?: number;
+  /** Set once the news has explained Fatigue, the first time anyone is fatigued (#236). */
+  fatigueNoticed?: boolean;
+  /** Each Greenhouse's crop, by module (#237). Absent until one is aboard. */
+  crops?: Record<ModuleId, Crop>;
+  /** Harvests from Greenhouses so far (#237). Absent before the first. */
+  harvests?: number;
+  /** The Harvester (#238), once developed: when it next arrives, and its deliveries so far. */
+  harvester?: { nextAt: number; delivered: number };
+  /** The tick the self-sufficient run's count started, or last went back to zero (#242). Absent before it starts. */
+  runSince?: number;
+  /** kg of Spare parts Workshops have made so far (#239). Absent before the first. */
+  partsMade?: number;
+  /** The highest public interest reached (#243), for the campaign's record. Absent in older saves: interest now. */
+  peakInterest?: number;
+  /** Set when the last chapter is finished (#243): the run's record, and whether the player has carried on in Free play. */
+  complete?: CampaignRecord;
+}
+
+/** The record of a finished campaign (#243), shown on Campaign complete and kept as a personal best. */
+export interface CampaignRecord {
+  /** Orbits from the start to the last milestone. */
+  orbits: number;
+  difficulty: Station["difficulty"];
+  /** Where it flew (#245); absent, from an older save, is low Earth orbit. */
+  orbit?: Station["orbit"];
+  seed: number;
+  /** $M at the end. */
+  money: number;
+  peakInterest: number;
+  /** Contracts completed, of every kind. */
+  contracts: number;
+  /** The blocs whose Breakthrough programmes were delivered. */
+  breakthroughs: BlocId[];
+  /** The blocs Favoured at the end. */
+  favoured: BlocId[];
+  /** True once the player has carried on: the Campaign complete screen is closed for good. */
+  freePlay?: true;
 }
 
 /**
@@ -225,6 +280,10 @@ export interface CampaignReport {
   publicInterest: number;
   /** What the next orbit's end will pay and cost at the station's current size and public interest, in $M. */
   fundingPerOrbit: number;
+  /** Funding's scale on this difficulty (#244): 1 on Standard. */
+  fundingScale: number;
+  /** Public interest's fade on this difficulty (#244): 1 on Standard. */
+  fadeScale: number;
   operatingCostPerOrbit: number;
   ledger: LedgerEntry[];
   news: NewsItem[];
@@ -296,7 +355,9 @@ export interface CargoShipReport {
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
 
-const fundingFor = (campaign: CampaignState) => funding.base + funding.perPoint * campaign.publicInterest;
+/** Funding an orbit (ADR 0007): a base and a part from public interest, both scaled by the difficulty (#244). */
+export const fundingOf = (station: Pick<Station, "difficulty">, publicInterest: number) =>
+  DIFFICULTIES[station.difficulty].funding * (funding.base + funding.perPoint * publicInterest);
 // A docked spacecraft (escape vehicle, cargo ship) costs nothing to run.
 /** Operating cost, split into crew and modules. */
 const operatingCostsFor = (station: Station) =>
@@ -338,9 +399,9 @@ export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules) -
 
 /** What the campaign looks like now, or null in the sandbox. */
 /** Points of public interest lost this orbit at this level (#171, R12): steeper the higher it is. */
-export function interestFade(interest: number): number {
+export function interestFade(interest: number, scale = 1): number {
   const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
-  return base + perPointAbove * Math.max(0, interest - pivot);
+  return scale * (base + perPointAbove * Math.max(0, interest - pivot));
 }
 
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
@@ -354,7 +415,9 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     crewCap: crewCapOf(station.modules),
     over: station.abandoned,
     publicInterest: c.publicInterest,
-    fundingPerOrbit: fundingFor(c),
+    fundingPerOrbit: fundingOf(station, c.publicInterest),
+    fundingScale: DIFFICULTIES[station.difficulty].funding,
+    fadeScale: DIFFICULTIES[station.difficulty].interestFade,
     operatingCostPerOrbit: operatingCostFor(station),
     ledger: c.ledger,
     news: c.news,
@@ -362,7 +425,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     foodOrbitsLeft: foodPerOrbit(station) > 0 ? c.cargo.food / foodPerOrbit(station) : null,
     waterOrbitsLeft: c.waterUsedLastOrbit && c.waterUsedLastOrbit > 0 ? waterAboard(station) / c.waterUsedLastOrbit : null,
     waterAboard: waterAboard(station),
-    windows: launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD),
+    windows: launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD, launchWindowOrbits(station)),
     launches: c.launches.map((l) => launchReport(station, l)),
     jobs: jobReports(station),
     crewOnJobs: jobAssignments(station).busy,
@@ -395,7 +458,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     })),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
-    briefing: chapterOf(c.chapter)?.briefing ?? [],
+    // Chapter 1's briefing says what's different about the orbit type (#245).
+    briefing: [...(chapterOf(c.chapter)?.briefing ?? []), ...(c.chapter === 1 ? ORBITS[station.orbit].briefing : [])],
     milestones: milestoneProgress(station),
     unlocks: unlockReports(station),
     standing: c.standing,
@@ -462,8 +526,8 @@ const STARTING_LAYOUT: Fitted[] = [
   { type: "crew-vehicle", position: { x: -1, y: 0 }, rotation: 0 },
 ];
 
-/** A new campaign in low Earth orbit on Standard. The same seed always gives the same campaign. */
-export function createCampaign(seed: number): Station {
+/** A new campaign in low Earth orbit, on Standard unless chosen (#244). The same seed and difficulty always give the same campaign. */
+export function createCampaign(seed: number, difficulty: Difficulty = "standard", orbit: OrbitType = "LEO"): Station {
   const modules: PlacedModule[] = STARTING_LAYOUT.map((part, i) => {
     const module = newModule(i + 1, part);
     (part.slots ?? []).forEach((e, s) => (module.slots[s] = e));
@@ -474,11 +538,13 @@ export function createCampaign(seed: number): Station {
   const random = seed >>> 0;
   const station: Station = {
     ...createStation(),
+    difficulty,
+    orbit,
     modules,
     nextModuleId: modules.length + 1,
     campaign: {
       seed: random,
-      money: CAMPAIGN_START.money,
+      money: CAMPAIGN_START.money * ORBITS[orbit].startingMoney,
       publicInterest: interest.start,
       publicInterestAtOrbitStart: interest.start,
       ledger: [],
@@ -519,10 +585,12 @@ export function createCampaign(seed: number): Station {
       programmes: [],
       programmesEnded: [],
       cooled: [],
+      members: [],
+      nextMemberId: 1,
     },
   };
   const drawn = fillBoard(station, "first");
-  return { ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } };
+  return tidyCrew({ ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } });
 }
 
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
@@ -659,12 +727,13 @@ const orbitEnd: Stage = (station, { after }) => {
   if (after.tick % TICKS_PER_ORBIT !== 0) return station;
   const c = campaignOfStation(station);
   const aboard = waterAboard(station);
-  const paid = fundingFor(c);
+  const paid = fundingOf(station, c.publicInterest);
+  const base = DIFFICULTIES[station.difficulty].funding * funding.base;
   const costs = operatingCostsFor(after);
   const cost = costs.crew + costs.modules;
-  const publicInterest = clampInterest(c.publicInterest - interestFade(c.publicInterest));
+  const publicInterest = clampInterest(c.publicInterest - interestFade(c.publicInterest, DIFFICULTIES[station.difficulty].interestFade));
   // Funding always has its line, with its base and its part from public interest; then what it cost to run.
-  let closing = moneyMoved(c, { source: "funding", amount: paid, base: funding.base, fromInterest: paid - funding.base, interest: c.publicInterest });
+  let closing = moneyMoved(c, { source: "funding", amount: paid, base, fromInterest: paid - base, interest: c.publicInterest });
   closing = moneyMoved(closing, { source: "crew", amount: -costs.crew });
   closing = moneyMoved(closing, { source: "modules", amount: -costs.modules });
   return withCampaign(station, {
@@ -713,6 +782,16 @@ const standDown: Stage = (station) => stepStandDown(station);
 
 /** Crew roles (#172): scientists stay where crew are, however the crew moved. */
 const roles: Stage = (station) => tidyRoles(station);
+/** Crew records follow the counts (#235): last, once everything that moves crew has. */
+const crew: Stage = (station) => tidyCrew(station);
+/** Fatigue's first news (#236), once the records are in line. */
+const fatigue: Stage = (station) => stepFatigue(station);
+/** Greenhouses grow, harvest into the hold or lose their crop (#237), after the crew have eaten. */
+const greenhouses: Stage = (station, { power }) => stepGreenhouses(station, power);
+/** The Harvester's schedule (#238): it arrives, or gives up waiting for a port. */
+const harvester: Stage = (station) => stepHarvester(station);
+/** Workshops turn ore into Spare parts (#239), after the Harvester has unloaded and before jobs take parts. */
+const workshops: Stage = (station, { power }) => stepWorkshops(station, power);
 
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
 /** Each bloc's Breakthrough programme stays on the board (#174). */
@@ -723,8 +802,12 @@ const world: Stage = (station, { power }) => stepWorld(station, power);
 
 /** The Escalation (#176): a bloc's vehicles grounded for a while. */
 const escalation: Stage = (station) => stepEscalation(station);
+/** Launches reaching their window may be scrubbed to the next one (#234). */
+const scrubs: Stage = (station) => stepScrubs(station);
+/** The self-sufficient run starts, or a supplies launch lifting off now (not scrubbed) resets it (#242). */
+const run: Stage = (station) => stepRun(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles];
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, roles, crew, fatigue];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -738,4 +821,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, crew, fatigue } as const;

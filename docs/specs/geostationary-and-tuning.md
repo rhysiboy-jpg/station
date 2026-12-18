@@ -1,6 +1,6 @@
 # Spec: Easy and Hard tuning, and geostationary orbit
 
-_Status: specced. From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 6](chapter-6-self-sufficient.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built: the tuning pass (#244: Easy, Standard and Hard in the campaign) and geostationary orbit (#245; see design.md). As tuned, launches cost twice as much rather than 3 times, and radiators reject four fifths rather than two thirds. From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 6](chapter-6-self-sufficient.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 

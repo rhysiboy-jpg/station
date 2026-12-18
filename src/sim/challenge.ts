@@ -239,6 +239,21 @@ const HOLD_KINDS: {
     need: () => "an antenna for the payload's data",
     fields: {},
   },
+  // A Relay contract's (#245): antenna downlink kept free to pass on someone else's signal.
+  spareDownlink: {
+    label: (hold) => `${hold.atLeast} GB/h of downlink spare`,
+    reading: (station, _hold, power) => {
+      const flows = dataFlows(station, power);
+      const value = Math.max(0, flows.downlink - flows.sending);
+      return { value, met: value >= _hold.atLeast };
+    },
+    valueText: (value) => `${value.toFixed(1)} GB/h`,
+    now: (value) => `${value.toFixed(1)} GB/h spare`,
+    need: (hold) => `${hold.atLeast} GB/h of antenna downlink spare`,
+    fields: { atLeast: "number" },
+    // A step more: another antenna's worth.
+    tighten: (hold) => ({ hold: { kind: "spareDownlink", atLeast: hold.atLeast + RELAY_STEP }, blanks: { rate: String(hold.atLeast + RELAY_STEP) } }),
+  },
   housed: {
     label: () => "A bed for everyone aboard",
     reading: (station) => {
@@ -252,6 +267,9 @@ const HOLD_KINDS: {
     fields: {},
   },
 };
+
+/** A Relay contract's step: one antenna's downlink. */
+const RELAY_STEP = EQUIPMENT_TYPES.antenna.downlinkPerHour ?? 3;
 
 /** A free docking port, for a payload that hasn't docked yet. */
 function portReading(station: Station): { value: number; met: boolean } {

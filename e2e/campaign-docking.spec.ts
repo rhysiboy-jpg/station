@@ -13,7 +13,7 @@ import {
   type Station,
 } from "../src/sim";
 import { clickCell, closeBriefing, expect, load, menu, test, win } from "./helpers";
-import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play } from "./scenarios";
+import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play, scrubbedIn } from "./scenarios";
 
 test.use({ start: "start screen" });
 
@@ -349,4 +349,16 @@ test("a spacecraft arriving while a build tool is in hand waits until it's put d
   await expect(dockPopup).toBeHidden();
   await page.keyboard.press("Escape");
   await expect(dockPopup).toBeVisible();
+});
+
+test("a scrubbed launch is held to the next window, with the reason in the news and a mark in Launches (#234)", async ({ page }) => {
+  await load(page, scrubbedIn(20), "scrub.json");
+  const launches = await win(page, "launches");
+  await expect(launches).toContainText(`lifts off orbit ${LAUNCH_WINDOW_ORBITS + 1}`);
+  await expect(launches).not.toContainText("scrubbed once");
+  // The planner says launches can slip.
+  await expect(page.locator("#planner-scrubs")).toHaveText("Weather or a fault can hold a launch to the next window.");
+  await page.locator('[data-speed="1"]').click();
+  await expect(page.locator("#ticker-text")).toContainText("Launch scrubbed", { timeout: 20_000 });
+  await expect(launches).toContainText(`lifts off orbit ${2 * LAUNCH_WINDOW_ORBITS + 1} · scrubbed once`);
 });

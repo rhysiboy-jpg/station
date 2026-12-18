@@ -4,6 +4,11 @@ import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
 import type { LedgerEntry } from "../sim";
 
 describe("an orbit's money, in words", () => {
+  it("names a chapter's grant, after funding (#242)", () => {
+    const entry: LedgerEntry = { orbit: 9, funding: 3, operatingCost: 0, publicInterestChange: 0, lines: [{ source: "grant", amount: 450, title: "the self-sufficiency projects" }, { source: "funding", amount: 3 }] };
+    expect(ledgerRows(entry).rows.map((r) => r.label)).toEqual(["Funding", "Grant: the self-sufficiency projects"]);
+  });
+
   it("lists each line in and out, with the net", () => {
     const entry: LedgerEntry = {
       orbit: 3,

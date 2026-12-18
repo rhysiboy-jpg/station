@@ -3,11 +3,17 @@
 // open, until it's ordered or cleared.
 import {
   arrivalTick,
+  fatigueRuns,
+  harvesterReading,
   dockingPortsFreeAt,
   isSpacecraft,
   LAUNCH_VEHICLES,
   MODULE_TYPES,
   needsDockingPort,
+  scrubsPossible,
+  resetsRun,
+  runMilestone,
+  runOrbits,
   stationReadings,
   TICKS_PER_ORBIT,
   type CampaignReport,
@@ -17,8 +23,10 @@ import {
   type Station,
 } from "../sim";
 import { money } from "./contractCards";
-import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
+import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
+import { runWarningFor } from "./runText";
 import { esc } from "./html";
+import { harvesterLine } from "./harvesterText";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
 import type { CampaignActions } from "./campaignPanels";
@@ -82,6 +90,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     if (select.dataset.field === "vehicle") replan(chooseVehicle(plan, select.value ? (select.value as LaunchVehicleId) : null));
     if (select.dataset.field === "window") replan(chooseWindow(plan, Number(select.value)));
     if (select.dataset.field === "module") replan(setModule(plan, select.value ? (select.value as ModuleTypeId) : null));
+    if (select.dataset.field === "rotation") replan(setRotation(plan, (e.target as HTMLInputElement).checked));
   });
 
 
@@ -106,7 +115,15 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
     const html: string[] = [
       `<h3 id="planner-title">${view.title}</h3>`,
-      section("Crew", `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>`),
+      section(
+        "Crew",
+        `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>` +
+          // Crew rotation, offered once Fatigue gives crew a reason to go home (#236).
+          (fatigueRuns(station) && (plan.manifest.crew ?? 0) > 0
+            ? `<label class="setting rotation" title="The new crew replace as many old crew, who go home in an old escape vehicle after a quarter-orbit handover, freeing its docking port. You pick who goes when it docks.">` +
+              `<input type="checkbox" data-field="rotation"${plan.manifest.rotation ? " checked" : ""} /> Crew rotation: as many old crew go home</label>`
+            : ""),
+      ),
       section(
         "Module",
         `<label class="setting">Module <select data-field="module">` +
@@ -135,6 +152,10 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
       `<dt>Price</dt><dd>${money(view.price)}${view.credit > 0 ? ` <small>(${money(view.credit)} launch credit off)</small>` : ""}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
       `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
       `<dt>Arrives</dt><dd>orbit ${orbitOfTick(arrivalTick(view.window))}</dd>`,
+      // Scrubs (#234): said up front, so a margin before a deadline is the player's choice.
+      ...(scrubsPossible(station) ? [`<dt></dt><dd class="small muted" id="planner-scrubs">Weather or a fault can hold a launch to the next window.</dd>`] : []),
+      // The self-sufficient run (#242): supplies from Earth set it back to zero when they lift off.
+      ...(resetsRun(station, plan.manifest) ? [`<dt></dt><dd class="warn small" id="planner-run">${esc(runWarningFor(runOrbits(station), runMilestone(station)?.orbits ?? 0))}</dd>`] : []),
       ...(needsDockingPort(plan.manifest)
         ? (() => {
             const free = dockingPortsFreeAt(station, arrivalTick(view.window), plan.launchId ?? undefined);
@@ -161,7 +182,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
   function renderLaunches(station: Station, c: CampaignReport): void {
     const launches: string[] = [];
     for (const l of c.launches) {
-      const when = l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`;
+      const when = (l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`) + (l.scrubbed ? " · scrubbed once" : "");
       launches.push(
         `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
           (l.status === "ordered"
@@ -170,9 +191,17 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
           `</div>`,
       );
     }
+    // The Harvester (#238): its countdown, and a warning when no docking port is free.
+    const harvester = harvesterReading(station);
+    if (harvester) {
+      const line = harvesterLine(harvester);
+      launches.push(
+        `<div class="launch" data-harvester><span>Harvester<br /><small>${esc(line.text)}</small>${line.warn ? `<br /><small class="warn">${esc(line.warn)}</small>` : ""}</span></div>`,
+      );
+    }
     for (const a of c.arrivals) {
       launches.push(
-        `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
+        `<div class="launch arrived"><span>${a.harvester ? "Harvester" : MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
           `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
       );
     }

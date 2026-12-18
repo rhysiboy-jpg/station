@@ -124,6 +124,8 @@ html, body {
 .notice button:hover,
 .ticker:hover { border-color: var(--accent); }
 .panel button[aria-pressed="true"] { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
+/* The Control centre setting (#240): three buttons in a row, the one chosen pressed. */
+.segmented { display: flex; gap: 4px; }
 
 .panel small, kbd { font-size: 10px; color: var(--muted); font-family: inherit; }
 
@@ -352,6 +354,7 @@ html, body {
 .crew-move { display: inline-flex; gap: 4px; align-items: center; }
 .crew-move select { font: inherit; font-size: 11px; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 4px; }
 .crew-move button { width: auto; padding: 2px 8px; }
+[data-crew-roster] .fatigued, #crew-going-home .fatigued { color: var(--warning, #e0b040); }
 
 .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 
@@ -390,6 +393,9 @@ body:not(.campaign) .campaign-only,
 .start-choices strong { font-size: 13px; }
 .start-choices span { font-size: 11px; color: var(--muted); line-height: 1.4; }
 .start [hidden] { display: none; }
+.start-difficulty { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line); font-size: 12px; }
+.start-difficulty legend { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.start-difficulty label { display: flex; align-items: center; gap: 4px; }
 /* The tour waits until a game has been chosen. */
 .starting .tour { display: none; }
 .start .banner-actions:has(> [hidden]:only-child) { display: none; }
@@ -809,3 +815,17 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .attitude-arrow { fill: none; stroke: #cfe3ff; stroke-width: 0.12; stroke-linecap: round; }
 .attitude-key .key { display: inline-block; width: 10px; height: 10px; vertical-align: middle; margin-left: 6px; }
 @media (max-width: 480px) { .attitude-choices { grid-template-columns: 1fr; } }
+
+/* Campaign complete (#243): the run's record, label beside value. */
+.complete-record {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 8px 0;
+}
+.complete-record dt {
+  color: var(--muted, inherit);
+}
+.complete-record dd {
+  margin: 0;
+}

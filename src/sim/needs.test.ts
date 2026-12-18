@@ -33,6 +33,8 @@ const CASES: {
   payloadCooler: { met: { kind: "payloadCooler", celsius: 40 }, unmet: { kind: "payloadCooler", celsius: 10 }, text: "cooling to keep the payload below 10 °C" },
   payloadLinked: { met: { kind: "payloadLinked" }, unmet: { kind: "payloadLinked" }, text: "an antenna for the payload's data", metOn: withAntenna },
   housed: { met: { kind: "housed" }, unmet: { kind: "housed" }, text: "a bed for everyone aboard", unmetOn: crowded },
+  // A Relay contract's (#245): one antenna, sending nothing, has 3 GB/h spare.
+  spareDownlink: { met: { kind: "spareDownlink", atLeast: 3 }, unmet: { kind: "spareDownlink", atLeast: 6 }, text: "6 GB/h of antenna downlink spare", metOn: withAntenna },
 };
 
 describe("an offer's needs", () => {

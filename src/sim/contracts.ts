@@ -4,6 +4,7 @@
 // it pays; missed or abandoned, it costs. The board, experiments,
 // complications and standing each have their own module. Campaign only.
 import { moveInterest } from "./interest";
+import { launchWindowOrbits } from "./launches";
 import { moneyMoved } from "./money";
 import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
@@ -30,7 +31,7 @@ import { refuse, type ContractResult } from "./contractResult";
 import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
-import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
+import { hostArrival, hostedModule, hostWaitOrbits, sendGuestsHome, type HostRun } from "./hosting";
 import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
@@ -231,7 +232,8 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   }
   const run: ContractRun = {
     id: c.nextContractId,
-    contract: offer.contract,
+    // A Host contract waits longer for its sponsor's launch where windows are rarer (#245).
+    contract: offer.contract.host && hostWaitOrbits(station) > 0 ? { ...offer.contract, orbits: offer.contract.orbits + hostWaitOrbits(station) } : offer.contract,
     // A choice of reward defaults to its money.
     ...(choices ? { rewardChoice: reward ?? 0 } : {}),
     acceptedTick: station.tick,
@@ -242,7 +244,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, sending: null } }
       : {}),
     // Its sponsor launches its guests, free, at the next window (#147).
-    ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
+    ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick, launchWindowOrbits(station)), stayed: 0 } } : {}),
   };
   const taken: CampaignState = {
     ...c,
@@ -346,6 +348,8 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
             equipment: equipment ? { ...c.cargo.equipment, [equipment]: (c.cargo.equipment[equipment] ?? 0) + 1 } : c.cargo.equipment,
           },
           launchCredit: c.launchCredit + (kind.launchCredit ?? 0),
+          // Supplies from Earth set the self-sufficient run back to zero (#242).
+          ...((kind.food || kind.water) && c.runSince !== undefined ? { runSince: tick } : {}),
           crewJoining: c.crewJoining + (kind.crew ?? 0),
           ...(kind.module ? { arrivals: [...c.arrivals, { id: c.nextArrivalId, module: kind.module, reberth: true as const }], nextArrivalId: c.nextArrivalId + 1 } : {}),
         }

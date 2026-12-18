@@ -13,13 +13,16 @@ const plain = (m: number) => `$${Math.abs(m).toFixed(1)}M`;
 
 const { funding } = CAMPAIGN_ECONOMY;
 
-/** What public interest does, in one line. */
-export const INTEREST_EXPLAINED =
-  `Public interest sets funding: ${plain(funding.base)} an orbit, plus $${funding.perPoint.toFixed(2)}M per point. ` +
+/** What public interest does, in one line, with funding scaled by the difficulty (#244). */
+export const interestExplained = (scale = 1): string =>
+  `Public interest sets funding: ${plain(scale * funding.base)} an orbit, plus $${(scale * funding.perPoint).toFixed(scale === 1 ? 2 : 3)}M per point. ` +
   "It rises with research and met contracts, falls with failures and slowly fades.";
 
+/** What public interest does on Standard. */
+export const INTEREST_EXPLAINED = interestExplained();
+
 /** The order lines are listed in: in, then out. */
-const ORDER: MoneySource[] = ["funding", "payout", "fee", "launches", "development", "manoeuvres", "reviews", "crew", "modules"];
+const ORDER: MoneySource[] = ["funding", "grant", "payout", "fee", "launches", "development", "manoeuvres", "reviews", "crew", "modules"];
 
 function label(line: MoneyLine): string {
   switch (line.source) {
@@ -27,6 +30,8 @@ function label(line: MoneyLine): string {
       return line.base !== undefined && line.fromInterest !== undefined
         ? `Funding: ${plain(line.base)} base, ${plain(line.fromInterest)} from interest ${(line.interest ?? 0).toFixed(0)}`
         : "Funding";
+    case "grant":
+      return `Grant: ${line.title ?? "from Earth"}`;
     case "payout":
       return `Paid: ${line.title ?? "a contract"}`;
     case "fee":

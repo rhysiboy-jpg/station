@@ -44,6 +44,8 @@ export interface ModuleType {
   ports: Port[];
   /** Number of internal slots for equipment. */
   slots: number;
+  /** Built-in equipment (#237, E12): fills its first slots from the start, and can't be taken out. */
+  builtIn?: readonly EquipmentTypeId[];
   /** External hardpoints, each on one face of one cell. Never on the same edge as a port. */
   hardpoints: PortDefinition[];
   /** Power the module's own systems draw (lights, fans, avionics), in kW. */
@@ -236,6 +238,85 @@ export const MODULE_TYPES = {
     beds: 0,
     maxCrew: 4,
     heatCapacity: 1200,
+  },
+  // The Greenhouse (#237): racks of plants under grow lights, fed from the water network. Its room is all
+  // plants, so it holds no crew (M3's exception); crew reach it to service the lights.
+  greenhouse: {
+    name: "Greenhouse",
+    short: "GRN",
+    width: 2,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 1, side: "south" },
+    ],
+    slots: 1,
+    builtIn: ["grow-lights"],
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 75,
+    waterTank: 10,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 1200,
+  },
+  // The Workshop (#239): a small machine shop around its built-in fabricator, with room for one crew member to run it.
+  workshop: {
+    name: "Workshop",
+    short: "WKS",
+    width: 2,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 1, side: "south" },
+    ],
+    slots: 1,
+    builtIn: ["fabricator"],
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 75,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 1,
+    heatCapacity: 1200,
+  },
+  // The Control centre (#240): racks of flight computers that run the station's systems harder or gentler. No
+  // room for crew: it's worked from anywhere aboard, over the data network.
+  "control-centre": {
+    name: "Control centre",
+    short: "CTRL",
+    width: 1,
+    height: 2,
+    pressurised: false,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0 },
+    volume: 0,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 600,
   },
   truss: {
     name: "Truss segment",
@@ -497,6 +578,14 @@ export interface EquipmentType {
   answersDisinformation?: number;
   /** The chapter it's first orderable in, if not from the start (E11). */
   chapter?: number;
+  /** Grow lights (#237): kg of food the crop they grow gives the hold each orbit, once it's grown. */
+  foodPerOrbit?: number;
+  /** The fabricator (#239): kg of Spare parts it makes from as much Ore each orbit, while staffed. */
+  sparesPerOrbit?: number;
+  /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
+  builtIn?: true;
+  /** How fast it wears against a standard piece (#241): Hardened life support wears at half. Absent is 1. */
+  wearRate?: number;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -541,11 +630,39 @@ export const EQUIPMENT_TYPES = {
     recovery: 0.9,
     waterPerDay: 12,
   },
+  // Partner exclusives (#241, R24), developed only while their bloc is Favoured. A closed-loop recycler
+  // reaches the top of ISS-class recovery; hardened life support is built to last.
+  "closed-loop-recycler": {
+    name: "Closed-loop recycler",
+    shortName: "Closed loop",
+    short: "LOOP",
+    mount: "internal",
+    draw: 0.9,
+    priority: 2,
+    recovery: 0.98,
+    waterPerDay: 12,
+  },
+  "hardened-life-support": {
+    name: "Hardened life support",
+    shortName: "Hardened O2",
+    short: "HO2",
+    mount: "internal",
+    draw: 1.5,
+    priority: 1,
+    oxygenPerDay: 3.6,
+    co2PerDay: 4.4,
+    wearRate: 0.5,
+  },
   "lab-rack": { name: "Lab rack", short: "LAB", mount: "internal", draw: 1, priority: 4, dataPerHour: 1 },
   "data-storage": { name: "Data storage", short: "DATA", mount: "internal", draw: 0.05, priority: 4, dataStorage: 20 },
   // A whipple panel set (#157): layered sheets that break up debris before it
   // reaches the hull. Passive, so it draws nothing and never sheds (E4, E11).
   shielding: { name: "Shielding", short: "SHLD", mount: "external", draw: 0, priority: 1, shields: 0.75, chapter: 3 },
+  // A Greenhouse's grow lights (#237), built in: LED arrays over the crop, as on the ISS's Veggie but rack-sized.
+  // The heaviest draw aboard. Their crop feeds 2 crew: 2 x 1.8 kg a day is 0.23 kg an orbit.
+  "grow-lights": { name: "Grow lights", short: "GROW", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
+  // Built into the Workshop (#239): a 3D printer, mill and recycler for metal parts.
+  fabricator: { name: "Fabricator", short: "FAB", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -635,6 +752,13 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "lab-rack": 20,
   "oxygen-generator": 30,
   "water-recycler": 30,
+  // Built into the Greenhouse (#237).
+  "grow-lights": 20,
+  // Built into the Workshop (#239).
+  fabricator: 20,
+  // Partner exclusives (#241), as the pieces they improve on.
+  "closed-loop-recycler": 30,
+  "hardened-life-support": 30,
 };
 
 /**
@@ -705,6 +829,58 @@ export const EXTINGUISHER = { price: 0.5, mass: 10 } as const;
  */
 export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { min: 10, max: 14 }, estimateOrbits: 12, insurance: 0.5 } as const;
 
+/**
+ * Scrubbed launches (#234, R18): from `fromChapter`, a launch can be held on the ground at its window by
+ * weather or a fault, at odds by difficulty (none on Easy), and flies at the next window.
+ */
+export const SCRUBS: {
+  fromChapter: number;
+  odds: Record<Difficulty, number>;
+  reasons: readonly string[];
+} = {
+  fromChapter: 2,
+  odds: { easy: 0, standard: 0.1, hard: 0.2 },
+  reasons: [
+    "high winds over the launch site",
+    "lightning in the area",
+    "thick cloud and rain at the pad",
+    "a sensor reading out of limits in the final checks",
+    "a valve that wouldn't close during fuelling",
+    "a ground computer fault in the countdown",
+  ],
+};
+
+/**
+ * Fatigue (#236, R19), from chapter 6: crew aboard at least `orbits` (by difficulty: 60 on Easy, 40 on Standard, 30 on Hard)
+ * are fatigued, and a job they work on takes `jobSlowdown` times as long. Counted from chapter 6's opening.
+ */
+export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number } = {
+  orbits: { easy: 60, standard: 40, hard: 30 },
+  jobSlowdown: 1.5,
+};
+
+/**
+ * The Greenhouse's crop (#237, rule R20): the first takes this many orbits to grow, then it gives food every orbit.
+ * A full orbit without power or water kills it. While it grows it drinks water from the Greenhouse's network,
+ * makes a little oxygen and takes in some CO2 (kg a day): plants, not a scrubber, so a fraction of crew needs.
+ */
+export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 2, oxygenPerDay: 0.4, co2PerDay: 0.5 } as const;
+
+/**
+ * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
+ * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
+ */
+/** The Control centre (#240, R23): what Boost and Economy multiply, for equipment with an output. */
+export const CONTROL_CENTRE = {
+  boost: { output: 1.25, draw: 1.25, wear: 1.25 },
+  economy: { output: 0.75, draw: 0.6, wear: 0.5 },
+} as const;
+
+/** The Workshop (#239, R22): Spare parts a "Make an extinguisher" job takes, in kg. Its rate is the fabricator's `sparesPerOrbit`. */
+export const WORKSHOP = { extinguisherSpares: 10 } as const;
+
+export const HARVESTER = { everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 } as const;
+
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 
@@ -718,11 +894,28 @@ export interface Bloc {
   /** How it speaks: a line for its news. */
   voice: string;
   rival: BlocId;
+  /** Partner unlocks (#241, R24): the chapter 6 unlock it discounts at Favoured, and its exclusive. */
+  partner: { discounted: UnlockId; exclusive: UnlockId };
 }
 export const BLOCS: Record<BlocId, Bloc> = {
-  aster: { name: "the Aster Accord", short: "Aster Accord", voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.", rival: "talon" },
-  talon: { name: "the Talon Compact", short: "Talon Compact", voice: "The Compact prizes results, pays on time, and expects loyalty in return.", rival: "aster" },
+  aster: {
+    name: "the Aster Accord",
+    short: "Aster Accord",
+    voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.",
+    rival: "talon",
+    partner: { discounted: "greenhouse", exclusive: "closed-loop-recycler" },
+  },
+  talon: {
+    name: "the Talon Compact",
+    short: "Talon Compact",
+    voice: "The Compact prizes results, pays on time, and expects loyalty in return.",
+    rival: "aster",
+    partner: { discounted: "workshop", exclusive: "hardened-life-support" },
+  },
 };
+
+/** Partner unlocks (#241, R24): what a Favoured bloc takes off its discounted unlock, as a share of the price. */
+export const PARTNER = { discount: 0.5 } as const;
 
 /**
  * Rivalry between the Blocs (#173, R14): meeting a contract for one costs
@@ -873,13 +1066,143 @@ export const OFFLINE_AFTER_TICKS = 300;
 /** Water below this share of tank capacity is a yellow warning for crew. */
 export const WATER_LOW_FRACTION = 0.25;
 
-export type Difficulty = "standard" | "hard";
+export type Difficulty = "easy" | "standard" | "hard";
 
-export const DIFFICULTIES: Record<Difficulty, { name: string; offlineCutsNetworks: boolean }> = {
+/**
+ * What a difficulty changes ([ADR 0006](../../docs/adr/0006-difficulty-decides-what-offline-modules-cut.md), #244).
+ * Every number is a multiplier or setting against Standard, which is all ones and today's values. Easy is
+ * played only in the campaign; the sandbox keeps Standard and Hard.
+ */
+export interface DifficultyLevel {
+  name: string;
+  /** Whether an offline module cuts every network it sits on, splitting the station. */
+  offlineCutsNetworks: boolean;
+  /** Ticks a module stays red before it goes offline: the warning grace. */
+  offlineAfterTicks: number;
+  /** Funding, both its base and its part from public interest. */
+  funding: number;
+  /** A launch vehicle's price (not the cargo on it). */
+  launchPrice: number;
+  /** Orbits between launch windows in low Earth orbit. */
+  launchWindowOrbits: number;
+  /** Paced debris strikes: their gap is divided by this; 0 means none. */
+  debris: number;
+  /** Strikes in each pass of the Debris crossing. */
+  crossingStrikes: { min: number; max: number };
+  /** The chance a worn piece fails, and so the fires that start from failures; 0 means nothing fails from wear. */
+  failures: number;
+  /** The chance a battery bursts. */
+  bursts: number;
+  /** Whether world events (Scrutiny, Disinformation) happen. */
+  worldEvents: boolean;
+  /** How fast public interest fades each orbit. */
+  interestFade: number;
+}
+
+export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
+  /**
+   * The offline module's hull still carries power, heat, air and water through. More funding and cheaper
+   * launches; public interest fades slower; no paced or crossing debris and nothing fails from wear (the first leak and first fire, which teach,
+   * still come), no bursts, no world events, and a longer grace. Windows can't come oftener than a launch's
+   * transit (C rule), so they stay at 2 orbits.
+   */
+  easy: {
+    name: "Easy",
+    offlineCutsNetworks: false,
+    offlineAfterTicks: 450,
+    funding: 1.25,
+    launchPrice: 0.8,
+    launchWindowOrbits: 2,
+    debris: 0,
+    crossingStrikes: { min: 0, max: 0 },
+    failures: 0,
+    bursts: 0,
+    worldEvents: false,
+    interestFade: 0.7,
+  },
   /** An offline module's hull still carries power, heat, air and water through to the modules beyond. */
-  standard: { name: "Standard", offlineCutsNetworks: false },
-  /** An offline module cuts every network it sits on, splitting the station. */
-  hard: { name: "Hard", offlineCutsNetworks: true },
+  standard: {
+    name: "Standard",
+    offlineCutsNetworks: false,
+    offlineAfterTicks: OFFLINE_AFTER_TICKS,
+    funding: 1,
+    launchPrice: 1,
+    launchWindowOrbits: 2,
+    debris: 1,
+    crossingStrikes: CROSSING.strikes,
+    failures: 1,
+    bursts: 1,
+    worldEvents: true,
+    interestFade: 1,
+  },
+  /** An offline module cuts every network it sits on; less funding, pricier and rarer launches, more damage, shorter grace. */
+  hard: {
+    name: "Hard",
+    offlineCutsNetworks: true,
+    offlineAfterTicks: 260,
+    funding: 0.9,
+    launchPrice: 1.15,
+    launchWindowOrbits: 3,
+    debris: 1.15,
+    crossingStrikes: { min: 4, max: 7 },
+    failures: 1.25,
+    bursts: 1.25,
+    worldEvents: true,
+    interestFade: 1,
+  },
+};
+
+/** Where a campaign flies (#245): low Earth orbit, or geostationary once a campaign is complete. The sandbox is in low Earth orbit. */
+export type OrbitType = "LEO" | "GEO";
+
+/**
+ * What an orbit type changes (#245, rule R27). Every number is a multiplier or setting against low Earth orbit,
+ * which is all ones and today's values, and applies on top of the difficulty's.
+ */
+export interface OrbitLevel {
+  /** In a sentence: "low Earth orbit". */
+  name: string;
+  /** A launch vehicle's price. */
+  launchPrice: number;
+  /** Orbits between launch windows. */
+  launchWindows: number;
+  /** The money a campaign starts with. */
+  startingMoney: number;
+  /** The share of each orbit in sunlight; 1 means no Eclipse. */
+  dayFraction: number;
+  /** What a radiator rejects. */
+  radiators: number;
+  /** How fast Fatigue comes: the orbits aboard before it are divided by this. */
+  fatigue: number;
+  /** Debris strikes, paced and in the crossing. */
+  debris: number;
+  /** Whether Relay contracts are drawn. */
+  relays: boolean;
+  /** What chapter 1's briefing adds, saying what's different; none in low Earth orbit. */
+  briefing: string[];
+}
+
+export const ORBITS: Record<OrbitType, OrbitLevel> = {
+  LEO: { name: "low Earth orbit", launchPrice: 1, launchWindows: 1, startingMoney: 1, dayFraction: 0.6, radiators: 1, fatigue: 1, debris: 1, relays: false, briefing: [] },
+  /**
+   * Far out, always in sunlight: launches are dearer and rarer, which the starting money pays towards, and the
+   * sun never sets, so radiators shed less heat. Crew tire faster so far from home; there's less debris.
+   */
+  GEO: {
+    name: "geostationary orbit",
+    launchPrice: 2,
+    launchWindows: 4,
+    startingMoney: 2,
+    dayFraction: 1,
+    radiators: 0.8,
+    fatigue: 1.5,
+    debris: 0.5,
+    relays: true,
+    briefing: [
+      "This station is in geostationary orbit, ten times further out. Launches cost twice as much and come every 8 orbits, so you start with twice the money: plan each one.",
+      "There's no eclipse, so you need few batteries, but radiators shed only four fifths of their heat in constant sunlight. Crew tire faster, debris is rarer, and relay contracts pay for antenna downlink kept spare.",
+    ],
+  },
 };
 
 /** Lab racks one crew member can tend. Untended racks idle. */
@@ -908,7 +1231,9 @@ export type Hold =
   /** A Host contract's payload linked to a working antenna, to send its data. */
   | { kind: "payloadLinked" }
   /** Everyone aboard, crew and visitors, has a bed. */
-  | { kind: "housed" };
+  | { kind: "housed" }
+  /** At least this much antenna downlink spare, in GB/h: what the antennas could send beyond what they're sending (#245). */
+  | { kind: "spareDownlink"; atLeast: number };
 
 /** Something to reach before a challenge's time runs out. */
 export type Goal =
@@ -1177,6 +1502,13 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "data-storage": { mass: 30, price: 0.5 },
   // ISS micrometeoroid panels run to a few hundred kg a module (E11).
   shielding: { mass: 300, price: 3 },
+  // Built into the Greenhouse (#237): what a replacement would cost, though it comes only with the module.
+  "grow-lights": { mass: 400, price: 4 },
+  // Built into the Workshop (#239), likewise.
+  fabricator: { mass: 500, price: 6 },
+  // Partner exclusives (#241): dearer than the pieces they improve on.
+  "closed-loop-recycler": { mass: 550, price: 8 },
+  "hardened-life-support": { mass: 600, price: 8 },
 };
 
 /** Modules arrive on vehicles that can carry them (later). */
@@ -1188,6 +1520,12 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   habitat: { mass: 15000, price: 90 },
   "life-support": { mass: 8000, price: 50 },
   lab: { mass: 14000, price: 80 },
+  // The size of a lab, its racks planted (#237).
+  greenhouse: { mass: 14000, price: 70 },
+  // A lab-sized machine shop (#239).
+  workshop: { mass: 12000, price: 60 },
+  // Racks of computers on a short frame (#240).
+  "control-centre": { mass: 5000, price: 40 },
   truss: { mass: 6000, price: 25 },
   // Like the ISS's Quest airlock, about 6 tonnes.
   airlock: { mass: 6000, price: 30 },
@@ -1216,7 +1554,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400, "make-extinguisher": 240 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;
@@ -1764,9 +2102,11 @@ export interface Unlock {
   module?: ModuleTypeId;
   /** The equipment it lets you order, if any (#202). */
   equipment?: EquipmentTypeId;
+  /** A Partner exclusive (#241, R24): developable only while this bloc is Favoured. */
+  bloc?: BlocId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1815,6 +2155,60 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     orbits: 0,
     module: "lab",
   },
+  // Chapter 6 (#237): food grown aboard.
+  greenhouse: {
+    name: "Greenhouse",
+    description: "A module of crops under grow lights: with power and water it feeds about 2 crew, every orbit once the first crop is grown.",
+    chapter: 6,
+    price: 40,
+    orbits: 5,
+    module: "greenhouse",
+  },
+  // Chapter 6 (#238): water and ore from space.
+  harvester: {
+    name: "Harvester",
+    description: `An uncrewed craft that brings ${HARVESTER.water} kg of water (as ice) and ${HARVESTER.ore} kg of ore every ${HARVESTER.everyOrbits} orbits. Keep a docking port free for it.`,
+    chapter: 6,
+    price: 35,
+    orbits: 4,
+  },
+  // Chapter 6 (#239): spare parts made aboard.
+  workshop: {
+    name: "Workshop",
+    description: "A module with a fabricator that turns the Harvester's ore into spare parts, about 5 kg an orbit, while a crew member works in it. It can make extinguishers too.",
+    chapter: 6,
+    price: 45,
+    orbits: 5,
+    module: "workshop",
+  },
+  // Chapter 6 (#240): systems run harder or gentler.
+  "control-centre": {
+    name: "Control centre",
+    description: "A module that sets each module on its data network to Normal, Boost or Economy. Boost: life support, recyclers, Greenhouses and Workshops make 25% more, drawing and wearing 25% more. Economy: 25% less, drawing 40% less and wearing half as fast.",
+    chapter: 6,
+    price: 30,
+    orbits: 4,
+    module: "control-centre",
+  },
+  // Partner exclusives (#241): the Aster Accord's and the Talon Compact's, for their Favoured partners.
+  "closed-loop-recycler": {
+    name: "Closed-loop recycler",
+    description: "A water recycler that recovers 98% of the water it treats, against 90% for the standard one. The Aster Accord's, for its Favoured partners.",
+    chapter: 6,
+    price: 25,
+    orbits: 4,
+    equipment: "closed-loop-recycler",
+    bloc: "aster",
+  },
+  "hardened-life-support": {
+    name: "Hardened life support",
+    description: "An oxygen generator and CO2 scrubber built to wear half as fast as the standard one. The Talon Compact's, for its Favoured partners.",
+    chapter: 6,
+    price: 25,
+    orbits: 4,
+    equipment: "hardened-life-support",
+    bloc: "talon",
+  },
 };
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
@@ -1856,11 +2250,22 @@ export type Milestone =
   | { kind: "blocFavoured"; label: string }
   /** A Breakthrough delivered (#174). */
   | { kind: "breakthrough"; label: string }
+  /** A first harvest from a Greenhouse (#237). */
+  | { kind: "harvested"; label: string }
+  /** A first Harvester delivery (#238). */
+  | { kind: "harvesterDelivered"; label: string }
+  /** First Spare parts made in a Workshop (#239). */
+  | { kind: "partsMade"; label: string }
   /**
    * Public interest held at this many points or more for this many orbits in a row (#176); with
    * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
    */
-  | { kind: "interestHeld"; atLeast: number; orbits: number; afterBreakthrough?: boolean; label: string };
+  | { kind: "interestHeld"; atLeast: number; orbits: number; afterBreakthrough?: boolean; label: string }
+  /**
+   * The self-sufficient run (#242, R25): this many orbits in a row with no supplies from Earth, counted once a
+   * Greenhouse has harvested, the Harvester has delivered and a Workshop is joined.
+   */
+  | { kind: "selfSufficient"; orbits: number; label: string };
 
 /** A step of a chapter's guided first steps: shown in turn, ticked off by what the player does. */
 export interface GuideStep {
@@ -1885,7 +2290,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true };
+  opening?: { spares: number; grant?: { amount: number; title: string }; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true; fatigue?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -1994,5 +2399,32 @@ export const CHAPTERS: Chapter[] = [
       { title: "Start its first experiment", text: "Put the programme's first experiment in a lab rack, with a scientist to tend it." },
     ],
     opening: { spares: 0, roles: true, breakthroughs: true, world: true },
+  },
+  {
+    title: "Self-sufficient",
+    briefing: [
+      "The station has done everything Earth asked of it. Now Earth asks the hardest thing: to stop needing Earth. Every kilogram of food, water and spare parts still comes up on a rocket, and that can't go on forever.",
+      "Four new projects are open to develop: a Greenhouse to grow food, a Harvester to bring ice and ore from a nearby body, a Workshop to turn that ore into spare parts, and a Control centre to run the station's systems harder or gentler.",
+      "Earth pays $450M once, today, toward them: spend it well. Build them, then run the station for 30 orbits in a row with no supplies from Earth. Crew, modules and equipment can still fly up; food, water, spare parts and extinguishers can't.",
+      "Long stays are now part of the job, and they wear people down. From today the station keeps count of how long each of your crew has been aboard: past a point they're fatigued and work slower, until a crew rotation sends them home.",
+    ],
+    // More milestones arrive with the Harvester and Workshop (#238 onwards) and the run (#242).
+    milestones: [
+      { kind: "harvested", label: "Harvest a first crop from a Greenhouse" },
+      { kind: "harvesterDelivered", label: "Take a first Harvester delivery" },
+      { kind: "partsMade", label: "Make a first spare part in a Workshop" },
+      { kind: "selfSufficient", orbits: 30, label: "Run 30 orbits without supplies from Earth" },
+    ],
+    publicInterest: 10,
+    guide: [
+      { title: "Develop the Greenhouse", text: "Open Research and develop the Greenhouse. Then order one in the Launches planner, dock it and let crew hook it up. Give it power, cooling and water: its first crop takes 4 orbits." },
+      { title: "Keep a port free", text: "Open Research and develop the Harvester. Every 6 orbits it brings water and ore: dock it at a free docking port when it asks, or after an orbit it leaves with nothing." },
+      { title: "Build a Workshop", text: "Open Research and develop the Workshop, then order, dock and hook it up. Move a crew member into it: with power and the Harvester's ore it makes spare parts, and extinguishers when asked." },
+      { title: "Watch for Fatigue", text: "Click a module with crew: the inspector lists who is aboard and for how many orbits. Past the limit they're marked fatigued and their jobs go slower." },
+      { title: "Rotate the tired", text: "In the Launches planner, add crew and tick Crew rotation. When they dock, the Crew rotation Decision lists the old crew, most fatigued first: pick who goes home." },
+    ],
+    // Earth pays once for the projects, so it never has to fly supplies up again (#242): set so the autopilot
+    // finishes the chapter in 45 to 60 orbits.
+    opening: { spares: 0, fatigue: true, grant: { amount: 450, title: "the self-sufficiency projects" } },
   },
 ];

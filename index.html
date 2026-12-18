@@ -182,6 +182,7 @@
       <h2 id="crew-popup-title">New crew aboard</h2>
       <p class="small" id="crew-popup-text"></p>
       <div class="dock-ports" id="crew-choices"></div>
+      <div class="dock-ports" id="crew-going-home" hidden></div>
       <div class="dock-popup-actions"><button type="button" id="crew-popup-later" title="Both stay docked. Decide from Launches.">Later</button></div>
     </section>
     <!-- Which side of the station faces forward, into most debris (#157): each choice previews each module's exposure. -->
@@ -191,6 +192,15 @@
       <div class="dock-ports attitude-choices" id="attitude-choices"></div>
       <p class="small muted attitude-key"><span class="key exposure-front"></span> head-on <span class="key exposure-flank"></span> from the side <span class="key exposure-rear"></span> from behind <span class="key exposure-covered"></span> covered or shielded</p>
       <div class="dock-popup-actions"><button type="button" id="attitude-popup-later">Keep it as it is</button></div>
+    </section>
+    <!-- Campaign complete (#243): the run's record once the last chapter is finished, then Free play. -->
+    <section class="panel dock-popup complete-popup" id="complete-popup" role="dialog" aria-labelledby="complete-popup-title" hidden>
+      <h2 id="complete-popup-title">Campaign complete</h2>
+      <p class="small">The station feeds, waters and mends itself. Earth asked for everything, and you gave it.</p>
+      <dl class="small complete-record" id="complete-record"></dl>
+      <p class="small" id="complete-best"></p>
+      <p class="small muted">Carry on in Free play: the same station, with contracts, wear, damage and Fatigue still running, and no more milestones.</p>
+      <div class="dock-popup-actions"><button type="button" id="complete-carry-on">Carry on in Free play</button></div>
     </section>
     <!-- Crew roles (#172): when chapter 5 opens, make each of the crew a scientist or an engineer. -->
     <section class="panel dock-popup roles-popup" id="roles-popup" role="dialog" aria-labelledby="roles-popup-title" hidden>
@@ -239,6 +249,18 @@
         <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
         <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
       </div>
+      <fieldset class="start-difficulty" id="start-difficulty">
+        <legend>Campaign difficulty</legend>
+        <label title="More funding and cheaper launches; no debris strikes or failures from wear beyond the first lessons; a longer warning grace."><input type="radio" name="campaign-difficulty" value="easy" /> Easy</label>
+        <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
+        <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
+      </fieldset>
+      <fieldset class="start-difficulty" id="start-orbit">
+        <legend>Campaign orbit</legend>
+        <label title="The campaign as designed: launches every 2 orbits, and an eclipse every orbit."><input type="radio" name="campaign-orbit" value="LEO" checked /> Low Earth orbit</label>
+        <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
+        <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
+      </fieldset>
       <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
       <div class="banner-actions">
         <button type="button" id="start-cancel">Cancel</button>

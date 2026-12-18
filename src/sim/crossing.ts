@@ -5,7 +5,7 @@
 // shut behind them, safe from being stranded but doing no jobs, and come back
 // when the pass ends. Coming through without being Abandoned is the chapter's
 // last milestone.
-import { CAMPAIGN_ECONOMY, CROSSING, isSpacecraft, MODULE_TYPES } from "./content";
+import { CAMPAIGN_ECONOMY, CROSSING, DIFFICULTIES, isSpacecraft, MODULE_TYPES, ORBITS } from "./content";
 import { debrisStrike, newDebris } from "./debris";
 import { hatchesOf } from "./hatches";
 import { failureOf } from "./failure";
@@ -268,7 +268,11 @@ export function stepCrossing(station: Station): Station {
     said.push(`Pass ${pass + 1} of ${CROSSING.passes} of the debris crossing begins in a quarter orbit. Shelter the crew in the escape vehicles, or keep them working?`);
   }
   if (live && x.passesScheduled <= pass && t >= start) {
-    const n = CROSSING.strikes.min + Math.floor(draw() * (CROSSING.strikes.max - CROSSING.strikes.min + 1));
+    // Fewer where debris is rarer (#245).
+    const scale = ORBITS[s.orbit].debris;
+    const min = Math.round(DIFFICULTIES[s.difficulty].crossingStrikes.min * scale);
+    const max = Math.round(DIFFICULTIES[s.difficulty].crossingStrikes.max * scale);
+    const n = min + Math.floor(draw() * (max - min + 1));
     const strikes = Array.from({ length: n }, () => start + Math.floor(draw() * PASS_TICKS)).sort((a, b) => a - b);
     x = { ...x, passesScheduled: pass + 1, strikes };
     said.push(`Pass ${pass + 1} of ${CROSSING.passes}: the station is in the debris.`);

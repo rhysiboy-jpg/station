@@ -326,7 +326,7 @@ The layout around the docking hub made sense, and the cargo pop-up and unloading
 - **Before the lab, contracts were too sparse to earn a module launch**, which risks disengagement. Decided: the board offers only contracts the station could meet, topped up every orbit, with at most one greyed "needs a lab" teaser.
 - **Contracts need more variety.** Decided: contracts generated from templates with realistic goals and sponsors, sized to what the station can do now: its own spec.
 - **Ports are hard to tell apart without text.** Decided: docking ports drawn in their own colour (hot pink: amber, first tried, sat too close to the radiators' orange) as well as rings; free docking ports pulse while a spacecraft waits; and hovering any part shows its key figures (a port's kind and what it joins, a module's temperature, power and crew).
-- **Crew rotation makes little sense without fatigue or health.** Decided: hidden in the planner until a later chapter adds long-stay effects; the code stays.
+- **Crew rotation makes little sense without fatigue or health.** Decided: hidden in the planner until a later chapter adds long-stay effects; the code stays. Back in the planner from chapter 6, with Fatigue (#236).
 - **Ports don't say what passes through them** (crew, air, airlock, cargo). Decided: a hatch between pressurised modules drawn as a double line, a truss joint as a plain bar, an airlock mark, and the hover readout naming what each joint carries.
 - **The docking node and escape vehicle should be in the sandbox**, ready for disasters and damage there later. Decided: both placeable in the sandbox.
 - **Large stations need zoom.** Decided: wheel, pinch and +/− keys, 25% to 200%, F to fit the station, labels fading when zoomed out.
@@ -358,7 +358,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come** (updated 2026-12-18; chapters 3 to 5 and the Partners as Blocs are built): chapter 6 (the Greenhouse, Harvester and Workshop, Partner unlocks), the Control centre, long-stay crew effects, scrubbed launches, Easy and Hard tuning, and geostationary orbit. See "Chapter 6 and after (design session, 2026-12-18)".
+**Still to come** (updated 2026-12-18; chapters 3 to 6, Campaign complete, Free play, Easy and Hard, and geostationary orbit are built): Hard's single save. See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -705,6 +705,74 @@ Round 3:
 - **Geostationary starts with twice the money**, and the tuning pass also has the autopilot win Standard geostationary on at least one of the three seeds.
 - **Crew become records**: [ADR 0009](adr/0009-crew-carry-a-record-each.md).
 - **Specs and tickets**: one spec for chapter 6 (with Fatigue, the Control centre and Partner unlocks), one for scrubbed launches, one for geostationary and the tuning pass. Tickets, under one parent issue: scrubbed launches; crew records; Fatigue; Greenhouse; Harvester; Workshop; Control centre; Partner unlocks; chapter 6 opening, run, Campaign complete and Free play, proven winnable; Easy and Hard tuning; geostationary.
+
+Built (#234): **Scrubbed launches**, as rule R18. A launch reaching its window rolls once, from the seed and its own number: 10% on Standard, 20% on Hard (none on Easy, which came with #244). A scrubbed launch flies at the next window with everything aboard and is marked "scrubbed once" in Launches; the planner says launches can slip whenever they can. In the three-seed playthrough only seed 2 changed: chapter 5 done by orbit 213 (was 208), 48 orbits after chapter 4, with $105.2M.
+
+Built (#235): **crew records** ([ADR 0009](adr/0009-crew-carry-a-record-each.md)), the prefactor for **Fatigue**. Each crew member in the campaign has a record (an id, a role once roles run, when they came aboard, their module) that follows the modules' counts; the longest aboard move or leave first. A rotation can name who goes home (`choose-going-home`); the picker for it comes with Fatigue. No change in play: the three-seed playthrough is unchanged.
+
+Built (#236): **chapter 6 opens, with Fatigue**, as rule R19. Chapter 6, "Self-sufficient", follows chapter 5 with its briefing and a two-step guide; its milestones come with the self-sufficient run (#242), so until then it can't finish. From its opening each crew member counts orbits aboard (from the opening, or from when they came aboard if later); at 40 on Standard (30 on Hard) they're fatigued, and a job a fatigued crew member works on takes 1.5 times as long. The most rested crew in a module take its jobs first. The inspector lists who is aboard each module, for how long, and who is fatigued; the jobs list says "working: crew fatigued, slower"; the news explains Fatigue the first time anyone is fatigued (that's its hint: hint pop-ups are for refused actions). Crew rotation is back in the planner from chapter 6, and the rotation pop-up lists the old crew, most fatigued first, to pick who goes home; anyone not picked goes longest aboard first. The three-seed playthrough is unchanged (it stops at chapter 5's end).
+
+Built (#237): the **Greenhouse**, as rule R20, a chapter 6 unlock ($40M, 5 orbits). A 2×2 pressurised module with no crew room (M3's one exception) whose single slot holds its built-in **Grow lights** (E12: never ordered, fitted or taken out; they wear, fail, burn and are serviced like any piece). The lights draw 3.5 kW at priority 2, the heaviest draw aboard, so a Greenhouse needs more solar, batteries for the eclipse, and radiators: on the starting station it overheats or sheds in eclipse. While they run and its water network has water, the crop grows, drinks 2 kg a day, gives 0.4 kg of oxygen a day and takes in 0.5 kg of CO2; the first crop takes 4 orbits, then 0.23 kg of food (2 crew's) lands in the hold every orbit. A full orbit without power or water kills it, with news. The inspector shows the crop's progress, its food and why it has stopped. Chapter 6's first milestone is the first harvest; the last chapter's milestones now stay met rather than finishing it, until Campaign complete (#243).
+
+Built (#238): the **Harvester**, as rule R21, a chapter 6 unlock with no module ($35M, 4 orbits). From when it's developed, every 6 orbits it arrives as an uncrewed craft waiting for the player to dock it at a free **Docking port**, like a cargo ship; docked, its 60 kg of water and 40 kg of **Ore** go to the hold at once and it leaves shortly after. Left waiting an orbit, it leaves without delivering, with news. Launches shows its next visit and deliveries so far, and warns when no port is free; the Money window shows Ore in the hold. Chapter 6's second milestone is the first delivery. Every chapter's guided steps now have a check for being done (chapter 6's were missing), tested.
+
+Built (#239): the **Workshop**, as rule R22, a chapter 6 unlock ($45M, 5 orbits). A 2×2 pressurised module with one crew place whose single slot holds its built-in **Fabricator** (2 kW, E12). While the fabricator runs and someone is in it, it turns **Ore** from the hold into **Spare parts**, kg for kg, 5 kg an orbit; the inspector shows what it's making, the ore left (and how many orbits of work that is) and why it has stopped. "Make an extinguisher" in its inspector queues a half-orbit job that takes 10 kg of Spare parts now (back if cancelled) and puts an **Extinguisher** in the hold. Chapter 6's third milestone is the first spare part made, with a guide step "Build a Workshop" (done once one is joined with someone in it).
+
+Built (#240): the **Control centre**, as rule R23, a chapter 6 unlock ($30M, 4 orbits). A 1×2 unpressurised module with no crew and no slots that draws 0.4 kW. Any module on the data network of a working Control centre (hooked up, online) that holds equipment with an output (making air, recycling water, growing food, making spare parts) gets a Control row in its inspector: Normal, Boost or Economy, saved with the module. Boost scales that equipment's output, power draw and wear by 1.25; Economy by 0.75, 0.6 and 0.5. Racks, antennas, power and cooling are never changed. Off the network, or with the Control centre offline or gone, a module runs at Normal and the inspector says why. No milestone or guide step: it's a tool, not a goal.
+
+Built (#241): **Partner unlocks**, as rule R24. Each Bloc names the chapter 6 unlock it halves while Favoured (the Aster Accord the Greenhouse, the Talon Compact the Workshop) and its exclusive: the Closed-loop recycler (98% recovery, $25M, 4 orbits) and Hardened life support (an oxygen generator that wears half as fast, $25M, 4 orbits). The half comes off before money won from contracts; Favoured after paying gives nothing back. Exclusives show in Research from chapter 6 as locked, "needs the Aster Accord at Favoured", and once developed stay developed if Favoured is lost. Their pieces are ordered like any other once developed.
+
+Built (#242): **the self-sufficient run**, as rule R25, chapter 6's last milestone: 30 orbits in a row with no supplies from Earth. It starts counting once a Greenhouse has harvested, the Harvester has delivered and a Workshop is joined (until then its milestone reads "Starts with a first harvest and a Workshop", and so on), and shows "N of 30 orbits without supplies from Earth". A launch carrying any food, water, spare parts or extinguishers sets it back to zero as it lifts off, with news; crew, modules and equipment alone don't. The launch planner warns before booking one ("the self-sufficient run goes back to zero (12 of 30 orbits so far)"), and from chapter 6 the board offers no supplies as a reward in kind. **Tuning:** the chapter couldn't be paid for. Chapter 5 ends with $95M to $143M (late pressure keeps it under three module carriers), but chapter 6 needs about $600M: three unlocks, two module carriers with a Greenhouse and a Workshop, and a truss of radiators and solar panels (the grow lights and fabricator draw 5.5 kW, and their heat takes the end of the chain offline without it). With no Breakthrough left to hold it, public interest fades and funding with it. So chapter 6 opens with a one-off **Grant** of $450M from Earth, said in its briefing and shown in the ledger. The three-seed playthrough now plays chapter 6 to its last milestone: it develops all three unlocks, docks the Greenhouse at the end of the chain and the Workshop beyond it, a cooling truss beside them, staffs the Workshop, hosts no guests (a port stays free for the Harvester), books no supplies once the run can start, and orders a crew rotation when Fatigue comes. Seed 1: 44 orbits; seed 2: 45; seed 3: 44, at the low end of the 45 to 60 aimed for, with the pacing count's longest gap 2 orbits.
+
+Built (#243): **Campaign complete and Free play**. Finishing chapter 6 gives its public interest reward and news ("The campaign is complete"), then records the run on the campaign, saved with it: orbits, difficulty, seed, money at the end, peak public interest (kept as the campaign goes), contracts completed, the blocs whose Breakthroughs were delivered and those Favoured at the end. The **Campaign complete** screen shows the record and the personal best on that difficulty (fewest orbits, kept in the browser beside the sandbox bests). Carry on in Free play closes it for good: the same station, with the board, wear, damage and Fatigue still running and no milestones, and Mission says so. Hard's single save is still to be built (the design's ironman save), so there's nothing extra to keep. The line about geostationary orbit comes with it (#245). The three-seed playthrough plays to Campaign complete, carries on and plays 10 orbits of Free play.
+
+Built (#244): **Easy, Standard and Hard in the campaign**, rule R26. New campaign has a difficulty choice (Standard by default), kept by the campaign, saved with it and shown in the mode label; the sandbox still offers Standard and Hard. Every number a difficulty changes is in `DIFFICULTIES`, as a multiplier against Standard, which is all ones and today's values, so Standard's three-seed playthrough is unchanged line for line. As tuned:
+
+| Lever | Easy | Standard | Hard |
+|---|---|---|---|
+| Funding | ×1.25 | ×1 | ×0.9 |
+| Launch vehicle price | ×0.8 | ×1 | ×1.15 |
+| Launch windows | every 2 orbits | every 2 orbits | every 3 orbits |
+| Paced debris strikes | none | 1 every 4 to 6 orbits | 15% more often |
+| Strikes per crossing pass | none | 4 to 6 | 4 to 7 |
+| Failures from wear (and the fires they start) | none | ×1 | ×1.25 |
+| Battery bursts | none | ×1 | ×1.25 |
+| World events | none | yes | yes |
+| Public interest fade | ×0.7 | ×1 | ×1 |
+| Warning grace before Offline | 450 ticks | 300 ticks | 260 ticks |
+| Offline cuts networks | no | no | yes |
+| Scrubbed launches (R18) | none | 10% | 20% |
+| Fatigue (R19) | 60 orbits | 40 | 30 |
+
+Easy keeps the chapters' teaching events, the first leak and the first fire, so every milestone can still be met, and wear still builds so Service has something to do; worn pieces just never fail. Its launch windows can't come oftener than a launch's transit (2 orbits), so Easy's launches are cheaper rather than more frequent. A slower interest fade was added for Easy in tuning: on seed 3 the autopilot delivered its Breakthrough and peaked at 91 but couldn't hold 80 for 5 orbits in a row.
+
+**The tuning pass.** The autopilot takes a difficulty and plays Easy and Hard on the three seeds as six more slow tests. First runs, with Hard at 0.85 funding, 1.25 launch prices, 200 ticks of grace and 5 to 7 strikes a pass, abandoned every Hard seed, in chapters 3 and 4, for water or air pressure: on Hard a module that goes offline cuts its networks, and the autopilot's habit of sealing a leaking module off behind its hatches let it bleed to red alone. Hard's numbers were eased to those above, and the autopilot learned two things a Hard player would: patch a small leak with the hatches open, the whole station's air buying the time; and, in chapter 6, order the Workshop and its cooling truss in the same window, docking the truss beyond the Workshop. Docked at the end of the chain past life support, the Greenhouse and Workshop make 6.3 kW that can't flow back up through life support's 6 kW connections, so life support overheated and, offline on Hard, could never cool. Standard's autopilot is untouched.
+
+Results (orbit each chapter was done by, money then and public interest):
+
+| | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
+|---|---|---|---|---|---|
+| Easy, seed 1 | 75, $270.6M, 87 | 124, $582.5M | 166, $655.9M | 210, $1300.2M | **254**, $926.3M |
+| Easy, seed 2 | 44, $69.1M, 79 | 93, $337.9M | 134, $472.2M | 177, $990.0M | **220**, $657.7M |
+| Easy, seed 3 | 69, $71.8M, 79 | 118, $198.9M | 161, $233.9M | 224, $837.1M | **269**, $551.7M |
+| Standard, seeds 1, 2, 3 | unchanged from #243 | | | | **244** ($108.0M), **258** ($20.2M), **258** ($8.0M) |
+| Hard, seed 1 | 78, $125.0M, 76 | 127, $343.7M | 169, $292.6M | 212, $734.4M | **257**, $58.1M |
+| Hard, seed 2 | 101, $75.7M, 72 | 150, $55.0M | 191, $18.3M | abandoned at orbit 208 for air pressure, before a Breakthrough | |
+| Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $219.1M | 233, $605.3M | **278**, $62.1M |
+
+Easy is won on all three seeds, from 38 orbits sooner than Standard to 11 later (the autopilot's pace is set by milestones, not money), with $550M to $930M to spare at the end (Standard: $8M to $108M); Hard on two of three, 13 to 20 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) is still to be built.
+
+Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a campaign has been completed (until then the choice is shown locked and says why); the campaign keeps its orbit, saves it and shows it in the mode label, and Campaign complete keeps a separate personal best for it. Every number an orbit changes is in `ORBITS`, as a multiplier against low Earth orbit, which is all ones and today's values. As tuned: launches cost twice as much (the design said 3 times; at 3 the autopilot's lab, $410M with its carrier, took chapter 2 to 200 to 280 orbits, so launches were softened to 2), windows come every 8 orbits, twice the starting money, no Eclipse ("Always in sunlight"), radiators reject four fifths as much (the design said two thirds; see below), Fatigue comes 1.5 times as fast, half the paced debris and crossing strikes, a Host contract's guests wait for the longer window, and **Relay contracts** (a Telecom sponsor's commercial service, chapter 1 on) pay for a run of orbits with antenna downlink kept spare. The chapter 1 briefing adds a paragraph on the orbit.
+
+**Tuning.** The autopilot plays Standard geostationary on the three seeds as three more slow tests. It brings two more radiators in chapter 1 and no batteries, restocks water as well as food, skips visitors, fits a radiator first whenever a loop runs near capacity (buying a truss of them when there's no hardpoint free), and when chapter 3's shielding needs a front hardpoint gives up batteries, then radiators, before solar panels or the antenna. With radiators at two thirds, shielding took 4 of the station's 10 hardpoints and left no room for two solar panels, an antenna and enough radiators; a $265M truss is out of reach on chapter 4's money, so every seed stalled in chapter 4 as experiments lost power. At four fifths, two seeds win:
+
+| Geostationary, Standard | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
+|---|---|---|---|---|---|
+| Seed 1 | 107, $82.0M, 81 | 159, $142.8M | 200, $157.7M, 34 | abandoned at orbit 396 for CO2 | |
+| Seed 2 | 115, $47.9M, 73 | 235, $127.4M | 276, $250.2M | 323, $600.5M | **386**, $51.4M |
+| Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $326.5M | 318, $752.6M | **378**, $22.4M |
+
+Geostationary takes 120 to 140 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
 
 ## Deferred
 

@@ -2,6 +2,7 @@
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import { openingIfMissed } from "./chapters";
+import { tidyCrew, type CrewMember } from "./crewRecords";
 import type { MoneyLine } from "./money";
 import {
   UNLOCKS,
@@ -35,6 +36,7 @@ import {
   type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
+import type { Crop } from "./greenhouse";
 import {
   absentAs,
   amount,
@@ -104,7 +106,7 @@ export function loadStation(text: string): LoadResult {
   }
   try {
     // A campaign saved in chapter 3 before it existed gets its opening now (#159).
-    return { ok: true, station: openingIfMissed(readFile(file)) };
+    return { ok: true, station: openingIfMissed(tidyCrew(readFile(file))) };
   } catch (error) {
     if (error instanceof SaveError) return { ok: false, message: error.message };
     throw error;
@@ -121,7 +123,7 @@ function readFile(file: unknown): Station {
 
   const modules = array(s.modules, "modules").map((m, i) => readModule(m, i));
   const station: Station = {
-    orbit: s.orbit === "LEO" ? "LEO" : fail("The station's orbit isn't one the game knows."),
+    orbit: s.orbit === "LEO" || s.orbit === "GEO" ? s.orbit : fail("The station's orbit isn't one the game knows."),
     tick: wholeNumber(s.tick, "tick"),
     modules,
     nextModuleId: wholeNumber(s.nextModuleId, "nextModuleId"),
@@ -202,6 +204,8 @@ function readModule(value: unknown, index: number): PlacedModule {
     ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
     // Crew roles (#172); older saves and the sandbox have none.
     ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `modules.${index}.scientists`) }),
+    // A Control centre setting (#240).
+    ...(m.mode === "boost" || m.mode === "economy" ? { mode: m.mode } : {}),
   };
 }
 
@@ -286,7 +290,7 @@ type Campaign = CampaignState;
  */
 /** One line of an orbit's money (#122). */
 const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
-  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres", "reviews"),
+  source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres", "reviews", "grant"),
   amount: finite,
   title: optional(text),
   base: optional(finite),
@@ -335,6 +339,9 @@ const CAMPAIGN: Fields<Campaign> = {
         visitors: optional(wholeNumber),
         // A kept module to re-berth (#148).
         reberth: flag,
+        // The Harvester (#238).
+        harvester: flag,
+        leavesAt: optional(wholeNumber),
       }),
     ),
     () => [],
@@ -363,7 +370,7 @@ const CAMPAIGN: Fields<Campaign> = {
       shape<Campaign["decisions"][number]>({
         id: wholeNumber,
         capsuleId: wholeNumber,
-        rotation: optional(shape<NonNullable<Campaign["decisions"][number]["rotation"]>>({ crew: wholeNumber, handoverUntil: wholeNumber, leaving: nullable(wholeNumber) })),
+        rotation: optional(shape<NonNullable<Campaign["decisions"][number]["rotation"]>>({ crew: wholeNumber, handoverUntil: wholeNumber, leaving: nullable(wholeNumber), goingHome: optional(list(wholeNumber)) })),
       }),
     ),
     () => [],
@@ -371,7 +378,7 @@ const CAMPAIGN: Fields<Campaign> = {
   nextDecisionId: absentAs(wholeNumber, () => 1),
   // Campaigns saved before cargo ships have nothing aboard what's docked.
   deliveries: absentAs(
-    list(shape<Campaign["deliveries"][number]>({ moduleId: wholeNumber, cargo: readCargoAt, leavesAt: optional(wholeNumber), rotation: flag })),
+    list(shape<Campaign["deliveries"][number]>({ moduleId: wholeNumber, cargo: readCargoAt, leavesAt: optional(wholeNumber), rotation: flag, harvester: flag })),
     () => [],
   ),
   // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
@@ -419,6 +426,37 @@ const CAMPAIGN: Fields<Campaign> = {
   strained: optional(list(text)),
   // Crew roles (#172): none in older saves; they start with chapter 5.
   roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: absentAs(boolean, () => false) })),
+  // Crew records (#235): none in older saves; each crew member gets a fresh one on loading.
+  members: absentAs(list(readMember), () => []),
+  nextMemberId: absentAs(wholeNumber, () => 1),
+  // Fatigue (#236): none before chapter 6.
+  fatigueSince: optional(wholeNumber),
+  fatigueNoticed: optional(boolean),
+  // Greenhouses (#237): none before chapter 6.
+  crops: optional(recordOf(shape<Crop>({ grown: wholeNumber, dry: wholeNumber }))),
+  harvests: optional(wholeNumber),
+  // Workshops (#239).
+  partsMade: optional(amount),
+  // The self-sufficient run (#242).
+  runSince: optional(wholeNumber),
+  // Campaign complete (#243): the peak kept for its record, and the record once it's done.
+  peakInterest: optional(amount),
+  complete: optional(
+    shape<NonNullable<CampaignState["complete"]>>({
+      orbits: wholeNumber,
+      difficulty: oneOf("easy", "standard", "hard"),
+      orbit: optional(oneOf("LEO", "GEO")),
+      seed: integer,
+      money: finite,
+      peakInterest: amount,
+      contracts: wholeNumber,
+      breakthroughs: list(blocId),
+      favoured: list(blocId),
+      freePlay: flag,
+    }),
+  ),
+  // The Harvester (#238): none until it's developed.
+  harvester: optional(shape<NonNullable<CampaignState["harvester"]>>({ nextAt: wholeNumber, delivered: wholeNumber })),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),
@@ -507,6 +545,8 @@ function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
     ...(c.spares === undefined ? {} : { spares: amount(c.spares, `${field}.spares`) }),
     // Extinguishers (#165): none in older saves.
     ...(c.extinguishers === undefined ? {} : { extinguishers: wholeNumber(c.extinguishers, `${field}.extinguishers`) }),
+    // Ore (#238): none in older saves.
+    ...(c.ore === undefined ? {} : { ore: amount(c.ore, `${field}.ore`) }),
     equipment,
     // Worn pieces in the hold (#230): older saves have none, so every held piece is unworn.
     ...(c.worn === undefined ? {} : { worn: readHeldWear(c.worn, `${field}.worn`) }),
@@ -878,6 +918,19 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     paid: amount(l.paid, `${field}.paid`),
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
     ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
+    ...(flag(l.scrubbed, `${field}.scrubbed`) ? { scrubbed: true } : {}),
+  };
+}
+
+function readMember(value: unknown, field: string): CrewMember {
+  const p = object(value, field);
+  const role = p.role;
+  if (role !== undefined && role !== "scientist" && role !== "engineer") fail(`Part of the save is broken: ${field}.role isn't a crew role.`);
+  return {
+    id: wholeNumber(p.id, `${field}.id`),
+    ...(role === undefined ? {} : { role }),
+    arrived: wholeNumber(p.arrived, `${field}.arrived`),
+    moduleId: wholeNumber(p.moduleId, `${field}.moduleId`),
   };
 }
 

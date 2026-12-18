@@ -15,6 +15,7 @@ import {
   type Station,
 } from "../src/sim";
 import { stepChapters } from "../src/sim/chapters";
+import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
@@ -1023,4 +1024,121 @@ test("a worn piece in the hold shows its wear, and Service there clears it befor
   await expect(after).toContainText("Spare parts15 kg");
   await expect(after.locator('[data-held-wear="radiator"]')).toHaveCount(0);
   await expect(after.locator('[data-service-held="radiator"]')).toHaveCount(0);
+});
+
+test("in chapter 6, the inspector shows who is fatigued, and the planner offers a crew rotation (#236)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // Fatigue began 41 orbits ago; one of the two crew came aboard 10 orbits ago.
+  const tick = 41 * TICKS_PER_ORBIT;
+  const members = c.members.map((p, i) => (i === 0 ? { ...p, arrived: 31 * TICKS_PER_ORBIT } : p));
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, members } }, "ch6.json");
+  await clickCell(page, 0, 2);
+  const roster = page.locator("#inspector [data-crew-roster] > div");
+  await expect(roster).toHaveText(["Crew member · 41 orbits aboard · fatigued", "Crew member · 10 orbits aboard"]);
+  // Crew rotation comes back to the planner once there's crew on the launch.
+  const planner = await win(page, "launches");
+  await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
+  await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toBeChecked();
+});
+
+test("in chapter 6, the inspector shows a Greenhouse's crop and its built-in grow lights (#237)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // A Greenhouse below the life support module, its first crop a quarter grown.
+  const id = start.nextModuleId;
+  const greenhouse = newModule(id, { type: "greenhouse", position: { x: 1, y: 6 }, rotation: 0 });
+  const station: Station = { ...start, nextModuleId: id + 1, modules: [...start.modules, greenhouse], campaign: { ...c, chapter: 6, fatigueSince: 0, crops: { [id]: { grown: TICKS_PER_ORBIT, dry: 0 } } } };
+  await load(page, station, "greenhouse.json");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector h2")).toHaveText("Greenhouse");
+  await expect(page.locator("#inspector [data-crop]")).toContainText("first food in 3 orbits");
+  await expect(page.locator("#inspector")).toContainText("Grow lights");
+  await expect(page.locator("#inspector")).toContainText("0.23 kg of food an orbit");
+});
+
+test("in chapter 6, Launches shows the Harvester waiting to dock, with its countdown (#238)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const developed: Station = { ...start, campaign: { ...c, chapter: 6, fatigueSince: 0, developed: [...c.developed, "harvester"] } };
+  // Six orbits on, the Harvester has arrived and is waiting for a port.
+  const station = advance(developed, 6 * TICKS_PER_ORBIT + 1);
+  await load(page, station, "harvester.json");
+  const launches = await win(page, "launches");
+  await expect(launches.locator("[data-harvester]")).toContainText("Waiting to dock: it leaves in");
+  await expect(launches).toContainText("Harvester");
+});
+
+test("in chapter 6, the inspector shows a Workshop at work, and queues an extinguisher from spare parts (#239)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // A Workshop below the life support module with a crew member from the habitat, ore and spare parts in the hold.
+  const id = start.nextModuleId;
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 };
+  const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m));
+  const station: Station = { ...start, nextModuleId: id + 1, modules: [...modules, shop], campaign: { ...c, chapter: 6, fatigueSince: 0, cargo: { ...c.cargo, ore: 40, spares: 12 } } };
+  await load(page, station, "workshop.json");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector h2")).toHaveText("Workshop");
+  await expect(page.locator("#inspector [data-workshop]")).toContainText("Making spare parts: 5 kg an orbit");
+  await expect(page.locator("#inspector")).toContainText("40 kg in the hold");
+  await page.locator("#inspector [data-make-extinguisher]").click();
+  await expect(await win(page, "jobs")).toContainText("Make an extinguisher in the workshop");
+});
+
+test("in chapter 6, a Control centre lets a Workshop run at Boost, set in its inspector (#240)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // A Workshop below the life support module, and a Control centre below the Workshop.
+  const id = start.nextModuleId;
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 };
+  const centre = newModule(id + 1, { type: "control-centre", position: { x: 2, y: 8 }, rotation: 0 });
+  const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m));
+  const station: Station = { ...start, nextModuleId: id + 2, modules: [...modules, shop, centre], campaign: { ...c, chapter: 6, fatigueSince: 0, cargo: { ...c.cargo, ore: 40 } } };
+  await load(page, station, "control.json");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector h2")).toHaveText("Workshop");
+  await expect(page.locator("#inspector [data-mode-line]")).toContainText("Running at Normal");
+  await page.locator('#inspector [data-mode="boost"]').click();
+  await expect(page.locator('#inspector [data-mode="boost"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#inspector [data-mode-line]")).toContainText("Running at Boost. Output +25%");
+});
+
+test("in chapter 6, Research shows a Partner exclusive locked until its bloc is Favoured (#241)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  await load(page, { ...start, campaign: { ...c, chapter: 6, fatigueSince: 0 } }, "partners.json");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Closed-loop recycler");
+  await expect(research.locator("[data-exclusive]").first()).toContainText("at Favoured");
+  await expect(research).toContainText("needs the Aster Accord at Favoured");
+});
+
+test("in chapter 6, the planner warns that a launch with supplies sets the self-sufficient run back (#242)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // The run has counted 12 orbits.
+  const tick = 20 * TICKS_PER_ORBIT;
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, runSince: 8 * TICKS_PER_ORBIT } }, "run.json");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-run")).toContainText("the self-sufficient run goes back to zero (12 of 30 orbits so far)");
+});
+
+test("Campaign complete shows the run's record, then carries on in Free play with no milestones (#243)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: ["aster" as const], favoured: ["aster" as const] };
+  await load(page, { ...start, tick: 244 * TICKS_PER_ORBIT, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, complete } }, "complete.json");
+  const screen = page.getByRole("dialog", { name: "Campaign complete" });
+  await expect(screen).toBeVisible();
+  await expect(screen.locator("#complete-record")).toContainText("Orbits244");
+  await expect(screen.locator("#complete-record")).toContainText("BreakthroughsAster Accord");
+  await expect(screen.locator("#complete-best")).toContainText("244 orbits");
+  await screen.getByRole("button", { name: "Carry on in Free play" }).click();
+  await expect(screen).toBeHidden();
+  // Mission shows Free play, with no milestones.
+  await expect(page.locator("#chapter [data-free-play]")).toHaveText("Free play");
 });

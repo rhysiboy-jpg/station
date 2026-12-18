@@ -6,7 +6,7 @@
 // Campaign only.
 import { blocOf } from "./blocs";
 import { moneyMoved } from "./money";
-import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FIRE, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentType, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORKSHOP, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
 import type { CargoHold } from "./campaign";
@@ -17,9 +17,12 @@ import { connectionsFor, connectionsOf, hatchKey } from "./placement";
 import { isUpkeep, rolesRun, scientistsIn } from "./roles";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 import { remembered } from "./memo";
+import type { CrewMember } from "./crewRecords";
+import { isWorkshop } from "./workshop";
+import { fatigueOrbits, fatigueRuns, isFatigued } from "./fatigue";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
-export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit" | "review";
+export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit" | "review" | "make-extinguisher";
 
 export interface Job {
   id: number;
@@ -63,6 +66,8 @@ export interface JobReport extends Job {
   behindHatch: boolean;
   /** An engineer is on this upkeep job, doing it a quarter faster (#172). */
   engineerSpeed: boolean;
+  /** Fatigued crew are on it, doing it slower (#236). */
+  fatigued: boolean;
 }
 
 export type JobRejection =
@@ -89,7 +94,8 @@ export type JobRejection =
   | "not-burnt-out"
   | "no-extinguishers"
   | "no-scrutiny"
-  | "no-money";
+  | "no-money"
+  | "built-in";
 
 type Result = { ok: true; station: Station } | { ok: false; reason: JobRejection; message: string };
 const refuse = (reason: JobRejection, message: string): Result => ({ ok: false, reason, message });
@@ -184,6 +190,8 @@ export interface JobAssignments {
   engineered: Set<number>;
   /** The airlock each spacewalk being worked goes out from (#220). */
   airlocks: Map<number, ModuleId>;
+  /** Jobs with fatigued crew on them (#236): none unless Fatigue runs. The most rested crew in a module take jobs first. */
+  fatigued: Set<number>;
 }
 
 /** Who works which job, worked out once per station (#228): it's asked for many times a tick. Don't change what it returns. */
@@ -195,8 +203,10 @@ function assignJobs(station: Station): JobAssignments {
   const busyScientists: Record<ModuleId, number> = {};
   const engineered = new Set<number>();
   const airlocks = new Map<number, ModuleId>();
+  const fatigued = new Set<number>();
   const jobs = station.campaign?.jobs ?? [];
-  if (jobs.length === 0) return { workers, busy, busyScientists, engineered, airlocks };
+  if (jobs.length === 0) return { workers, busy, busyScientists, engineered, airlocks, fatigued };
+  const tiredness = fatigueRuns(station) ? restedFirst(station) : undefined;
 
   const roles = rolesRun(station);
   const live = station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id));
@@ -257,9 +267,28 @@ function assignJobs(station: Station): JobAssignments {
       if (scientist) busyScientists[id] = (busyScientists[id] ?? 0) + 1;
     }
     if (roles && crew.some((w) => !w.scientist)) engineered.add(job.id);
+    if (tiredness && crew.some((w) => tiredness(w.id, w.scientist))) fatigued.add(job.id);
     workers.set(job.id, crew.map((w) => w.id));
   }
-  return { workers, busy, busyScientists, engineered, airlocks };
+  return { workers, busy, busyScientists, engineered, airlocks, fatigued };
+}
+
+/**
+ * Hands out each module's crew records to its job places, the most rested first
+ * (#236), and says whether the one handed out is fatigued. Scientists and other
+ * crew are handed out separately once roles run.
+ */
+function restedFirst(station: Station): (moduleId: ModuleId, scientist: boolean) => boolean {
+  const queues = new Map<string, CrewMember[]>();
+  for (const p of station.campaign?.members ?? []) {
+    const key = `${p.moduleId}:${p.role === "scientist"}`;
+    queues.set(key, [...(queues.get(key) ?? []), p]);
+  }
+  for (const q of queues.values()) q.sort((a, b) => fatigueOrbits(station, a) - fatigueOrbits(station, b) || a.id - b.id);
+  return (moduleId, scientist) => {
+    const p = queues.get(`${moduleId}:${scientist}`)?.shift();
+    return p !== undefined && isFatigued(station, p);
+  };
 }
 
 /** Air neighbours as if the hatches around one module were open: the way in to work on its leak. */
@@ -322,10 +351,11 @@ export function scientistsTending(station: Station, module: PlacedModule): numbe
   return scientistsIn(module) - busy;
 }
 
-/** A tick's work on a job (#172): an engineer does upkeep a quarter faster, once roles run. */
+/** A tick's work on a job (#172): an engineer does upkeep a quarter faster, once roles run; fatigued crew work slower (#236). */
 export function workRate(job: Job, assignments: JobAssignments): number {
   if (!assignments.workers.has(job.id)) return 0;
-  return assignments.engineered.has(job.id) && isUpkeep(job.kind) ? 1 + CREW_ROLES.engineerJobBoost : 1;
+  const rate = assignments.engineered.has(job.id) && isUpkeep(job.kind) ? 1 + CREW_ROLES.engineerJobBoost : 1;
+  return assignments.fatigued.has(job.id) ? rate / FATIGUE.jobSlowdown : rate;
 }
 
 export function jobReports(station: Station): JobReport[] {
@@ -337,7 +367,7 @@ export function jobReports(station: Station): JobReport[] {
     const crew = workers.get(job.id);
     const stopped = (isOffline(station, job.moduleId) && !leakWork(job)) || (isSpacewalk(job) && airlocksFor(station, job).length === 0);
     const state = crew ? "working" : stopped ? "paused" : "waiting";
-    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], behindHatch: state === "waiting" && open.has(job.id), engineerSpeed: workRate(job, assignments) > 1 };
+    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], behindHatch: state === "waiting" && open.has(job.id), engineerSpeed: assignments.engineered.has(job.id) && isUpkeep(job.kind), fatigued: assignments.fatigued.has(job.id) };
   });
 }
 
@@ -446,6 +476,7 @@ export function queueRemoval(station: Station, moduleId: ModuleId, mount: MountR
   const target = mountOf(station, moduleId, mount, "removal", method === "arm");
   if ("ok" in target) return target;
   if (!target.current) return refuse("slot-empty", `That ${mount.kind} is empty.`);
+  if ((EQUIPMENT_TYPES[target.current] as EquipmentType).builtIn) return refuse("built-in", `The ${equipmentName(target.current)} are built in: they can't be taken out.`);
   // The Long run (#174) can't be stopped once started, so its rack stays until it's done (#220).
   const longRun = c.contracts.some(
     (r) => r.contract.experiment?.longRun && r.experiment?.rack?.moduleId === moduleId && mount.kind === "slot" && r.experiment.rack.slot === mount.index && r.experiment.runTicks > 0,
@@ -609,6 +640,22 @@ export function queueReview(station: Station): Result {
   if (!where) return refuse("no-such-module", "There's nowhere aboard for crew to work on it.");
   const paid = { ...station, campaign: moneyMoved(c, { source: "reviews", amount: -fee }) };
   return addJob(paid, { kind: "review", moduleId: where.id, duration: JOB_TICKS.review, money: fee }, c.cargo);
+}
+
+/**
+ * Queues making an extinguisher in a Workshop (#239): inside work there, taking
+ * its Spare parts from the hold now and putting an Extinguisher in it when done.
+ */
+export function queueMakeExtinguisher(station: Station, moduleId: ModuleId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const m = station.modules.find((x) => x.id === moduleId);
+  if (!m || !isWorkshop(m)) return refuse("no-such-module", "Extinguishers are made in a Workshop.");
+  if (m.attachment) return refuse("hook-up-needed", "The Workshop needs its hook-up first.");
+  const held = c.cargo.spares ?? 0;
+  const needed = WORKSHOP.extinguisherSpares;
+  if (held < needed) return refuse("no-spares", `An extinguisher takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg.`);
+  return addJob(station, { kind: "make-extinguisher", moduleId, duration: JOB_TICKS["make-extinguisher"], spares: needed }, { ...c.cargo, spares: held - needed });
 }
 
 /** Drops the jobs on a module that's leaving, giving back what they took: parts, spares, extinguishers and fees (#221). */
@@ -789,6 +836,12 @@ export function stepJobs(before: Station, after: Station): Station {
       // Reviewed (#201): the station's name is cleared for the rest of the spell.
       reviewed = true;
       news.push({ tick: after.tick, text: "The independent review clears the station's name: its work for the bloc under scrutiny costs no more interest while it lasts.", change: 0 });
+      continue;
+    }
+    if (job.kind === "make-extinguisher") {
+      // Made (#239): one more in the hold.
+      extinguishers += 1;
+      news.push({ tick: after.tick, text: "The Workshop has made an extinguisher: it's in the hold.", change: 0 });
       continue;
     }
     if (job.kind === "service" && !job.mount) {

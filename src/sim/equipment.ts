@@ -1,6 +1,6 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
 import { rememberedByKey } from "./memo";
-import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentTypeId } from "./content";
+import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId } from "./content";
 import { facingCell, footprintOf, hardpointPositionsOf, type GridCell, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
@@ -153,7 +153,7 @@ export function clearBlockedHardpoints(modules: PlacedModule[]): { modules: Plac
   return { modules: cleared, displaced };
 }
 
-export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "space-taken" | "empty";
+export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "space-taken" | "empty" | "built-in";
 
 export function fitEquipment(
   station: Station,
@@ -167,6 +167,8 @@ export function fitEquipment(
   }
   const wanted = mount.kind === "slot" ? "internal" : "external";
   const type = EQUIPMENT_TYPES[equipment];
+  // Built-in pieces come only with their module (#237, E12).
+  if ((type as EquipmentType).builtIn) return { ok: false, reason: "built-in", message: `${type.name} come built into their module: they can't be fitted anywhere else.` };
   if (type.mount !== wanted) {
     return {
       ok: false,
@@ -204,9 +206,11 @@ export function unfitEquipment(
   if (mount.index < 0 || mount.index >= list.length) {
     return { ok: false, reason: "no-such-mount", message: `This module has no ${mount.kind} there.` };
   }
-  if (!list[mount.index]) {
+  const fitted = list[mount.index];
+  if (!fitted) {
     return { ok: false, reason: "empty", message: `That ${mount.kind} is empty.` };
   }
+  if ((EQUIPMENT_TYPES[fitted] as EquipmentType).builtIn) return { ok: false, reason: "built-in", message: `The ${EQUIPMENT_TYPES[fitted].name.toLowerCase()} are built in: they can't be taken out.` };
   return { ok: true, module: withMount(module, mount, null) };
 }
 

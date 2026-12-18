@@ -8,6 +8,8 @@ import {
   DOCKING_TICKS,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_WINDOW_ORBITS,
+  SCRUBS,
+  scrubRoll,
   TICKS_PER_ORBIT,
   type Command,
   type Station,
@@ -95,6 +97,17 @@ export function cargoArrivingIn(ticks: number): Station {
     manifest: { equipment: {}, food: 30, water: 0 },
   });
   return advance(ordered, arrives - ticks);
+}
+
+/** Chapter 2, with a light cargo launch that the seed scrubs at its window, `ticks` from now (#234). */
+export function scrubbedIn(ticks: number): Station {
+  let seed = 1;
+  while (scrubRoll(seed, (createCampaign(seed).campaign as NonNullable<Station["campaign"]>).nextLaunchId).value >= SCRUBS.odds.standard) seed++;
+  const start = createCampaign(seed);
+  const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
+  const s: Station = { ...start, campaign: { ...(start.campaign as NonNullable<Station["campaign"]>), chapter: 2, money: 500 } };
+  const ordered = play(s, { type: "order-launch", vehicle: "light-cargo", window, manifest: { equipment: {}, food: 30, water: 0 } });
+  return advance(ordered, window - ticks);
 }
 
 /** Two long contracts running, the most at once with 2 crew, with a third offered (#123, #143). */

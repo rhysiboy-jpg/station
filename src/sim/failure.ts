@@ -7,7 +7,7 @@ import {
   CREW,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
-  OFFLINE_AFTER_TICKS,
+  DIFFICULTIES,
   PRESSURE_LIMITS,
   TEMPERATURE_LIMITS,
 } from "./content";
@@ -128,7 +128,7 @@ export function failureOf(station: Station, power?: PowerReport): FailureReport 
       level: worst(warnings),
       warnings,
       offline,
-      ticksToOffline: !offline && red ? OFFLINE_AFTER_TICKS - (station.redTicks[m.id] ?? 0) : null,
+      ticksToOffline: !offline && red ? offlineAfterTicks(station) - (station.redTicks[m.id] ?? 0) : null,
     };
   }
   const warnings = Object.values(modules)
@@ -136,6 +136,9 @@ export function failureOf(station: Station, power?: PowerReport): FailureReport 
     .sort((a, b) => moreSeriousFirst(a.level, b.level));
   return { modules, warnings, abandoned: station.abandoned, abandonedBecause: station.abandonedBecause };
 }
+
+/** Ticks a module stays red before it goes offline, on this station's difficulty (#244): the warning grace. */
+export const offlineAfterTicks = (station: Pick<Station, "difficulty">): number => DIFFICULTIES[station.difficulty].offlineAfterTicks;
 
 /** One tick of the failure state machine. Reads the tick's starting state, like every other system. */
 export function stepFailure(
@@ -159,7 +162,7 @@ export function stepFailure(
       if (warnings.length === 0 && !station.burntOut.includes(m.id)) offline.delete(m.id);
     } else if (warnings.some((w) => w.level === "red")) {
       const ticks = (station.redTicks[m.id] ?? 0) + 1;
-      if (ticks >= OFFLINE_AFTER_TICKS) offline.add(m.id);
+      if (ticks >= offlineAfterTicks(station)) offline.add(m.id);
       else redTicks[m.id] = ticks;
     }
   }

@@ -8,6 +8,7 @@ import {
   HEAT_RECOVERY_SECONDS,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
+  ORBITS,
 } from "./content";
 import { addLimits, FlowGraph, limitFlows, type ArcHandle } from "./flow";
 import { fireHeatKw } from "./fire";
@@ -52,11 +53,15 @@ const CUT_TRIES = 20;
 
 const temperatureOf = (station: Station, id: ModuleId) => station.temperature[id] ?? NOMINAL_TEMPERATURE;
 
-function radiatorCapacity(module: PlacedModule, power: PowerReport): number {
+/** What a module's running radiators reject, scaled by the orbit type (#245): less in constant sunlight. */
+function radiatorCapacity(module: PlacedModule, power: PowerReport, scale: number): number {
   const running = power.modules[module.id]?.running.hardpoints ?? [];
-  return module.hardpoints.reduce(
-    (sum, e, i) => sum + (e && running[i] ? ((EQUIPMENT_TYPES[e] as { rejects?: number }).rejects ?? 0) : 0),
-    0,
+  return (
+    scale *
+    module.hardpoints.reduce(
+      (sum, e, i) => sum + (e && running[i] ? ((EQUIPMENT_TYPES[e] as { rejects?: number }).rejects ?? 0) : 0),
+      0,
+    )
   );
 }
 
@@ -89,7 +94,7 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
   const allConnections: ConnectionFlow[] = [];
   const networks = networksOf(station, "heat").map((network): HeatNetwork => {
     const members = network.moduleIds.map((id) => byId.get(id) as PlacedModule);
-    const rejects = members.map((m) => radiatorCapacity(m, power));
+    const rejects = members.map((m) => radiatorCapacity(m, power, ORBITS[station.orbit].radiators));
     const capacity = rejects.reduce((sum, r) => sum + r, 0);
     const wants = members.map((m) => {
       const heat = modules[m.id] as ModuleHeat;

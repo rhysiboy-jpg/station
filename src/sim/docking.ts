@@ -14,7 +14,7 @@ import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placeme
 import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { withoutLeftovers } from "./leftovers";
-import { engineersIn, scientistsIn } from "./roles";
+import { scientistsIn } from "./roles";
 import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -26,6 +26,8 @@ export interface Cargo {
   spares?: number;
   /** Extinguishers (#165), by the unit; none if absent. */
   extinguishers?: number;
+  /** Ore, kg (#238): only the Harvester brings it. */
+  ore?: number;
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
 
@@ -47,6 +49,10 @@ export interface Arrival {
   visitors?: number;
   /** A kept payload module (BEAM, #148): the robotic arm re-berths it at a module port, slowly. */
   reberth?: true;
+  /** The Harvester (#238): a cargo ship from a nearby body, not a launch. */
+  harvester?: true;
+  /** The tick it gives up waiting for a port and leaves with its cargo (the Harvester, #238). */
+  leavesAt?: number;
 }
 
 /**
@@ -63,7 +69,13 @@ export interface CrewDecision {
    * in the old escape vehicle the player picks (the oldest, if they don't),
    * freeing its docking port.
    */
-  rotation?: { crew: number; handoverUntil: number; leaving: ModuleId | null };
+  rotation?: {
+    crew: number;
+    handoverUntil: number;
+    leaving: ModuleId | null;
+    /** The crew members the player chose to send home (#235), by record; the rest are picked as before. */
+    goingHome?: number[];
+  };
 }
 
 /** Cargo still aboard something docking or docked: a cargo ship until it's unloaded and leaves. */
@@ -74,6 +86,8 @@ export interface Delivery {
   leavesAt?: number;
   /** A crew rotation's capsule, until it has docked. */
   rotation?: boolean;
+  /** The Harvester (#238). */
+  harvester?: true;
 }
 
 export const equipmentCount = (equipment: Cargo["equipment"]) => Object.values(equipment).reduce((sum: number, n) => sum + (n ?? 0), 0);
@@ -139,7 +153,10 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
         ...(arrival.scientists && c.roles ? { roles: { ...c.roles, scientists: c.roles.scientists + Math.min(arrival.scientists, arrival.crew ?? 0) } } : {}),
         deliveries:
           arrival.cargo || arrival.rotation
-            ? [...c.deliveries, { moduleId: module.id, cargo: arrival.cargo ?? { food: 0, water: 0, equipment: {} }, ...(arrival.rotation ? { rotation: true } : {}) }]
+            ? [
+                ...c.deliveries,
+                { moduleId: module.id, cargo: arrival.cargo ?? { food: 0, water: 0, equipment: {} }, ...(arrival.rotation ? { rotation: true } : {}), ...(arrival.harvester ? { harvester: true as const } : {}) },
+              ]
             : c.deliveries,
       },
     },
@@ -191,10 +208,16 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
  * A cargo ship's supplies, in words, one per kind it carries (#227): "40 kg of food", "2 extinguishers".
  * Only what it has: the news, the dock pop-up and the inspector all read this.
  */
-export function cargoSupplies(cargo: Pick<Cargo, "food" | "water" | "spares" | "extinguishers">): string[] {
+export function cargoSupplies(cargo: Pick<Cargo, "food" | "water" | "spares" | "extinguishers" | "ore">): string[] {
   const kg = (n: number | undefined, what: string) => ((n ?? 0) > 0 ? [`${Math.round(n ?? 0)} kg of ${what}`] : []);
   const units = cargo.extinguishers ?? 0;
-  return [...kg(cargo.food, "food"), ...kg(cargo.water, "water"), ...kg(cargo.spares, "spare parts"), ...(units > 0 ? [`${units} ${units === 1 ? "extinguisher" : "extinguishers"}`] : [])];
+  return [
+    ...kg(cargo.food, "food"),
+    ...kg(cargo.water, "water"),
+    ...kg(cargo.spares, "spare parts"),
+    ...(units > 0 ? [`${units} ${units === 1 ? "extinguisher" : "extinguishers"}`] : []),
+    ...kg(cargo.ore, "ore"),
+  ];
 }
 
 /** Words as a list: "a", "a and b", "a, b and c". */
@@ -205,11 +228,13 @@ const addTo = (hold: Cargo, cargo: Partial<Cargo>): Cargo => {
   for (const [id, n] of Object.entries(cargo.equipment ?? {}) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
   const spares = (hold.spares ?? 0) + (cargo.spares ?? 0);
   const extinguishers = (hold.extinguishers ?? 0) + (cargo.extinguishers ?? 0);
+  const ore = (hold.ore ?? 0) + (cargo.ore ?? 0);
   return {
     food: hold.food + (cargo.food ?? 0),
     water: hold.water + (cargo.water ?? 0),
     ...(spares > 0 ? { spares } : {}),
     ...(extinguishers > 0 ? { extinguishers } : {}),
+    ...(ore > 0 ? { ore } : {}),
     equipment,
   };
 };
@@ -248,13 +273,19 @@ export function finishDocking(station: Station): { station: Station; news: strin
       const rest: Delivery = { moduleId: m.id, cargo: { food: 0, water: 0, equipment: cargo.equipment }, ...(unload ? {} : { leavesAt: station.tick + CARGO_SHIP.leaveTicks }) };
       next = {
         ...next,
-        campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
+        campaign: {
+          ...c,
+          cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0, ore: cargo.ore ?? 0 }),
+          deliveries: [...c.deliveries.filter((d) => d !== delivery), { ...rest, ...(delivery?.harvester ? { harvester: true as const } : {}) }],
+          // A Harvester delivery counted (#238).
+          ...(delivery?.harvester && c.harvester ? { harvester: { ...c.harvester, delivered: c.harvester.delivered + 1 } } : {}),
+        },
       };
       if (unload) next = withUnload(next, m.id, unloadTicks(cargo.equipment));
       const aboard = cargoSupplies(cargo);
       const hold = aboard.length > 0 ? `${inWords(aboard)} went to the hold` : "";
       news.push(
-        `The cargo ship has docked: ` +
+        `The ${delivery?.harvester ? "Harvester" : "cargo ship"} has docked: ` +
           (unload ? `${hold ? `${hold}, and ` : ""}its equipment is waiting to be unloaded.` : `${hold ? `${hold}. ` : ""}It will leave shortly.`),
       );
       continue;
@@ -307,7 +338,7 @@ export function departShips(station: Station): { station: Station; news: string[
       const m = station.modules.find((x) => x.id === d.moduleId);
       if (m && isPayload(m.type)) return "The visiting payload has left, freeing its docking port.";
       if (m?.hostFor !== undefined) return "The visitors have gone home in their spacecraft, freeing its docking port.";
-      return "The cargo ship has left, freeing its docking port.";
+      return d.harvester ? "The Harvester has left, freeing its docking port. It's back in a few orbits." : "The cargo ship has left, freeing its docking port.";
     }),
   };
 }
@@ -325,7 +356,7 @@ function withoutSpacecraft(station: Station, moduleId: ModuleId): Station {
   });
 }
 
-export type SendHomeRejection = "sandbox" | "no-such-module" | "not-a-cargo-ship" | "still-docking" | "crew-aboard" | "no-such-decision" | "not-an-old-vehicle" | "too-few-seats";
+export type SendHomeRejection = "sandbox" | "no-such-module" | "not-a-cargo-ship" | "still-docking" | "crew-aboard" | "no-such-decision" | "not-an-old-vehicle" | "too-few-seats" | "not-a-rotation" | "bad-crew";
 type SendHomeResult = { ok: true; station: Station } | { ok: false; reason: SendHomeRejection; message: string };
 const refuseHome = (reason: SendHomeRejection, message: string): SendHomeResult => ({ ok: false, reason, message });
 
@@ -383,6 +414,25 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
   const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
   if (crew > seatsLeft) return refuseHome("too-few-seats", `There would be ${seatsLeft} escape seats for ${crew} crew. Keep it.`);
   return { ok: true, station: withNews(withoutSpacecraft(settled, sendHome), "The old escape vehicle has gone home empty, freeing its docking port.") };
+}
+
+/**
+ * Chooses who goes home in a crew rotation (#235): crew members by record, no more than the rotation sends home,
+ * never the newcomers. Whoever isn't chosen is picked as before, when the handover is done.
+ */
+export function chooseGoingHome(station: Station, decisionId: number, members: number[]): SendHomeResult {
+  const c = station.campaign;
+  if (!c) return refuseHome("sandbox", "Crew rotations are part of the campaign.");
+  const decision = c.decisions.find((d) => d.id === decisionId);
+  if (!decision) return refuseHome("no-such-decision", "That has already been decided.");
+  if (!decision.rotation) return refuseHome("not-a-rotation", "Only a crew rotation sends crew home.");
+  const ids = [...new Set(members)];
+  if (ids.length > decision.rotation.crew) return refuseHome("bad-crew", `This rotation sends ${decision.rotation.crew} home.`);
+  const known = new Map(c.members.map((p) => [p.id, p]));
+  if (ids.some((id) => !known.has(id))) return refuseHome("bad-crew", "Choose from the crew aboard.");
+  if (ids.some((id) => known.get(id)?.moduleId === decision.capsuleId)) return refuseHome("bad-crew", "The new crew have only just arrived: choose from the old crew.");
+  const rotation = { ...decision.rotation, goingHome: ids };
+  return { ok: true, station: { ...station, campaign: { ...c, decisions: c.decisions.map((d) => (d === decision ? { ...d, rotation } : d)) } } };
 }
 
 /** When a docked or docking cargo ship should leave, if crew keep unloading it. */
@@ -466,14 +516,27 @@ export function finishRotations(station: Station): { station: Station; news: str
       if (scientists > 0) scientistsTaken.set(m.id, (scientistsTaken.get(m.id) ?? 0) + scientists);
       toGo -= n;
     };
-    // Everyone aboard the old vehicle, engineers first; then engineers from the rest of the station; then scientists.
+    const left = (m: (typeof order)[number]) => m.crew - (taken.get(m.id) ?? 0);
+    const scientistsLeft = (m: (typeof order)[number]) => scientistsIn(m) - (scientistsTaken.get(m.id) ?? 0);
+    // Those the player chose (#235), wherever they are, unless they've since left.
+    const members = (next.campaign as NonNullable<Station["campaign"]>).members;
+    const chosen = members.filter((p) => d.rotation?.goingHome?.includes(p.id) && p.moduleId !== d.capsuleId);
+    const goneHome = new Set<number>();
+    for (const p of chosen) {
+      const m = order.find((x) => x.id === p.moduleId);
+      if (!m || toGo <= 0 || left(m) <= 0) continue;
+      const scientist = p.role === "scientist" && scientistsLeft(m) > 0;
+      take(m, 1, scientist ? 1 : 0);
+      goneHome.add(p.id);
+    }
+    // Then everyone aboard the old vehicle, engineers first; then engineers from the rest of the station; then scientists.
     const [first, ...rest] = order;
     if (first) {
-      const n = Math.min(first.crew, toGo);
-      take(first, n, Math.max(0, n - engineersIn(first)));
+      const n = Math.min(left(first), toGo);
+      take(first, n, Math.max(0, n - (left(first) - scientistsLeft(first))));
     }
-    for (const m of rest) take(m, Math.min(engineersIn(m), toGo), 0);
-    for (const m of rest) take(m, Math.min(scientistsIn(m), toGo), Math.min(scientistsIn(m), toGo));
+    for (const m of rest) take(m, Math.min(left(m) - scientistsLeft(m), toGo), 0);
+    for (const m of rest) take(m, Math.min(scientistsLeft(m), toGo), Math.min(scientistsLeft(m), toGo));
     // Anyone left in the old vehicle beyond the rotation moves out before it goes (#218), keeping their role.
     let staying = vehicle.crew - (taken.get(vehicle.id) ?? 0);
     let staySci = Math.max(0, scientistsIn(vehicle) - (scientistsTaken.get(vehicle.id) ?? 0));
@@ -503,6 +566,9 @@ export function finishRotations(station: Station): { station: Station; news: str
     };
     const after = next.campaign as NonNullable<Station["campaign"]>;
     if (scientistsGone > 0 && after.roles) next = { ...next, campaign: { ...after, roles: { ...after.roles, scientists: Math.max(0, after.roles.scientists - scientistsGone) } } };
+    // The chosen go home by name; tidying the records sends home the longest aboard of the rest.
+    const mid = next.campaign as NonNullable<Station["campaign"]>;
+    if (goneHome.size > 0) next = { ...next, campaign: { ...mid, members: mid.members.filter((p) => !goneHome.has(p.id)) } };
     next = withoutSpacecraft(next, vehicle.id);
     news.push(`The handover is done: ${gone} crew member${gone === 1 ? " has" : "s have"} gone home in the old escape vehicle, freeing its docking port.`);
   }

@@ -1,5 +1,6 @@
 // Power: solar panels make it in Day, batteries store it, everything powered draws it.
 // In a shortage, equipment is shed by priority (ADR 0004).
+import { modeFactor } from "./controlCentre";
 import { isDamaged } from "./debris";
 import { remembered, rememberedBy } from "./memo";
 import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, MODULE_TYPES, type Priority } from "./content";
@@ -118,7 +119,7 @@ function loadsOf(station: Station, module: PlacedModule): Load[] {
   // Equipment that draws nothing (solar panels, batteries, shielding) is never shed (Rule E4, #215): it isn't a load.
   const fitted = (list: (keyof typeof EQUIPMENT_TYPES | null)[], kind: MountRef["kind"]): Load[] =>
     list.flatMap((e, index) =>
-      e && EQUIPMENT_TYPES[e].draw > 0 && !isDamaged(station, module.id, index, kind) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : [],
+      e && EQUIPMENT_TYPES[e].draw > 0 && !isDamaged(station, module.id, index, kind) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw * modeFactor(station, module, e, "draw"), mount: { kind, index } }] : [],
     );
   const equipment = [...fitted(module.slots, "slot"), ...fitted(module.hardpoints, "hardpoint")];
   // A stable sort keeps slot-then-hardpoint order within each tier.

@@ -18,7 +18,7 @@ import {
   type Station,
   stationReadings,
 } from "../sim";
-import { money } from "./contractCards";
+import { costText, listed, lockedText } from "./developmentText";
 import { bindContractsWindow } from "./contractsWindow";
 import { bindLaunchesWindow } from "./launchesWindow";
 import { esc } from "./html";
@@ -67,6 +67,7 @@ export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "fight-fire") return `Fight the fire in the ${moduleName}`;
   if (job.kind === "refit") return `Refit the burnt-out ${moduleName}`;
   if (job.kind === "review") return `Independent review, in the ${moduleName}`;
+  if (job.kind === "make-extinguisher") return `Make an extinguisher in the ${moduleName}`;
   // A service in the hold (#230), done inside the module crew work in.
   if (job.kind === "service" && !job.mount) return `Service the ${job.equipment ? equipmentName(job.equipment) : "equipment"} from the hold, in the ${moduleName}`;
   if (job.kind === "repair" || job.kind === "service") {
@@ -154,7 +155,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     c.jobs.forEach((j, i) => {
       const what = describeJob(j, name(j.moduleId));
       const state =
-        j.state === "working" ? (j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
+        j.state === "working" ? (j.fatigued ? "working: crew fatigued, slower" : j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
       jobs.push(
         `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
           `<span class="job-actions">` +
@@ -191,7 +192,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
 
   function renderDevelopment(c: CampaignReport): void {
     const development = c.unlocks
-      .filter((u) => u.status !== "locked" || u.chapter === c.chapter + 1)
+      .filter((u) => listed(u, c.chapter))
       .map((u) => {
         const state =
           u.status === "developed"
@@ -199,10 +200,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             : u.status === "developing"
               ? `<small>ready at orbit ${orbitOfTick(u.readyAt ?? 0)}</small>`
               : u.status === "locked"
-                ? `<small>chapter ${u.chapter}</small>`
+                ? `<small${u.bloc ? " data-exclusive" : ""}>${lockedText(u, c.chapter)}</small>`
                 : `<button type="button" data-develop="${u.id}">Develop</button>`;
-        const off = u.discount > 0 && u.status === "available" ? ` (${money(Math.min(u.price, u.discount))} off, won from a contract)` : "";
-        const cost = u.price > 0 ? ` · ${money(Math.max(0, u.price - u.discount))}${off}, ${u.orbits} orbits` : "";
+        const line = costText(u);
+        const cost = line ? ` · ${line}` : "";
         return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
       });
     render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);

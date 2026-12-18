@@ -1,6 +1,6 @@
 # Spec: chapter 6, "Self-sufficient"
 
-_Status: specced. From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 5](chapter-5-breakthroughs.md). Crew records: [ADR 0009](../adr/0009-crew-carry-a-record-each.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: in progress: chapter 6 opens with Fatigue (#236); the Greenhouse (#237); the Harvester (#238); the Workshop (#239); the Control centre (#240); Partner unlocks (#241); the self-sufficient run, its grant and the chapter 6 playthrough (#242); Campaign complete and Free play (#243). From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 5](chapter-5-breakthroughs.md). Crew records: [ADR 0009](../adr/0009-crew-carry-a-record-each.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 
@@ -130,7 +130,7 @@ Launches of crew, modules or equipment alone may still fly. Finishing the chapte
 ## Implementation Decisions
 
 - **Seams:** the simulation's public interface (commands and ticks, then readings and saves) is the main seam, as in chapters 3 to 5. UI logic stays in pure modules (status lines, inspector data, crew panel rows, Campaign complete's record) tested without a browser; the DOM layer only renders.
-- **Crew records ([ADR 0009](../adr/0009-crew-carry-a-record-each.md)):** each crew member gets a record (an id, a role and the orbit they arrived) and a place in a module. The per-module counts and role counts in use now become readings derived from the records, so beds, seats, air and the rest don't change. Launches, rotations, the crew picker and move-crew commands work with records; a rotation names which records go home. Old saves are read by giving each crew member a fresh record. This lands as its own prefactoring ticket, with no change in play.
+- **Crew records ([ADR 0009](../adr/0009-crew-carry-a-record-each.md)):** each crew member gets a record (an id, a role and when they came aboard) and a place in a module. Built in #235: the per-module counts and role counts stay in charge, and the records follow them after every command and tick (the longest aboard move or leave first; newcomers get fresh records). A rotation can name which records go home. Old saves give each crew member a fresh record. No change in play.
 - **Fatigue:** a reading from a crew member's arrival orbit and the threshold in data (per difficulty); the job duration multiplier applies when a fatigued crew member does the job. It counts only from chapter 6's opening.
 - **New modules in data:** the Greenhouse, Workshop and Control centre are module types with crew limits (0, 1, 0) and no slots. The Greenhouse's grow lights and the Workshop's fabricator are built-in pieces of Equipment that the existing wear, failure, fire and service rules handle.
 - **Greenhouse production:** a crop state per Greenhouse (growing, with progress, or harvesting), reset when power or water has been missing for a full orbit. Food goes into the Cargo hold. Its resource rates are in data, like other equipment.

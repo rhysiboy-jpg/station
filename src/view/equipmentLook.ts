@@ -24,6 +24,10 @@ const ROLE_COLOUR: Record<EquipmentRole, number> = {
   protects: 0xb8c2cf,
   // The Open-data antenna (#202): a lime dish, for the public; gold sat too close to the warning yellow (R4, #227).
   "answers-disinformation": 0x9fe35a,
+  // Grow lights (#237): the violet-pink of horticultural LEDs, inside a Greenhouse.
+  "grows-food": 0xe07bd8,
+  // The fabricator (#239): machine-tool teal (copper sat too close to the warning yellow, R4).
+  "makes-spares": 0x5fb3b3,
 };
 
 export function equipmentLook(id: EquipmentTypeId): EquipmentLook {

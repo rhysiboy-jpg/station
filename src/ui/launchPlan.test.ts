@@ -1,7 +1,7 @@
 // The launch plan (#125, #126), worked out without a browser.
 import { describe, expect, it } from "vitest";
 import { applyCommand, createCampaign, EQUIPMENT_TYPES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Station } from "../sim";
-import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, stepItem, type Plan } from "./launchPlan";
+import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, setRotation, stepItem, type Plan } from "./launchPlan";
 
 const station = createCampaign(1);
 const campaign = (s: Station) => s.campaign as NonNullable<Station["campaign"]>;
@@ -22,9 +22,9 @@ describe("the planner's sections", () => {
     expect(view.supplies.map((r) => r.item)).toEqual(["food", "water"]);
   });
 
-  it("puts every kind of equipment that can be ordered in exactly one group, and no Prototype (#148)", () => {
+  it("puts every kind of equipment that can be ordered in exactly one group, and no Prototype (#148) or built-in piece (#237)", () => {
     const listed = EQUIPMENT_GROUPS.flatMap((g) => g.items);
-    const orderable = Object.entries(EQUIPMENT_TYPES).filter(([, t]) => !("prototype" in t)).map(([id]) => id);
+    const orderable = Object.entries(EQUIPMENT_TYPES).filter(([, t]) => !("prototype" in t) && !("builtIn" in t)).map(([id]) => id);
     expect([...listed].sort()).toEqual(orderable.sort());
   });
 
@@ -178,5 +178,16 @@ describe("keeping a plan", () => {
     expect(planView({ ...ordered, tick: launch.window }, lifted).title).toBe("Plan a launch");
     const gone = { ...ordered, campaign: { ...campaign(ordered), launches: [] } };
     expect(currentPlan(gone, changing)).toMatchObject({ launchId: null, note: "That launch is no longer ordered: there's nothing left to change." });
+  });
+});
+
+describe("a crew rotation in the plan (#236)", () => {
+  it("is only for a launch with crew, and goes with the last of them", () => {
+    expect(setRotation(emptyPlan(), true).manifest.rotation).toBeUndefined();
+    const crewed = setRotation(stepItem(emptyPlan(), "crew", 2), true);
+    expect(crewed.manifest.rotation).toBe(true);
+    expect(planView(station, crewed).command).toMatchObject({ type: "order-launch", manifest: { crew: 2, rotation: true } });
+    expect(setRotation(crewed, false).manifest.rotation).toBeUndefined();
+    expect(stepItem(stepItem(crewed, "crew", -1), "crew", -1).manifest.rotation).toBeUndefined();
   });
 });

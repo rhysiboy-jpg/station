@@ -32,6 +32,15 @@ import {
   REFIT_SPARES,
   RESERVE,
   STAND_DOWN,
+  SCRUBS,
+  CROSSING,
+  DIFFICULTIES,
+  FATIGUE,
+  GREENHOUSE,
+  HARVESTER,
+  WORKSHOP,
+  PARTNER,
+  CONTROL_CENTRE,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -50,6 +59,8 @@ import {
   CREW_ROLES,
   RIVALRY,
   CONTRACT_TEMPLATES,
+  ORBITS,
+  guideChecks,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -67,6 +78,8 @@ const ROLES = {
   records: { fields: ["dataStorage"], mount: "internal", priority: 4 },
   protection: { fields: ["shields"], mount: "external", priority: 1 },
   publicity: { fields: ["answersDisinformation"], mount: "external", priority: 4 },
+  growing: { fields: ["foodPerOrbit"], mount: "internal", priority: 2 },
+  making: { fields: ["sparesPerOrbit"], mount: "internal", priority: 2 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {
@@ -134,7 +147,9 @@ describe.each(modules)("module %s", (_id, type) => {
 
   it("M3: pressurised if and only if it has volume, crew room and fans", () => {
     expect(type.volume > 0).toBe(type.pressurised);
-    expect(type.maxCrew > 0).toBe(type.pressurised);
+    // ...except a module its built-in equipment fills (the Greenhouse, #237): pressurised, with no crew room.
+    if (!type.pressurised) expect(type.maxCrew).toBe(0);
+    if (type.pressurised && type.maxCrew === 0) expect(type.builtIn).toBeDefined();
     expect(type.capacity.air > 0).toBe(type.pressurised);
   });
 
@@ -424,6 +439,107 @@ describe("world events (rule R16)", () => {
   });
 });
 
+describe("scrubbed launches (rule R18)", () => {
+  it("start after chapter 1, scrub a minority of launches, more on Hard, and give a reason", () => {
+    expect(SCRUBS.fromChapter).toBeGreaterThan(1);
+    expect(SCRUBS.odds.standard).toBeGreaterThan(0);
+    expect(SCRUBS.odds.hard).toBeGreaterThan(SCRUBS.odds.standard);
+    expect(SCRUBS.odds.hard).toBeLessThan(0.5);
+    expect(SCRUBS.reasons.length).toBeGreaterThan(1);
+    for (const r of SCRUBS.reasons) expect(r).toMatch(/^[a-z]/);
+  });
+});
+
+describe("built-in equipment (rule E12)", () => {
+  it("comes only with a module that names it, fills one of its slots, and can't be ordered", () => {
+    const named = modules.flatMap(([, t]) => [...(t.builtIn ?? [])]);
+    for (const [id, type] of equipment) expect(named.includes(id as never)).toBe(type.builtIn === true);
+    for (const [, t] of modules) expect((t.builtIn ?? []).length).toBeLessThanOrEqual(t.slots);
+    for (const id of named) expect(EQUIPMENT_TYPES[id].mount).toBe("internal");
+  });
+});
+
+describe("the Greenhouse (rule R20)", () => {
+  it("is a chapter 6 unlock whose grow lights draw heavily and feed about 2 crew, the first crop in 4 orbits", () => {
+    expect(UNLOCKS.greenhouse).toMatchObject({ chapter: 6, module: "greenhouse" });
+    expect(MODULE_TYPES.greenhouse.maxCrew).toBe(0);
+    expect(MODULE_TYPES.greenhouse.builtIn).toEqual(["grow-lights"]);
+    const lights = EQUIPMENT_TYPES["grow-lights"];
+    // The heaviest draw of any piece of equipment.
+    for (const [, type] of equipment) expect(lights.draw).toBeGreaterThanOrEqual(type.draw);
+    const perOrbitFor2 = (2 * CREW.foodPerDay) / ORBITS_PER_DAY;
+    expect(lights.foodPerOrbit).toBeCloseTo(perOrbitFor2, 1);
+    expect(GREENHOUSE.firstCropOrbits).toBe(4);
+    expect(GREENHOUSE.dieAfterOrbits).toBe(1);
+    expect(GREENHOUSE.oxygenPerDay).toBeLessThan(CREW.oxygenPerDay);
+    expect(CHAPTERS[5]?.milestones[0]).toMatchObject({ kind: "harvested" });
+  });
+});
+
+describe("the Harvester (rule R21)", () => {
+  it("is a chapter 6 unlock with no module, arriving every 6 orbits with water and ore and waiting an orbit", () => {
+    expect(UNLOCKS.harvester.chapter).toBe(6);
+    expect(UNLOCKS.harvester.module).toBeUndefined();
+    expect(HARVESTER).toEqual({ everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 });
+    expect(CHAPTERS[5]?.milestones[1]).toMatchObject({ kind: "harvesterDelivered" });
+  });
+});
+
+describe("the Workshop (rule R22)", () => {
+  it("is a chapter 6 unlock with one crew place whose built-in fabricator makes 5 kg of parts an orbit; an extinguisher takes 10 kg", () => {
+    expect(UNLOCKS.workshop).toMatchObject({ chapter: 6, module: "workshop" });
+    expect(MODULE_TYPES.workshop.maxCrew).toBe(1);
+    expect(MODULE_TYPES.workshop.builtIn).toEqual(["fabricator"]);
+    expect(EQUIPMENT_TYPES.fabricator.sparesPerOrbit).toBe(5);
+    expect(WORKSHOP.extinguisherSpares).toBe(10);
+    expect(CHAPTERS[5]?.milestones[2]).toMatchObject({ kind: "partsMade" });
+  });
+});
+
+describe("the Control centre (rule R23)", () => {
+  it("is a chapter 6 unlock with no crew and no slots; Boost and Economy scale output, draw and wear", () => {
+    expect(UNLOCKS["control-centre"]).toMatchObject({ chapter: 6, module: "control-centre" });
+    expect(MODULE_TYPES["control-centre"]).toMatchObject({ maxCrew: 0, slots: 0, hardpoints: [] });
+    expect(MODULE_TYPES["control-centre"].draw).toBeGreaterThan(0);
+    expect(CONTROL_CENTRE.boost).toEqual({ output: 1.25, draw: 1.25, wear: 1.25 });
+    expect(CONTROL_CENTRE.economy).toEqual({ output: 0.75, draw: 0.6, wear: 0.5 });
+  });
+});
+
+describe("Partner unlocks (rule R24)", () => {
+  it("give each bloc one chapter 6 unlock at half price and one exclusive, better piece", () => {
+    expect(PARTNER.discount).toBe(0.5);
+    expect(BLOCS.aster.partner).toEqual({ discounted: "greenhouse", exclusive: "closed-loop-recycler" });
+    expect(BLOCS.talon.partner).toEqual({ discounted: "workshop", exclusive: "hardened-life-support" });
+    for (const bloc of ["aster", "talon"] as const) {
+      const { discounted, exclusive } = BLOCS[bloc].partner;
+      expect(UNLOCKS[discounted].chapter).toBe(6);
+      expect(UNLOCKS[exclusive]).toMatchObject({ chapter: 6, bloc });
+      expect(UNLOCKS[exclusive].equipment).toBeDefined();
+    }
+    expect(EQUIPMENT_TYPES["closed-loop-recycler"].recovery).toBe(0.98);
+    expect(EQUIPMENT_TYPES["hardened-life-support"].wearRate).toBe(0.5);
+    expect(EQUIPMENT_TYPES["hardened-life-support"].oxygenPerDay).toBe(EQUIPMENT_TYPES["oxygen-generator"].oxygenPerDay);
+  });
+});
+
+describe("the self-sufficient run (rule R25)", () => {
+  it("is chapter 6's last milestone: 30 orbits without supplies from Earth", () => {
+    expect(CHAPTERS[5]?.milestones.at(-1)).toMatchObject({ kind: "selfSufficient", orbits: 30 });
+    expect(CHAPTERS[5]?.milestones.map((m) => m.kind)).toEqual(["harvested", "harvesterDelivered", "partsMade", "selfSufficient"]);
+  });
+});
+
+describe("fatigue (rule R19)", () => {
+  it("starts at chapter 6's opening, comes sooner on Hard, and slows jobs without stopping them", () => {
+    expect(FATIGUE.orbits.standard).toBe(40);
+    expect(FATIGUE.orbits.hard).toBeLessThan(FATIGUE.orbits.standard);
+    expect(FATIGUE.jobSlowdown).toBeGreaterThan(1);
+    expect(FATIGUE.jobSlowdown).toBeLessThanOrEqual(2);
+    expect(CHAPTERS.findIndex((ch) => ch.opening?.fatigue)).toBe(5);
+  });
+});
+
 describe("the Escalation (rule R17)", () => {
   it("comes 2–8 orbits after the Long run, grounds a bloc's vehicles for 4–8, with a premium on commercial ones; chapter 5 ends on interest held", () => {
     expect(ESCALATION.startOrbits).toEqual({ min: 2, max: 8 });
@@ -501,6 +617,41 @@ describe("costs and launches (rule L1)", () => {
   it("launches arrive by the time the next window opens", () => {
     expect(LAUNCH_TRANSIT_ORBITS).toBeGreaterThan(0);
     expect(LAUNCH_TRANSIT_ORBITS).toBeLessThanOrEqual(LAUNCH_WINDOW_ORBITS);
+    for (const d of Object.values(DIFFICULTIES)) expect(LAUNCH_TRANSIT_ORBITS, d.name).toBeLessThanOrEqual(d.launchWindowOrbits);
+  });
+
+  it("every difficulty is easier on Easy and harder on Hard, lever by lever, with Standard at today's values (R26)", () => {
+    const { easy: e, standard: s, hard: h } = DIFFICULTIES;
+    // Bigger is easier for these; smaller is easier for the rest.
+    for (const k of ["funding", "offlineAfterTicks"] as const) {
+      expect(e[k], k).toBeGreaterThanOrEqual(s[k]);
+      expect(h[k], k).toBeLessThanOrEqual(s[k]);
+    }
+    for (const k of ["launchPrice", "launchWindowOrbits", "debris", "failures", "bursts", "interestFade"] as const) {
+      expect(e[k], k).toBeLessThanOrEqual(s[k]);
+      expect(h[k], k).toBeGreaterThanOrEqual(s[k]);
+    }
+    expect(e.crossingStrikes.max).toBeLessThanOrEqual(s.crossingStrikes.min);
+    expect(h.crossingStrikes.min).toBeGreaterThanOrEqual(s.crossingStrikes.min);
+    expect([s.funding, s.launchPrice, s.debris, s.failures, s.bursts, s.interestFade, s.launchWindowOrbits]).toEqual([1, 1, 1, 1, 1, 1, LAUNCH_WINDOW_ORBITS]);
+    expect(s.crossingStrikes).toEqual(CROSSING.strikes);
+    expect(SCRUBS.odds.easy).toBeLessThanOrEqual(SCRUBS.odds.standard);
+    expect(FATIGUE.orbits.easy).toBeGreaterThanOrEqual(FATIGUE.orbits.standard);
+  });
+
+  it("every orbit type is a multiplier on low Earth orbit, which is all ones; only geostationary draws Relay contracts (R27)", () => {
+    const { LEO } = ORBITS;
+    expect([LEO.launchPrice, LEO.launchWindows, LEO.startingMoney, LEO.radiators, LEO.fatigue, LEO.debris]).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(LEO.relays).toBe(false);
+    expect(LEO.briefing).toEqual([]);
+    for (const [id, o] of Object.entries(ORBITS)) {
+      expect(o.dayFraction, id).toBeGreaterThan(0);
+      expect(o.dayFraction, id).toBeLessThanOrEqual(1);
+      // Windows never come oftener than a launch's transit, on any difficulty.
+      for (const d of Object.values(DIFFICULTIES)) expect(d.launchWindowOrbits * o.launchWindows, id).toBeGreaterThanOrEqual(LAUNCH_TRANSIT_ORBITS);
+      if (id !== "LEO") expect(o.briefing.length, id).toBeGreaterThan(0);
+    }
+    for (const t of CONTRACT_TEMPLATES.filter((t) => t.orbit !== undefined)) expect(ORBITS[t.orbit as keyof typeof ORBITS].relays, t.id).toBe(true);
   });
 });
 
@@ -600,6 +751,8 @@ describe("chapters (rule S2)", () => {
     expect(c.publicInterest).toBeGreaterThan(0);
     expect(c.guide.length).toBeGreaterThan(0);
     for (const step of c.guide) expect(step.text).toMatch(/\.$/);
+    // Every guided step has a check for being done, or the guide sticks on it.
+    expect(guideChecks(_n)).toBe(c.guide.length);
   });
 
   it("a milestone that needs a module only comes once that module can be ordered", () => {

@@ -1,6 +1,7 @@
 // Crew and life support: each pressurised module has its own air, mixed slowly
 // with its neighbours by fans; water is held in tanks shared across each water
 // network. Equipment only works while power says it is running (ADR 0004).
+import { modeFactor } from "./controlCentre";
 import { remembered } from "./memo";
 import {
   CREW,
@@ -85,9 +86,10 @@ function tankOf(station: Station, module: PlacedModule): number {
 }
 
 /** Running equipment in a module, by power's verdict. */
-function runningEquipment(module: PlacedModule, power: PowerReport): EquipmentType[] {
+/** What a running piece makes, scaled by its module's Control centre setting (#240). */
+function runningOutputs(station: Station, module: PlacedModule, power: PowerReport): { e: EquipmentType; k: number }[] {
   const running = power.modules[module.id]?.running.slots ?? [];
-  return module.slots.flatMap((e, i) => (e && running[i] ? [EQUIPMENT_TYPES[e] as EquipmentType] : []));
+  return module.slots.flatMap((e, i) => (e && running[i] ? [{ e: EQUIPMENT_TYPES[e] as EquipmentType, k: modeFactor(station, module, e, "output") }] : []));
 }
 
 /** Air and water in every module and network. Worked out once per station value. */
@@ -196,22 +198,22 @@ export function stepLifeSupport(station: Station, power: PowerReport): Pick<Stat
 
     for (const m of members) {
       const gas = air[m.id];
-      for (const e of runningEquipment(m, power)) {
+      for (const { e, k } of runningOutputs(station, m, power)) {
         if (gas && e.oxygenPerDay) {
           const shortfall = Math.max(0, freshAir(volumeOf(m)).o2 - gas.o2);
-          const made = Math.min(e.oxygenPerDay * DAYS_PER_TICK, shortfall, stored / WATER_PER_KG_OXYGEN);
+          const made = Math.min(e.oxygenPerDay * k * DAYS_PER_TICK, shortfall, stored / WATER_PER_KG_OXYGEN);
           gas.o2 += made;
           stored -= made * WATER_PER_KG_OXYGEN;
         }
         if (gas && e.co2PerDay) {
-          gas.co2 -= Math.min(e.co2PerDay * DAYS_PER_TICK, gas.co2);
+          gas.co2 -= Math.min(e.co2PerDay * k * DAYS_PER_TICK, gas.co2);
           // The scrubber clears smoke too, slowly (#165).
           if (gas.smoke) gas.smoke -= Math.min(SMOKE.scrubPerDay * DAYS_PER_TICK, gas.smoke);
         }
         if (e.waterPerDay && e.recovery) {
           // Several recyclers on one network pool their throughput at their mean recovery.
-          recovery = (recovery * treatable + e.recovery * e.waterPerDay) / (treatable + e.waterPerDay);
-          treatable += e.waterPerDay;
+          recovery = (recovery * treatable + e.recovery * e.waterPerDay * k) / (treatable + e.waterPerDay * k);
+          treatable += e.waterPerDay * k;
         }
       }
     }

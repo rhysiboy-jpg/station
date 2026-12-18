@@ -37,6 +37,7 @@ import {
   MODULE_TYPES,
   type EquipmentTypeId,
   type ModuleTypeId,
+  type OrbitType,
 } from "./content";
 import { randomStream } from "./random";
 import { tightenHold, warmestOf } from "./challenge";
@@ -78,6 +79,10 @@ export interface Capability {
   spareBeds?: number;
   /** An antenna fitted, for a payload's data link. */
   antenna?: boolean;
+  /** The chapter, from which rewards in kind change (#242). Absent is 1. */
+  chapter?: number;
+  /** GB/h its antennas could send beyond what its data makers make (#245). Absent is none. */
+  spareDownlink?: number;
 }
 
 const HOURS_PER_ORBIT = (TICKS_PER_ORBIT * SECONDS_PER_TICK) / 3600;
@@ -111,6 +116,8 @@ export function capabilityOf(station: Station): Capability {
     publicInterest: c?.publicInterest ?? 0,
     spareBeds: Math.max(0, bedsOf(station.modules) - peopleOf(station.modules)),
     antenna: fitted.includes("antenna"),
+    chapter: c?.chapter ?? 1,
+    spareDownlink: Math.max(0, sent - fitted.reduce((sum, e) => sum + (e && does(e, "makes-data") ? ((EQUIPMENT_TYPES[e] as EquipmentType).dataPerHour ?? 0) : 0), 0)),
     ...layoutOf(station),
   };
 }
@@ -313,6 +320,13 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
       met: free >= n,
     };
   },
+  spareDownlink: (_, { cap, step }) => {
+    // One antenna's worth, or two: what it has spare, or a step more (it can order an antenna).
+    const one = (EQUIPMENT_TYPES.antenna as EquipmentType).downlinkPerHour ?? 3;
+    const spare = cap.spareDownlink ?? 0;
+    const n = Math.min(2 * one, Math.max(one, Math.floor(spare / one) * one + (step > 0 ? one : 0)));
+    return { hold: { kind: "spareDownlink", atLeast: n }, blanks: { rate: String(n) }, difficulty: 1 + Math.max(0, n - spare) / one, met: spare >= n };
+  },
   moduleCooler: (demand, { cap, step, draw }) => {
     const module = oneOf(demand.modules, cap, draw);
     const warm = cap.warmest?.[module] ?? NOMINAL_TEMPERATURE;
@@ -447,11 +461,13 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     if (unlock) rewardChoices.push({ kind: "discount", unlock, money: halfMillion(Math.min(UNLOCKS[unlock].price, money * 1.5)) });
     // And one in kind, where it makes sense (#148): supplies; a launch credit on bigger pay; a crew member with a bed spare.
     const inKind: RewardChoice[] = [
-      { kind: "supplies", ...REWARDS_IN_KIND.supplies },
+      // ...but no supplies from chapter 6, where they'd set the self-sufficient run back (#242).
+      ...((cap.chapter ?? 1) < 6 ? [{ kind: "supplies" as const, ...REWARDS_IN_KIND.supplies }] : []),
       ...(money >= REWARDS_IN_KIND.minMoneyForLaunch ? [{ kind: "launch" as const, credit: REWARDS_IN_KIND.launchCredit }] : []),
       ...((cap.spareBeds ?? 0) >= 1 ? [{ kind: "crew" as const }] : []),
     ];
-    rewardChoices.push(inKind[Math.floor(draw() * inKind.length)] as RewardChoice);
+    // In chapter 6, small pay with no bed spare leaves nothing in kind to offer.
+    if (inKind.length > 0) rewardChoices.push(inKind[Math.floor(draw() * inKind.length)] as RewardChoice);
   }
   // A demanding payload from a trusted National or Flagship sponsor may be kept as a Prototype (#148).
   if (host?.kind === "payload" && host.module === "large-payload" && tier !== "local" && level >= 1) {
@@ -591,7 +607,8 @@ function oneOf(modules: ModuleTypeId[], cap: Capability, draw: () => number): Mo
 }
 
 /** Templates a board may draw from in this chapter. */
-export const templatesFor = (chapter: number) => CONTRACT_TEMPLATES.filter((t) => t.fromChapter <= chapter);
+/** The templates offered in a chapter, in an orbit type: a Relay contract only in geostationary (#245). */
+export const templatesFor = (chapter: number, orbit: OrbitType = "LEO") => CONTRACT_TEMPLATES.filter((t) => t.fromChapter <= chapter && (t.orbit === undefined || t.orbit === orbit));
 
 /** The hand-written starters that open the first board. */
 export const starters = (): Contract[] => CONTRACTS.filter((k) => "starter" in k && k.starter);

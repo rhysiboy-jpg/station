@@ -2,10 +2,10 @@
 export { createStation } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecisions } from "./campaign";
-export type { CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
+export type { CampaignRecord, CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
-export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
+export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, launchWindowOrbits, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { atLimitWords, BONUS_WORDS, wishBonus, contractById, endContract, runningLimit } from "./contracts";
 export { fillBoard } from "./board";
@@ -15,6 +15,7 @@ export type { Arrival, Cargo, DockingSpot } from "./docking";
 export { cargoSupplies, dockingPortsFreeAt, dockingSpots, equipmentCount, freeDockingPorts, inWords, needsDockingPort, unloadTicks } from "./docking";
 export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
+export { campaignRecord } from "./chapters";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
 export { hostArrival, hostedModule, type HostRun } from "./hosting";
@@ -32,14 +33,14 @@ export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
 export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
-export { failureOf, offlineWhy } from "./failure";
+export { failureOf, offlineAfterTicks, offlineWhy } from "./failure";
 export { airLevel, co2Level, smokeLevel, foodLevel, levelAbove, levelBelow, o2Level, powerLevel, pressureLevel, temperatureLevel, waterLevel, worseLevel } from "./levels";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
 export { heatOf, heatHeldBack } from "./heat";
 export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
 export { cutOffFromAirOf, networksOf } from "./networks";
 export type { Network } from "./networks";
-export { orbitOf, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
+export { orbitOf, hasEclipse, dayTicks, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
 export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
@@ -118,6 +119,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   RESERVE,
   CREW_ROLES,
   BLOCS,
+  PARTNER,
   BREAKTHROUGH,
   BREAKTHROUGHS,
   WORLD,
@@ -125,12 +127,19 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   RIVALRY,
   type BlocId,
   STAND_DOWN,
+  SCRUBS,
+  FATIGUE,
+  GREENHOUSE,
+  HARVESTER,
+  WORKSHOP,
+  CONTROL_CENTRE,
   PRESSURE_LIMITS,
   LEAKS,
   ATTITUDE,
   DEBRIS,
   REPAIR_SPARES,
   CROSSING,
+  ORBITS,
 } from "./content";
 export type {
   ModuleType,
@@ -143,6 +152,7 @@ export type {
   Resource,
   Priority,
   Difficulty,
+  OrbitLevel,
   Challenge,
   ChallengeId,
   Hold,
@@ -191,8 +201,16 @@ export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./res
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
 export { blocFlagship, breakthroughContract, type BreakthroughState } from "./breakthroughs";
 export { escalating, escalationGrounds, escalationWords, escalationTicksLeft, newEscalation, type EscalationState } from "./escalation";
+export { scrubRoll, scrubsPossible, stepScrubs } from "./scrubs";
 export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
+export { crewMembers, tidyCrew, type CrewMember, type CrewMemberReport } from "./crewRecords";
+export { harvesterReading, stepHarvester, type HarvesterReading } from "./harvester";
+export { isWorkshop, sparesPerOrbitOf, stepWorkshops, whyNotMaking, workshopReading, type WorkshopReading } from "./workshop";
+export { carriesSupplies, resetsRun, runMilestone, runOrbits, runWaitsFor, stepRun } from "./selfSufficient";
+export { controlReaches, hasControlled, isControlled, modeOf, modeReading, setMode, whyNotControlled, type ModeReading, type RunMode } from "./controlCentre";
+export { cropReading, foodPerOrbitOf, stepGreenhouses, whyNotGrowing, type Crop, type CropReading } from "./greenhouse";
+export { crewFatigueIn, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
-export { guideProgress } from "./guide";
+export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";

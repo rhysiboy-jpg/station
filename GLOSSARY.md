@@ -98,6 +98,10 @@ One full trip around Earth, split into **Day** and **Eclipse**. Also the unit ch
 The part of an **Orbit** spent in Earth's shadow, when solar panels make no power.
 _Avoid_: Night (fine in UI text), dark side
 
+**Geostationary orbit**:
+The high orbit a campaign can start in once one campaign has been completed, as against low Earth orbit. No **Eclipse**, dearer and rarer launches, weaker radiators, faster **Fatigue**, less **Debris**, and **Relay contracts**.
+_Avoid_: GEO (fine in code), high orbit
+
 **Downlink**:
 Sending stored data to Earth through an antenna.
 
@@ -120,7 +124,7 @@ A **Module** that has failed past red: it stops working and its crew move to an 
 _Avoid_: Broken, destroyed, dead
 
 **Difficulty**:
-A setting with three levels, Easy, Standard and Hard. In the **Campaign** it scales **Money**, **Launch windows**, **Wear**, **Debris strikes** and damage (**Leaks**, **Fires**), warning grace, and saving (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
+A setting with three levels, Easy, Standard and Hard, chosen when a **Campaign** starts and kept for it; the sandbox offers Standard and Hard. In the Campaign it scales **Money**, launch prices and **Launch windows**, failures from **Wear**, **Debris strikes**, battery bursts, world events, how fast **Public interest** fades, and warning grace; saving will follow (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
 _Avoid_: Mode (the **Sandbox** and **Campaign** are modes)
 
 **Abandoned**:
@@ -233,6 +237,10 @@ _Avoid_: Faction, nation
 **Bloc**:
 A **Partner** that stands for a group of countries, with a rival bloc: working for one lowers the other's **Standing**. Sponsors outside the blocs are neutral.
 _Avoid_: Nation, country, superpower, faction
+
+**Partner exclusive**:
+An **Unlock** of better **Equipment** that one **Bloc** offers only while it's at Favoured **Standing**: the Aster Accord's Closed-loop recycler and the Talon Compact's Hardened life support. Each Bloc also halves the price of one chapter 6 Unlock while Favoured.
+_Avoid_: Bonus item, reward
 
 **Scrutiny**:
 A spell of some **Orbits** when the world turns against a **Bloc** for something it has done, such as a weapons test. While a bloc is under scrutiny, working for it costs **Public interest**, and walking away from its **Contracts** costs no **Standing**. An **Independent review** answers it.
@@ -358,9 +366,17 @@ _Avoid_: Cutscene, mission text
 Reports of what the **Station** has done and how the world reacted, which explain every change in **Public interest**.
 _Avoid_: Log, feed (fine in UI text)
 
+**Fabricator**:
+The **Workshop**'s built-in **Equipment**: it turns **Ore** into **Spare parts** while someone works in the Workshop, and wears, fails and burns like any other piece, but comes only with the module.
+_Avoid_: 3D printer, machine
+
 **Greenhouse**:
 An unlockable **Module** that grows part of the crew's food, using water and power and making a little oxygen.
 _Avoid_: Farm, garden
+
+**Grow lights**:
+The **Greenhouse**'s built-in **Equipment**: they light its crop, draw heavily, and wear, fail and burn like any other piece, but come only with the module.
+_Avoid_: Lamps, LEDs
 
 **Harvester**:
 An unlockable craft that brings ice and **Ore** from a nearby body to the **Station** on a schedule, docking at a free **Docking port**. It isn't flown by the player.
@@ -409,6 +425,10 @@ _Avoid_: Control room, ops centre
 **Funding**:
 The **Money** paid to the **Station** every **Orbit**, set by **Public interest**, on top of what **Contracts** pay.
 _Avoid_: Income, budget, salary
+
+**Grant**:
+**Money** paid once when a **Chapter** opens, for the projects it asks for: chapter 6's pays for becoming **Self-sufficient**.
+_Avoid_: Bonus, gift
 
 **Launch**:
 Delivery of **Modules**, **Equipment** and **Supplies** from Earth, limited by cost, cargo and launch windows.

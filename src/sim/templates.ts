@@ -3,7 +3,7 @@
 // ranges over the contract holds and goals), how long it runs, its titles and
 // several shapes of brief with blanks, and how its reward scales with
 // difficulty. The generator fills one in for the station as it is.
-import type { ContractWork, EquipmentTypeId, Hold, ModuleTypeId, SponsorTier } from "./content";
+import type { ContractWork, EquipmentTypeId, Hold, ModuleTypeId, OrbitType, SponsorTier } from "./content";
 
 /** Who asks: a fictional organisation of this kind. Companies are named for their trade. */
 export type SponsorKind = "agency" | "company" | "university" | "contractor";
@@ -31,7 +31,9 @@ export type Demand =
   /** A Host contract's payload, kept powered, and maybe kept cool and linked to an antenna, for its stay (#147). */
   | { kind: "payload"; cooler: boolean; linked: boolean; demanding?: true }
   /** A Host contract's visitors: as many as spare beds allow, or a step more; half the time with one of these wishes. */
-  | { kind: "visitors"; wishes: Hold[] };
+  | { kind: "visitors"; wishes: Hold[] }
+  /** Antenna downlink kept spare (#245): one antenna's worth, or two. */
+  | { kind: "spareDownlink" };
 
 /**
  * A complication a template's contracts can carry: when it comes (a share of
@@ -76,6 +78,8 @@ export interface ContractTemplate {
   retainer?: true;
   /** Controversial work (#150): offered from chapter 3 at a share rising with public interest, by a contractor. */
   controversial?: true;
+  /** Drawn only in this orbit type (#245): a Relay contract, in geostationary. Absent is any. */
+  orbit?: OrbitType;
 }
 
 export const CONTRACT_TEMPLATES: ContractTemplate[] = [
@@ -441,6 +445,30 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     reward: { base: 4, perDifficulty: 5, perOrbit: 0.5, publicInterest: 1 },
     penaltyShare: 0.3,
     complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [2, 3], payShare: 0.5, texts: ["The vehicle wants more passes: keep the ports free {orbits} orbits longer, for more pay."] }],
+  },
+  {
+    // A Relay contract (#245): only geostationary sees the same patch of Earth all the time.
+    id: "relay",
+    kind: "commercial",
+    work: "service",
+    fromChapter: 1,
+    orbit: "GEO",
+    sponsor: "company",
+    trade: "Telecom",
+    demands: [{ kind: "spareDownlink" }],
+    orbits: [4, 10],
+    titles: ["Signal relay", "Relay service", "Backhaul relay"],
+    briefs: [
+      "Keep {rate} GB/h of antenna downlink spare for {orbits} orbits to relay a ground network's traffic.",
+      "Relay a broadcaster's feeds: leave {rate} GB/h of downlink free for {orbits} orbits.",
+      "A remote network needs a relay: keep {rate} GB/h of downlink spare for {orbits} orbits.",
+    ],
+    reward: { base: 4, perDifficulty: 5, perOrbit: 0.5, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [
+      { kind: "tighter", at: [0.3, 0.6], payShare: 0.5, texts: ["Traffic is up: keep {rate} GB/h spare from now on, for more pay."] },
+      { kind: "extension", at: [0.4, 0.6], orbits: [3, 5], payShare: 0.5, texts: ["The network wants the relay longer: {orbits} orbits more, for more pay."] },
+    ],
   },
   {
     id: "cold-store",

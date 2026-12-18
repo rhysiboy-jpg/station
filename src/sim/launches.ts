@@ -11,6 +11,8 @@ import {
   LAUNCH_VEHICLES,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_WINDOWS_AHEAD,
+  DIFFICULTIES,
+  ORBITS,
   SUPPLY_COSTS,
   type EquipmentType,
   type EquipmentTypeId,
@@ -58,6 +60,8 @@ export interface LaunchOrder {
   booked?: number;
   /** $M of launch credit spent on it (#148), given back if it's cancelled. */
   credit?: number;
+  /** Set once it has been scrubbed and moved to the next window (#234): it's never scrubbed again. */
+  scrubbed?: boolean;
 }
 
 export interface LaunchReport extends LaunchOrder {
@@ -73,13 +77,20 @@ export interface LaunchReport extends LaunchOrder {
   progress: number;
 }
 
-const WINDOW_TICKS = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
+/** What a launch's price and windows depend on: the station's difficulty (#244) and orbit type (#245). */
+export type LaunchTerms = Pick<Station, "difficulty" | "orbit">;
+const STANDARD_LEO: LaunchTerms = { difficulty: "standard", orbit: "LEO" };
+
+/** Orbits between launch windows on this station's difficulty (#244) and orbit type (#245). */
+export const launchWindowOrbits = (station: LaunchTerms): number => DIFFICULTIES[station.difficulty].launchWindowOrbits * ORBITS[station.orbit].launchWindows;
+
 const TRANSIT_TICKS = LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
 
-/** The next `count` launch windows strictly after `tick`. */
-export function launchWindowsAfter(tick: number, count: number): number[] {
-  const first = Math.floor(tick / WINDOW_TICKS) + 1;
-  return Array.from({ length: count }, (_, i) => (first + i) * WINDOW_TICKS);
+/** The next `count` launch windows strictly after `tick`, `orbits` apart. */
+export function launchWindowsAfter(tick: number, count: number, orbits: number = LAUNCH_WINDOW_ORBITS): number[] {
+  const every = orbits * TICKS_PER_ORBIT;
+  const first = Math.floor(tick / every) + 1;
+  return Array.from({ length: count }, (_, i) => (first + i) * every);
 }
 
 
@@ -91,15 +102,19 @@ export function manifestMass(m: Manifest): number {
   );
 }
 
-/** What a launch costs: the vehicle and everything on it, in $M. */
-/** A vehicle's price for this campaign (#173): its maker's discount off when that bloc is Favoured. */
-export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null): number {
-  return LAUNCH_VEHICLES[vehicle].price * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
+/**
+ * A vehicle's price for this campaign (#173): its maker's discount off when that bloc is Favoured, and scaled by
+ * the difficulty (#244) and the orbit type (#245).
+ */
+export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): number {
+  return LAUNCH_VEHICLES[vehicle].price * DIFFICULTIES[on.difficulty].launchPrice * ORBITS[on.orbit].launchPrice * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle));
 }
 
-export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null): number {
+/** What a launch costs: the vehicle and everything on it, in $M. */
+
+export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): number {
   return (
-    vehiclePrice(vehicle, c) +
+    vehiclePrice(vehicle, c, on) +
     equipmentOf(m).reduce((sum, [id, n]) => sum + EQUIPMENT_COSTS[id].price * n, 0) +
     m.food * SUPPLY_COSTS.food.pricePerKg +
     m.water * SUPPLY_COSTS.water.pricePerKg +
@@ -116,9 +131,15 @@ export const arrivalTick = (window: number): number => window + TRANSIT_TICKS;
  * What a launch would cost now (#229): its price less any launch credit won as a reward (#148), which comes off
  * the vehicle; changing a booked launch gives back the credit it used first.
  */
-export function launchQuote(c: CampaignState | null | undefined, vehicle: LaunchVehicleId, manifest: Manifest, old?: LaunchOrder): { price: number; credit: number } {
-  const credit = Math.min((c?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, c));
-  return { price: launchPrice(vehicle, manifest, c) - credit, credit };
+export function launchQuote(
+  c: CampaignState | null | undefined,
+  vehicle: LaunchVehicleId,
+  manifest: Manifest,
+  old?: LaunchOrder,
+  on: LaunchTerms = STANDARD_LEO,
+): { price: number; credit: number } {
+  const credit = Math.min((c?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, c, on));
+  return { price: launchPrice(vehicle, manifest, c, on) - credit, credit };
 }
 
 /** How far `now` is from `start` to `end`, 0 to 1. */
@@ -130,7 +151,7 @@ export function launchReport(station: Station, order: LaunchOrder): LaunchReport
     arrives: arrivalTick(order.window),
     mass: manifestMass(order.manifest),
     status: station.tick < order.window ? "ordered" : "in-flight",
-    progress: progressBetween(order.booked ?? order.window - WINDOW_TICKS, order.window + TRANSIT_TICKS, station.tick),
+    progress: progressBetween(order.booked ?? order.window - launchWindowOrbits(station) * TICKS_PER_ORBIT, order.window + TRANSIT_TICKS, station.tick),
   };
 }
 
@@ -166,9 +187,9 @@ export type VehiclePick = { ok: true; vehicle: LaunchVehicleId } | { ok: false; 
  * campaign pays and never one the Escalation grounds (#223); a manifest
  * nothing can carry is refused with a reason.
  */
-export function cheapestVehicle(manifest: Manifest, c?: CampaignState | null): VehiclePick {
+export function cheapestVehicle(manifest: Manifest, c?: CampaignState | null, on: LaunchTerms = STANDARD_LEO): VehiclePick {
   if (manifestMass(manifest) === 0 && !manifest.crew) return { ok: false, reason: "empty-launch", message: "Put something on the launch first." };
-  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => !escalationGrounds(c, id)).sort((a, b) => vehiclePrice(a, c) - vehiclePrice(b, c));
+  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => !escalationGrounds(c, id)).sort((a, b) => vehiclePrice(a, c, on) - vehiclePrice(b, c, on));
   const fits = ids.find((id) => vehicleCannotCarry(id, manifest) === null);
   if (fits) return { ok: true, vehicle: fits };
   // Only a grounded vehicle could carry it.
@@ -191,6 +212,8 @@ function checkManifest(m: Manifest): Manifest | string {
     if (!(id in EQUIPMENT_TYPES)) return "That launch lists equipment the game doesn't know.";
     // Prototypes are won, never bought (#148).
     if ((EQUIPMENT_TYPES[id as EquipmentTypeId] as EquipmentType).prototype && m.equipment[id as EquipmentTypeId]) return `The ${EQUIPMENT_TYPES[id as EquipmentTypeId].name.toLowerCase()} is a prototype: it can't be ordered.`;
+    // ...and built-in pieces come only with their module (#237, E12).
+    if ((EQUIPMENT_TYPES[id as EquipmentTypeId] as EquipmentType).builtIn && m.equipment[id as EquipmentTypeId]) return `The ${EQUIPMENT_TYPES[id as EquipmentTypeId].name.toLowerCase()} come built into their module: they can't be ordered.`;
     if (n === undefined || n === 0) continue;
     if (!Number.isInteger(n) || n < 0) return "Equipment comes in whole pieces.";
     equipment[id as EquipmentTypeId] = n;
@@ -287,8 +310,8 @@ export function bookLaunch(
   }
   // A bloc's vehicles are grounded through the Escalation (#176).
   if (escalationGrounds(station.campaign, vehicle)) return refuse("escalation", escalationWords(station));
-  if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD).includes(window)) {
-    return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${LAUNCH_WINDOW_ORBITS} orbits.`);
+  if (!launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD, launchWindowOrbits(station)).includes(window)) {
+    return refuse("no-window", `Launches fly in the next ${LAUNCH_WINDOWS_AHEAD} launch windows, every ${launchWindowOrbits(station)} orbits.`);
   }
   // No launch lifts off while the station turns to a new attitude (#157).
   if (c.manoeuvreUntil !== undefined && window < c.manoeuvreUntil) {
@@ -301,7 +324,7 @@ export function bookLaunch(
   }
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
   const creditHeld = c.launchCredit + (old?.credit ?? 0);
-  const { price, credit } = launchQuote(c, vehicle, manifest, old);
+  const { price, credit } = launchQuote(c, vehicle, manifest, old, station);
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 
@@ -313,6 +336,7 @@ export function bookLaunch(
     paid: price,
     booked: old ? (old.booked ?? station.tick) : station.tick,
     ...(credit > 0 ? { credit } : {}),
+    ...(old?.scrubbed ? { scrubbed: true } : {}),
   };
   const launches = old ? c.launches.map((l) => (l.id === old.id ? order : l)) : [...c.launches, order];
   return {

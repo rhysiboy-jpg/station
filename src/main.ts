@@ -19,6 +19,9 @@ import {
   TICKS_PER_SECOND_AT_1X,
   type Command,
   wearRuns,
+  DIFFICULTIES,
+  ORBITS,
+  type OrbitType,
   type Difficulty,
   type EquipmentTypeId,
   type GridCell,
@@ -45,6 +48,7 @@ import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
+import { bindCampaignComplete, geostationaryOpen } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { skipStop } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
@@ -217,6 +221,12 @@ const startScreen = document.getElementById("start") as HTMLElement;
 function showStart(firstVisit: boolean): void {
   (document.getElementById("start-cancel") as HTMLElement).hidden = firstVisit;
   (document.getElementById("start-warning") as HTMLElement).hidden = firstVisit;
+  // Geostationary opens with a first Campaign complete (#245); until then it says what opens it.
+  const geoOpen = geostationaryOpen();
+  const geo = document.querySelector<HTMLInputElement>('#start-geo input') as HTMLInputElement;
+  geo.disabled = !geoOpen;
+  if (!geoOpen && geo.checked) (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"][value="LEO"]') as HTMLInputElement).checked = true;
+  (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
   startScreen.hidden = false;
   document.body.classList.add("starting");
   (document.getElementById("start-sandbox") as HTMLElement).focus();
@@ -231,8 +241,12 @@ function closeStart(): void {
 function startGame(mode: "sandbox" | "campaign"): void {
   closeStart();
   const difficulty = station.campaign ? "standard" : station.difficulty;
+  const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
+  const where = (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"]:checked:not(:disabled)')?.value ?? "LEO") as OrbitType;
   replaceStation(
-    mode === "campaign" ? createCampaign(Math.floor(Math.random() * 2 ** 32)) : { ...createStation(), difficulty },
+    mode === "campaign"
+      ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
+      : { ...createStation(), difficulty },
   );
   say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
@@ -241,7 +255,9 @@ function startGame(mode: "sandbox" | "campaign"): void {
 function replaceStation(next: Station): void {
   station = next;
   document.body.classList.toggle("campaign", next.campaign !== null);
-  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
+  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
+    ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}`
+    : "Sandbox";
   banners.reset(next);
   notices.reset(next);
   time.reset();
@@ -351,7 +367,7 @@ function setTool(next: Tool): void {
  */
 function popupPlaceTaken(mine: "dock" | "crew"): boolean {
   if (tool !== null || time.waiting("briefing")) return true;
-  return shelterPopup.isOpen() || rolesPopup.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
+  return shelterPopup.isOpen() || rolesPopup.isOpen() || completeScreen.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
 }
 
 /** Shows an overlay, or hides it if it is already showing. */
@@ -505,7 +521,8 @@ async function start(): Promise<void> {
     // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
     shelterPopup.render(station);
     rolesPopup.render(station);
-    if (shelterPopup.isOpen() || rolesPopup.isOpen() || time.waiting("briefing")) {
+    completeScreen.render(station);
+    if (shelterPopup.isOpen() || rolesPopup.isOpen() || completeScreen.isOpen() || time.waiting("briefing")) {
       if (dockPopup.isOpen()) dockPopup.close();
       if (crewPopup.isOpen()) crewPopup.close();
     }
@@ -553,6 +570,12 @@ async function start(): Promise<void> {
       },
       refit: (moduleId) => {
         if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
+      },
+      setMode: (moduleId, mode) => {
+        if (run({ type: "set-mode", moduleId, mode })) say(`Set to ${mode === "normal" ? "Normal" : mode === "boost" ? "Boost" : "Economy"}.`);
+      },
+      makeExtinguisher: (moduleId) => {
+        if (run({ type: "queue-make-extinguisher", moduleId })) say("Queued: crew will make an extinguisher.");
       },
       service: (moduleId, mount) => {
         if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
@@ -806,7 +829,7 @@ const dockPopup = bindDockPopup({
     const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     if (!run({ type: "dock", arrivalId, position: spot.position, rotation: spot.rotation })) return false;
     dockPreview = null;
-    say(`The ${arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
+    say(`The ${arrival?.harvester ? "Harvester" : arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
     return true;
   },
   preview: (arrivalId, spot) => {
@@ -820,6 +843,7 @@ const crewPopup = bindCrewPopup({
   bringBack: (id) => time.decisions.bringBack({ kind: "crew", id }),
   putOff: (id) => time.decisions.putOff({ kind: "crew", id }),
   current: () => station,
+  chooseGoingHome: (decisionId, members) => run({ type: "choose-going-home", decisionId, members }),
   decide: (decisionId, sendHome) => {
     const rotation = stationReadings(station).campaign?.decisions.find((d) => d.id === decisionId)?.rotation;
     if (!run({ type: "decide-crew", decisionId, sendHome })) return false;
@@ -851,6 +875,15 @@ const rolesPopup = bindRolesPopup({
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
     say("Roles assigned. New crew bring theirs with them: choose them in the launch planner.");
+    return true;
+  },
+});
+const completeScreen = bindCampaignComplete({
+  pause: () => time.popupOpened("complete", pauseSettingOn()),
+  resume: () => time.popupClosed("complete"),
+  carryOn: () => {
+    if (!run({ type: "carry-on" })) return false;
+    say("Free play: the station is yours. Contracts, wear and Fatigue carry on; there are no more milestones.");
     return true;
   },
 });

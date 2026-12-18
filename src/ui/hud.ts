@@ -4,6 +4,10 @@ import { setText } from "./setText";
 import { heatWhy } from "./contractCards";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
+import { crewLine } from "./fatigueText";
+import { cropLines } from "./cropText";
+import { workshopLines } from "./workshopText";
+import { MODE_NAMES, modeEffect, modeLine } from "./modeText";
 import {
   o2Level,
   mountKey,
@@ -55,6 +59,12 @@ import {
   smokeLevel,
   engineersIn,
   rolesRun,
+  crewFatigueIn,
+  cropReading,
+  workshopReading,
+  modeReading,
+  type RunMode,
+  WORKSHOP,
   scientistsIn,
   type CrewRole,
 } from "../sim";
@@ -225,6 +235,10 @@ export interface InspectorActions {
   /** Queue fighting a fire (#165). */
   fightFire(moduleId: ModuleId): void;
   refit(moduleId: ModuleId): void;
+  /** Set a module to Normal, Boost or Economy through a Control centre (#240). */
+  setMode(moduleId: ModuleId, mode: RunMode): void;
+  /** Queue making an extinguisher in a Workshop (#239). */
+  makeExtinguisher(moduleId: ModuleId): void;
   /** Queue servicing worn equipment (#164). */
   service(moduleId: ModuleId, mount: MountRef): void;
   /** Say why something can't be done, next to the control the player tried. */
@@ -255,6 +269,38 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const what = { docking: "Docking", "hook-up": "Hook-up", unloading: "Unloading", handover: "Handover" }[wait.kind];
     const crewWork = wait.kind === "hook-up" || wait.kind === "unloading";
     html.push(`<p class="small wait">${what} · ${Math.floor(wait.progress * 100)}% · ${crewWork ? `about ${left} of crew work left` : `${left} left`} at 1×</p>`);
+  }
+  // A Greenhouse's crop (#237).
+  const crop = cropReading(station, module.id);
+  if (crop) {
+    const lines = cropLines(crop);
+    html.push(
+      `<h3>Crop</h3><dl class="totals"><dt>Crop</dt><dd data-crop class="${crop.state === "stopped" ? "bad" : ""}">${esc(lines.state)}</dd>` +
+        `<dt>Food</dt><dd>${esc(lines.food)}</dd></dl>` +
+        (lines.warn ? `<p class="small bad">${esc(lines.warn)}</p>` : ""),
+    );
+  }
+  // A Workshop's making (#239).
+  const shop = workshopReading(station, module.id);
+  if (shop) {
+    const lines = workshopLines(shop);
+    const held = station.campaign?.cargo.spares ?? 0;
+    const need = WORKSHOP.extinguisherSpares;
+    html.push(
+      `<h3>Workshop</h3><dl class="totals"><dt>Making</dt><dd data-workshop class="${shop.making ? "" : "bad"}">${esc(lines.state)}</dd>` +
+        `<dt>Ore</dt><dd>${esc(lines.ore)}</dd></dl>` +
+        `<button type="button" data-make-extinguisher ${held < need ? attrs({ why: `An extinguisher takes ${need} kg of spare parts, and the hold has ${Math.floor(held)} kg.` }) : ""}>Make an extinguisher</button>` +
+        `<p class="small muted">Takes ${need} kg of spare parts.</p>`,
+    );
+  }
+  // The Control centre setting (#240).
+  const mode = modeReading(station, module.id);
+  if (mode) {
+    const line = modeLine(mode);
+    const buttons = (["normal", "boost", "economy"] as const)
+      .map((m) => `<button type="button" data-mode="${m}" aria-pressed="${mode.set === m}" title="${esc(modeEffect(m))}"${mode.why && m !== "normal" ? ` ${attrs({ why: `It can't be set: ${mode.why}.` })}` : ""}>${MODE_NAMES[m]}</button>`)
+      .join("");
+    html.push(`<h3>Control</h3><div class="segmented" role="group" aria-label="Control centre setting">${buttons}</div><p class="small ${line.warn ? "bad" : "muted"}" data-mode-line>${esc(line.text)}</p>`);
   }
   if (failure && (failure.offline || failure.level !== "ok")) {
     html.push(`<h3>Status</h3><dl class="totals">`);
@@ -407,6 +453,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       const sci = scientistsIn(module);
       html.push(`<dt>Roles</dt><dd data-roles>${sci} scientist${sci === 1 ? "" : "s"}, ${module.crew - sci} engineer${module.crew - sci === 1 ? "" : "s"}</dd>`);
     }
+    // Fatigue (#236), from chapter 6: who's here, and how long they've been aboard.
+    const aboard = crewFatigueIn(station, module.id);
+    if (aboard.length > 0) {
+      html.push(`<dt>Aboard</dt><dd data-crew-roster>${aboard.map((p) => `<div${p.fatigued ? ' class="fatigued"' : ""}>${esc(crewLine(p))}</div>`).join("")}</dd>`);
+    }
     if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.
     const others = station.modules.filter((m) => m.id !== module.id && m.crew > 0);
@@ -437,6 +488,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "fight-fire") return "fighting a fire";
         if (j.kind === "refit") return "refitting a module";
         if (j.kind === "review") return "on the independent review";
+        if (j.kind === "make-extinguisher") return "making an extinguisher";
         if (j.kind === "repair" || j.kind === "service") {
           return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
         }
@@ -607,6 +659,8 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
   if (d.sendHome !== undefined) return actions.sendHome(moduleId);
   if (d.fightFire !== undefined) return actions.fightFire(moduleId);
   if (d.refit !== undefined) return actions.refit(moduleId);
+  if (d.makeExtinguisher !== undefined) return actions.makeExtinguisher(moduleId);
+  if (d.mode === "normal" || d.mode === "boost" || d.mode === "economy") return actions.setMode(moduleId, d.mode);
   if (d.leakJob !== undefined) return actions.leakJob(moduleId, d.leakJob as "find-leak" | "patch");
   if (d.repair !== undefined) return actions.repair(moduleId, mountIn(d.repair));
   if (d.service !== undefined) return actions.service(moduleId, mountIn(d.service));
@@ -633,7 +687,10 @@ function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipme
       `</li>`
     );
   }
-  const remove = `<button type="button" data-unfit="${key}">Remove</button>`;
+  // Built-in pieces (#237, E12) stay: Remove says why.
+  const remove = (EQUIPMENT_TYPES[equipment] as EquipmentType).builtIn
+    ? `<button type="button" ${attrs({ why: `The ${name.toLowerCase()} are built in: they come with the module and can't be taken out.` })}>Remove</button>`
+    : `<button type="button" data-unfit="${key}">Remove</button>`;
   const wear = wearRuns(station) && (EQUIPMENT_TYPES[equipment] as EquipmentType).shields === undefined ? wearOf(station, moduleId, mount) : null;
   if (wear === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
   const level = wear >= WEAR.safeBelow ? "warn" : "muted";
