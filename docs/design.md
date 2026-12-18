@@ -15,6 +15,20 @@ A browser game about designing a space station in grounded, near-future sci-fi. 
 
 Each **Chapter** of the campaign has at least one goal that only a layout change can meet: its new systems must press on where things go, not only on choices in menus. The campaign's autopilot shows it, by failing that goal with the station it built in the chapter before (decided 2026-12-04, after the design critique found chapter 5 needed none).
 
+## Inspirations
+
+**Planetbase** (Madruga Works, 2015) is an inspiration, not a model: Orbitwright is its own game, and copies none of its content, names, art, buildings or rules. What it inspired is a feeling. In a base where every module is joined to the next, layout decides whether the colony breathes, and a self-sufficient base is the long goal. Orbitwright takes that feeling into orbit and goes its own way: an economy of sponsors, contracts and public interest; engineering detail (heat, power shedding, pressure, wear, data); orbital mechanics (eclipse, launch windows, attitude); and authored chapters in place of a single sandbox goal.
+
+What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, read on 2026-12-18), and what it means for us:
+
+- **Praised: the early game's stakes.** "More fun in early game when stakes are high and your colony can fail." A quick rush to build, then "something small that needs your attention before it becomes a big problem." Ours: chapters 1 and 2 keep money tight, and warnings come before anything fails (grace before **Offline**).
+- **Praised: a calm, readable loop.** Relaxed sessions, a clean interface "where most mechanics have a visible reason." Ours: pause and speed controls, overlays, and every refusal saying why.
+- **Top complaint: colonist AI.** Colonists starve beside food, block doors, and leave the injured lying. Ours: crew are counts in modules, not walkers. Jobs are worked in a fixed, visible order, so a death is always a layout or planning failure the player can see. This is a reason to keep "Individual walking crew" deferred.
+- **Complaint: a repetitive late game and too little content.** Past the early game, the loop is balancing resources as the population grows. Ours: each chapter adds a system that presses on layout, and Campaign complete leads to geostationary orbit and Free play. Free play is where this risk lives.
+- **Complaint: small layout changes can collapse the colony, and connections are confusing.** Ours: Hard's cut networks are opt-in, the bottleneck overlay shows what a module carries, and a broken hold or warning names its cause.
+- **Complaint: disasters compound into total loss.** Ours: a seeded threat budget paces strikes, the crossing is announced in advance, and Easy turns off all damage but the first leak and fire, which teach.
+- **Asked for: more management detail.** Players want building usage, per-colonist needs, and why things happen. Ours: the inspector's readouts and the Ledger. More per-crew detail would help as **Fatigue** and crew records grow.
+
 ## Player and structure
 
 - **Role:** architect and engineer, with a light tycoon layer. Crew and money are pressures on the layout, not the main event.
