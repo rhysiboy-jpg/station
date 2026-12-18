@@ -37,6 +37,7 @@ import {
   GREENHOUSE,
   HARVESTER,
   WORKSHOP,
+  CONTROL_CENTRE,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -488,6 +489,16 @@ describe("the Workshop (rule R22)", () => {
     expect(EQUIPMENT_TYPES.fabricator.sparesPerOrbit).toBe(5);
     expect(WORKSHOP.extinguisherSpares).toBe(10);
     expect(CHAPTERS[5]?.milestones[2]).toMatchObject({ kind: "partsMade" });
+  });
+});
+
+describe("the Control centre (rule R23)", () => {
+  it("is a chapter 6 unlock with no crew and no slots; Boost and Economy scale output, draw and wear", () => {
+    expect(UNLOCKS["control-centre"]).toMatchObject({ chapter: 6, module: "control-centre" });
+    expect(MODULE_TYPES["control-centre"]).toMatchObject({ maxCrew: 0, slots: 0, hardpoints: [] });
+    expect(MODULE_TYPES["control-centre"].draw).toBeGreaterThan(0);
+    expect(CONTROL_CENTRE.boost).toEqual({ output: 1.25, draw: 1.25, wear: 1.25 });
+    expect(CONTROL_CENTRE.economy).toEqual({ output: 0.75, draw: 0.6, wear: 0.5 });
   });
 });
 

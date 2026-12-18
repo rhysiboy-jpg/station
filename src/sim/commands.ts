@@ -1,3 +1,4 @@
+import { setMode, type ModeRejection, type RunMode } from "./controlCentre";
 import { pressureLevel, pressureOf } from "./leaks";
 import { sealedApart, toggleHatch, type HatchRejection } from "./hatches";
 import { shelterCrew, type ShelterRejection } from "./crossing";
@@ -99,6 +100,8 @@ export type Command =
   | { type: "toggle-hatch"; hatch: string; seal?: ModuleId }
   /** Choose which side of the station faces forward (#157): free the first time, a paid manoeuvre after. */
   | { type: "set-attitude"; attitude: Attitude }
+  /** Run a module's output equipment at Normal, Boost or Economy, through a Control centre (#240). */
+  | { type: "set-mode"; moduleId: ModuleId; mode: RunMode }
   /** Shelter crew in the escape vehicles for a pass of the debris crossing (#160). */
   | { type: "shelter" }
   | { type: "undo" };
@@ -130,6 +133,7 @@ export type RejectionReason =
   | MountRejection
   | HatchRejection
   | AttitudeRejection
+  | ModeRejection
   | ShelterRejection
   | "sealed"
   | "no-way"
@@ -272,6 +276,8 @@ function applyOne(station: Station, command: Command): CommandResult {
       return withNothingDisplaced(toggleHatch(station, command.hatch, command.seal));
     case "set-attitude":
       return withNothingDisplaced(setAttitude(station, command.attitude));
+    case "set-mode":
+      return withNothingDisplaced(setMode(station, command.moduleId, command.mode));
     case "shelter":
       return withNothingDisplaced(shelterCrew(station));
     case "undo":

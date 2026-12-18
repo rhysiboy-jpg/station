@@ -30,6 +30,8 @@ export interface PlacedModule extends Placement {
   visitors?: number;
   /** How many of its crew are scientists (#172), from chapter 5; the rest are engineers. Never more than its crew. */
   scientists?: number;
+  /** Boost or Economy, set through a Control centre (#240); absent for Normal. */
+  mode?: "boost" | "economy";
 }
 
 /** A challenge in progress or finished on this station. */

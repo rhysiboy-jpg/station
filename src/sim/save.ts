@@ -204,6 +204,8 @@ function readModule(value: unknown, index: number): PlacedModule {
     ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
     // Crew roles (#172); older saves and the sandbox have none.
     ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `modules.${index}.scientists`) }),
+    // A Control centre setting (#240).
+    ...(m.mode === "boost" || m.mode === "economy" ? { mode: m.mode } : {}),
   };
 }
 

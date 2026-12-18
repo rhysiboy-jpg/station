@@ -554,6 +554,9 @@ async function start(): Promise<void> {
       refit: (moduleId) => {
         if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
       },
+      setMode: (moduleId, mode) => {
+        if (run({ type: "set-mode", moduleId, mode })) say(`Set to ${mode === "normal" ? "Normal" : mode === "boost" ? "Boost" : "Economy"}.`);
+      },
       makeExtinguisher: (moduleId) => {
         if (run({ type: "queue-make-extinguisher", moduleId })) say("Queued: crew will make an extinguisher.");
       },

@@ -3,6 +3,7 @@
 // wear before then. Failures are rolled on a seeded generator of their own,
 // so contracts and debris don't shift them. Never in the sandbox or challenges,
 // and never before chapter 4: wear only runs once the campaign has a failure state.
+import { modeFactor } from "./controlCentre";
 import { BURST, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
@@ -195,7 +196,8 @@ export function stepWear(station: Station, power: PowerReport): Station {
         if (!equipment || !wears(equipment) || !on[index]) return;
         const key = mountKey(module.id, { kind, index });
         if (damaged.includes(key)) return;
-        const now = Math.min(1, (wear[key] ?? 0) + PER_TICK);
+        // Boost wears it faster, Economy slower (#240).
+        const now = Math.min(1, (wear[key] ?? 0) + PER_TICK * modeFactor(tidied, module, equipment, "wear"));
         wear[key] = now;
         // A battery can Burst (#166): damaged, and a fire in its module.
         if (holding) return;

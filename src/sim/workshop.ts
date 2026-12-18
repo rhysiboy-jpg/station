@@ -3,6 +3,7 @@
 // member is in the Workshop. "Make an extinguisher" is a job there (jobs.ts).
 // Campaign only: in the sandbox the fabricator just draws power.
 import { EQUIPMENT_TYPES, type EquipmentType } from "./content";
+import { modeFactor } from "./controlCentre";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -35,7 +36,8 @@ export function stepWorkshops(station: Station, power: PowerReport): Station {
   let made = 0;
   for (const m of station.modules) {
     if (!isWorkshop(m) || whyNotMaking(station, m, power) !== undefined) continue;
-    const kg = Math.min(ore, sparesPerOrbitOf(m) / TICKS_PER_ORBIT);
+    // Boost or Economy through a Control centre (#240).
+    const kg = Math.min(ore, (sparesPerOrbitOf(m) * (m.slots[0] ? modeFactor(station, m, m.slots[0], "output") : 1)) / TICKS_PER_ORBIT);
     ore -= kg;
     made += kg;
   }

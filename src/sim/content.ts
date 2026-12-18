@@ -292,6 +292,32 @@ export const MODULE_TYPES = {
     maxCrew: 1,
     heatCapacity: 1200,
   },
+  // The Control centre (#240): racks of flight computers that run the station's systems harder or gentler. No
+  // room for crew: it's worked from anywhere aboard, over the data network.
+  "control-centre": {
+    name: "Control centre",
+    short: "CTRL",
+    width: 1,
+    height: 2,
+    pressurised: false,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0 },
+    volume: 0,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 0,
+    heatCapacity: 600,
+  },
   truss: {
     name: "Truss segment",
     short: "TRUSS",
@@ -816,6 +842,12 @@ export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 
  * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
  * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
  */
+/** The Control centre (#240, R23): what Boost and Economy multiply, for equipment with an output. */
+export const CONTROL_CENTRE = {
+  boost: { output: 1.25, draw: 1.25, wear: 1.25 },
+  economy: { output: 0.75, draw: 0.6, wear: 0.5 },
+} as const;
+
 /** The Workshop (#239, R22): Spare parts a "Make an extinguisher" job takes, in kg. Its rate is the fabricator's `sparesPerOrbit`. */
 export const WORKSHOP = { extinguisherSpares: 10 } as const;
 
@@ -1312,6 +1344,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   greenhouse: { mass: 14000, price: 70 },
   // A lab-sized machine shop (#239).
   workshop: { mass: 12000, price: 60 },
+  // Racks of computers on a short frame (#240).
+  "control-centre": { mass: 5000, price: 40 },
   truss: { mass: 6000, price: 25 },
   // Like the ISS's Quest airlock, about 6 tonnes.
   airlock: { mass: 6000, price: 30 },
@@ -1890,7 +1924,7 @@ export interface Unlock {
   equipment?: EquipmentTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1964,6 +1998,15 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 45,
     orbits: 5,
     module: "workshop",
+  },
+  // Chapter 6 (#240): systems run harder or gentler.
+  "control-centre": {
+    name: "Control centre",
+    description: "A module that sets each module on its data network to Normal, Boost or Economy. Boost: life support, recyclers, Greenhouses and Workshops make 25% more, drawing and wearing 25% more. Economy: 25% less, drawing 40% less and wearing half as fast.",
+    chapter: 6,
+    price: 30,
+    orbits: 4,
+    module: "control-centre",
   },
 };
 

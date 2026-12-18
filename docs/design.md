@@ -718,6 +718,8 @@ Built (#238): the **Harvester**, as rule R21, a chapter 6 unlock with no module 
 
 Built (#239): the **Workshop**, as rule R22, a chapter 6 unlock ($45M, 5 orbits). A 2×2 pressurised module with one crew place whose single slot holds its built-in **Fabricator** (2 kW, E12). While the fabricator runs and someone is in it, it turns **Ore** from the hold into **Spare parts**, kg for kg, 5 kg an orbit; the inspector shows what it's making, the ore left (and how many orbits of work that is) and why it has stopped. "Make an extinguisher" in its inspector queues a half-orbit job that takes 10 kg of Spare parts now (back if cancelled) and puts an **Extinguisher** in the hold. Chapter 6's third milestone is the first spare part made, with a guide step "Build a Workshop" (done once one is joined with someone in it).
 
+Built (#240): the **Control centre**, as rule R23, a chapter 6 unlock ($30M, 4 orbits). A 1×2 unpressurised module with no crew and no slots that draws 0.4 kW. Any module on the data network of a working Control centre (hooked up, online) that holds equipment with an output (making air, recycling water, growing food, making spare parts) gets a Control row in its inspector: Normal, Boost or Economy, saved with the module. Boost scales that equipment's output, power draw and wear by 1.25; Economy by 0.75, 0.6 and 0.5. Racks, antennas, power and cooling are never changed. Off the network, or with the Control centre offline or gone, a module runs at Normal and the inspector says why. No milestone or guide step: it's a tool, not a goal.
+
 ## Deferred
 
 Revisit after the prototype has been played:

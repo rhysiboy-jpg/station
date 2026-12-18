@@ -5,6 +5,7 @@
 // A full orbit without power or water kills the crop, which starts again.
 // Campaign only: in the sandbox the grow lights just draw power.
 import { EQUIPMENT_TYPES, GREENHOUSE, MODULE_TYPES, type EquipmentType } from "./content";
+import { modeFactor } from "./controlCentre";
 import { networksOf } from "./networks";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -82,7 +83,8 @@ export function stepGreenhouses(station: Station, power: PowerReport): Station {
       }
       const grown = was.grown + 1;
       if (grown >= FIRST && (grown - FIRST) % TICKS_PER_ORBIT === 0) {
-        food += foodPerOrbitOf(m);
+        // Boost or Economy through a Control centre (#240).
+        food += foodPerOrbitOf(m) * (m.slots[0] ? modeFactor(station, m, m.slots[0], "output") : 1);
         if (harvests === 0) news.push(`First harvest: the Greenhouse's crop is grown. From now on it puts ${foodPerOrbitOf(m)} kg of food in the hold every orbit, enough for about 2 crew.`);
         harvests += 1;
       }

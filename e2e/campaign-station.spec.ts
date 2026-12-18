@@ -1087,3 +1087,21 @@ test("in chapter 6, the inspector shows a Workshop at work, and queues an exting
   await page.locator("#inspector [data-make-extinguisher]").click();
   await expect(await win(page, "jobs")).toContainText("Make an extinguisher in the workshop");
 });
+
+test("in chapter 6, a Control centre lets a Workshop run at Boost, set in its inspector (#240)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // A Workshop below the life support module, and a Control centre below the Workshop.
+  const id = start.nextModuleId;
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 };
+  const centre = newModule(id + 1, { type: "control-centre", position: { x: 2, y: 8 }, rotation: 0 });
+  const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m));
+  const station: Station = { ...start, nextModuleId: id + 2, modules: [...modules, shop, centre], campaign: { ...c, chapter: 6, fatigueSince: 0, cargo: { ...c.cargo, ore: 40 } } };
+  await load(page, station, "control.json");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector h2")).toHaveText("Workshop");
+  await expect(page.locator("#inspector [data-mode-line]")).toContainText("Running at Normal");
+  await page.locator('#inspector [data-mode="boost"]').click();
+  await expect(page.locator('#inspector [data-mode="boost"]')).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#inspector [data-mode-line]")).toContainText("Running at Boost. Output +25%");
+});

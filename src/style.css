@@ -124,6 +124,8 @@ html, body {
 .notice button:hover,
 .ticker:hover { border-color: var(--accent); }
 .panel button[aria-pressed="true"] { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
+/* The Control centre setting (#240): three buttons in a row, the one chosen pressed. */
+.segmented { display: flex; gap: 4px; }
 
 .panel small, kbd { font-size: 10px; color: var(--muted); font-family: inherit; }
 
