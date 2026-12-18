@@ -134,11 +134,11 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await expect(planner.locator("h4").first()).toHaveText("Crew");
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: "More: Crew" }).click();
-  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew capsule: carries \d crew\.$/);
+  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
   await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
-  await expect((await win(page, "launches"))).toContainText("Crew capsule");
+  await expect((await win(page, "launches"))).toContainText("Crew vehicle");
 });
 
 test("in a campaign, the launch plan stays while Contracts is open or the window is closed, until it's ordered or cleared (#125, #126)", async ({ page }) => {
@@ -538,7 +538,7 @@ test("Skip to next stops at the crossing's warning; its prompt can't be skipped 
   await expect(prompt).toBeVisible();
   await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
   await page.locator("#skip-next").click();
-  await expect(page.locator("#message")).toContainText("Can't skip ahead: A pop-up is waiting for an answer.");
+  await expect(page.locator("#message")).toContainText("Can't skip ahead: A Decision is waiting for an answer.");
   await prompt.getByRole("button", { name: "Keep working" }).click();
   await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
 });

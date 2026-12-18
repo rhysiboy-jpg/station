@@ -85,7 +85,9 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
     } else {
       title.textContent = "Dock the cargo ship";
       const parts = cargo ? cargoSupplies(cargo) : [];
-      const supplies = parts.length > 0 ? `Its ${inWords(parts)} go to the hold as soon as it docks. ` : "";
+      // "30 kg of food goes", "2 extinguishers go", "food and water go".
+      const many = parts.length > 1 || (cargo?.extinguishers ?? 0) > 1;
+      const supplies = parts.length > 0 ? `Its ${inWords(parts)} ${many ? "go" : "goes"} to the hold as soon as it docks. ` : "";
       const unload = pieces > 0 ? `Crew then unload its ${pieces} piece${pieces === 1 ? "" : "s"} of equipment, and it leaves, freeing the port.` : "It leaves soon after it docks, freeing the port.";
       text.textContent = `${supplies}${unload}`;
     }
