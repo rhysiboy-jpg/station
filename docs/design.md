@@ -801,7 +801,7 @@ Free play after Campaign complete kept the board, wear, damage and Fatigue runni
   3. **Cut the cord:** 100 orbits in a row with no supplies from Earth.
   4. **Even hand:** both blocs at trusted or better at once, held for 10 orbits. Both at favoured would be close to impossible with rivalry.
   5. **Well rested:** 50 orbits with no crew fatigued.
-  6. **Firehose:** 500 GB sent to Earth within 10 orbits.
+  6. **Firehose:** 200 GB sent to Earth within 10 orbits (about a dish fed by four full labs; 500 GB was beyond any station, a dish alone sending about 300 GB in 10 orbits).
   7. **Grand hotel:** 8 visitors hosted at once.
   8. **Weathered it:** a whole debris season with no module going offline.
 - **Eras:** each lasts 50 orbits, announced 10 orbits ahead in news and Mission, as the crossing is. They're drawn in a seeded order from a deck of six, with quiet gaps of 0 to 20 orbits between them. They rotate and never stack: variety, not decline.

@@ -634,6 +634,10 @@ export interface EquipmentType {
   sparesPerOrbit?: number;
   /** The Exercise kit (#254): how many crew one kit keeps fit, while it runs. */
   exercisesCrew?: number;
+  /** The Deep-space dish (#256, R32): it takes two hardpoints on one face, the one it's fitted on and the other beside it. */
+  spans?: 2;
+  /** The Deep-space dish (#256, R32): once the station has an attitude, it fits and runs only on a flank face. */
+  flankOnly?: true;
   /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
   builtIn?: true;
   /** How fast it wears against a standard piece (#241): Hardened life support wears at half. Absent is 1. */
@@ -718,6 +722,9 @@ export const EQUIPMENT_TYPES = {
   // An Exercise kit (#254), from Free play once developed: a treadmill, a cycle and a resistance rig, like the
   // ISS's T2, CEVIS and ARED in one rack. Each keeps 3 crew fit; it shakes the module, so it upsets labs nearby.
   "exercise-kit": { name: "Exercise kit", shortName: "Exercise", short: "GYM", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
+  // The Deep-space dish (#256, R32), Free play's: a big high-gain antenna across two hardpoints of a flank face,
+  // its 3 kW of heat shed by a radiator on its own module.
+  "deep-space-dish": { name: "Deep-space dish", shortName: "Dish", short: "DISH", mount: "external", draw: 3, priority: 4, downlinkPerHour: 20, spans: 2, flankOnly: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -816,6 +823,7 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "hardened-life-support": 30,
   // Free play (#254): moving parts, so it wears sooner than a rack.
   "exercise-kit": 20,
+  "deep-space-dish": 30,
 };
 
 /**
@@ -963,7 +971,7 @@ export const BLOCS: Record<BlocId, Bloc> = {
     short: "Aster Accord",
     voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.",
     rival: "talon",
-    partner: { discounted: "greenhouse", exclusive: "closed-loop-recycler" },
+    partner: { discounted: "greenhouse", exclusive: "closed-loop-recycler", capstone: "deep-space-dish" },
   },
   talon: {
     name: "the Talon Compact",
@@ -979,8 +987,8 @@ export const BLOCS: Record<BlocId, Bloc> = {
  * difficulty and orbit. Each is judged on one reading: met once it reaches `target` (held for `heldOrbits` orbits,
  * if it has them). Meeting one moves public interest by `publicInterest`, with its `news`, and pays no money.
  */
-export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered" | "crewRested";
-export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it" | "well-rested";
+export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered" | "crewRested" | "sentIn10Orbits";
+export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it" | "well-rested" | "firehose";
 export interface Ambition {
   id: AmbitionId;
   name: string;
@@ -1049,6 +1057,15 @@ export const AMBITIONS: readonly Ambition[] = [
     heldOrbits: 50,
     publicInterest: 10,
     news: "Well rested: fifty orbits and nobody aboard worn out. Doctors call it a model for long stays.",
+  },
+  {
+    id: "firehose",
+    name: "Firehose",
+    goal: "200 GB sent to Earth within 10 orbits.",
+    reading: "sentIn10Orbits",
+    target: 200,
+    publicInterest: 10,
+    news: "Firehose: 200 GB sent home in ten orbits. Ground stations are queueing to take the station's data.",
   },
 ];
 
@@ -1702,6 +1719,8 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   // Built into the Workshop (#239), likewise.
   fabricator: { mass: 500, price: 6 },
   "exercise-kit": { mass: 300, price: 2 },
+  // A dish a few metres across, with its drive and feed: about a light cargo vehicle's load.
+  "deep-space-dish": { mass: 1200, price: 25 },
   // Partner exclusives (#241): dearer than the pieces they improve on.
   "closed-loop-recycler": { mass: 550, price: 8 },
   "hardened-life-support": { mass: 600, price: 8 },
@@ -2309,7 +2328,7 @@ export interface Unlock {
   freePlay?: true;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit" | "centrifuge";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit" | "centrifuge" | "deep-space-dish";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -2430,6 +2449,15 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     orbits: 12,
     module: "spin-hub",
     alsoModule: "centrifuge-ring",
+    freePlay: true,
+  },
+  "deep-space-dish": {
+    name: "Deep-space dish",
+    description: "A big dish across two hardpoints of a flank face, sending up to 20 GB/h to Earth. It draws 3 kW, and runs only with a radiator on its module to shed the heat.",
+    chapter: 6,
+    price: 150,
+    orbits: 8,
+    equipment: "deep-space-dish",
     freePlay: true,
   },
 };

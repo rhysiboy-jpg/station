@@ -65,11 +65,37 @@ function cellsInUse(modules: PlacedModule[]): Map<string, CellUser> {
     hardpointPositionsOf(m).forEach((position, index) => {
       const equipment = m.hardpoints[index];
       if (!equipment) return;
-      const f = facingCell(position);
-      used.set(`${f.x},${f.y}`, { moduleId: m.id, index, equipment });
+      for (const f of cellsOfPiece(m, index, equipment, position)) used.set(`${f.x},${f.y}`, { moduleId: m.id, index, equipment });
     });
   }
   return used;
+}
+
+/**
+ * The hardpoint a two-hardpoint piece (#256, R32) also takes when fitted on this one: the module's other hardpoint
+ * on the same face, the nearest if there are more. Undefined if the face has no other.
+ */
+export function spanPartner(module: PlacedModule, index: number): number | undefined {
+  const positions = hardpointPositionsOf(module);
+  const own = positions[index];
+  if (!own) return undefined;
+  const others = positions
+    .map((p, i) => ({ p, i }))
+    .filter(({ p, i }) => i !== index && p.side === own.side)
+    .sort((a, b) => Math.abs(a.p.x - own.x) + Math.abs(a.p.y - own.y) - (Math.abs(b.p.x - own.x) + Math.abs(b.p.y - own.y)));
+  return others[0]?.i;
+}
+
+/** The cells a piece fitted on a hardpoint takes: the one it faces, and for a two-hardpoint piece its partner's too. */
+function cellsOfPiece(module: PlacedModule, index: number, equipment: EquipmentTypeId, position = hardpointPositionsOf(module)[index]): GridCell[] {
+  if (!position) return [];
+  const cells = [facingCell(position)];
+  if ((EQUIPMENT_TYPES[equipment] as EquipmentType).spans === 2) {
+    const partner = spanPartner(module, index);
+    const at = partner === undefined ? undefined : hardpointPositionsOf(module)[partner];
+    if (at) cells.push(facingCell(at));
+  }
+  return cells;
 }
 
 /** Equipment lost because a module was placed over its hardpoint. */
@@ -86,11 +112,14 @@ function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = ne
   return hardpointPositionsOf(module).map((position, index) => {
     const facing = facingCell(position);
     const user = inUse.get(`${facing.x},${facing.y}`);
+    const equipment = module.hardpoints[index] ?? null;
+    // A two-hardpoint piece (#256) is blocked when a module covers either of its cells.
+    const cells = equipment ? cellsOfPiece(module, index, equipment, position) : [facing];
     return {
       ...position,
       index,
-      equipment: module.hardpoints[index] ?? null,
-      blocked: occupied.has(`${facing.x},${facing.y}`),
+      equipment,
+      blocked: cells.some((c) => occupied.has(`${c.x},${c.y}`)),
       taken: user !== undefined && !(user.moduleId === module.id && user.index === index),
       inEnvelope: envelope.has(`${facing.x},${facing.y}`),
     };
@@ -133,8 +162,9 @@ export function claimedCells(station: Station): Set<string> {
   for (const job of station.campaign?.jobs ?? []) {
     if (job.kind !== "install" || job.mount?.kind !== "hardpoint") continue;
     const module = station.modules.find((m) => m.id === job.moduleId);
-    const f = module && hardpointFacing(module, job.mount.index);
-    if (f) cells.add(`${f.x},${f.y}`);
+    if (!module) continue;
+    const pieces = job.equipment ? cellsOfPiece(module, job.mount.index, job.equipment) : [hardpointFacing(module, job.mount.index)];
+    for (const f of pieces) if (f) cells.add(`${f.x},${f.y}`);
   }
   return cells;
 }
@@ -195,6 +225,8 @@ export function fitEquipment(
   if (mount.kind === "hardpoint" && hardpointsOf(station, module)[mount.index]?.inEnvelope) {
     return { ok: false, reason: "blocked", message: SPIN_ENVELOPE_HARDPOINT };
   }
+  const wide = mount.kind === "hardpoint" ? wideMountProblem(station, module, mount.index, equipment) : null;
+  if (wide) return { ok: false, reason: "blocked", message: wide };
   const user = mount.kind === "hardpoint" ? cellUserFacing(station, module, mount.index) : undefined;
   if (user) {
     const owner = station.modules.find((m) => m.id === user.moduleId);
@@ -229,4 +261,44 @@ function withMount(module: PlacedModule, mount: MountRef, equipment: EquipmentTy
   const list = [...module[key]];
   list[mount.index] = equipment;
   return { ...module, [key]: list };
+}
+
+const FLANK_OF: Record<string, readonly string[]> = { north: ["east", "west"], south: ["east", "west"], east: ["north", "south"], west: ["north", "south"] };
+
+/** Whether a hardpoint is on a flank face for the station's attitude (#256): any face while it has none. */
+export function onFlank(station: Station, module: PlacedModule, index: number): boolean {
+  const attitude = station.campaign?.attitude;
+  const side = hardpointPositionsOf(module)[index]?.side;
+  return attitude === undefined || side === undefined || (FLANK_OF[attitude] ?? []).includes(side);
+}
+
+/**
+ * Why the Deep-space dish (#256, R32), or another two-hardpoint or flank-only piece, can't be fitted on this
+ * hardpoint; null if it can, or if it's an ordinary piece.
+ */
+export function wideMountProblem(station: Station, module: PlacedModule, index: number, equipment: EquipmentTypeId): string | null {
+  const type = EQUIPMENT_TYPES[equipment] as EquipmentType;
+  const name = type.name;
+  if (type.flankOnly && !onFlank(station, module, index)) {
+    return `The ${name.toLowerCase()} goes only on a flank face: this one faces ${station.campaign?.attitude === hardpointPositionsOf(module)[index]?.side ? "forward, into debris" : "backward"}, so the dish would point along the station.`;
+  }
+  if (type.spans !== 2) return null;
+  const partner = spanPartner(module, index);
+  if (partner === undefined) return `The ${name.toLowerCase()} takes two hardpoints on one face, and this face has only one. A truss's long side has two.`;
+  const states = hardpointsOf(station, module);
+  const p = states[partner];
+  if (!p || p.equipment || p.blocked || p.inEnvelope || (p.taken && cellUserFacing(station, module, partner)?.moduleId !== module.id)) {
+    return `The ${name.toLowerCase()} takes two hardpoints on one face: the other one on this face isn't free.`;
+  }
+  return null;
+}
+
+/** Why a fitted dish (#256, R32) isn't running: off a flank face, or no radiator on its module. Null if it may run. */
+export function wideIdleReason(station: Station, module: PlacedModule, index: number): string | null {
+  const equipment = module.hardpoints[index];
+  const type = equipment ? (EQUIPMENT_TYPES[equipment] as EquipmentType) : undefined;
+  if (!type?.flankOnly && type?.spans !== 2) return null;
+  if (type.flankOnly && !onFlank(station, module, index)) return "its face isn't a flank face for this attitude";
+  const radiator = module.hardpoints.some((e, i) => i !== index && e !== null && (EQUIPMENT_TYPES[e] as EquipmentType).rejects !== undefined && !station.damaged.includes(mountKey(module.id, { kind: "hardpoint", index: i })));
+  return radiator ? null : "it needs a radiator on this module to shed its heat";
 }

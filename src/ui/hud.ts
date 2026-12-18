@@ -15,6 +15,7 @@ import {
   co2Level,
   temperatureLevel,
   moduleWaitsOf,
+  wideIdleReason,
   cutOffFromAirOf,
   sealedOff,
   BATTERY_FLOORS,
@@ -601,7 +602,10 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       const where = `${sideName[h.side]} face`;
       if (h.equipment) {
         const running = power?.running.hardpoints[h.index];
-        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, equipmentNote(h.equipment, power, running), ` <small>${where}</small>`));
+        // The Deep-space dish (#256): off a flank face, or with no radiator beside it, it doesn't run.
+        const idle = wideIdleReason(station, module, h.index);
+        const note = idle ? ` <br><small class="bad" data-dish-idle>Off: ${esc(idle)}</small>` : equipmentNote(h.equipment, power, running);
+        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, note, ` <small>${where}</small>`));
       } else if (h.blocked) {
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
       } else if (h.inEnvelope) {

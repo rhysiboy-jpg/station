@@ -30,7 +30,7 @@ The Campaign complete record keeps what was met.
 9. As a player, I want "Cut the cord": 100 orbits in a row with no supplies from Earth. It should count the same way as chapter 6's self-sufficient run.
 10. As a player, I want "Even hand": both blocs at trusted or better at once, held for 10 orbits, so that rivalry becomes a balancing puzzle.
 11. As a player, I want "Well rested": 50 orbits with no crew fatigued.
-12. As a player, I want "Firehose": 500 GB sent to Earth within 10 orbits.
+12. As a player, I want "Firehose": 200 GB sent to Earth within 10 orbits.
 13. As a player, I want "Grand hotel": 8 visitors hosted at once.
 14. As a player, I want "Weathered it": a whole debris season era with no module going offline.
 15. As a player on any difficulty or in either orbit, I want the same eight Ambitions with the same targets, so that a record means the same everywhere.

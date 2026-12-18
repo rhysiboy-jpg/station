@@ -520,7 +520,8 @@ describe("the Control centre (rule R23)", () => {
 describe("Partner unlocks (rule R24)", () => {
   it("give each bloc one chapter 6 unlock at half price and one exclusive, better piece", () => {
     expect(PARTNER.discount).toBe(0.5);
-    expect(BLOCS.aster.partner).toEqual({ discounted: "greenhouse", exclusive: "closed-loop-recycler" });
+    // The Aster Accord's Free play capstone (#256): the Deep-space dish.
+    expect(BLOCS.aster.partner).toEqual({ discounted: "greenhouse", exclusive: "closed-loop-recycler", capstone: "deep-space-dish" });
     // The Talon Compact's Free play capstone (#255): the Centrifuge, discounted the same way.
     expect(BLOCS.talon.partner).toEqual({ discounted: "workshop", exclusive: "hardened-life-support", capstone: "centrifuge" });
     for (const bloc of ["aster", "talon"] as const) {

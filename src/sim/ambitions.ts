@@ -21,6 +21,8 @@ export interface LateGameState {
   heldSince?: Partial<Record<AmbitionId, number>>;
   /** The eras (#253): absent only in a save from before them, which gets them on loading. */
   eras?: EraState;
+  /** GB sent to Earth so far, at each of the last 10 orbits' starts, oldest first (#256): Firehose's window. */
+  sent?: number[];
 }
 
 export interface AmbitionProgress {
@@ -42,7 +44,7 @@ export function startLateGame(station: Station): Station {
   if (!c?.complete?.freePlay) return station;
   // A late game from before the eras (#253) gets them now.
   if (c.late) return c.late.eras ? station : { ...station, campaign: { ...c, late: { ...c.late, eras: newEras(station) } } };
-  return { ...station, campaign: { ...c, late: { since: station.tick, met: [], eras: newEras(station) }, complete: { ...c.complete, ambitions: c.complete.ambitions ?? [], freePlayOrbits: c.complete.freePlayOrbits ?? 0 } } };
+  return { ...station, campaign: { ...c, late: { since: station.tick, met: [], eras: newEras(station), sent: [station.downlinked] }, complete: { ...c.complete, ambitions: c.complete.ambitions ?? [], freePlayOrbits: c.complete.freePlayOrbits ?? 0 } } };
 }
 
 /** Lab modules with at least one rack working now: powered and tended. */
@@ -71,6 +73,9 @@ function reading(station: Station, power: PowerReport, r: AmbitionReading): numb
       return c.late.eras?.weathered ?? 0;
     case "crewRested":
       return crewOf(station.modules) > 0 && !c.members.some((p) => isFatigued(station, p)) ? 1 : 0;
+    case "sentIn10Orbits":
+      // Sent since the oldest of the last 10 orbits' starts (#256): none counted before Free play.
+      return c.late.sent?.[0] === undefined ? 0 : Math.max(0, station.downlinked - c.late.sent[0]);
   }
 }
 
@@ -95,6 +100,8 @@ function progressWords(station: Station, power: PowerReport, a: Ambition): strin
       if (tired > 0) return `${tired} crew fatigued`;
       return value < a.target ? "no crew aboard" : `${heldOrbits(station, a)} of ${a.heldOrbits ?? 0} orbits with no one fatigued`;
     }
+    case "sentIn10Orbits":
+      return `${Math.floor(value)} of ${a.target} GB sent in the last 10 orbits`;
     case "debrisSeasonsWeathered": {
       if (!eraDeck(station.difficulty).some((e) => e.id === "debris-season")) return `no debris seasons on ${station.difficulty === "easy" ? "Easy" : "this difficulty"}`;
       const cur = station.campaign?.late?.eras?.current;
@@ -144,7 +151,10 @@ export function stepAmbitions(station: Station, power: PowerReport): Station {
   }
   const freePlayOrbits = Math.floor((station.tick - late.since) / TICKS_PER_ORBIT);
   const heldSame = JSON.stringify(heldSince) === JSON.stringify(late.heldSince ?? {});
-  if (metNow.length === 0 && heldSame && freePlayOrbits === c.complete.freePlayOrbits) return station;
+  // Firehose's window (#256): at each orbit's start, what has been sent so far, kept for the last 10 orbits.
+  const newOrbit = station.tick % TICKS_PER_ORBIT === 0;
+  const sent = newOrbit ? [...(late.sent ?? []), station.downlinked].slice(-10) : late.sent;
+  if (metNow.length === 0 && heldSame && !newOrbit && freePlayOrbits === c.complete.freePlayOrbits) return station;
 
   let interest = c.publicInterest;
   const news = metNow.map((a) => {
@@ -163,7 +173,7 @@ export function stepAmbitions(station: Station, power: PowerReport): Station {
       publicInterest: interest,
       peakInterest: Math.max(c.peakInterest ?? 0, interest),
       news: news.length > 0 ? [...c.news, ...news] : c.news,
-      late: { ...rest, met, ...(Object.keys(heldSince).length > 0 ? { heldSince } : {}) },
+      late: { ...rest, met, ...(Object.keys(heldSince).length > 0 ? { heldSince } : {}), ...(sent ? { sent } : {}) },
       complete: { ...c.complete, ambitions: [...(c.complete.ambitions ?? []), ...metNow.map((a) => ({ id: a.id, orbit }))], freePlayOrbits },
     },
   };

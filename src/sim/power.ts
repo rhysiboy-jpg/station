@@ -6,7 +6,7 @@ import { remembered, rememberedBy } from "./memo";
 import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, MODULE_TYPES, type Priority } from "./content";
 import { addLimits, FlowGraph, limitFlows, type ArcHandle } from "./flow";
 import { connectionLimitsOf, networksOf, type ConnectionLimit, type Network } from "./networks";
-import type { MountRef } from "./equipment";
+import { wideIdleReason, type MountRef } from "./equipment";
 import { isOffline, moduleById, type ModuleId, type PlacedModule, type Station } from "./station";
 import { orbitOf, SECONDS_PER_TICK } from "./time";
 
@@ -117,9 +117,10 @@ function loadsOf(station: Station, module: PlacedModule): Load[] {
   if (isOffline(station, module.id)) return [];
   // Damaged equipment (#158, #164) draws nothing and does nothing until repaired.
   // Equipment that draws nothing (solar panels, batteries, shielding) is never shed (Rule E4, #215): it isn't a load.
+  // A Deep-space dish (#256) off a flank face or with no radiator on its module doesn't run either.
   const fitted = (list: (keyof typeof EQUIPMENT_TYPES | null)[], kind: MountRef["kind"]): Load[] =>
     list.flatMap((e, index) =>
-      e && EQUIPMENT_TYPES[e].draw > 0 && !isDamaged(station, module.id, index, kind) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw * modeFactor(station, module, e, "draw"), mount: { kind, index } }] : [],
+      e && EQUIPMENT_TYPES[e].draw > 0 && !isDamaged(station, module.id, index, kind) && (kind === "slot" || wideIdleReason(station, module, index) === null) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw * modeFactor(station, module, e, "draw"), mount: { kind, index } }] : [],
     );
   const equipment = [...fitted(module.slots, "slot"), ...fitted(module.hardpoints, "hardpoint")];
   // A stable sort keeps slot-then-hardpoint order within each tier.

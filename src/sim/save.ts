@@ -481,6 +481,8 @@ const CAMPAIGN: Fields<Campaign> = {
           weathered: optional(wholeNumber),
         }),
       ),
+      // Firehose's window (#256): none in older saves.
+      sent: optional(list(amount)),
     }),
   ),
   // The Harvester (#238): none until it's developed.

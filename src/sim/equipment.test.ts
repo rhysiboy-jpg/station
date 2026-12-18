@@ -51,6 +51,7 @@ describe("equipment types", () => {
       "hardened-life-support": "internal",
       // Free play (#254).
       "exercise-kit": "internal",
+      "deep-space-dish": "external",
     });
   });
 });
