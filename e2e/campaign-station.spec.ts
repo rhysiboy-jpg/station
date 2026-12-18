@@ -1058,3 +1058,15 @@ test("in chapter 6, the inspector shows a Greenhouse's crop and its built-in gro
   await expect(page.locator("#inspector")).toContainText("Grow lights");
   await expect(page.locator("#inspector")).toContainText("0.23 kg of food an orbit");
 });
+
+test("in chapter 6, Launches shows the Harvester waiting to dock, with its countdown (#238)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const developed: Station = { ...start, campaign: { ...c, chapter: 6, fatigueSince: 0, developed: [...c.developed, "harvester"] } };
+  // Six orbits on, the Harvester has arrived and is waiting for a port.
+  const station = advance(developed, 6 * TICKS_PER_ORBIT + 1);
+  await load(page, station, "harvester.json");
+  const launches = await win(page, "launches");
+  await expect(launches.locator("[data-harvester]")).toContainText("Waiting to dock: it leaves in");
+  await expect(launches).toContainText("Harvester");
+});

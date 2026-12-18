@@ -85,6 +85,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R20. The Greenhouse** (#237) is in data (`GREENHOUSE`, the `greenhouse` module and its built-in `grow-lights`), never in code. It's a chapter 6 **Unlock**, developed for **Money**, then launched, docked and hooked up like any module. It holds no crew and has no slots to fill: its one slot holds its **Grow lights**, a built-in piece of **Equipment** that can't be ordered, installed or removed, and that wears, fails, catches fire and is serviced like any other. The grow lights draw heavily (so its place on the power and thermal networks matters) and grow a crop: while they run and there's water on the Greenhouse's water network, the crop grows, takes water and gives a little oxygen and takes in some CO2. The first crop takes `GREENHOUSE.firstCropOrbits` (4) orbits; after that food lands in the **Cargo hold** every orbit, enough for about 2 crew. A crop that goes `GREENHOUSE.dieAfterOrbits` (1) full orbit without power or water dies and starts again, with news. **[tested]**
 
+**R21. The Harvester** (#238) is in data (`HARVESTER`), never in code. It's a chapter 6 **Unlock** with no module, developed for **Money**. From the moment it's developed it arrives every `HARVESTER.everyOrbits` (6) orbits, an uncrewed craft waiting like any spacecraft for the player to dock it at a free **Docking port**. Docked, its `HARVESTER.water` (60 kg of water, as ice) and `HARVESTER.ore` (40 kg of **Ore**) go to the **Cargo hold** at once, and it leaves shortly after. Left waiting `HARVESTER.waitOrbits` (1) orbit, it leaves without delivering, with news. Its deliveries come from space, never from Earth: they're never a supplies launch. **[tested]**
+
 ## Modules
 
 | Rule | |

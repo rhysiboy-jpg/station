@@ -26,6 +26,8 @@ export interface Cargo {
   spares?: number;
   /** Extinguishers (#165), by the unit; none if absent. */
   extinguishers?: number;
+  /** Ore, kg (#238): only the Harvester brings it. */
+  ore?: number;
   equipment: Partial<Record<EquipmentTypeId, number>>;
 }
 
@@ -47,6 +49,10 @@ export interface Arrival {
   visitors?: number;
   /** A kept payload module (BEAM, #148): the robotic arm re-berths it at a module port, slowly. */
   reberth?: true;
+  /** The Harvester (#238): a cargo ship from a nearby body, not a launch. */
+  harvester?: true;
+  /** The tick it gives up waiting for a port and leaves with its cargo (the Harvester, #238). */
+  leavesAt?: number;
 }
 
 /**
@@ -80,6 +86,8 @@ export interface Delivery {
   leavesAt?: number;
   /** A crew rotation's capsule, until it has docked. */
   rotation?: boolean;
+  /** The Harvester (#238). */
+  harvester?: true;
 }
 
 export const equipmentCount = (equipment: Cargo["equipment"]) => Object.values(equipment).reduce((sum: number, n) => sum + (n ?? 0), 0);
@@ -145,7 +153,10 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
         ...(arrival.scientists && c.roles ? { roles: { ...c.roles, scientists: c.roles.scientists + Math.min(arrival.scientists, arrival.crew ?? 0) } } : {}),
         deliveries:
           arrival.cargo || arrival.rotation
-            ? [...c.deliveries, { moduleId: module.id, cargo: arrival.cargo ?? { food: 0, water: 0, equipment: {} }, ...(arrival.rotation ? { rotation: true } : {}) }]
+            ? [
+                ...c.deliveries,
+                { moduleId: module.id, cargo: arrival.cargo ?? { food: 0, water: 0, equipment: {} }, ...(arrival.rotation ? { rotation: true } : {}), ...(arrival.harvester ? { harvester: true as const } : {}) },
+              ]
             : c.deliveries,
       },
     },
@@ -197,10 +208,16 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
  * A cargo ship's supplies, in words, one per kind it carries (#227): "40 kg of food", "2 extinguishers".
  * Only what it has: the news, the dock pop-up and the inspector all read this.
  */
-export function cargoSupplies(cargo: Pick<Cargo, "food" | "water" | "spares" | "extinguishers">): string[] {
+export function cargoSupplies(cargo: Pick<Cargo, "food" | "water" | "spares" | "extinguishers" | "ore">): string[] {
   const kg = (n: number | undefined, what: string) => ((n ?? 0) > 0 ? [`${Math.round(n ?? 0)} kg of ${what}`] : []);
   const units = cargo.extinguishers ?? 0;
-  return [...kg(cargo.food, "food"), ...kg(cargo.water, "water"), ...kg(cargo.spares, "spare parts"), ...(units > 0 ? [`${units} ${units === 1 ? "extinguisher" : "extinguishers"}`] : [])];
+  return [
+    ...kg(cargo.food, "food"),
+    ...kg(cargo.water, "water"),
+    ...kg(cargo.spares, "spare parts"),
+    ...(units > 0 ? [`${units} ${units === 1 ? "extinguisher" : "extinguishers"}`] : []),
+    ...kg(cargo.ore, "ore"),
+  ];
 }
 
 /** Words as a list: "a", "a and b", "a, b and c". */
@@ -211,11 +228,13 @@ const addTo = (hold: Cargo, cargo: Partial<Cargo>): Cargo => {
   for (const [id, n] of Object.entries(cargo.equipment ?? {}) as [EquipmentTypeId, number][]) equipment[id] = (equipment[id] ?? 0) + n;
   const spares = (hold.spares ?? 0) + (cargo.spares ?? 0);
   const extinguishers = (hold.extinguishers ?? 0) + (cargo.extinguishers ?? 0);
+  const ore = (hold.ore ?? 0) + (cargo.ore ?? 0);
   return {
     food: hold.food + (cargo.food ?? 0),
     water: hold.water + (cargo.water ?? 0),
     ...(spares > 0 ? { spares } : {}),
     ...(extinguishers > 0 ? { extinguishers } : {}),
+    ...(ore > 0 ? { ore } : {}),
     equipment,
   };
 };
@@ -254,13 +273,19 @@ export function finishDocking(station: Station): { station: Station; news: strin
       const rest: Delivery = { moduleId: m.id, cargo: { food: 0, water: 0, equipment: cargo.equipment }, ...(unload ? {} : { leavesAt: station.tick + CARGO_SHIP.leaveTicks }) };
       next = {
         ...next,
-        campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
+        campaign: {
+          ...c,
+          cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0, ore: cargo.ore ?? 0 }),
+          deliveries: [...c.deliveries.filter((d) => d !== delivery), { ...rest, ...(delivery?.harvester ? { harvester: true as const } : {}) }],
+          // A Harvester delivery counted (#238).
+          ...(delivery?.harvester && c.harvester ? { harvester: { ...c.harvester, delivered: c.harvester.delivered + 1 } } : {}),
+        },
       };
       if (unload) next = withUnload(next, m.id, unloadTicks(cargo.equipment));
       const aboard = cargoSupplies(cargo);
       const hold = aboard.length > 0 ? `${inWords(aboard)} went to the hold` : "";
       news.push(
-        `The cargo ship has docked: ` +
+        `The ${delivery?.harvester ? "Harvester" : "cargo ship"} has docked: ` +
           (unload ? `${hold ? `${hold}, and ` : ""}its equipment is waiting to be unloaded.` : `${hold ? `${hold}. ` : ""}It will leave shortly.`),
       );
       continue;
@@ -313,7 +338,7 @@ export function departShips(station: Station): { station: Station; news: string[
       const m = station.modules.find((x) => x.id === d.moduleId);
       if (m && isPayload(m.type)) return "The visiting payload has left, freeing its docking port.";
       if (m?.hostFor !== undefined) return "The visitors have gone home in their spacecraft, freeing its docking port.";
-      return "The cargo ship has left, freeing its docking port.";
+      return d.harvester ? "The Harvester has left, freeing its docking port. It's back in a few orbits." : "The cargo ship has left, freeing its docking port.";
     }),
   };
 }

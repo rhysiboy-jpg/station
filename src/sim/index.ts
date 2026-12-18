@@ -128,6 +128,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   SCRUBS,
   FATIGUE,
   GREENHOUSE,
+  HARVESTER,
   PRESSURE_LIMITS,
   LEAKS,
   ATTITUDE,
@@ -198,8 +199,9 @@ export { scrubRoll, scrubsPossible, stepScrubs } from "./scrubs";
 export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
 export { crewMembers, tidyCrew, type CrewMember, type CrewMemberReport } from "./crewRecords";
+export { harvesterReading, stepHarvester, type HarvesterReading } from "./harvester";
 export { cropReading, foodPerOrbitOf, stepGreenhouses, whyNotGrowing, type Crop, type CropReading } from "./greenhouse";
 export { crewFatigueIn, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
-export { guideProgress } from "./guide";
+export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";

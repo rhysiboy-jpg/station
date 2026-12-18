@@ -780,6 +780,12 @@ export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number 
  */
 export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 2, oxygenPerDay: 0.4, co2PerDay: 0.5 } as const;
 
+/**
+ * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
+ * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
+ */
+export const HARVESTER = { everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 } as const;
+
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 
@@ -1845,7 +1851,7 @@ export interface Unlock {
   equipment?: EquipmentTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1903,6 +1909,14 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     orbits: 5,
     module: "greenhouse",
   },
+  // Chapter 6 (#238): water and ore from space.
+  harvester: {
+    name: "Harvester",
+    description: `An uncrewed craft that brings ${HARVESTER.water} kg of water (as ice) and ${HARVESTER.ore} kg of ore every ${HARVESTER.everyOrbits} orbits. Keep a docking port free for it.`,
+    chapter: 6,
+    price: 35,
+    orbits: 4,
+  },
 };
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
@@ -1946,6 +1960,8 @@ export type Milestone =
   | { kind: "breakthrough"; label: string }
   /** A first harvest from a Greenhouse (#237). */
   | { kind: "harvested"; label: string }
+  /** A first Harvester delivery (#238). */
+  | { kind: "harvesterDelivered"; label: string }
   /**
    * Public interest held at this many points or more for this many orbits in a row (#176); with
    * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
@@ -2094,10 +2110,14 @@ export const CHAPTERS: Chapter[] = [
       "Long stays are now part of the job, and they wear people down. From today the station keeps count of how long each of your crew has been aboard: past a point they're fatigued and work slower, until a crew rotation sends them home.",
     ],
     // More milestones arrive with the Harvester and Workshop (#238 onwards) and the run (#242).
-    milestones: [{ kind: "harvested", label: "Harvest a first crop from a Greenhouse" }],
+    milestones: [
+      { kind: "harvested", label: "Harvest a first crop from a Greenhouse" },
+      { kind: "harvesterDelivered", label: "Take a first Harvester delivery" },
+    ],
     publicInterest: 10,
     guide: [
       { title: "Develop the Greenhouse", text: "Open Research and develop the Greenhouse. Then order one in the Launches planner, dock it and let crew hook it up. Give it power, cooling and water: its first crop takes 4 orbits." },
+      { title: "Keep a port free", text: "Open Research and develop the Harvester. Every 6 orbits it brings water and ore: dock it at a free docking port when it asks, or after an orbit it leaves with nothing." },
       { title: "Watch for Fatigue", text: "Click a module with crew: the inspector lists who is aboard and for how many orbits. Past the limit they're marked fatigued and their jobs go slower." },
       { title: "Rotate the tired", text: "In the Launches planner, add crew and tick Crew rotation. When they dock, the Crew rotation Decision lists the old crew, most fatigued first: pick who goes home." },
     ],

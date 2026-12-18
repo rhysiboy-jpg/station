@@ -806,7 +806,7 @@ const dockPopup = bindDockPopup({
     const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     if (!run({ type: "dock", arrivalId, position: spot.position, rotation: spot.rotation })) return false;
     dockPreview = null;
-    say(`The ${arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
+    say(`The ${arrival?.harvester ? "Harvester" : arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
     return true;
   },
   preview: (arrivalId, spot) => {

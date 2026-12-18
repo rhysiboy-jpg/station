@@ -35,6 +35,7 @@ import {
   SCRUBS,
   FATIGUE,
   GREENHOUSE,
+  HARVESTER,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -53,6 +54,7 @@ import {
   CREW_ROLES,
   RIVALRY,
   CONTRACT_TEMPLATES,
+  guideChecks,
 } from "./index";
 
 const modules = Object.entries(MODULE_TYPES) as [string, ModuleType][];
@@ -466,6 +468,15 @@ describe("the Greenhouse (rule R20)", () => {
   });
 });
 
+describe("the Harvester (rule R21)", () => {
+  it("is a chapter 6 unlock with no module, arriving every 6 orbits with water and ore and waiting an orbit", () => {
+    expect(UNLOCKS.harvester.chapter).toBe(6);
+    expect(UNLOCKS.harvester.module).toBeUndefined();
+    expect(HARVESTER).toEqual({ everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 });
+    expect(CHAPTERS[5]?.milestones[1]).toMatchObject({ kind: "harvesterDelivered" });
+  });
+});
+
 describe("fatigue (rule R19)", () => {
   it("starts at chapter 6's opening, comes sooner on Hard, and slows jobs without stopping them", () => {
     expect(FATIGUE.orbits.standard).toBe(40);
@@ -652,6 +663,8 @@ describe("chapters (rule S2)", () => {
     expect(c.publicInterest).toBeGreaterThan(0);
     expect(c.guide.length).toBeGreaterThan(0);
     for (const step of c.guide) expect(step.text).toMatch(/\.$/);
+    // Every guided step has a check for being done, or the guide sticks on it.
+    expect(guideChecks(_n)).toBe(c.guide.length);
   });
 
   it("a milestone that needs a module only comes once that module can be ordered", () => {

@@ -337,6 +337,9 @@ const CAMPAIGN: Fields<Campaign> = {
         visitors: optional(wholeNumber),
         // A kept module to re-berth (#148).
         reberth: flag,
+        // The Harvester (#238).
+        harvester: flag,
+        leavesAt: optional(wholeNumber),
       }),
     ),
     () => [],
@@ -373,7 +376,7 @@ const CAMPAIGN: Fields<Campaign> = {
   nextDecisionId: absentAs(wholeNumber, () => 1),
   // Campaigns saved before cargo ships have nothing aboard what's docked.
   deliveries: absentAs(
-    list(shape<Campaign["deliveries"][number]>({ moduleId: wholeNumber, cargo: readCargoAt, leavesAt: optional(wholeNumber), rotation: flag })),
+    list(shape<Campaign["deliveries"][number]>({ moduleId: wholeNumber, cargo: readCargoAt, leavesAt: optional(wholeNumber), rotation: flag, harvester: flag })),
     () => [],
   ),
   // Campaigns saved before chapters and unlocks are in chapter 1 with nothing developed.
@@ -430,6 +433,8 @@ const CAMPAIGN: Fields<Campaign> = {
   // Greenhouses (#237): none before chapter 6.
   crops: optional(recordOf(shape<Crop>({ grown: wholeNumber, dry: wholeNumber }))),
   harvests: optional(wholeNumber),
+  // The Harvester (#238): none until it's developed.
+  harvester: optional(shape<NonNullable<CampaignState["harvester"]>>({ nextAt: wholeNumber, delivered: wholeNumber })),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),
@@ -518,6 +523,8 @@ function readCargoAt(value: unknown, field: string): CampaignState["cargo"] {
     ...(c.spares === undefined ? {} : { spares: amount(c.spares, `${field}.spares`) }),
     // Extinguishers (#165): none in older saves.
     ...(c.extinguishers === undefined ? {} : { extinguishers: wholeNumber(c.extinguishers, `${field}.extinguishers`) }),
+    // Ore (#238): none in older saves.
+    ...(c.ore === undefined ? {} : { ore: amount(c.ore, `${field}.ore`) }),
     equipment,
     // Worn pieces in the hold (#230): older saves have none, so every held piece is unworn.
     ...(c.worn === undefined ? {} : { worn: readHeldWear(c.worn, `${field}.worn`) }),

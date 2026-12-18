@@ -115,6 +115,8 @@ function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
   if (c.chapter >= 3 || (c.cargo.spares ?? 0) > 0) cargo.push(`<dt>Spare parts</dt><dd>${(c.cargo.spares ?? 0).toFixed(0)} kg</dd>`);
   // Extinguishers (#165) from chapter 4.
   if (c.chapter >= 4 || (c.cargo.extinguishers ?? 0) > 0) cargo.push(`<dt>Extinguishers</dt><dd>${c.cargo.extinguishers ?? 0}</dd>`);
+  // Ore (#238), from the Harvester, for the Workshop.
+  if ((c.cargo.ore ?? 0) > 0 || c.chapter >= 6) cargo.push(`<dt>Ore</dt><dd data-ore>${Math.floor(c.cargo.ore ?? 0)} kg</dd>`);
   cargo.push(`</dl>`);
   const next = document.createElement("div");
   next.innerHTML = cargo.join("");

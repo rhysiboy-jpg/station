@@ -2,7 +2,7 @@
 // crew capsule), it lists the free docking ports. Pointing at one previews
 // where the spacecraft would sit; picking one docks it there. "Later" leaves it
 // waiting in orbit, and Dock… in Launches brings the pop-up back.
-import { cargoSupplies, dockingSpots, inWords, equipmentCount, isPayload, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
+import { cargoSupplies, dockingSpots, TICKS_PER_ORBIT, inWords, equipmentCount, isPayload, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
 
 export interface DockPopupActions {
   current(): Station;
@@ -82,6 +82,12 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
     } else if (arrival.crew) {
       title.textContent = "Dock the new crew's escape vehicle";
       text.textContent = `${arrival.crew} new crew are waiting in orbit. Their escape vehicle stays docked, so it keeps its docking port.`;
+    } else if (arrival.harvester) {
+      // The Harvester (#238): it waits an orbit, then leaves with its cargo.
+      title.textContent = "Dock the Harvester";
+      const parts = cargo ? cargoSupplies(cargo) : [];
+      const left = arrival.leavesAt === undefined ? "" : ` If it isn't docked by orbit ${Math.floor(arrival.leavesAt / TICKS_PER_ORBIT) + 1}, it leaves with it.`;
+      text.textContent = `The Harvester has brought ${inWords(parts)} from a nearby body: it goes to the hold as soon as it docks, and the Harvester leaves soon after, freeing the port.${left}`;
     } else {
       title.textContent = "Dock the cargo ship";
       const parts = cargo ? cargoSupplies(cargo) : [];

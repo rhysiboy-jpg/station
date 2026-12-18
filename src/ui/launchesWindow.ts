@@ -4,6 +4,7 @@
 import {
   arrivalTick,
   fatigueRuns,
+  harvesterReading,
   dockingPortsFreeAt,
   isSpacecraft,
   LAUNCH_VEHICLES,
@@ -21,6 +22,7 @@ import {
 import { money } from "./contractCards";
 import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { esc } from "./html";
+import { harvesterLine } from "./harvesterText";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
 import type { CampaignActions } from "./campaignPanels";
@@ -183,9 +185,17 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
           `</div>`,
       );
     }
+    // The Harvester (#238): its countdown, and a warning when no docking port is free.
+    const harvester = harvesterReading(station);
+    if (harvester) {
+      const line = harvesterLine(harvester);
+      launches.push(
+        `<div class="launch" data-harvester><span>Harvester<br /><small>${esc(line.text)}</small>${line.warn ? `<br /><small class="warn">${esc(line.warn)}</small>` : ""}</span></div>`,
+      );
+    }
     for (const a of c.arrivals) {
       launches.push(
-        `<div class="launch arrived"><span>${MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
+        `<div class="launch arrived"><span>${a.harvester ? "Harvester" : MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
           `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
       );
     }

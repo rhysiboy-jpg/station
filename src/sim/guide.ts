@@ -41,6 +41,16 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
       (s.campaign?.breakthrough?.running?.step ?? 0) > 0 ||
       (s.campaign?.breakthrough?.delivered.length ?? 0) > 0,
   ],
+  // Chapter 6 (#236–#238): a Greenhouse joined, a first Harvester delivery, the first Fatigue, and a rotation ordered.
+  [
+    (s) => s.modules.some((m) => m.type === "greenhouse" && !m.attachment),
+    (s) => (s.campaign?.harvester?.delivered ?? 0) > 0,
+    (s) => s.campaign?.fatigueNoticed === true,
+    (s) =>
+      (s.campaign?.launches.some((l) => l.manifest.rotation) ?? false) ||
+      (s.campaign?.decisions.some((d) => d.rotation) ?? false) ||
+      (s.campaign?.deliveries.some((d) => d.rotation) ?? false),
+  ],
 ];
 
 /**
@@ -61,3 +71,6 @@ export function guideProgress(station: Station): { step: number; waiting: boolea
   const ready = GUIDE_WAITS[chapter]?.[step];
   return { step, waiting: ready !== undefined && !ready(station) };
 }
+
+/** How many of a chapter's guided steps have a check for being done: every one should (#238). */
+export const guideChecks = (chapter: number): number => GUIDE_DONE[chapter - 1]?.length ?? 0;
