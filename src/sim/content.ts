@@ -584,6 +584,8 @@ export interface EquipmentType {
   sparesPerOrbit?: number;
   /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
   builtIn?: true;
+  /** How fast it wears against a standard piece (#241): Hardened life support wears at half. Absent is 1. */
+  wearRate?: number;
 }
 
 // Power figures are first estimates to balance from (design doc: start from
@@ -627,6 +629,29 @@ export const EQUIPMENT_TYPES = {
     priority: 2,
     recovery: 0.9,
     waterPerDay: 12,
+  },
+  // Partner exclusives (#241, R24), developed only while their bloc is Favoured. A closed-loop recycler
+  // reaches the top of ISS-class recovery; hardened life support is built to last.
+  "closed-loop-recycler": {
+    name: "Closed-loop recycler",
+    shortName: "Closed loop",
+    short: "LOOP",
+    mount: "internal",
+    draw: 0.9,
+    priority: 2,
+    recovery: 0.98,
+    waterPerDay: 12,
+  },
+  "hardened-life-support": {
+    name: "Hardened life support",
+    shortName: "Hardened O2",
+    short: "HO2",
+    mount: "internal",
+    draw: 1.5,
+    priority: 1,
+    oxygenPerDay: 3.6,
+    co2PerDay: 4.4,
+    wearRate: 0.5,
   },
   "lab-rack": { name: "Lab rack", short: "LAB", mount: "internal", draw: 1, priority: 4, dataPerHour: 1 },
   "data-storage": { name: "Data storage", short: "DATA", mount: "internal", draw: 0.05, priority: 4, dataStorage: 20 },
@@ -731,6 +756,9 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "grow-lights": 20,
   // Built into the Workshop (#239).
   fabricator: 20,
+  // Partner exclusives (#241), as the pieces they improve on.
+  "closed-loop-recycler": 30,
+  "hardened-life-support": 30,
 };
 
 /**
@@ -866,11 +894,28 @@ export interface Bloc {
   /** How it speaks: a line for its news. */
   voice: string;
   rival: BlocId;
+  /** Partner unlocks (#241, R24): the chapter 6 unlock it discounts at Favoured, and its exclusive. */
+  partner: { discounted: UnlockId; exclusive: UnlockId };
 }
 export const BLOCS: Record<BlocId, Bloc> = {
-  aster: { name: "the Aster Accord", short: "Aster Accord", voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.", rival: "talon" },
-  talon: { name: "the Talon Compact", short: "Talon Compact", voice: "The Compact prizes results, pays on time, and expects loyalty in return.", rival: "aster" },
+  aster: {
+    name: "the Aster Accord",
+    short: "Aster Accord",
+    voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.",
+    rival: "talon",
+    partner: { discounted: "greenhouse", exclusive: "closed-loop-recycler" },
+  },
+  talon: {
+    name: "the Talon Compact",
+    short: "Talon Compact",
+    voice: "The Compact prizes results, pays on time, and expects loyalty in return.",
+    rival: "aster",
+    partner: { discounted: "workshop", exclusive: "hardened-life-support" },
+  },
 };
+
+/** Partner unlocks (#241, R24): what a Favoured bloc takes off its discounted unlock, as a share of the price. */
+export const PARTNER = { discount: 0.5 } as const;
 
 /**
  * Rivalry between the Blocs (#173, R14): meeting a contract for one costs
@@ -1329,6 +1374,9 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "grow-lights": { mass: 400, price: 4 },
   // Built into the Workshop (#239), likewise.
   fabricator: { mass: 500, price: 6 },
+  // Partner exclusives (#241): dearer than the pieces they improve on.
+  "closed-loop-recycler": { mass: 550, price: 8 },
+  "hardened-life-support": { mass: 600, price: 8 },
 };
 
 /** Modules arrive on vehicles that can carry them (later). */
@@ -1922,9 +1970,11 @@ export interface Unlock {
   module?: ModuleTypeId;
   /** The equipment it lets you order, if any (#202). */
   equipment?: EquipmentTypeId;
+  /** A Partner exclusive (#241, R24): developable only while this bloc is Favoured. */
+  bloc?: BlocId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -2007,6 +2057,25 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 30,
     orbits: 4,
     module: "control-centre",
+  },
+  // Partner exclusives (#241): the Aster Accord's and the Talon Compact's, for their Favoured partners.
+  "closed-loop-recycler": {
+    name: "Closed-loop recycler",
+    description: "A water recycler that recovers 98% of the water it treats, against 90% for the standard one. The Aster Accord's, for its Favoured partners.",
+    chapter: 6,
+    price: 25,
+    orbits: 4,
+    equipment: "closed-loop-recycler",
+    bloc: "aster",
+  },
+  "hardened-life-support": {
+    name: "Hardened life support",
+    description: "An oxygen generator and CO2 scrubber built to wear half as fast as the standard one. The Talon Compact's, for its Favoured partners.",
+    chapter: 6,
+    price: 25,
+    orbits: 4,
+    equipment: "hardened-life-support",
+    bloc: "talon",
   },
 };
 

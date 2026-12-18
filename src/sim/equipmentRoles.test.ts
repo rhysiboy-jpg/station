@@ -26,6 +26,8 @@ describe("equipment roles", () => {
       "open-data-antenna": ["answers-disinformation"],
       "grow-lights": ["grows-food"],
       fabricator: ["makes-spares"],
+      "closed-loop-recycler": ["recycles-water"],
+      "hardened-life-support": ["makes-air"],
     });
   });
 

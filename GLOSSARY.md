@@ -234,6 +234,10 @@ _Avoid_: Faction, nation
 A **Partner** that stands for a group of countries, with a rival bloc: working for one lowers the other's **Standing**. Sponsors outside the blocs are neutral.
 _Avoid_: Nation, country, superpower, faction
 
+**Partner exclusive**:
+An **Unlock** of better **Equipment** that one **Bloc** offers only while it's at Favoured **Standing**: the Aster Accord's Closed-loop recycler and the Talon Compact's Hardened life support. Each Bloc also halves the price of one chapter 6 Unlock while Favoured.
+_Avoid_: Bonus item, reward
+
 **Scrutiny**:
 A spell of some **Orbits** when the world turns against a **Bloc** for something it has done, such as a weapons test. While a bloc is under scrutiny, working for it costs **Public interest**, and walking away from its **Contracts** costs no **Standing**. An **Independent review** answers it.
 _Avoid_: Sanctions, scandal, bad press

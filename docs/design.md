@@ -720,6 +720,8 @@ Built (#239): the **Workshop**, as rule R22, a chapter 6 unlock ($45M, 5 orbits)
 
 Built (#240): the **Control centre**, as rule R23, a chapter 6 unlock ($30M, 4 orbits). A 1×2 unpressurised module with no crew and no slots that draws 0.4 kW. Any module on the data network of a working Control centre (hooked up, online) that holds equipment with an output (making air, recycling water, growing food, making spare parts) gets a Control row in its inspector: Normal, Boost or Economy, saved with the module. Boost scales that equipment's output, power draw and wear by 1.25; Economy by 0.75, 0.6 and 0.5. Racks, antennas, power and cooling are never changed. Off the network, or with the Control centre offline or gone, a module runs at Normal and the inspector says why. No milestone or guide step: it's a tool, not a goal.
 
+Built (#241): **Partner unlocks**, as rule R24. Each Bloc names the chapter 6 unlock it halves while Favoured (the Aster Accord the Greenhouse, the Talon Compact the Workshop) and its exclusive: the Closed-loop recycler (98% recovery, $25M, 4 orbits) and Hardened life support (an oxygen generator that wears half as fast, $25M, 4 orbits). The half comes off before money won from contracts; Favoured after paying gives nothing back. Exclusives show in Research from chapter 6 as locked, "needs the Aster Accord at Favoured", and once developed stay developed if Favoured is lost. Their pieces are ordered like any other once developed.
+
 ## Deferred
 
 Revisit after the prototype has been played:

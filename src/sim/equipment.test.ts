@@ -47,6 +47,8 @@ describe("equipment types", () => {
       // Built into the Greenhouse (#237).
       "grow-lights": "internal",
       fabricator: "internal",
+      "closed-loop-recycler": "internal",
+      "hardened-life-support": "internal",
     });
   });
 });

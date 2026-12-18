@@ -1105,3 +1105,13 @@ test("in chapter 6, a Control centre lets a Workshop run at Boost, set in its in
   await expect(page.locator('#inspector [data-mode="boost"]')).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator("#inspector [data-mode-line]")).toContainText("Running at Boost. Output +25%");
 });
+
+test("in chapter 6, Research shows a Partner exclusive locked until its bloc is Favoured (#241)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  await load(page, { ...start, campaign: { ...c, chapter: 6, fatigueSince: 0 } }, "partners.json");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Closed-loop recycler");
+  await expect(research.locator("[data-exclusive]").first()).toContainText("at Favoured");
+  await expect(research).toContainText("needs the Aster Accord at Favoured");
+});

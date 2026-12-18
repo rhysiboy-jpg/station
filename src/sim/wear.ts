@@ -197,7 +197,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
         const key = mountKey(module.id, { kind, index });
         if (damaged.includes(key)) return;
         // Boost wears it faster, Economy slower (#240).
-        const now = Math.min(1, (wear[key] ?? 0) + PER_TICK * modeFactor(tidied, module, equipment, "wear"));
+        const now = Math.min(1, (wear[key] ?? 0) + PER_TICK * modeFactor(tidied, module, equipment, "wear") * ((EQUIPMENT_TYPES[equipment] as EquipmentType).wearRate ?? 1));
         wear[key] = now;
         // A battery can Burst (#166): damaged, and a fire in its module.
         if (holding) return;

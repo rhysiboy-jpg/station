@@ -1,6 +1,6 @@
 # Spec: chapter 6, "Self-sufficient"
 
-_Status: in progress: chapter 6 opens with Fatigue (#236); the Greenhouse (#237); the Harvester (#238); the Workshop (#239); the Control centre (#240). From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 5](chapter-5-breakthroughs.md). Crew records: [ADR 0009](../adr/0009-crew-carry-a-record-each.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: in progress: chapter 6 opens with Fatigue (#236); the Greenhouse (#237); the Harvester (#238); the Workshop (#239); the Control centre (#240); Partner unlocks (#241). From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 5](chapter-5-breakthroughs.md). Crew records: [ADR 0009](../adr/0009-crew-carry-a-record-each.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 

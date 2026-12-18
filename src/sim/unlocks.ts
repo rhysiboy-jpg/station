@@ -1,7 +1,8 @@
 // Unlocks (campaign): a chapter makes each one available, then it's developed
 // for money over some orbits before it can be ordered or used.
 import { moneyMoved } from "./money";
-import { UNLOCKS, type EquipmentTypeId, type ModuleTypeId, type Unlock, type UnlockId } from "./content";
+import { BLOC_IDS, blocFavoured } from "./blocs";
+import { BLOCS, PARTNER, UNLOCKS, type BlocId, type EquipmentTypeId, type ModuleTypeId, type Unlock, type UnlockId } from "./content";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -14,6 +15,10 @@ export interface UnlockReport extends Unlock {
   readyAt: number | null;
   /** $M off developing it, won from contracts. */
   discount: number;
+  /** $M off from a Favoured partner bloc (#241): half its price. */
+  partnerDiscount: number;
+  /** The partner bloc giving that discount, if any. */
+  partner?: BlocId;
 }
 
 /** Something in development. */
@@ -31,6 +36,8 @@ export function unlockStatus(station: Station, id: UnlockId): UnlockStatus {
   if (c.developed.includes(id)) return "developed";
   if (c.developing.some((d) => d.id === id)) return "developing";
   if (c.chapter < u.chapter) return "locked";
+  // A Partner exclusive (#241) waits for its bloc at Favoured.
+  if (u.bloc && !blocFavoured(c, u.bloc)) return "locked";
   return instant(u) ? "developed" : "available";
 }
 
@@ -41,7 +48,20 @@ export function unlockReports(station: Station): UnlockReport[] {
     status: unlockStatus(station, id),
     readyAt: station.campaign?.developing.find((d) => d.id === id)?.readyAt ?? null,
     discount: discountOn(station, id),
+    partnerDiscount: partnerDiscountOn(station, id),
+    ...(partnerOf(station, id) ? { partner: partnerOf(station, id) } : {}),
   }));
+}
+
+/** The Favoured bloc that discounts an unlock (#241), if any. */
+function partnerOf(station: Station, id: UnlockId): BlocId | undefined {
+  const c = station.campaign;
+  return c ? BLOC_IDS.find((b) => BLOCS[b].partner.discounted === id && blocFavoured(c, b)) : undefined;
+}
+
+/** $M a Favoured partner bloc takes off developing an unlock (#241, R24). */
+export function partnerDiscountOn(station: Station, id: UnlockId): number {
+  return partnerOf(station, id) ? UNLOCKS[id].price * PARTNER.discount : 0;
 }
 
 /** $M off developing an unlock, won from contracts. */
@@ -71,12 +91,16 @@ export function developUnlock(station: Station, id: UnlockId): Result {
   if (!c) return refuse("sandbox", "Unlocks are part of the campaign.");
   const u = UNLOCKS[id];
   const status = unlockStatus(station, id);
+  if (status === "locked" && u.bloc && c.chapter >= u.chapter) {
+    return refuse("locked", `The ${u.name.toLowerCase()} is ${BLOCS[u.bloc].name}'s, for its Favoured partners: reach Favoured with it first.`);
+  }
   if (status === "locked") return refuse("locked", `The ${u.name.toLowerCase()} isn't available yet: it comes in chapter ${u.chapter}.`);
   if (status === "developing") return refuse("already-developing", `The ${u.name.toLowerCase()} is already being developed.`);
   if (status === "developed") return refuse("already-developed", `The ${u.name.toLowerCase()} is already developed.`);
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be developed until money is back above zero.");
   // Money off won from contracts is spent here.
-  const price = Math.max(0, u.price - discountOn(station, id));
+  // A Favoured partner's half off comes first (#241).
+  const price = Math.max(0, u.price - partnerDiscountOn(station, id) - discountOn(station, id));
   if (price > c.money) return refuse("no-money", `Developing it costs $${price.toFixed(1)}M, and you have $${c.money.toFixed(1)}M.`);
   return {
     ok: true,

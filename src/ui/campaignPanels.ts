@@ -18,7 +18,7 @@ import {
   type Station,
   stationReadings,
 } from "../sim";
-import { money } from "./contractCards";
+import { costText, listed, lockedText } from "./developmentText";
 import { bindContractsWindow } from "./contractsWindow";
 import { bindLaunchesWindow } from "./launchesWindow";
 import { esc } from "./html";
@@ -192,7 +192,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
 
   function renderDevelopment(c: CampaignReport): void {
     const development = c.unlocks
-      .filter((u) => u.status !== "locked" || u.chapter === c.chapter + 1)
+      .filter((u) => listed(u, c.chapter))
       .map((u) => {
         const state =
           u.status === "developed"
@@ -200,10 +200,10 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
             : u.status === "developing"
               ? `<small>ready at orbit ${orbitOfTick(u.readyAt ?? 0)}</small>`
               : u.status === "locked"
-                ? `<small>chapter ${u.chapter}</small>`
+                ? `<small${u.bloc ? " data-exclusive" : ""}>${lockedText(u, c.chapter)}</small>`
                 : `<button type="button" data-develop="${u.id}">Develop</button>`;
-        const off = u.discount > 0 && u.status === "available" ? ` (${money(Math.min(u.price, u.discount))} off, won from a contract)` : "";
-        const cost = u.price > 0 ? ` · ${money(Math.max(0, u.price - u.discount))}${off}, ${u.orbits} orbits` : "";
+        const line = costText(u);
+        const cost = line ? ` · ${line}` : "";
         return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
       });
     render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);

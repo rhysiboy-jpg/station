@@ -37,6 +37,7 @@ import {
   GREENHOUSE,
   HARVESTER,
   WORKSHOP,
+  PARTNER,
   CONTROL_CENTRE,
   SMOKE,
   EXTINGUISHER,
@@ -499,6 +500,23 @@ describe("the Control centre (rule R23)", () => {
     expect(MODULE_TYPES["control-centre"].draw).toBeGreaterThan(0);
     expect(CONTROL_CENTRE.boost).toEqual({ output: 1.25, draw: 1.25, wear: 1.25 });
     expect(CONTROL_CENTRE.economy).toEqual({ output: 0.75, draw: 0.6, wear: 0.5 });
+  });
+});
+
+describe("Partner unlocks (rule R24)", () => {
+  it("give each bloc one chapter 6 unlock at half price and one exclusive, better piece", () => {
+    expect(PARTNER.discount).toBe(0.5);
+    expect(BLOCS.aster.partner).toEqual({ discounted: "greenhouse", exclusive: "closed-loop-recycler" });
+    expect(BLOCS.talon.partner).toEqual({ discounted: "workshop", exclusive: "hardened-life-support" });
+    for (const bloc of ["aster", "talon"] as const) {
+      const { discounted, exclusive } = BLOCS[bloc].partner;
+      expect(UNLOCKS[discounted].chapter).toBe(6);
+      expect(UNLOCKS[exclusive]).toMatchObject({ chapter: 6, bloc });
+      expect(UNLOCKS[exclusive].equipment).toBeDefined();
+    }
+    expect(EQUIPMENT_TYPES["closed-loop-recycler"].recovery).toBe(0.98);
+    expect(EQUIPMENT_TYPES["hardened-life-support"].wearRate).toBe(0.5);
+    expect(EQUIPMENT_TYPES["hardened-life-support"].oxygenPerDay).toBe(EQUIPMENT_TYPES["oxygen-generator"].oxygenPerDay);
   });
 });
 
