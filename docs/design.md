@@ -693,6 +693,19 @@ Round 2 (numbers are starting points for the tuning pass):
 - **Campaign complete** shows orbits taken, difficulty, seed, money at the end, peak public interest, contracts completed, Breakthroughs and the Favoured bloc, kept as a personal best per difficulty, and says geostationary is now open at New campaign. **Free play** keeps the board, wear and damage, with no milestones.
 - **Chapter 6's unlocks** (Greenhouse, Harvester, Workshop, Control centre) are all offered when it opens, developed for **Money**; prices come from the tuning pass, and Partner discounts apply if already Favoured.
 
+Round 3:
+
+- **Fatigue starts at 0 for everyone when chapter 6 opens**; later crew start at 0 when they arrive. It applies in the campaign from chapter 6 and in **Free play**, never in the sandbox or challenges. Threshold: 60 orbits aboard on Easy, 40 on Standard, 30 on Hard, checked in the tuning pass.
+- **Supplies arriving from Earth set the run back to zero**, by launch or as a contract's reward in kind; from chapter 6 the board stops offering supplies as a reward, so it can't catch the player out.
+- **What the new modules hold**: the Greenhouse has no slots and no crew; the Workshop has 1 crew place and makes parts only while someone is in it; the Control centre has no slots and no crew and must be on a data network.
+- **Built-in pieces**: the Greenhouse's grow lights and the Workshop's fabricator are **Equipment** that wears, fails, can catch fire and is serviced like any other, which makes Boost a real trade-off.
+- **Chapter 6 opens like the others**: a briefing ("Earth can't fly food up forever"), guided first steps (develop the Greenhouse, dock and hook it up, develop the Harvester and keep a port free, the Workshop), and a public interest reward on completion before **Campaign complete**.
+- **No story contract up front.** The autopilot's pacing count decides whether chapter 6 needs one.
+- **Tested by the three-seed playthrough to Campaign complete**: the autopilot develops and places the Greenhouse, Harvester and Workshop, keeps a port free, staffs the Workshop, rotates its most fatigued crew and stops supplies launches. Chapter 6 aims for 45 to 60 orbits, with the pacing count covering it.
+- **Geostationary starts with twice the money**, and the tuning pass also has the autopilot win Standard geostationary on at least one of the three seeds.
+- **Crew become records**: [ADR 0009](adr/0009-crew-carry-a-record-each.md).
+- **Specs and tickets**: one spec for chapter 6 (with Fatigue, the Control centre and Partner unlocks), one for scrubbed launches, one for geostationary and the tuning pass. Tickets, under one parent issue: scrubbed launches; crew records; Fatigue; Greenhouse; Harvester; Workshop; Control centre; Partner unlocks; chapter 6 opening, run, Campaign complete and Free play, proven winnable; Easy and Hard tuning; geostationary.
+
 ## Deferred
 
 Revisit after the prototype has been played:
