@@ -219,7 +219,7 @@ How a **Sponsor** regards the station: new, trusted or favoured. Meeting one of 
 _Avoid_: Reputation, relationship, relations, loyalty
 
 **Decision**:
-A choice the game waits on the player for: where a spacecraft docks, whether an old crew capsule goes home, or whether to take a **Complication**'s new terms. Pauses the game until answered or put off, if the setting says so.
+A choice the game waits on the player for: where a spacecraft docks, whether an old escape vehicle goes home, or whether to take a **Complication**'s new terms. Pauses the game until answered or put off, if the setting says so.
 _Avoid_: Prompt, pop-up, choice
 
 **Outcome notice**:
@@ -447,7 +447,7 @@ The ageing of **Equipment** as it runs. Worn equipment works as well as new, but
 _Avoid_: Degradation, decay
 
 **Service**:
-Crew looking after a piece of **Equipment** before it fails: a **Job** using a few **Spare parts** that clears its **Wear**. Cheaper and quicker than repairing it once it's **Damaged**; external equipment is serviced on a **Spacewalk**.
+Crew looking after a piece of **Equipment** before it fails: a **Job** using a few **Spare parts** that clears its **Wear**. Cheaper and quicker than repairing it once it's **Damaged**; external equipment is serviced on a **Spacewalk**. A worn piece in the **Cargo hold** keeps its wear and can be serviced there, inside.
 _Avoid_: Maintenance (fine in flavour text), overhaul
 
 **Damaged**:

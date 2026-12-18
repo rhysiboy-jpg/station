@@ -9,6 +9,7 @@ import {
   contractById,
   createCampaign,
   DOCKING_TICKS,
+  moduleWaitsOf,
   checkPlacement,
   dockingSpots,
   EQUIPMENT_TYPES,
@@ -76,6 +77,23 @@ describe("a reward of supplies", () => {
     expect(campaign(done).cargo.water - eaten.cargo.water).toBeCloseTo(REWARDS_IN_KIND.supplies.water, 6);
     expect(campaign(done).money).toBe(eaten.money - 10);
     expect(newsOf(done)).toMatch(/40 kg of food and 80 kg of water are in the hold/);
+  });
+});
+
+describe("any reward in kind (#211)", () => {
+  const kinds: RewardChoice[] = [
+    { kind: "supplies", ...REWARDS_IN_KIND.supplies },
+    { kind: "launch", credit: 40 },
+    { kind: "crew" },
+    { kind: "prototype", equipment: "roll-out-solar", money: 10 },
+    { kind: "module", module: "expandable", money: 10 },
+  ];
+  it.each(kinds.map((k) => [k.kind, k] as const))("%s leaves the hold's spare parts and extinguishers as they were", (_, inKind) => {
+    const start = createCampaign(1);
+    const stocked = { ...start, campaign: { ...campaign(start), cargo: { ...campaign(start).cargo, spares: 120, extinguishers: 3 } } };
+    const done = finished(paying(inKind), 1, stocked);
+    expect(campaign(done).cargo.spares).toBe(120);
+    expect(campaign(done).cargo.extinguishers).toBe(3);
   });
 });
 
@@ -228,5 +246,10 @@ describe("the BEAM story contract", () => {
     const module = docking.modules.find((m) => m.type === "expandable");
     const until = module?.attachment?.stage === "docking" ? module.attachment.until : 0;
     expect(until - docking.tick).toBeGreaterThan(DOCKING_TICKS);
+    // Its progress runs from 0 to 100% over the slower re-berth (#223).
+    const progress = (s: Station) => moduleWaitsOf(s).find((w) => w.moduleId === module?.id)?.progress;
+    expect(progress(docking)).toBe(0);
+    expect(progress({ ...docking, tick: docking.tick + (until - docking.tick) / 2 })).toBeCloseTo(0.5);
+    expect(loadStation(saveStation(docking))).toEqual({ ok: true, station: docking });
   });
 });

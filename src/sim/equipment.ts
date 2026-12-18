@@ -1,7 +1,7 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
 import { rememberedByKey } from "./memo";
 import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentTypeId } from "./content";
-import { facingCell, footprintOf, hardpointPositionsOf, type PlacedPort } from "./geometry";
+import { facingCell, footprintOf, hardpointPositionsOf, type GridCell, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type MountRef = { kind: "slot"; index: number } | { kind: "hardpoint"; index: number };
@@ -109,6 +109,27 @@ function cellUserFacing(station: Station, module: PlacedModule, index: number): 
   const f = facingCell(position);
   const user = cellsInUse(station.modules).get(`${f.x},${f.y}`);
   return user && !(user.moduleId === module.id && user.index === index) ? user : undefined;
+}
+
+/** The cell a module's hardpoint faces, where its external equipment hangs. */
+export function hardpointFacing(module: PlacedModule, index: number): GridCell | undefined {
+  const position = hardpointPositionsOf(module)[index];
+  return position ? facingCell(position) : undefined;
+}
+
+/**
+ * Cells external equipment needs (Rule E2a): those fitted equipment hangs in, and those an install queued in
+ * the campaign will hang it in (#213). A module docked over one would bury it.
+ */
+export function claimedCells(station: Station): Set<string> {
+  const cells = new Set(cellsInUse(station.modules).keys());
+  for (const job of station.campaign?.jobs ?? []) {
+    if (job.kind !== "install" || job.mount?.kind !== "hardpoint") continue;
+    const module = station.modules.find((m) => m.id === job.moduleId);
+    const f = module && hardpointFacing(module, job.mount.index);
+    if (f) cells.add(`${f.x},${f.y}`);
+  }
+  return cells;
 }
 
 /** Clears equipment from hardpoints that the current layout blocks. */

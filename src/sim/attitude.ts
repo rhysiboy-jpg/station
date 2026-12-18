@@ -6,10 +6,12 @@
 // changing it later is a manoeuvre that costs money and an orbit with no
 // launches or dockings.
 import { ATTITUDE, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, isSpacecraft, type EquipmentType, type Side } from "./content";
+import { hardpointsOf } from "./equipment";
 import { footprintOf, hardpointPositionsOf } from "./geometry";
 import { moneyMoved } from "./money";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
+import { rememberedBy } from "./memo";
 
 export type Attitude = Side;
 export type Facing = "front" | "flank" | "rear";
@@ -45,10 +47,19 @@ export interface ModuleExposure {
 /** Modules strikes can hit: everything but visiting spacecraft, which come and go. */
 export const exposedModules = (station: Station): PlacedModule[] => station.modules.filter((m) => !isSpacecraft(m.type));
 
-/** Every face of every module that strikes can hit, for an attitude. */
+/** Every face of every module that strikes can hit, for an attitude: worked out once per station and attitude (#228). */
 export function facesOf(station: Station, attitude: Attitude): FaceExposure[] {
+  return facesKept(station, attitude, () => facesFor(station, attitude));
+}
+const facesKept = rememberedBy<Station, FaceExposure[]>();
+
+function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
+  // Visiting spacecraft (cargo ships, guests' capsules and payloads) come and go, so they never shape the front
+  // (#219); the station's own escape vehicles stay, and do.
+  const exposed = exposedModules(station);
+  const visiting = (m: PlacedModule) => isSpacecraft(m.type) && !(m.type === "crew-vehicle" && m.hostFor === undefined);
   const owner = new Map<string, ModuleId>();
-  for (const m of station.modules) for (const c of footprintOf(m)) owner.set(`${c.x},${c.y}`, m.id);
+  for (const m of station.modules) if (!visiting(m)) for (const c of footprintOf(m)) owner.set(`${c.x},${c.y}`, m.id);
   const cells = [...owner.keys()].map((k) => k.split(",").map(Number) as [number, number]);
   const blockedBeyond = (x: number, y: number, side: Side, self: ModuleId): boolean => {
     const [dx, dy] = STEP[side];
@@ -59,10 +70,12 @@ export function facesOf(station: Station, attitude: Attitude): FaceExposure[] {
       return cy === y && (cx - x) * dx > 0;
     });
   };
-  return exposedModules(station).flatMap((m) => {
+  return exposed.flatMap((m) => {
     const footprint = footprintOf(m);
     const mine = new Set(footprint.map((c) => `${c.x},${c.y}`));
     const hardpoints = hardpointPositionsOf(m);
+    // A hardpoint blocked by an attached module can never take shielding (#219).
+    const states = hardpointsOf(station, m);
     return (["north", "east", "south", "west"] as Side[]).map((side): FaceExposure => {
       const [dx, dy] = STEP[side];
       // The cells on this face: those with nothing of the module beyond them on that side.
@@ -78,7 +91,7 @@ export function facesOf(station: Station, attitude: Attitude): FaceExposure[] {
         facing: facingOf(side, attitude),
         open: edge.some((c) => !blockedBeyond(c.x, c.y, side, m.id)),
         shielded,
-        shieldable: onFace.length > 0,
+        shieldable: onFace.some(({ index }) => !states[index]?.blocked),
       };
     });
   });

@@ -7,7 +7,9 @@ import { MODULE_TYPES } from "./content";
 import type { GridCell } from "./geometry";
 import { cutOffFromAirOf, networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey, type Connection } from "./placement";
-import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
+import { crewRoomOf, isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
+import { failureOf } from "./failure";
+import { fireIn } from "./fire";
 
 export type HatchRejection = "no-such-hatch" | "no-way-out";
 
@@ -80,16 +82,16 @@ export function toggleHatch(station: Station, key: string, seal?: ModuleId): Res
   const leaving = station.modules.filter((m) => sealed.has(m.id) && m.crew > 0);
   if (leaving.length === 0) return { ok: true, station: closed };
 
-  // Crew go out through the hatch to the nearest modules beyond it with room, filling each in turn.
+  // Crew go out through the hatch to the nearest modules beyond it with room, filling each in turn: never into a
+  // burning module or one with anything in red for crew (#218).
+  const status = failureOf(station).modules;
   const refuges = nearestFirst(closed, through, open).filter((id) => {
     const m = closed.modules.find((x) => x.id === id) as PlacedModule;
-    return MODULE_TYPES[m.type].pressurised && !isOffline(station, id) && m.attachment?.stage !== "docking";
+    const unfit = fireIn(station, id) !== undefined || (status[id]?.warnings.some((w) => w.level === "red" && w.condition !== "power") ?? false);
+    return MODULE_TYPES[m.type].pressurised && !isOffline(station, id) && m.attachment?.stage !== "docking" && !unfit;
   });
   const crew = new Map(station.modules.map((m) => [m.id, m.crew]));
-  const room = (id: ModuleId) => {
-    const m = station.modules.find((x) => x.id === id) as PlacedModule;
-    return MODULE_TYPES[m.type].maxCrew - (crew.get(id) ?? 0) - (m.visitors ?? 0);
-  };
+  const room = (id: ModuleId) => crewRoomOf(station.modules.find((x) => x.id === id) as PlacedModule, crew.get(id) ?? 0);
   for (const m of leaving) {
     let left = m.crew;
     for (const id of refuges) {

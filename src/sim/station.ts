@@ -11,7 +11,8 @@ export type ModuleId = number;
  * A module still joining the station (campaign): docking, it joins nothing;
  * docked but waiting for its hook-up spacewalk, only air passes its hatch.
  */
-export type Attachment = { stage: "docking"; until: number } | { stage: "hook-up" };
+/** Docking until a tick; `ticks` is its full length when it isn't DOCKING_TICKS, as a slower re-berth (#223). */
+export type Attachment = { stage: "docking"; until: number; ticks?: number } | { stage: "hook-up" };
 
 export interface PlacedModule extends Placement {
   id: ModuleId;
@@ -188,6 +189,15 @@ export const bedsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => su
 export const visitorsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.visitors ?? 0), 0);
 /** Everyone aboard who needs a bed, air, food and water: crew and visitors. */
 export const peopleOf = (modules: PlacedModule[]) => crewOf(modules) + visitorsOf(modules);
+/** Whether anyone is aboard a module, crew or visitors (#218). */
+export const occupied = (m: PlacedModule) => m.crew + (m.visitors ?? 0) > 0;
+/**
+ * The crew's escape seats (#218): every escape vehicle's seats but a visitors' capsule's, which leaves with them.
+ * The one count the crew cap, the send-home choice and the launch planner use.
+ */
+export const escapeSeatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.hostFor === undefined ? MODULE_TYPES[m.type].seats : 0), 0);
+/** How many more crew a module has room for (#218): none in a visitors' capsule or a payload, and visitors take room. */
+export const crewRoomOf = (m: PlacedModule, crew = m.crew) => (m.hostFor === undefined ? Math.max(0, MODULE_TYPES[m.type].maxCrew - crew - (m.visitors ?? 0)) : 0);
 
 /** A freshly built module with all its mounts empty. */
 export function newModule(id: ModuleId, placement: Placement): PlacedModule {

@@ -108,6 +108,16 @@ describe("water in the hold", () => {
     expect(report(later).cargo.water).toBeLessThan(report(start).cargo.water);
   });
 
+  it("doesn't refill an offline module's tank (#215)", () => {
+    // Burnt out, so it stays offline through the tick.
+    const start = createCampaign(1);
+    const dry = { ...withCargo(start, { water: 100 }), water: { 3: 0, 4: 0 }, offline: [4], burntOut: [4] };
+    const after = advance(dry, 1);
+
+    expect(after.water[4]).toBe(0);
+    expect(after.water[3]).toBeGreaterThan(0);
+  });
+
   it("fills only the room there is, keeping the rest", () => {
     const start = createCampaign(1);
     const capacity = lifeSupportOf(start).water.capacity;

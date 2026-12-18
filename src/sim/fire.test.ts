@@ -245,3 +245,49 @@ describe("saves", () => {
     expect(campaign(old.station).cargo.extinguishers).toBeUndefined();
   });
 });
+
+// docs/specs/chapter-3b-wear-and-fire.md: a fire burns oxygen; with none left it starves (#214).
+describe("a fire's air (#214)", () => {
+  const starve = FIRE.starveOrbits * TICKS_PER_ORBIT;
+  const spread = FIRE.spreadOrbits * TICKS_PER_ORBIT;
+  const closeAround = (station: Station, id: number) =>
+    run(station, ...hatchesOf(station).filter(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(id)).map((h): Command => ({ type: "toggle-hatch", hatch: h.key, seal: id })));
+
+  it("starves when sealed, even beside a truss: a truss joint has no hatch, but carries no air", () => {
+    const hub = withFire(createCampaign(1), HUB);
+    const sealed = closeAround(hub, HUB);
+    const later = advance(sealed, starve + 2);
+    expect(later.fires.some((f) => f.moduleId === HUB)).toBe(false);
+    expect(later.burntOut).toContain(HUB);
+  });
+
+  it("starves at once with no oxygen left, and neither grows nor spreads", () => {
+    // Sealed off and its oxygen gone: it doesn't wait out the starve timer.
+    const large = closeAround(burning("large"), HAB);
+    const airless = { ...large, air: { ...large.air, [HAB]: { ...(large.air[HAB] ?? { co2: 0 }), o2: 0 } } };
+    const next = advance(airless, 1);
+    expect(next.fires).toEqual([]);
+    expect(next.burntOut).toContain(HAB);
+    const small = closeAround(burning("small"), HAB);
+    expect(advance({ ...small, pressure: { [HAB]: 0 } }, 1).fires).toEqual([]);
+  });
+
+  it("doesn't relight a neighbour just put out, and never burns a burnt-out module again", () => {
+    const caught = advance(burning("large"), spread + 2);
+    const neighbours = caught.fires.filter((f) => f.moduleId !== HAB).map((f) => f.moduleId);
+    expect(neighbours.length).toBeGreaterThan(0);
+    const putOut = { ...caught, fires: caught.fires.filter((f) => f.moduleId === HAB) };
+    expect(advance(putOut, 2).fires.filter((f) => f.moduleId !== HAB)).toEqual([]);
+    const ruined = { ...burning("large"), burntOut: neighbours };
+    expect(advance(ruined, spread + 2).fires.filter((f) => neighbours.includes(f.moduleId))).toEqual([]);
+  });
+
+  it("calls off a Fight fire whose fire is already out, and gives its extinguishers back", () => {
+    const queued = run(withExtinguishers(burning("small"), 2), { type: "queue-fight-fire", moduleId: HAB });
+    const held = campaign(queued).cargo.extinguishers ?? 0;
+    const out = advance({ ...queued, fires: [] }, 1);
+    expect(campaign(out).jobs).toEqual([]);
+    expect(campaign(out).cargo.extinguishers).toBe(2);
+    expect(held).toBeLessThan(2);
+  });
+});

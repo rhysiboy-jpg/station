@@ -11,7 +11,7 @@ import {
   EQUIPMENT_COSTS,
   equipmentUnlocked,
   EQUIPMENT_TYPES,
-  launchPrice,
+  launchQuote,
   vehiclePrice,
   escalationGrounds,
   escalationWords,
@@ -90,8 +90,13 @@ export const EQUIPMENT_GROUPS: { title: string; items: EquipmentTypeId[] }[] = G
 const lower = (vehicle: LaunchVehicleId) => LAUNCH_VEHICLES[vehicle].name.toLowerCase();
 
 /** Why the cheapest vehicle that fits is that one: what on the plan needs it (#134). */
-function whyPicked(vehicle: LaunchVehicleId, m: Manifest): string {
+function whyPicked(vehicle: LaunchVehicleId, m: Manifest, station: Station): string {
   const name = LAUNCH_VEHICLES[vehicle].name;
+  // A cheaper vehicle that could carry it, but the Escalation grounds (#223).
+  const grounded = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).find(
+    (id) => escalationGrounds(station.campaign, id) && vehicleCannotCarry(id, m) === null && vehiclePrice(id, station.campaign) < vehiclePrice(vehicle, station.campaign),
+  );
+  if (grounded) return `${name}: the ${lower(grounded)} is grounded by the Escalation.`;
   if (m.crew) return `${name}: carries ${m.crew} crew.`;
   if (m.module) return `${name}: carries the ${MODULE_TYPES[m.module].name.toLowerCase()}.`;
   // The nearest cheaper vehicle that would have flown it but for its mass.
@@ -111,6 +116,17 @@ export const planFor = (launch: LaunchReport): Plan => ({
   window: launch.window,
   manifest: structuredClone(launch.manifest),
 });
+
+/**
+ * The plan as it stands now: changing a launch ends once that launch has
+ * lifted off or is no longer ordered (#223), saying so.
+ */
+export function currentPlan(station: Station, plan: Plan): Plan {
+  if (plan.launchId === null) return plan;
+  const launch = station.campaign?.launches.find((l) => l.id === plan.launchId);
+  if (launch && station.tick < launch.window) return plan;
+  return { ...emptyPlan(), note: launch ? "That launch has lifted off: there's nothing left to change." : "That launch is no longer ordered: there's nothing left to change." };
+}
 
 /** A chosen vehicle that can't carry the new manifest goes back to the cheapest that fits, saying so. */
 function keepingFit(plan: Plan, manifest: Manifest): Plan {
@@ -225,21 +241,20 @@ export function planView(station: Station, plan: Plan): PlanView {
   const windows = c?.windows ?? [];
   // A window that has passed while planning moves to the soonest one.
   const window = plan.window !== null && windows.includes(plan.window) ? plan.window : (windows[0] ?? 0);
-  const pick = cheapestVehicle(m);
+  const pick = cheapestVehicle(m, station.campaign);
   const vehicle = plan.vehicle ?? (pick.ok ? pick.vehicle : null);
   const vehicleWhy =
     plan.vehicle !== null
       ? `${LAUNCH_VEHICLES[plan.vehicle].name}: as chosen.`
       : pick.ok
-        ? whyPicked(pick.vehicle, m)
+        ? whyPicked(pick.vehicle, m, station)
         : pick.reason === "empty-launch"
           ? "The cheapest vehicle that can carry it is picked once something is on it."
           : pick.message;
   const mass = manifestMass(m);
   const old = plan.launchId === null ? undefined : c?.launches.find((l) => l.id === plan.launchId);
   // Launch credit won as a reward comes off the vehicle, as booking takes it (#148).
-  const credit = vehicle ? Math.min((station.campaign?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, station.campaign)) : 0;
-  const price = vehicle ? launchPrice(vehicle, m, station.campaign) - credit : 0;
+  const { price, credit } = vehicle ? launchQuote(station.campaign, vehicle, m, old) : { price: 0, credit: 0 };
   const paid = old?.paid ?? 0;
   const command: Command | null = vehicle
     ? plan.launchId === null
@@ -252,7 +267,7 @@ export function planView(station: Station, plan: Plan): PlanView {
   const row = (item: PlanItem, name: string, count: string, note: string): PlanRow => ({ item, name, count, note });
   return {
     title: plan.launchId === null ? "Plan a launch" : "Change a launch",
-    crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew capsule that stays as their escape vehicle`),
+    crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew vehicle that stays as their escape vehicle`),
     scientists:
       station.campaign?.roles && m.crew
         ? row("scientists", "Scientists", String(m.scientists ?? 0), `of them; ${m.crew - (m.scientists ?? 0)} engineer${m.crew - (m.scientists ?? 0) === 1 ? "" : "s"}`)

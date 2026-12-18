@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { applyCommand, createCampaign, createStation, launchWindowsAfter, TICKS_PER_ORBIT, type Command, type Station } from "../sim";
+import { applyCommand, createCampaign, createStation, CROSSING, launchWindowsAfter, newCrossing, TICKS_PER_ORBIT, type Command, type Station } from "../sim";
 import { runTicks } from "./frameBudget";
-import { cantSkip, SKIP_SPEED, skipping, skipStop } from "./skip";
+import { cantSkip, skipStop } from "./skip";
 
 function run(station: Station, command: Command): Station {
   const result = applyCommand(station, command);
@@ -80,21 +80,31 @@ describe("Skip to next (#205)", () => {
     expect(skipStop(sandbox, sandbox)).toBeNull();
     expect(skipStop(sandbox, { ...sandbox, redTicks: { 1: 1 } })).not.toBeNull();
   });
-
-  it("goes back to the speed it started from; a speed chosen meanwhile stands", () => {
-    const skip = skipping();
-    expect(skip.start(3)).toBe(SKIP_SPEED);
-    expect(skip.active()).toBe(true);
-    expect(skip.stop()).toBe(3);
-    expect(skip.active()).toBe(false);
-    expect(skip.stop()).toBeNull();
-    skip.start(1);
-    skip.cancel();
-    expect(skip.stop()).toBeNull();
-  });
 });
 
 /** The station a tick before `after`, replayed from `before`. */
 function advanceBack(before: Station, after: Station): Station {
   return runTicks(before, after.tick - before.tick - 1, Infinity, () => 0).station;
 }
+
+describe("Skip to next stops for what the clock can't run past (#224)", () => {
+  const start = createCampaign(1);
+
+  it("stops at the crossing's warning before a pass", () => {
+    const at = start.tick + 1 + CROSSING.warningOrbits * TICKS_PER_ORBIT;
+    const s = withCampaign(start, { crossing: { ...newCrossing(start.tick), at } });
+    expect(skipStop(s, { ...s, tick: s.tick + 1 })).toBe("The debris crossing's next pass is close");
+  });
+
+  it("stops when a Launch stand-down begins, and when the Escalation grounds launches", () => {
+    const standDown = { at: 0, length: 1000 };
+    expect(skipStop(withCampaign(start, { standDown }), withCampaign(start, { standDown: { ...standDown, began: true } }))).toBe("Launches were grounded");
+    const escalation = { bloc: "aster" as const, at: 0, length: 1000 };
+    expect(skipStop(withCampaign(start, { escalation }), withCampaign(start, { escalation: { ...escalation, began: true } }))).toBe("The Escalation grounded launches");
+  });
+
+  it("won't start while a pop-up that must be answered is open", () => {
+    expect(cantSkip(start, 0, true)).toBe("A Decision is waiting for an answer.");
+    expect(cantSkip(start, 0, false)).toBeNull();
+  });
+});

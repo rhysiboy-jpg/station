@@ -652,10 +652,10 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     sponsor: "university",
     demands: [{ kind: "visitors", wishes: [{ kind: "racks", atLeast: 1 }] }],
     orbits: [3, 6],
-    titles: ["Visiting researchers", "Field trip in orbit", "Guest scientists"],
+    titles: ["Visiting researchers", "Field trip in orbit", "Visiting scientists"],
     briefs: [
       "Host our researchers, {visitors}, for {orbits} orbits: a bed each, air and food.",
-      "Our scientists want {orbits} orbits aboard: {visitors}, in their own capsule.",
+      "Our scientists want {orbits} orbits aboard: {visitors}, in their own spacecraft.",
       "Give {visitors} a bed and a meal for {orbits} orbits; they'll bring their own ride.",
     ],
     reward: { base: 7.5, perDifficulty: 10, perOrbit: 0.75, publicInterest: 0 },
@@ -671,9 +671,9 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     trade: "Voyages",
     demands: [{ kind: "visitors", wishes: [{ kind: "fitted", equipment: "antenna", atLeast: 1 }] }],
     orbits: [3, 6],
-    titles: ["Orbital holiday", "Paying guests", "A week in space"],
+    titles: ["Orbital holiday", "Paying visitors", "A week in space"],
     briefs: [
-      "Our guests have paid a fortune: {visitors} for {orbits} orbits, a bed each, nothing to do.",
+      "Our visitors have paid a fortune: {visitors} for {orbits} orbits, a bed each, nothing to do.",
       "Host {visitors} for {orbits} orbits, and let them call home live if you can.",
       "Give {visitors} {orbits} orbits aboard: beds, air, food, and no chores.",
     ],
@@ -711,15 +711,15 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
  */
 export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: Record<SponsorTier, string[]> }> = {
   agency: {
-    first: ["Aurelian", "Nordvik", "Pacifica", "Andean", "Meridian", "Sahel", "Boreal", "Cascadia"],
+    first: ["Solano", "Nordvik", "Pacifica", "Andean", "Caledon", "Sahel", "Boreal", "Cascadia"],
     last: { local: ["Regional Space Office", "Orbital Society"], national: ["Space Agency", "Research Council"], flagship: ["Space Directorate", "Exploration Programme"] },
   },
   company: {
-    first: ["Halden", "Corvid", "Pell", "Kestrel", "Varga", "Orrin", "Tamsin", "Brightwater"],
+    first: ["Ashby", "Fenwick", "Marlow", "Quillon", "Varga", "Orrin", "Tamsin", "Brightwater"],
     last: { local: [""], national: ["Group"], flagship: ["Global"] },
   },
   university: {
-    first: ["Kestrel", "Linmouth", "Aldbury", "Cairnhill", "Rosmund", "Thornbury", "Westmarch", "Halloway"],
+    first: ["Ravensworth", "Linmouth", "Aldbury", "Cairnhill", "Rosmund", "Thornbury", "Westmarch", "Halloway"],
     last: { local: ["College", "Polytechnic"], national: ["University"], flagship: ["Institute of Technology", "Institute for Advanced Study"] },
   },
   // Defence and surveillance contractors (#150): National only, and never comic.
@@ -727,6 +727,19 @@ export const SPONSOR_WORDS: Record<SponsorKind, { first: string[]; last: Record<
     first: ["Halberd", "Greystone", "Ironvale", "Stonegate"],
     last: { local: [], national: ["Defence Systems", "Security Group"], flagship: [] },
   },
+};
+
+/**
+ * First words generated sponsors had before #222, which shared them with story
+ * sponsors, and what they became: a save from before is renamed as it loads.
+ */
+export const FORMER_SPONSOR_WORDS: Record<string, string[]> = {
+  Aurelian: ["Solano"],
+  Meridian: ["Caledon"],
+  Halden: ["Ashby"],
+  Corvid: ["Fenwick"],
+  Pell: ["Marlow"],
+  Kestrel: ["Quillon", "Ravensworth"],
 };
 
 /** The tiers of a campaign's sponsors of each kind: three Local, two National and one Flagship; contractors, two National. */

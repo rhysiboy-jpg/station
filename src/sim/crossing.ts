@@ -8,9 +8,12 @@
 import { CAMPAIGN_ECONOMY, CROSSING, isSpacecraft, MODULE_TYPES } from "./content";
 import { debrisStrike, newDebris } from "./debris";
 import { hatchesOf } from "./hatches";
+import { failureOf } from "./failure";
+import { fireIn } from "./fire";
+import { networksOf } from "./networks";
 import { leakAlerts, pressureLevel, pressureOf } from "./leaks";
 import { nextRandom } from "./random";
-import { isOffline, type ModuleId, type Station } from "./station";
+import { crewRoomOf, isOffline, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 export interface CrossingState {
@@ -97,17 +100,24 @@ export function shelterCrew(station: Station): Result {
   if (!x || !status || status.phase === "through") return refuse("no-crossing", "There's no debris crossing to shelter from.");
   if (status.sheltered > 0) return refuse("sheltering", "The crew are already sheltering.");
   if (!status.canShelter) return refuse("not-now", "Crew shelter when a pass is warned of or under way.");
-  const vehicles = station.modules.filter((m) => m.type === "crew-vehicle" && !m.attachment);
-  const room = new Map(vehicles.map((v) => [v.id, MODULE_TYPES[v.type].maxCrew - v.crew]));
+  // The crew's own escape vehicles: a visitors' capsule is theirs (#218).
+  // ...and only those not burning or in red (#219).
+  const unfit = unfitForCrew(station);
+  const vehicles = station.modules.filter((m) => m.type === "crew-vehicle" && !m.attachment && m.hostFor === undefined && !unfit.has(m.id));
+  const room = new Map(vehicles.map((v) => [v.id, crewRoomOf(v)]));
   const outside = crewOutside(station);
   if (outside.reduce((sum, m) => sum + m.crew, 0) > [...room.values()].reduce((a, b) => a + Math.max(0, b), 0)) {
-    return refuse("no-seats", "There aren't enough seats in the escape vehicles for everyone.");
+    return refuse("no-seats", "There aren't enough safe seats in the escape vehicles for everyone.");
   }
+  // Crew reach a vehicle through open hatches, on their own air network (#219).
+  const air = networksOf(station, "air");
+  const reach = (from: ModuleId, to: ModuleId) => air.some((n) => n.moduleIds.includes(from) && n.moduleIds.includes(to));
   const sheltered: CrossingState["sheltered"] = [];
   const crew = new Map(station.modules.map((m) => [m.id, m.crew]));
   for (const m of outside) {
     let left = m.crew;
     for (const v of vehicles) {
+      if (!reach(m.id, v.id)) continue;
       const take = Math.min(left, room.get(v.id) ?? 0);
       if (take <= 0) continue;
       room.set(v.id, (room.get(v.id) ?? 0) - take);
@@ -115,6 +125,7 @@ export function shelterCrew(station: Station): Result {
       sheltered.push({ from: m.id, to: v.id, crew: take });
       left -= take;
     }
+    if (left > 0) return refuse("no-seats", `Crew in the ${MODULE_TYPES[m.type].name.toLowerCase()} can't reach a seat in an escape vehicle: open the hatches on the way.`);
     crew.set(m.id, left);
   }
   // Shut the hatches between the escape vehicles and the station.
@@ -137,12 +148,22 @@ export function shelterCrew(station: Station): Result {
   };
 }
 
-/** Whether crew can come back to a module: pressurised, online, its air not red, with room. */
-function fitFor(station: Station, id: ModuleId, crew: Map<ModuleId, number>): number {
+/** Modules crew mustn't go into (#219): burning, or with anything in red for crew. */
+function unfitForCrew(station: Station): Set<ModuleId> {
+  const status = failureOf(station).modules;
+  return new Set(
+    station.modules
+      .filter((m) => fireIn(station, m.id) !== undefined || (status[m.id]?.warnings.some((w) => w.level === "red" && w.condition !== "power") ?? false))
+      .map((m) => m.id),
+  );
+}
+
+/** Whether crew can come back to a module: pressurised, online, not burning or red, with room. */
+function fitFor(station: Station, id: ModuleId, crew: Map<ModuleId, number>, unfit: Set<ModuleId>): number {
   const m = station.modules.find((x) => x.id === id);
   if (!m || isSpacecraft(m.type) || !MODULE_TYPES[m.type].pressurised || m.attachment || isOffline(station, id)) return 0;
-  if (pressureLevel(pressureOf(station, id)) === "red") return 0;
-  return Math.max(0, MODULE_TYPES[m.type].maxCrew - (crew.get(id) ?? 0));
+  if (pressureLevel(pressureOf(station, id)) === "red" || unfit.has(id)) return 0;
+  return crewRoomOf(m, crew.get(id) ?? 0);
 }
 
 /** Sheltering crew come back: to where they were if it's fit, else anywhere fit; the hatches open again. */
@@ -151,6 +172,11 @@ function endShelter(station: Station, x: CrossingState): { station: Station; cro
   // Fitness is judged with the hatches still shut: a vehicle isn't opened onto air that would strand its crew.
   const crew = new Map(station.modules.map((m) => [m.id, m.crew]));
   const losing = new Set(leakAlerts(station).flatMap((a) => a.moduleIds));
+  const unfit = unfitForCrew(station);
+  // Where crew can walk once the shelter's own hatches open: hatches the player shut stay shut (#219).
+  const opened = { ...station, closedHatches: station.closedHatches.filter((k) => !x.shelterHatches.includes(k)) };
+  const air = networksOf(opened, "air");
+  const reach = (from: ModuleId, to: ModuleId) => air.some((n) => n.moduleIds.includes(from) && n.moduleIds.includes(to));
   const staying: CrossingState["sheltered"] = [];
   for (const g of x.sheltered) {
     let left = Math.min(g.crew, crew.get(g.to) ?? 0);
@@ -159,14 +185,19 @@ function endShelter(station: Station, x: CrossingState): { station: Station; cro
     const places = [...ids.filter((id) => !losing.has(id)), ...ids.filter((id) => losing.has(id))];
     for (const id of places) {
       if (left === 0) break;
-      const take = Math.min(left, fitFor(station, id, crew));
+      if (!reach(g.to, id)) continue;
+      const take = Math.min(left, fitFor(station, id, crew, unfit));
       if (take <= 0) continue;
       crew.set(id, (crew.get(id) ?? 0) + take);
       crew.set(g.to, (crew.get(g.to) ?? 0) - take);
       left -= take;
     }
-    // Anyone with nowhere fit stays in the escape vehicle, its hatches still shut, until somewhere is.
-    if (left > 0) staying.push({ ...g, crew: left });
+    // Anyone with nowhere fit to move to stays in the escape vehicle. If the air its hatches open onto is safe,
+    // only full, the shelter still ends: the hatches open and they stay aboard. Otherwise the hatches stay shut
+    // until somewhere is fit.
+    const around = air.find((n) => n.moduleIds.includes(g.to))?.moduleIds ?? [g.to];
+    const safe = around.every((id) => id === g.to || (!losing.has(id) && !unfit.has(id)));
+    if (left > 0 && !safe) staying.push({ ...g, crew: left });
   }
   const stay = new Set(staying.map((g) => g.to));
   const keep = hatchesOf(station)
@@ -219,7 +250,9 @@ export function stepCrossing(station: Station): Station {
   const between = x.passesDone > 0 && x.passesScheduled <= x.passesDone && x.warned <= x.passesDone;
   if (x.sheltered.length > 0 && between) {
     const ended = endShelter(s, x);
-    if (ended.crossing.sheltered.length < x.sheltered.length) {
+    // Anyone coming back counts, even when a group splits (#219).
+    const count = (c: CrossingState) => c.sheltered.reduce((sum, g) => sum + g.crew, 0);
+    if (count(ended.crossing) < count(x)) {
       s = ended.station;
       x = ended.crossing;
       if (x.sheltered.length === 0) said.push("The station's air is fit again: the sheltering crew are back aboard.");

@@ -91,6 +91,15 @@ describe("finding a leak", () => {
 });
 
 describe("patching a leak", () => {
+  it("closes the size of leak it was paid for, even if a smaller one is found meanwhile (#219)", () => {
+    const leaking: Station = { ...withSpares(createCampaign(1), 100), leaks: [{ moduleId: LSS, size: "small", found: false }, { moduleId: LSS, size: "large", found: true }] };
+    const queued = run(leaking, { type: "queue-patch", moduleId: LSS });
+    expect(campaign(queued).cargo.spares).toBe(100 - PATCH_SPARES.large);
+    const bothFound = { ...queued, leaks: queued.leaks.map((l) => ({ ...l, found: true })) };
+    const patched = advance(bothFound, JOB_TICKS.patch + 5);
+    expect(patched.leaks).toEqual([{ moduleId: LSS, size: "small", found: true }]);
+  });
+
   it("needs the leak found first", () => {
     const station = withSpares(withLeak(createCampaign(1), LSS, "small"), 50);
     expect(applyCommand(station, { type: "queue-patch", moduleId: LSS })).toMatchObject({ ok: false, reason: "no-leak", message: "Find the leak first." });

@@ -27,6 +27,7 @@ import {
 import { canMeet } from "./board";
 import { complicationDue, type ComplicationState } from "./complications";
 import { refuse, type ContractResult } from "./contractResult";
+import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
 import { hostArrival, hostedModule, sendGuestsHome, type HostRun } from "./hosting";
@@ -238,7 +239,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     lapses: offer.contract.holds.map(() => 0),
     ...(offer.contract.retainer ? { retainer: { lapses: 0 } } : {}),
     ...(offer.contract.experiment
-      ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, downlinkedAtFinish: null } }
+      ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, sending: null } }
       : {}),
     // Its sponsor launches its guests, free, at the next window (#147).
     ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
@@ -322,6 +323,8 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
   // Paid now: its money, and money off an unlock already under way or done, paid as money (#122).
   const paid = end.money + (off && offAlready ? off.money : 0);
   const money = moneyMoved(c, { source: paid >= 0 ? "payout" : "fee", amount: paid, title: k.title });
+  // Its notice and news say what was paid, not money off (#222).
+  const text = off && offAlready ? `${k.sponsor}: “${k.title}” is complete. $${paid.toFixed(1)}M paid, as the ${UNLOCKS[off.unlock].name.toLowerCase()} is already ${c.developed.includes(off.unlock) ? "developed" : "under way"}.` : end.text;
   const { interest: publicInterest, moved, full } = moveInterest(c.publicInterest, end.publicInterest);
   // Abandoning a contract for a bloc under Scrutiny costs no Standing (#175).
   const own = end.keepStanding ? { standing: c.standing, news: undefined } : shiftStanding(c.standing, k.sponsor, end.met ? 1 : -1);
@@ -335,7 +338,9 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     // Rewards in kind (#148): to the hold, off the next launch, onto the next crew launch, or a module to re-berth.
     ...(kind
       ? {
+          // Spread first: the hold's spare parts and extinguishers stay as they were (#211).
           cargo: {
+            ...c.cargo,
             food: c.cargo.food + (kind.food ?? 0),
             water: c.cargo.water + (kind.water ?? 0),
             equipment: equipment ? { ...c.cargo.equipment, [equipment]: (c.cargo.equipment[equipment] ?? 0) + 1 } : c.cargo.equipment,
@@ -351,13 +356,13 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     ...(rival && (rival.strained.length > 0 || c.strained) ? { strained: rival.strained } : {}),
     news: [
       ...c.news,
-      { tick, text: end.text, change: moved, ...(full !== undefined ? { full } : {}) },
+      { tick, text, change: moved, ...(full !== undefined ? { full } : {}) },
       ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
       ...(rival?.news ?? []).map((text) => ({ tick, text, change: 0 })),
     ].slice(-CAMPAIGN_ECONOMY.newsKept),
     outcomes: [
       ...c.outcomes,
-      { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: end.money, publicInterest: moved },
+      { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: paid, publicInterest: moved },
     ].slice(-OUTCOMES_KEPT),
     nextOutcomeId: c.nextOutcomeId + 1,
     ...(end.met
@@ -452,11 +457,14 @@ function metWithBonus(ending: ContractEnding, contract: Contract, run: ContractR
   };
 }
 
-/** A visitors' wish met at the end of their stay pays `HOSTING.wishBonus` more (#147). */
+/** What meeting visitors' wish pays on top of their reward (#147): a quarter of it, to the nearest $0.5M, at least $0.5M. */
+export const wishBonus = (contract: Contract): number => Math.max(0.5, Math.round(contract.reward.money * HOSTING.wishBonus * 2) / 2);
+
+/** A visitors' wish met at the end of their stay pays `wishBonus` more (#147). */
 function withWish(ending: ContractEnding, contract: Contract, station: Station, power: PowerReport): ContractEnding {
   const host = contract.host;
   if (host?.kind !== "visitors" || !host.wish || !holdReading(station, host.wish, power).met) return ending;
-  const bonus = Math.max(0.5, Math.round(contract.reward.money * HOSTING.wishBonus * 2) / 2);
+  const bonus = wishBonus(contract);
   return { ...ending, text: `${ending.text} $${bonus.toFixed(1)}M more for “${holdLabel(host.wish)}”, as they wished.`, money: ending.money + bonus };
 }
 
@@ -473,6 +481,7 @@ export function judgeContracts(
   const ended: EndedContract[] = [];
   const paid: { title: string; money: number }[] = [];
   const tick = before.tick + 1;
+  const results = resultsSending(before, power).byRun;
   for (const run of runs) {
     const contract = run.contract;
     const finish = (ok: boolean, reason?: string) =>
@@ -488,7 +497,7 @@ export function judgeContracts(
     }
     const timeUp = tick - run.acceptedTick >= contract.orbits * TICKS_PER_ORBIT;
     if (contract.experiment && run.experiment) {
-      const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp);
+      const step = stepExperiment(before, power, run.experiment, contract.experiment, timeUp, results.get(run.id) ?? 0);
       if (step.kind === "running") running.push({ ...run, experiment: step.experiment });
       else if (step.kind === "delivered") ended.push({ ...metWithBonus(delivered(contract, step.quality), contract, run, tick, step.quality), contract, met: true, runId: run.id });
       else if (step.kind === "failed") ended.push({ ...failedQuality(contract, step.quality), contract, met: false, runId: run.id });
@@ -497,9 +506,9 @@ export function judgeContracts(
     }
     if (contract.host && run.host) {
       // A Host contract (#147): judged only while its guests are docked, until their stay is done.
-      const guests = contract.host.kind === "visitors" ? "the visitors" : "the payload";
+      const who = contract.host.kind === "visitors" ? "the visitors" : "the payload";
       if (!guestsAboard(before, run)) {
-        if (timeUp) finish(false, `${guests} never docked for their stay`);
+        if (timeUp) finish(false, `${who} never docked for their stay`);
         else running.push(run);
         continue;
       }
@@ -512,7 +521,7 @@ export function judgeContracts(
       }
       const stayed = run.host.stayed + 1;
       if (stayed >= contract.host.stay * TICKS_PER_ORBIT) finish(true);
-      else if (timeUp) finish(false, `${guests}' stay wasn't over in time`);
+      else if (timeUp) finish(false, `${who}' stay wasn't over in time`);
       else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
       continue;
     }
@@ -557,7 +566,8 @@ export function judgeContracts(
     const goals = contract.goals.map((goal) => goalReading(before, run, goal));
     const goalsMet = goals.every((g) => g.met);
     const short = goals.find((g) => !g.met);
-    if (contract.goals.length > 0 && goalsMet) finish(true);
+    // Goals alone end a contract once met; with holds too, it runs its time (#220): the holds are for its length.
+    if (contract.goals.length > 0 && goalsMet && contract.holds.length === 0) finish(true);
     else if (timeUp) finish(goalsMet, short ? `"${short.label}" reached only ${short.value.toFixed(1)} of ${short.target} in time` : undefined);
     else running.push({ ...run, lapses, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
   }

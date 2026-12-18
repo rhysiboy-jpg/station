@@ -224,7 +224,10 @@ describe("water", () => {
   });
 
   it("lasts far longer with a powered recycler, which still loses part of what it treats", () => {
-    const base = [...powered, habitat, lifeSupport, crew(3, 4)];
+    // A radiator keeps the life support module cool enough to stay online with the recycler's heat: offline, its
+    // tank would be kept apart (#215).
+    const radiator: Command = { type: "fit", moduleId: 4, mount: { kind: "hardpoint", index: 1 }, equipment: "radiator" };
+    const base = [...powered, habitat, lifeSupport, radiator, crew(3, 4)];
     const without = lifeSupportOf(advance(run(createStation(), ...base), TICKS_PER_ORBIT * 3)).water.stored;
     const withRecycler = lifeSupportOf(
       advance(run(createStation(), ...base, fit(4, 0, "water-recycler")), TICKS_PER_ORBIT * 3),
@@ -232,6 +235,26 @@ describe("water", () => {
 
     expect(withRecycler.stored).toBeGreaterThan(without);
     expect(withRecycler.stored).toBeLessThan(withRecycler.capacity);
+  });
+
+  describe("in an offline module (#215)", () => {
+    // The habitat (2) holds the crew; the life support module (3) is offline.
+    const sealedOff = (water: Record<number, number>, difficulty?: Station["difficulty"]): Station => {
+      const station = run(createStation(), habitat, lifeSupport, crew(2, 4));
+      return { ...station, water, offline: [3], ...(difficulty ? { difficulty } : {}) };
+    };
+
+    it("is still drunk on Standard", () => {
+      expect(advance(sealedOff({ 2: 0, 3: 5 }), 1).water[3]).toBeLessThan(5);
+    });
+
+    it("is never refilled from the rest of the station on Standard", () => {
+      expect(advance(sealedOff({ 2: MODULE_TYPES.habitat.waterTank, 3: 1 }), 1).water[3]).toBeLessThanOrEqual(1);
+    });
+
+    it("is locked away on Hard, cut from the network", () => {
+      expect(advance(sealedOff({ 2: 0, 3: 5 }, "hard"), 1).water[3]).toBe(5);
+    });
   });
 
   it("is used by the oxygen generator to make oxygen", () => {

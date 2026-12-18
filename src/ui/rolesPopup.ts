@@ -21,7 +21,12 @@ export function rolesChoice(crew: number, scientists: number): { scientists: num
 export interface RolesPopupActions {
   /** Set the roles; false if the game refused (it says why). */
   choose(scientists: number): boolean;
+  /** Pause through the clock while it's open (#224). */
   pause(): void;
+  /** It's closed: the clock may resume. */
+  resume(): void;
+  /** True while it must wait to open: the shelter prompt has the pop-up place (#225). */
+  waiting?(): boolean;
 }
 
 export interface RolesPopup {
@@ -52,7 +57,10 @@ export function bindRolesPopup(actions: RolesPopupActions): RolesPopup {
   fewer.addEventListener("click", () => ((scientists -= 1), show()));
   more.addEventListener("click", () => ((scientists += 1), show()));
   confirm.addEventListener("click", () => {
-    if (actions.choose(scientists)) popup.hidden = true;
+    if (actions.choose(scientists)) {
+      popup.hidden = true;
+      actions.resume();
+    }
   });
 
   return {
@@ -60,12 +68,13 @@ export function bindRolesPopup(actions: RolesPopupActions): RolesPopup {
     render(station) {
       const roles = station.campaign?.roles;
       if (!roles || roles.chosen) {
+        if (!popup.hidden) actions.resume();
         popup.hidden = true;
         return;
       }
       // It waits for the chapter's briefing to be read.
       const briefing = document.getElementById("briefing");
-      if (popup.hidden && (!briefing || briefing.hidden)) {
+      if (popup.hidden && (!briefing || briefing.hidden) && !actions.waiting?.()) {
         popup.hidden = false;
         const aboard = crewByRole(station);
         crew = aboard.scientists + aboard.engineers;

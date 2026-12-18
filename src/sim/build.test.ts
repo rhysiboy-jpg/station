@@ -16,7 +16,7 @@ describe("module types", () => {
   });
 });
 
-import { applyCommand, connectionsOf, createStation, footprintOf, portsOf, type ModuleTypeId, type Station } from "./index";
+import { advance, applyCommand, connectionsOf, createStation, footprintOf, hatchKey, portsOf, type ModuleTypeId, type Station } from "./index";
 
 function expectAccepted(result: ReturnType<typeof applyCommand>): Station {
   if (!result.ok) throw new Error(`expected accepted, got ${result.reason}: ${result.message}`);
@@ -207,5 +207,36 @@ describe("connections", () => {
       [idOf(station, "core-node"), idOf(station, "corridor")].sort(),
       [idOf(station, "corridor"), idOf(station, "truss")].sort(),
     ]);
+  });
+});
+
+describe("a removed module leaves nothing behind (#228)", () => {
+  /** The core node and a corridor joined at a hatch the player has closed, the corridor's air below nominal. */
+  const sealed = (): Station => {
+    const s = expectAccepted(applyCommand(createStation(), { type: "place", module: "corridor", position: { x: 1, y: 0 }, rotation: 90 }));
+    const hatch = connectionsOf(s)[0];
+    if (!hatch) throw new Error("no connection");
+    const corridor = idOf(s, "corridor");
+    return { ...s, closedHatches: [hatchKey(hatch)], pressure: { [corridor]: 80 }, redTicks: { [corridor]: 5 } };
+  };
+
+  it("drops its closed hatch, so a module joined there later opens onto the station", () => {
+    const s = sealed();
+    const removed = expectAccepted(applyCommand(s, { type: "remove", moduleId: idOf(s, "corridor") }));
+    expect(removed.closedHatches).toEqual([]);
+    const again = expectAccepted(applyCommand(removed, { type: "place", module: "corridor", position: { x: 1, y: 0 }, rotation: 90 }));
+    expect(again.closedHatches).toEqual([]);
+  });
+
+  it("drops what the station kept per module for it: its pressure and its time in red", () => {
+    const s = sealed();
+    const corridor = idOf(s, "corridor");
+    const removed = expectAccepted(applyCommand(s, { type: "remove", moduleId: corridor }));
+    expect(Object.keys(removed.pressure)).not.toContain(String(corridor));
+    expect(Object.keys(removed.redTicks)).not.toContain(String(corridor));
+    const later = advance(removed, 1);
+    for (const record of [later.pressure, later.temperature, later.water, later.air, later.redTicks]) {
+      expect(Object.keys(record).filter((id) => !later.modules.some((m) => String(m.id) === id))).toEqual([]);
+    }
   });
 });

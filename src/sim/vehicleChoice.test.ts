@@ -1,6 +1,6 @@
 // Picking the cheapest launch vehicle that can carry a manifest (#126).
 import { describe, expect, it } from "vitest";
-import { cheapestVehicle, vehicleCannotCarry, type Manifest } from "./index";
+import { cheapestVehicle, createCampaign, isPayload, MODULE_TYPES, type ModuleTypeId, vehicleCannotCarry, vehiclePrice, LAUNCH_VEHICLES, type CampaignState, type LaunchVehicleId, type Manifest } from "./index";
 
 const manifest = (fields: Partial<Manifest>): Manifest => ({ equipment: {}, food: 0, water: 0, ...fields });
 
@@ -44,9 +44,42 @@ describe("the cheapest vehicle that fits", () => {
   it("says why each vehicle can't carry a manifest", () => {
     const lab = manifest({ module: "lab" });
     expect(vehicleCannotCarry("light-cargo", lab)?.reason).toBe("no-module-room");
-    expect(vehicleCannotCarry("crew-capsule", manifest({ crew: 5 }))?.message).toBe("A crew capsule seats 4.");
-    expect(vehicleCannotCarry("crew-capsule", manifest({ food: 10 }))?.message).toBe("A crew capsule flies with crew aboard.");
+    expect(vehicleCannotCarry("crew-capsule", manifest({ crew: 5 }))?.message).toBe("A crew vehicle seats 4.");
+    expect(vehicleCannotCarry("crew-capsule", manifest({ food: 10 }))?.message).toBe("A crew vehicle flies with crew aboard.");
     expect(vehicleCannotCarry("light-cargo", manifest({ food: 3500 }))?.reason).toBe("too-heavy");
     expect(vehicleCannotCarry("module-carrier", lab)).toBeNull();
+  });
+});
+
+describe("the cheapest vehicle the player can fly (#223)", () => {
+  const start = createCampaign(1).campaign as CampaignState;
+  // The Escalation grounds the Aster bloc's vehicles: the medium cargo vehicle.
+  const escalating: CampaignState = { ...start, escalation: { bloc: "aster", at: 0, length: 10_000, began: true } };
+
+  it("never picks a vehicle the Escalation grounds", () => {
+    expect(LAUNCH_VEHICLES["medium-cargo"].maker).toBe("aster");
+    expect(cheapestVehicle(manifest({ food: 4000 }), escalating)).toEqual({ ok: true, vehicle: "module-carrier" });
+  });
+
+  it("says so when only a grounded vehicle could carry it", () => {
+    const talon: CampaignState = { ...escalating, escalation: { bloc: "talon", at: 0, length: 10_000, began: true } };
+    expect(cheapestVehicle(manifest({ module: "lab" }), talon)).toEqual({ ok: false, reason: "nothing-fits", message: "Only the module carrier can carry that, and the Escalation grounds it." });
+  });
+
+  it("sorts by the price the player pays, not the list price", () => {
+    const ids = Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[];
+    for (const c of [start, escalating]) {
+      const pick = cheapestVehicle(manifest({ food: 100 }), c);
+      if (!pick.ok) throw new Error("nothing picked");
+      const fits = ids.filter((id) => vehicleCannotCarry(id, manifest({ food: 100 })) === null && !(c.escalation && LAUNCH_VEHICLES[id].maker === c.escalation.bloc));
+      expect(vehiclePrice(pick.vehicle, c)).toBe(Math.min(...fits.map((id) => vehiclePrice(id, c))));
+    }
+  });
+});
+
+describe("payloads (#223)", () => {
+  it("both sizes of Visiting payload read as payloads, and nothing else does", () => {
+    const payloads = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter(isPayload);
+    expect(payloads.sort()).toEqual(["large-payload", "payload"]);
   });
 });

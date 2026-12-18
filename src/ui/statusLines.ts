@@ -11,6 +11,7 @@ import {
   timeToShed,
   waterLevel,
   airLevel,
+  smokeLevel,
   NOMINAL_PRESSURE_KPA,
   temperatureLevel,
   foodLevel,
@@ -95,16 +96,18 @@ export function statusLines(station: Station): Record<string, StatusLine> {
 
   const life = r.lifeSupport;
   lines["crew-total"] = { text: `${life.crew} / ${life.beds} beds`, className: life.beds === 0 ? "muted" : "" };
-  const airs = Object.values(life.modules).filter((a) => a.crew > 0 || a.co2 > 0 || a.o2 < 20.9 || a.pressure < NOMINAL_PRESSURE_KPA);
+  const airs = Object.values(life.modules).filter((a) => a.crew > 0 || a.co2 > 0 || a.o2 < 20.9 || a.pressure < NOMINAL_PRESSURE_KPA || a.smoke > 0);
   if (airs.length === 0) lines["air-worst"] = { text: "fresh", className: "good" };
   else {
     const o2 = Math.min(...airs.map((a) => a.o2));
     const co2 = Math.max(...airs.map((a) => a.co2));
     const pressure = Math.min(...Object.values(life.modules).map((a) => a.pressure));
-    const level = airLevel({ o2, co2, pressure });
-    // Low pressure (#155) leads: a leak is the emergency.
+    const smoke = Math.max(...airs.map((a) => a.smoke));
+    const level = airLevel({ o2, co2, pressure, smoke });
+    // Low pressure (#155) leads: a leak is the emergency. Then smoke (#165, #225), once there's enough to warn of.
     const low = pressure < NOMINAL_PRESSURE_KPA ? `${pressure.toFixed(1)} kPa · ` : "";
-    lines["air-worst"] = { text: `${low}O₂ ${o2.toFixed(1)} · CO₂ ${co2.toFixed(2)}`, className: LEVEL_CLASS[level] };
+    const smoky = smokeLevel(smoke) !== "ok" ? `Smoke ${smoke.toFixed(2)} · ` : "";
+    lines["air-worst"] = { text: `${low}${smoky}O₂ ${o2.toFixed(1)} · CO₂ ${co2.toFixed(2)}`, className: LEVEL_CLASS[level] };
   }
   lines["air-oxygen"] = { text: `${life.oxygen.toFixed(1)} kg` };
   const water = life.water;
@@ -122,7 +125,7 @@ export function statusLines(station: Station): Record<string, StatusLine> {
 
   const data = r.data;
   lines["data-flow"] = {
-    text: `${data.produced.toFixed(1)} / ${Math.min(data.downlink, data.produced + data.stored).toFixed(1)} GB/h`,
+    text: dataFlowText(data),
     className: data.produced === 0 && data.downlink === 0 ? "muted" : data.produced > data.downlink ? "warn" : "good",
   };
   const filling = data.capacity > 0 && data.stored >= data.capacity * 0.95;
@@ -138,10 +141,14 @@ export function statusLines(station: Station): Record<string, StatusLine> {
     const food = foodLevel(c.cargo.food, c.foodOrbitsLeft === null ? 0 : c.cargo.food / c.foodOrbitsLeft);
     lines["food"] = { text: c.cargo.food <= 0 ? "none left" : orbits(c.foodOrbitsLeft), className: food === "ok" ? "" : LEVEL_CLASS[food] };
     // Until an orbit has measured how fast it goes, say how much there is.
-    lines["water-left"] = {
-      text: c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft),
-      className: c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
-    };
+    // None left is red (#225), as food's is.
+    lines["water-left"] =
+      c.waterAboard <= 0
+        ? { text: "none left", className: "bad" }
+        : {
+            text: c.waterOrbitsLeft === null ? `${Math.round(c.waterAboard)} kg aboard` : orbits(c.waterOrbitsLeft),
+            className: c.waterOrbitsLeft !== null && c.waterOrbitsLeft < FOOD_LOW_ORBITS ? "warn" : "",
+          };
     // The debris crossing's countdown (#160), until the station is through.
     const x = crossingStatus(station);
     if (x && x.phase !== "through") lines["crossing"] = crossingLine(x);
@@ -165,4 +172,9 @@ export function statusLines(station: Station): Record<string, StatusLine> {
   }
   kept.set(station, lines);
   return lines;
+}
+
+/** GB/h made and GB/h being sent, as the sim reports them (#229). */
+export function dataFlowText(data: { produced: number; sending: number }): string {
+  return `${data.produced.toFixed(1)} / ${data.sending.toFixed(1)} GB/h`;
 }

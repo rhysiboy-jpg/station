@@ -5,6 +5,7 @@
 // it says who leaves, when, and which port frees, and asks which vehicle the
 // old crew go home in.
 import { connectionsOf, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
+import { esc } from "./html";
 
 export interface CrewPopupActions {
   current(): Station;
@@ -13,10 +14,16 @@ export interface CrewPopupActions {
   /** The player opened this Decision (it's in front of them again), or put it off with Later. */
   bringBack?(decisionId: number): void;
   putOff?(decisionId: number): void;
+  /** True while it must wait to open by itself: another pop-up has the place, or a tool is in hand (#225). */
+  waiting?(): boolean;
 }
 
 export interface CrewPopup {
   open(decisionId: number): void;
+  /** Closes it without putting the Decision off: it comes back once the pop-up place is free (#225). */
+  close(): void;
+  /** Another station (#225): forget the Decisions put off with Later, and close. */
+  reset(): void;
   isOpen(): boolean;
   render(station: Station): void;
 }
@@ -71,6 +78,8 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       return close();
     }
     if (decisionId === null) {
+      // Another pop-up has the place, or a tool is in hand (#225): it waits.
+      if (actions.waiting?.()) return;
       const next = c.decisions.find((d) => !later.has(d.id));
       if (!next) return;
       decisionId = next.id;
@@ -107,7 +116,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
     shown = key;
     const seats = MODULE_TYPES["crew-vehicle"].seats;
     text.textContent =
-      `The new crew's capsule has docked, so there are ${c.seats} escape seats for ${crew} crew. ` +
+      `The new crew's escape vehicle has docked, so there are ${c.seats} escape seats for ${crew} crew. ` +
       `Keep the old escape vehicle for the extra seats (its docking port stays taken), or send it home empty to free its docking port.`;
     choices.innerHTML =
       `<button type="button" data-choice="keep">Keep it · ${c.seats} seats</button>` +
@@ -116,7 +125,7 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
           const vehicle = station.modules.find((m) => m.id === id);
           const left = c.seats - seats;
           const why = vehicle && vehicle.crew > 0 ? "Crew are aboard it: move them out first." : crew > left ? `Its seats are needed: ${left} seats would be left for ${crew} crew.` : "";
-          return `<button type="button" data-choice="${id}"${why ? ` disabled title="${why}"` : ""}>Send it home empty · ${left} seats${whereIs(station, id) ? `, frees the port${whereIs(station, id).replace(" at the", " on the")}` : ""}</button>`;
+          return `<button type="button" data-choice="${id}"${why ? ` disabled title="${esc(why)}"` : ""}>Send it home empty · ${left} seats${whereIs(station, id) ? `, frees the port${whereIs(station, id).replace(" at the", " on the")}` : ""}</button>`;
         })
         .join("");
   };
@@ -129,6 +138,11 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       shown = "";
       popup.hidden = false;
       render(actions.current());
+    },
+    close,
+    reset() {
+      later.clear();
+      close();
     },
     isOpen: () => decisionId !== null,
     render,

@@ -14,6 +14,7 @@ import {
   dockingSpots,
   FLAGSHIP_EXPERIMENT,
   generateContract,
+  hatchesOf,
   labDisturbance,
   nextRandom,
   SECONDS_PER_TICK,
@@ -79,6 +80,28 @@ describe("a lab is disturbed", () => {
     expect(labDisturbance(walking, HUB)).toEqual({ cause: "spacewalk", text: "a spacewalk going out from the lab" });
     expect(labDisturbance(walking, HABITAT)).toEqual({ cause: "spacewalk", text: "a spacewalk going out next door" });
     expect(labDisturbance(walking, LIFE_SUPPORT)).toBeNull();
+  });
+
+  it("not by an unload no crew are working on (#220)", () => {
+    const docked = advance(shipDocking(), DOCKING_TICKS);
+    // Nobody aboard to unload it: the job waits.
+    const idle = { ...docked, modules: docked.modules.map((m) => ({ ...m, crew: 0 })) };
+    expect(campaignOf(idle)?.jobs[0]).toMatchObject({ kind: "unload", state: "waiting" });
+    expect(labDisturbance(idle, HABITAT)).toBeNull();
+  });
+
+  it("by a spacewalk from the airlock the crew use, not the nearest one (#220)", () => {
+    // A second airlock below life support; the hub's airlock is nearer the truss, but the hub is shut off
+    // and empty, so the crew go out from the new one.
+    const base = createCampaign(1);
+    const airlock = { id: 9, type: "airlock" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 };
+    const withAirlock = { ...base, modules: [...base.modules, airlock], nextModuleId: 10 };
+    const hatch = hatchesOf(withAirlock).find(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(HUB) && [a.moduleId, b.moduleId].includes(HABITAT))?.key as string;
+    const shut = { ...withAirlock, closedHatches: [hatch] };
+    const walking = run(shut, { type: "queue-removal", moduleId: 2, mount: { kind: "hardpoint", index: 3 } });
+    expect(campaignOf(walking)?.jobs[0]).toMatchObject({ spacewalk: true, state: "working" });
+    expect(labDisturbance(walking, LIFE_SUPPORT)).toEqual({ cause: "spacewalk", text: "a spacewalk going out next door" });
+    expect(labDisturbance(walking, HUB)).toBeNull();
   });
 
   it("by a crowded lab: its crew room full", () => {

@@ -116,6 +116,74 @@ describe("shelter", () => {
     expect(applyCommand(warned, { type: "shelter" }).ok).toBe(true);
   });
 
+  describe("coming back (#219)", () => {
+    // Between passes 1 and 2, with the habitat's 2 crew sheltering in the escape vehicle.
+    const HUB = 1;
+    const HAB = 3;
+    const LSS = 4;
+    const between = (change: (s: Station) => Station = (s) => s): Station => {
+      const s = opened();
+      const x = campaign(s).crossing;
+      if (!x) throw new Error("no crossing");
+      const v = s.modules.find((m) => m.type === "crew-vehicle")?.id as number;
+      const modules = s.modules.map((m) => (m.id === v ? { ...m, crew: 2 } : m.id === HAB ? { ...m, crew: 0 } : m));
+      const crossing = { ...x, at: s.tick, passesDone: 1, passesScheduled: 1, warned: 1, sheltered: [{ from: HAB, to: v, crew: 2 }], shelterHatches: [] };
+      return change({ ...s, modules, campaign: { ...campaign(s), crossing } });
+    };
+    const step = (s: Station) => stepCrossing({ ...s, tick: s.tick + 1 });
+    const crewIn = (s: Station, id: number) => s.modules.find((m) => m.id === id)?.crew ?? 0;
+    const vehicle = (s: Station) => s.modules.find((m) => m.type === "crew-vehicle")?.id as number;
+
+    it("brings back whoever can come when a group splits", () => {
+      // Only the life support module is fit, with room for one more.
+      const s = between((s) => ({ ...s, pressure: { ...s.pressure, [HAB]: 0, [HUB]: 0 }, modules: s.modules.map((m) => (m.id === LSS ? { ...m, crew: 1 } : m)) }));
+      const after = step(s);
+      expect(crewIn(after, LSS)).toBe(2);
+      expect(crewIn(after, vehicle(after))).toBe(1);
+    });
+
+    it("never into a burning module", () => {
+      const after = step(between((s) => ({ ...s, fires: [{ moduleId: HAB, size: "small", since: s.tick }] })));
+      expect(crewIn(after, HAB)).toBe(0);
+    });
+
+    it("ends the shelter when the station's air is fine but full: the hatches open and the crew stay aboard", () => {
+      const full = between((s) => {
+        const v = vehicle(s);
+        const shut = hatchesOf(s).filter(({ connection: { a, b } }) => a.moduleId === v || b.moduleId === v).map((h) => h.key);
+        const x = { ...(campaign(s).crossing as NonNullable<Station["campaign"]>["crossing"] & object), shelterHatches: shut };
+        const modules = s.modules.map((m) => (m.type === "crew-vehicle" ? m : { ...m, crew: 99 }));
+        return { ...s, modules, closedHatches: shut, campaign: { ...campaign(s), crossing: x } };
+      });
+      expect(full.closedHatches.length).toBeGreaterThan(0);
+      const after = step(full);
+      expect(crewIn(after, vehicle(after))).toBe(2);
+      expect(crossingStatus(after)).toMatchObject({ sheltered: 0 });
+      expect(after.closedHatches).toEqual([]);
+    });
+
+    it("only where a way through the hatches leads", () => {
+      const s = between();
+      const hatch = hatchesOf(s).find(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(HUB) && [a.moduleId, b.moduleId].includes(HAB))?.key as string;
+      const after = step({ ...s, closedHatches: [hatch] });
+      expect(crewIn(after, HAB)).toBe(0);
+    });
+  });
+
+  it("is refused into a burning escape vehicle (#219)", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const v = warned.modules.find((m) => m.type === "crew-vehicle")?.id as number;
+    expect(applyCommand({ ...warned, fires: [{ moduleId: v, size: "small", since: warned.tick }] }, { type: "shelter" })).toMatchObject({ ok: false });
+  });
+
+  it("never puts crew in a visitors' capsule (#218)", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const own = warned.modules.find((m) => m.type === "crew-vehicle")?.id;
+    // The only escape vehicle is a visitors' capsule: there's nowhere for the crew to shelter.
+    const visiting = { ...warned, modules: warned.modules.map((m) => (m.id === own ? { ...m, crew: 0, hostFor: 99, visitors: 1 } : m)) };
+    expect(applyCommand(visiting, { type: "shelter" })).toMatchObject({ ok: false, reason: "no-seats" });
+  });
+
   it("puts the crew in the escape vehicles with the hatches shut; they do no jobs, can't be stranded, and come back when the pass ends", () => {
     const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
     const sheltered = run(warned, { type: "shelter" });

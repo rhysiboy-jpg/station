@@ -10,9 +10,9 @@ import { lifeSupportOf } from "./lifeSupport";
 import { cutOffFromAirOf } from "./networks";
 import { sealedOff } from "./hatches";
 import { pressureOf } from "./leaks";
-import { connectionsOf } from "./placement";
+import { connectionsOf, hatchKey } from "./placement";
 import { powerOf, type PowerReport } from "./power";
-import type { ModuleId, Station } from "./station";
+import { isOffline, type ModuleId, type Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
 import type { Side } from "./content";
 
@@ -46,7 +46,8 @@ export function moduleWaitsOf(station: Station): ModuleWait[] {
   for (const m of station.modules) {
     if (m.attachment?.stage === "docking") {
       const left = Math.max(0, m.attachment.until - station.tick);
-      waits.push({ moduleId: m.id, kind: "docking", progress: 1 - left / DOCKING_TICKS, ticksLeft: left });
+      const length = m.attachment.ticks ?? DOCKING_TICKS;
+      waits.push({ moduleId: m.id, kind: "docking", progress: Math.min(1, Math.max(0, 1 - left / length)), ticksLeft: left });
       continue;
     }
     const job = c?.jobs.find((j) => j.moduleId === m.id && (j.kind === "hook-up" || j.kind === "unload"));
@@ -98,11 +99,16 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
       const key = `${port.x},${port.y},${port.side}`;
       const link = connectionsOf(station).find(({ a, b }) => [a, b].some((e) => `${e.port.x},${e.port.y},${e.port.side}` === key));
       const other = link && (link.a.moduleId === module.id ? link.b.moduleId : link.a.moduleId);
+      // A closed hatch (#154), a docking port's included (#225): the player closed it, so say so.
+      const shut = link !== undefined && station.closedHatches.includes(hatchKey(link));
       if (port.kind === "docking") {
         return {
           kind: "port",
-          title: other === undefined ? "Docking port · free" : "Docking port",
-          lines: [{ text: other === undefined ? "Kept for spacecraft: a cargo ship or crew capsule can dock here." : `Joined to the ${nameOf(station, other)}.` }],
+          title: other === undefined ? "Docking port · free" : shut ? "Docking port · hatch closed" : "Docking port",
+          lines: [
+            { text: other === undefined ? "Kept for spacecraft: a cargo ship or escape vehicle can dock here." : `Joined to the ${nameOf(station, other)}.` },
+            ...(shut ? [{ text: "Closed: no crew or air pass. Click it to open." }] : []),
+          ],
         };
       }
       if (other === undefined) return { kind: "port", title: "Module port · free", lines: [{ text: "A module can join here." }] };
@@ -110,10 +116,16 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
       const hatch = MODULE_TYPES[module.type].pressurised && otherModule !== undefined && MODULE_TYPES[otherModule.type].pressurised;
       return {
         kind: "port",
-        title: hatch ? "Hatch" : "Truss joint",
+        title: hatch ? (shut ? "Hatch · closed" : "Hatch") : "Truss joint",
         lines: [
           { text: `${MODULE_TYPES[module.type].name} to ${nameOf(station, other)}.` },
-          { text: hatch ? "Carries crew, air, power, heat and data." : "Carries power, heat and data: no crew or air." },
+          {
+            text: !hatch
+              ? "Carries power, heat and data: no crew or air."
+              : shut
+                ? "Closed: no crew or air pass; power, heat and data still do. Click it to open."
+                : "Carries crew, air, power, heat and data.",
+          },
         ],
       };
     }
@@ -144,12 +156,15 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
     if (type.rejects) lines.push({ text: `Rejects up to ${kw(type.rejects)} of heat.`, net: "heat" });
     if (type.downlinkPerHour) lines.push({ text: `Sends up to ${type.downlinkPerHour} GB/h to Earth.`, net: "data" });
     if (type.shields) lines.push({ text: `Stops ${Math.round(type.shields * 100)}% of debris strikes on this face from doing damage.` });
+    if (type.answersDisinformation) lines.push({ text: "Answers Disinformation: while it works, Disinformation drains no public interest." });
     if (isDamaged(station, m.id, hardpoint.index)) {
-      // Damaged by debris (#158): it does nothing, so no running line.
-      lines.push({ text: "Damaged by debris: does nothing until crew repair it on a spacewalk." });
+      // Damaged by a debris strike (#158) or a failure (#164): it does nothing, so no running line.
+      lines.push({ text: "Damaged: does nothing until crew repair it on a spacewalk." });
       return { kind: "equipment", title: type.name, lines };
     }
-    if (type.draw > 0) lines.push({ text: running ? `Running · draws ${kw(type.draw)}` : "Shed: not running", net: "power" });
+    // Off for its module's sake (#227): Shed means the power ran short, which isn't why.
+    const off = isOffline(station, m.id) ? "Off: its module is offline." : m.attachment ? "Off: its module is waiting for its hook-up." : "Shed: not running";
+    if (type.draw > 0) lines.push({ text: running ? `Running · draws ${kw(type.draw)}` : off, net: "power" });
     return { kind: "equipment", title: type.name, lines };
   }
   return null;

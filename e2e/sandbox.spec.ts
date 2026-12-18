@@ -199,3 +199,59 @@ test("F fits the whole station, and building works when zoomed out", async ({ pa
   expect(Math.abs(middle.x - (box.x + box.width / 2))).toBeLessThan(30);
   expect(Math.abs(middle.y - (box.y + box.height / 2))).toBeLessThan(30);
 });
+
+test("the inspector's buttons act on what they say now, after it updates in place (#225)", async ({ page }) => {
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await clickCell(page, 0, 2);
+  await page.keyboard.press("Escape");
+  await clickCell(page, 0, 2);
+  // Full, + only says why; once − frees a place, the same + adds someone again.
+  const plus = page.getByRole("button", { name: "One more crew" });
+  for (let i = 1; i <= 4; i++) {
+    await plus.click();
+    await expect(page.locator("#crew-total")).toHaveText(`${i} / 4 beds`);
+  }
+  // Reopened while full, the panel is built with + only able to say why.
+  await page.keyboard.press("Escape");
+  await clickCell(page, 0, 2);
+  await page.getByRole("button", { name: "One fewer crew" }).click();
+  await expect(page.locator("#crew-total")).toHaveText("3 / 4 beds");
+  await plus.click();
+  await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
+});
+
+test("keys (#225): E does nothing before wear runs, Space presses a focused button, and only keys 1 to 9 are labelled", async ({ page }) => {
+  await page.keyboard.press("e");
+  await expect(page.locator('[data-overlay="wear"]')).not.toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#panel kbd", { hasText: /^10$/ })).toHaveCount(0);
+  // Space on a focused button presses it, and leaves the clock alone.
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await clickCell(page, 0, 2);
+  await page.keyboard.press("Escape");
+  await clickCell(page, 0, 2);
+  const speed = await page.locator('[data-speed][aria-pressed="true"]').getAttribute("data-speed");
+  await page.getByRole("button", { name: "One more crew" }).focus();
+  await page.keyboard.press(" ");
+  await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
+  await expect(page.locator(`[data-speed="${speed}"]`)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("the part readout follows the view when it pans, and keeps on screen (#225)", async ({ page }) => {
+  const readout = page.locator("#readout");
+  await pointAt(page, 0, 0);
+  await expect(readout).toContainText("Core node");
+  // The view pans under a still pointer: the readout goes with what's now beneath it.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowLeft");
+  await expect(readout).toBeHidden();
+  // Over a module at the bottom of the window, the card stays inside it.
+  for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+  const view = page.viewportSize();
+  if (!view) throw new Error("no viewport");
+  const at = await screenPoint(page, 0, 0);
+  const steps = Math.floor((view.height - 20 - at.y) / 96);
+  for (let i = 0; i < steps; i++) await page.keyboard.press("ArrowUp");
+  await pointAt(page, 0, 0, 0, 18);
+  await expect(readout).toBeVisible();
+  const card = await readout.boundingBox();
+  expect((card?.y ?? 0) + (card?.height ?? 0)).toBeLessThanOrEqual(view.height);
+});

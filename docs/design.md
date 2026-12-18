@@ -83,7 +83,7 @@ The first version uses an abstract **headcount** per module: modules need N crew
 
 - Removing a module is instant and free, but refused while it has crew aboard or if the habitats left couldn't sleep everyone; move or reduce the crew first, so removal never strands anyone.
 - Each module has thresholds for temperature, air (O2 and CO2), water and power. Crossing them raises a **yellow** then a **red** warning, and every current warning is listed in the alerts list.
-- A module that stays red for a quarter orbit (about 30 s at 1x) goes **offline**. A countdown shows how long is left, and dropping back below red calls it off. While offline it makes, uses and stores nothing, and its crew move to the nearest reachable modules that are online with nothing in red, filling each up to its room. If they don't all fit, the station is abandoned.
+- A module that stays red for a quarter orbit (about 30 s at 1x) goes **offline**. A countdown shows how long is left, and dropping back below red calls it off. While offline it makes, uses and stores nothing (on Standard its crew-mates can still drink what its water tank already holds, but the tank isn't refilled until it recovers), and its crew move to the nearest reachable modules that are online with nothing in red, filling each up to its room. If they don't all fit, the station is abandoned.
 - Some conditions only count with crew aboard. Temperature always counts. Air and water only count when the module has crew, because they only harm people: an empty module with stale air shows a warning but doesn't count down.
 - Power never takes a module offline by itself. A dark module is a red warning, and the harm comes through its effects: scrubbers stop, radiators stop.
 - An offline module recovers automatically once every reading that counts is back below yellow. Repairs needing crew or spare parts come with the full game.
@@ -107,7 +107,7 @@ The **Campaign** grows one station in a chosen starting **Orbit**, through **Cha
 | 5. Breakthroughs | Deliver a **Breakthrough**; hold public interest at 80 for 5 orbits after it (85 before #204); reach Favoured **Standing** with a **Bloc**; have 2 scientists and 2 engineers aboard | **Crew roles**, **Breakthrough programmes** and the **Long run**, **Partners** as two rival **Blocs**, **Scrutiny**, **Disinformation**, **Escalation** |
 | 6. Self-sufficient | Run a set number of orbits without a supply launch | The **Greenhouse**, the **Harvester** (abstract: delivers ice and ore on a schedule) and **Workshop**; Partner unlocks |
 
-Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest, makes the news, redraws the contract board and opens the next briefing. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
+Chapters are data (briefing, milestones, a public interest reward, guided first steps). Milestones stay met once met; finishing a chapter raises public interest and makes the news, then opens the next chapter and redraws the contract board for it, so the board offers what the new chapter and the raised interest open (#217); a Programme's waiting step stays on it. Then the next briefing opens. Research contracts are offered from chapter 2. A save is kept from the start of each chapter.
 
 ### Starting station
 
@@ -129,16 +129,16 @@ A small working station that just holds 2 crew through eclipse: a **Docking hub*
 
 ### Science
 
-Science is **Experiments** with a quality, not raw data. A contract's experiment needs rack-hours in a chosen lab under conditions (power never shed, temperature in a band, crew tending); quality is the share of run time every condition held; it passes above a mark (such as 60%) and is delivered when its data reaches Earth. Quality scales the reward. Run time counts while the experiment is assigned to a rack; it makes progress only while the rack is powered and tended, so a shed or untended rack costs quality and time. It can be paused or moved to another rack without losing progress. Once passed, the first GB the station sends to Earth are its results. A quiet, well-cooled, well-powered lab earns more: the layout puzzle applied to science. Vibration conditions and experiments needing particular lab equipment come later.
+Science is **Experiments** with a quality, not raw data. A contract's experiment needs rack-hours in a chosen lab under conditions (power never shed, temperature in a band, crew tending); quality is the share of run time every condition held; it passes above a mark (such as 60%) and is delivered when its data reaches Earth. Quality scales the reward. Run time counts while the experiment is assigned to a rack; it makes progress only while the rack is powered and tended, so a shed or untended rack costs quality and time. It can be paused or moved to another rack without losing progress. Once passed, it has its own results to send, held aboard in its lab: antennas on the lab's data network send them ahead of anything in data storage, and it's delivered when they're all sent, racks running or not. Two passed experiments send two lots (#220). A quiet, well-cooled, well-powered lab earns more: the layout puzzle applied to science. Vibration conditions and experiments needing particular lab equipment come later.
 
 ### Getting parts and people up
 
 - **Launches** are vehicles with a mass limit and a price, flying in **Launch windows** (every few orbits in LEO, rarer elsewhere), arriving after a transit. Parts and supplies have mass; vehicle types unlock over time, up to heavy lifters that carry whole modules.
-- **Crew** arrive on crew launches; their spacecraft stays docked as an **Escape vehicle**, taking a **Docking port**. Crew aboard can never outnumber escape seats (nor beds); a crew launch that would is refused when it's ordered, counting crew already on their way. A crew capsule seats 4, as Crew Dragon does, and docks at a free docking port the player picks in a pop-up. If an older escape vehicle is docked, a second pop-up asks whether to keep it (more seats, its port stays taken) or send it home empty (its port is freed); both stay until the player chooses. A crew launch can instead be a **Crew rotation**: after a quarter-orbit **Handover**, as many old crew go home in the old escape vehicle the player picks, freeing its port. A **Docking node** unlock in chapter 2 adds two more docking ports. The starting station has one escape vehicle. Abandonment means the crew leave in them, ending the campaign; earlier saves can be loaded (except on Hard): the game keeps a backup from each of the last 3 orbits.
-- A cargo launch arrives as a **Cargo ship** that docks at a free **Docking port** the player picks; its food and water go to the **Cargo hold** at once, crew **Unload** its equipment as a job, and then it leaves. With no free docking port it waits in orbit, cargo safe; the planner warns ahead, and a docked ship can be sent home early, losing what isn't unloaded.
+- **Crew** arrive on crew launches; their spacecraft stays docked as an **Escape vehicle**, taking a **Docking port**. Crew aboard can never outnumber escape seats (nor beds); a crew launch that would is refused when it's ordered, counting crew already on their way. A crew vehicle seats 4, as Crew Dragon does, and docks at a free docking port the player picks when the game asks (a **Decision**). If an older escape vehicle is docked, a second Decision asks whether to keep it (more seats, its port stays taken) or send it home empty (its port is freed); both stay until the player chooses. A crew launch can instead be a **Crew rotation**: after a quarter-orbit **Handover**, as many old crew go home in the old escape vehicle the player picks, freeing its port; anyone else aboard it moves out first (#218). A **Docking node** unlock in chapter 2 adds two more docking ports. The starting station has one escape vehicle. Abandonment means the crew leave in them, ending the campaign; earlier saves can be loaded (except on Hard): the game keeps a backup from each of the last 3 orbits.
+- A cargo launch arrives as a **Cargo ship** that docks at a free **Docking port** the player picks; its food and water go to the **Cargo hold** at once, crew **Unload** its equipment as a job, and then it leaves. With no free docking port it waits in orbit, cargo safe; the planner warns ahead, counting every arrival and departure it can see coming (cargo ships, a Host contract's guests, a rotation's old escape vehicle) (#223), and a docked ship can be sent home early, losing what isn't unloaded.
 - Launched equipment and supplies wait in the **Cargo hold**. A launch is paid for when it's ordered, and can be changed or cancelled for a full refund until its window opens.
 - Modules fly on a module carrier, one per launch, and wait in a dock queue until the player picks a free port. They **Dock** themselves there, one at a time, over about a quarter orbit. Modules with equipment slots (habitat, lab, life support module) then need a **Hook-up** spacewalk, queued as soon as they dock: until then air passes through the hatch but nothing else, and the module belongs to no other network.
-- **Installing** internal equipment needs crew time inside; external equipment needs a **Spacewalk** by two crew from an airlock, taking longer the further the hardpoint is from it (about a third of an orbit, plus a little per grid cell). Crew outside still count as aboard their module for air: suits are charged from the station's supplies. The robotic arm, once developed, does external fitting without spacewalks, slowly, and later moves modules.
+- **Installing** internal equipment needs crew time inside; external equipment needs a **Spacewalk** by two crew from an airlock, taking longer the further the hardpoint is from it (about a third of an orbit, plus a little per grid cell). Crew outside still count as aboard their module for air: suits are charged from the station's supplies. The robotic arm, once developed, does external fitting without spacewalks, slowly, and later moves modules. It needs no airlock (#221).
 - All this work is **Jobs** in a visible queue that crew take in turn; crew on a job aren't tending lab racks ([ADR 0008](adr/0008-crew-time-is-a-job-queue.md)). Each job is taken by whoever can reach it first: the nearest free crew member through the station's pressurised modules; installed equipment is reserved from the hold when the job is queued, and returned if it's cancelled.
 
 ### Supplies and self-sufficiency
@@ -199,16 +199,22 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-04 | orbit 63 | $40.5M | chapter 2 pacing (#204): the Lab partnership pays 55% of the lab, the contract limit starts at 2, and chapter 2 asks for four experiments. Chapter 2 takes 56 orbits (was 113), with a decision in 24 of them (was 26 of 113) |
 | 2026-12-04 | orbit 80 | $79.1M | an antenna on chapter 1's first cargo (#207): relay and imaging work fills chapter 2's wait for the lab. Chapter 2 takes 73 orbits, with a decision in 39 of them, and its longest wait is 4 orbits (was 7). The autopilot also keeps its power when shielding goes on, and stocks spares for the crossing, so chapter 4 no longer runs short |
 | 2026-12-17 | orbit 80 | $79.1M | seeds 2 and 3 (#210): unchanged on seed 1, which now ends chapter 5 by orbit 219 with $61.5M (was 217 with $272.8M) |
+| 2026-12-17 | orbit 80 | $79.1M | power fixes (#215): solar panels, batteries and shielding are never shed in a shortage. Chapters 1 to 4 barely move; chapter 5 ends with $43.4M on seed 1, $209.6M on seed 2, and by orbit 230 with $90.3M on seed 3 (was 218 with $78.2M) |
+| 2026-12-17 | orbit 80 | $79.1M | heat sharing (#216): a module beside free radiators is no longer held to the share of the modules behind a bottleneck. Only seed 3 moves: chapter 5 ends with $90.4M (was $90.3M) |
+| 2026-12-17 | orbit 80 | $79.1M | chapter order (#217): a new chapter's board is drawn at its own chapter and public interest, and chapter 5's Breakthrough programmes are on it from the first tick. Only seed 2 moves: chapter 4 ends by orbit 160 with $249.9M and 87 interest (was $468.7M and 99), and chapter 5 by orbit 209 with $261.9M (was 204 with $209.6M) |
+| 2026-12-17 | orbit 80 | $79.1M | shelter, patches and shielding (#219): sheltering crew come back only through open hatches, a patch closes the leak it was paid for, and visitors don't shape the front. Every seed moves from chapter 3: seed 1 ends chapter 5 by orbit 217 with $101.9M, seed 2 by 206 with $181.9M, seed 3 by 218 with $119.5M (was 230 with $90.4M) |
+| 2026-12-17 | orbit 78 | $59.0M | experiments' own results (#220): each passed experiment sends its own data, ahead of stored data, so research takes longer to deliver and every seed moves from chapter 1. Seed 3's chapter 5 took 116 orbits: after the Breakthrough the board offered almost no research and interest slid from 81 to 46. The autopilot now takes another programme's first step for interest once the Breakthrough is in, as a player chasing the last milestone would, and seed 3 ends chapter 5 by orbit 233 (63 orbits) |
+| 2026-12-17 | orbit 64 | $38.6M | contract pay (#222): rush and controversial offers scale their fee, bonus and complication pay and keep the $5M cap on work already done, and generated sponsors no longer share names with the story's. Every seed moves; seed 1 reaches chapter 3 by orbit 64 and then waited 6 orbits for the crossing with only payload work on the board. The autopilot now hosts a payload that asks only for power and a link before the crossing, and every seed ends chapter 5 sooner: seed 1 by orbit 200 with $95.2M, seed 2 by 208 with $67.6M, seed 3 by 214 with $142.6M |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
 | Chapter | Seed 1 | Seed 2 | Seed 3 |
 |---|---|---|---|
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
-| 2. Science station | 73, 39, wait 4: 46 min | 63, 32, wait 4: 38 min | 72, 34, wait 5: 42 min |
-| 3. Open for business | 49, 29, wait 4: 33 min | 49, 29, wait 5: 33 min | 50, 30, wait 4: 34 min |
-| 4. Keep it running | 41, 33, wait 3: 35 min | 41, 30, wait 3: 32 min | 42, 32, wait 2: 34 min |
-| 5. Breakthroughs | 49, 36, wait 3: 39 min | 44, 32, wait 2: 34 min | 47, 31, wait 4: 34 min |
+| 2. Science station | 57, 27, wait 4: 33 min | 68, 35, wait 5: 42 min | 71, 34, wait 5: 41 min |
+| 3. Open for business | 49, 29, wait 3: 33 min | 49, 31, wait 3: 35 min | 50, 35, wait 3: 38 min |
+| 4. Keep it running | 42, 29, wait 3: 32 min | 41, 34, wait 1: 35 min | 42, 32, wait 2: 34 min |
+| 5. Breakthroughs | 45, 34, wait 1: 36 min | 43, 33, wait 3: 35 min | 44, 29, wait 5: 32 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -216,21 +222,23 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1 | orbit 80, $79.1M | 129, $117.8M | 170, $154.5M | 219, $61.5M |
-| 2 | orbit 70, $133.2M | 119, $300.8M | 160, $468.7M | 204, $164.0M |
-| 3 | orbit 79, $62.5M | 129, $127.2M | 171, $212.7M | 218, $78.2M |
+| 1 | orbit 64, $38.6M | 113, $44.5M | 155, $166.8M | 200, $95.2M |
+| 2 | orbit 75, $91.7M | 124, $223.6M | 165, $168.4M | 208, $67.6M |
+| 3 | orbit 78, $64.9M | 128, $275.1M | 170, $406.4M | 214, $142.6M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). Seed 2 runs rich through chapter 4 and spends it down in chapter 5. Three autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of #222.) Seed 2 runs richest from chapter 3 on. Five autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
+- **A payload that needs only power and a link, before the crossing (#222).** Seed 1 met chapter 3's other milestones early and waited 6 orbits for the crossing, with only payload work on the board. A payload asking for power and a link is safe to host through debris; one asking for cooling still waits.
+- **Another programme's first step after the Breakthrough (#220).** With each experiment's results its own to send, seed 3 reached the Breakthrough at lower interest and then found almost no research on the board, so interest faded away from 80 for 75 orbits while another bloc's first step sat there.
 - **Experiments beside the Breakthrough.** The limit of two experiments counted the Breakthrough's steps, so seed 3's lab ran too few interest-paying experiments and interest held at 80 for 4 orbits, one short.
 
 Seeds 4 and 5 still lose: seed 4 ends chapter 4 at −$3.7M and is abandoned in chapter 5, and seed 5 ends chapter 2 at −$0.2M and is abandoned in chapter 3.
 
 **What kept chapter 4 alive (#207).** An early antenna had closed chapter 2's wait before, but chapter 4 ran out of money every time. The cause wasn't the antenna's $1.5M: the autopilot's shielding took a solar panel off the front and had nowhere to put it back, so the lab lost power, experiments stalled and income stopped. Seen from another run, a debris pass in the crossing opened three leaks with 90 kg of spares in hand. The autopilot now takes off what the station can best spare for shielding (a second antenna before a radiator, a solar panel last), makes room for power waiting in the hold, and keeps 160 kg of spares until the crossing is through. These are player habits, not balance changes: the game's numbers are as they were. On seeds 2 and 3, chapters 1 to 4 won too, but seed 3 had an 8-orbit wait in chapter 4 and chapter 5 didn't always hold interest; #210 closed both.
 
-**Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, or a fire, leak or damage sets off an alarm. It checks after every tick, so it never runs past one. It won't start while a module is red or a Decision waits, and a speed chosen by hand, or by a pop-up pausing, ends it. A 7-orbit wait costs about 8 seconds.
+**Skip to next (#205)** is the safety net for the waits that are left. It sits beside the speed controls (key N), in the Campaign and the Sandbox, and runs the clock at 100× (about 1.2 seconds an orbit; slower on a big station, within the frame's time budget) until something needs the player. It then drops back to the speed they were at and says why it stopped. It stops when a spacecraft arrives or finishes docking, an Offer arrives the station has room to take on (not a greyed-out one), a Milestone is met, a Warning turns red, a Decision is waiting, a Contract ends, an Experiment finishes its lab work, a challenge ends, a fire, leak or damage sets off an alarm, the debris crossing warns of its next pass, or launches are grounded by a stand-down or the Escalation (#224). It checks after every tick, so it never runs past one. It won't start while a module is red, a Decision waits, or a pop-up or briefing that must be answered is open, and a speed chosen by hand, or a pop-up pausing, ends it. A 7-orbit wait costs about 8 seconds.
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
@@ -242,7 +250,7 @@ Chapters 1 and 2 in LEO on Standard: money, funding and operating cost; the cont
 
 Built on 2026-11-30. The first automated run (now `campaignWinnable.testkit.ts`) finished both chapters by orbit 33 with $99M to spare, far faster than the target of 30 to 60 minutes a chapter: commercial contracts the starting station already met kept reappearing and paid $12M to $25M each, and experiments ran in racks fitted in the habitat before the lab arrived. Three changes followed:
 
-- A contract the starting station already meets pays at most $5M: a first step, not a living.
+- A contract the starting station already meets pays at most $5M: a first step, not a living. A rush or controversial offer keeps the cap, and scales its fee, bonus and complication pay with its reward (#222).
 - A contract that's been met rests off the board for 12 orbits.
 - Experiments run only in lab racks fitted in a lab.
 
@@ -314,7 +322,7 @@ The layout around the docking hub made sense, and the cargo pop-up and unloading
 - **Battery charge was hard to see**, and it decides when modules shut down. Decided: the whole Power chip fills to the battery's charge, marked with the shedding floors, with the net gain or draw as its number.
 - **Docking needs a visible progress meter.** Decided: a module fills with colour as it docks, and the same for every timed wait on a module (hook-up, unloading, handover), with the time left in its inspector.
 - **Contracts need a visual progress meter, and an outcome people notice.** Decided: a bar per running contract and a light per hold; outcomes as notice cards (not modal), which stay until dismissed when a contract fails, and still go to the ticker.
-- **Decisions should stop the clock.** Decided: a pop-up that needs a choice pauses the game, and the earlier speed returns after the choice or Later. A setting turns this off.
+- **Decisions should stop the clock.** Decided: a pop-up that needs a choice pauses the game, and the earlier speed returns after the choice or Later. A setting turns this off. One controller does all of it (#224): Decisions, the attitude, roles and shelter pop-ups (which follow the setting too), briefings and banners pause through it and give back the earlier speed when closed; a speed chosen meanwhile stands; and Space resumes the speed it was paused from, however it was paused. Pop-ups take one place in turn (#225): the shelter prompt first, then roles, then a docking or crew Decision; one that gives way isn't put off, and comes back once the place is free. A Decision's pop-up also waits while a briefing is being read or a build tool is in hand.
 - **Before the lab, contracts were too sparse to earn a module launch**, which risks disengagement. Decided: the board offers only contracts the station could meet, topped up every orbit, with at most one greyed "needs a lab" teaser.
 - **Contracts need more variety.** Decided: contracts generated from templates with realistic goals and sponsors, sized to what the station can do now: its own spec.
 - **Ports are hard to tell apart without text.** Decided: docking ports drawn in their own colour (hot pink: amber, first tried, sat too close to the radiators' orange) as well as rings; free docking ports pulse while a spacecraft waits; and hovering any part shows its key figures (a port's kind and what it joins, a module's temperature, power and crew).
@@ -335,8 +343,8 @@ Everything decided at the docking playtest is built, plus contract variety and a
 
 - Contracts generated from 14 templates with fictional **Sponsors**, sized to the station, worded several ways.
 - **Story contracts**, about one offer in four, some only in their chapter.
-- **Reward choices** on about one commercial contract in four: money, public interest, or money off an unlock.
-- **Complications** on about a third: an extension, a tighter demand or an urgent add-on, offered as a choice.
+- **Reward choices** on about one commercial contract in four: money, public interest, or money off an unlock. Money off an unlock already under way or developed is paid as money instead, and the outcome notice shows what was paid (#222).
+- **Complications** on about a third: an extension, a tighter demand or an urgent add-on, offered as a choice. None comes once an experiment has passed and is sending its results. A contract with holds runs its full time even when an add-on's data goal is met early: the holds are for its length (#220).
 - **Standing** with each sponsor: new, trusted, favoured, for bigger and better-paid offers.
 - Layout-based holds: equipment fitted and working, a module online, docking ports free, one module kept cool. Five templates use them, and a seventh sandbox challenge, **Broadcast**.
 
@@ -370,7 +378,7 @@ Chapters 1 and 2 again, with the checklist's sections 7 to 9. The briefing, laun
 - **What a contract needs isn't clear** (a lab, certain equipment). Decided: each offer gets a "Needs" line, each item ticked or crossed against the station as it is.
 - **New contracts don't show every orbit** (the board only topped up below 3). Decided: one new offer every orbit, the oldest untaken one dropping off a full board of 4.
 - **The launch planner covers the Contracts window, and closing it loses the launch.** Decided: the planner becomes the Launches window, and the launch being planned is kept until ordered or cleared.
-- **The planner's list is hard to use**: crew near the bottom, no categories, and a module only after picking the module carrier. Decided: crew first, then a module, equipment grouped by role, then supplies; the planner picks the cheapest vehicle that fits, says which, and lets it be changed.
+- **The planner's list is hard to use**: crew near the bottom, no categories, and a module only after picking the module carrier. Decided: crew first, then a module, equipment grouped by role, then supplies; the planner picks the cheapest vehicle that fits, says which, and lets it be changed. Changing a launch ends once it lifts off or is cancelled (#223).
 - **Left-drag should move the view**, rather than right-drag. Decided: a left drag on the station pans; a click without dragging still selects or places; right-drag still works.
 - **Contracts become repetitive, experiments are easy, and public interest seems to do little.** Decided: a design session, "Contracts, take two", before chapter 3: what keeps contracts different over a long run, whether public interest should do more than set funding (sponsors, story contracts), where the contract limit comes from, and how experiments get harder.
 - **What if crew and two ships arrive with no free docking port?** They wait in orbit, cargo and crew safe, until a port frees. Crew rotation still adds little until long stays have effects: left hidden as decided.
@@ -410,21 +418,21 @@ The session answered the playtest's four questions (what keeps contracts differe
   The tone is gentle satire of types of institution (the billionaire's rocket company, the energy-drink brand, the agency that wants everything in triplicate), never of real ones, and never on controversial work: closer to Kerbal Space Program's warmth with a serious undertone.
 - **New shapes:**
   - **Programmes:** 2 to 4 linked contracts. The next step waits 4 orbits, and finishing pays a bonus and raises standing.
-  - **Rush offers:** about one orbit in eight. They're short, pay 1.5 times the usual, and are withdrawn after one orbit.
+  - **Rush offers:** about one orbit in eight. They're short, pay 1.5 times the usual (fee, bonus and complication pay too, under the $5M cap on work already done), and are withdrawn after one orbit.
   - **Retainers:** paid every orbit, with a 6-orbit minimum term. Ending early costs 3 orbits' pay; after the term it's free.
   - **Visitors:**
-    - They need beds, air and food, and come in their own capsule.
+    - They need beds, air, water and food, and a module with only visitors aboard warns of them as a crewed one does. They come in their own capsule, which is theirs: its seats never count as the crew's escape seats, it's never offered to send home, and crew never go aboard, to shelter or otherwise (#218).
     - They pay 2 to 3 times a Service contract of the same length, plus 25% for a wish met.
     - Their offers show the investment and when it pays back.
 - **New rewards:**
-  - **Supplies, a free launch, or a crew member.**
+  - **Supplies, a free launch, or a crew member.** A crew member won rides on the next crew launch that isn't a rotation, in its spare seats: a rotation swaps crew one for one (#218).
   - **Keeping a hosted payload as a Prototype,** a part that can't be bought yet or is better than one that can. It's hard to earn: offered only by trusted National and Flagship sponsors, only on demanding payloads, and kept only after a clean stay.
   - **A whole module,** like BEAM, from one story contract.
 - **Controversial contracts:**
   - **When:** from chapter 3 and public interest 40, offered more often the higher it is (about 1 offer in 10 at 40, 1 in 4 at 80).
   - **What they pay:** 2 to 3 times the money.
   - **What they cost:** on accepting, public interest and a level of standing with every Flagship sponsor.
-- **Experiments are disturbed** by docking, undocking or unloading at or next to the lab, a spacewalk next door, or a crowded lab. Disturbed time counts against quality, and the card names the cause.
+- **Experiments are disturbed** by docking, undocking or unloading at or next to the lab, a spacewalk next door, or a crowded lab. Disturbed time counts against quality, and the card names the cause. Only work under way disturbs: an unload waiting for crew doesn't, and a spacewalk is judged at the airlock its crew go out from, not the nearest one (#220).
 - **The contract limit** is two (one before #204), plus one for every 2 crew, plus 2 with Mission control. Everything counts against it.
 - **The board and its cards:**
   - **Mix:** the board prefers a kind it isn't showing.
@@ -450,7 +458,7 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
 - **Milestones:** seal off and patch a first **Leak**; fit **Shielding** on the front; reach $5M an orbit of funding (public interest 70, which controversial work pulls against); come through the crossing without being **Abandoned**.
 - **Hatches:**
   - The player closes or opens a **Hatch** with a click, at once, even while paused.
-  - A closed hatch stops air (the fans) and crew movement; power, heat and data still pass. [ADR 0005](adr/0005-per-module-air.md) gets an amendment; [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md) is untouched.
+  - A closed hatch stops air (the fans) and crew movement; power, heat and data still pass. Crew move only between pressurised modules on one air network (#218): never across a truss, out of a spacecraft still docking, or on Hard through an offline module. Closing a hatch sends the crew on the sealed side to the nearest modules beyond it with room, never into a burning module or one in red. [ADR 0005](adr/0005-per-module-air.md) gets an amendment; [ADR 0003](adr/0003-shared-networks-not-routed-conduits.md) is untouched.
   - Closing a hatch seals off the side the player clicked beside. Crew there move out through it first; it won't close if they'd have no way out. (Decided while building #154: a size-based rule moved crew into the side the player meant to seal.)
 - **Leaks and Air pressure:**
   - Each pressurised module has an **Air pressure**, shown beside air quality and as a gauge on its drawing. A leak lowers it across every module its open air network reaches.
@@ -458,7 +466,7 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
   - At red, crew leave and won't enter, and the module goes offline after the usual quarter orbit. A red module pulses on the build view.
   - The alert says "Air is being lost: red in about N orbits" for the part of the network affected, updating as hatches change it.
   - A small leak's module is hidden. The player hunts it by closing hatches and watching which side keeps falling, then a "Find leak" **Job** (about a tenth of an orbit per module) confirms or rules out a module. A large leak's module shows at once.
-  - A "Patch" Job (about a fifth of an orbit) uses **Spare parts**: 20 kg for a small leak, 60 kg for a large one. A patched module fills back up over about half an orbit, free.
+  - A "Patch" Job (about a fifth of an orbit) uses **Spare parts**: 20 kg for a small leak, 60 kg for a large one. A patched module fills back up over about half an orbit, free. A patch closes the size of leak it was paid for (a large patch can close a small one); if that leak has gone, the spare parts go back to the hold (#219).
 - **Debris strikes:**
   - Each picks a side of the station (front 60%, each flank 15%, rear 10%), then a module face exposed on that side.
   - Most make a small leak, a few a large one, and some damage external equipment on that face, which stops working until a "Repair" **Spacewalk** (about a third of an orbit, 10 to 30 kg of spares) fixes it.
@@ -478,10 +486,12 @@ Looked at FTL (doors and venting), Oxygen Not Included (layout decides how bad t
 - **Shelter:** a pass's warning offers "Shelter crew". Sheltered crew wait in the **Escape vehicles**, can't be stranded and do no jobs, and come out when the pass ends.
   - Decided while building #160:
     - The countdown is a HUD row from the forecast to the last pass. The warning, a quarter orbit before each pass, pauses the game with a "Shelter crew" / "Keep working" prompt, after the chapter briefing if that's open; "Keep working" puts it away for that pass.
-    - Crew come out only to somewhere fit: online, its air not red, and not losing air if anywhere else will do. Anyone with nowhere fit stays in the escape vehicle, hatches shut, until somewhere is ("Seal off or patch the leaks"). Opening the hatches onto red air would strand the very crew Shelter protects.
+    - Crew come out only to somewhere fit: online, not burning, its air not red, not losing air if anywhere else will do, and reached through hatches that are open (the shelter's own open as the pass ends; hatches the player shut stay shut). If the hatches open only onto air that's red or losing, anyone with nowhere fit stays in the escape vehicle, hatches shut, until somewhere is ("Seal off or patch the leaks"): opening them would strand the very crew Shelter protects. If the air beyond is fine but every module there is full, the shelter still ends: the hatches open and they stay aboard the vehicle, breathing the station's air (#219).
+    - Shelter goes only to escape vehicles the crew can reach through open hatches and that aren't burning or in red. A crew that would have to cross a closed hatch is refused with "open the hatches on the way" (#219).
+    - The shielding milestone's front is shaped by the station's own modules and escape vehicles; visiting spacecraft and cargo ships don't count. A face counts as shieldable only if one of its hardpoints is free to take shielding: a hardpoint blocked by a neighbour doesn't (#219).
     - Leak work (Find leak, Patch) reaches a module sealed off behind its own hatches: crew go in suited and shut the hatch behind them. Before, a patch waited behind a closed hatch, so "seal it off, then patch it" meant opening a holed module back onto the station and draining it.
     - No paced strikes from the first warning to the last pass: the crossing's own strikes are the threat then.
-    - The campaign autopilot comes through chapter 3 by orbit 168, 49 orbits after chapter 2 (45 to the crossing, then its passes). It seals off every leak and patches it through the hatches, keeps a module holed more than once sealed, and shelters for each pass. Money is plentiful by then ($190M): chapter 3's pressure is air and time, not cash.
+    - The campaign autopilot comes through chapter 3 by orbit 168, 49 orbits after chapter 2 (45 to the crossing, then its passes). It seals off every leak and patches it through the hatches, keeps a module holed more than once sealed, and shelters for each pass. It opens a patched module's hatches once its air is back, or sooner if crew cut off from life support behind it are short of air (#219: with crew no longer walking through closed hatches, seed 1's sheltering crew were otherwise stuck where CO2 built up). Money is plentiful by then ($190M): chapter 3's pressure is air and time, not cash.
 - **Saves already in chapter 3** get the opening when they next load: the attitude choice, a fresh 45-orbit countdown and the starting spares.
 - **Easy and Hard** wait for the difficulty work after chapter 3.
 
@@ -491,11 +501,12 @@ Chapter 3 ends at the crossing, so 3b becomes **chapter 4, "Keep it running"**: 
 
 - **Wear:** only **Equipment** wears, and only while it runs: about 60 orbits from new to fully worn (30 made servicing a job every orbit). Worn equipment works at full output. Nothing fails below half worn; past it the chance climbs to about 1 in 4 an orbit at full wear, and a failure leaves it **Damaged**, fixed by Repair. Chapter 4 opens with every piece at a seeded 20–50% wear; there's none before it, or in the sandbox and challenges.
 - **Service** clears wear: crew time and 5 kg of **Spare parts**, a spacewalk for external equipment. Repair clears it too.
+- **Wear stays with the piece (#230, decided 2026-12-17):** a piece taken off goes to the **Cargo hold** with its wear, and comes back with it when it's fitted again, so taking a piece off and on is no way round a Service. A worn piece in the hold can be serviced there before it's refitted: inside work for one crew member, the usual 5 kg of spares, no spacewalk. The hold shows each worn piece's wear, and an install takes the least worn piece of its type.
 - **Fire:** when internal equipment that draws power fails, one time in three it also starts a **Fire** in its module; external equipment can't burn. A fire grows from small to large in about a quarter orbit, burns oxygen, adds heat and makes **Smoke**, an air reading that spreads like CO2, counts towards Offline and is scrubbed slowly. A large fire spreads through open **Hatches** after a further quarter orbit.
 - **Putting it out:** **Fight fire** is a quick job using 1 **Extinguisher** on a small fire, 2 on a large one; crew go in even when it's sealed off, as for leak work. Sealing it off instead starves it in about a quarter orbit, leaving the module **Burnt out** until a **Refit** (about half an orbit, 40 kg of spares) brings it back and repairs what's inside. Chapter 4 opens with 4 extinguishers; more are $0.5M and 10 kg each.
 - **Bursts:** batteries only for now (no pressure tank exists), likelier when worn or hot; a burst damages the battery and starts a fire.
 - **When something goes wrong:** a fire starting pauses the game. Bursts, failures, leaks and debris damage drop the speed to 1×, only ever slowing it, never unpausing.
-- **Pacing:** failures roll from wear on a seeded generator of their own, saved. A guided first fire comes 3 orbits in ("Put it out", then "Service something"); paced failures wait until it's out.
+- **Pacing:** failures roll from wear on a seeded generator of their own, saved. A guided first fire comes 3 orbits in ("Put it out", shown once it starts, then "Service something"); paced failures wait until it's out.
 - **The finale is a Launch stand-down, with no warning,** as real ones come: a launch fails at a seeded point 20 to 35 orbits in (the player's booked cargo launch if there is one, its cargo lost and half its price back from insurance), and every launch is grounded for a seeded 10 to 14 orbits ("about 12"). Booked launches inside it are refunded; anything in flight still arrives. The briefing says launchers fail, and the **Reserve** HUD row (orbits the station could last alone; yellow under 12, red under 6) keeps it fair.
 - **Milestones:** service a first piece of equipment; put out a first fire with extinguishers; hold public interest at 70; come through the stand-down without being **Abandoned**.
 - **Left out:** pressure tanks, docking mishaps, module wear, Easy and Hard tuning; the Control centre and crew roles stay in 3c.
@@ -519,6 +530,7 @@ Built (#165), and decided while building:
 Built (#166), and decided while building:
 
 - **A fire is sealed when no open air connection touches its module**; the starve clock starts then and resets if a hatch opens. Sealed, it starves after a quarter orbit, the same time a large fire takes to spread, so closing the hatches is a real alternative to extinguishers, at the module's cost.
+- **A job gives back what it took when it can't go on (#221):** its parts, spares, extinguishers and fee, when the spacecraft it's on leaves, and a Service whose piece fails first is called off, as a Repair is needed now.
 - **Burnt out damages every slot piece but Shielding**; hardpoints outside are untouched. The module stays offline whatever its temperature until a Refit: 40 kg of spare parts and half an orbit of crew work, reaching it through closed hatches like the other leak and fire jobs.
 - **A battery's burst is rolled every tick it runs**, whatever its wear: about one in a thousand an orbit cool and new, plus up to 2% at full wear and 1% for each °C above 25. A burst damages it and, in a pressurised module, starts a small fire.
 
@@ -530,7 +542,7 @@ Built (#167), and decided while building:
 
 Built (#168), and decided while building:
 
-- **The Reserve counts services as wear builds**: every working piece needs a service (5 kg) each time it reaches half worn, about every 30 orbits, plus repairs owed for damaged pieces not yet queued. Extinguishers count the fires failures and bursts can be expected to start, and any fire burning that isn't being fought. With no extinguishers the Reserve is 0 and red: there is always some chance of a fire.
+- **The Reserve counts services as wear builds**: every working piece needs a service (5 kg) each time it reaches half worn, about every 30 orbits, plus repairs owed for damaged pieces not yet queued. A burnt-out module is owed once, as its Refit (40 kg, which repairs what's inside), and nothing once the Refit is queued (#221). Extinguishers count the fires failures and bursts can be expected to start, and any fire burning that isn't being fought. With no extinguishers the Reserve is 0 and red: there is always some chance of a fire.
 - **The Reserve row shows how long and what runs out first** ("8 orbits · spare parts"), from chapter 4.
 - **The failing launch is the soonest cargo launch still on the ground**, whatever its window; crew launches and module carriers are never the one lost, only refunded if they fall inside the stand-down. With nothing of the player's booked, the news says a launcher failed with no cargo of theirs aboard.
 - **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
@@ -546,7 +558,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
 - **Breakthrough programmes:** each bloc's Flagship sponsor offers one, a **Programme** of three experiments, each offered once the last is met and each passing at 70%. Only one runs at a time, and taking it is working for that bloc.
   1. 4 orbits in a ±3 °C band.
   2. 8 orbits in a ±2 °C band with no **Disturbance**.
-  3. The **Long run**: 16 orbits at ±2 °C, never shed through eclipse. It can't be paused or moved once started; a break costs quality rather than restarting it.
+  3. The **Long run**: 16 orbits at ±2 °C, never shed through eclipse. It can't be paused or moved once started, nor its rack removed (#220); a break costs quality rather than restarting it.
 
   Each step makes the lab's layout matter more: cooling, then quiet, then power through eclipse. A Breakthrough gives +25 interest and the Flagship sponsor's money.
 - **Crew roles:** a crew member is a scientist or an engineer, chosen in the launch planner and shown on the crew picker. A scientist tending a rack adds 25% to its run speed. An engineer is 25% faster on Service, repair, Patch, Find leak, Fight fire and Refit. Either can do any work, with no penalty. A rotation is how the mix changes. When chapter 5 opens, a pop-up has the player assign roles to the crew aboard.
@@ -557,7 +569,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
 - **World events,** seeded, never in the chapter's first 5 orbits, and never on Easy:
   - **Scrutiny:** a bloc is under scrutiny for 6–10 orbits, and the news says why, such as a weapons test or a border crisis. Each of its running contracts costs about 1 interest an orbit, abandoning one costs no Standing, and its new offers show the interest cost up front. The first comes about 6 orbits after the player accepts a programme and hits the chosen bloc, to teach the dilemma. After that, one every 15–20 orbits, on either bloc.
   - **Disinformation:** a bloc whose Standing falls to its lowest drains about 1 interest an orbit for 8 orbits. Delivering any research result cuts it short.
-  - **Escalation:** once in the chapter, after the long run starts, the bloc the player didn't choose has its launchers grounded for 4–8 orbits. It works like the **Launch stand-down**, but partial: booked launches on those vehicles are refunded, and neutral vehicles cost more meanwhile.
+  - **Escalation:** once in the chapter, after the long run starts, the bloc the player didn't choose has its launchers grounded for 4–8 orbits. It works like the **Launch stand-down**, but partial: booked launches on those vehicles are refunded, and neutral vehicles cost more meanwhile. The planner never picks a grounded vehicle, and picks by the price the player pays (#223).
 - **Milestones:**
   - Deliver a Breakthrough (its long run at 70% or better).
   - After a Breakthrough, hold public interest at 80 or more for 5 orbits in a row (#203: only once one is delivered; #204: 80, was 85).
@@ -575,7 +587,7 @@ Chapter 5, **"Breakthroughs"**, is a new era of specialism: science at its peak,
 Built (#172), and decided while building:
 
 - **A module's crew stays its headcount, with how many are scientists beside it**; the rest are engineers. Nothing that counts crew (beds, seats, air, food) changed.
-- **The station keeps its count of scientists**, so crew moved by an evacuation, a shelter or a hatch keep their roles: each tick the scientists are put back where the crew are, labs first.
+- **The station keeps its count of scientists**, so crew moved by an evacuation, a shelter or a hatch keep their roles: after every command and each tick the scientists are put back where the crew are, labs first (#218).
 - **The pop-up is a count of scientists**, starting at half the crew, rather than a toggle per person: crew are anonymous headcounts, so only the mix matters.
 - **A job takes a free engineer when one can reach it**, from anywhere on the station, before a scientist nearby: scientists keep to their racks. A spacewalk with an engineer on it counts as engineered.
 - **Scientists tend a module's first racks**, two racks each, as crew always have.
@@ -586,7 +598,7 @@ Built (#173), and decided while building:
 - **The blocs are the Aster Accord and the Talon Compact.** The split is worked out from the seed whenever it's needed, so saves don't store it: the cast's and the story contracts' National and Flagship sponsors, each bloc dealt half the Flagships and half the Nationals. A cast name that's also a story sponsor's (Kestrel University) is that story sponsor, and Local.
 - **A bloc's Standing is the best Standing among its sponsors met.** Favoured with a bloc means one of its sponsors is Favoured.
 - **Half a level is a strain.** Standing stays new, trusted or favoured; a sponsor strained by the rival's work drops a level the next time, and its own contract met clears the strain. A sponsor at new has nothing to lose. The Sponsors tab says when one is strained.
-- **Makers:** the light cargo vehicle and the crew capsule are commercial; the medium cargo vehicle is the Aster Accord's and the module carrier the Talon Compact's. The discount comes off the vehicle, not its cargo, and launch credit covers the discounted price.
+- **Makers:** the light cargo vehicle and the crew vehicle are commercial; the medium cargo vehicle is the Aster Accord's and the module carrier the Talon Compact's. The discount comes off the vehicle, not its cargo, and launch credit covers the discounted price.
 
 Built (#174), and decided while building:
 
@@ -614,13 +626,13 @@ Built (#176), and decided while building:
 Built (#200), from the design critique's finding that nothing in chapter 5 needed a layout change:
 
 - **A Breakthrough programme's later steps run hot.** The rack running step 2 gives off 1.5 kW more heat, and the Long run's 3 kW more, while it's powered; the first step none. The heat comes from the rack, so there's nothing new to place: the layout has to carry it to the radiators.
-- **The offer says so first.** Its Needs ask for "cooling for 3 kW more at the lab", judged with everything on the station running, not at a quiet moment in eclipse when shed equipment makes less heat.
+- **The offer says so first.** Its Needs ask for "cooling for 3 kW more at the lab", judged with everything on the station running, not at a quiet moment in eclipse when shed equipment makes less heat, and with every radiator working, though eclipse may shed some (#220). The band is met by any lab with a rack in it at that temperature, not only the warmest lab (#220).
 - **The readout says where the heat is held back.** A module whose cooling can't keep up shows it in its inspector, and the running step's card says why: a full connection named, or the loop's radiators too few.
 - **Pace:** the autopilot's chapter 4 station (9 kW of radiators for a 7 kW load, the lab's hardpoints taken by a radiator and shielding) can't carry the Long run. It waits for a truss of three radiators, about 5 orbits, and finishes chapter 5 by orbit 255, 46 orbits after chapter 4 (was 42). Before it learned to wait, it took the Long run in eclipse, failed it, and took 96 orbits.
 
 Built (#201): Scrutiny gets a crew answer, the **Independent review**.
 
-- **A Job, paid up front.** While a bloc is under Scrutiny and the station runs one of its contracts, a running card of that bloc offers it: $5M now, and one crew member's time in the pressurised module with the most crew. Once done, the bloc's contracts cost no interest for the rest of the spell. One per spell; a review still under way when the spell ends is called off and refunded, as is one cancelled.
+- **A Job, paid up front.** While a bloc is under Scrutiny and the station runs one of its contracts, a running card of that bloc offers it: $5M now, and one crew member's time in the station's own pressurised module with the most crew, never a spacecraft, which could leave with it (#221). Once done, the bloc's contracts cost no interest for the rest of the spell. One per spell; a review still under way when the spell ends is called off and refunded, as is one cancelled.
 - **2 orbits of crew time, not the 6 crew-hours first suggested.** At 92-minute orbits, 6 hours is 4 orbits, more than half the shortest spell, leaving little to save. About 3 hours (2 orbits) leaves the review worth doing early, and still costs a crew member who isn't tending racks or doing upkeep.
 - **The news names it** when Scrutiny begins, and the running card says when a review is under way or has cleared the station's name.
 - **Pace:** the autopilot orders one whenever it can (2 in chapter 5) and still finishes by orbit 255.

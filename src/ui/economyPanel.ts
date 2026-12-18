@@ -1,22 +1,29 @@
 // The campaign's money, public interest and supplies: the figures in the status
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
-import { EQUIPMENT_TYPES, TICKS_PER_ORBIT, type EquipmentTypeId, type Station, stationReadings } from "../sim";
+import { EQUIPMENT_TYPES, heldPieces, SERVICE_SPARES, TICKS_PER_ORBIT, type CampaignReport, type EquipmentTypeId, type Station, stationReadings } from "../sim";
 import { patch } from "./patch";
 import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
 import { INTEREST_EXPLAINED, ledgerRows } from "./moneyBreakdown";
+import { esc } from "./html";
+import { shown } from "./shown";
 
 const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
+
+/** The news history (#227): every story the campaign keeps, newest first, as design.md promises. */
+export function newsHistory(news: readonly { tick: number; text: string; change: number; full?: number }[]): string[] {
+  return [...news].reverse().map((n) => {
+    const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
+    const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
+    return `<li><span class="muted">Orbit ${orbit}</span>${change}<br />${esc(n.text)}</li>`;
+  });
+}
 
 /** What a piece of news did to interest; a rise that high interest shrank shows what it would have been (#203). */
 export function newsInterest(n: { change: number; full?: number }): string {
   const shrank = n.full !== undefined ? ` (${signed(n.full, 0)}, less at high interest)` : "";
   return `${signed(n.change, 0)} interest${shrank}`;
-}
-
-function escape(text: string): string {
-  return text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string);
 }
 
 function text(id: string, value: string, className?: string): void {
@@ -50,29 +57,56 @@ export function renderEconomy(station: Station): void {
   const debt = document.getElementById("debt-note");
   if (debt) debt.hidden = c.canSpend;
 
+  // The Money and Cargo pages render only while they can be seen (#229).
   const panel = document.getElementById("economy");
-  if (!panel) return;
+  if (panel && shown(panel)) renderMoneyPage(panel, c);
+  const hold = document.getElementById("cargo");
+  if (hold && shown(hold)) renderCargoPage(hold, c);
+}
+
+/** The Money page: the ledger and the news. */
+function renderMoneyPage(panel: HTMLElement, c: CampaignReport): void {
   const html: string[] = [`<h2>Ledger</h2>`];
   if (c.ledger.length === 0) {
     html.push(`<p class="muted">Funding and operating cost settle at the end of each orbit.</p>`);
   } else {
     // Each orbit's money line by line, newest first: in, then out, then the net (#122).
-    html.push(`<p class="muted interest-explained">${escape(INTEREST_EXPLAINED)}</p>`);
+    html.push(`<p class="muted interest-explained">${esc(INTEREST_EXPLAINED)}</p>`);
     for (const e of [...c.ledger].reverse()) {
       const { rows, net } = ledgerRows(e);
       const interest = `<span class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : "muted"}">${signed(e.publicInterestChange)} interest</span>`;
       html.push(`<table class="ledger" data-orbit="${e.orbit}"><caption>Orbit ${e.orbit} · ${interest}</caption><tbody>`);
-      for (const r of rows) html.push(`<tr><td>${escape(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`);
+      for (const r of rows) html.push(`<tr><td>${esc(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`);
       html.push(`</tbody><tfoot><tr><th>Net</th><td class="${net.className}">${net.amount}</td></tr></tfoot></table>`);
     }
   }
+  html.push(`<h2>News</h2>`);
+  if (c.news.length === 0) {
+    html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
+  } else {
+    html.push(`<ul class="news">${newsHistory(c.news).join("")}</ul>`);
+  }
+  const next = document.createElement("div");
+  next.innerHTML = html.join("");
+  if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
+}
+
+/** The Cargo page: equipment waiting to be installed, and supplies in the hold. */
+function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
   const cargo: string[] = [`<h2>Equipment</h2>`];
   const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
   if (equipment.length === 0) cargo.push(`<p class="muted">No equipment waiting to be installed. Order some in Launches.</p>`);
   else {
     cargo.push(`<dl class="totals cargo">`);
     for (const [id, n] of equipment) {
-      cargo.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n} <button type="button" class="inline" data-install="${id}">Install</button></dd>`);
+      // Each worn piece's wear (#230): installs take the least worn first, and a worn one can be serviced here.
+      const wears = heldPieces(c.cargo, id).filter((w) => w > 0);
+      const worn = wears.length > 0 ? ` <small class="held-wear" data-held-wear="${id}">${wears.length === n ? "" : `${n - wears.length} unworn, `}wear ${wears.map((w) => `${Math.round(w * 100)}%`).join(", ")}</small>` : "";
+      const service =
+        wears.length > 0
+          ? ` <button type="button" class="inline" data-service-held="${id}" title="${esc(`Service the most worn one in the hold: ${SERVICE_SPARES} kg of spare parts and a little crew time, inside.`)}">Service</button>`
+          : "";
+      cargo.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}${worn} <button type="button" class="inline" data-install="${id}">Install</button>${service}</dd>`);
     }
     cargo.push(`</dl>`);
   }
@@ -82,25 +116,7 @@ export function renderEconomy(station: Station): void {
   // Extinguishers (#165) from chapter 4.
   if (c.chapter >= 4 || (c.cargo.extinguishers ?? 0) > 0) cargo.push(`<dt>Extinguishers</dt><dd>${c.cargo.extinguishers ?? 0}</dd>`);
   cargo.push(`</dl>`);
-  const hold = document.getElementById("cargo");
-  if (hold) {
-    const next = document.createElement("div");
-    next.innerHTML = cargo.join("");
-    if (!patch(hold, next)) hold.replaceChildren(...next.childNodes);
-  }
-  html.push(`<h2>News</h2>`);
-  if (c.news.length === 0) {
-    html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
-  } else {
-    html.push(`<ul class="news">`);
-    for (const n of [...c.news].reverse().slice(0, 6)) {
-      const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
-      const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
-      html.push(`<li><span class="muted">Orbit ${orbit}</span>${change}<br />${escape(n.text)}</li>`);
-    }
-    html.push(`</ul>`);
-  }
   const next = document.createElement("div");
-  next.innerHTML = html.join("");
-  if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
+  next.innerHTML = cargo.join("");
+  if (!patch(hold, next)) hold.replaceChildren(...next.childNodes);
 }

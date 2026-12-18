@@ -6,13 +6,17 @@ import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import {
   o2Level,
+  mountKey,
+  parseMountKey,
   co2Level,
   temperatureLevel,
   moduleWaitsOf,
   cutOffFromAirOf,
   sealedOff,
   BATTERY_FLOORS,
-  TEMPERATURE_LIMITS,
+  offlineWhy,
+  cargoSupplies,
+  inWords,
   EQUIPMENT_TYPES,
   LOWEST_PRIORITY,
   RACKS_PER_CREW,
@@ -54,6 +58,7 @@ import {
   scientistsIn,
   type CrewRole,
 } from "../sim";
+import { esc } from "./html";
 
 
 const kw = (n: number) => `${n.toFixed(1)} kW`;
@@ -255,7 +260,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(`<h3>Status</h3><dl class="totals">`);
     if (failure.offline) {
       html.push(`<dt>State</dt><dd class="bad">Offline</dd>`);
-      html.push(`<dt></dt><dd class="muted">Crew moved out. Recovers below ${TEMPERATURE_LIMITS.yellow} °C.</dd>`);
+      html.push(`<dt></dt><dd class="muted">${esc(offlineWhy(station, module))}</dd>`);
     } else if (failure.ticksToOffline !== null) {
       html.push(`<dt>State</dt><dd class="bad">Offline in ${seconds(failure.ticksToOffline)} at 1×</dd>`);
     }
@@ -321,7 +326,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   if (ship) {
     const items = (Object.entries(ship.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
     html.push(`<h3>Cargo</h3><dl class="totals">`);
-    if (ship.docking) html.push(`<dt>Food / water</dt><dd>${ship.cargo.food.toFixed(0)} / ${ship.cargo.water.toFixed(0)} kg, to the hold on docking</dd>`);
+    // Every supply it carries, spare parts and extinguishers too (#227), to the hold on docking.
+    const supplies = cargoSupplies(ship.cargo);
+    if (ship.docking && supplies.length > 0) html.push(`<dt>Supplies</dt><dd>${esc(inWords(supplies))}, to the hold on docking</dd>`);
     for (const [id, n] of items) html.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}</dd>`);
     if (items.length === 0 && !ship.docking) html.push(`<dt>Aboard</dt><dd class="muted">Nothing: it's unloaded</dd>`);
     if (ship.unloading) {
@@ -333,7 +340,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     if (!ship.docking) {
       const lost = items.reduce((sum, [, n]) => sum + n, 0);
       html.push(
-        `<button type="button" data-send-home title="Frees its docking port now.${lost > 0 ? " Equipment not yet unloaded goes with it and is lost." : ""}">Send home${lost > 0 ? ` (${lost} not unloaded)` : ""}</button>`,
+        `<button type="button" data-send-home title="${esc(`Frees its docking port now.${lost > 0 ? " Equipment not yet unloaded goes with it and is lost." : ""}`)}">Send home${lost > 0 ? ` (${lost} not unloaded)` : ""}</button>`,
       );
     }
   }
@@ -400,7 +407,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       const sci = scientistsIn(module);
       html.push(`<dt>Roles</dt><dd data-roles>${sci} scientist${sci === 1 ? "" : "s"}, ${module.crew - sci} engineer${module.crew - sci === 1 ? "" : "s"}</dd>`);
     }
-    if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}: guests, not crew. They do no jobs.</dd>`);
+    if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.
     const others = station.modules.filter((m) => m.id !== module.id && m.crew > 0);
     if (others.length > 0 && roomFree > 0) {
@@ -412,7 +419,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
                 ? [`<option value="${m.id}">${MODULE_TYPES[m.type].short} (${m.crew})</option>`]
                 : (["engineer", "scientist"] as const)
                     .filter((r) => (r === "scientist" ? scientistsIn(m) : engineersIn(m)) > 0)
-                    .map((r) => `<option value="${m.id}:${r}">${MODULE_TYPES[m.type].short}: ${r} (${r === "scientist" ? scientistsIn(m) : engineersIn(m)})</option>`),
+                    .map((r) => `<option value="${m.id}" data-role="${r}">${MODULE_TYPES[m.type].short}: ${r} (${r === "scientist" ? scientistsIn(m) : engineersIn(m)})</option>`),
             )
             .join("") +
           `</select><button type="button" data-move>Move</button></span></dd>`,
@@ -421,7 +428,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const campaign = stationReadings(station).campaign;
     if (campaign && module.crew > 0) {
       const working = campaign.jobs.filter((j) => j.workersFrom.includes(module.id));
-      const tending = module.crew - working.length;
+      // Two spacewalkers can both come from this module (#225): count crew, not jobs.
+      const tending = module.crew - (campaign.crewOnJobs[module.id] ?? 0);
       const doing = working.map((j) => {
         if (j.kind === "hook-up") return "spacewalk: hooking up a module";
         if (j.kind === "find-leak") return "searching for a leak";
@@ -556,49 +564,53 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   // structure is unchanged, so buttons survive long enough to be clicked.
   const next = document.createElement("template");
   next.innerHTML = markup;
-  if (panel.dataset.module === String(module.id) && patch(panel, next.content)) return;
+  if (panel.dataset.module === String(module.id) && patch(panel, next.content)) {
+    inspectorActions = actions;
+    return;
+  }
   panel.dataset.module = String(module.id);
   panel.replaceChildren(next.content);
-  panel.querySelector(".close")?.addEventListener("click", actions.close);
+  inspectorActions = actions;
+  if (!panel.dataset.bound) {
+    panel.dataset.bound = "1";
+    panel.addEventListener("click", (e) => inspectorClick(panel, e));
+  }
+}
+
+/** The inspector's actions, as last rendered: its one click handler reads them live. */
+let inspectorActions: InspectorActions | null = null;
+
+/**
+ * Every click in the inspector (#225): one handler, reading the clicked
+ * button's data as it is now. Patching the panel in place changes a button's
+ * attributes without rebuilding it, so per-button listeners went stale.
+ */
+function inspectorClick(panel: HTMLElement, e: Event): void {
+  const actions = inspectorActions;
+  const button = (e.target as Element).closest<HTMLButtonElement>("button");
+  if (!actions || !button || !panel.contains(button)) return;
+  const moduleId = Number(panel.dataset.module);
+  const d = button.dataset;
+  // Buttons name their piece by its mount key, which the sim reads back (#229).
+  const mountIn = (value: string | undefined): MountRef => parseMountKey(value ?? "")?.mount ?? { kind: "slot", index: -1 };
+  if (button.classList.contains("close")) return actions.close();
   // Buttons that can't act say why when clicked (data-why), rather than being disabled.
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-why]")) {
-    button.addEventListener("click", () => actions.explain(button, button.dataset.why ?? ""));
+  if (d.why !== undefined) return actions.explain(button, d.why);
+  if (d.moveFrom !== undefined) return actions.moveCrew(Number(d.moveFrom), moduleId);
+  if (d.move !== undefined) {
+    const picked = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.selectedOptions[0];
+    if (!picked?.value) return;
+    const role = picked.dataset.role;
+    return actions.moveCrew(Number(picked.value), moduleId, role === "scientist" || role === "engineer" ? role : undefined);
   }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-move-from]")) {
-    button.addEventListener("click", () => actions.moveCrew(Number(button.dataset.moveFrom), module.id));
-  }
-  panel.querySelector("[data-move]")?.addEventListener("click", () => {
-    const from = panel.querySelector<HTMLSelectElement>("[data-move-select]")?.value;
-    if (!from) return;
-    const [id, role] = from.split(":");
-    actions.moveCrew(Number(id), module.id, role === "scientist" || role === "engineer" ? role : undefined);
-  });
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-crew]")) {
-    // The station moves on after this panel is built, so the action reads the live headcount.
-    button.addEventListener("click", () => actions.changeCrew(module.id, Number(button.dataset.crew)));
-  }
-  panel.querySelector("[data-send-home]")?.addEventListener("click", () => actions.sendHome(module.id));
-  panel.querySelector("[data-fight-fire]:not([data-why])")?.addEventListener("click", () => actions.fightFire(module.id));
-  panel.querySelector("[data-refit]:not([data-why])")?.addEventListener("click", () => actions.refit(module.id));
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-leak-job]:not([data-why])")) {
-    button.addEventListener("click", () => actions.leakJob(module.id, button.dataset.leakJob as "find-leak" | "patch"));
-  }
-  const mountIn = (value: string | undefined): MountRef => {
-    const [kind, index] = (value ?? "").split(":");
-    return { kind: kind as MountRef["kind"], index: Number(index) };
-  };
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-repair]:not([data-why])")) {
-    button.addEventListener("click", () => actions.repair(module.id, mountIn(button.dataset.repair)));
-  }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-service]:not([data-why])")) {
-    button.addEventListener("click", () => actions.service(module.id, mountIn(button.dataset.service)));
-  }
-  for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-unfit]")) {
-    const [kind, index] = (button.dataset.unfit ?? "").split(":");
-    button.addEventListener("click", () =>
-      actions.unfit(module.id, { kind: kind as "slot" | "hardpoint", index: Number(index) }),
-    );
-  }
+  if (d.crew !== undefined) return actions.changeCrew(moduleId, Number(d.crew));
+  if (d.sendHome !== undefined) return actions.sendHome(moduleId);
+  if (d.fightFire !== undefined) return actions.fightFire(moduleId);
+  if (d.refit !== undefined) return actions.refit(moduleId);
+  if (d.leakJob !== undefined) return actions.leakJob(moduleId, d.leakJob as "find-leak" | "patch");
+  if (d.repair !== undefined) return actions.repair(moduleId, mountIn(d.repair));
+  if (d.service !== undefined) return actions.service(moduleId, mountIn(d.service));
+  if (d.unfit !== undefined) return actions.unfit(moduleId, mountIn(d.unfit) as { kind: "slot" | "hardpoint"; index: number });
 }
 
 /**
@@ -608,7 +620,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
  */
 function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId, notes: string, where: string): string {
   const name = EQUIPMENT_TYPES[equipment].name;
-  const key = `${mount.kind}:${mount.index}`;
+  const key = mountKey(moduleId, mount);
   const held = station.campaign?.cargo.spares ?? 0;
   const queued = (kind: string) => station.campaign?.jobs.some((j) => j.kind === kind && j.moduleId === moduleId && j.mount?.kind === mount.kind && j.mount.index === mount.index);
   const how = mount.kind === "hardpoint" ? "a spacewalk" : "inside work";
@@ -629,7 +641,7 @@ function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipme
   const service = queued("service")
     ? `<small>Service queued</small>`
     : wear > 0
-      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.">Service</button>`
+      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="${esc(`Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.`)}">Service</button>`
       : "";
   return `<li><span>${name}${notes}${wearNote}${where}</span>${service}${remove}</li>`;
 }
@@ -641,7 +653,7 @@ function equipmentNote(equipment: EquipmentTypeId, power: ModulePower | undefine
   const floor = BATTERY_FLOORS[type.priority];
   const tip = `Priority ${type.priority} of ${LOWEST_PRIORITY} (${LOWEST_PRIORITY} is shed first). Runs on batteries down to ${Math.round(floor * 100)}% charge.`;
   const stopped = running === false ? `<br><small class="bad">Off: ${shedText(power?.shed[type.priority])}</small>` : "";
-  return ` <small title="${tip}">P${type.priority}</small>${stopped}`;
+  return ` <small title="${esc(tip)}">P${type.priority}</small>${stopped}`;
 }
 
 /** Why a tier is shed, in player terms. */
@@ -666,11 +678,10 @@ function attrs(a: { crew?: string; moveFrom?: string; why?: string; title?: stri
   if (a.crew) out.push(`data-crew="${a.crew}"`);
   if (a.moveFrom) out.push(`data-move-from="${a.moveFrom}"`);
   // Not aria-disabled: clicking it does something (it explains why), and the title carries the reason.
-  if (a.why) out.push(`data-why="${escapeAttr(a.why)}" class="unavailable" title="${escapeAttr(a.why)}"`);
-  else if (a.title) out.push(`title="${escapeAttr(a.title)}"`);
+  if (a.why) out.push(`data-why="${esc(a.why)}" class="unavailable" title="${esc(a.why)}"`);
+  else if (a.title) out.push(`title="${esc(a.title)}"`);
   return out.join(" ");
 }
 
-const escapeAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
 const text = setText;

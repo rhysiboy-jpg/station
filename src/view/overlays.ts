@@ -1,11 +1,13 @@
 // Network overlays: one per resource, each turning simulation readings into a
 // tint and a short figure per module. Reads state only.
 import {
+  moduleDamaged,
   AIR_LIMITS,
   MODULE_TYPES,
   NOMINAL_TEMPERATURE,
   waterLevel,
   airLevel,
+  smokeLevel,
   NOMINAL_PRESSURE_KPA,
   temperatureLevel,
   type ConnectionFlow,
@@ -103,7 +105,15 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
         overlay[Number(id)] = {
           tint: levelColour(level, palette.air),
           // Low pressure (#155) shows first: a leak is the emergency.
-          figure: a.pressure < NOMINAL_PRESSURE_KPA - 0.05 ? `${a.pressure.toFixed(1)} kPa` : co2Closer ? `CO₂ ${a.co2.toFixed(2)}` : `O₂ ${a.o2.toFixed(1)}`,
+          // Then smoke (#225), once there's enough to warn of: it's what turned the tint.
+          figure:
+            a.pressure < NOMINAL_PRESSURE_KPA - 0.05
+              ? `${a.pressure.toFixed(1)} kPa`
+              : smokeLevel(a.smoke) !== "ok"
+                ? `Smoke ${a.smoke.toFixed(2)}`
+                : co2Closer
+                  ? `CO₂ ${a.co2.toFixed(2)}`
+                  : `O₂ ${a.o2.toFixed(1)}`,
           figureColour: levelColour(level, palette.label),
         };
       }
@@ -164,7 +174,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
     case "wear": {
       // Each module by its most worn piece (#164): yellow when due for service, red when something's damaged.
       for (const [id, worst] of Object.entries(moduleWear(station))) {
-        const level = worst >= 1 && station.damaged.some((k) => k.startsWith(`${id}:`)) ? "red" : worst >= WEAR.safeBelow ? "yellow" : "ok";
+        const level = worst >= 1 && moduleDamaged(station, Number(id)) ? "red" : worst >= WEAR.safeBelow ? "yellow" : "ok";
         overlay[Number(id)] = {
           tint: levelColour(level, palette.label),
           figure: level === "red" ? "damaged" : `wear ${Math.round(worst * 100)}%`,

@@ -60,6 +60,8 @@ export function bindKeyboard(actions: KeyboardActions): void {
     }
     const action = keys[key];
     if (!action || e.ctrlKey || e.metaKey || e.altKey) return;
+    // Space on a focused button presses that button (#225), not the clock; the speed controls are the clock's own.
+    if (key === " " && e.target instanceof HTMLButtonElement && !e.target.matches("[data-speed], #skip-next")) return;
     if (key === " ") e.preventDefault();
     action();
     actions.changed();

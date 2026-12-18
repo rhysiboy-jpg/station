@@ -1,11 +1,12 @@
 // The campaign's bar of buttons along the bottom, as management games do it:
-// each button opens one window (Chapter, Contracts, Launches, Jobs,
-// Development, Ledger), one at a time, and shows a badge when there's
+// each button opens one window (Mission, Contracts, Launches, Crew,
+// Research, Cargo, Money), one at a time, and shows a badge when there's
 // something to see. Icons are drawn inline in the schematic style: thin
 // strokes in the current text colour, so they follow the palette.
 import { type Station, stationReadings } from "../sim";
 import { contractsProgress, launchesProgress, type ButtonProgress } from "./buttonProgress";
 import { patch } from "./patch";
+import { esc } from "./html";
 
 export type WindowId = "chapter" | "contracts" | "launches" | "jobs" | "development" | "cargo" | "money";
 
@@ -19,7 +20,7 @@ interface ToolbarButton {
 // One idea per icon, readable at 20 px: a flag for the mission's goals, a
 // clipboard with a tick for contracts, a rocket for launches, a person for the
 // crew, a flask for research, a crate for cargo, and a coin for money.
-const BUTTONS: ToolbarButton[] = [
+export const BUTTONS: ToolbarButton[] = [
   { id: "chapter", label: "Mission", icon: "M6 21V4M6 4h11l-2 4 2 4H6" },
   { id: "contracts", label: "Contracts", icon: "M9 4h6v3H9zM7 5H5v16h14V5h-2M8.5 13.5l2.5 2.5 4.5-5" },
   {
@@ -83,7 +84,7 @@ export function bindToolbar(opened: () => void = () => {}): Toolbar {
 
   bar.innerHTML = BUTTONS.map(
     (b) =>
-      `<button type="button" class="tool" data-window="${b.id}" aria-label="${b.label}" aria-pressed="false" title="${b.label}">` +
+      `<button type="button" class="tool" data-window="${b.id}" aria-label="${esc(b.label)}" aria-pressed="false" title="${esc(b.label)}">` +
       `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${b.icon}" /></svg>` +
       `<span class="tool-label">${b.label}</span><span class="tool-badge" hidden></span>` +
       (b.id === "contracts" || b.id === "launches" ? `<span class="tool-fill" hidden></span><span class="tool-pop" role="tooltip" hidden></span>` : "") +
@@ -136,9 +137,9 @@ export function bindToolbar(opened: () => void = () => {}): Toolbar {
         next.innerHTML = p.list
           .map(
             (item) =>
-              `<span class="pop-item"><span class="pop-title">${item.title}</span>` +
+              `<span class="pop-item"><span class="pop-title">${esc(item.title)}</span>` +
               (item.lights ? `<span class="pop-lights">${item.lights.map((l) => `<span class="light ${l}"></span>`).join("")}</span>` : "") +
-              `<span class="pop-detail">${item.detail}</span>` +
+              `<span class="pop-detail">${esc(item.detail)}</span>` +
               `<span class="job-bar"><span style="width:${Math.round(item.share * 100)}%"></span></span></span>`,
           )
           .join("");

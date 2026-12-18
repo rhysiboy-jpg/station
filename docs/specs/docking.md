@@ -78,6 +78,7 @@ A **Docking node** unlock in chapter 2 adds two more docking ports. The ordinary
   - order a rotation, as a crew launch flagged as rotation.
 
   New state is read through the campaign reader: docked cargo ships and their cargo, ships waiting in orbit, pending decisions, and free docking ports.
+- **Docking keeps external equipment (#213).** A module or spacecraft can't dock in a cell that external equipment hangs in, or that a queued install will hang it in: the dock is refused with a reason and the spot isn't offered. The sandbox's placement knocks the equipment off instead, but in the campaign it was bought and would be lost. An install whose hardpoint is blocked or taken by the time it runs goes back to the hold.
 - **Port kinds.** A port definition gains a kind: module (the default) or docking. Placement checks match kinds: a spacecraft needs a free docking port, and a module needs a free module port. A docking port joins the networks like any connection, so a docked spacecraft can draw power and pass air, as today's escape vehicle does.
 - **New module types.**
   - The **Docking hub** (1×1): docking ports east and west, module ports north and south. It is campaign only and never ordered.

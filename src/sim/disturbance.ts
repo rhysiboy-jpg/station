@@ -4,7 +4,7 @@
 // crowded lab (its crew room full). A disturbed tick is a bad tick for every
 // experiment in the lab. Campaign only.
 import { isSpacecraft, MODULE_TYPES } from "./content";
-import { activeSpacewalkAirlocks } from "./jobs";
+import { activeSpacewalkAirlocks, jobsWorked } from "./jobs";
 import { connectionsOf } from "./placement";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
@@ -37,13 +37,16 @@ export function labDisturbance(station: Station, labId: ModuleId): Disturbance |
     return port.includes(labId) ? "at the lab" : port.some((id) => near.has(id)) ? "next door" : null;
   };
   const c = station.campaign;
+  // Only an unload crew are working on disturbs (#220): a queued one waiting for crew is quiet.
+  let worked: Set<number> | undefined;
+  const unloading = (id: ModuleId) => c?.jobs.some((j) => j.kind === "unload" && j.moduleId === id && (worked ??= jobsWorked(station)).has(j.id));
   for (const m of station.modules) {
     if (!isSpacecraft(m.type)) continue;
     const at = where(m);
     if (!at) continue;
     const name = MODULE_TYPES[m.type].name.toLowerCase();
     if (m.attachment?.stage === "docking") return { cause: "docking", text: `${name} docking ${at}` };
-    if (c?.jobs.some((j) => j.kind === "unload" && j.moduleId === m.id)) return { cause: "unloading", text: `${name} unloading ${at}` };
+    if (unloading(m.id)) return { cause: "unloading", text: `${name} unloading ${at}` };
     if (c?.deliveries.some((d) => d.moduleId === m.id && d.leavesAt !== undefined)) return { cause: "undocking", text: `${name} getting ready to undock ${at}` };
   }
   for (const airlock of activeSpacewalkAirlocks(station)) {

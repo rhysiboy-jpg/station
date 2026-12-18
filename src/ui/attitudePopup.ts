@@ -56,7 +56,10 @@ export interface AttitudePopupActions {
   current(): Station;
   /** Set the attitude; false if the game refused (it says why). */
   choose(attitude: Attitude): boolean;
+  /** The first choice must be made: pause through the clock (#224). */
   pause(): void;
+  /** It's closed: the clock may resume. */
+  resume(): void;
 }
 
 export interface AttitudePopup {
@@ -77,6 +80,7 @@ export function bindAttitudePopup(actions: AttitudePopupActions): AttitudePopup 
   const close = () => {
     popup.hidden = true;
     shown = "";
+    actions.resume();
   };
   choices.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("[data-attitude]");

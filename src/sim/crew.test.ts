@@ -207,6 +207,17 @@ describe("a crew rotation", () => {
     expect(applyCommand(run(rich(), crewLaunch(2)), rotation(2, 2 * WINDOW))).toMatchObject({ ok: true });
   });
 
+  it("carries no crew won as a reward, so they don't block it at full beds and are never sent home in place of old crew (#218)", () => {
+    // 2 aboard and 4 beds, with 3 won as a reward and waiting for a crew launch with room for them.
+    const owed = { ...rich(), campaign: { ...campaign(rich()), crewJoining: 3 } };
+    const ordered = applyCommand(owed, rotation(2));
+    expect(ordered).toMatchObject({ ok: true });
+    if (!ordered.ok) return;
+    const here = advance(ordered.station, WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+    expect(report(here).arrivals.find((a) => a.rotation)?.crew).toBe(2);
+    expect(campaign(here).crewJoining).toBe(3);
+  });
+
   it("starts a quarter-orbit handover when it docks, with the old crew still aboard", () => {
     const station = docked();
 
@@ -252,5 +263,35 @@ describe("a crew rotation", () => {
     const loaded = loadStation(saveStation(docked()));
 
     expect(loaded.ok && loaded.station).toEqual({ ...docked(), history: [] });
+  });
+
+  it("can be saved and loaded at every moment of docking and handover, with beds full (#212)", () => {
+    const start = rich();
+    const full = { ...start, modules: start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 4 } : m)) };
+    const here = advance(run(full, rotation(2)), WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+    const id = report(here).arrivals[0]?.id ?? 0;
+    let s = run(here, { type: "dock", arrivalId: id, position: { x: 1, y: 0 }, rotation: 180 });
+    for (let t = 0; t <= DOCKING_TICKS + HANDOVER_TICKS + 1; t += 5) {
+      const loaded = loadStation(saveStation(s));
+      if (!loaded.ok) throw new Error(`tick ${t}: ${loaded.message}`);
+      expect(loaded.station.modules.map((m) => m.crew)).toEqual(s.modules.map((m) => m.crew));
+      expect(report(loaded.station).decisions).toEqual(report(s).decisions);
+      expect(campaign(loaded.station).deliveries).toEqual(campaign(s).deliveries);
+      const d = decision(s);
+      if (d?.rotation && d.rotation.leaving === null) s = run(s, { type: "decide-crew", decisionId: d.id, sendHome: old(s)?.id ?? 0 });
+      s = advance(s, 5);
+    }
+  });
+});
+
+describe("crew moves in the campaign (#228)", () => {
+  it("keep no undo history: there's no undo in the campaign, so it would only grow", () => {
+    const s = createCampaign(1);
+    const hab = s.modules.find((m) => m.type === "habitat");
+    const hub = s.modules.find((m) => m.type === "docking-hub");
+    if (!hab || !hub) throw new Error("no habitat or hub");
+    const moved = applyCommand(s, { type: "move-crew", from: hab.id, to: hub.id });
+    if (!moved.ok) throw new Error(moved.message);
+    expect(moved.station.history).toEqual([]);
   });
 });

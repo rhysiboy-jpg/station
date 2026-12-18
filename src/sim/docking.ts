@@ -8,12 +8,14 @@
 // the hold; so does a module's or crew capsule's equipment. A cargo ship's
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
-import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
-import { facingCell, opposite, portsOf, type GridCell, type Rotation } from "./geometry";
-import { withHookUp, withUnload } from "./jobs";
+import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { claimedCells } from "./equipment";
+import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
+import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
+import { withoutLeftovers } from "./leftovers";
 import { engineersIn, scientistsIn } from "./roles";
-import { newModule, type ModuleId, type Station } from "./station";
+import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** Supplies and equipment travelling on a launch. Supplies are in kg. */
@@ -83,7 +85,13 @@ export const equipmentMass = (equipment: Cargo["equipment"]) =>
 export const unloadTicks = (equipment: Cargo["equipment"]) =>
   Math.max(CARGO_SHIP.minUnloadTicks, Math.round(equipmentMass(equipment) * CARGO_SHIP.unloadTicksPerKg));
 
-export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | Extract<PlacementCheck, { ok: false }>["reason"];
+export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | "buries-equipment" | Extract<PlacementCheck, { ok: false }>["reason"];
+
+/** Whether a module placed here would sit where external equipment hangs, or is queued to (Rule E2a, #213). */
+const buriesEquipment = (station: Station, placement: Placement): boolean => {
+  const claimed = claimedCells(station);
+  return footprintOf(placement).some((c) => claimed.has(`${c.x},${c.y}`));
+};
 type Result = { ok: true; station: Station } | { ok: false; reason: DockRejection; message: string };
 
 export function dockModule(station: Station, arrivalId: number, position: GridCell, rotation: Rotation): Result {
@@ -100,6 +108,13 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const placement = { type: arrival.module, position, rotation };
   const check = checkPlacement(station, placement);
   if (!check.ok) return check;
+  if (buriesEquipment(station, placement)) {
+    return {
+      ok: false,
+      reason: "buries-equipment",
+      message: "External equipment hangs in that space, or is queued to be fitted there. Remove it or cancel the install first, or dock somewhere else.",
+    };
+  }
   const module = {
     ...newModule(station.nextModuleId, placement),
     crew: arrival.crew ?? 0,
@@ -108,7 +123,9 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
     ...(arrival.hostFor === undefined ? {} : { hostFor: arrival.hostFor }),
     ...(arrival.visitors ? { visitors: arrival.visitors } : {}),
     // The robotic arm re-berths a kept module more slowly than a spacecraft docks itself.
-    attachment: { stage: "docking" as const, until: station.tick + DOCKING_TICKS * (arrival.reberth ? ROBOTIC_ARM.slowdown : 1) },
+    attachment: arrival.reberth
+      ? { stage: "docking" as const, until: station.tick + DOCKING_TICKS * ROBOTIC_ARM.slowdown, ticks: DOCKING_TICKS * ROBOTIC_ARM.slowdown }
+      : { stage: "docking" as const, until: station.tick + DOCKING_TICKS },
   };
   return {
     ok: true,
@@ -163,17 +180,25 @@ function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
       // Turn the spacecraft so its own port faces this one.
       const turns = (SIDES.indexOf(opposite(port.side)) - SIDES.indexOf(own.side) + 4) % 4;
       const spot = { moduleId: m.id, side: port.side, position: facingCell(port), rotation: (turns * 90) as Rotation };
-      if (checkPlacement(station, { type, position: spot.position, rotation: spot.rotation }).ok) spots.push(spot);
+      const placement = { type, position: spot.position, rotation: spot.rotation };
+      if (checkPlacement(station, placement).ok && !buriesEquipment(station, placement)) spots.push(spot);
     }
   }
   return spots;
 }
 
-/** What a cargo ship's supplies are, in words, for its docking news. */
-const supplies = (cargo: Cargo): string => {
-  const extra = [cargo.spares ? "spare parts" : "", cargo.extinguishers ? "extinguishers" : ""].filter(Boolean);
-  return extra.length === 0 ? "food and water are" : `food, water${extra.length === 2 ? ", spare parts and extinguishers" : ` and ${extra[0]}`} are`;
-};
+/**
+ * A cargo ship's supplies, in words, one per kind it carries (#227): "40 kg of food", "2 extinguishers".
+ * Only what it has: the news, the dock pop-up and the inspector all read this.
+ */
+export function cargoSupplies(cargo: Pick<Cargo, "food" | "water" | "spares" | "extinguishers">): string[] {
+  const kg = (n: number | undefined, what: string) => ((n ?? 0) > 0 ? [`${Math.round(n ?? 0)} kg of ${what}`] : []);
+  const units = cargo.extinguishers ?? 0;
+  return [...kg(cargo.food, "food"), ...kg(cargo.water, "water"), ...kg(cargo.spares, "spare parts"), ...(units > 0 ? [`${units} ${units === 1 ? "extinguisher" : "extinguishers"}`] : [])];
+}
+
+/** Words as a list: "a", "a and b", "a, b and c". */
+export const inWords = (parts: string[]): string => (parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`);
 
 const addTo = (hold: Cargo, cargo: Partial<Cargo>): Cargo => {
   const equipment = { ...hold.equipment };
@@ -226,15 +251,16 @@ export function finishDocking(station: Station): { station: Station; news: strin
         campaign: { ...c, cargo: addTo(c.cargo, { food: cargo.food, water: cargo.water, spares: cargo.spares ?? 0, extinguishers: cargo.extinguishers ?? 0 }), deliveries: [...c.deliveries.filter((d) => d !== delivery), rest] },
       };
       if (unload) next = withUnload(next, m.id, unloadTicks(cargo.equipment));
+      const aboard = cargoSupplies(cargo);
+      const hold = aboard.length > 0 ? `${inWords(aboard)} went to the hold` : "";
       news.push(
-        unload
-          ? `The cargo ship has docked: its ${supplies(cargo)} in the hold, and its equipment is waiting to be unloaded.`
-          : `The cargo ship has docked: its ${supplies(cargo)} in the hold. It will leave shortly.`,
+        `The cargo ship has docked: ` +
+          (unload ? `${hold ? `${hold}, and ` : ""}its equipment is waiting to be unloaded.` : `${hold ? `${hold}. ` : ""}It will leave shortly.`),
       );
       continue;
     }
     if (m.hostFor !== undefined) {
-      news.push(m.visitors ? `The visitors' capsule has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
+      news.push(m.visitors ? `The visitors' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
       continue;
     }
     if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment && x.hostFor === undefined)) {
@@ -245,7 +271,7 @@ export function finishDocking(station: Station): { station: Station; news: strin
       };
     }
     const handover = delivery?.rotation
-      ? `The crew rotation's capsule has docked. After a handover of about a quarter orbit, ${m.crew} of the old crew will go home.`
+      ? `The crew rotation's escape vehicle has docked. After a handover of about a quarter orbit, ${m.crew} of the old crew will go home.`
       : null;
     const after = next.campaign;
     if (after && delivery) {
@@ -272,15 +298,15 @@ export function departShips(station: Station): { station: Station; news: string[
   if (leaving.length === 0) return { station, news: [] };
   const gone = new Set(leaving.map((d) => d.moduleId));
   return {
-    station: {
+    station: withoutLeftovers({
       ...station,
       modules: station.modules.filter((m) => !gone.has(m.id)),
-      campaign: { ...c, deliveries: c.deliveries.filter((d) => !gone.has(d.moduleId)) },
-    },
+      campaign: { ...[...gone].reduce(dropJobsOn, c), deliveries: c.deliveries.filter((d) => !gone.has(d.moduleId)) },
+    }),
     news: leaving.map((d) => {
       const m = station.modules.find((x) => x.id === d.moduleId);
-      if (m?.type === "payload" || m?.type === "large-payload") return "The visiting payload has left, freeing its docking port.";
-      if (m?.hostFor !== undefined) return "The visitors have gone home in their capsule, freeing its docking port.";
+      if (m && isPayload(m.type)) return "The visiting payload has left, freeing its docking port.";
+      if (m?.hostFor !== undefined) return "The visitors have gone home in their spacecraft, freeing its docking port.";
       return "The cargo ship has left, freeing its docking port.";
     }),
   };
@@ -289,15 +315,14 @@ export function departShips(station: Station): { station: Station; news: string[
 /** Takes a spacecraft away: its module, anything aboard, and its jobs. */
 function withoutSpacecraft(station: Station, moduleId: ModuleId): Station {
   const c = station.campaign;
-  return {
+  return withoutLeftovers({
     ...station,
     modules: station.modules.filter((m) => m.id !== moduleId),
     campaign: c && {
-      ...c,
+      ...dropJobsOn(c, moduleId),
       deliveries: c.deliveries.filter((d) => d.moduleId !== moduleId),
-      jobs: c.jobs.filter((j) => j.moduleId !== moduleId),
     },
-  };
+  });
 }
 
 export type SendHomeRejection = "sandbox" | "no-such-module" | "not-a-cargo-ship" | "still-docking" | "crew-aboard" | "no-such-decision" | "not-an-old-vehicle" | "too-few-seats";
@@ -354,7 +379,7 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
     return refuseHome("not-an-old-vehicle", "Pick one of the escape vehicles that were already docked.");
   }
   if (vehicle.crew > 0) return refuseHome("crew-aboard", "Move the crew out of that escape vehicle first.");
-  const seatsLeft = station.modules.filter((m) => m.id !== sendHome).reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
+  const seatsLeft = escapeSeatsOf(station.modules.filter((m) => m.id !== sendHome));
   const crew = station.modules.reduce((sum, m) => sum + m.crew, 0);
   if (crew > seatsLeft) return refuseHome("too-few-seats", `There would be ${seatsLeft} escape seats for ${crew} crew. Keep it.`);
   return { ok: true, station: withNews(withoutSpacecraft(settled, sendHome), "The old escape vehicle has gone home empty, freeing its docking port.") };
@@ -374,22 +399,41 @@ function expectedDeparture(station: Station, moduleId: ModuleId): number | null 
   return docked + unload + CARGO_SHIP.leaveTicks;
 }
 
+const TRANSIT_TICKS = LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
+
 /** Whether a launch with this manifest arrives as a spacecraft, needing a docking port. */
 export const needsDockingPort = (manifest: { module?: ModuleTypeId; crew?: number }) => Boolean(manifest.crew) || !manifest.module;
 
+/** When a Host contract's guests at a port leave: once their stay is done, or when the contract's time is up (#223). */
+function guestsLeave(station: Station, moduleId: ModuleId): number | null {
+  const m = station.modules.find((x) => x.id === moduleId);
+  const run = m?.hostFor === undefined ? undefined : station.campaign?.contracts.find((r) => r.id === m.hostFor);
+  if (!m || !run?.host || !run.contract.host) return null;
+  const docked = m.attachment?.stage === "docking" ? m.attachment.until : station.tick;
+  const stayDone = docked + Math.max(0, run.contract.host.stay * TICKS_PER_ORBIT - run.host.stayed);
+  return Math.min(stayDone, run.acceptedTick + run.contract.orbits * TICKS_PER_ORBIT);
+}
+
 /**
  * Docking ports free at a tick, as best the station can tell now: those free
- * now, plus those cargo ships will have left by then, less what's already
- * waiting in orbit and the spacecraft on launches arriving before it.
+ * now, plus those that cargo ships, Host contracts' guests and old escape
+ * vehicles going home after a rotation will have freed by then, less what's
+ * already waiting in orbit, Host contracts' guests on their way, and the
+ * spacecraft on launches arriving before it (#223).
  */
 export function dockingPortsFreeAt(station: Station, tick: number, exceptLaunch?: number): number {
   const c = station.campaign;
   if (!c) return 0;
   const now = spotsFor(station, "cargo-ship").length;
-  const leaving = station.modules.filter((m) => m.type === "cargo-ship" && (expectedDeparture(station, m.id) ?? Infinity) <= tick).length;
+  const shipsLeaving = station.modules.filter((m) => m.type === "cargo-ship" && (expectedDeparture(station, m.id) ?? Infinity) <= tick).length;
+  const guestsLeaving = station.modules.filter((m) => m.hostFor !== undefined && (guestsLeave(station, m.id) ?? Infinity) <= tick).length;
+  // A rotation's old escape vehicle goes home once the handover is done: for crew docked now, and crew on their way.
+  const handedOver = c.decisions.filter((d) => d.rotation && d.rotation.handoverUntil <= tick).length;
+  const rotationsDone = c.launches.filter((l) => l.id !== exceptLaunch && l.manifest.rotation && l.window + TRANSIT_TICKS + DOCKING_TICKS + HANDOVER_TICKS <= tick).length;
   const waiting = c.arrivals.filter((a) => isSpacecraft(a.module)).length;
-  const earlier = c.launches.filter((l) => l.id !== exceptLaunch && l.window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT <= tick && needsDockingPort(l.manifest)).length;
-  return Math.max(0, now + leaving - waiting - earlier);
+  const guestsComing = c.contracts.filter((r) => r.contract.host && r.host && !r.host.arrived && r.host.arrives <= tick).length;
+  const earlier = c.launches.filter((l) => l.id !== exceptLaunch && l.window + TRANSIT_TICKS <= tick && needsDockingPort(l.manifest)).length;
+  return Math.max(0, now + shipsLeaving + guestsLeaving + handedOver + rotationsDone - waiting - guestsComing - earlier);
 }
 
 /**
@@ -430,8 +474,27 @@ export function finishRotations(station: Station): { station: Station; news: str
     }
     for (const m of rest) take(m, Math.min(engineersIn(m), toGo), 0);
     for (const m of rest) take(m, Math.min(scientistsIn(m), toGo), Math.min(scientistsIn(m), toGo));
-    const gone = d.rotation.crew - toGo;
-    const scientistsGone = [...scientistsTaken.values()].reduce((a, b) => a + b, 0);
+    // Anyone left in the old vehicle beyond the rotation moves out before it goes (#218), keeping their role.
+    let staying = vehicle.crew - (taken.get(vehicle.id) ?? 0);
+    let staySci = Math.max(0, scientistsIn(vehicle) - (scientistsTaken.get(vehicle.id) ?? 0));
+    const moved = new Map<ModuleId, { crew: number; scientists: number }>();
+    for (const m of next.modules) {
+      if (staying <= 0) break;
+      if (m.id === vehicle.id || m.attachment || !MODULE_TYPES[m.type].pressurised) continue;
+      const n = Math.min(staying, crewRoomOf(m, m.crew - (taken.get(m.id) ?? 0)));
+      if (n <= 0) continue;
+      const sci = Math.min(staySci, n);
+      moved.set(m.id, { crew: n, scientists: sci });
+      staying -= n;
+      staySci -= sci;
+    }
+    for (const [id, x] of moved) {
+      taken.set(id, (taken.get(id) ?? 0) - x.crew);
+      if (x.scientists > 0) scientistsTaken.set(id, (scientistsTaken.get(id) ?? 0) - x.scientists);
+    }
+    const gone = d.rotation.crew - toGo + Math.max(0, staying);
+    // Those who couldn't move out for want of room go home too, and are counted as gone.
+    const scientistsGone = [...scientistsTaken.values()].reduce((a, b) => a + b, 0) + Math.max(0, staySci);
     next = {
       ...next,
       modules: next.modules.map((m) =>

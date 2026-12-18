@@ -8,6 +8,7 @@ import { type Station, stationReadings } from "../sim";
 import { powerGauge } from "./powerGauge";
 import { overlayKey, type OverlayKind } from "../view/overlays";
 import { statusLines } from "./statusLines";
+import { esc } from "./html";
 
 export type SystemId = "power" | "heat" | "air" | "water" | "data" | "crew" | "food";
 
@@ -33,9 +34,13 @@ const CHIPS: SystemChip[] = [
     label: "Air",
     overlay: "air",
     headline: "air-worst",
-    // Low pressure (#155) leads the headline: then the air isn't stale, it's leaking.
-    short: (text, level) =>
-      /^\d+(\.\d)? kPa/.test(text) && (level.includes("bad") || level.includes("warn")) ? "Leaking" : level.includes("bad") ? "Unsafe" : level.includes("warn") ? "Stale" : "Good",
+    // Low pressure (#155) leads the headline: then the air isn't stale, it's leaking. Smoke (#225) next.
+    short: (text, level) => {
+      const off = level.includes("bad") || level.includes("warn");
+      if (off && /^\d+(\.\d)? kPa/.test(text)) return "Leaking";
+      if (off && /^Smoke /.test(text)) return "Smoky";
+      return level.includes("bad") ? "Unsafe" : level.includes("warn") ? "Stale" : "Good";
+    },
   },
   // Water as how full the tanks are; data as the rate sent to Earth.
   {
@@ -75,7 +80,7 @@ export function bindSystems(actions: SystemsActions): Systems {
   strip.innerHTML = CHIPS.map(
     (c) =>
       `<button type="button" class="chip net ${c.overlay ?? ""}${c.campaignOnly ? " campaign-only" : ""}" data-system="${c.id}"` +
-      `${c.overlay ? ` data-overlay="${c.overlay}"` : ""} aria-pressed="false" title="${c.label}: show the detail${c.overlay ? ` and the ${c.label.toLowerCase()} overlay (${overlayKey(c.overlay)})` : ""}">` +
+      `${c.overlay ? ` data-overlay="${c.overlay}"` : ""} aria-pressed="false" title="${esc(`${c.label}: show the detail${c.overlay ? ` and the ${c.label.toLowerCase()} overlay (${overlayKey(c.overlay)})` : ""}`)}">` +
       `<span class="chip-label">${c.label}${c.overlay ? ` <kbd>${overlayKey(c.overlay)}</kbd>` : ""}</span><span class="chip-value">–</span>` +
       (c.id === "power" ? `<span class="chip-bar" hidden><span class="chip-bar-fill"></span></span>` : "") +
       `</button>`,

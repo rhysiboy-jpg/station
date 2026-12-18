@@ -23,6 +23,7 @@ import {
   type CommandResult,
   type Station,
 } from "./index";
+import { newModule } from "./station";
 
 function accepted(result: CommandResult): Station {
   if (!result.ok) throw new Error(`expected accepted, got ${result.reason}: ${result.message}`);
@@ -171,5 +172,25 @@ describe("shielding on a launch", () => {
     const order: Command = { type: "order-launch", vehicle: "light-cargo", window, manifest: { equipment: { shielding: 1 }, food: 0, water: 0 } };
     expect(applyCommand(createCampaign(1), order)).toMatchObject({ ok: false, message: "Shielding comes with chapter 3." });
     expect(applyCommand(inChapter(createCampaign(1), 3), order).ok).toBe(true);
+  });
+});
+
+describe("front shielding (#219)", () => {
+  // The starting campaign: the habitat (3) has one hardpoint on its west face, facing (-1, 2).
+  const start = createCampaign(1);
+  const shielding = (station: Station) => frontShielding({ ...station, campaign: { ...campaign(station), attitude: "west" } });
+
+  it("doesn't count a face whose only front hardpoint is blocked as one that could take shielding", () => {
+    const airlock = { ...newModule(99, { type: "airlock", position: { x: -1, y: 2 }, rotation: 0 }) };
+    const blocked: Station = { ...start, modules: [...start.modules, airlock] };
+    expect(shielding(blocked)?.shieldable).toBe((shielding(start)?.shieldable ?? 0) - 1);
+  });
+
+  it("is worked out without visiting spacecraft, which come and go", () => {
+    // A cargo ship at the hub's free east port, with the east side forward.
+    const east = (station: Station) => frontShielding({ ...station, campaign: { ...campaign(station), attitude: "east" } });
+    const ship = { ...newModule(99, { type: "cargo-ship", position: { x: 1, y: 0 }, rotation: 180 }) };
+    const visited: Station = { ...start, modules: [...start.modules, ship] };
+    expect(east(visited)).toEqual(east(start));
   });
 });

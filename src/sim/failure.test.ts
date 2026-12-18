@@ -5,6 +5,7 @@ import {
   applyCommand,
   createStation,
   failureOf,
+  offlineWhy,
   heatOf,
   lifeSupportOf,
   OFFLINE_AFTER_TICKS,
@@ -270,5 +271,20 @@ describe("evacuating into modules with room", () => {
     // The core node was fit (only its power warning is red, which never bars crew), just full.
     expect(failureOf(after).abandonedBecause).toBe("room");
     expect(lifeSupportOf(after).crew).toBe(0);
+  });
+});
+
+describe("why an offline module is offline, in words (#227)", () => {
+  it("names what still holds it: a hot module recovers once it cools", () => {
+    const offline = advanceUntil(hotLifeSupport(), isOffline(4), TICKS_PER_ORBIT * 3);
+    const module = offline.modules.find((m) => m.id === 4) as Station["modules"][number];
+    expect(offlineWhy(offline, module)).toBe(`Crew moved out. Recovers once it cools below ${TEMPERATURE_LIMITS.yellow} °C.`);
+  });
+
+  it("says a burnt-out module waits for a Refit, whatever its temperature", () => {
+    const offline = advanceUntil(hotLifeSupport(), isOffline(4), TICKS_PER_ORBIT * 3);
+    const burnt = { ...offline, burntOut: [4] };
+    const module = burnt.modules.find((m) => m.id === 4) as Station["modules"][number];
+    expect(offlineWhy(burnt, module)).toBe("Burnt out: it stays offline until a Refit.");
   });
 });

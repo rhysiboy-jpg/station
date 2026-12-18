@@ -64,10 +64,14 @@ try {
     for (const speed of [0, 10]) {
       await page.locator(`[data-speed="${speed}"]`).click();
       await page.waitForTimeout(500);
+      const draws = async () => Number((await page.locator("#view").getAttribute("data-draws")) ?? 0);
+      const drawnBefore = await draws();
       const times = (await frames(page)).sort((a, z) => a - z);
+      // Station drawings made from scratch a second (#228): it should be near 0 unless the layout or what it shows changes.
+      const redraws = ((await draws()) - drawnBefore) / SECONDS;
       const mean = times.reduce((a, t) => a + t, 0) / times.length;
       const at = (q: number) => (times[Math.floor(times.length * q)] as number).toFixed(1);
-      console.log(`${b.name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms`);
+      console.log(`${b.name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms  redraws ${redraws.toFixed(1)}/s`);
     }
     await page.close();
   }

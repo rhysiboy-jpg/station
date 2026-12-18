@@ -2,6 +2,7 @@
 import {
   advance,
   createCampaign,
+  saveStation,
   type Station,
 } from "../src/sim";
 import { closeBriefing, expect, load, menu, test, win } from "./helpers";
@@ -117,3 +118,50 @@ test("the station menu folds the panel's New game, Export, Import and settings a
   await page.mouse.click(700, 300);
   await expect(details.getByLabel("Show hints")).toBeHidden();
 });
+
+test("another station starts clean: no overlay left on, and a crew Decision put off with Later asks again (#225)", async ({ page }) => {
+  await load(page, newCrewDocked(), "crew.json");
+  const popup = page.getByRole("dialog", { name: "New crew aboard" });
+  await popup.getByRole("button", { name: "Later" }).click();
+  await expect(popup).toBeHidden();
+  await page.keyboard.press("h");
+  await expect(page.locator('[data-overlay="heat"]')).toHaveAttribute("aria-pressed", "true");
+  // The same save again: a different station value, so nothing of the first carries over.
+  await page.locator("#import-file").setInputFiles({ name: "crew.json", mimeType: "application/json", buffer: Buffer.from(saveStation(newCrewDocked())) });
+  await expect(popup).toBeVisible();
+  await expect(page.locator('[data-overlay="heat"]')).toHaveAttribute("aria-pressed", "false");
+});
+
+for (const [width, height] of [
+  [1280, 800],
+  [1024, 600],
+] as const) {
+  test(`at ${width}×${height} the bottom bar, news, pop-ups, menu and guide fit (#225)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await load(page, newCrewDocked(), "crew.json");
+    const box = async (selector: string) => {
+      const b = await page.locator(selector).boundingBox();
+      if (!b) throw new Error(`${selector} not shown`);
+      return b;
+    };
+    const right = await box(".right-column");
+    const bar = await box(".bottom-bar");
+    expect(bar.x + bar.width).toBeLessThanOrEqual(right.x);
+    expect((await box(".ticker")).width).toBeGreaterThanOrEqual(150);
+    // The pop-up stays on screen, whatever the window's height.
+    const popup = await box("#crew-popup");
+    expect(popup.y).toBeGreaterThanOrEqual(0);
+    expect(popup.y + popup.height).toBeLessThanOrEqual(bar.y);
+    // The guide keeps clear of the status column.
+    const guide = await box(".tour:not([hidden])");
+    expect(guide.x + guide.width).toBeLessThanOrEqual(right.x);
+    // The station menu opens over a campaign window, not behind it.
+    await page.getByRole("dialog", { name: "New crew aboard" }).getByRole("button", { name: "Later" }).click();
+    await page.locator('#toolbar [data-window="launches"]').click();
+    const details = await menu(page);
+    const item = await details.getByRole("button", { name: "New game…" }).boundingBox();
+    if (!item) throw new Error("no menu item");
+    const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("#station-menu") !== null, [item.x + item.width / 2, item.y + item.height / 2] as const);
+    expect(top).toBe(true);
+  });
+}

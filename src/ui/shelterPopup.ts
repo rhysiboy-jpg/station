@@ -32,10 +32,20 @@ export function shelterPrompt(station: Station): ShelterPrompt | null {
 export interface ShelterPopupActions {
   /** Shelter the crew; false if the game refused (it says why). */
   shelter(): boolean;
+  /** Pause through the clock while it's open (#224). */
   pause(): void;
+  /** It's closed: the clock may resume. */
+  resume(): void;
 }
 
-export function bindShelterPopup(actions: ShelterPopupActions): { render(station: Station): void } {
+export interface ShelterPopup {
+  isOpen(): boolean;
+  render(station: Station): void;
+  /** Another station (#225): forget the passes the player chose to work through, and close. */
+  reset(): void;
+}
+
+export function bindShelterPopup(actions: ShelterPopupActions): ShelterPopup {
   const popup = document.getElementById("shelter-popup") as HTMLElement;
   const title = document.getElementById("shelter-popup-title") as HTMLElement;
   const text = document.getElementById("shelter-popup-text") as HTMLElement;
@@ -43,18 +53,30 @@ export function bindShelterPopup(actions: ShelterPopupActions): { render(station
   const working = new Set<number>();
   let pass: number | null = null;
   document.getElementById("shelter-popup-shelter")?.addEventListener("click", () => {
-    if (actions.shelter()) popup.hidden = true;
+    if (actions.shelter()) {
+      popup.hidden = true;
+      actions.resume();
+    }
   });
   document.getElementById("shelter-popup-work")?.addEventListener("click", () => {
     if (pass !== null) working.add(pass);
     popup.hidden = true;
+    actions.resume();
   });
   return {
+    isOpen: () => !popup.hidden,
+    reset() {
+      working.clear();
+      pass = null;
+      if (!popup.hidden) actions.resume();
+      popup.hidden = true;
+    },
     render(station) {
       const prompt = shelterPrompt(station);
       // It waits for the chapter's briefing to be read.
       const briefing = document.getElementById("briefing");
       if (!prompt || working.has(prompt.pass) || (briefing && !briefing.hidden)) {
+        if (!popup.hidden) actions.resume();
         popup.hidden = true;
         pass = null;
         return;

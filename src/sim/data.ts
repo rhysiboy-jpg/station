@@ -33,6 +33,8 @@ export interface DataNetwork {
   moduleIds: ModuleId[];
   produced: number;
   downlink: number;
+  /** GB per hour the antennas are sending now: their rate, or what there is to send if that's less. */
+  sending: number;
   stored: number;
   capacity: number;
 }
@@ -42,6 +44,8 @@ export interface DataReport {
   produced: number;
   /** GB per hour the station's antennas can send. */
   downlink: number;
+  /** GB per hour the antennas are sending now: their rate, or what there is to send if that's less (#229). */
+  sending: number;
   /** GB held in running data storage. */
   stored: number;
   capacity: number;
@@ -108,12 +112,15 @@ export function dataFlows(station: Station, power: PowerReport): DataReport {
       totals.stored += stored;
       totals.capacity += capacity;
     }
-    return { moduleIds: network.moduleIds, ...totals };
+    // What one tick can send, as stepData works it out, put back into GB per hour.
+    const sending = Math.min(totals.downlink * HOURS_PER_TICK, totals.stored + totals.produced * HOURS_PER_TICK) / HOURS_PER_TICK;
+    return { moduleIds: network.moduleIds, ...totals, sending };
   });
-  const sum = (key: "produced" | "downlink" | "stored" | "capacity") => networks.reduce((t, n) => t + n[key], 0);
+  const sum = (key: "produced" | "downlink" | "sending" | "stored" | "capacity") => networks.reduce((t, n) => t + n[key], 0);
   return {
     produced: sum("produced"),
     downlink: sum("downlink"),
+    sending: sum("sending"),
     stored: sum("stored"),
     capacity: sum("capacity"),
     downlinked: station.downlinked,
@@ -125,8 +132,36 @@ export function dataFlows(station: Station, power: PowerReport): DataReport {
 }
 
 /**
- * One tick of data on every network: antennas send what they can of the
- * stored and new data, storage takes what's left, and the rest is lost.
+ * GB of each passed experiment's results sent this tick, by contract run (#220), and GB of downlink each
+ * data network spent on them. Antennas send results ahead of anything else, in the order the contracts were
+ * taken, from the network of the lab they wait in (or any network, if that lab has gone).
+ */
+export function resultsSending(station: Station, power: PowerReport, networks = networksOf(station, "data")): { byRun: Map<number, number>; byNetwork: number[] } {
+  const byRun = new Map<number, number>();
+  const byNetwork = networks.map(() => 0);
+  const waiting = (station.campaign?.contracts ?? []).flatMap((r) =>
+    r.experiment?.sending && r.contract.experiment ? [{ id: r.id, lab: r.experiment.sending.lab, left: Math.max(0, r.contract.experiment.dataGB - r.experiment.sending.sent) }] : [],
+  );
+  if (waiting.length === 0) return { byRun, byNetwork };
+  const placed = new Set(networks.flatMap((n) => n.moduleIds));
+  networks.forEach((network, i) => {
+    let send = network.moduleIds.reduce((sum, id) => sum + moduleFigures(station, moduleById(station, id), power).downlink, 0) * HOURS_PER_TICK;
+    for (const w of waiting) {
+      if (send <= 0) break;
+      if (w.left <= 0 || (placed.has(w.lab) && !network.moduleIds.includes(w.lab))) continue;
+      const take = Math.min(send, w.left);
+      w.left -= take;
+      send -= take;
+      byNetwork[i] = (byNetwork[i] ?? 0) + take;
+      byRun.set(w.id, (byRun.get(w.id) ?? 0) + take);
+    }
+  });
+  return { byRun, byNetwork };
+}
+
+/**
+ * One tick of data on every network: antennas send what they can of passed experiments' results first
+ * (#220), then the stored and new data, storage takes what's left, and the rest is lost.
  * Shed data storage keeps what it holds but takes and gives nothing.
  */
 export function stepData(station: Station, power: PowerReport): Pick<Station, "data" | "downlinked" | "dataLost"> {
@@ -135,7 +170,9 @@ export function stepData(station: Station, power: PowerReport): Pick<Station, "d
   let downlinked = station.downlinked;
   let dataLost = station.dataLost;
 
-  for (const network of networksOf(station, "data")) {
+  const networks = networksOf(station, "data");
+  const results = resultsSending(station, power, networks);
+  networks.forEach((network, n) => {
     const stores: Store[] = [];
     let made = 0;
     let send = 0;
@@ -148,12 +185,13 @@ export function stepData(station: Station, power: PowerReport): Pick<Station, "d
     const held = stores.reduce((sum, s) => sum + s.held, 0);
     const capacity = stores.reduce((sum, s) => sum + s.capacity, 0);
     const available = held + made;
-    const sent = Math.min(send, available);
+    const forResults = results.byNetwork[n] ?? 0;
+    const sent = Math.min(Math.max(0, send - forResults), available);
     const keep = Math.min(available - sent, capacity);
-    downlinked += sent;
+    downlinked += sent + forResults;
     dataLost += available - sent - keep;
     for (const s of stores) data[s.key] = capacity > 0 ? (keep * s.capacity) / capacity : 0;
-  }
+  });
 
   // Forget storage that no longer exists.
   for (const key of Object.keys(data)) {

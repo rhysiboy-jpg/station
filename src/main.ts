@@ -1,9 +1,11 @@
 // The game in the browser: owns the current station and what the player is
 // doing (tool, selection, camera, speed, overlay), draws each frame and runs
 // the fixed-tick loop. Panels, banners, keys and saves live in src/ui.
+import { createCamera } from "./ui/camera";
 import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   applyCommand,
+  equipmentName,
   createCampaign,
   createStation,
   EQUIPMENT_TYPES,
@@ -38,14 +40,13 @@ import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
-import { pauseForDecisions } from "./ui/pause";
+import { bindTimeControls, pauseSettingOn, setPauseSetting } from "./ui/timeControls";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
 import { bindShelterPopup } from "./ui/shelterPopup";
-import { alarmBetween, speedAfter } from "./ui/alarms";
-import { cantSkip, skipping, skipStop } from "./ui/skip";
+import { skipStop } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
@@ -70,56 +71,45 @@ import { spacewalkerCells } from "./view/spacewalkers";
 import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } from "./ui/intent";
 import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
+import { esc } from "./ui/html";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
-const PAN_STEP = CELL * 2;
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
-/** Zoom limits, the step per key, and where labels fade out (they're gone by ZOOM_LABELS_GONE). */
-const ZOOM_MIN = 0.25;
-const ZOOM_MAX = 2;
-const ZOOM_STEP = 1.25;
-const ZOOM_LABELS_FULL = 0.6;
-const ZOOM_LABELS_GONE = 0.5;
-const ZOOM_KEY = "orbitwright.zoom";
-/** The map's zoom: 1 is a cell at CELL pixels. Kept across a reload. */
-let zoom = (() => {
-  try {
-    const saved = Number(localStorage.getItem(ZOOM_KEY));
-    return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
-  } catch {
-    return 1;
-  }
-})();
 /** Never run more than this many ticks in one frame, so a stalled tab doesn't freeze on return. */
 const MAX_TICKS_PER_FRAME = 50;
 
 let station: Station = createStation();
 let tool: Tool = null;
-/** Pausing for Decisions: one rule, fed by what's waiting each frame (#91). */
-const decisionPause = pauseForDecisions();
-const skip = skipping();
-const PAUSE_KEY = "orbitwright.pauseDecisions";
-const pauseSettingOn = (): boolean => {
-  try {
-    return localStorage.getItem(PAUSE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-};
+/** Speed, pause, Skip to next and the pop-ups that hold the clock (#224, #229). */
+const time = bindTimeControls(
+  () => station,
+  (text, bad) => say(text, bad),
+  () => (dirty = true),
+);
 /** Where the docking pop-up's pointed-at port would put a spacecraft. */
 let dockPreview: Placement | null = null;
 let rotation: Rotation = 0;
 let hover: GridCell | null = null;
 /** The edge of the hovered cell the pointer is near, for a port's readout, and the pointer on screen. */
 let hoverSide: "north" | "east" | "south" | "west" | undefined;
+/** The edge of the hovered cell nearest the pointer, however far: with a tool, it picks between two hardpoints facing one cell (#225). */
+let hoverEdge: "north" | "east" | "south" | "west" | undefined;
 let pointer = { x: 0, y: 0 };
+/** Whether the pointer has been over the view yet: until then there's nothing to point at again. */
+let pointed = false;
+/** Points again at where the pointer is (#225): the view moved under it (a pan, a zoom), so the cell beneath changed. */
+let repoint = (): void => {};
 /** When the pointer last moved: the part readout waits for it to settle. */
 let hoverSince = 0;
 let readoutTimer: number | undefined;
 const READOUT_DELAY_MS = 350;
 /** How near an edge, in pixels, the pointer must be to read that edge's port. */
 const EDGE_PX = 12;
+/** However far out the view is zoomed, a port's edge takes this many screen pixels (#225). */
+const EDGE_MIN_SCREEN_PX = 4;
+/** Half a port's length along its edge, with a little give (unzoomed pixels): beside it is the port, past it the module's corner. */
+const PORT_HALF_PX = 12;
 let selectedId: number | null = null;
 /** A module a hovered contract line points out (#120), ringed until the pointer leaves the line. */
 let pointedOut: number | null = null;
@@ -131,12 +121,14 @@ document.addEventListener("pointerover", (e) => {
     dirty = true;
   }
 });
-let speed = 1;
 let overlay: OverlayKind | null = null;
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
-/** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */
-const camera = { x: (-CELL / 2) * zoom, y: (-CELL / 2) * zoom };
+/** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
+const camera = createCamera(view, () => {
+  repoint();
+  dirty = true;
+});
 let dirty = true;
 /** Time has moved the station since the panels were last rendered. */
 let moved = false;
@@ -252,11 +244,18 @@ function replaceStation(next: Station): void {
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
   banners.reset(next);
   notices.reset(next);
-  decisionPause.reset();
-  skip.cancel();
+  time.reset();
   if (!next.campaign) toolbar.close();
   selectedId = null;
   setTool(null);
+  // Nothing of the old station's carries over (#225): its plan and held offers,
+  // pop-ups, an overlay left on, and the camera panned away from it.
+  campaignPanels.reset();
+  dockPopup.close();
+  crewPopup.reset();
+  shelterPopup.reset();
+  if (overlay) toggleOverlay(overlay);
+  camera.centre();
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement | null;
   if (difficulty) difficulty.value = station.difficulty;
   saves.saveNow();
@@ -272,50 +271,6 @@ function moduleAt(cell: GridCell): PlacedModule | undefined {
 }
 
 
-/**
- * Zooms to a level, keeping the grid point under `at` (screen pixels within
- * the view; the view's centre if null) where it is.
- */
-function zoomAt(at: { x: number; y: number } | null, to: number): void {
-  const next = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, to));
-  if (next === zoom) return;
-  const { width, height } = view.getBoundingClientRect();
-  const point = at ?? { x: width / 2, y: height / 2 };
-  const origin = { x: width / 2 + camera.x, y: height / 2 + camera.y };
-  // The grid point under the pointer, in grid pixels; then where the origin must go to keep it there.
-  const gx = (point.x - origin.x) / zoom;
-  const gy = (point.y - origin.y) / zoom;
-  camera.x = point.x - gx * next - width / 2;
-  camera.y = point.y - gy * next - height / 2;
-  zoom = next;
-  try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
-  } catch {
-    // Storage blocked: the zoom lasts for this visit only.
-  }
-  dirty = true;
-}
-
-/** Frames the whole station: the zoom that fits it, centred. */
-function fitStation(): void {
-  const cells = station.modules.flatMap((m) => footprintOf(m));
-  if (cells.length === 0) return;
-  const xs = cells.map((c) => c.x);
-  const ys = cells.map((c) => c.y);
-  const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs) + 1, Math.min(...ys), Math.max(...ys) + 1];
-  const { width, height } = view.getBoundingClientRect();
-  // Leave room for the panels: about 60% of the width and 70% of the height, plus a cell of margin.
-  const fit = Math.min((width * 0.6) / ((maxX - minX + 2) * CELL), (height * 0.7) / ((maxY - minY + 2) * CELL));
-  zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, fit));
-  camera.x = -((minX + maxX) / 2) * CELL * zoom;
-  camera.y = -((minY + maxY) / 2) * CELL * zoom;
-  try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
-  } catch {
-    // Storage blocked: the zoom lasts for this visit only.
-  }
-  dirty = true;
-}
 
 /** Whether a spacecraft waits in orbit for a docking port. */
 /** Modules below nominal air pressure (#155): a gauge each, by share of nominal and level. */
@@ -340,11 +295,14 @@ function renderReadout(): void {
     return;
   }
   const lines = [...part.lines].sort((a, b) => Number(b.net === overlay) - Number(a.net === overlay));
-  const html = `<strong>${part.title}</strong>` + lines.map((l) => `<span class="${l.net ? `net ${l.net}` : ""}">${l.text}</span>`).join("");
+  const html = `<strong>${esc(part.title)}</strong>` + lines.map((l) => `<span class="${l.net ? `net ${l.net}` : ""}">${esc(l.text)}</span>`).join("");
   if (el.innerHTML !== html) el.innerHTML = html;
   el.hidden = false;
-  el.style.left = `${Math.round(pointer.x + 16)}px`;
-  el.style.top = `${Math.round(pointer.y + 16)}px`;
+  // Beside the pointer, but kept inside the window (#225): flipped to the other side near an edge.
+  const right = pointer.x + 16 + el.offsetWidth > window.innerWidth - 8;
+  const below = pointer.y + 16 + el.offsetHeight > window.innerHeight - 8;
+  el.style.left = `${Math.max(8, Math.round(right ? pointer.x - 16 - el.offsetWidth : pointer.x + 16))}px`;
+  el.style.top = `${Math.max(8, Math.round(below ? pointer.y - 16 - el.offsetHeight : pointer.y + 16))}px`;
 }
 
 
@@ -387,39 +345,19 @@ function setTool(next: Tool): void {
   dirty = true;
 }
 
-/** The player (or a pop-up) chose a speed. Playing on while Decisions wait puts them off; a skip is over. */
-function setSpeed(next: number): void {
-  skip.cancel();
-  decisionPause.playerChose(next, waitingDecisions(station));
-  applySpeed(next);
-}
-
-function applySpeed(next: number): void {
-  speed = next;
-  for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
-    button.setAttribute("aria-pressed", String(!skip.active() && Number(button.dataset.speed) === speed));
-  }
-  document.getElementById("skip-next")?.setAttribute("aria-pressed", String(skip.active()));
-}
-
-/** Skip to next (#205): top speed until something needs the player. Pressed again while skipping, it stops. */
-function skipToNext(): void {
-  if (skip.active()) return endSkip(null);
-  const why = cantSkip(station, decisionPause.facing(waitingDecisions(station)).length);
-  if (why) return say(`Can't skip ahead: ${why}`, true);
-  applySpeed(skip.start(speed));
-}
-
-/** Ends a skip, back at the speed it started from, saying why it stopped. */
-function endSkip(why: string | null): void {
-  const was = skip.stop();
-  if (was === null) return;
-  applySpeed(was);
-  if (why) say(`Skipped to orbit ${orbitOf(station).orbit}: ${why}.`);
+/**
+ * Whether the pop-up place (#225) is taken by another than `mine`, a briefing is
+ * being read, or a tool is in hand: a Decision's pop-up then waits to open by itself.
+ */
+function popupPlaceTaken(mine: "dock" | "crew"): boolean {
+  if (tool !== null || time.waiting("briefing")) return true;
+  return shelterPopup.isOpen() || rolesPopup.isOpen() || (mine !== "dock" && dockPopup.isOpen()) || (mine !== "crew" && crewPopup.isOpen());
 }
 
 /** Shows an overlay, or hides it if it is already showing. */
 function toggleOverlay(kind: OverlayKind): void {
+  // The Wear overlay is there once wear runs, from chapter 4 (#164): its key does nothing before (#225).
+  if (kind === "wear" && overlay !== "wear" && !wearRuns(station)) return;
   overlay = overlay === kind ? null : kind;
   if (overlay) usedOverlay = true;
   for (const button of overlaysEl.querySelectorAll<HTMLButtonElement>("button")) {
@@ -429,7 +367,7 @@ function toggleOverlay(kind: OverlayKind): void {
 }
 
 function click(): void {
-  const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
+  const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
   if (intent.select !== undefined) {
     selectedId = intent.select;
     dirty = true;
@@ -481,24 +419,34 @@ async function start(): Promise<void> {
   let drawn: { key: string; drawing: StationDrawing } | null = null;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
+  /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
+  const animateView = (): void => {
+    drawn?.drawing.animate({
+      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
+      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
+    });
+  };
+
   /** The canvas: grid, station and what follows the pointer. */
   const renderView = (): void => {
+    // How many times the view has been worked out (#228): tests read it to see a pulse doesn't.
+    view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
     const { width, height } = app.screen;
     const o = origin();
-    const nextGridKey = `${width}x${height}@${o.x},${o.y}x${zoom}`;
+    const nextGridKey = `${width}x${height}@${o.x},${o.y}x${camera.zoom}`;
     if (nextGridKey !== gridKey) {
       clear(gridLayer);
-      gridLayer.addChild(drawGrid(width, height, o.x, o.y, zoom));
+      gridLayer.addChild(drawGrid(width, height, o.x, o.y, camera.zoom));
       gridKey = nextGridKey;
     }
     // For tests and tools: where grid (0, 0) is on screen, and the zoom.
     view.dataset.originX = String(o.x);
     view.dataset.originY = String(o.y);
-    view.dataset.zoom = String(zoom);
+    view.dataset.zoom = String(camera.zoom);
     view.dataset.pointedOut = pointedOut === null ? "" : String(pointedOut);
 
     world.position.set(o.x, o.y);
-    world.scale.set(zoom);
+    world.scale.set(camera.zoom);
     const hovered = hover ? moduleAt(hover) : undefined;
     const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
     const options: StationDrawOptions = {
@@ -512,7 +460,7 @@ async function start(): Promise<void> {
       // The direction of travel (#157): east until the player picks an attitude in chapter 3.
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
       waits: station.campaign ? moduleWaitsOf(station) : undefined,
-      labels: Math.max(0, Math.min(1, (zoom - ZOOM_LABELS_GONE) / (ZOOM_LABELS_FULL - ZOOM_LABELS_GONE))),
+      labels: camera.labels(),
     };
     const key = stationDrawKey(station, options);
     if (drawn?.key !== key) {
@@ -520,15 +468,17 @@ async function start(): Promise<void> {
       clear(world);
       drawn = { key, drawing: drawStation(station, options) };
       world.addChild(drawn.drawing.layer, top);
+      // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
+      view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
+      // How many display objects the station drawing holds (#228): a long run mustn't grow it.
+      const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
+      view.dataset.objects = String(count(world));
     }
-    drawn.drawing.animate({
-      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
-      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-    });
+    animateView();
 
     // What pointing here with the tool in hand would do: its preview and hint.
     clear(top);
-    const intent = intentAt(station, tool, hover, rotation, externalMethod(station), hoverSide);
+    const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
     const ghost = intent.ghost;
     if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
     else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
@@ -551,11 +501,17 @@ async function start(): Promise<void> {
     chapterPanel.render(station);
     toolbar.render(station);
     notices.render(station);
+    // One pop-up place (#225): the shelter prompt first, then roles, then a Decision's
+    // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
+    shelterPopup.render(station);
+    rolesPopup.render(station);
+    if (shelterPopup.isOpen() || rolesPopup.isOpen() || time.waiting("briefing")) {
+      if (dockPopup.isOpen()) dockPopup.close();
+      if (crewPopup.isOpen()) crewPopup.close();
+    }
     dockPopup.render(station);
     crewPopup.render(station);
     attitudePopup.render(station);
-    rolesPopup.render(station);
-    shelterPopup.render(station);
     // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
     const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
     if (wearButton) wearButton.hidden = !wearRuns(station);
@@ -632,20 +588,33 @@ async function start(): Promise<void> {
 
   /** Points at a spot in the view (CSS pixels): the cell, and the edge if near one. */
   const pointTo = (x: number, y: number): void => {
+    pointed = true;
     const o = origin();
-    const cell = CELL * zoom;
+    const cell = CELL * camera.zoom;
     hover = { x: Math.floor((x - o.x) / cell), y: Math.floor((y - o.y) / cell) };
     // Near an edge of the cell: that edge's port, if any (in unzoomed pixels).
-    const lx = (x - o.x - hover.x * cell) / zoom;
-    const ly = (y - o.y - hover.y * cell) / zoom;
+    const lx = (x - o.x - hover.x * cell) / camera.zoom;
+    const ly = (y - o.y - hover.y * cell) / camera.zoom;
     const edges = [
       { side: "west" as const, d: lx },
       { side: "east" as const, d: CELL - lx },
       { side: "north" as const, d: ly },
       { side: "south" as const, d: CELL - ly },
     ].sort((a, b) => a.d - b.d);
-    hoverSide = edges[0] && edges[0].d <= EDGE_PX ? edges[0].side : undefined;
+    // A port's edge counts only beside its middle, not in a module's corners, and
+    // takes at least a few screen pixels however far out the view is zoomed (#225).
+    const near = Math.min(CELL / 3, Math.max(EDGE_PX, EDGE_MIN_SCREEN_PX / camera.zoom));
+    const along = edges[0] && (edges[0].side === "west" || edges[0].side === "east" ? ly : lx);
+    const besideMiddle = along !== undefined && Math.abs(along - CELL / 2) <= PORT_HALF_PX;
+    hoverSide = edges[0] && edges[0].d <= near && besideMiddle ? edges[0].side : undefined;
+    hoverEdge = edges[0]?.side;
     pointer = { x, y };
+  };
+  repoint = () => {
+    if (!pointed) return;
+    pointTo(pointer.x, pointer.y);
+    hoverSince = performance.now();
+    dirty = true;
   };
 
   app.stage.on("pointermove", (e: FederatedPointerEvent) => {
@@ -665,7 +634,7 @@ async function start(): Promise<void> {
     (e) => {
       e.preventDefault();
       const r = host.getBoundingClientRect();
-      zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
+      camera.zoomAt({ x: e.clientX - r.left, y: e.clientY - r.top }, camera.zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     },
     { passive: false },
   );
@@ -687,10 +656,8 @@ async function start(): Promise<void> {
     }
     for (const action of gesture.handle({ type, id: e.pointerId, pointerType: e.pointerType, button: e.button, x, y })) {
       if (action.kind === "pan") {
-        camera.x += action.dx;
-        camera.y += action.dy;
-        dirty = true;
-      } else if (action.kind === "zoom") zoomAt({ x: action.x, y: action.y }, zoom * action.factor);
+        camera.drag(action.dx, action.dy);
+      } else if (action.kind === "zoom") camera.zoomAt({ x: action.x, y: action.y }, camera.zoom * action.factor);
       else if (action.kind === "cancel") {
         if (tool) setTool(null);
       } else {
@@ -712,9 +679,9 @@ async function start(): Promise<void> {
   document.getElementById("tool-chip-cancel")?.addEventListener("click", () => setTool(null));
   document.getElementById("undo")?.addEventListener("click", () => run({ type: "undo" }));
   for (const button of document.querySelectorAll<HTMLButtonElement>("[data-speed]")) {
-    button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
+    button.addEventListener("click", () => time.setSpeed(Number(button.dataset.speed)));
   }
-  document.getElementById("skip-next")?.addEventListener("click", skipToNext);
+  document.getElementById("skip-next")?.addEventListener("click", () => time.skipToNext());
 
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
@@ -734,41 +701,37 @@ async function start(): Promise<void> {
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second.
   let pending = 0;
   app.ticker.add((ticker) => {
-    pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * speed;
+    pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * time.speed();
     // Ticks run until the frame's time budget is spent (#188); the rest carry over, never more than a frame's worth.
     const wanted = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
     // While skipping, ticks stop at the first one that needs the player.
-    const { station: next, ran: ticks, stopped } = runTicks(station, wanted, undefined, undefined, skip.active() ? skipStop : undefined);
+    const { station: next, ran: ticks, stopped } = runTicks(station, wanted, undefined, undefined, time.skipping() ? skipStop : undefined);
     pending = stopped ? 0 : Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
     if (ticks > 0) {
       const before = station;
       station = next;
       if (stopped) {
-        endSkip(stopped);
+        time.endSkip(stopped);
         dirty = true;
       }
       // Something went wrong at speed (#164): drop to 1×, never unpausing.
-      const slowed = speedAfter(alarmBetween(before, station), speed);
-      if (slowed !== speed) applySpeed(slowed);
+      time.ticked(before, station);
       moved = true;
     }
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
-    const paused = decisionPause.update(waitingDecisions(station), speed, pauseSettingOn());
-    if (paused !== null) {
-      applySpeed(paused);
-      dirty = true;
-    }
+    time.frame(station);
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
-    const nextDock = decisionPause.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
-    if (nextDock && !dockPopup.isOpen() && station.campaign) {
+    const nextDock = time.decisions.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
+    if (nextDock && !dockPopup.isOpen() && station.campaign && !popupPlaceTaken("dock")) {
       dockPopup.open(nextDock.id);
       dirty = true;
     }
     // Time moving updates the panels at most a few times a second above 1× (#187);
     // anything the player does updates them at once.
-    if (dirty || (moved && performance.now() - panelsAt >= (speed > 1 ? PANEL_INTERVAL_MS : 0))) render();
-    // Free docking ports and red modules pulse: keep drawing the view.
-    else if (moved || spacecraftWaiting() || anyRed(station)) renderView();
+    if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
+    else if (moved) renderView();
+    // Free docking ports and red modules pulse: animate the drawing in place (#228).
+    else if (spacecraftWaiting() || anyRed(station)) animateView();
   });
   app.renderer.on("resize", () => {
     dirty = true;
@@ -776,8 +739,8 @@ async function start(): Promise<void> {
 }
 
 const chapterPanel = bindChapterPanel({
-  pause: () => setSpeed(0),
-  resume: () => setSpeed(1),
+  pause: () => time.popupOpened("briefing"),
+  resume: () => time.popupClosed("briefing"),
   turn: () => {
     toolbar.close();
     attitudePopup.open();
@@ -804,7 +767,7 @@ function placeWindow(): void {
   if (cells.length === 0) return;
   const xs = cells.map((c) => c.x);
   const box = view.getBoundingClientRect();
-  const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * zoom;
+  const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * camera.zoom;
   const span = [screenX(Math.min(...xs)), screenX(Math.max(...xs) + 1)] as const;
   const width = Math.max(300, Math.min(380, window.innerWidth - 640));
   const sides = { left: [16, 16 + width], right: [window.innerWidth - 352 - width, window.innerWidth - 352] } as const;
@@ -825,6 +788,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   toolbar.close();
   if (isSpacecraft(module)) {
     if (tool) setTool(null);
+    // The player asked for this one: a crew pop-up gives way, and comes back after.
+    if (crewPopup.isOpen()) crewPopup.close();
     dockPopup.open(arrivalId);
     dirty = true;
   } else {
@@ -834,8 +799,8 @@ const startDocking = (arrivalId: number, module: ModuleTypeId) => {
   }
 };
 const dockPopup = bindDockPopup({
-  bringBack: (id) => decisionPause.bringBack({ kind: "dock", id }),
-  putOff: (id) => decisionPause.putOff({ kind: "dock", id }),
+  bringBack: (id) => time.decisions.bringBack({ kind: "dock", id }),
+  putOff: (id) => time.decisions.putOff({ kind: "dock", id }),
   current: () => station,
   dock: (arrivalId, spot) => {
     const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
@@ -851,8 +816,9 @@ const dockPopup = bindDockPopup({
   },
 });
 const crewPopup = bindCrewPopup({
-  bringBack: (id) => decisionPause.bringBack({ kind: "crew", id }),
-  putOff: (id) => decisionPause.putOff({ kind: "crew", id }),
+  waiting: () => popupPlaceTaken("crew"),
+  bringBack: (id) => time.decisions.bringBack({ kind: "crew", id }),
+  putOff: (id) => time.decisions.putOff({ kind: "crew", id }),
   current: () => station,
   decide: (decisionId, sendHome) => {
     const rotation = stationReadings(station).campaign?.decisions.find((d) => d.id === decisionId)?.rotation;
@@ -869,7 +835,8 @@ const crewPopup = bindCrewPopup({
 });
 const attitudePopup = bindAttitudePopup({
   current: () => station,
-  pause: () => setSpeed(0),
+  pause: () => time.popupOpened("attitude", pauseSettingOn()),
+  resume: () => time.popupClosed("attitude"),
   choose: (attitude) => {
     const first = station.campaign?.attitude === undefined;
     if (!run({ type: "set-attitude", attitude })) return false;
@@ -878,7 +845,9 @@ const attitudePopup = bindAttitudePopup({
   },
 });
 const rolesPopup = bindRolesPopup({
-  pause: () => setSpeed(0),
+  waiting: () => shelterPopup.isOpen(),
+  pause: () => time.popupOpened("roles", pauseSettingOn()),
+  resume: () => time.popupClosed("roles"),
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
     say("Roles assigned. New crew bring theirs with them: choose them in the launch planner.");
@@ -886,7 +855,8 @@ const rolesPopup = bindRolesPopup({
   },
 });
 const shelterPopup = bindShelterPopup({
-  pause: () => setSpeed(0),
+  pause: () => time.popupOpened("shelter", pauseSettingOn()),
+  resume: () => time.popupClosed("shelter"),
   shelter: () => {
     if (!run({ type: "shelter" })) return false;
     say("The crew are sheltering in the escape vehicles until the pass is over.");
@@ -897,14 +867,14 @@ const notices = bindNotices({
   dock: startDocking,
   spacecraftArrived: (arrivalId) => {
     // Not while a module is being docked or something placed: it waits until that's done.
-    if (tool !== null) return false;
+    if (tool !== null || popupPlaceTaken("dock")) return false;
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
     return true;
   },
   openMoney: () => toolbar.open("money"),
   openContracts: () => toolbar.open("contracts"),
   decideComplication: (contractId, take) => void run({ type: "decide-complication", contractId, take }),
-  putOffComplication: (id) => decisionPause.putOff({ kind: "complication", id }),
+  putOffComplication: (id) => time.decisions.putOff({ kind: "complication", id }),
 });
 const campaignPanels = bindCampaignPanels({
   run,
@@ -913,10 +883,18 @@ const campaignPanels = bindCampaignPanels({
   dock: startDocking,
   decide: (decisionId) => {
     toolbar.close();
+    if (tool) setTool(null);
+    if (dockPopup.isOpen()) dockPopup.close();
     crewPopup.open(decisionId);
   },
 });
 document.getElementById("cargo")?.addEventListener("click", (e) => {
+  // Service a worn piece in the hold before it's refitted (#230).
+  const service = (e.target as Element).closest<HTMLButtonElement>("[data-service-held]")?.dataset.serviceHeld;
+  if (service) {
+    if (run({ type: "queue-held-service", equipment: service as EquipmentTypeId })) say(`Queued: crew will service the ${equipmentName(service as EquipmentTypeId)} in the hold.`);
+    return;
+  }
   const id = (e.target as Element).closest<HTMLButtonElement>("[data-install]")?.dataset.install;
   if (!id) return;
   setTool({ kind: "equip", equipment: id as EquipmentTypeId });
@@ -927,7 +905,8 @@ document.getElementById("cargo")?.addEventListener("click", (e) => {
 });
 
 const banners = createBanners({
-  pause: () => setSpeed(0),
+  pause: (by) => time.popupOpened(by),
+  resume: (by) => time.popupClosed(by),
   changed: () => (dirty = true),
   restore: (save) => {
     const loaded = loadStation(save);
@@ -944,17 +923,10 @@ buildPanel({
   toggleOverlay,
 });
 
-let lastSpeed = 1;
 bindKeyboard({
   undo: () => run({ type: "undo" }),
-  togglePause: () => {
-    if (speed === 0) setSpeed(lastSpeed);
-    else {
-      lastSpeed = skip.active() ? skip.stop() || 1 : speed;
-      setSpeed(0);
-    }
-  },
-  skipToNext,
+  togglePause: () => time.togglePause(),
+  skipToNext: () => time.skipToNext(),
   rotate: () => (rotation = ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % 4] as Rotation),
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),
@@ -965,12 +937,9 @@ bindKeyboard({
     selectedId = null;
   },
   pickModule: (id) => setTool({ kind: "place", module: id }),
-  pan: (dx, dy) => {
-    camera.x -= dx * PAN_STEP;
-    camera.y -= dy * PAN_STEP;
-  },
-  zoom: (step) => zoomAt(null, step > 0 ? zoom * ZOOM_STEP : zoom / ZOOM_STEP),
-  fit: () => fitStation(),
+  pan: (dx, dy) => camera.pan(dx, dy),
+  zoom: (step) => camera.zoomStep(step),
+  fit: () => camera.fit(station.modules.flatMap((m) => footprintOf(m))),
   changed: () => (dirty = true),
 });
 
@@ -982,13 +951,7 @@ document.getElementById("restart-tour")?.addEventListener("click", () => {
 
 const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
 pauseSetting.checked = pauseSettingOn();
-pauseSetting.addEventListener("change", () => {
-  try {
-    localStorage.setItem(PAUSE_KEY, pauseSetting.checked ? "on" : "off");
-  } catch {
-    // Storage blocked: the setting lasts for this visit only.
-  }
-});
+pauseSetting.addEventListener("change", () => setPauseSetting(pauseSetting.checked));
 
 const showHints = document.getElementById("show-hints") as HTMLInputElement;
 showHints.checked = hintsEnabled();
@@ -997,7 +960,7 @@ showHints.addEventListener("change", () => {
   if (!showHints.checked) hideHint();
 });
 
-setSpeed(1);
+time.setSpeed(1);
 {
   const restored = readAutosave();
   if (restored.station) replaceStation(restored.station);

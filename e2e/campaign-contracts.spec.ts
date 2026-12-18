@@ -495,7 +495,7 @@ test("in a campaign, a Host offer for visitors shows their stay, and the payback
   const contract = {
     ...contractById("sleep-study"),
     id: "guests",
-    title: "Guest scientists",
+    title: "Visiting scientists",
     work: "host" as const,
     holds: [{ kind: "housed" as const }],
     host: { kind: "visitors" as const, visitors: 4, stay: 3 },
@@ -504,16 +504,16 @@ test("in a campaign, a Host offer for visitors shows their stay, and the payback
   };
   await load(page, { ...base, campaign: { ...c, board: [{ offerId: 91, contract }] } }, "guests.json");
   const contracts = await win(page, "contracts");
-  const offer = contracts.locator(".offer", { hasText: "Guest scientists" });
+  const offer = contracts.locator(".offer", { hasText: "Visiting scientists" });
   await expect(offer.locator(".work")).toHaveText("Host");
   await offer.hover();
   const detail = page.locator("#offer-detail");
-  await expect(detail.locator(".host")).toContainText("4 visitors, in their own capsule: launched free at the next window, staying 3 orbits once docked.");
+  await expect(detail.locator(".host")).toContainText("4 visitors, in their own spacecraft: launched free at the next window, staying 3 orbits once docked.");
   await expect(detail.locator(".needs-list")).toContainText("✗ 4 spare beds for the visitors");
   await expect(detail.locator(".payback")).toHaveText("a habitat: $200.0M · pays back in 20 visits");
   // Accepted, its card says when the visitors arrive.
   await offer.locator("button[data-accept]").first().click();
-  await expect(contracts.locator(".running", { hasText: "Guest scientists" })).toContainText(/The visitors arrive in \d\.\d orbits/);
+  await expect(contracts.locator(".running", { hasText: "Visiting scientists" })).toContainText(/The visitors arrive in \d\.\d orbits/);
 });
 
 test("from chapter 5 an offer card shows its sponsor's bloc and what meeting it costs with the rival bloc (#173)", async ({ page }) => {
@@ -612,4 +612,29 @@ test("Standing words and Bloc tags share one style, a ready offer's verdict keep
     return ((a ?? 0) + 0.05) / ((b ?? 0) + 0.05);
   });
   expect(ratio).toBeGreaterThanOrEqual(4.5);
+});
+
+test("a contract's title from a save shows as text, quotes and ampersands too, in every attribute (#226)", async ({ page }) => {
+  const base = createCampaign(7);
+  const campaign = base.campaign as NonNullable<typeof base.campaign>;
+  const lab = {
+    id: base.nextModuleId,
+    type: "lab" as const,
+    position: { x: 1, y: 6 },
+    rotation: 0 as const,
+    slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
+    hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
+    crew: 2,
+  };
+  const title = 'Cool " data-pwned="1 flames & co';
+  const contract = { ...contractById("cool-flames"), title };
+  const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
+  const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract }] } };
+  await load(page, ready, "quotes.json");
+  const contracts = await win(page, "contracts");
+  await expect(contracts.locator(".offer", { hasText: title })).toBeVisible();
+  await contracts.locator(".offer", { hasText: title }).getByRole("button", { name: "Accept" }).click();
+  await expect(contracts.getByLabel(`Rack for ${title}`)).toBeVisible();
+  await expect(contracts.locator(".running")).toContainText(title);
+  expect(await page.locator("[data-pwned]").count()).toBe(0);
 });

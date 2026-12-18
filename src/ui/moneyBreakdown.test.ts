@@ -28,7 +28,7 @@ describe("an orbit's money, in words", () => {
       { label: "Refund: Light cargo vehicle, cancelled", amount: "+$40.0M", className: "good" },
       { label: "Fee: Earth imaging", amount: "−$1.0M", className: "bad" },
       { label: "Launch: Light cargo vehicle", amount: "−$42.0M", className: "bad" },
-      { label: "Research: Airlock module", amount: "−$15.0M", className: "bad" },
+      { label: "Developing: Airlock module", amount: "−$15.0M", className: "bad" },
       { label: "Crew", amount: "−$0.5M", className: "bad" },
       { label: "Modules", amount: "−$0.3M", className: "bad" },
     ]);

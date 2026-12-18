@@ -9,6 +9,7 @@ import {
   contractById,
   createCampaign,
   DOCKING_TICKS,
+  dockingPortsFreeAt,
   dockingSpots,
   failureOf,
   freeDockingPorts,
@@ -166,11 +167,11 @@ describe("visitors", () => {
     expect(done.modules.some((m) => m.hostFor !== undefined)).toBe(false);
   });
 
-  it("pay a bonus for a wish met at the end of their stay, and go home in their capsule", () => {
+  it("pay a bonus for a wish met at the end of their stay, and go home in their spacecraft", () => {
     const wishing = (wish: Hold) => campaign(advance(docked(accepted(visitors(1, wish))), 2 * TICKS_PER_ORBIT + 1));
     const met = wishing({ kind: "fitted", equipment: "solar-panel", atLeast: 1 });
     expect(met.outcomes.at(-1)).toMatchObject({ met: true, money: 10 + 10 * HOSTING.wishBonus });
-    expect(met.news.map((n) => n.text)).toContain("The visitors have gone home in their capsule, freeing its docking port.");
+    expect(met.news.map((n) => n.text)).toContain("The visitors have gone home in their spacecraft, freeing its docking port.");
     const unmet = wishing({ kind: "racks", atLeast: 1 });
     expect(unmet.outcomes.at(-1)).toMatchObject({ met: true, money: 10 });
   });
@@ -185,8 +186,8 @@ describe("a Host offer's detail", () => {
     const detail = contractCards(s, report).cards[0]?.detail;
     // 4 beds, 2 crew: 2 spare of the 4 needed. A habitat costs $90M, launched on a $110M module carrier.
     expect(detail?.needs).toContainEqual({ text: "4 spare beds for the visitors", met: false, payback: "a habitat: $200.0M · pays back in 20 visits" });
-    expect(detail?.needs).toContainEqual({ text: "a free docking port for their capsule", met: true });
-    expect(detail?.host?.[0]).toBe("4 visitors, in their own capsule: launched free at the next window, staying 2 orbits once docked.");
+    expect(detail?.needs).toContainEqual({ text: "a free docking port for their spacecraft", met: true });
+    expect(detail?.host?.[0]).toBe("4 visitors, in their own spacecraft: launched free at the next window, staying 2 orbits once docked.");
   });
 });
 
@@ -198,5 +199,22 @@ describe("a save mid-visit", () => {
       if (!loaded.ok) continue;
       expect(advance(loaded.station, TICKS_PER_ORBIT + 5)).toEqual(advance(s, TICKS_PER_ORBIT + 5));
     }
+  });
+});
+
+describe("the docking port forecast (#223)", () => {
+  it("counts a Host contract's guests on their way, and frees their port when their stay is done", () => {
+    const start = createCampaign(1);
+    expect(dockingPortsFreeAt(start, hostArrival(0))).toBe(1);
+    const s = accepted(payload, start);
+    // On their way: they take the free port when they arrive, not before.
+    expect(dockingPortsFreeAt(s, hostArrival(0) - 1)).toBe(1);
+    expect(dockingPortsFreeAt(s, hostArrival(0))).toBe(0);
+    // Docked: the port comes free once the stay is done.
+    const aboard = docked(s);
+    const stayed = campaign(aboard).contracts[0]?.host?.stayed ?? 0;
+    const leaves = aboard.tick + 2 * TICKS_PER_ORBIT - stayed;
+    expect(dockingPortsFreeAt(aboard, leaves - 1)).toBe(0);
+    expect(dockingPortsFreeAt(aboard, leaves)).toBe(1);
   });
 });

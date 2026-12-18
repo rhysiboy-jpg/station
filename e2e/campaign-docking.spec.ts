@@ -2,6 +2,7 @@
 import {
   advance,
   applyCommand,
+  contractById,
   createCampaign,
   DOCKING_TICKS,
   dockingSpots,
@@ -93,7 +94,7 @@ test("in a campaign, a crew capsule's pop-up offers only the free docking ports,
 
   // Dock… in Launches opens the pop-up: the one free docking port, and no module ports.
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
-  const popup = page.getByRole("dialog", { name: "Dock the crew capsule" });
+  const popup = page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" });
   await expect(popup).toContainText("1 new crew");
   await expect(popup.locator("[data-spot]")).toHaveCount(1);
   await popup.getByRole("button", { name: "Docking hub · east docking port" }).click();
@@ -148,6 +149,8 @@ test("in a campaign, a docked cargo ship can be sent home from its inspector", a
   const spot = dockingSpots(waiting, 1)[0];
   if (!spot) throw new Error("no free docking port");
   await load(page, advance(play(waiting, { type: "dock", arrivalId: 1, ...spot }), DOCKING_TICKS), "ship.json");
+  // Closing the briefing keeps the pause it began from (#224): play on.
+  await page.locator('[data-speed="1"]').click();
 
   await clickCell(page, 1, 0);
   await page.locator("#inspector").getByRole("button", { name: /^Send home/ }).click();
@@ -165,7 +168,7 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await page.locator('[data-speed="0"]').click();
   const planner = (await win(page, "launches")).locator("#planner");
   await planner.getByRole("button", { name: "More: Crew" }).click();
-  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew capsule: carries \d crew\.$/);
+  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
   await planner.getByRole("button", { name: "Clear" }).click();
 
@@ -176,7 +179,7 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await page.locator("#import-file").setInputFiles({ name: "rotation.json", mimeType: "application/json", buffer: Buffer.from(saveStation(advance(ordered, window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT - 20))) });
   await closeBriefing(page);
   await page.locator('[data-speed="1"]').click();
-  const dock = page.getByRole("dialog", { name: "Dock the crew capsule" });
+  const dock = page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" });
   await expect(dock).toBeVisible({ timeout: 15_000 });
   await dock.getByRole("button", { name: "Docking hub · east docking port" }).click();
 
@@ -263,8 +266,87 @@ test("Skip to next (#205): from a quiet station it runs ahead to the next arriva
 
 test("Skip to next (#205) won't start while a Decision waits", async ({ page }) => {
   await load(page, cargoArrivingSoon(), "soon.json");
+  await page.locator('[data-speed="1"]').click();
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
   await page.locator("#skip-next").click();
   await expect(page.locator("#message")).toContainText("Can't skip ahead: A Decision is waiting.");
   await expect(page.locator("#skip-next")).toHaveAttribute("aria-pressed", "false");
+});
+
+// The planner and docking ports see the Escalation, every arrival, and both payloads (#223).
+
+test("in a campaign, the planner never picks a vehicle the Escalation grounds, and says so", async ({ page }) => {
+  const base = createCampaign(7);
+  const escalating = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), escalation: { bloc: "aster" as const, at: 0, length: 100_000, began: true } } };
+  await load(page, escalating, "escalating.json");
+  const planner = (await win(page, "launches")).locator("#planner");
+  // Seven lab racks: 3,500 kg, too heavy for the light cargo vehicle; the medium one is grounded.
+  for (let i = 0; i < 7; i++) await planner.getByRole("button", { name: "More: Lab rack" }).click();
+  await expect(planner.locator("#planner-vehicle")).toHaveText("Module carrier: the medium cargo vehicle is grounded by the Escalation.");
+});
+
+test("in a campaign, changing a launch ends once it has lifted off", async ({ page }) => {
+  const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
+  const ordered = play(createCampaign(7), { type: "order-launch", vehicle: "light-cargo", window, manifest: { equipment: { battery: 1 }, food: 0, water: 0 } });
+  await load(page, advance(ordered, window - 30), "lifting.json");
+  const launches = await win(page, "launches");
+  await launches.getByRole("button", { name: "Change" }).click();
+  await expect(launches.locator("#planner-title")).toHaveText("Change a launch");
+  await page.locator('[data-speed="1"]').click();
+  await expect(launches.locator("#planner-title")).toHaveText("Plan a launch", { timeout: 15_000 });
+  await expect(launches.locator("#planner")).toContainText("That launch has lifted off: there's nothing left to change.");
+});
+
+test("in a campaign, the planner counts a Host contract's guests on their way against the docking ports", async ({ page }) => {
+  // The payload of a Host contract accepted at the start arrives with a launch ordered for the same window.
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const host = contractById("beam-test");
+  const offered = { ...base, campaign: { ...c, board: [{ offerId: 9, contract: host }] } };
+  await load(page, play(offered, { type: "accept-contract", offerId: 9 }), "guests.json");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-ports")).toHaveText("0");
+});
+
+test("in a campaign, a large payload is docked as a payload, not a cargo ship", async ({ page }) => {
+  const base = createCampaign(7);
+  const waiting = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "large-payload" as const, hostFor: 5 }], nextArrivalId: 2 } };
+  await load(page, waiting, "payload.json");
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  await expect(page.getByRole("dialog", { name: "Dock the payload" })).toContainText("A sponsor's payload is waiting in orbit");
+});
+
+test("pop-ups take one place in turn: a crew Decision and a waiting cargo ship never stack (#225)", async ({ page }) => {
+  const crew = newCrewDocked();
+  const c = crew.campaign as NonNullable<Station["campaign"]>;
+  const both = { ...crew, campaign: { ...c, arrivals: [...c.arrivals, { id: 90, module: "cargo-ship" as const }], nextArrivalId: 91 } };
+  await load(page, both, "both.json");
+  const crewPopup = page.getByRole("dialog", { name: "New crew aboard" });
+  const dockPopup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(crewPopup.or(dockPopup)).toBeVisible();
+  // Only one shows; answering it brings the other.
+  await page.waitForTimeout(500);
+  const open = (await crewPopup.isVisible()) ? crewPopup : dockPopup;
+  const other = open === crewPopup ? dockPopup : crewPopup;
+  await expect(other).toBeHidden();
+  if (open === crewPopup) await crewPopup.getByRole("button", { name: /^Keep it/ }).click();
+  else await dockPopup.getByRole("button", { name: "Later" }).click();
+  await expect(open).toBeHidden();
+  await expect(other).toBeVisible();
+});
+
+test("a spacecraft arriving while a build tool is in hand waits until it's put down (#225)", async ({ page }) => {
+  const soon = cargoArrivingIn(10);
+  const c = soon.campaign as NonNullable<Station["campaign"]>;
+  await load(page, { ...soon, campaign: { ...c, cargo: { ...c.cargo, equipment: { battery: 1 } } } }, "soon.json");
+  // With a battery to install in hand, the ship arrives.
+  await (await win(page, "cargo")).getByRole("button", { name: "Install" }).click();
+  await expect(page.locator("#message")).toContainText("Click a module with a free slot");
+  await page.locator('[data-speed="1"]').click();
+  await page.waitForTimeout(2500);
+  const dockPopup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(dockPopup).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(dockPopup).toBeVisible();
 });

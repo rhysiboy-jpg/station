@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { applyCommand, createCampaign, mountKey, startWear, type Station } from "../sim";
 import { overlayFor } from "../view/overlays";
 import { palette } from "../view/palette";
-import { serviceRows } from "./campaignPanels";
+import { describeJob, serviceRows } from "./campaignPanels";
 
 const OXYGEN = { kind: "slot", index: 0 } as const;
 const worn = (wear: Record<string, number>): Station => ({ ...startWear(createCampaign(1)), wear });
@@ -32,5 +32,12 @@ describe("the Wear overlay", () => {
     expect(overlay[3]).toBeUndefined();
     const damaged = overlayFor("wear", { ...station, damaged: [mountKey(2, { kind: "hardpoint", index: 1 })] }).modules;
     expect(damaged[2]).toMatchObject({ tint: palette.danger, figure: "damaged" });
+  });
+});
+
+describe("a service in the hold (#230)", () => {
+  it("says it's from the hold, and where crew do it", () => {
+    const job = { id: 1, kind: "service", moduleId: 3, equipment: "radiator", progress: 0, duration: 120, spacewalk: false, state: "waiting", workersFrom: [], behindHatch: false, engineerSpeed: false } as const;
+    expect(describeJob({ ...job, workersFrom: [] }, "habitat module")).toBe("Service the radiator from the hold, in the habitat module");
   });
 });

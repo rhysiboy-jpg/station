@@ -2,7 +2,7 @@
 // crew capsule), it lists the free docking ports. Pointing at one previews
 // where the spacecraft would sit; picking one docks it there. "Later" leaves it
 // waiting in orbit, and Dock… in Launches brings the pop-up back.
-import { dockingSpots, equipmentCount, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
+import { cargoSupplies, dockingSpots, inWords, equipmentCount, isPayload, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";
 
 export interface DockPopupActions {
   current(): Station;
@@ -74,18 +74,20 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
     const pieces = cargo ? equipmentCount(cargo.equipment) : 0;
     if (arrival.visitors) {
       // A Host contract's visitors (#147).
-      title.textContent = "Dock the visitors' capsule";
-      text.textContent = `${arrival.visitors} ${arrival.visitors === 1 ? "visitor is" : "visitors are"} waiting in orbit. Their stay starts once they've docked, and they leave in their capsule when it's done, freeing the port. The contract's clock is running.`;
-    } else if (arrival.module === "payload") {
+      title.textContent = "Dock the visitors' spacecraft";
+      text.textContent = `${arrival.visitors} ${arrival.visitors === 1 ? "visitor is" : "visitors are"} waiting in orbit. Their stay starts once they've docked, and they leave in their spacecraft when it's done, freeing the port. The contract's clock is running.`;
+    } else if (isPayload(arrival.module)) {
       title.textContent = "Dock the payload";
       text.textContent = "A sponsor's payload is waiting in orbit. Dock it where it can be powered, cooled and linked to an antenna: its stay starts once it has docked, and it leaves when it's done, freeing the port. The contract's clock is running.";
     } else if (arrival.crew) {
-      title.textContent = "Dock the crew capsule";
-      text.textContent = `${arrival.crew} new crew are waiting in orbit. Their capsule stays docked as their escape vehicle, so it keeps its docking port.`;
+      title.textContent = "Dock the new crew's escape vehicle";
+      text.textContent = `${arrival.crew} new crew are waiting in orbit. Their escape vehicle stays docked, so it keeps its docking port.`;
     } else {
       title.textContent = "Dock the cargo ship";
-      const parts = [cargo && cargo.food > 0 ? `${Math.round(cargo.food)} kg of food` : "", cargo && cargo.water > 0 ? `${Math.round(cargo.water)} kg of water` : ""].filter(Boolean);
-      const supplies = parts.length > 0 ? `Its ${parts.join(" and ")} go${parts.length === 1 ? "es" : ""} to the hold as soon as it docks. ` : "";
+      const parts = cargo ? cargoSupplies(cargo) : [];
+      // "30 kg of food goes", "2 extinguishers go", "food and water go".
+      const many = parts.length > 1 || (cargo?.extinguishers ?? 0) > 1;
+      const supplies = parts.length > 0 ? `Its ${inWords(parts)} ${many ? "go" : "goes"} to the hold as soon as it docks. ` : "";
       const unload = pieces > 0 ? `Crew then unload its ${pieces} piece${pieces === 1 ? "" : "s"} of equipment, and it leaves, freeing the port.` : "It leaves soon after it docks, freeing the port.";
       text.textContent = `${supplies}${unload}`;
     }

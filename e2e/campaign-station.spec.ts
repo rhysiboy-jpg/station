@@ -17,6 +17,7 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { statusLines } from "../src/ui/statusLines";
 import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
+import { pixelAt } from "./pixels";
 
 test.use({ start: "start screen" });
 
@@ -105,6 +106,23 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await expect(page.locator("#message")).toContainText("spacewalk");
 });
 
+test("the inspector counts both spacewalkers from one module: none left to tend racks (#225)", async ({ page }) => {
+  const base = createCampaign(1);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const stocked = { ...base, campaign: { ...c, cargo: { ...c.cargo, equipment: { antenna: 1 } } } };
+  const habitat = stocked.modules.find((m) => m.type === "habitat");
+  const hardpoint = habitat && hardpointsOf(stocked, habitat).find((h) => !h.blocked && !h.taken && !h.equipment);
+  if (!habitat || !hardpoint) throw new Error("no free hardpoint on the habitat");
+  const queued = applyCommand(stocked, { type: "queue-install", moduleId: habitat.id, mount: { kind: "hardpoint", index: hardpoint.index }, equipment: "antenna" });
+  if (!queued.ok) throw new Error(queued.message);
+  await load(page, advance(queued.station, 20), "spacewalk.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#inspector h2")).toHaveText("Habitat");
+  await expect(page.locator("#inspector")).toContainText("spacewalk: installing antenna");
+  await expect(page.locator("#inspector")).not.toContainText("free to tend racks");
+});
+
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
@@ -116,11 +134,11 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await expect(planner.locator("h4").first()).toHaveText("Crew");
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: "More: Crew" }).click();
-  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew capsule: carries \d crew\.$/);
+  await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
   await expect(planner.locator("#planner-blockers")).toHaveText("Put something on the launch first.");
-  await expect((await win(page, "launches"))).toContainText("Crew capsule");
+  await expect((await win(page, "launches"))).toContainText("Crew vehicle");
 });
 
 test("in a campaign, the launch plan stays while Contracts is open or the window is closed, until it's ordered or cleared (#125, #126)", async ({ page }) => {
@@ -263,11 +281,12 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
   const chip = page.locator('[data-system="power"]');
   const bar = chip.locator(".chip-bar");
   // Nothing is drawn through the number: no floor marks on the chip, the charge is a bar under it.
-  // The batteries hold 80% when loaded; a few ticks may run before the pause takes, so anything in the 80s.
+  // The batteries hold 80% when loaded; a few ticks may run before the pause takes, so anything in the 80s
+  // (none do since closing the briefing keeps the pause, #224).
   await expect(chip.locator(".floor")).toHaveCount(0);
   await expect(bar).toBeVisible();
   await expect(bar).toHaveClass(/good/);
-  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 8\d\.\d%/);
+  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 8\d(\.\d)?%/);
   await expect(chip.locator(".chip-value")).toHaveClass(/good/);
   await expect(chip).toHaveAttribute("title", /Batteries at 8\d%: nothing shed/);
 
@@ -309,6 +328,77 @@ test("clicking a hatch closes it, sealing off that side, and clicking again open
   await expect(page.locator("#message")).toHaveText(/Hatch, closed: click to open it/);
   await clickCell(page, 0, 1, 0, -21);
   await expect(page.locator("#message")).toHaveText(/Hatch opened/);
+});
+
+test("smoke turns the Air chip red and names itself; a closed docking-port hatch reads as closed (#225)", async ({ page }) => {
+  const base = advance(createCampaign(1), 1);
+  const hab = base.modules.find((m) => m.type === "habitat");
+  const air = hab && base.air[hab.id];
+  if (!hab || !air) throw new Error("no habitat air");
+  await load(page, { ...base, air: { ...base.air, [hab.id]: { ...air, smoke: 0.24 } } }, "smoky.json");
+  await page.locator('[data-speed="0"]').click();
+  const chip = page.locator('[data-system="air"] .chip-value');
+  await expect(chip).toHaveText("Smoky");
+  await expect(chip).toHaveClass(/bad/);
+
+  // The escape vehicle's hatch, on the docking hub's west port: closed, its readout says so.
+  await page.waitForTimeout(3100);
+  await clickCell(page, 0, 0, -21, 0);
+  await expect(page.locator("#message")).toHaveText(/Hatch closed/);
+  await page.mouse.move(5, 450);
+  await pointAt(page, 0, 0, -21, 0);
+  await expect(page.locator("#readout")).toContainText("Docking port · hatch closed");
+});
+
+test("a click in a module's corner selects it; only beside a port's middle is it a hatch, even zoomed out (#225)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await page.waitForTimeout(3100);
+  // The docking hub's bottom-left corner: near its south hatch and its west docking port, beside neither's middle.
+  await clickCell(page, 0, 0, -20, 20);
+  await expect(page.locator("#inspector h2")).toHaveText("Docking hub");
+  await expect(page.locator("#message")).not.toHaveText(/Hatch closed/);
+  await page.keyboard.press("Escape");
+  // Zoomed right out, the hatch still takes a few pixels either side of the edge.
+  for (let i = 0; i < 6; i++) await page.keyboard.press("-");
+  await page.waitForTimeout(300);
+  const zoom = Number(await page.locator("#view").getAttribute("data-zoom"));
+  expect(zoom).toBeLessThan(0.5);
+  // 3.5 screen pixels inside the habitat's top edge, below the hub's south hatch.
+  await pointAt(page, 0, 1, 0, -24 + 3.5 / zoom);
+  await expect(page.locator("#message")).toHaveText(/Hatch: click to close it/);
+});
+
+test("a damaged slot's equipment is marked on the station, as a damaged hardpoint's is (#225)", async ({ page }) => {
+  const base = createCampaign(1);
+  const habitat = base.modules.find((m) => m.type === "habitat");
+  if (!habitat) throw new Error("no habitat");
+  const fitted = { ...base, modules: base.modules.map((m) => (m.id === habitat.id ? { ...m, slots: m.slots.map((x, i) => (i === 0 ? ("battery" as const) : x)) } : m)) };
+  const marked = async () => {
+    // The first slot's pip: 5 to 11 pixels in from the habitat's inset corner, at (0, 1).
+    const [r, g, b] = await pixelAt(page, 0, 1, -24 + 6 + 8, -24 + 6 + 8);
+    return r > 150 && r > g + 60 && r > b + 60;
+  };
+  await load(page, fitted, "fitted.json");
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450);
+  expect(await marked()).toBe(false);
+  await page.locator("#import-file").setInputFiles({ name: "damaged.json", mimeType: "application/json", buffer: Buffer.from(saveStation({ ...fitted, damaged: [`${habitat.id}:s0`] })) });
+  await page.locator('[data-speed="0"]').click();
+  await page.mouse.move(5, 450);
+  await expect.poll(marked).toBe(true);
+});
+
+test("with no water left the Water chip says so, in red (#225)", async ({ page }) => {
+  const s = createCampaign(1);
+  const c = s.campaign as NonNullable<Station["campaign"]>;
+  const dry = { ...s, water: Object.fromEntries(s.modules.map((m) => [m.id, 0])), campaign: { ...c, cargo: { ...c.cargo, water: 0 } } };
+  await load(page, dry, "dry.json");
+  await page.locator('[data-speed="0"]').click();
+  const chip = page.locator('[data-system="water"] .chip-value');
+  await expect(chip).toHaveText("none left");
+  await expect(chip).toHaveClass(/bad/);
 });
 
 test("a leak shows in the alerts with its time to red, and in the module's pressure reading (#155)", async ({ page }) => {
@@ -427,6 +517,44 @@ test("the debris crossing counts down, and before a pass asks whether to shelter
   await expect(page.locator("#crossing")).toContainText("crew sheltering");
 });
 
+/** A chapter 3 station facing east, the crossing's first pass `orbits` away. */
+function crossingIn(orbits: number): Station {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const finishing: Station = { ...start, campaign: { ...c, chapter: 2, milestonesMet: CHAPTERS[1]?.milestones.map((_, i) => i) ?? [] } };
+  const turned = applyCommand(stepChapters(finishing), { type: "set-attitude", attitude: "east" });
+  if (!turned.ok) throw new Error(turned.message);
+  const x = (turned.station.campaign as NonNullable<Station["campaign"]>).crossing;
+  if (!x) throw new Error("no crossing");
+  return { ...turned.station, campaign: { ...(turned.station.campaign as NonNullable<Station["campaign"]>), crossing: { ...x, at: turned.station.tick + orbits * TICKS_PER_ORBIT } } };
+}
+
+test("Skip to next stops at the crossing's warning; its prompt can't be skipped past, and answering it brings the earlier speed back (#224)", async ({ page }) => {
+  await load(page, crossingIn(0.6), "crossing.json");
+  await page.locator('[data-speed="3"]').click();
+  await page.keyboard.press("n");
+  await expect(page.locator("#message")).toContainText("The debris crossing's next pass is close", { timeout: 20_000 });
+  const prompt = page.getByRole("dialog", { name: "Debris crossing: pass 1 of 3" });
+  await expect(prompt).toBeVisible();
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#skip-next").click();
+  await expect(page.locator("#message")).toContainText("Can't skip ahead: A Decision is waiting for an answer.");
+  await prompt.getByRole("button", { name: "Keep working" }).click();
+  await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
+});
+
+test("Space resumes the speed paused from, and closing a briefing brings the earlier speed back (#224)", async ({ page }) => {
+  await load(page, createCampaign(7), "start.json");
+  await page.locator('[data-speed="10"]').click();
+  await page.locator('[data-speed="0"]').click();
+  await page.keyboard.press("Space");
+  await expect(page.locator('[data-speed="10"]')).toHaveAttribute("aria-pressed", "true");
+  await (await win(page, "chapter")).getByRole("button", { name: "Briefing" }).click();
+  await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+  await closeBriefing(page);
+  await expect(page.locator('[data-speed="10"]')).toHaveAttribute("aria-pressed", "true");
+});
+
 test("from chapter 4, the inspector shows wear with Service, and Jobs lists what's due (#164)", async ({ page }) => {
   const start = createCampaign(1);
   const c = start.campaign as NonNullable<Station["campaign"]>;
@@ -452,7 +580,7 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
   await clickCell(page, 1, 4);
   const inspector = page.locator("#inspector");
   await expect(inspector).toContainText("Wear 80%: due for service");
-  await inspector.locator('[data-service="slot:0"]').click();
+  await inspector.locator('[data-service="4:s0"]').click();
   await expect(page.locator("#message")).toContainText("crew will service it");
   await expect(jobs).toContainText("Service the oxygen generator / CO2 scrubber in the life support module");
 
@@ -562,8 +690,8 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   await expect(page.locator('[data-speed="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   await clickCell(page, 1, 4);
   const inspector = page.locator("#inspector");
-  await expect(inspector.locator('[data-repair="hardpoint:1"]')).toBeVisible();
-  await expect(inspector.locator('[data-service="slot:1"]')).toBeVisible();
+  await expect(inspector.locator('[data-repair="4:1"]')).toBeVisible();
+  await expect(inspector.locator('[data-service="4:s1"]')).toBeVisible();
 });
 
 test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a countdown and the news (#168)", async ({ page }) => {
@@ -617,6 +745,13 @@ test("chapter 5 opens with its briefing, then the roles pop-up; the inspector sh
   await expect(roles).toBeHidden();
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector [data-roles]")).toHaveText("1 scientist, 1 engineer");
+  // Move here picks a crew member by module and role (#229: the role rides on the option, not in its value).
+  await clickCell(page, 0, 0);
+  const picker = page.locator("#inspector [data-move-select]");
+  await expect(picker.locator("option")).toHaveText([/: engineer \(1\)$/, /: scientist \(1\)$/]);
+  await picker.selectOption({ index: 0 });
+  await page.locator("#inspector [data-move]").click();
+  await expect(page.locator("#inspector [data-roles]")).toHaveText("0 scientists, 1 engineer");
 });
 
 test("in chapter 5, Scrutiny of a bloc comes with news saying why, and a HUD row while it lasts (#175)", async ({ page }) => {
@@ -762,4 +897,130 @@ test("a campaign window opens on the side of the screen away from the station (#
   const right = (await window.boundingBox()) as { x: number; width: number };
   expect(right.x + right.width / 2).toBeGreaterThan(view.x + view.width / 2);
   expect(right.x).toBeGreaterThan(left.x + left.width);
+});
+
+test("the inspector says what holds an offline module, and a cargo ship's pop-up lists its spare parts and extinguishers (#227)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  const station: Station = {
+    ...base,
+    offline: [lifeSupport.id],
+    temperature: { ...base.temperature, [lifeSupport.id]: 35 },
+    modules: base.modules.map((m) => (m.id === lifeSupport.id ? { ...m, crew: 0 } : m)),
+    campaign: { ...c, arrivals: [{ id: 1, module: "cargo-ship", cargo: { food: 0, water: 0, spares: 30, extinguishers: 2, equipment: {} } }], nextArrivalId: 2 },
+  };
+  await load(page, station, "offline.json");
+  await page.locator('[data-speed="0"]').click();
+  // Hot, so it waits to cool: not a fixed "below 30 °C" whatever took it offline.
+  await clickCell(page, lifeSupport.position.x, lifeSupport.position.y);
+  await expect(page.locator("#inspector h2")).toHaveText("Life support module");
+  await expect(page.locator("#inspector")).toContainText("Recovers once it cools below 27 °C.");
+
+  await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
+  const popup = page.getByRole("dialog", { name: "Dock the cargo ship" });
+  await expect(popup).toContainText("Its 30 kg of spare parts and 2 extinguishers go to the hold as soon as it docks.");
+  await expect(popup).not.toContainText("food");
+});
+
+test("the Money window shows the whole news history, and the Wear mark has its swatch (#227)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const news = Array.from({ length: 12 }, (_, i) => ({ tick: i, text: `Story ${i + 1}`, change: 0 }));
+  await load(page, { ...base, campaign: { ...c, news } }, "news.json");
+  const money = await win(page, "money");
+  await expect(money.locator(".news li")).toHaveCount(12);
+  await expect(money.locator(".news li").first()).toContainText("Story 12");
+
+  const swatch = await page.evaluate(() => {
+    const mark = document.createElement("span");
+    mark.className = "net wear";
+    document.body.append(mark);
+    const colour = getComputedStyle(mark, "::before").backgroundColor;
+    mark.remove();
+    return colour;
+  });
+  expect(swatch).toBe("rgb(255, 225, 77)");
+});
+
+test("a module in red doesn't redraw the whole station every frame while its readings move (#228)", async ({ page }) => {
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  // Hot and getting hotter: a red warning whose reading and time to offline change every tick.
+  await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "warning.json");
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator(`[data-system="heat"] .chip-value`)).toHaveClass(/bad/);
+  const draws = async () => Number(await page.locator("#view").getAttribute("data-draws"));
+  const before = await draws();
+  await page.waitForTimeout(1000);
+  // About 100 ticks went by; the station is drawn again only when what it shows changes.
+  expect((await draws()) - before).toBeLessThan(10);
+});
+
+test("paused with a module in red, the pulse animates without working the view out again (#228)", async ({ page }) => {
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "pulse.json");
+  await page.locator('[data-speed="0"]').click();
+  await page.waitForTimeout(300);
+  const views = async () => Number(await page.locator("#view").getAttribute("data-views"));
+  const before = await views();
+  await page.waitForTimeout(1000);
+  expect((await views()) - before).toBeLessThan(5);
+});
+
+test("zoomed right out, the station drawing holds no labels, and a long run doesn't grow it (#228)", async ({ page }) => {
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "objects.json");
+  await page.locator('[data-speed="0"]').click();
+  const objects = async () => Number(await page.locator("#view").getAttribute("data-objects"));
+  await page.waitForTimeout(300);
+  const near = await objects();
+  for (let i = 0; i < 8; i++) await page.keyboard.press("-");
+  await page.waitForTimeout(300);
+  const far = await objects();
+  // Each module's label and figure are gone, not just faded.
+  expect(far).toBeLessThan(near - base.modules.length);
+
+  for (let i = 0; i < 8; i++) await page.keyboard.press("=");
+  await page.locator('[data-speed="10"]').click();
+  await page.waitForTimeout(3000);
+  await page.locator('[data-speed="0"]').click();
+  await page.waitForTimeout(300);
+  expect(await objects()).toBeLessThanOrEqual(near + 4);
+});
+
+test("the Money and Cargo pages draw only while they're open (#229)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="10"]').click();
+  // A few ticks with every window shut: the pages stay as they started, empty.
+  await expect(page.locator("#orbit-label")).toHaveText("Orbit 2", { timeout: 20_000 });
+  await expect(page.locator("#economy")).toBeEmpty();
+  await expect(page.locator("#cargo")).toBeEmpty();
+  // Open, they're drawn at once; the status bar's money was kept up all along.
+  await expect(await win(page, "money")).toContainText("Ledger");
+  await expect(await win(page, "cargo")).toContainText("Supplies");
+  await expect(page.locator("#money")).toHaveText(/^\$\d/);
+});
+
+test("a worn piece in the hold shows its wear, and Service there clears it before it's refitted (#230)", async ({ page }) => {
+  const base = createCampaign(7);
+  const c = base.campaign as NonNullable<Station["campaign"]>;
+  const stocked: Station = { ...base, campaign: { ...c, cargo: { ...c.cargo, spares: 20, equipment: { radiator: 2 }, worn: { radiator: [0.6] } } } };
+  await load(page, stocked, "worn-hold.json");
+  await page.locator('[data-speed="0"]').click();
+  const cargo = await win(page, "cargo");
+  await expect(cargo.locator('[data-held-wear="radiator"]')).toHaveText("1 unworn, wear 60%");
+  await cargo.locator('[data-service-held="radiator"]').click();
+  await expect(page.locator("#message")).toContainText("crew will service the radiator in the hold");
+  const jobs = await win(page, "jobs");
+  await expect(jobs).toContainText("Service the radiator from the hold, in the habitat");
+  await page.locator('[data-speed="10"]').click();
+  await expect(jobs).not.toContainText("from the hold", { timeout: 20_000 });
+  const after = await win(page, "cargo");
+  await expect(after).toContainText("Spare parts15 kg");
+  await expect(after.locator('[data-held-wear="radiator"]')).toHaveCount(0);
+  await expect(after.locator('[data-service-held="radiator"]')).toHaveCount(0);
 });

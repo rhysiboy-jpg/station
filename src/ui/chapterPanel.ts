@@ -3,7 +3,7 @@
 // the chapter's guided first steps, which reuse the tour's card and follow the
 // Show hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
-import { CHAPTERS, type GuideStep, type Station, stationReadings } from "../sim";
+import { CHAPTERS, guideProgress, type GuideStep, type Station, stationReadings } from "../sim";
 import { hintsEnabled } from "./hints";
 import { patch } from "./patch";
 
@@ -25,60 +25,19 @@ function write(key: string, value: Record<string, number | string>): void {
   }
 }
 
-/** When each guided step counts as done, by chapter and step. */
-const GUIDE_DONE: ((s: Station) => boolean)[][] = [
-  [
-    (s) => (s.campaign?.contracts.length ?? 0) > 0 || (s.campaign?.completed.length ?? 0) > 0,
-    (s) => (s.campaign?.launches.length ?? 0) > 0 || (s.campaign?.record.launchesArrived ?? 0) > 0,
-    (s) => (s.campaign?.record.installs ?? 0) > 0 || (s.campaign?.jobs.some((j) => j.kind === "install") ?? false),
-  ],
-  [
-    (s) =>
-      (s.campaign?.launches.some((l) => l.manifest.module === "lab") ?? false) ||
-      (s.campaign?.arrivals.some((a) => a.module === "lab") ?? false) ||
-      s.modules.some((m) => m.type === "lab"),
-    (s) => s.modules.some((m) => m.type === "lab"),
-    (s) => s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false,
-  ],
-  // Chapter 3 (#159): choose the front, then the first leak: seal it off, find it, patch it.
-  [
-    (s) => s.campaign?.attitude !== undefined,
-    (s) => s.closedHatches.length > 0 || s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
-    (s) => s.leaks.some((l) => l.found) || s.campaign?.debris?.firstLeak === "patched",
-    (s) => s.campaign?.debris?.firstLeak === "patched",
-  ],
-  // Chapter 4 (#167): the first fire, put out; then a first service.
-  [
-    (s) => s.campaign?.failures?.firstFire === "out" || (s.campaign?.failures?.firesOut ?? 0) > 0,
-    (s) => (s.campaign?.failures?.serviced ?? 0) > 0,
-  ],
-  // Chapter 5 (#172): assign the crew's roles.
-  // ...then choose a Breakthrough programme and start its first experiment (#174).
-  [
-    (s) => s.campaign?.roles?.chosen === true,
-    (s) => s.campaign?.breakthrough?.running !== undefined || (s.campaign?.breakthrough?.delivered.length ?? 0) > 0,
-    (s) =>
-      (s.campaign?.contracts.some((k) => k.contract.breakthrough && (k.experiment?.runTicks ?? 0) > 0) ?? false) ||
-      (s.campaign?.breakthrough?.running?.step ?? 0) > 0 ||
-      (s.campaign?.breakthrough?.delivered.length ?? 0) > 0,
-  ],
-];
-
 const guideKey = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
 
-/** The chapter's current guided step and its place, or -1 once they're all done. */
-function guideAt(station: Station): { steps: readonly GuideStep[]; step: number } {
-  const chapter = station.campaign?.chapter ?? 0;
-  const steps = CHAPTERS[chapter - 1]?.guide ?? [];
-  const done = GUIDE_DONE[chapter - 1] ?? [];
-  return { steps, step: steps.findIndex((_, i) => !done[i]?.(station)) };
+/** The chapter's current guided step and its place, or -1 once they're all done; `waiting` while its event hasn't come. */
+function guideAt(station: Station): { steps: readonly GuideStep[]; step: number; waiting: boolean } {
+  const steps = CHAPTERS[(station.campaign?.chapter ?? 0) - 1]?.guide ?? [];
+  return { steps, ...guideProgress(station) };
 }
 
-/** The guided step showing now (#191): none with hints off, the guide skipped, or its steps done. */
+/** The guided step showing now (#191): none with hints off, the guide skipped, its steps done, or waiting for its event. */
 export function currentGuideStep(station: Station): GuideStep | null {
   if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
-  const { steps, step } = guideAt(station);
-  return steps[step] ?? null;
+  const { steps, step, waiting } = guideAt(station);
+  return waiting ? null : (steps[step] ?? null);
 }
 
 export interface ChapterPanel {
@@ -154,7 +113,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       if (c.chapterTitle && dialog.hidden && !read(SEEN_KEY)[key(station)]) showBriefing(station);
 
       // Guided first steps, while hints are on.
-      const { steps, step } = guideAt(station);
+      const { steps, step, waiting } = guideAt(station);
       const skipped = read(GUIDE_KEY)[key(station)] === "done";
       // Once the first steps are done, the card carries on with what's left of the chapter.
       const left = c.milestones.filter((m) => !m.met);
@@ -163,7 +122,8 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
         hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden && !document.body.classList.contains("starting");
       card.hidden = !show;
       if (show) {
-        const s = steps[step];
+        // A step waiting for its event (#217) leaves the card showing what's left of the chapter.
+        const s = waiting ? undefined : steps[step];
         const progress = `${met} of ${c.milestones.length} milestones done`;
         const inner = s
           ? `<p class="tour-count">Chapter ${c.chapter} · first step ${step + 1} of ${steps.length} · ${progress}</p>` +

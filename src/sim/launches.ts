@@ -15,7 +15,7 @@ import {
   type EquipmentType,
   type EquipmentTypeId,
   type LaunchVehicleId, EXTINGUISHER } from "./content";
-import { bedsOf, crewOf, visitorsOf, type Station } from "./station";
+import { bedsOf, crewOf, escapeSeatsOf, visitorsOf, type Station } from "./station";
 import { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
 import { TICKS_PER_ORBIT } from "./time";
@@ -82,8 +82,6 @@ export function launchWindowsAfter(tick: number, count: number): number[] {
   return Array.from({ length: count }, (_, i) => (first + i) * WINDOW_TICKS);
 }
 
-// A visitors' capsule's seats are theirs (#147).
-const seatsOf = (modules: Station["modules"]) => modules.reduce((sum, m) => sum + MODULE_TYPES[m.type].seats - (m.visitors ?? 0), 0);
 
 const equipmentOf = (m: Manifest) => Object.entries(m.equipment) as [EquipmentTypeId, number][];
 
@@ -111,13 +109,25 @@ export function launchPrice(vehicle: LaunchVehicleId, m: Manifest, c?: CampaignS
   );
 }
 
+/** The tick a launch flying in `window` arrives at the station (#229). */
+export const arrivalTick = (window: number): number => window + TRANSIT_TICKS;
+
+/**
+ * What a launch would cost now (#229): its price less any launch credit won as a reward (#148), which comes off
+ * the vehicle; changing a booked launch gives back the credit it used first.
+ */
+export function launchQuote(c: CampaignState | null | undefined, vehicle: LaunchVehicleId, manifest: Manifest, old?: LaunchOrder): { price: number; credit: number } {
+  const credit = Math.min((c?.launchCredit ?? 0) + (old?.credit ?? 0), vehiclePrice(vehicle, c));
+  return { price: launchPrice(vehicle, manifest, c) - credit, credit };
+}
+
 /** How far `now` is from `start` to `end`, 0 to 1. */
 const progressBetween = (start: number, end: number, now: number): number => (end <= start ? 1 : Math.min(1, Math.max(0, (now - start) / (end - start))));
 
 export function launchReport(station: Station, order: LaunchOrder): LaunchReport {
   return {
     ...order,
-    arrives: order.window + TRANSIT_TICKS,
+    arrives: arrivalTick(order.window),
     mass: manifestMass(order.manifest),
     status: station.tick < order.window ? "ordered" : "in-flight",
     progress: progressBetween(order.booked ?? order.window - WINDOW_TICKS, order.window + TRANSIT_TICKS, station.tick),
@@ -151,12 +161,19 @@ export function vehicleCannotCarry(vehicle: LaunchVehicleId, manifest: Manifest)
 /** The vehicle a plan flies on: the cheapest that can carry it, or why none can. */
 export type VehiclePick = { ok: true; vehicle: LaunchVehicleId } | { ok: false; reason: "empty-launch" | "nothing-fits"; message: string };
 
-/** The cheapest vehicle that can carry a manifest (#126); a manifest nothing can carry is refused with a reason. */
-export function cheapestVehicle(manifest: Manifest): VehiclePick {
+/**
+ * The cheapest vehicle that can carry a manifest (#126), at the price this
+ * campaign pays and never one the Escalation grounds (#223); a manifest
+ * nothing can carry is refused with a reason.
+ */
+export function cheapestVehicle(manifest: Manifest, c?: CampaignState | null): VehiclePick {
   if (manifestMass(manifest) === 0 && !manifest.crew) return { ok: false, reason: "empty-launch", message: "Put something on the launch first." };
-  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).sort((a, b) => LAUNCH_VEHICLES[a].price - LAUNCH_VEHICLES[b].price);
+  const ids = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => !escalationGrounds(c, id)).sort((a, b) => vehiclePrice(a, c) - vehiclePrice(b, c));
   const fits = ids.find((id) => vehicleCannotCarry(id, manifest) === null);
   if (fits) return { ok: true, vehicle: fits };
+  // Only a grounded vehicle could carry it.
+  const grounded = (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).find((id) => escalationGrounds(c, id) && vehicleCannotCarry(id, manifest) === null);
+  if (grounded) return { ok: false, reason: "nothing-fits", message: `Only the ${LAUNCH_VEHICLES[grounded].name.toLowerCase()} can carry that, and the Escalation grounds it.` };
   // Nothing fits: either nothing carries this kind of load, or it's too heavy for all that do.
   const kind = ids.filter((id) => {
     const why = vehicleCannotCarry(id, manifest);
@@ -247,12 +264,13 @@ export function bookLaunch(
       return refuse("no-room-for-crew", `A rotation replaces old crew: there ${crewOf(station.modules) === 1 ? "is" : "are"} only ${crewOf(station.modules)} aboard to go home.`);
     }
     // Crew won as a reward join the next crew launch (#148).
-    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0) + c.crewJoining;
+    // They never ride on a rotation (#218), so it isn't held up by them.
+    const coming = others.reduce((sum, l) => sum + (l.manifest.crew ?? 0), 0) + c.arrivals.reduce((sum, a) => sum + (a.crew ?? 0), 0) + (manifest.rotation ? 0 : c.crewJoining);
     const seatsComing =
       others.reduce((sum, l) => sum + (l.manifest.crew ? LAUNCH_VEHICLES[l.vehicle].seats : 0), 0) +
       c.arrivals.reduce((sum, a) => sum + MODULE_TYPES[a.module].seats, 0);
     const crew = crewOf(station.modules) + coming + manifest.crew - leaving;
-    const seats = seatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
+    const seats = escapeSeatsOf(station.modules) + seatsComing + type.seats - vehiclesLeaving;
     // Visitors sleep in beds too (#147).
     const beds = bedsOf(station.modules) - visitorsOf(station.modules);
     if (crew > Math.min(beds, seats)) {
@@ -282,10 +300,8 @@ export function bookLaunch(
     if (station.tick >= old.window) return refuse("launched", "That launch has already lifted off.");
   }
   if (c.money < 0) return refuse("in-debt", "You're in debt: nothing can be bought until money is back above zero.");
-  // Launch credit won as a reward comes off the vehicle (#148); a change gives back what the old one used first.
   const creditHeld = c.launchCredit + (old?.credit ?? 0);
-  const credit = Math.min(creditHeld, vehiclePrice(vehicle, c));
-  const price = launchPrice(vehicle, manifest, c) - credit;
+  const { price, credit } = launchQuote(c, vehicle, manifest, old);
   const available = c.money + (old?.paid ?? 0);
   if (price > available) return refuse("no-money", `That costs $${price.toFixed(1)}M, and you have $${available.toFixed(1)}M.`);
 
@@ -333,4 +349,4 @@ export function cancelLaunch(station: Station, launchId: number): Result {
 }
 
 /** Launches reaching the station on this tick. */
-export const arrivingAt = (launches: LaunchOrder[], tick: number) => launches.filter((l) => l.window + TRANSIT_TICKS === tick);
+export const arrivingAt = (launches: LaunchOrder[], tick: number) => launches.filter((l) => arrivalTick(l.window) === tick);

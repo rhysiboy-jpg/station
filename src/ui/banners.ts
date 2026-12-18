@@ -27,7 +27,8 @@ const resultKey = (station: Station) => {
   return run && run.outcome !== "running" ? `${run.id}@${run.startTick}` : null;
 };
 
-export function createBanners(actions: { pause(): void; changed(): void; restore(save: string, orbit: number): void }): Banners {
+/** Each banner pauses through the clock while it shows, and lets it resume once closed (#224). */
+export function createBanners(actions: { pause(by: string): void; resume(by: string): void; changed(): void; restore(save: string, orbit: number): void }): Banners {
   const abandoned = document.getElementById("abandoned") as HTMLElement;
   const result = document.getElementById("challenge-result") as HTMLElement;
   let abandonedSeen = false;
@@ -35,17 +36,19 @@ export function createBanners(actions: { pause(): void; changed(): void; restore
 
   document.getElementById("abandoned-close")?.addEventListener("click", () => {
     abandonedSeen = true;
+    actions.resume("abandoned");
     actions.changed();
   });
   document.getElementById("challenge-result-close")?.addEventListener("click", () => {
     result.hidden = true;
+    actions.resume("challenge-result");
   });
 
   return {
     update(station) {
       const showAbandoned = station.abandoned && !abandonedSeen;
       if (showAbandoned && abandoned.hidden) {
-        actions.pause();
+        actions.pause("abandoned");
         const why = station.abandonedBecause ? ABANDONED_BECAUSE[station.abandonedBecause] : "nowhere fit was left";
         const text = document.getElementById("abandoned-text");
         const orbit = orbitOf(station).orbit;
@@ -66,7 +69,7 @@ export function createBanners(actions: { pause(): void; changed(): void; restore
               button.addEventListener("click", () => actions.restore(start.save, 0));
               backups.append(button);
             }
-            for (const backup of readBackups().filter((b) => b.orbit < orbit).reverse()) {
+            for (const backup of readBackups(station.campaign.seed).filter((b) => b.orbit < orbit).reverse()) {
               const button = document.createElement("button");
               button.type = "button";
               button.textContent = `Back to orbit ${backup.orbit}`;
@@ -98,10 +101,13 @@ export function createBanners(actions: { pause(): void; changed(): void; restore
           }
         }
         result.hidden = false;
-        actions.pause();
+        actions.pause("challenge-result");
       }
     },
     reset(station) {
+      // Another station (#225): an old banner doesn't stay up over it.
+      abandoned.hidden = true;
+      result.hidden = true;
       abandonedSeen = false;
       resultShownFor = resultKey(station);
     },

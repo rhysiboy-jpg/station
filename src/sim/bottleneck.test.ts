@@ -13,6 +13,7 @@ import {
   type ConnectionFlow,
   type Station,
 } from "./index";
+import { heatFlows } from "./heat";
 
 function accepted(result: CommandResult): Station {
   if (!result.ok) throw new Error(`expected accepted, got ${result.reason}: ${result.message}`);
@@ -130,6 +131,17 @@ describe("heat through a bottleneck", () => {
     expect(connection(heat.connections, 2, 3)?.bottleneck).toBe(true);
     expect(heat.connections.filter((j) => j.bottleneck)).toHaveLength(1);
     expect(heatOf(advance(station, 360)).modules[4]?.temperature).toBeGreaterThan(NOMINAL_TEMPERATURE + 0.5);
+  });
+
+  it("cools a module beside free radiators fully, not at the share of the modules behind the bottleneck (#216)", () => {
+    // 1 kW more on the truss, beside its radiators: the corridor brings at most 4 kW, so 5 of 6 kW are wanted there.
+    const station = cooled(hotLab());
+    const heat = heatFlows(station, powerOf(station), true, { 3: 1 });
+    const truss = heat.modules[3];
+    const lab = heat.modules[4];
+
+    expect(lab?.removed).toBeLessThan((lab?.made ?? 0) * 0.99);
+    expect(truss?.removed).toBeCloseTo(truss?.made ?? NaN, 6);
   });
 
   it("shares a narrow connection between the modules behind it, and fully cools the near side", () => {

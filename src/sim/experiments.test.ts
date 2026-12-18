@@ -5,6 +5,7 @@ import {
   campaignOf,
   contractById,
   createCampaign,
+  dataOf,
   EXPERIMENT_PASS,
   loadStation,
   saveStation,
@@ -157,13 +158,56 @@ describe("a finished experiment", () => {
     const pay = (quality: number) => {
       const done = advance(finishing(quality), 1);
       const before = report(done).publicInterest;
-      const sent = advance({ ...done, downlinked: done.downlinked + 10 }, 1);
+      // Its results all sent, as if by an antenna (#220).
+      const c = campaign(done);
+      const k = c.contracts[0] as (typeof c.contracts)[number];
+      const e = k.experiment as NonNullable<typeof k.experiment>;
+      const allSent = { ...done, campaign: { ...c, contracts: [{ ...k, experiment: { ...e, sending: { lab: LAB, sent: 3 } } }] } };
+      const sent = advance(allSent, 1);
       expect(report(sent).contracts).toEqual([]);
       expect(report(sent).completed).toEqual([{ id: "cool-flames", kind: "research" }]);
       return report(sent).publicInterest - before;
     };
 
     expect(pay(1)).toBeGreaterThan(pay(0.7));
+  });
+
+  describe("its own results (#220)", () => {
+    const tickHours = SECONDS_PER_TICK / 3600;
+    /** Passed, with the racks stopped (no crew in the lab) and the data storage full of ordinary data. */
+    const passed = (copies = 1): Station => {
+      const done = advance(finishing(0.8), 1);
+      const c = campaign(done);
+      const k = c.contracts[0] as (typeof c.contracts)[number];
+      const contracts = Array.from({ length: copies }, (_, i) => ({ ...k, id: k.id + i * 1000 }));
+      // An antenna and full data storage on the lab, as if fitted.
+      const modules = done.modules.map((m) =>
+        m.id === LAB ? { ...m, crew: 0, slots: ["lab-rack", "lab-rack", "data-storage", null] as (EquipmentTypeId | null)[], hardpoints: ["antenna", null] as (EquipmentTypeId | null)[] } : m,
+      );
+      return { ...done, data: { [`${LAB}:2`]: 1e6 }, modules, campaign: { ...c, contracts } };
+    };
+    const ticksFor = (s: Station, gb: number) => Math.min(5000, Math.ceil(gb / (dataOf(s).downlink * tickHours)));
+
+    it("are sent ahead of stored data, with the racks stopped, and then it's delivered", () => {
+      const s = passed();
+      expect(dataOf(s).downlink).toBeGreaterThan(0);
+      expect(dataOf(s).produced).toBe(0);
+      const stored = dataOf(s).stored;
+      const after = advance(s, ticksFor(s, 3) + 1);
+      expect(report(after).contracts).toEqual([]);
+      expect(report(after).completed).toEqual([{ id: "cool-flames", kind: "research" }]);
+      // The stored data waited behind the results.
+      expect(dataOf(after).stored).toBeGreaterThan(stored - dataOf(s).downlink * tickHours * 3);
+    });
+
+    it("are each experiment's own: two passed experiments need twice the data", () => {
+      const s = passed(2);
+      const once = advance(s, ticksFor(s, 3) + 1);
+      expect(report(once).contracts).toHaveLength(1);
+      // Longer for the second: the antenna can be shed in eclipse.
+      const twice = advance(once, ticksFor(s, 3) * 3);
+      expect(report(twice).contracts).toHaveLength(0);
+    });
   });
 
   it("fails below the pass mark, costing public interest, with news", () => {

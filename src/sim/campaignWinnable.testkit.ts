@@ -34,6 +34,7 @@ import {
   grounded,
   reserveOf,
   facesOf,
+  failureOf,
   frontShielding,
   holdReading,
   powerOf,
@@ -191,7 +192,9 @@ function canMeet(station: Station, k: Contract): boolean {
       // only work for something already fitted, such as the antenna, until the crossing is through: leaks and debris
       // break the rest, and the penalties sank seeds 1 and 3 (#210). Fitted work needs something bought first.
       const layout = h.kind !== "crew" && h.kind !== "racks" && h.kind !== "coolerThan";
-      if (layout && (report(station).chapter < 2 || (report(station).chapter === 3 && h.kind !== "fitted" && crossingStatus(station)?.phase !== "through"))) return false;
+      // A payload only asking for power and a link is safe enough to host while the crossing is still to come (#222).
+      const hostable = h.kind === "fitted" || h.kind === "payloadPowered" || h.kind === "payloadLinked";
+      if (layout && (report(station).chapter < 2 || (report(station).chapter === 3 && !hostable && crossingStatus(station)?.phase !== "through"))) return false;
       const reading = holdReading(station, h, power);
       // A little margin on cooling, so a warm moment doesn't break it straight away.
       return h.kind === "coolerThan" ? reading.value < h.celsius - 0.5 : reading.met;
@@ -372,6 +375,11 @@ function frontHardpoints(station: Station): { moduleId: number; index: number; o
     });
 }
 
+/** Whether any crew are breathing air with CO2 in yellow or worse. */
+function shortOfAir(station: Station): boolean {
+  return Object.values(failureOf(station).modules).some((m) => m.warnings.some((w) => w.condition === "co2"));
+}
+
 /** What a chapter 3 player does on top: chooses the front, deals with leaks and damage, shields the front, shelters for each pass. */
 function decide3(station: Station): Station {
   let s = station;
@@ -410,8 +418,9 @@ function decide3(station: Station): Station {
   for (const h of hatchesOf(s)) {
     const { a, b } = h.connection;
     if (!h.closed || !sealed.has(h.key) || leaking.has(a.moduleId) || leaking.has(b.moduleId)) continue;
-    // Once the patched module has filled back up, so opening it doesn't drag the rest down.
-    if (Math.min(pressureOf(s, a.moduleId), pressureOf(s, b.moduleId)) < PRESSURE_LIMITS.yellow) continue;
+    // Once the patched module has filled back up, so opening it doesn't drag the rest down; sooner if crew
+    // cut off from life support behind it are short of air.
+    if (Math.min(pressureOf(s, a.moduleId), pressureOf(s, b.moduleId)) < PRESSURE_LIMITS.yellow && !shortOfAir(s)) continue;
     s = tryRun(s, { type: "toggle-hatch", hatch: h.key });
     sealed.delete(h.key);
   }
@@ -572,6 +581,12 @@ function decide5(station: Station): Station {
     const next = tryRun(s, { type: "accept-contract", offerId: offer.offerId });
     if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
     s = next;
+  }
+  // After the Breakthrough, with interest still to hold at 80, any programme's first step is research that pays
+  // interest, as a player chasing the last milestone would take, though it strains Aster's sponsors (#220).
+  if (s.campaign?.breakthrough?.delivered.length && !report(s).milestones.every((m) => m.met) && !report(s).contracts.some((k) => k.contract.breakthrough)) {
+    const first = report(s).board.find((o) => o.contract.breakthrough?.step === 0 && offerNeeds(s, o.contract).every((n) => n.met));
+    if (first) s = tryRun(s, { type: "accept-contract", offerId: first.offerId });
   }
   // The programme's step goes in a rack first, and the Long run is never paused: it runs through eclipse.
   const step = report(s).contracts.find((k) => k.contract.breakthrough && k.experiment && !k.experiment.rack && k.experiment.stage !== "sending");

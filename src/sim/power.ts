@@ -115,8 +115,11 @@ interface Pack {
 function loadsOf(station: Station, module: PlacedModule): Load[] {
   if (isOffline(station, module.id)) return [];
   // Damaged equipment (#158, #164) draws nothing and does nothing until repaired.
+  // Equipment that draws nothing (solar panels, batteries, shielding) is never shed (Rule E4, #215): it isn't a load.
   const fitted = (list: (keyof typeof EQUIPMENT_TYPES | null)[], kind: MountRef["kind"]): Load[] =>
-    list.flatMap((e, index) => (e && !isDamaged(station, module.id, index, kind) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : []));
+    list.flatMap((e, index) =>
+      e && EQUIPMENT_TYPES[e].draw > 0 && !isDamaged(station, module.id, index, kind) ? [{ priority: EQUIPMENT_TYPES[e].priority, kw: EQUIPMENT_TYPES[e].draw, mount: { kind, index } }] : [],
+    );
   const equipment = [...fitted(module.slots, "slot"), ...fitted(module.hardpoints, "hardpoint")];
   // A stable sort keeps slot-then-hardpoint order within each tier.
   equipment.sort((a, b) => a.priority - b.priority);
@@ -361,9 +364,11 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
 
   // Why each module's shed tiers are off.
   const loads = plans.flatMap((p) => p.loads);
+  // Each module's batteries give down to the tier's floor of their own capacity, as allowBatteries lets them (#215).
   const coverable = (tier: Priority) => {
     const deficit = (demandUpTo(loads, tier) - production) * HOURS_PER_TICK;
-    return deficit <= 0 || deficit <= stored - BATTERY_FLOORS[tier] * capacity;
+    const usable = plans.reduce((sum, p) => sum + Math.max(0, p.stored - BATTERY_FLOORS[tier] * p.capacity), 0);
+    return deficit <= 0 || deficit <= usable;
   };
   for (const p of plans) {
     for (let tier = p.runningUpTo + 1; tier <= LOWEST_PRIORITY; tier++) {
@@ -405,7 +410,10 @@ function modulePower(station: Station, module: PlacedModule, sunlit: boolean, pl
   const count = plan?.running ?? 0;
   const runningUpTo = fullTiers(loads, count);
   // The first `count` loads run; mark the equipment behind them.
-  const running = { slots: module.slots.map(() => false), hardpoints: module.hardpoints.map(() => false) };
+  // Equipment that draws nothing runs whenever its module is online and it's undamaged (#215).
+  const free = (kind: MountRef["kind"]) => (e: keyof typeof EQUIPMENT_TYPES | null, index: number) =>
+    !offline && e !== null && EQUIPMENT_TYPES[e].draw === 0 && !isDamaged(station, module.id, index, kind);
+  const running = { slots: module.slots.map(free("slot")), hardpoints: module.hardpoints.map(free("hardpoint")) };
   for (const load of loads.slice(0, offline ? 0 : count)) {
     if (load.mount) running[load.mount.kind === "slot" ? "slots" : "hardpoints"][load.mount.index] = true;
   }
@@ -445,7 +453,8 @@ export function powerReport(station: Station, findBottlenecks: boolean): PowerRe
       draw: r.draw,
       stored: r.stored,
       capacity: r.capacity,
-      powered: r.plans.every((p) => p.runningUpTo >= MODULE_SYSTEMS_PRIORITY),
+      // Its modules' own systems run, whatever equipment is shed (#215).
+      powered: r.plans.every((p) => isOffline(station, p.module.id) || p.running >= 1),
       supplied: r.plans.every((p) => p.runningUpTo >= LOWEST_PRIORITY),
       runningUpTo,
     };
@@ -461,7 +470,8 @@ export function powerReport(station: Station, findBottlenecks: boolean): PowerRe
     balance: sum("production") - sum("draw"),
     stored: sum("stored"),
     capacity: sum("capacity"),
-    powered: networks.every((n) => n.powered),
+    // With every module offline there's no network, and nothing is powered (#215).
+    powered: networks.length > 0 && networks.every((n) => n.powered),
     supplied: networks.every((n) => n.supplied),
     networks,
     modules,

@@ -19,11 +19,13 @@ import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
 import type { ContractRejection } from "./contractResult";
 import { assignExperiment, type RackRef } from "./experiments";
-import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, type JobRejection } from "./jobs";
+import { cancelJob, moveJob, queueFindLeak, queueInstall, queuePatch, queueRemoval, queueFightFire, queueRefit, queueRepair, queueReview, queueService, queueHeldService, type JobRejection } from "./jobs";
 import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from "./launches";
 import { checkPlacement, connectedToCore } from "./placement";
-import { chooseRoles, engineersIn, rolesRun, scientistsIn, type CrewRole, type RolesRejection } from "./roles";
-import { bedsOf, crewOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { networksOf } from "./networks";
+import { chooseRoles, engineersIn, rolesRun, scientistsIn, tidyRoles, type CrewRole, type RolesRejection } from "./roles";
+import { bedsOf, crewOf, crewRoomOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { withoutLeftovers } from "./leftovers";
 
 export type Command =
   | { type: "place"; module: ModuleTypeId; position: GridCell; rotation: Rotation }
@@ -80,6 +82,8 @@ export type Command =
   | { type: "queue-repair"; moduleId: ModuleId; slot: number }
   /** Service a worn piece of equipment, clearing its Wear (#164). */
   | { type: "queue-service"; moduleId: ModuleId; mount: MountRef }
+  /** Service the most worn piece of a type in the cargo hold, before it's refitted (#230). */
+  | { type: "queue-held-service"; equipment: EquipmentTypeId }
   /** Fight a fire with extinguishers (#165). */
   | { type: "queue-fight-fire"; moduleId: ModuleId }
   /** Refit a burnt-out module (#166). */
@@ -123,6 +127,7 @@ export type RejectionReason =
   | AttitudeRejection
   | ShelterRejection
   | "sealed"
+  | "no-way"
   | "depressurised"
   | RolesRejection
   | "no-such-role";
@@ -173,6 +178,12 @@ export function lockedFor(station: Station, type: Command["type"]): { reason: Re
 }
 
 export function applyCommand(station: Station, command: Command): CommandResult {
+  const result = applyOne(station, command);
+  // Whatever moved crew, each module's scientists stay among its crew (#218).
+  return result.ok ? { ...result, station: tidyRoles(result.station) } : result;
+}
+
+function applyOne(station: Station, command: Command): CommandResult {
   const locked = lockedFor(station, command.type);
   if (locked) return { ok: false, ...locked };
   switch (command.type) {
@@ -239,6 +250,8 @@ export function applyCommand(station: Station, command: Command): CommandResult 
       return withNothingDisplaced(queueRepair(station, command.moduleId, "slot" in command ? { kind: "slot", index: command.slot } : command.hardpoint));
     case "queue-service":
       return withNothingDisplaced(queueService(station, command.moduleId, command.mount));
+    case "queue-held-service":
+      return withNothingDisplaced(queueHeldService(station, command.equipment));
     case "queue-fight-fire":
       return withNothingDisplaced(queueFightFire(station, command.moduleId));
     case "queue-refit":
@@ -294,7 +307,7 @@ function remove(station: Station, moduleId: ModuleId): CommandResult {
       message: "Removing it would cut other modules off from the station.",
     };
   }
-  return { ok: true, station: withBuildChange(station, remaining, station.nextModuleId), displaced: [] };
+  return { ok: true, station: withoutLeftovers(withBuildChange(station, remaining, station.nextModuleId)), displaced: [] };
 }
 
 function undo(station: Station): CommandResult {
@@ -317,7 +330,7 @@ function undo(station: Station): CommandResult {
   }
   return {
     ok: true,
-    station: { ...station, modules: previous, history: station.history.slice(0, -1) },
+    station: withoutLeftovers({ ...station, modules: previous, history: station.history.slice(0, -1) }),
     displaced: [],
   };
 }
@@ -381,6 +394,12 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (!from || !to) return { ok: false, reason: "no-such-module", message: "There is no module there." };
   if (from.id === to.id) return { ok: false, reason: "bad-headcount", message: "They're already there." };
   if (from.crew === 0) return { ok: false, reason: "no-crew", message: `There's no one in the ${MODULE_TYPES[from.type].name.toLowerCase()} to move.` };
+  if (from.attachment?.stage === "docking") {
+    return { ok: false, reason: "docking", message: "It's still docking. Crew can come out once it has docked." };
+  }
+  if (to.hostFor !== undefined) {
+    return { ok: false, reason: "no-room", message: `The ${MODULE_TYPES[to.type].name.toLowerCase()} is the visitors': crew don't go aboard.` };
+  }
   const type = MODULE_TYPES[to.type];
   if (!type.pressurised) return { ok: false, reason: "unpressurised", message: "Crew can only work in pressurised modules." };
   if (isOffline(station, to.id)) {
@@ -395,7 +414,11 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
   if (sealedApart(station, from.id, to.id)) {
     return { ok: false, reason: "sealed", message: "A closed hatch is in the way. Open it to let crew through." };
   }
-  if (to.crew + (to.visitors ?? 0) + 1 > type.maxCrew) {
+  // Crew walk through pressurised modules on one air network (#218): not across a truss, nor, on Hard, through an offline module.
+  if (!networksOf(station, "air").some((n) => n.moduleIds.includes(from.id) && n.moduleIds.includes(to.id))) {
+    return { ok: false, reason: "no-way", message: "There's no way through for crew: it isn't joined to them through pressurised modules." };
+  }
+  if (crewRoomOf(to) < 1) {
     return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
   }
   // Crew roles (#172): an engineer moves unless a scientist is asked for, or there's no engineer here.
@@ -428,7 +451,8 @@ export function crewSourceFor(station: Station, to: ModuleId): ModuleId | undefi
 }
 
 function withBuildChange(station: Station, modules: PlacedModule[], nextModuleId: ModuleId): Station {
-  return { ...station, modules, nextModuleId, history: [...station.history, station.modules] };
+  // The campaign has no undo, so it keeps no history: crew moves there would only grow it (#228).
+  return { ...station, modules, nextModuleId, history: station.campaign ? station.history : [...station.history, station.modules] };
 }
 
 /** Campaign commands never knock equipment off. */

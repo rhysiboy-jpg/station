@@ -75,6 +75,8 @@ describe("controversial contracts", () => {
       for (let seed = 1; seed <= 20; seed++) {
         const k = generateContract(t, cap, sponsorsFor(1), randomStream(seed).draw, 1);
         const plain = generateContract({ ...t, controversial: undefined }, cap, sponsorsFor(1), randomStream(seed).draw, 1);
+        // Work the station already meets keeps its $5M cap (#222).
+        if (k.reward.money === 5 && plain.reward.money <= 5) continue;
         expect(k.reward.money).toBeGreaterThanOrEqual(plain.reward.money * CONTROVERSIAL.pay[0] - 0.5);
         expect(k.reward.money).toBeLessThanOrEqual(plain.reward.money * CONTROVERSIAL.pay[1] + 0.5);
       }

@@ -44,7 +44,7 @@ export function sponsorArrivals(station: Station): { station: Station; news: str
     nextArrivalId += 1;
     news.push(
       visitors
-        ? `${run.contract.sponsor}'s ${visitors === 1 ? "visitor has" : `${visitors} visitors have`} arrived for “${run.contract.title}”. Choose a docking port for their capsule.`
+        ? `${run.contract.sponsor}'s ${visitors === 1 ? "visitor has" : `${visitors} visitors have`} arrived for “${run.contract.title}”. Choose a docking port for their spacecraft.`
         : `${run.contract.sponsor}'s payload has arrived for “${run.contract.title}”. Choose a docking port for it.`,
     );
   }

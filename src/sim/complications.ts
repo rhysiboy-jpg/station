@@ -75,8 +75,13 @@ function withComplication(station: Station, run: ContractRun, comp: Complication
   };
 }
 
-/** Whether a run's complication comes this tick: it has one, it hasn't come, and the contract is far enough through. */
+/**
+ * Whether a run's complication comes this tick: it has one, it hasn't come, and the contract is far enough
+ * through. Never once its experiment has passed and is sending its results (#220): there's no lab work left
+ * to change.
+ */
 export function complicationDue(run: ContractRun, tick: number): boolean {
   const comp = run.contract.complication;
+  if (run.experiment && run.experiment.sending !== null) return false;
   return comp !== undefined && run.complication === undefined && tick - run.acceptedTick >= comp.at * run.contract.orbits * TICKS_PER_ORBIT;
 }

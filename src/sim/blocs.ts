@@ -9,6 +9,7 @@ import { sponsorName, sponsorsFor, type Sponsor } from "./generator";
 import { randomStream } from "./random";
 import { shiftStanding } from "./standing";
 import type { CampaignState } from "./campaign";
+import { rememberedBySeed } from "./memo";
 
 export const BLOC_IDS = Object.keys(BLOCS) as BlocId[];
 
@@ -26,9 +27,11 @@ function castMember(cast: readonly Sponsor[], name: string): Sponsor | undefined
 }
 
 const keyOf = (s: Sponsor) => `${s.kind}:${s.first}`;
-const split = new Map<number, Map<string, BlocId>>();
-/** Each sponsor name's bloc, per seed: looked up every tick from chapter 5 (#182). */
-const blocsByName = new Map<number, Map<string, BlocId | null>>();
+/** Each sponsor name's bloc, per seed: looked up every tick from chapter 5 (#182). Kept for a few seeds only (#228). */
+const blocsByName = rememberedBySeed(() => new Map<string, BlocId | null>());
+
+/** How many seeds the blocs' caches hold, for tests (#228). */
+export const blocCachesSize = (): number => split.size() + blocsByName.size();
 
 /**
  * Who belongs to which bloc, by the seed: the National and Flagship sponsors
@@ -36,8 +39,10 @@ const blocsByName = new Map<number, Map<string, BlocId | null>>();
  * word) or story sponsor's name. Each bloc gets half the Flagships, and half the Nationals.
  */
 export function blocSplit(seed: number): Map<string, BlocId> {
-  const known = split.get(seed);
-  if (known) return known;
+  return split(seed);
+}
+
+const split = rememberedBySeed((seed: number): Map<string, BlocId> => {
   const { draw } = randomStream((seed ^ 0x2545f491) >>> 0);
   const members: { key: string; tier: string }[] = [
     ...sponsorsFor(seed).filter((s) => s.tier !== "local").map((s) => ({ key: keyOf(s), tier: s.tier })),
@@ -54,20 +59,15 @@ export function blocSplit(seed: number): Map<string, BlocId> {
     const first = draw() < 0.5 ? 0 : 1;
     pool.forEach((key, i) => out.set(key, BLOC_IDS[(i + first) % 2] as BlocId));
   }
-  split.set(seed, out);
   return out;
-}
+});
 
 /** A sponsor's bloc, by its name; null if it's neutral or the blocs aren't in play yet. */
 export function blocOf(c: Pick<CampaignState, "seed" | "chapter"> | null | undefined, name: string): BlocId | null {
   if (!c || !blocsRun(c)) return null;
   const members = blocSplit(c.seed);
   if (STORY_SPONSORS[name]) return members.get(name) ?? null;
-  let names = blocsByName.get(c.seed);
-  if (!names) {
-    names = new Map();
-    blocsByName.set(c.seed, names);
-  }
+  const names = blocsByName(c.seed);
   const known = names.get(name);
   if (known !== undefined) return known;
   const s = castMember(sponsorsFor(c.seed), name);

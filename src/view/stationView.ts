@@ -41,20 +41,27 @@ export function drawGrid(width: number, height: number, originX: number, originY
   const firstX = Math.floor(-originX / cell);
   const firstY = Math.floor(-originY / cell);
 
-  for (let cx = firstX; cx * cell + originX <= width; cx++) {
-    const x = Math.round(cx * cell + originX) + 0.5;
-    g.moveTo(x, 0).lineTo(x, height).stroke({ width: 1, color: lineColour(cx) });
-  }
-  for (let cy = firstY; cy * cell + originY <= height; cy++) {
-    const y = Math.round(cy * cell + originY) + 0.5;
-    g.moveTo(0, y).lineTo(width, y).stroke({ width: 1, color: lineColour(cy) });
+  // One path per colour, each stroked once (#228): minor lines, then major on top.
+  for (const major of [false, true]) {
+    let lines = 0;
+    for (let cx = firstX; cx * cell + originX <= width; cx++) {
+      if (isMajor(cx) !== major) continue;
+      const x = Math.round(cx * cell + originX) + 0.5;
+      g.moveTo(x, 0).lineTo(x, height);
+      lines++;
+    }
+    for (let cy = firstY; cy * cell + originY <= height; cy++) {
+      if (isMajor(cy) !== major) continue;
+      const y = Math.round(cy * cell + originY) + 0.5;
+      g.moveTo(0, y).lineTo(width, y);
+      lines++;
+    }
+    if (lines > 0) g.stroke({ width: 1, color: major ? palette.gridMajor : palette.gridMinor });
   }
   return g;
 }
 
-function lineColour(index: number): number {
-  return ((index % MAJOR_EVERY) + MAJOR_EVERY) % MAJOR_EVERY === 0 ? palette.gridMajor : palette.gridMinor;
-}
+const isMajor = (index: number): boolean => ((index % MAJOR_EVERY) + MAJOR_EVERY) % MAJOR_EVERY === 0;
 
 export interface StationDrawOptions {
   /** Module drawn as about to be removed. */
@@ -102,6 +109,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.slots, m.hardpoints, m.attachment?.stage ?? null]),
     station.closedHatches,
     station.damaged,
+    station.burntOut,
     station.fires.map((f) => [f.moduleId, f.size]),
     options.removing ?? null,
     options.selected ?? null,
@@ -109,7 +117,8 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.showFreeHardpoints === true,
     options.travel ?? null,
     round(options.labels ?? 1),
-    options.status ?? null,
+    // Only what's drawn of each status, its ring: a warning's readings move every tick and would redraw it all (#228).
+    Object.entries(options.status ?? {}).map(([id, st]) => [id, st.level, st.offline]),
     Object.entries(options.pressure ?? {}).map(([id, p]) => [id, round(p.share), p.level]),
     (options.waits ?? []).map((w) => [w.moduleId, w.kind, Math.floor(w.progress * 100)]),
     options.overlay ? [options.overlay.modules, options.overlay.connections.map((c) => [c.port, round(c.load), c.bottleneck, c.label ?? null])] : null,
@@ -180,16 +189,19 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       else if (hardpoint.blocked || hardpoint.taken) layer.addChild(drawBlocked(hardpoint));
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
-    layer.addChild(drawSlots(module));
+    layer.addChild(drawSlots(station, module));
     // A fire (#165): flames on the module, bigger when large.
     const fire = station.fires.find((f) => f.moduleId === module.id);
     if (fire) layer.addChild(drawFire(module, fire.size));
     const joining =
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
-    const label = drawLabel(module, status?.offline ? { figure: "OFFLINE", figureColour: palette.danger } : joining || options.overlay?.modules[module.id]);
-    label.alpha = options.labels ?? 1;
-    if (label.alpha > 0) layer.addChild(label);
+    // Zoomed right out, no labels: none made, rather than made and dropped (#228).
+    if ((options.labels ?? 1) > 0) {
+      const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]));
+      label.alpha = options.labels ?? 1;
+      layer.addChild(label);
+    }
   }
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   return {
@@ -336,14 +348,33 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
 /** How far a module's overlay figure keeps inside its outline. */
 const FIGURE_INSET = 5;
 
-/** Internal slots as a row of small pips along the module's top-left edge. */
-function drawSlots(module: PlacedModule): Graphics {
+/**
+ * The figure a module's label shows: OFFLINE, or BURNT OUT for a module a fire
+ * burnt out (#166, #225); else a timed wait's, or the overlay's.
+ */
+export function moduleFigure(
+  station: Station,
+  module: PlacedModule,
+  status: { level?: string; offline: boolean } | undefined,
+  joining?: { figure?: string; figureColour?: number },
+  overlay?: { figure?: string; figureColour?: number },
+): { figure?: string; figureColour?: number } | undefined {
+  if (station.burntOut.includes(module.id)) return { figure: "BURNT OUT", figureColour: palette.danger };
+  if (status?.offline) return { figure: "OFFLINE", figureColour: palette.danger };
+  return joining ?? overlay;
+}
+
+/** Internal slots as a row of small pips along the module's top-left edge; a damaged one (#158, #225) in red, crossed. */
+function drawSlots(station: Station, module: PlacedModule): Graphics {
   const { left, top } = bounds(module);
   const g = new Graphics();
   module.slots.forEach((equipment, i) => {
     const x = left + 5 + i * 9;
     const y = top + 5;
-    if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentLook(equipment).colour });
+    if (equipment && isDamaged(station, module.id, i, "slot")) {
+      g.rect(x, y, 6, 6).fill({ color: palette.danger });
+      g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
+    } else if (equipment) g.rect(x, y, 6, 6).fill({ color: equipmentLook(equipment).colour });
     else g.rect(x + 0.5, y + 0.5, 5, 5).stroke({ width: 1, color: palette.hardpointFree });
   });
   return g;
@@ -453,7 +484,10 @@ function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphi
     const x = f.x + f.out[0] * DOCKING_RING;
     const y = f.y + f.out[1] * DOCKING_RING;
     if (joint) g.circle(x, y, DOCKING_RING).fill({ color: colour, alpha: 0.35 });
-    return g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
+    g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
+    // Closed (#225): the same warning bar as a module hatch, across the ring's mouth.
+    if (joint === "closed-hatch") g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+    return g;
   }
   if (joint === "closed-hatch") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
   if (joint === "hatch") return g.poly(outwardRect(port, 1, 2.5, PORT_LENGTH + 2)).fill({ color: colour });

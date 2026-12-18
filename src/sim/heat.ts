@@ -47,6 +47,8 @@ const SOURCE = 0;
 const SINK = 1;
 /** Precision of the fair share search, as a fraction of what each module wants removed. */
 const SHARE_PRECISION = 1e-4;
+/** How many cuts the fair share search follows before falling back to a plain search (#216). */
+const CUT_TRIES = 20;
 
 const temperatureOf = (station: Station, id: ModuleId) => station.temperature[id] ?? NOMINAL_TEMPERATURE;
 
@@ -136,11 +138,35 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
         const at = (share: number) => wants.map((w, i) => (fixed[i] ? (removed[i] as number) : share * w));
         const spare = capacity - removed.reduce((sum, r, i) => sum + (fixed[i] ? r : 0), 0);
         const open = wants.reduce((sum, w, i) => sum + (fixed[i] ? 0 : w), 0);
-        // Usually no connection binds and the radiators set the share for everyone.
-        let share = Math.max(floor, Math.min(1, open > 0 ? spare / open : 1));
-        if (!tryAmounts(at(share), atFloor)) {
+        /**
+         * The largest share that fits, when `high` (just tried, and still in the graph) doesn't (#216). The most
+         * that fits at `high` leaves a full cut, and the modules on the source side of it share what crosses it;
+         * that cut sets the next share to try exactly. Repeated, this ends on the cut that binds, in a few tries
+         * rather than a search to a precision that would leave a little room on a full cut.
+         */
+        const shareBehindCut = (high: number): { share: number; behind: Set<number>; flows: Float64Array | undefined } => {
+          const fixedTotal = removed.reduce((sum, r, i) => sum + (fixed[i] ? r : 0), 0);
+          for (let tries = 0; tries < CUT_TRIES; tries++) {
+            const side = graph.reachable(SOURCE);
+            let through = 0;
+            let behind = 0;
+            let beyond = 0;
+            takes.forEach((t, i) => {
+              through += graph.flow(t);
+              if (fixed[i]) return;
+              if (side.has(i + 2)) behind += wants[i] as number;
+              else beyond += wants[i] as number;
+            });
+            if (behind <= 0) break;
+            // Across the cut at share s: what crossed at `high`, less what the modules beyond it take less. All
+            // the modules take fixedTotal + s * (behind + beyond); the two meet at:
+            const next = Math.max(floor, (through - high * beyond - fixedTotal) / behind);
+            if (!(next < high)) break;
+            if (tryAmounts(at(next), atFloor)) return { share: next, behind: side, flows: graph.flows() };
+            high = next;
+          }
+          // Rounding kept the cut from closing: search for the share instead, holding whoever is behind the cut.
           let low = floor;
-          let high = share;
           let atLow = atFloor;
           while (high - low > SHARE_PRECISION) {
             const mid = (low + high) / 2;
@@ -149,18 +175,33 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
               atLow = graph.flows();
             } else high = mid;
           }
-          share = low;
+          tryAmounts(at(high), atLow);
+          const canGrow = graph.reaching(SINK);
+          return { share: low, behind: new Set(members.map((_, i) => i + 2).filter((node) => !canGrow.has(node))), flows: atLow };
+        };
+        // Usually no connection binds and the radiators set the share for everyone.
+        let share = Math.max(floor, Math.min(1, open > 0 ? spare / open : 1));
+        // Who is held at the share found: those behind a full cut.
+        let behindCut: Set<number> | undefined;
+        if (!tryAmounts(at(share), atFloor)) {
+          const found = shareBehindCut(share);
+          share = found.share;
+          behindCut = found.behind;
+          atFloor = found.flows;
         }
         const amounts = at(share);
         amounts.forEach((a, i) => (removed[i] = a));
         if (share >= 1) break;
-        // Whoever can't push more on to a radiator is held at this share.
-        tryAmounts(amounts);
-        atFloor = graph.flows();
-        const canGrow = graph.reaching(SINK);
+        if (!behindCut) {
+          // Whoever can't push more on to a radiator is held at this share.
+          tryAmounts(amounts);
+          atFloor = graph.flows();
+          const canGrow = graph.reaching(SINK);
+          behindCut = new Set(members.map((_, i) => i + 2).filter((node) => !canGrow.has(node)));
+        }
         let held = 0;
         members.forEach((_, i) => {
-          if (!fixed[i] && !canGrow.has(i + 2)) {
+          if (!fixed[i] && behindCut.has(i + 2)) {
             fixed[i] = true;
             held++;
           }
@@ -219,7 +260,7 @@ export function experimentHeat(station: Station, power: PowerReport): Record<Mod
   for (const r of station.campaign?.contracts ?? []) {
     const kw = r.contract.experiment?.heatKw;
     const rack = r.experiment?.rack;
-    if (!kw || !rack || r.experiment?.downlinkedAtFinish !== null) continue;
+    if (!kw || !rack || r.experiment?.sending !== null) continue;
     if (power.modules[rack.moduleId]?.running.slots[rack.slot] !== true) continue;
     out[rack.moduleId] = (out[rack.moduleId] ?? 0) + kw;
   }
