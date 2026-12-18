@@ -154,7 +154,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     c.jobs.forEach((j, i) => {
       const what = describeJob(j, name(j.moduleId));
       const state =
-        j.state === "working" ? (j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
+        j.state === "working" ? (j.fatigued ? "working: crew fatigued, slower" : j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
       jobs.push(
         `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
           `<span class="job-actions">` +

@@ -37,7 +37,7 @@ describe("the Wear overlay", () => {
 
 describe("a service in the hold (#230)", () => {
   it("says it's from the hold, and where crew do it", () => {
-    const job = { id: 1, kind: "service", moduleId: 3, equipment: "radiator", progress: 0, duration: 120, spacewalk: false, state: "waiting", workersFrom: [], behindHatch: false, engineerSpeed: false } as const;
+    const job = { id: 1, kind: "service", moduleId: 3, equipment: "radiator", progress: 0, duration: 120, spacewalk: false, state: "waiting", workersFrom: [], behindHatch: false, engineerSpeed: false, fatigued: false } as const;
     expect(describeJob({ ...job, workersFrom: [] }, "habitat module")).toBe("Service the radiator from the hold, in the habitat module");
   });
 });

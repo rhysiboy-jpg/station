@@ -33,6 +33,7 @@ import {
   RESERVE,
   STAND_DOWN,
   SCRUBS,
+  FATIGUE,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -436,6 +437,16 @@ describe("scrubbed launches (rule R18)", () => {
   });
 });
 
+describe("fatigue (rule R19)", () => {
+  it("starts at chapter 6's opening, comes sooner on Hard, and slows jobs without stopping them", () => {
+    expect(FATIGUE.orbits.standard).toBe(40);
+    expect(FATIGUE.orbits.hard).toBeLessThan(FATIGUE.orbits.standard);
+    expect(FATIGUE.jobSlowdown).toBeGreaterThan(1);
+    expect(FATIGUE.jobSlowdown).toBeLessThanOrEqual(2);
+    expect(CHAPTERS.findIndex((ch) => ch.opening?.fatigue)).toBe(5);
+  });
+});
+
 describe("the Escalation (rule R17)", () => {
   it("comes 2–8 orbits after the Long run, grounds a bloc's vehicles for 4–8, with a premium on commercial ones; chapter 5 ends on interest held", () => {
     expect(ESCALATION.startOrbits).toEqual({ min: 2, max: 8 });
@@ -607,7 +618,8 @@ describe("chapters (rule S2)", () => {
       expect(p).toMatch(/^[A-Z].*[.!]$/);
       expect(p.length).toBeLessThanOrEqual(260);
     }
-    expect(c.milestones.length).toBeGreaterThan(0);
+    // Chapter 6's milestones come with the self-sufficient run (#242); until then it has none, and can't finish.
+    if (_n !== 6) expect(c.milestones.length).toBeGreaterThan(0);
     for (const m of c.milestones) expect(m.label).toMatch(/^[A-Z]/);
     expect(c.publicInterest).toBeGreaterThan(0);
     expect(c.guide.length).toBeGreaterThan(0);

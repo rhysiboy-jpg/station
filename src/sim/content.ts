@@ -726,6 +726,15 @@ export const SCRUBS: {
   ],
 };
 
+/**
+ * Fatigue (#236, R19), from chapter 6: crew aboard at least `orbits` (by difficulty; 60 on Easy once Easy exists)
+ * are fatigued, and a job they work on takes `jobSlowdown` times as long. Counted from chapter 6's opening.
+ */
+export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number } = {
+  orbits: { standard: 40, hard: 30 },
+  jobSlowdown: 1.5,
+};
+
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 
@@ -1906,7 +1915,7 @@ export interface Chapter {
    * until it's patched; the Debris crossing's forecast; and Wear (#164), with
    * every piece starting part worn.
    */
-  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true };
+  opening?: { spares: number; firstLeakOrbits?: number; crossing?: true; wear?: true; extinguishers?: number; firstFireOrbits?: number; standDown?: true; roles?: true; breakthroughs?: true; world?: true; fatigue?: true };
 }
 
 /** The campaign's chapters, in order. Play carries on after the last. */
@@ -2015,5 +2024,22 @@ export const CHAPTERS: Chapter[] = [
       { title: "Start its first experiment", text: "Put the programme's first experiment in a lab rack, with a scientist to tend it." },
     ],
     opening: { spares: 0, roles: true, breakthroughs: true, world: true },
+  },
+  {
+    title: "Self-sufficient",
+    briefing: [
+      "The station has done everything Earth asked of it. Now Earth asks the hardest thing: to stop needing Earth. Every kilogram of food, water and spare parts still comes up on a rocket, and that can't go on forever.",
+      "Four new projects are open to develop: a Greenhouse to grow food, a Harvester to bring ice and ore from a nearby body, a Workshop to turn that ore into spare parts, and a Control centre to run the station's systems harder or gentler.",
+      "Build them, then run the station for 30 orbits in a row with no supplies from Earth. Crew, modules and equipment can still fly up; food, water, spare parts and extinguishers can't.",
+      "Long stays are now part of the job, and they wear people down. From today the station keeps count of how long each of your crew has been aboard: past a point they're fatigued and work slower, until a crew rotation sends them home.",
+    ],
+    // The milestones arrive with the Greenhouse, Harvester and Workshop (#237 onwards); until then the chapter can't finish.
+    milestones: [],
+    publicInterest: 10,
+    guide: [
+      { title: "Watch for Fatigue", text: "Click a module with crew: the inspector lists who is aboard and for how many orbits. Past the limit they're marked fatigued and their jobs go slower." },
+      { title: "Rotate the tired", text: "In the Launches planner, add crew and tick Crew rotation. When they dock, the Crew rotation Decision lists the old crew, most fatigued first: pick who goes home." },
+    ],
+    opening: { spares: 0, fatigue: true },
   },
 ];

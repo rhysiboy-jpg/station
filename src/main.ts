@@ -820,6 +820,7 @@ const crewPopup = bindCrewPopup({
   bringBack: (id) => time.decisions.bringBack({ kind: "crew", id }),
   putOff: (id) => time.decisions.putOff({ kind: "crew", id }),
   current: () => station,
+  chooseGoingHome: (decisionId, members) => run({ type: "choose-going-home", decisionId, members }),
   decide: (decisionId, sendHome) => {
     const rotation = stationReadings(station).campaign?.decisions.find((d) => d.id === decisionId)?.rotation;
     if (!run({ type: "decide-crew", decisionId, sendHome })) return false;

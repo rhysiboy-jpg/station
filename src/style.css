@@ -352,6 +352,7 @@ html, body {
 .crew-move { display: inline-flex; gap: 4px; align-items: center; }
 .crew-move select { font: inherit; font-size: 11px; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 4px; }
 .crew-move button { width: auto; padding: 2px 8px; }
+[data-crew-roster] .fatigued, #crew-going-home .fatigued { color: var(--warning, #e0b040); }
 
 .toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 

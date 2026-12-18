@@ -3,6 +3,7 @@
 // open, until it's ordered or cleared.
 import {
   arrivalTick,
+  fatigueRuns,
   dockingPortsFreeAt,
   isSpacecraft,
   LAUNCH_VEHICLES,
@@ -18,7 +19,7 @@ import {
   type Station,
 } from "../sim";
 import { money } from "./contractCards";
-import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
+import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { esc } from "./html";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
@@ -83,6 +84,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     if (select.dataset.field === "vehicle") replan(chooseVehicle(plan, select.value ? (select.value as LaunchVehicleId) : null));
     if (select.dataset.field === "window") replan(chooseWindow(plan, Number(select.value)));
     if (select.dataset.field === "module") replan(setModule(plan, select.value ? (select.value as ModuleTypeId) : null));
+    if (select.dataset.field === "rotation") replan(setRotation(plan, (e.target as HTMLInputElement).checked));
   });
 
 
@@ -107,7 +109,15 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
     const html: string[] = [
       `<h3 id="planner-title">${view.title}</h3>`,
-      section("Crew", `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>`),
+      section(
+        "Crew",
+        `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>` +
+          // Crew rotation, offered once Fatigue gives crew a reason to go home (#236).
+          (fatigueRuns(station) && (plan.manifest.crew ?? 0) > 0
+            ? `<label class="setting rotation" title="The new crew replace as many old crew, who go home in an old escape vehicle after a quarter-orbit handover, freeing its docking port. You pick who goes when it docks.">` +
+              `<input type="checkbox" data-field="rotation"${plan.manifest.rotation ? " checked" : ""} /> Crew rotation: as many old crew go home</label>`
+            : ""),
+      ),
       section(
         "Module",
         `<label class="setting">Module <select data-field="module">` +

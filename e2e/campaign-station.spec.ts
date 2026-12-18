@@ -1024,3 +1024,21 @@ test("a worn piece in the hold shows its wear, and Service there clears it befor
   await expect(after.locator('[data-held-wear="radiator"]')).toHaveCount(0);
   await expect(after.locator('[data-service-held="radiator"]')).toHaveCount(0);
 });
+
+test("in chapter 6, the inspector shows who is fatigued, and the planner offers a crew rotation (#236)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // Fatigue began 41 orbits ago; one of the two crew came aboard 10 orbits ago.
+  const tick = 41 * TICKS_PER_ORBIT;
+  const members = c.members.map((p, i) => (i === 0 ? { ...p, arrived: 31 * TICKS_PER_ORBIT } : p));
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, members } }, "ch6.json");
+  await clickCell(page, 0, 2);
+  const roster = page.locator("#inspector [data-crew-roster] > div");
+  await expect(roster).toHaveText(["Crew member · 41 orbits aboard · fatigued", "Crew member · 10 orbits aboard"]);
+  // Crew rotation comes back to the planner once there's crew on the launch.
+  const planner = await win(page, "launches");
+  await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
+  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
+  await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toBeChecked();
+});

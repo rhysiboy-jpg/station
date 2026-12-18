@@ -4,6 +4,7 @@ import { setText } from "./setText";
 import { heatWhy } from "./contractCards";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
+import { crewLine } from "./fatigueText";
 import {
   o2Level,
   mountKey,
@@ -55,6 +56,7 @@ import {
   smokeLevel,
   engineersIn,
   rolesRun,
+  crewFatigueIn,
   scientistsIn,
   type CrewRole,
 } from "../sim";
@@ -406,6 +408,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     if (roles && module.crew > 0) {
       const sci = scientistsIn(module);
       html.push(`<dt>Roles</dt><dd data-roles>${sci} scientist${sci === 1 ? "" : "s"}, ${module.crew - sci} engineer${module.crew - sci === 1 ? "" : "s"}</dd>`);
+    }
+    // Fatigue (#236), from chapter 6: who's here, and how long they've been aboard.
+    const aboard = crewFatigueIn(station, module.id);
+    if (aboard.length > 0) {
+      html.push(`<dt>Aboard</dt><dd data-crew-roster>${aboard.map((p) => `<div${p.fatigued ? ' class="fatigued"' : ""}>${esc(crewLine(p))}</div>`).join("")}</dd>`);
     }
     if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.

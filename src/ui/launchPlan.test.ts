@@ -1,7 +1,7 @@
 // The launch plan (#125, #126), worked out without a browser.
 import { describe, expect, it } from "vitest";
 import { applyCommand, createCampaign, EQUIPMENT_TYPES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Station } from "../sim";
-import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, stepItem, type Plan } from "./launchPlan";
+import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, setRotation, stepItem, type Plan } from "./launchPlan";
 
 const station = createCampaign(1);
 const campaign = (s: Station) => s.campaign as NonNullable<Station["campaign"]>;
@@ -178,5 +178,16 @@ describe("keeping a plan", () => {
     expect(planView({ ...ordered, tick: launch.window }, lifted).title).toBe("Plan a launch");
     const gone = { ...ordered, campaign: { ...campaign(ordered), launches: [] } };
     expect(currentPlan(gone, changing)).toMatchObject({ launchId: null, note: "That launch is no longer ordered: there's nothing left to change." });
+  });
+});
+
+describe("a crew rotation in the plan (#236)", () => {
+  it("is only for a launch with crew, and goes with the last of them", () => {
+    expect(setRotation(emptyPlan(), true).manifest.rotation).toBeUndefined();
+    const crewed = setRotation(stepItem(emptyPlan(), "crew", 2), true);
+    expect(crewed.manifest.rotation).toBe(true);
+    expect(planView(station, crewed).command).toMatchObject({ type: "order-launch", manifest: { crew: 2, rotation: true } });
+    expect(setRotation(crewed, false).manifest.rotation).toBeUndefined();
+    expect(stepItem(stepItem(crewed, "crew", -1), "crew", -1).manifest.rotation).toBeUndefined();
   });
 });

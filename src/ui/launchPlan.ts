@@ -177,6 +177,14 @@ export function setModule(plan: Plan, module: ModuleTypeId | null): Plan {
   return keepingFit(plan, m);
 }
 
+/** A crew launch as a Crew rotation (#236): the new crew replace as many old crew, who go home. Only a launch with crew can be one. */
+export function setRotation(plan: Plan, on: boolean): Plan {
+  const m = structuredClone(plan.manifest);
+  if (on && (m.crew ?? 0) > 0) m.rotation = true;
+  else delete m.rotation;
+  return { ...plan, manifest: m };
+}
+
 /** The player's choice of vehicle, or null for the cheapest that fits. A vehicle that can't carry the plan isn't chosen. */
 export function chooseVehicle(plan: Plan, vehicle: LaunchVehicleId | null): Plan {
   const { note: _old, ...rest } = plan;

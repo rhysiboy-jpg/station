@@ -423,6 +423,9 @@ const CAMPAIGN: Fields<Campaign> = {
   // Crew records (#235): none in older saves; each crew member gets a fresh one on loading.
   members: absentAs(list(readMember), () => []),
   nextMemberId: absentAs(wholeNumber, () => 1),
+  // Fatigue (#236): none before chapter 6.
+  fatigueSince: optional(wholeNumber),
+  fatigueNoticed: optional(boolean),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),

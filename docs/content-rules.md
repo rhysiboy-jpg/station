@@ -81,6 +81,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R18. Scrubbed launches** (#234) are in data (`SCRUBS`), never in code. From chapter `SCRUBS.fromChapter` (2) a **Launch** can be scrubbed at its **Launch window** by weather or a technical fault, at odds per **Difficulty** in `SCRUBS.odds`: 10% on Standard, 20% on Hard, none on Easy once Easy exists. Each launch's roll comes from the campaign's seed and the launch's own number, on a generator of the scrubs' own, so other seeded events don't shift. A **Scrubbed launch** flies at the next window with its cargo, crew and price unchanged, and is never scrubbed again; nothing scrubs while launches are grounded by a **Launch stand-down** or an **Escalation**. Contract deadlines are not extended. News gives the reason, from `SCRUBS.reasons`. **[tested]**
 
+**R19. Fatigue** (#236) is in data (`FATIGUE`), never in code. It counts from chapter 6's opening, never in the sandbox or a challenge. Each crew member's orbits aboard count from that opening or from when they came aboard, whichever is later; at `FATIGUE.orbits` for the **Difficulty** (40 on Standard, 30 on Hard, 60 on Easy once Easy exists) they are fatigued, and a **Job** a fatigued crew member works on takes `FATIGUE.jobSlowdown` (1.5) times as long. The most rested crew in a module take its jobs first. A **Crew rotation** sends the longest aboard home unless the player picks who goes; their replacements start fresh. The first time anyone is fatigued, the news explains it. **[tested]**
+
 ## Modules
 
 | Rule | |

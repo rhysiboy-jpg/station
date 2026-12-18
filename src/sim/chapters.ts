@@ -98,7 +98,9 @@ export function openChapter(station: Station, number: number): Station {
     },
   };
   const worn = opening.wear ? startWear(opened, opening.firstFireOrbits) : opened;
-  const roled = opening.roles ? startRoles(worn) : worn;
+  const roled0 = opening.roles ? startRoles(worn) : worn;
+  // Fatigue counts from here (#236).
+  const roled = opening.fatigue && roled0.campaign && roled0.campaign.fatigueSince === undefined ? { ...roled0, campaign: { ...roled0.campaign, fatigueSince: station.tick } } : roled0;
   const programmes = opening.breakthroughs && roled.campaign && !roled.campaign.breakthrough ? { ...roled, campaign: { ...roled.campaign, breakthrough: newBreakthroughs() } } : roled;
   return opening.world && programmes.campaign && !programmes.campaign.world ? { ...programmes, campaign: { ...programmes.campaign, world: newWorld(programmes.campaign, station.tick) } } : programmes;
 }
@@ -118,6 +120,8 @@ export function openingIfMissed(station: Station): Station {
   if (opening.breakthroughs === true && c.breakthrough === undefined) return openingIfMissed({ ...station, campaign: { ...c, breakthrough: newBreakthroughs() } });
   // ...and one from before world events (#175) gets them, from now.
   if (opening.world === true && c.world === undefined) return { ...station, campaign: { ...c, world: newWorld(c, station.tick) } };
+  // ...and a chapter 6 save from before Fatigue (#236) starts counting now.
+  if (opening.fatigue === true && c.fatigueSince === undefined) return { ...station, campaign: { ...c, fatigueSince: station.tick } };
   return station;
 }
 
@@ -155,6 +159,8 @@ export function stepChapters(before: Station): Station {
   const chapter = c && chapterOf(c.chapter);
   if (!c || !chapter) return station;
   const milestonesMet = chapter.milestones.flatMap((m, i) => (c.milestonesMet.includes(i) || meets(station, m) ? [i] : []));
+  // A chapter with no milestones yet can't finish (#236): chapter 6's arrive with what they ask for.
+  if (chapter.milestones.length === 0) return station;
   if (milestonesMet.length < chapter.milestones.length) {
     return milestonesMet.length === c.milestonesMet.length ? station : { ...station, campaign: { ...c, milestonesMet } };
   }
