@@ -1,6 +1,6 @@
 # Spec: scrubbed launches
 
-_Status: specced. From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built ([#234](https://github.com/rhysiboy-jpg/station/issues/234)). From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 

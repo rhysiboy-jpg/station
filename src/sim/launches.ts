@@ -58,6 +58,8 @@ export interface LaunchOrder {
   booked?: number;
   /** $M of launch credit spent on it (#148), given back if it's cancelled. */
   credit?: number;
+  /** Set once it has been scrubbed and moved to the next window (#234): it's never scrubbed again. */
+  scrubbed?: boolean;
 }
 
 export interface LaunchReport extends LaunchOrder {
@@ -313,6 +315,7 @@ export function bookLaunch(
     paid: price,
     booked: old ? (old.booked ?? station.tick) : station.tick,
     ...(credit > 0 ? { credit } : {}),
+    ...(old?.scrubbed ? { scrubbed: true } : {}),
   };
   const launches = old ? c.launches.map((l) => (l.id === old.id ? order : l)) : [...c.launches, order];
   return {

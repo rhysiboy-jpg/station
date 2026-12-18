@@ -79,6 +79,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R17. Escalation** (#176) is in data (`ESCALATION`), never in code. It comes once in chapter 5, seeded, 2–8 orbits after the **Long run** is taken on, and grounds the launch vehicles of the **Bloc** the player didn't choose for 4–8 orbits: a partial **Launch stand-down**. Launches booked on them that haven't flown are cancelled and refunded, with news; ordering them is refused with the reason; commercial (neutral) vehicles cost `ESCALATION.neutralSurcharge` (25%) more while it lasts; launches already in flight still arrive. A HUD countdown shows it, and news says when it ends. **[tested]**
 
+**R18. Scrubbed launches** (#234) are in data (`SCRUBS`), never in code. From chapter `SCRUBS.fromChapter` (2) a **Launch** can be scrubbed at its **Launch window** by weather or a technical fault, at odds per **Difficulty** in `SCRUBS.odds`: 10% on Standard, 20% on Hard, none on Easy once Easy exists. Each launch's roll comes from the campaign's seed and the launch's own number, on a generator of the scrubs' own, so other seeded events don't shift. A **Scrubbed launch** flies at the next window with its cargo, crew and price unchanged, and is never scrubbed again; nothing scrubs while launches are grounded by a **Launch stand-down** or an **Escalation**. Contract deadlines are not extended. News gives the reason, from `SCRUBS.reasons`. **[tested]**
+
 ## Modules
 
 | Rule | |

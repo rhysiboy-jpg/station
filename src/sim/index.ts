@@ -125,6 +125,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   RIVALRY,
   type BlocId,
   STAND_DOWN,
+  SCRUBS,
   PRESSURE_LIMITS,
   LEAKS,
   ATTITUDE,
@@ -191,6 +192,7 @@ export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./res
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
 export { blocFlagship, breakthroughContract, type BreakthroughState } from "./breakthroughs";
 export { escalating, escalationGrounds, escalationWords, escalationTicksLeft, newEscalation, type EscalationState } from "./escalation";
+export { scrubRoll, scrubsPossible, stepScrubs } from "./scrubs";
 export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";

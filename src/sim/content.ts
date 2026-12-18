@@ -705,6 +705,27 @@ export const EXTINGUISHER = { price: 0.5, mass: 10 } as const;
  */
 export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { min: 10, max: 14 }, estimateOrbits: 12, insurance: 0.5 } as const;
 
+/**
+ * Scrubbed launches (#234, R18): from `fromChapter`, a launch can be held on the ground at its window by
+ * weather or a fault, at odds by difficulty (none on Easy once Easy exists), and flies at the next window.
+ */
+export const SCRUBS: {
+  fromChapter: number;
+  odds: Record<Difficulty, number>;
+  reasons: readonly string[];
+} = {
+  fromChapter: 2,
+  odds: { standard: 0.1, hard: 0.2 },
+  reasons: [
+    "high winds over the launch site",
+    "lightning in the area",
+    "thick cloud and rain at the pad",
+    "a sensor reading out of limits in the final checks",
+    "a valve that wouldn't close during fuelling",
+    "a ground computer fault in the countdown",
+  ],
+};
+
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
 export const RESERVE = { yellow: 12, red: 6 } as const;
 

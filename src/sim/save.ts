@@ -878,6 +878,7 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     paid: amount(l.paid, `${field}.paid`),
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
     ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
+    ...(flag(l.scrubbed, `${field}.scrubbed`) ? { scrubbed: true } : {}),
   };
 }
 

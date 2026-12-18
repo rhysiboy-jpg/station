@@ -8,6 +8,7 @@ import {
   LAUNCH_VEHICLES,
   MODULE_TYPES,
   needsDockingPort,
+  scrubsPossible,
   stationReadings,
   TICKS_PER_ORBIT,
   type CampaignReport,
@@ -135,6 +136,8 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
       `<dt>Price</dt><dd>${money(view.price)}${view.credit > 0 ? ` <small>(${money(view.credit)} launch credit off)</small>` : ""}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
       `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
       `<dt>Arrives</dt><dd>orbit ${orbitOfTick(arrivalTick(view.window))}</dd>`,
+      // Scrubs (#234): said up front, so a margin before a deadline is the player's choice.
+      ...(scrubsPossible(station) ? [`<dt></dt><dd class="small muted" id="planner-scrubs">Weather or a fault can hold a launch to the next window.</dd>`] : []),
       ...(needsDockingPort(plan.manifest)
         ? (() => {
             const free = dockingPortsFreeAt(station, arrivalTick(view.window), plan.launchId ?? undefined);
@@ -161,7 +164,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
   function renderLaunches(station: Station, c: CampaignReport): void {
     const launches: string[] = [];
     for (const l of c.launches) {
-      const when = l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`;
+      const when = (l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`) + (l.scrubbed ? " · scrubbed once" : "");
       launches.push(
         `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
           (l.status === "ordered"

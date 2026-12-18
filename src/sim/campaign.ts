@@ -44,6 +44,7 @@ import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } fr
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { sendGuestsHome, sponsorArrivals } from "./hosting";
+import { stepScrubs } from "./scrubs";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
@@ -723,8 +724,10 @@ const world: Stage = (station, { power }) => stepWorld(station, power);
 
 /** The Escalation (#176): a bloc's vehicles grounded for a while. */
 const escalation: Stage = (station) => stepEscalation(station);
+/** Launches reaching their window may be scrubbed to the next one (#234). */
+const scrubs: Stage = (station) => stepScrubs(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles];
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -738,4 +741,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;

@@ -32,6 +32,7 @@ import {
   REFIT_SPARES,
   RESERVE,
   STAND_DOWN,
+  SCRUBS,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -421,6 +422,17 @@ describe("world events (rule R16)", () => {
     expect(WORLD.disinformation).toEqual({ orbits: 8, interestPerOrbit: 1 });
     for (const bloc of Object.keys(BLOCS) as (keyof typeof BLOCS)[]) expect(WORLD.scrutiny.why[bloc].length).toBeGreaterThan(1);
     expect(CHAPTERS[4]?.opening?.world).toBe(true);
+  });
+});
+
+describe("scrubbed launches (rule R18)", () => {
+  it("start after chapter 1, scrub a minority of launches, more on Hard, and give a reason", () => {
+    expect(SCRUBS.fromChapter).toBeGreaterThan(1);
+    expect(SCRUBS.odds.standard).toBeGreaterThan(0);
+    expect(SCRUBS.odds.hard).toBeGreaterThan(SCRUBS.odds.standard);
+    expect(SCRUBS.odds.hard).toBeLessThan(0.5);
+    expect(SCRUBS.reasons.length).toBeGreaterThan(1);
+    for (const r of SCRUBS.reasons) expect(r).toMatch(/^[a-z]/);
   });
 });
 

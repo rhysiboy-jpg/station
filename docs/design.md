@@ -706,6 +706,8 @@ Round 3:
 - **Crew become records**: [ADR 0009](adr/0009-crew-carry-a-record-each.md).
 - **Specs and tickets**: one spec for chapter 6 (with Fatigue, the Control centre and Partner unlocks), one for scrubbed launches, one for geostationary and the tuning pass. Tickets, under one parent issue: scrubbed launches; crew records; Fatigue; Greenhouse; Harvester; Workshop; Control centre; Partner unlocks; chapter 6 opening, run, Campaign complete and Free play, proven winnable; Easy and Hard tuning; geostationary.
 
+Built (#234): **Scrubbed launches**, as rule R18. A launch reaching its window rolls once, from the seed and its own number: 10% on Standard, 20% on Hard (the campaign is still played on Standard; Easy doesn't exist yet, so "none on Easy" waits for it). A scrubbed launch flies at the next window with everything aboard and is marked "scrubbed once" in Launches; the planner says launches can slip whenever they can. In the three-seed playthrough only seed 2 changed: chapter 5 done by orbit 213 (was 208), 48 orbits after chapter 4, with $105.2M.
+
 ## Deferred
 
 Revisit after the prototype has been played:
