@@ -11,6 +11,7 @@ import { footprintOf, hardpointPositionsOf } from "./geometry";
 import { moneyMoved } from "./money";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
+import { rememberedBy } from "./memo";
 
 export type Attitude = Side;
 export type Facing = "front" | "flank" | "rear";
@@ -46,8 +47,13 @@ export interface ModuleExposure {
 /** Modules strikes can hit: everything but visiting spacecraft, which come and go. */
 export const exposedModules = (station: Station): PlacedModule[] => station.modules.filter((m) => !isSpacecraft(m.type));
 
-/** Every face of every module that strikes can hit, for an attitude. */
+/** Every face of every module that strikes can hit, for an attitude: worked out once per station and attitude (#228). */
 export function facesOf(station: Station, attitude: Attitude): FaceExposure[] {
+  return facesKept(station, attitude, () => facesFor(station, attitude));
+}
+const facesKept = rememberedBy<Station, FaceExposure[]>();
+
+function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
   // Visiting spacecraft (cargo ships, guests' capsules and payloads) come and go, so they never shape the front
   // (#219); the station's own escape vehicles stay, and do.
   const exposed = exposedModules(station);

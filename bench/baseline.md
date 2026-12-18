@@ -48,3 +48,22 @@ Browser at 10×, frames per second:
 | #189 (last run) | 49 | 39 | 29 |
 
 Paused, the big stations stay under 60 fps here because the container draws the canvas in software: a profile of a paused frame on sandbox 50 shows the game's own code under 2% of the time.
+
+## #228: draw key, pulses, grid, sim memos
+
+Measured before and after on the same machine (a different one from the rows above, so compare only these two). Sim, ms per tick, median (min) of 5 runs: unchanged within noise.
+
+| | chapter 5 | sandbox 25 | sandbox 50 |
+|---|---|---|---|
+| Before | 0.271 (0.233) | 0.546 (0.526) | 1.269 (1.228) |
+| After | 0.261 (0.237) | 0.576 (0.529) | 1.307 (1.217) |
+
+Browser, frames per second, and how many times a second the station is drawn from scratch (`redraws`, new in #228):
+
+| | chapter 5 paused / 10× | sandbox 25 paused / 10× | sandbox 50 paused / 10× |
+|---|---|---|---|
+| Before | 60 / 59 | 54 / 43 | 47 / 33 (p95 50 ms) |
+| After | 60 / 60 | 55 / 54 | 50 / 36 (p95 33 ms) |
+
+After, redraws stay at 0 to 0.5 a second. The bench stations have no warning; with a module in red the station used to be drawn again about 37 times a second, and a browser test now holds it under 10.
+

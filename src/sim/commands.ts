@@ -25,6 +25,7 @@ import { checkPlacement, connectedToCore } from "./placement";
 import { networksOf } from "./networks";
 import { chooseRoles, engineersIn, rolesRun, scientistsIn, tidyRoles, type CrewRole, type RolesRejection } from "./roles";
 import { bedsOf, crewOf, crewRoomOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { withoutLeftovers } from "./leftovers";
 
 export type Command =
   | { type: "place"; module: ModuleTypeId; position: GridCell; rotation: Rotation }
@@ -302,7 +303,7 @@ function remove(station: Station, moduleId: ModuleId): CommandResult {
       message: "Removing it would cut other modules off from the station.",
     };
   }
-  return { ok: true, station: withBuildChange(station, remaining, station.nextModuleId), displaced: [] };
+  return { ok: true, station: withoutLeftovers(withBuildChange(station, remaining, station.nextModuleId)), displaced: [] };
 }
 
 function undo(station: Station): CommandResult {
@@ -325,7 +326,7 @@ function undo(station: Station): CommandResult {
   }
   return {
     ok: true,
-    station: { ...station, modules: previous, history: station.history.slice(0, -1) },
+    station: withoutLeftovers({ ...station, modules: previous, history: station.history.slice(0, -1) }),
     displaced: [],
   };
 }
@@ -446,7 +447,8 @@ export function crewSourceFor(station: Station, to: ModuleId): ModuleId | undefi
 }
 
 function withBuildChange(station: Station, modules: PlacedModule[], nextModuleId: ModuleId): Station {
-  return { ...station, modules, nextModuleId, history: [...station.history, station.modules] };
+  // The campaign has no undo, so it keeps no history: crew moves there would only grow it (#228).
+  return { ...station, modules, nextModuleId, history: station.campaign ? station.history : [...station.history, station.modules] };
 }
 
 /** Campaign commands never knock equipment off. */

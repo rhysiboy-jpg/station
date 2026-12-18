@@ -283,3 +283,15 @@ describe("a crew rotation", () => {
     }
   });
 });
+
+describe("crew moves in the campaign (#228)", () => {
+  it("keep no undo history: there's no undo in the campaign, so it would only grow", () => {
+    const s = createCampaign(1);
+    const hab = s.modules.find((m) => m.type === "habitat");
+    const hub = s.modules.find((m) => m.type === "docking-hub");
+    if (!hab || !hub) throw new Error("no habitat or hub");
+    const moved = applyCommand(s, { type: "move-crew", from: hab.id, to: hub.id });
+    if (!moved.ok) throw new Error(moved.message);
+    expect(moved.station.history).toEqual([]);
+  });
+});

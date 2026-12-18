@@ -935,3 +935,51 @@ test("the Money window shows the whole news history, and the Wear mark has its s
   });
   expect(swatch).toBe("rgb(255, 225, 77)");
 });
+
+test("a module in red doesn't redraw the whole station every frame while its readings move (#228)", async ({ page }) => {
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  // Hot and getting hotter: a red warning whose reading and time to offline change every tick.
+  await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "warning.json");
+  await page.locator('[data-speed="10"]').click();
+  await expect(page.locator(`[data-system="heat"] .chip-value`)).toHaveClass(/bad/);
+  const draws = async () => Number(await page.locator("#view").getAttribute("data-draws"));
+  const before = await draws();
+  await page.waitForTimeout(1000);
+  // About 100 ticks went by; the station is drawn again only when what it shows changes.
+  expect((await draws()) - before).toBeLessThan(10);
+});
+
+test("paused with a module in red, the pulse animates without working the view out again (#228)", async ({ page }) => {
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "pulse.json");
+  await page.locator('[data-speed="0"]').click();
+  await page.waitForTimeout(300);
+  const views = async () => Number(await page.locator("#view").getAttribute("data-views"));
+  const before = await views();
+  await page.waitForTimeout(1000);
+  expect((await views()) - before).toBeLessThan(5);
+});
+
+test("zoomed right out, the station drawing holds no labels, and a long run doesn't grow it (#228)", async ({ page }) => {
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "objects.json");
+  await page.locator('[data-speed="0"]').click();
+  const objects = async () => Number(await page.locator("#view").getAttribute("data-objects"));
+  await page.waitForTimeout(300);
+  const near = await objects();
+  for (let i = 0; i < 8; i++) await page.keyboard.press("-");
+  await page.waitForTimeout(300);
+  const far = await objects();
+  // Each module's label and figure are gone, not just faded.
+  expect(far).toBeLessThan(near - base.modules.length);
+
+  for (let i = 0; i < 8; i++) await page.keyboard.press("=");
+  await page.locator('[data-speed="10"]').click();
+  await page.waitForTimeout(3000);
+  await page.locator('[data-speed="0"]').click();
+  await page.waitForTimeout(300);
+  expect(await objects()).toBeLessThanOrEqual(near + 4);
+});

@@ -14,6 +14,7 @@ import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
 import { isUpkeep, rolesRun, scientistsIn } from "./roles";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
+import { remembered } from "./memo";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
 export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit" | "review";
@@ -175,7 +176,10 @@ export interface JobAssignments {
   airlocks: Map<number, ModuleId>;
 }
 
-export function jobAssignments(station: Station): JobAssignments {
+/** Who works which job, worked out once per station (#228): it's asked for many times a tick. Don't change what it returns. */
+export const jobAssignments: (station: Station) => JobAssignments = remembered(assignJobs);
+
+function assignJobs(station: Station): JobAssignments {
   const workers = new Map<number, ModuleId[]>();
   const busy: Record<ModuleId, number> = {};
   const busyScientists: Record<ModuleId, number> = {};

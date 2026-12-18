@@ -3,11 +3,12 @@
 // extinguishers. Spare parts allow for the Wear the station can expect (a
 // service for every piece each time it reaches half worn, plus any repairs
 // owed now); extinguishers for the fires it can expect from failures and bursts.
-import { campaignOf } from "./campaign";
 import { EQUIPMENT_TYPES, FIRE, NOMINAL_TEMPERATURE, REFIT_SPARES, RESERVE, REPAIR_SPARES, SERVICE_SPARES, WEAR } from "./content";
 import type { Level } from "./levels";
 import type { Station } from "./station";
 import { burstChancePerOrbit, failureChancePerOrbit, wearRuns, wornPieces } from "./wear";
+import { remembered } from "./memo";
+import { stationReadings } from "./readings";
 
 export type ReserveSupply = "food" | "water" | "spares" | "extinguishers";
 
@@ -32,9 +33,12 @@ const lasts = (stock: number, owed: number, perOrbit: number): number => {
 const SPARES_PER_PIECE_ORBIT = SERVICE_SPARES / (WEAR.safeBelow * WEAR.orbitsToWearOut);
 
 /** The station's Reserve: from chapter 4, while Wear runs; null before then. */
-export function reserveOf(station: Station): Reserve | null {
+export const reserveOf: (station: Station) => Reserve | null = remembered(reserveFor);
+
+function reserveFor(station: Station): Reserve | null {
   const c = station.campaign;
-  const report = campaignOf(station);
+  // The tick's readings, not the campaign worked out again (#228).
+  const report = stationReadings(station).campaign;
   if (!c || !report || !wearRuns(station)) return null;
   const pieces = wornPieces(station);
   const working = pieces.filter((p) => !p.damaged);

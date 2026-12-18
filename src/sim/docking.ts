@@ -13,6 +13,7 @@ import { claimedCells } from "./equipment";
 import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
 import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
+import { withoutLeftovers } from "./leftovers";
 import { engineersIn, scientistsIn } from "./roles";
 import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -297,11 +298,11 @@ export function departShips(station: Station): { station: Station; news: string[
   if (leaving.length === 0) return { station, news: [] };
   const gone = new Set(leaving.map((d) => d.moduleId));
   return {
-    station: {
+    station: withoutLeftovers({
       ...station,
       modules: station.modules.filter((m) => !gone.has(m.id)),
       campaign: { ...[...gone].reduce(dropJobsOn, c), deliveries: c.deliveries.filter((d) => !gone.has(d.moduleId)) },
-    },
+    }),
     news: leaving.map((d) => {
       const m = station.modules.find((x) => x.id === d.moduleId);
       if (m && isPayload(m.type)) return "The visiting payload has left, freeing its docking port.";
@@ -314,14 +315,14 @@ export function departShips(station: Station): { station: Station; news: string[
 /** Takes a spacecraft away: its module, anything aboard, and its jobs. */
 function withoutSpacecraft(station: Station, moduleId: ModuleId): Station {
   const c = station.campaign;
-  return {
+  return withoutLeftovers({
     ...station,
     modules: station.modules.filter((m) => m.id !== moduleId),
     campaign: c && {
       ...dropJobsOn(c, moduleId),
       deliveries: c.deliveries.filter((d) => d.moduleId !== moduleId),
     },
-  };
+  });
 }
 
 export type SendHomeRejection = "sandbox" | "no-such-module" | "not-a-cargo-ship" | "still-docking" | "crew-aboard" | "no-such-decision" | "not-an-old-vehicle" | "too-few-seats";

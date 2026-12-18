@@ -545,8 +545,18 @@ async function start(): Promise<void> {
   let drawn: { key: string; drawing: StationDrawing } | null = null;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
+  /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
+  const animateView = (): void => {
+    drawn?.drawing.animate({
+      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
+      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
+    });
+  };
+
   /** The canvas: grid, station and what follows the pointer. */
   const renderView = (): void => {
+    // How many times the view has been worked out (#228): tests read it to see a pulse doesn't.
+    view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
     const { width, height } = app.screen;
     const o = origin();
     const nextGridKey = `${width}x${height}@${o.x},${o.y}x${zoom}`;
@@ -584,11 +594,13 @@ async function start(): Promise<void> {
       clear(world);
       drawn = { key, drawing: drawStation(station, options) };
       world.addChild(drawn.drawing.layer, top);
+      // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
+      view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
+      // How many display objects the station drawing holds (#228): a long run mustn't grow it.
+      const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
+      view.dataset.objects = String(count(world));
     }
-    drawn.drawing.animate({
-      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
-      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-    });
+    animateView();
 
     // What pointing here with the tool in hand would do: its preview and hint.
     clear(top);
@@ -849,8 +861,9 @@ async function start(): Promise<void> {
     // Time moving updates the panels at most a few times a second above 1× (#187);
     // anything the player does updates them at once.
     if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
-    // Free docking ports and red modules pulse: keep drawing the view.
-    else if (moved || spacecraftWaiting() || anyRed(station)) renderView();
+    else if (moved) renderView();
+    // Free docking ports and red modules pulse: animate the drawing in place (#228).
+    else if (spacecraftWaiting() || anyRed(station)) animateView();
   });
   app.renderer.on("resize", () => {
     dirty = true;

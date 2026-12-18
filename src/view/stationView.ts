@@ -42,20 +42,27 @@ export function drawGrid(width: number, height: number, originX: number, originY
   const firstX = Math.floor(-originX / cell);
   const firstY = Math.floor(-originY / cell);
 
-  for (let cx = firstX; cx * cell + originX <= width; cx++) {
-    const x = Math.round(cx * cell + originX) + 0.5;
-    g.moveTo(x, 0).lineTo(x, height).stroke({ width: 1, color: lineColour(cx) });
-  }
-  for (let cy = firstY; cy * cell + originY <= height; cy++) {
-    const y = Math.round(cy * cell + originY) + 0.5;
-    g.moveTo(0, y).lineTo(width, y).stroke({ width: 1, color: lineColour(cy) });
+  // One path per colour, each stroked once (#228): minor lines, then major on top.
+  for (const major of [false, true]) {
+    let lines = 0;
+    for (let cx = firstX; cx * cell + originX <= width; cx++) {
+      if (isMajor(cx) !== major) continue;
+      const x = Math.round(cx * cell + originX) + 0.5;
+      g.moveTo(x, 0).lineTo(x, height);
+      lines++;
+    }
+    for (let cy = firstY; cy * cell + originY <= height; cy++) {
+      if (isMajor(cy) !== major) continue;
+      const y = Math.round(cy * cell + originY) + 0.5;
+      g.moveTo(0, y).lineTo(width, y);
+      lines++;
+    }
+    if (lines > 0) g.stroke({ width: 1, color: major ? palette.gridMajor : palette.gridMinor });
   }
   return g;
 }
 
-function lineColour(index: number): number {
-  return ((index % MAJOR_EVERY) + MAJOR_EVERY) % MAJOR_EVERY === 0 ? palette.gridMajor : palette.gridMinor;
-}
+const isMajor = (index: number): boolean => ((index % MAJOR_EVERY) + MAJOR_EVERY) % MAJOR_EVERY === 0;
 
 export interface StationDrawOptions {
   /** Module drawn as about to be removed. */
@@ -111,7 +118,8 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.showFreeHardpoints === true,
     options.travel ?? null,
     round(options.labels ?? 1),
-    options.status ?? null,
+    // Only what's drawn of each status, its ring: a warning's readings move every tick and would redraw it all (#228).
+    Object.entries(options.status ?? {}).map(([id, st]) => [id, st.level, st.offline]),
     Object.entries(options.pressure ?? {}).map(([id, p]) => [id, round(p.share), p.level]),
     (options.waits ?? []).map((w) => [w.moduleId, w.kind, Math.floor(w.progress * 100)]),
     options.overlay ? [options.overlay.modules, options.overlay.connections.map((c) => [c.port, round(c.load), c.bottleneck, c.label ?? null])] : null,
@@ -189,9 +197,12 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const joining =
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
-    const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]));
-    label.alpha = options.labels ?? 1;
-    if (label.alpha > 0) layer.addChild(label);
+    // Zoomed right out, no labels: none made, rather than made and dropped (#228).
+    if ((options.labels ?? 1) > 0) {
+      const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]));
+      label.alpha = options.labels ?? 1;
+      layer.addChild(label);
+    }
   }
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   return {

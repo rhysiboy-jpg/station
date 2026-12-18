@@ -47,3 +47,19 @@ export function rememberedByKey<A, V>(keyOf: (arg: A) => string, compute: (arg: 
     return value;
   };
 }
+
+/**
+ * Keeps answers per seed (#228), for work done once a campaign: the most recent `limit` seeds, so
+ * starting many campaigns, or a test running hundreds of seeds, doesn't grow it without end.
+ */
+export function rememberedBySeed<V>(compute: (seed: number) => V, limit = 8): ((seed: number) => V) & { size: () => number } {
+  const kept = new Map<number, V>();
+  const get = (seed: number) => {
+    if (kept.has(seed)) return kept.get(seed) as V;
+    const value = compute(seed);
+    kept.set(seed, value);
+    if (kept.size > limit) kept.delete(kept.keys().next().value as number);
+    return value;
+  };
+  return Object.assign(get, { size: () => kept.size });
+}
