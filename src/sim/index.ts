@@ -41,6 +41,7 @@ export type { HeatReport, ModuleHeat, HeatNetwork } from "./heat";
 export { cutOffFromAirOf, networksOf } from "./networks";
 export type { Network } from "./networks";
 export { orbitOf, hasEclipse, dayTicks, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
+export { keepsOneSave, canExport } from "./singleSave";
 export type { OrbitState, OrbitPhase } from "./time";
 export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";

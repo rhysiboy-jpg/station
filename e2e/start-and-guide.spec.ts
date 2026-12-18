@@ -35,9 +35,39 @@ test("starts a campaign on a chosen difficulty (#244), kept in the save", async 
   await dialog.getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
 
-  await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard");
+  await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard · one save");
   await page.reload();
-  await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard");
+  await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard · one save");
+});
+
+test("a Hard campaign keeps one save (#248): no Export, and an abandoned station has nothing to go back to", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  const note = dialog.getByText("Hard keeps one save, overwritten as you play");
+  await expect(note).toBeHidden();
+  await dialog.getByRole("radio", { name: "Hard" }).check();
+  await expect(note).toBeVisible();
+  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+
+  const panel = await menu(page);
+  const exportButton = panel.getByRole("button", { name: "Export" });
+  await expect(exportButton).toBeDisabled();
+  await expect(exportButton).toHaveAttribute("title", "A Hard campaign keeps one save: Export opens once the campaign is complete.");
+
+  // The same campaign, abandoned a few orbits on: loading it over the running one asks first.
+  const running = advance(createCampaign(1, "hard"), 200);
+  const abandoned: Station = { ...running, abandoned: true, abandonedBecause: "co2" };
+  page.once("dialog", (d) => void d.accept());
+  await page.locator("#import-file").setInputFiles({ name: "hard.json", mimeType: "application/json", buffer: Buffer.from(saveStation(abandoned)) });
+  const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
+  await expect(banner).toBeVisible();
+  await expect(banner).toContainText("a Hard campaign keeps one save, so there's no going back");
+  await expect(banner.locator("#abandoned-backups")).toBeHidden();
+
+  // The one save is the abandoned station: a reload doesn't go back.
+  await page.reload();
+  await expect(banner).toBeVisible();
+  await expect(banner.locator("#abandoned-backups")).toBeHidden();
 });
 
 test("offers geostationary orbit once a campaign is complete (#245), and the HUD shows it", async ({ page }) => {

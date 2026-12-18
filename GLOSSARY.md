@@ -124,7 +124,7 @@ A **Module** that has failed past red: it stops working and its crew move to an 
 _Avoid_: Broken, destroyed, dead
 
 **Difficulty**:
-A setting with three levels, Easy, Standard and Hard, chosen when a **Campaign** starts and kept for it; the sandbox offers Standard and Hard. In the Campaign it scales **Money**, launch prices and **Launch windows**, failures from **Wear**, **Debris strikes**, battery bursts, world events, how fast **Public interest** fades, and warning grace; saving will follow (Hard keeps one save). On Hard an **Offline** module also cuts every **Network** it sits on.
+A setting with three levels, Easy, Standard and Hard, chosen when a **Campaign** starts and kept for it; the sandbox offers Standard and Hard. In the Campaign it scales **Money**, launch prices and **Launch windows**, failures from **Wear**, **Debris strikes**, battery bursts, world events, how fast **Public interest** fades, and warning grace. A Hard **Campaign** keeps one save, overwritten as it plays: no going back. On Hard an **Offline** module also cuts every **Network** it sits on.
 _Avoid_: Mode (the **Sandbox** and **Campaign** are modes)
 
 **Abandoned**:

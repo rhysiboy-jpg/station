@@ -1,6 +1,6 @@
 // The two full-screen announcements: the station abandoned (the only game
 // over) and a challenge won or failed. Each shows once and pauses the game.
-import { orbitOf, type Station, stationReadings } from "../sim";
+import { keepsOneSave, orbitOf, type Station, stationReadings } from "../sim";
 import { recordScore, scoreBreakdown } from "./bests";
 import { readBackups, readChapterSaves } from "./saves";
 
@@ -54,14 +54,17 @@ export function createBanners(actions: { pause(by: string): void; resume(by: str
         const orbit = orbitOf(station).orbit;
         if (text) {
           text.textContent = station.campaign
-            ? `On orbit ${orbit} the crew left in their escape vehicles: ${why}. This campaign is over. Go back to a recent save, or start again.`
+            ? keepsOneSave(station)
+              ? `On orbit ${orbit} the crew left in their escape vehicles: ${why}. This campaign is over: a Hard campaign keeps one save, so there's no going back. Start a new campaign.`
+              : `On orbit ${orbit} the crew left in their escape vehicles: ${why}. This campaign is over. Go back to a recent save, or start again.`
             : `On orbit ${orbit} the crew returned to Earth: ${why}. You can keep looking at what went wrong, or start again.`;
         }
         // In a campaign, offer the backups from the last few orbits.
         const backups = document.getElementById("abandoned-backups");
         if (backups) {
           backups.replaceChildren();
-          if (station.campaign) {
+          // A single-save campaign (#248) has nothing to go back to.
+          if (station.campaign && !keepsOneSave(station)) {
             for (const start of readChapterSaves(station.campaign.seed)) {
               const button = document.createElement("button");
               button.type = "button";

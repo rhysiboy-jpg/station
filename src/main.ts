@@ -20,6 +20,7 @@ import {
   type Command,
   wearRuns,
   DIFFICULTIES,
+  keepsOneSave,
   ORBITS,
   type OrbitType,
   type Difficulty,
@@ -57,7 +58,7 @@ import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type Hint
 import { bindKeyboard } from "./ui/keyboard";
 import { runTicks } from "./ui/frameBudget";
 import { createTour } from "./ui/tour";
-import { bindSaveControls, readAutosave } from "./ui/saves";
+import { bindSaveControls, readAutosave, showSaveControls } from "./ui/saves";
 import {
   CELL,
   drawEquipmentGhost,
@@ -227,10 +228,18 @@ function showStart(firstVisit: boolean): void {
   geo.disabled = !geoOpen;
   if (!geoOpen && geo.checked) (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"][value="LEO"]') as HTMLInputElement).checked = true;
   (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
+  showHardSave();
   startScreen.hidden = false;
   document.body.classList.add("starting");
   (document.getElementById("start-sandbox") as HTMLElement).focus();
 }
+
+/** On Hard, New campaign says it keeps one save (#248). */
+function showHardSave(): void {
+  const chosen = document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value;
+  (document.getElementById("start-hard-save") as HTMLElement).hidden = chosen === undefined || !DIFFICULTIES[chosen as Difficulty].singleSave;
+}
+for (const input of document.querySelectorAll<HTMLInputElement>('input[name="campaign-difficulty"]')) input.addEventListener("change", showHardSave);
 
 function closeStart(): void {
   startScreen.hidden = true;
@@ -256,7 +265,7 @@ function replaceStation(next: Station): void {
   station = next;
   document.body.classList.toggle("campaign", next.campaign !== null);
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
-    ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}`
+    ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}${keepsOneSave(next) ? " · one save" : ""}`
     : "Sandbox";
   banners.reset(next);
   notices.reset(next);
@@ -510,6 +519,7 @@ async function start(): Promise<void> {
   /** The HUD, panels, pop-ups and banners. */
   const renderPanels = (): void => {
     placeMessage();
+    showSaveControls(station);
     renderStatus(station);
     systems.render(station);
     renderEconomy(station);

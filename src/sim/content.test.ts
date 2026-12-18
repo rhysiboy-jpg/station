@@ -637,6 +637,8 @@ describe("costs and launches (rule L1)", () => {
     expect(s.crossingStrikes).toEqual(CROSSING.strikes);
     expect(SCRUBS.odds.easy).toBeLessThanOrEqual(SCRUBS.odds.standard);
     expect(FATIGUE.orbits.easy).toBeGreaterThanOrEqual(FATIGUE.orbits.standard);
+    // Only Hard keeps a single save (#248).
+    expect([e.singleSave, s.singleSave, h.singleSave]).toEqual([false, false, true]);
   });
 
   it("every orbit type is a multiplier on low Earth orbit, which is all ones; only geostationary draws Relay contracts (R27)", () => {
