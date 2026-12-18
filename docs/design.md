@@ -358,7 +358,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come**, from the arc and the first campaign build's "later" list: chapters 3 to 5 (wear, debris, damage and spare parts; controversial contracts and breakthroughs; greenhouse, harvester and workshop); partners; Easy and Hard; other orbits; long-stay crew effects (which would bring crew rotation back).
+**Still to come** (updated 2026-12-18; chapters 3 to 5 and the Partners as Blocs are built): chapter 6 (the Greenhouse, Harvester and Workshop, Partner unlocks), the Control centre, long-stay crew effects, scrubbed launches, Easy and Hard tuning, and geostationary orbit. See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -663,6 +663,21 @@ Built (#204): chapter 2 pacing. Chapter 2 was mostly fast-forwarding: 113 orbits
 - **The autopilot plays more like a player**, which the shorter campaign needed: it moves crew into an empty lab from wherever they are if the habitat is offline (it only looked in the habitat, so the racks went untended); it keeps 100 kg of spare parts through chapter 3 (60 wasn't enough to patch a large leak and two small ones from one debris pass); it patches small leaks first; it turns down controversial work from chapter 4, when interest is a milestone; and in chapter 5 it takes public interest where a reward offers the choice.
 - **Pace and money.** Chapters 1 and 2 are done by orbit 63 (was 119), chapter 3 by 112, chapter 4 by 154, and chapter 5 by 199, 45 orbits after chapter 4, with $206.5M: still under three module carriers (#203).
 
+## Chapter 6 and after (design session, 2026-12-18)
+
+Everything left in the design after chapter 5, settled before any tickets. Decided in rounds; later rounds fill in numbers.
+
+Round 1:
+
+- **Chapter 6, Self-sufficient, is the last chapter.** Completing it shows a **Campaign complete** screen with the run's record, then the player may carry on in **Free play**: the same station, no more milestones.
+- **Only supplies launches break self-sufficiency.** A launch carrying food, water, **Spare parts** or **Extinguishers** resets the count. Launches of crew, modules or equipment alone may still fly, so the player can still grow and rotate.
+- **Fatigue** arrives in chapter 6: it rises the longer crew stay aboard, past a threshold it slows their **Jobs**, and a **Crew rotation** clears it. One number, one effect, so rotation matters again without a health model.
+- **The Control centre** stays, as a chapter 6 **Unlock** developed like any other. It is a module that sets each system it reaches over the data network to Normal, Boost or Economy; Boost costs extra **Wear**. No per-crew skill bonus.
+- **Other orbits come after the first campaign.** Geostationary is the only new one, offered at New campaign once a campaign has been completed. Dawn-dusk, lunar orbit and Lagrange points stay deferred.
+- **Scrubbed launches**: weather or a technical fault slips a launch to the next window, with news; nothing is lost. Seeded like other causes: never on Easy, sometimes on Standard, more often on Hard, from chapter 2.
+- **Easy and Hard get one tuning pass after chapter 6**, measured by the autopilot on each difficulty: Easy is won with a wide margin, Standard stays as it is, Hard is won by the autopilot on at least one of the three seeds.
+- **Partner unlocks**: each **Bloc**'s Favoured **Standing** brings a discount on one chapter 6 unlock and one exclusive, better tier of a piece of equipment.
+
 ## Deferred
 
 Revisit after the prototype has been played:
@@ -672,6 +687,5 @@ Revisit after the prototype has been played:
 - Individual walking crew.
 - Hand-routed conduits, if shared networks feel too abstract.
 - A real name.
-- Launch delays, weather and scrubbed launches, for scenarios.
-- The **Control centre** (Normal, Boost, Economy), from chapter 3's slice 3c: revisit once chapter 5 has been played.
-- Long-stay crew effects (fatigue, health), which would give crew rotation a purpose beyond changing the mix of **Crew roles**.
+- Long-stay health effects beyond **Fatigue**.
+- Dawn-dusk sun-synchronous orbit, lunar orbit and Lagrange points.
