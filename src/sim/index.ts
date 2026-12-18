@@ -195,6 +195,7 @@ export { escalating, escalationGrounds, escalationWords, escalationTicksLeft, ne
 export { scrubRoll, scrubsPossible, stepScrubs } from "./scrubs";
 export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
+export { crewMembers, tidyCrew, type CrewMember, type CrewMemberReport } from "./crewRecords";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
 export { guideProgress } from "./guide";
 export { heldPieces } from "./hold";

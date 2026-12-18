@@ -2,6 +2,7 @@
 // a broken or hand-edited file is rejected with a clear message rather than
 // breaking the game. Undo history isn't saved: undo starts fresh after a load.
 import { openingIfMissed } from "./chapters";
+import { tidyCrew, type CrewMember } from "./crewRecords";
 import type { MoneyLine } from "./money";
 import {
   UNLOCKS,
@@ -104,7 +105,7 @@ export function loadStation(text: string): LoadResult {
   }
   try {
     // A campaign saved in chapter 3 before it existed gets its opening now (#159).
-    return { ok: true, station: openingIfMissed(readFile(file)) };
+    return { ok: true, station: openingIfMissed(tidyCrew(readFile(file))) };
   } catch (error) {
     if (error instanceof SaveError) return { ok: false, message: error.message };
     throw error;
@@ -363,7 +364,7 @@ const CAMPAIGN: Fields<Campaign> = {
       shape<Campaign["decisions"][number]>({
         id: wholeNumber,
         capsuleId: wholeNumber,
-        rotation: optional(shape<NonNullable<Campaign["decisions"][number]["rotation"]>>({ crew: wholeNumber, handoverUntil: wholeNumber, leaving: nullable(wholeNumber) })),
+        rotation: optional(shape<NonNullable<Campaign["decisions"][number]["rotation"]>>({ crew: wholeNumber, handoverUntil: wholeNumber, leaving: nullable(wholeNumber), goingHome: optional(list(wholeNumber)) })),
       }),
     ),
     () => [],
@@ -419,6 +420,9 @@ const CAMPAIGN: Fields<Campaign> = {
   strained: optional(list(text)),
   // Crew roles (#172): none in older saves; they start with chapter 5.
   roles: optional(shape<NonNullable<Campaign["roles"]>>({ scientists: wholeNumber, chosen: absentAs(boolean, () => false) })),
+  // Crew records (#235): none in older saves; each crew member gets a fresh one on loading.
+  members: absentAs(list(readMember), () => []),
+  nextMemberId: absentAs(wholeNumber, () => 1),
   // The Launch stand-down (#168): none in older saves.
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),
@@ -879,6 +883,18 @@ function readLaunch(value: unknown, field: string): LaunchOrder {
     ...(l.booked === undefined ? {} : { booked: wholeNumber(l.booked, `${field}.booked`) }),
     ...(l.credit === undefined ? {} : { credit: amount(l.credit, `${field}.credit`) }),
     ...(flag(l.scrubbed, `${field}.scrubbed`) ? { scrubbed: true } : {}),
+  };
+}
+
+function readMember(value: unknown, field: string): CrewMember {
+  const p = object(value, field);
+  const role = p.role;
+  if (role !== undefined && role !== "scientist" && role !== "engineer") fail(`Part of the save is broken: ${field}.role isn't a crew role.`);
+  return {
+    id: wholeNumber(p.id, `${field}.id`),
+    ...(role === undefined ? {} : { role }),
+    arrived: wholeNumber(p.arrived, `${field}.arrived`),
+    moduleId: wholeNumber(p.moduleId, `${field}.moduleId`),
   };
 }
 

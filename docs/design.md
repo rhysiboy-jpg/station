@@ -708,6 +708,8 @@ Round 3:
 
 Built (#234): **Scrubbed launches**, as rule R18. A launch reaching its window rolls once, from the seed and its own number: 10% on Standard, 20% on Hard (the campaign is still played on Standard; Easy doesn't exist yet, so "none on Easy" waits for it). A scrubbed launch flies at the next window with everything aboard and is marked "scrubbed once" in Launches; the planner says launches can slip whenever they can. In the three-seed playthrough only seed 2 changed: chapter 5 done by orbit 213 (was 208), 48 orbits after chapter 4, with $105.2M.
 
+Built (#235): **crew records** ([ADR 0009](adr/0009-crew-carry-a-record-each.md)), the prefactor for **Fatigue**. Each crew member in the campaign has a record (an id, a role once roles run, when they came aboard, their module) that follows the modules' counts; the longest aboard move or leave first. A rotation can name who goes home (`choose-going-home`); the picker for it comes with Fatigue. No change in play: the three-seed playthrough is unchanged.
+
 ## Deferred
 
 Revisit after the prototype has been played:

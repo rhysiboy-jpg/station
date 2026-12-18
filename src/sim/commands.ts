@@ -13,7 +13,7 @@ import {
   type MountRejection,
 } from "./equipment";
 import type { GridCell, Rotation } from "./geometry";
-import { decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
+import { chooseGoingHome, decideCrew, dockModule, sendShipHome, type DockRejection, type SendHomeRejection } from "./docking";
 import { developUnlock, type UnlockRejection } from "./unlocks";
 import { abandonContract, acceptContract } from "./contracts";
 import { decideComplication } from "./complications";
@@ -24,6 +24,7 @@ import { bookLaunch, cancelLaunch, type LaunchRejection, type Manifest } from ".
 import { checkPlacement, connectedToCore } from "./placement";
 import { networksOf } from "./networks";
 import { chooseRoles, engineersIn, rolesRun, scientistsIn, tidyRoles, type CrewRole, type RolesRejection } from "./roles";
+import { tidyCrew } from "./crewRecords";
 import { bedsOf, crewOf, crewRoomOf, isOffline, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { withoutLeftovers } from "./leftovers";
 
@@ -63,6 +64,8 @@ export type Command =
   | { type: "send-home"; moduleId: ModuleId }
   /** Campaign: after a crew capsule docks, keep the old escape vehicles (null) or send one home empty. */
   | { type: "decide-crew"; decisionId: number; sendHome: ModuleId | null }
+  /** Who goes home in a crew rotation (#235), by crew record. */
+  | { type: "choose-going-home"; decisionId: number; members: number[] }
   /** Campaign: take an offer from the contract board. */
   /** `reward` picks one of the offer's reward choices, by index; without it, the first. */
   | { type: "accept-contract"; offerId: number; reward?: number }
@@ -180,7 +183,8 @@ export function lockedFor(station: Station, type: Command["type"]): { reason: Re
 export function applyCommand(station: Station, command: Command): CommandResult {
   const result = applyOne(station, command);
   // Whatever moved crew, each module's scientists stay among its crew (#218).
-  return result.ok ? { ...result, station: tidyRoles(result.station) } : result;
+  // And the crew records follow the counts (#235).
+  return result.ok ? { ...result, station: tidyCrew(tidyRoles(result.station)) } : result;
 }
 
 function applyOne(station: Station, command: Command): CommandResult {
@@ -223,6 +227,8 @@ function applyOne(station: Station, command: Command): CommandResult {
       return withNothingDisplaced(sendShipHome(station, command.moduleId));
     case "decide-crew":
       return withNothingDisplaced(decideCrew(station, command.decisionId, command.sendHome));
+    case "choose-going-home":
+      return withNothingDisplaced(chooseGoingHome(station, command.decisionId, command.members));
     case "accept-contract":
       return withNothingDisplaced(acceptContract(station, command.offerId, command.reward));
     case "assign-experiment":

@@ -45,6 +45,7 @@ import { finishDevelopment, unlockReports, type Development, type UnlockReport }
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
 import { sendGuestsHome, sponsorArrivals } from "./hosting";
 import { stepScrubs } from "./scrubs";
+import { tidyCrew, type CrewMember } from "./crewRecords";
 import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
@@ -195,6 +196,9 @@ export interface CampaignState {
   strained?: string[];
   /** Crew roles (#172), from chapter 5: how many scientists in all, and whether the player has chosen. */
   roles?: RolesState;
+  /** Each crew member's record (#235, ADR 0009), kept in line with the modules' counts. */
+  members: CrewMember[];
+  nextMemberId: number;
 }
 
 /**
@@ -520,10 +524,12 @@ export function createCampaign(seed: number): Station {
       programmes: [],
       programmesEnded: [],
       cooled: [],
+      members: [],
+      nextMemberId: 1,
     },
   };
   const drawn = fillBoard(station, "first");
-  return { ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } };
+  return tidyCrew({ ...station, campaign: { ...(station.campaign as CampaignState), ...drawn, waterAtOrbitStart: waterAboard(station) } });
 }
 
 const clampInterest = (points: number) => Math.min(interest.max, Math.max(0, points));
@@ -714,6 +720,8 @@ const standDown: Stage = (station) => stepStandDown(station);
 
 /** Crew roles (#172): scientists stay where crew are, however the crew moved. */
 const roles: Stage = (station) => tidyRoles(station);
+/** Crew records follow the counts (#235): last, once everything that moves crew has. */
+const crew: Stage = (station) => tidyCrew(station);
 
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
 /** Each bloc's Breakthrough programme stays on the board (#174). */
@@ -727,7 +735,7 @@ const escalation: Stage = (station) => stepEscalation(station);
 /** Launches reaching their window may be scrubbed to the next one (#234). */
 const scrubs: Stage = (station) => stepScrubs(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles];
+const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, roles, crew];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -741,4 +749,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, arrivals, docking, supplies, orbitEnd, development, jobs, wear, fire, debris, chapters, crew } as const;
