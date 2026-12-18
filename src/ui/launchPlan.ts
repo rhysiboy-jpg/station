@@ -71,6 +71,8 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   protects: "Protection",
   // Grow lights (#237) are built in, never ordered: listed only to name a group.
   "grows-food": "Life support",
+  // The fabricator (#239) is built in too.
+  "makes-spares": "Life support",
 };
 const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Protection"];
 

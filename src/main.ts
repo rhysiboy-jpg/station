@@ -554,6 +554,9 @@ async function start(): Promise<void> {
       refit: (moduleId) => {
         if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
       },
+      makeExtinguisher: (moduleId) => {
+        if (run({ type: "queue-make-extinguisher", moduleId })) say("Queued: crew will make an extinguisher.");
+      },
       service: (moduleId, mount) => {
         if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
       },

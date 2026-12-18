@@ -266,6 +266,32 @@ export const MODULE_TYPES = {
     maxCrew: 0,
     heatCapacity: 1200,
   },
+  // The Workshop (#239): a small machine shop around its built-in fabricator, with room for one crew member to run it.
+  workshop: {
+    name: "Workshop",
+    short: "WKS",
+    width: 2,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 1, side: "south" },
+    ],
+    slots: 1,
+    builtIn: ["fabricator"],
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 75,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 1,
+    heatCapacity: 1200,
+  },
   truss: {
     name: "Truss segment",
     short: "TRUSS",
@@ -528,6 +554,8 @@ export interface EquipmentType {
   chapter?: number;
   /** Grow lights (#237): kg of food the crop they grow gives the hold each orbit, once it's grown. */
   foodPerOrbit?: number;
+  /** The fabricator (#239): kg of Spare parts it makes from as much Ore each orbit, while staffed. */
+  sparesPerOrbit?: number;
   /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
   builtIn?: true;
 }
@@ -582,6 +610,8 @@ export const EQUIPMENT_TYPES = {
   // A Greenhouse's grow lights (#237), built in: LED arrays over the crop, as on the ISS's Veggie but rack-sized.
   // The heaviest draw aboard. Their crop feeds 2 crew: 2 x 1.8 kg a day is 0.23 kg an orbit.
   "grow-lights": { name: "Grow lights", short: "GROW", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
+  // Built into the Workshop (#239): a 3D printer, mill and recycler for metal parts.
+  fabricator: { name: "Fabricator", short: "FAB", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -673,6 +703,8 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   "water-recycler": 30,
   // Built into the Greenhouse (#237).
   "grow-lights": 20,
+  // Built into the Workshop (#239).
+  fabricator: 20,
 };
 
 /**
@@ -784,6 +816,9 @@ export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 
  * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
  * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
  */
+/** The Workshop (#239, R22): Spare parts a "Make an extinguisher" job takes, in kg. Its rate is the fabricator's `sparesPerOrbit`. */
+export const WORKSHOP = { extinguisherSpares: 10 } as const;
+
 export const HARVESTER = { everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 } as const;
 
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
@@ -1260,6 +1295,8 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   shielding: { mass: 300, price: 3 },
   // Built into the Greenhouse (#237): what a replacement would cost, though it comes only with the module.
   "grow-lights": { mass: 400, price: 4 },
+  // Built into the Workshop (#239), likewise.
+  fabricator: { mass: 500, price: 6 },
 };
 
 /** Modules arrive on vehicles that can carry them (later). */
@@ -1273,6 +1310,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   lab: { mass: 14000, price: 80 },
   // The size of a lab, its racks planted (#237).
   greenhouse: { mass: 14000, price: 70 },
+  // A lab-sized machine shop (#239).
+  workshop: { mass: 12000, price: 60 },
   truss: { mass: 6000, price: 25 },
   // Like the ISS's Quest airlock, about 6 tonnes.
   airlock: { mass: 6000, price: 30 },
@@ -1301,7 +1340,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400, "make-extinguisher": 240 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;
@@ -1851,7 +1890,7 @@ export interface Unlock {
   equipment?: EquipmentTypeId;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -1917,6 +1956,15 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 35,
     orbits: 4,
   },
+  // Chapter 6 (#239): spare parts made aboard.
+  workshop: {
+    name: "Workshop",
+    description: "A module with a fabricator that turns the Harvester's ore into spare parts, about 5 kg an orbit, while a crew member works in it. It can make extinguishers too.",
+    chapter: 6,
+    price: 45,
+    orbits: 5,
+    module: "workshop",
+  },
 };
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
@@ -1962,6 +2010,8 @@ export type Milestone =
   | { kind: "harvested"; label: string }
   /** A first Harvester delivery (#238). */
   | { kind: "harvesterDelivered"; label: string }
+  /** First Spare parts made in a Workshop (#239). */
+  | { kind: "partsMade"; label: string }
   /**
    * Public interest held at this many points or more for this many orbits in a row (#176); with
    * `afterBreakthrough`, only once a Breakthrough is delivered (#203), so a chapter's opening rush doesn't count.
@@ -2113,11 +2163,13 @@ export const CHAPTERS: Chapter[] = [
     milestones: [
       { kind: "harvested", label: "Harvest a first crop from a Greenhouse" },
       { kind: "harvesterDelivered", label: "Take a first Harvester delivery" },
+      { kind: "partsMade", label: "Make a first spare part in a Workshop" },
     ],
     publicInterest: 10,
     guide: [
       { title: "Develop the Greenhouse", text: "Open Research and develop the Greenhouse. Then order one in the Launches planner, dock it and let crew hook it up. Give it power, cooling and water: its first crop takes 4 orbits." },
       { title: "Keep a port free", text: "Open Research and develop the Harvester. Every 6 orbits it brings water and ore: dock it at a free docking port when it asks, or after an orbit it leaves with nothing." },
+      { title: "Build a Workshop", text: "Open Research and develop the Workshop, then order, dock and hook it up. Move a crew member into it: with power and the Harvester's ore it makes spare parts, and extinguishers when asked." },
       { title: "Watch for Fatigue", text: "Click a module with crew: the inspector lists who is aboard and for how many orbits. Past the limit they're marked fatigued and their jobs go slower." },
       { title: "Rotate the tired", text: "In the Launches planner, add crew and tick Crew rotation. When they dock, the Crew rotation Decision lists the old crew, most fatigued first: pick who goes home." },
     ],

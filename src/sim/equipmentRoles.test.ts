@@ -25,6 +25,7 @@ describe("equipment roles", () => {
       shielding: ["protects"],
       "open-data-antenna": ["answers-disinformation"],
       "grow-lights": ["grows-food"],
+      fabricator: ["makes-spares"],
     });
   });
 

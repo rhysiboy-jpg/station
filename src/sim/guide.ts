@@ -41,10 +41,11 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
       (s.campaign?.breakthrough?.running?.step ?? 0) > 0 ||
       (s.campaign?.breakthrough?.delivered.length ?? 0) > 0,
   ],
-  // Chapter 6 (#236–#238): a Greenhouse joined, a first Harvester delivery, the first Fatigue, and a rotation ordered.
+  // Chapter 6 (#236–#239): a Greenhouse joined, a first Harvester delivery, a staffed Workshop, the first Fatigue, and a rotation ordered.
   [
     (s) => s.modules.some((m) => m.type === "greenhouse" && !m.attachment),
     (s) => (s.campaign?.harvester?.delivered ?? 0) > 0,
+    (s) => s.modules.some((m) => m.type === "workshop" && !m.attachment && m.crew > 0),
     (s) => s.campaign?.fatigueNoticed === true,
     (s) =>
       (s.campaign?.launches.some((l) => l.manifest.rotation) ?? false) ||

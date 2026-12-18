@@ -358,6 +358,10 @@ _Avoid_: Cutscene, mission text
 Reports of what the **Station** has done and how the world reacted, which explain every change in **Public interest**.
 _Avoid_: Log, feed (fine in UI text)
 
+**Fabricator**:
+The **Workshop**'s built-in **Equipment**: it turns **Ore** into **Spare parts** while someone works in the Workshop, and wears, fails and burns like any other piece, but comes only with the module.
+_Avoid_: 3D printer, machine
+
 **Greenhouse**:
 An unlockable **Module** that grows part of the crew's food, using water and power and making a little oxygen.
 _Avoid_: Farm, garden

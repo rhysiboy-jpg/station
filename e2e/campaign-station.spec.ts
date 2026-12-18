@@ -1070,3 +1070,20 @@ test("in chapter 6, Launches shows the Harvester waiting to dock, with its count
   await expect(launches.locator("[data-harvester]")).toContainText("Waiting to dock: it leaves in");
   await expect(launches).toContainText("Harvester");
 });
+
+test("in chapter 6, the inspector shows a Workshop at work, and queues an extinguisher from spare parts (#239)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  // A Workshop below the life support module with a crew member from the habitat, ore and spare parts in the hold.
+  const id = start.nextModuleId;
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 };
+  const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m));
+  const station: Station = { ...start, nextModuleId: id + 1, modules: [...modules, shop], campaign: { ...c, chapter: 6, fatigueSince: 0, cargo: { ...c.cargo, ore: 40, spares: 12 } } };
+  await load(page, station, "workshop.json");
+  await clickCell(page, 1, 6);
+  await expect(page.locator("#inspector h2")).toHaveText("Workshop");
+  await expect(page.locator("#inspector [data-workshop]")).toContainText("Making spare parts: 5 kg an orbit");
+  await expect(page.locator("#inspector")).toContainText("40 kg in the hold");
+  await page.locator("#inspector [data-make-extinguisher]").click();
+  await expect(await win(page, "jobs")).toContainText("Make an extinguisher in the workshop");
+});

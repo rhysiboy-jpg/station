@@ -67,6 +67,7 @@ export function describeJob(job: JobReport, moduleName: string): string {
   if (job.kind === "fight-fire") return `Fight the fire in the ${moduleName}`;
   if (job.kind === "refit") return `Refit the burnt-out ${moduleName}`;
   if (job.kind === "review") return `Independent review, in the ${moduleName}`;
+  if (job.kind === "make-extinguisher") return `Make an extinguisher in the ${moduleName}`;
   // A service in the hold (#230), done inside the module crew work in.
   if (job.kind === "service" && !job.mount) return `Service the ${job.equipment ? equipmentName(job.equipment) : "equipment"} from the hold, in the ${moduleName}`;
   if (job.kind === "repair" || job.kind === "service") {

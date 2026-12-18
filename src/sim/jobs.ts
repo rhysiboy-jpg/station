@@ -6,7 +6,7 @@
 // Campaign only.
 import { blocOf } from "./blocs";
 import { moneyMoved } from "./money";
-import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentType, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORLD, type EquipmentTypeId } from "./content";
+import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentType, isSpacecraft, JOB_TICKS, MODULE_TYPES, PATCH_SPARES, REFIT_SPARES, REPAIR_SPARES, ROBOTIC_ARM, SERVICE_SPARES, SPACEWALK, WORKSHOP, WORLD, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
 import type { CargoHold } from "./campaign";
@@ -18,10 +18,11 @@ import { isUpkeep, rolesRun, scientistsIn } from "./roles";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 import { remembered } from "./memo";
 import type { CrewMember } from "./crewRecords";
+import { isWorkshop } from "./workshop";
 import { fatigueOrbits, fatigueRuns, isFatigued } from "./fatigue";
 
 /** Find leak and Patch (#156): crew search a module for a hidden Leak, and patch a found one with Spare parts. */
-export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit" | "review";
+export type JobKind = "install" | "removal" | "hook-up" | "unload" | "find-leak" | "patch" | "repair" | "service" | "fight-fire" | "refit" | "review" | "make-extinguisher";
 
 export interface Job {
   id: number;
@@ -641,6 +642,22 @@ export function queueReview(station: Station): Result {
   return addJob(paid, { kind: "review", moduleId: where.id, duration: JOB_TICKS.review, money: fee }, c.cargo);
 }
 
+/**
+ * Queues making an extinguisher in a Workshop (#239): inside work there, taking
+ * its Spare parts from the hold now and putting an Extinguisher in it when done.
+ */
+export function queueMakeExtinguisher(station: Station, moduleId: ModuleId): Result {
+  const c = station.campaign;
+  if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
+  const m = station.modules.find((x) => x.id === moduleId);
+  if (!m || !isWorkshop(m)) return refuse("no-such-module", "Extinguishers are made in a Workshop.");
+  if (m.attachment) return refuse("hook-up-needed", "The Workshop needs its hook-up first.");
+  const held = c.cargo.spares ?? 0;
+  const needed = WORKSHOP.extinguisherSpares;
+  if (held < needed) return refuse("no-spares", `An extinguisher takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg.`);
+  return addJob(station, { kind: "make-extinguisher", moduleId, duration: JOB_TICKS["make-extinguisher"], spares: needed }, { ...c.cargo, spares: held - needed });
+}
+
 /** Drops the jobs on a module that's leaving, giving back what they took: parts, spares, extinguishers and fees (#221). */
 export function dropJobsOn(c: NonNullable<Station["campaign"]>, moduleId: ModuleId): NonNullable<Station["campaign"]> {
   const dropped = c.jobs.filter((j) => j.moduleId === moduleId);
@@ -819,6 +836,12 @@ export function stepJobs(before: Station, after: Station): Station {
       // Reviewed (#201): the station's name is cleared for the rest of the spell.
       reviewed = true;
       news.push({ tick: after.tick, text: "The independent review clears the station's name: its work for the bloc under scrutiny costs no more interest while it lasts.", change: 0 });
+      continue;
+    }
+    if (job.kind === "make-extinguisher") {
+      // Made (#239): one more in the hold.
+      extinguishers += 1;
+      news.push({ tick: after.tick, text: "The Workshop has made an extinguisher: it's in the hold.", change: 0 });
       continue;
     }
     if (job.kind === "service" && !job.mount) {

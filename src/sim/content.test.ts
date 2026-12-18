@@ -36,6 +36,7 @@ import {
   FATIGUE,
   GREENHOUSE,
   HARVESTER,
+  WORKSHOP,
   SMOKE,
   EXTINGUISHER,
   LAUNCH_WINDOW_ORBITS,
@@ -73,6 +74,7 @@ const ROLES = {
   protection: { fields: ["shields"], mount: "external", priority: 1 },
   publicity: { fields: ["answersDisinformation"], mount: "external", priority: 4 },
   growing: { fields: ["foodPerOrbit"], mount: "internal", priority: 2 },
+  making: { fields: ["sparesPerOrbit"], mount: "internal", priority: 2 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {
@@ -141,7 +143,8 @@ describe.each(modules)("module %s", (_id, type) => {
   it("M3: pressurised if and only if it has volume, crew room and fans", () => {
     expect(type.volume > 0).toBe(type.pressurised);
     // ...except a module its built-in equipment fills (the Greenhouse, #237): pressurised, with no crew room.
-    expect(type.maxCrew > 0).toBe(type.pressurised && !type.builtIn);
+    if (!type.pressurised) expect(type.maxCrew).toBe(0);
+    if (type.pressurised && type.maxCrew === 0) expect(type.builtIn).toBeDefined();
     expect(type.capacity.air > 0).toBe(type.pressurised);
   });
 
@@ -474,6 +477,17 @@ describe("the Harvester (rule R21)", () => {
     expect(UNLOCKS.harvester.module).toBeUndefined();
     expect(HARVESTER).toEqual({ everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 });
     expect(CHAPTERS[5]?.milestones[1]).toMatchObject({ kind: "harvesterDelivered" });
+  });
+});
+
+describe("the Workshop (rule R22)", () => {
+  it("is a chapter 6 unlock with one crew place whose built-in fabricator makes 5 kg of parts an orbit; an extinguisher takes 10 kg", () => {
+    expect(UNLOCKS.workshop).toMatchObject({ chapter: 6, module: "workshop" });
+    expect(MODULE_TYPES.workshop.maxCrew).toBe(1);
+    expect(MODULE_TYPES.workshop.builtIn).toEqual(["fabricator"]);
+    expect(EQUIPMENT_TYPES.fabricator.sparesPerOrbit).toBe(5);
+    expect(WORKSHOP.extinguisherSpares).toBe(10);
+    expect(CHAPTERS[5]?.milestones[2]).toMatchObject({ kind: "partsMade" });
   });
 });
 

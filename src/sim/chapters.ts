@@ -68,6 +68,8 @@ function meets(station: Station, m: Milestone): boolean {
       return (c.harvests ?? 0) > 0;
     case "harvesterDelivered":
       return (c.harvester?.delivered ?? 0) > 0;
+    case "partsMade":
+      return (c.partsMade ?? 0) > 0;
     case "blocFavoured":
       return BLOC_IDS.some((b) => blocFavoured(c, b));
     case "publicInterest":

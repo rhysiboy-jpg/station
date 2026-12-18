@@ -716,6 +716,8 @@ Built (#237): the **Greenhouse**, as rule R20, a chapter 6 unlock ($40M, 5 orbit
 
 Built (#238): the **Harvester**, as rule R21, a chapter 6 unlock with no module ($35M, 4 orbits). From when it's developed, every 6 orbits it arrives as an uncrewed craft waiting for the player to dock it at a free **Docking port**, like a cargo ship; docked, its 60 kg of water and 40 kg of **Ore** go to the hold at once and it leaves shortly after. Left waiting an orbit, it leaves without delivering, with news. Launches shows its next visit and deliveries so far, and warns when no port is free; the Money window shows Ore in the hold. Chapter 6's second milestone is the first delivery. Every chapter's guided steps now have a check for being done (chapter 6's were missing), tested.
 
+Built (#239): the **Workshop**, as rule R22, a chapter 6 unlock ($45M, 5 orbits). A 2×2 pressurised module with one crew place whose single slot holds its built-in **Fabricator** (2 kW, E12). While the fabricator runs and someone is in it, it turns **Ore** from the hold into **Spare parts**, kg for kg, 5 kg an orbit; the inspector shows what it's making, the ore left (and how many orbits of work that is) and why it has stopped. "Make an extinguisher" in its inspector queues a half-orbit job that takes 10 kg of Spare parts now (back if cancelled) and puts an **Extinguisher** in the hold. Chapter 6's third milestone is the first spare part made, with a guide step "Build a Workshop" (done once one is joined with someone in it).
+
 ## Deferred
 
 Revisit after the prototype has been played:

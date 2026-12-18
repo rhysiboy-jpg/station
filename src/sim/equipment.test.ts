@@ -46,6 +46,7 @@ describe("equipment types", () => {
       "open-data-antenna": "external",
       // Built into the Greenhouse (#237).
       "grow-lights": "internal",
+      fabricator: "internal",
     });
   });
 });

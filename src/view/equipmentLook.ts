@@ -26,6 +26,8 @@ const ROLE_COLOUR: Record<EquipmentRole, number> = {
   "answers-disinformation": 0x9fe35a,
   // Grow lights (#237): the violet-pink of horticultural LEDs, inside a Greenhouse.
   "grows-food": 0xe07bd8,
+  // The fabricator (#239): machine-tool teal (copper sat too close to the warning yellow, R4).
+  "makes-spares": 0x5fb3b3,
 };
 
 export function equipmentLook(id: EquipmentTypeId): EquipmentLook {

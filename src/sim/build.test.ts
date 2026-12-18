@@ -4,7 +4,7 @@ import { MODULE_TYPES } from "./index";
 describe("module types", () => {
   it("include the six prototype modules, and the campaign's airlock module, escape vehicle, cargo ship, visiting payload, docking hub and docking node, and the Greenhouse (#237)", () => {
     expect(Object.keys(MODULE_TYPES).sort()).toEqual(
-      ["airlock", "cargo-ship", "core-node", "corridor", "crew-vehicle", "docking-hub", "docking-node", "expandable", "greenhouse", "habitat", "lab", "large-payload", "life-support", "payload", "truss"].sort(),
+      ["airlock", "cargo-ship", "core-node", "corridor", "crew-vehicle", "docking-hub", "docking-node", "expandable", "greenhouse", "habitat", "lab", "large-payload", "life-support", "payload", "truss", "workshop"].sort(),
     );
   });
 

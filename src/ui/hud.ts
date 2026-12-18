@@ -6,6 +6,7 @@ import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import { crewLine } from "./fatigueText";
 import { cropLines } from "./cropText";
+import { workshopLines } from "./workshopText";
 import {
   o2Level,
   mountKey,
@@ -59,6 +60,8 @@ import {
   rolesRun,
   crewFatigueIn,
   cropReading,
+  workshopReading,
+  WORKSHOP,
   scientistsIn,
   type CrewRole,
 } from "../sim";
@@ -229,6 +232,8 @@ export interface InspectorActions {
   /** Queue fighting a fire (#165). */
   fightFire(moduleId: ModuleId): void;
   refit(moduleId: ModuleId): void;
+  /** Queue making an extinguisher in a Workshop (#239). */
+  makeExtinguisher(moduleId: ModuleId): void;
   /** Queue servicing worn equipment (#164). */
   service(moduleId: ModuleId, mount: MountRef): void;
   /** Say why something can't be done, next to the control the player tried. */
@@ -268,6 +273,19 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       `<h3>Crop</h3><dl class="totals"><dt>Crop</dt><dd data-crop class="${crop.state === "stopped" ? "bad" : ""}">${esc(lines.state)}</dd>` +
         `<dt>Food</dt><dd>${esc(lines.food)}</dd></dl>` +
         (lines.warn ? `<p class="small bad">${esc(lines.warn)}</p>` : ""),
+    );
+  }
+  // A Workshop's making (#239).
+  const shop = workshopReading(station, module.id);
+  if (shop) {
+    const lines = workshopLines(shop);
+    const held = station.campaign?.cargo.spares ?? 0;
+    const need = WORKSHOP.extinguisherSpares;
+    html.push(
+      `<h3>Workshop</h3><dl class="totals"><dt>Making</dt><dd data-workshop class="${shop.making ? "" : "bad"}">${esc(lines.state)}</dd>` +
+        `<dt>Ore</dt><dd>${esc(lines.ore)}</dd></dl>` +
+        `<button type="button" data-make-extinguisher ${held < need ? attrs({ why: `An extinguisher takes ${need} kg of spare parts, and the hold has ${Math.floor(held)} kg.` }) : ""}>Make an extinguisher</button>` +
+        `<p class="small muted">Takes ${need} kg of spare parts.</p>`,
     );
   }
   if (failure && (failure.offline || failure.level !== "ok")) {
@@ -456,6 +474,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         if (j.kind === "fight-fire") return "fighting a fire";
         if (j.kind === "refit") return "refitting a module";
         if (j.kind === "review") return "on the independent review";
+        if (j.kind === "make-extinguisher") return "making an extinguisher";
         if (j.kind === "repair" || j.kind === "service") {
           return `${j.spacewalk ? "spacewalk: " : ""}${j.kind === "repair" ? "repairing" : "servicing"} ${j.equipment ? equipmentName(j.equipment) : "equipment"}`;
         }
@@ -626,6 +645,7 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
   if (d.sendHome !== undefined) return actions.sendHome(moduleId);
   if (d.fightFire !== undefined) return actions.fightFire(moduleId);
   if (d.refit !== undefined) return actions.refit(moduleId);
+  if (d.makeExtinguisher !== undefined) return actions.makeExtinguisher(moduleId);
   if (d.leakJob !== undefined) return actions.leakJob(moduleId, d.leakJob as "find-leak" | "patch");
   if (d.repair !== undefined) return actions.repair(moduleId, mountIn(d.repair));
   if (d.service !== undefined) return actions.service(moduleId, mountIn(d.service));

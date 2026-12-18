@@ -32,6 +32,7 @@ describe("equipment looks", () => {
       "open-data-antenna": 0x9fe35a,
       // Grow lights (#237): horticultural violet-pink.
       "grow-lights": 0xe07bd8,
+      fabricator: 0x5fb3b3,
     });
     expect(equipmentLook("open-data-antenna").shape).toBe("dish");
     expect(equipmentLook("shielding").shape).toBe("plate");

@@ -433,6 +433,8 @@ const CAMPAIGN: Fields<Campaign> = {
   // Greenhouses (#237): none before chapter 6.
   crops: optional(recordOf(shape<Crop>({ grown: wholeNumber, dry: wholeNumber }))),
   harvests: optional(wholeNumber),
+  // Workshops (#239).
+  partsMade: optional(amount),
   // The Harvester (#238): none until it's developed.
   harvester: optional(shape<NonNullable<CampaignState["harvester"]>>({ nextAt: wholeNumber, delivered: wholeNumber })),
   // The Launch stand-down (#168): none in older saves.

@@ -87,6 +87,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R21. The Harvester** (#238) is in data (`HARVESTER`), never in code. It's a chapter 6 **Unlock** with no module, developed for **Money**. From the moment it's developed it arrives every `HARVESTER.everyOrbits` (6) orbits, an uncrewed craft waiting like any spacecraft for the player to dock it at a free **Docking port**. Docked, its `HARVESTER.water` (60 kg of water, as ice) and `HARVESTER.ore` (40 kg of **Ore**) go to the **Cargo hold** at once, and it leaves shortly after. Left waiting `HARVESTER.waitOrbits` (1) orbit, it leaves without delivering, with news. Its deliveries come from space, never from Earth: they're never a supplies launch. **[tested]**
 
+**R22. The Workshop** (#239) is in data (`WORKSHOP`, the `workshop` module and its built-in `fabricator`), never in code. It's a chapter 6 **Unlock**, developed for **Money**, then launched, docked and hooked up like any module. It has one crew place, and its one slot holds its **Fabricator**, a built-in piece of **Equipment** (E12) that wears, fails, catches fire and is serviced like any other. While the fabricator runs and someone is in the Workshop, it turns **Ore** from the **Cargo hold** into **Spare parts**, kg for kg, `sparesPerOrbit` (5 kg) an orbit; with no ore, no power or nobody in it, it stops and the inspector says why. "Make an extinguisher" is a **Job** in a Workshop that takes `WORKSHOP.extinguisherSpares` (10 kg) of Spare parts from the hold when queued and puts one **Extinguisher** in the hold when done. **[tested]**
+
 ## Modules
 
 | Rule | |
@@ -124,6 +126,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | protection | `shields` (share of **Debris strikes** it stops doing damage, 0 to 1) | external | 1 | shielding |
 | publicity | `answersDisinformation` (share of **Disinformation**'s drain it stops while working, 0 to 1) | external | 4 | open-data antenna |
 | growing | `foodPerOrbit` (kg of food a crop gives the hold each orbit) | internal | 2 | grow lights (built in) |
+| making | `sparesPerOrbit` (kg of Spare parts made from as much Ore each orbit) | internal | 2 | fabricator (built in) |
 
 | Rule | |
 |---|---|
