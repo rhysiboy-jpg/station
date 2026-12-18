@@ -1,14 +1,15 @@
 // Disturbance (#146): what upsets a lab's experiments. A spacecraft docking,
 // unloading or waiting to undock at a port on the lab or on a module joined to
 // it; a spacewalk going out from the lab or a module joined to it; or a
-// crowded lab (its crew room full). A disturbed tick is a bad tick for every
+// crowded lab (its crew room full); an Exercise kit in use in the lab or a
+// module joined to it (#254). A disturbed tick is a bad tick for every
 // experiment in the lab. Campaign only.
-import { isSpacecraft, MODULE_TYPES } from "./content";
+import { EQUIPMENT_TYPES, isSpacecraft, MODULE_TYPES, type EquipmentType } from "./content";
 import { activeSpacewalkAirlocks, jobsWorked } from "./jobs";
 import { connectionsOf } from "./placement";
-import type { ModuleId, PlacedModule, Station } from "./station";
+import { crewOf, type ModuleId, type PlacedModule, type Station } from "./station";
 
-export type DisturbanceCause = "docking" | "unloading" | "undocking" | "spacewalk" | "crowded";
+export type DisturbanceCause = "docking" | "unloading" | "undocking" | "spacewalk" | "crowded" | "exercise";
 
 /** Why a lab is disturbed: the cause, and the words an experiment card shows. */
 export interface Disturbance {
@@ -52,6 +53,13 @@ export function labDisturbance(station: Station, labId: ModuleId): Disturbance |
   for (const airlock of activeSpacewalkAirlocks(station)) {
     if (airlock === labId) return { cause: "spacewalk", text: "a spacewalk going out from the lab" };
     if (near.has(airlock)) return { cause: "spacewalk", text: "a spacewalk going out next door" };
+  }
+  // An Exercise kit in use (#254) shakes its module: the lab it's in, or a lab joined to its module.
+  // In use means fitted in a module that's hooked up, online and has crew aboard the station.
+  if (crewOf(station.modules) > 0) {
+    const inUse = (m: PlacedModule) => !m.attachment && !station.offline.includes(m.id) && m.slots.some((s) => s !== null && (EQUIPMENT_TYPES[s] as EquipmentType).exercisesCrew !== undefined);
+    if (inUse(lab)) return { cause: "exercise", text: "exercise in the lab" };
+    if (station.modules.some((m) => near.has(m.id) && inUse(m))) return { cause: "exercise", text: "exercise next door" };
   }
   const room = MODULE_TYPES[lab.type].maxCrew;
   if (room > 0 && lab.crew >= room) return { cause: "crowded", text: `the lab is crowded: ${lab.crew} of ${room} crew` };

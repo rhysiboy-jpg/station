@@ -82,6 +82,7 @@ const ROLES = {
   publicity: { fields: ["answersDisinformation"], mount: "external", priority: 4 },
   growing: { fields: ["foodPerOrbit"], mount: "internal", priority: 2 },
   making: { fields: ["sparesPerOrbit"], mount: "internal", priority: 2 },
+  fitness: { fields: ["exercisesCrew"], mount: "internal", priority: 4 },
 } as const;
 
 function roleOf(type: EquipmentType): keyof typeof ROLES {

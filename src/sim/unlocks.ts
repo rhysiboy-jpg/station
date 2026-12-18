@@ -36,6 +36,8 @@ export function unlockStatus(station: Station, id: UnlockId): UnlockStatus {
   if (c.developed.includes(id)) return "developed";
   if (c.developing.some((d) => d.id === id)) return "developing";
   if (c.chapter < u.chapter) return "locked";
+  // Free play's unlocks (#254) wait for the player to carry on.
+  if (u.freePlay && !c.late) return "locked";
   // A Partner exclusive (#241) waits for its bloc at Favoured.
   if (u.bloc && !blocFavoured(c, u.bloc)) return "locked";
   return instant(u) ? "developed" : "available";

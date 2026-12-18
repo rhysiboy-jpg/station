@@ -73,6 +73,8 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   "grows-food": "Life support",
   // The fabricator (#239) is built in too.
   "makes-spares": "Life support",
+  // The Exercise kit (#254) keeps the crew going, like life support.
+  "keeps-fit": "Life support",
 };
 const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Protection"];
 

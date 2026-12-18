@@ -799,7 +799,7 @@ const roles: Stage = (station) => tidyRoles(station);
 /** Crew records follow the counts (#235): last, once everything that moves crew has. */
 const crew: Stage = (station) => tidyCrew(station);
 /** Fatigue's first news (#236), once the records are in line. */
-const fatigue: Stage = (station) => stepFatigue(station);
+const fatigue: Stage = (station, { power }) => stepFatigue(station, power);
 /** Greenhouses grow, harvest into the hold or lose their crop (#237), after the crew have eaten. */
 const greenhouses: Stage = (station, { power }) => stepGreenhouses(station, power);
 /** The Harvester's schedule (#238): it arrives, or gives up waiting for a port. */

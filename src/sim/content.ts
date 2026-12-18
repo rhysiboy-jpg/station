@@ -582,6 +582,8 @@ export interface EquipmentType {
   foodPerOrbit?: number;
   /** The fabricator (#239): kg of Spare parts it makes from as much Ore each orbit, while staffed. */
   sparesPerOrbit?: number;
+  /** The Exercise kit (#254): how many crew one kit keeps fit, while it runs. */
+  exercisesCrew?: number;
   /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
   builtIn?: true;
   /** How fast it wears against a standard piece (#241): Hardened life support wears at half. Absent is 1. */
@@ -663,6 +665,9 @@ export const EQUIPMENT_TYPES = {
   "grow-lights": { name: "Grow lights", short: "GROW", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
   // Built into the Workshop (#239): a 3D printer, mill and recycler for metal parts.
   fabricator: { name: "Fabricator", short: "FAB", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
+  // An Exercise kit (#254), from Free play once developed: a treadmill, a cycle and a resistance rig, like the
+  // ISS's T2, CEVIS and ARED in one rack. Each keeps 3 crew fit; it shakes the module, so it upsets labs nearby.
+  "exercise-kit": { name: "Exercise kit", shortName: "Exercise", short: "GYM", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -759,6 +764,8 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   // Partner exclusives (#241), as the pieces they improve on.
   "closed-loop-recycler": 30,
   "hardened-life-support": 30,
+  // Free play (#254): moving parts, so it wears sooner than a rack.
+  "exercise-kit": 20,
 };
 
 /**
@@ -919,8 +926,8 @@ export const BLOCS: Record<BlocId, Bloc> = {
  * difficulty and orbit. Each is judged on one reading: met once it reaches `target` (held for `heldOrbits` orbits,
  * if it has them). Meeting one moves public interest by `publicInterest`, with its `news`, and pays no money.
  */
-export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered";
-export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it";
+export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered" | "crewRested";
+export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it" | "well-rested";
 export interface Ambition {
   id: AmbitionId;
   name: string;
@@ -980,6 +987,16 @@ export const AMBITIONS: readonly Ambition[] = [
     publicInterest: 10,
     news: "Weathered it: a whole debris season, and not one module went offline. Insurers take note.",
   },
+  {
+    id: "well-rested",
+    name: "Well rested",
+    goal: "50 orbits in a row with no crew fatigued.",
+    reading: "crewRested",
+    target: 1,
+    heldOrbits: 50,
+    publicInterest: 10,
+    news: "Well rested: fifty orbits and nobody aboard worn out. Doctors call it a model for long stays.",
+  },
 ];
 
 /**
@@ -1027,6 +1044,9 @@ export const ERAS: { orbits: number; warningOrbits: number; gapOrbits: { min: nu
     },
   ],
 };
+
+/** The Exercise kit (#254, R30): Fatigue's rate while kits keep everyone aboard fit. */
+export const EXERCISE = { fatigueRate: 0.75 } as const;
 
 /** Partner unlocks (#241, R24): what a Favoured bloc takes off its discounted unlock, as a share of the price. */
 export const PARTNER = { discount: 0.5 } as const;
@@ -1628,6 +1648,7 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "grow-lights": { mass: 400, price: 4 },
   // Built into the Workshop (#239), likewise.
   fabricator: { mass: 500, price: 6 },
+  "exercise-kit": { mass: 300, price: 2 },
   // Partner exclusives (#241): dearer than the pieces they improve on.
   "closed-loop-recycler": { mass: 550, price: 8 },
   "hardened-life-support": { mass: 600, price: 8 },
@@ -2226,9 +2247,11 @@ export interface Unlock {
   equipment?: EquipmentTypeId;
   /** A Partner exclusive (#241, R24): developable only while this bloc is Favoured. */
   bloc?: BlocId;
+  /** Free play's (#254): available only once the player has carried on in Free play. */
+  freePlay?: true;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -2330,6 +2353,16 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     orbits: 4,
     equipment: "hardened-life-support",
     bloc: "talon",
+  },
+  // Free play (#254): for the long stays ahead.
+  "exercise-kit": {
+    name: "Exercise kit",
+    description: "Equipment for one slot that keeps 3 crew fit. With enough kits for everyone aboard, Fatigue comes at 0.75×. It shakes its module: labs in it or joined to it are disturbed.",
+    chapter: 6,
+    price: 20,
+    orbits: 3,
+    equipment: "exercise-kit",
+    freePlay: true,
   },
 };
 

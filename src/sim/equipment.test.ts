@@ -49,6 +49,8 @@ describe("equipment types", () => {
       fabricator: "internal",
       "closed-loop-recycler": "internal",
       "hardened-life-support": "internal",
+      // Free play (#254).
+      "exercise-kit": "internal",
     });
   });
 });

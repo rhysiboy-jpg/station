@@ -967,6 +967,8 @@ function readMember(value: unknown, field: string): CrewMember {
     ...(role === undefined ? {} : { role }),
     arrived: wholeNumber(p.arrived, `${field}.arrived`),
     moduleId: wholeNumber(p.moduleId, `${field}.moduleId`),
+    // Rest from exercise (#254): none in older saves.
+    ...(p.rest === undefined ? {} : { rest: amount(p.rest, `${field}.rest`) }),
   };
 }
 

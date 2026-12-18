@@ -145,6 +145,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   ORBITS,
   AMBITIONS,
   ERAS,
+  EXERCISE,
 } from "./content";
 export type {
   ModuleType,
@@ -219,7 +220,7 @@ export { isWorkshop, sparesPerOrbitOf, stepWorkshops, whyNotMaking, workshopRead
 export { carriesSupplies, resetsRun, runMilestone, runOrbits, runWaitsFor, stepRun } from "./selfSufficient";
 export { controlReaches, hasControlled, isControlled, modeOf, modeReading, setMode, whyNotControlled, type ModeReading, type RunMode } from "./controlCentre";
 export { cropReading, foodPerOrbitOf, stepGreenhouses, whyNotGrowing, type Crop, type CropReading } from "./greenhouse";
-export { crewFatigueIn, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";
+export { crewFatigueIn, exerciseNow, fatigueRate, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
 export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";

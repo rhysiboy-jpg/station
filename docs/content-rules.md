@@ -103,6 +103,8 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 **R29. Eras** (#253) are in data (`ERAS`), never in code: in **Free play** only, stretches of 50 orbits that each change one thing, announced 10 orbits ahead in news and Mission, with quiet gaps of 0 to 20 orbits between them. They're drawn in a seeded order, each pass through the deck shuffled from the campaign's seed and never the same era twice in a row; they rotate and never stack. Each era holds one lever as a multiplier against no era, applied on top of the **Difficulty**'s and the orbit type's where those already apply: a launch vehicle's price (a **launch boom**, 0.7×, or **slump**, 1.4×), one **Bloc**'s contract pay, drawn with the era (1.5×), the pace of paced **Debris strikes** (a **debris season**, 2×), experiments' pay against other contracts' (a **science rush**, 2× and 0.8×), or a **supply strike**: no cargo launch (one with no crew aboard) flies for 8 orbits from the era's 21st, the planner refusing to book one with the reason, and a cargo launch reaching its window then waits for the first window after. Pay is set when an offer is drawn, so a running contract keeps the pay it was accepted at. **Easy** leaves out the debris season and the supply strike. A debris season with no module going offline is weathered, for the **Weathered it** Ambition. A station already in Free play gets its first era 10 orbits after loading. **[tested]**
 
+**R30. The Exercise kit** (#254) is in data (the `exercise-kit` equipment and **Unlock**, and `EXERCISE`), never in code: **Free play**'s first Unlock (marked `freePlay`), listed in Research only once the player carries on, so chapter 6 stays as tuned. It takes one internal slot, draws 0.6 kW (its heat warms its module, E6), sheds with science (tier 4), and wears and is serviced like any other piece. Each kit running keeps `exercisesCrew` (3) crew fit; with enough running for everyone aboard, every crew member's **Fatigue** count goes up at `EXERCISE.fatigueRate` (0.75×) instead of the full rate, and the inspector says so. Too few kits help no one. A kit in use (fitted in a module that's hooked up and online, with crew aboard) disturbs the lab it's fitted in, or any lab joined to its module, with the cause "exercise": the gym belongs away from the labs. A module full of kits is a gym; there is no gym module. **[tested]**
+
 ## Modules
 
 | Rule | |
@@ -141,6 +143,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | publicity | `answersDisinformation` (share of **Disinformation**'s drain it stops while working, 0 to 1) | external | 4 | open-data antenna |
 | growing | `foodPerOrbit` (kg of food a crop gives the hold each orbit) | internal | 2 | grow lights (built in) |
 | making | `sparesPerOrbit` (kg of Spare parts made from as much Ore each orbit) | internal | 2 | fabricator (built in) |
+| fitness | `exercisesCrew` (crew one kit keeps fit while it runs) | internal | 4 | exercise kit |
 
 | Rule | |
 |---|---|

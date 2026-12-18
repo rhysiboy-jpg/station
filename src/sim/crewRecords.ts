@@ -20,6 +20,8 @@ export interface CrewMember {
   arrived: number;
   /** The module they're in. */
   moduleId: ModuleId;
+  /** Ticks taken off their Fatigue count by rest (#254): exercise slows it. Absent is none. */
+  rest?: number;
 }
 
 /** A module's crew places by role: scientists and engineers once roles run, otherwise just crew. */

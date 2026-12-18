@@ -4,7 +4,7 @@ import { setText } from "./setText";
 import { heatWhy } from "./contractCards";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
-import { crewLine } from "./fatigueText";
+import { crewLine, exerciseLine } from "./fatigueText";
 import { cropLines } from "./cropText";
 import { workshopLines } from "./workshopText";
 import { MODE_NAMES, modeEffect, modeLine } from "./modeText";
@@ -60,6 +60,7 @@ import {
   engineersIn,
   rolesRun,
   crewFatigueIn,
+  exerciseNow,
   cropReading,
   workshopReading,
   modeReading,
@@ -457,6 +458,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const aboard = crewFatigueIn(station, module.id);
     if (aboard.length > 0) {
       html.push(`<dt>Aboard</dt><dd data-crew-roster>${aboard.map((p) => `<div${p.fatigued ? ' class="fatigued"' : ""}>${esc(crewLine(p))}</div>`).join("")}</dd>`);
+      // Exercise kits (#254): enough for everyone slows Fatigue.
+      const exercise = exerciseLine(exerciseNow(station, stationReadings(station).power));
+      if (exercise) html.push(`<dt>Exercise</dt><dd data-exercise>${esc(exercise)}</dd>`);
     }
     if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.

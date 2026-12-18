@@ -8,6 +8,7 @@ import { AMBITIONS, type Ambition, type AmbitionId, type AmbitionReading } from 
 import { BLOC_IDS, blocStanding, blocsRun } from "./blocs";
 import { moveInterest } from "./interest";
 import { eraDeck, newEras, type EraState } from "./eras";
+import { isFatigued } from "./fatigue";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
 import { crewOf, type Station } from "./station";
@@ -68,6 +69,8 @@ function reading(station: Station, power: PowerReport, r: AmbitionReading): numb
       return blocsRun(c) ? BLOC_IDS.filter((b) => blocStanding(c, b) >= 1).length : 0;
     case "debrisSeasonsWeathered":
       return c.late.eras?.weathered ?? 0;
+    case "crewRested":
+      return crewOf(station.modules) > 0 && !c.members.some((p) => isFatigued(station, p)) ? 1 : 0;
   }
 }
 
@@ -87,6 +90,11 @@ function progressWords(station: Station, power: PowerReport, a: Ambition): strin
       return `${value} of ${a.target} orbits without supplies from Earth`;
     case "blocsTrusted":
       return value < a.target ? `${value} of ${a.target} blocs at trusted or better` : `${heldOrbits(station, a)} of ${a.heldOrbits ?? 0} orbits held`;
+    case "crewRested": {
+      const tired = station.campaign?.members.filter((p) => isFatigued(station, p)).length ?? 0;
+      if (tired > 0) return `${tired} crew fatigued`;
+      return value < a.target ? "no crew aboard" : `${heldOrbits(station, a)} of ${a.heldOrbits ?? 0} orbits with no one fatigued`;
+    }
     case "debrisSeasonsWeathered": {
       if (!eraDeck(station.difficulty).some((e) => e.id === "debris-season")) return `no debris seasons on ${station.difficulty === "easy" ? "Easy" : "this difficulty"}`;
       const cur = station.campaign?.late?.eras?.current;

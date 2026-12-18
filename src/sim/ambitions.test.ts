@@ -39,7 +39,7 @@ function crewed(s: Station, crew: number): Station {
 
 describe("Ambitions (#252)", () => {
   it("are in data: each with a name, a goal, a reading, a target and a public interest reward, the same everywhere", () => {
-    expect(AMBITIONS.map((a) => a.id)).toEqual(["full-house", "research-campus", "cut-the-cord", "even-hand", "weathered-it"]);
+    expect(AMBITIONS.map((a) => a.id)).toEqual(["full-house", "research-campus", "cut-the-cord", "even-hand", "weathered-it", "well-rested"]);
     for (const a of AMBITIONS) {
       expect(a.target).toBeGreaterThan(0);
       expect(a.publicInterest).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe("Ambitions (#252)", () => {
     expect(campaignOf(createCampaign(1))?.ambitions).toEqual([]);
     const s = freePlay();
     expect(campaign(s).late).toMatchObject({ since: 300 * ORBIT, met: [] });
-    expect(campaignOf(s)?.ambitions.map((a) => a.name)).toEqual(["Full house", "Research campus", "Cut the cord", "Even hand", "Weathered it"]);
+    expect(campaignOf(s)?.ambitions.map((a) => a.name)).toEqual(["Full house", "Research campus", "Cut the cord", "Even hand", "Weathered it", "Well rested"]);
     expect(campaign(s).complete).toMatchObject({ ambitions: [], freePlayOrbits: 0 });
   });
 
@@ -112,13 +112,13 @@ describe("Ambitions (#252)", () => {
     const talon = named.find((n) => blocOf(c, n) === "talon") as string;
     const trusted = freePlay({ standing: { [aster]: 1, [talon]: 2 } });
     const start = stepAmbitions(trusted, NO_POWER);
-    expect(campaign(start).late?.heldSince).toEqual({ "even-hand": 300 * ORBIT });
+    expect(campaign(start).late?.heldSince?.["even-hand"]).toBe(300 * ORBIT);
     const nine = stepAmbitions(later(start, 9), NO_POWER);
     expect(met(nine)).toEqual([]);
     expect(campaignOf(nine)?.ambitions[3]?.progress).toBe("9 of 10 orbits held");
     // One bloc drops back to new: the count is gone.
     const dropped = stepAmbitions({ ...nine, campaign: { ...campaign(nine), standing: { [aster]: 0, [talon]: 2 } } }, NO_POWER);
-    expect(campaign(dropped).late?.heldSince).toBeUndefined();
+    expect(campaign(dropped).late?.heldSince?.["even-hand"]).toBeUndefined();
     expect(campaignOf(dropped)?.ambitions[3]?.progress).toBe("1 of 2 blocs at trusted or better");
     const ten = stepAmbitions(later(start, 10), NO_POWER);
     expect(met(ten)).toEqual(["even-hand"]);

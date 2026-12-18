@@ -3,9 +3,10 @@
 // whichever is later. Past a threshold (by difficulty) they are fatigued, and
 // a job they work on takes longer. A crew rotation sends them home; the crew
 // who replace them start fresh. Never in the sandbox or before chapter 6.
-import { FATIGUE, ORBITS } from "./content";
+import { EQUIPMENT_TYPES, EXERCISE, FATIGUE, ORBITS, type EquipmentType } from "./content";
 import type { CrewMember } from "./crewRecords";
-import type { Station } from "./station";
+import type { PowerReport } from "./power";
+import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** Whether Fatigue counts: from chapter 6's opening. */
@@ -15,7 +16,31 @@ export const fatigueRuns = (station: Station): boolean => station.campaign?.fati
 export function fatigueOrbits(station: Station, p: CrewMember): number {
   const since = station.campaign?.fatigueSince;
   if (since === undefined) return 0;
-  return Math.max(0, station.tick - Math.max(p.arrived, since)) / TICKS_PER_ORBIT;
+  // Ticks of rest (#254) come off: a slower rate counts fewer.
+  return Math.max(0, station.tick - Math.max(p.arrived, since) - (p.rest ?? 0)) / TICKS_PER_ORBIT;
+}
+
+/** Exercise kits running now (#254), and how many crew they keep fit between them. */
+export function exerciseNow(station: Station, power: PowerReport): { kits: number; keepsFit: number; crew: number } {
+  let kits = 0;
+  let keepsFit = 0;
+  for (const m of station.modules) {
+    const running = power.modules[m.id]?.running.slots ?? [];
+    m.slots.forEach((s, i) => {
+      const fit = s ? (EQUIPMENT_TYPES[s] as EquipmentType).exercisesCrew : undefined;
+      if (fit && running[i] === true) {
+        kits += 1;
+        keepsFit += fit;
+      }
+    });
+  }
+  return { kits, keepsFit, crew: crewOf(station.modules) };
+}
+
+/** Fatigue's rate now (#254): 1, or the Exercise kit's while kits keep everyone aboard fit. */
+export function fatigueRate(station: Station, power: PowerReport): number {
+  const { keepsFit, crew } = exerciseNow(station, power);
+  return crew > 0 && keepsFit >= crew ? EXERCISE.fatigueRate : 1;
 }
 
 /** The orbits aboard at which crew are fatigued, on this station's difficulty and orbit type (#245). */
@@ -23,8 +48,18 @@ export const fatigueThreshold = (station: Station): number => Math.round(FATIGUE
 
 export const isFatigued = (station: Station, p: CrewMember): boolean => fatigueRuns(station) && fatigueOrbits(station, p) >= fatigueThreshold(station);
 
-/** One tick of Fatigue: the first time anyone is fatigued, the news explains it, once. */
-export function stepFatigue(station: Station): Station {
+/** One tick of rest (#254): below the full rate, each crew member counts less of this tick towards Fatigue. */
+function rested(station: Station, power: PowerReport): Station {
+  const c = station.campaign;
+  if (!c || c.fatigueSince === undefined) return station;
+  const rate = fatigueRate(station, power);
+  if (rate >= 1) return station;
+  return { ...station, campaign: { ...c, members: c.members.map((p) => ({ ...p, rest: (p.rest ?? 0) + (1 - rate) })) } };
+}
+
+/** One tick of Fatigue: rest from exercise (#254), and the first time anyone is fatigued, the news explains it, once. */
+export function stepFatigue(before: Station, power: PowerReport): Station {
+  const station = rested(before, power);
   const c = station.campaign;
   if (!c || c.fatigueSince === undefined || c.fatigueNoticed) return station;
   const tired = c.members.filter((p) => isFatigued(station, p));
