@@ -14,6 +14,8 @@ import {
   isSpacecraft,
   type EquipmentTypeId,
   type PublicInterestEvent,
+  DIFFICULTIES,
+  type Difficulty,
 } from "./content";
 import type { Placement } from "./geometry";
 import {
@@ -51,7 +53,7 @@ import { stepGreenhouses, type Crop } from "./greenhouse";
 import { stepWorkshops } from "./workshop";
 import { stepRun } from "./selfSufficient";
 import { stepHarvester } from "./harvester";
-import { arrivingAt, launchReport, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
+import { arrivingAt, launchReport, launchWindowOrbits, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
@@ -274,6 +276,10 @@ export interface CampaignReport {
   publicInterest: number;
   /** What the next orbit's end will pay and cost at the station's current size and public interest, in $M. */
   fundingPerOrbit: number;
+  /** Funding's scale on this difficulty (#244): 1 on Standard. */
+  fundingScale: number;
+  /** Public interest's fade on this difficulty (#244): 1 on Standard. */
+  fadeScale: number;
   operatingCostPerOrbit: number;
   ledger: LedgerEntry[];
   news: NewsItem[];
@@ -345,7 +351,9 @@ export interface CargoShipReport {
 
 const { funding, operatingCost, publicInterest: interest } = CAMPAIGN_ECONOMY;
 
-const fundingFor = (campaign: CampaignState) => funding.base + funding.perPoint * campaign.publicInterest;
+/** Funding an orbit (ADR 0007): a base and a part from public interest, both scaled by the difficulty (#244). */
+export const fundingOf = (station: Pick<Station, "difficulty">, publicInterest: number) =>
+  DIFFICULTIES[station.difficulty].funding * (funding.base + funding.perPoint * publicInterest);
 // A docked spacecraft (escape vehicle, cargo ship) costs nothing to run.
 /** Operating cost, split into crew and modules. */
 const operatingCostsFor = (station: Station) =>
@@ -387,9 +395,9 @@ export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules) -
 
 /** What the campaign looks like now, or null in the sandbox. */
 /** Points of public interest lost this orbit at this level (#171, R12): steeper the higher it is. */
-export function interestFade(interest: number): number {
+export function interestFade(interest: number, scale = 1): number {
   const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
-  return base + perPointAbove * Math.max(0, interest - pivot);
+  return scale * (base + perPointAbove * Math.max(0, interest - pivot));
 }
 
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
@@ -403,7 +411,9 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     crewCap: crewCapOf(station.modules),
     over: station.abandoned,
     publicInterest: c.publicInterest,
-    fundingPerOrbit: fundingFor(c),
+    fundingPerOrbit: fundingOf(station, c.publicInterest),
+    fundingScale: DIFFICULTIES[station.difficulty].funding,
+    fadeScale: DIFFICULTIES[station.difficulty].interestFade,
     operatingCostPerOrbit: operatingCostFor(station),
     ledger: c.ledger,
     news: c.news,
@@ -411,7 +421,7 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     foodOrbitsLeft: foodPerOrbit(station) > 0 ? c.cargo.food / foodPerOrbit(station) : null,
     waterOrbitsLeft: c.waterUsedLastOrbit && c.waterUsedLastOrbit > 0 ? waterAboard(station) / c.waterUsedLastOrbit : null,
     waterAboard: waterAboard(station),
-    windows: launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD),
+    windows: launchWindowsAfter(station.tick, LAUNCH_WINDOWS_AHEAD, launchWindowOrbits(station)),
     launches: c.launches.map((l) => launchReport(station, l)),
     jobs: jobReports(station),
     crewOnJobs: jobAssignments(station).busy,
@@ -511,8 +521,8 @@ const STARTING_LAYOUT: Fitted[] = [
   { type: "crew-vehicle", position: { x: -1, y: 0 }, rotation: 0 },
 ];
 
-/** A new campaign in low Earth orbit on Standard. The same seed always gives the same campaign. */
-export function createCampaign(seed: number): Station {
+/** A new campaign in low Earth orbit, on Standard unless chosen (#244). The same seed and difficulty always give the same campaign. */
+export function createCampaign(seed: number, difficulty: Difficulty = "standard"): Station {
   const modules: PlacedModule[] = STARTING_LAYOUT.map((part, i) => {
     const module = newModule(i + 1, part);
     (part.slots ?? []).forEach((e, s) => (module.slots[s] = e));
@@ -523,6 +533,7 @@ export function createCampaign(seed: number): Station {
   const random = seed >>> 0;
   const station: Station = {
     ...createStation(),
+    difficulty,
     modules,
     nextModuleId: modules.length + 1,
     campaign: {
@@ -710,12 +721,13 @@ const orbitEnd: Stage = (station, { after }) => {
   if (after.tick % TICKS_PER_ORBIT !== 0) return station;
   const c = campaignOfStation(station);
   const aboard = waterAboard(station);
-  const paid = fundingFor(c);
+  const paid = fundingOf(station, c.publicInterest);
+  const base = DIFFICULTIES[station.difficulty].funding * funding.base;
   const costs = operatingCostsFor(after);
   const cost = costs.crew + costs.modules;
-  const publicInterest = clampInterest(c.publicInterest - interestFade(c.publicInterest));
+  const publicInterest = clampInterest(c.publicInterest - interestFade(c.publicInterest, DIFFICULTIES[station.difficulty].interestFade));
   // Funding always has its line, with its base and its part from public interest; then what it cost to run.
-  let closing = moneyMoved(c, { source: "funding", amount: paid, base: funding.base, fromInterest: paid - funding.base, interest: c.publicInterest });
+  let closing = moneyMoved(c, { source: "funding", amount: paid, base, fromInterest: paid - base, interest: c.publicInterest });
   closing = moneyMoved(closing, { source: "crew", amount: -costs.crew });
   closing = moneyMoved(closing, { source: "modules", amount: -costs.modules });
   return withCampaign(station, {

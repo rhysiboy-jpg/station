@@ -19,6 +19,7 @@ import {
   TICKS_PER_SECOND_AT_1X,
   type Command,
   wearRuns,
+  DIFFICULTIES,
   type Difficulty,
   type EquipmentTypeId,
   type GridCell,
@@ -232,8 +233,9 @@ function closeStart(): void {
 function startGame(mode: "sandbox" | "campaign"): void {
   closeStart();
   const difficulty = station.campaign ? "standard" : station.difficulty;
+  const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
   replaceStation(
-    mode === "campaign" ? createCampaign(Math.floor(Math.random() * 2 ** 32)) : { ...createStation(), difficulty },
+    mode === "campaign" ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard") : { ...createStation(), difficulty },
   );
   say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
@@ -242,7 +244,9 @@ function startGame(mode: "sandbox" | "campaign"): void {
 function replaceStation(next: Station): void {
   station = next;
   document.body.classList.toggle("campaign", next.campaign !== null);
-  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign ? "Campaign · low Earth orbit" : "Sandbox";
+  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
+    ? `Campaign · low Earth orbit${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}`
+    : "Sandbox";
   banners.reset(next);
   notices.reset(next);
   time.reset();

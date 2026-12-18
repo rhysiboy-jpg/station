@@ -13,10 +13,13 @@ const plain = (m: number) => `$${Math.abs(m).toFixed(1)}M`;
 
 const { funding } = CAMPAIGN_ECONOMY;
 
-/** What public interest does, in one line. */
-export const INTEREST_EXPLAINED =
-  `Public interest sets funding: ${plain(funding.base)} an orbit, plus $${funding.perPoint.toFixed(2)}M per point. ` +
+/** What public interest does, in one line, with funding scaled by the difficulty (#244). */
+export const interestExplained = (scale = 1): string =>
+  `Public interest sets funding: ${plain(scale * funding.base)} an orbit, plus $${(scale * funding.perPoint).toFixed(scale === 1 ? 2 : 3)}M per point. ` +
   "It rises with research and met contracts, falls with failures and slowly fades.";
+
+/** What public interest does on Standard. */
+export const INTEREST_EXPLAINED = interestExplained();
 
 /** The order lines are listed in: in, then out. */
 const ORDER: MoneySource[] = ["funding", "grant", "payout", "fee", "launches", "development", "manoeuvres", "reviews", "crew", "modules"];

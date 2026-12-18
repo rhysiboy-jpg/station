@@ -444,7 +444,7 @@ const CAMPAIGN: Fields<Campaign> = {
   complete: optional(
     shape<NonNullable<CampaignState["complete"]>>({
       orbits: wholeNumber,
-      difficulty: oneOf("standard", "hard"),
+      difficulty: oneOf("easy", "standard", "hard"),
       seed: integer,
       money: finite,
       peakInterest: amount,

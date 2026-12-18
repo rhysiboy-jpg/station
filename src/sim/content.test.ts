@@ -33,6 +33,8 @@ import {
   RESERVE,
   STAND_DOWN,
   SCRUBS,
+  CROSSING,
+  DIFFICULTIES,
   FATIGUE,
   GREENHOUSE,
   HARVESTER,
@@ -614,6 +616,26 @@ describe("costs and launches (rule L1)", () => {
   it("launches arrive by the time the next window opens", () => {
     expect(LAUNCH_TRANSIT_ORBITS).toBeGreaterThan(0);
     expect(LAUNCH_TRANSIT_ORBITS).toBeLessThanOrEqual(LAUNCH_WINDOW_ORBITS);
+    for (const d of Object.values(DIFFICULTIES)) expect(LAUNCH_TRANSIT_ORBITS, d.name).toBeLessThanOrEqual(d.launchWindowOrbits);
+  });
+
+  it("every difficulty is easier on Easy and harder on Hard, lever by lever, with Standard at today's values (R26)", () => {
+    const { easy: e, standard: s, hard: h } = DIFFICULTIES;
+    // Bigger is easier for these; smaller is easier for the rest.
+    for (const k of ["funding", "offlineAfterTicks"] as const) {
+      expect(e[k], k).toBeGreaterThanOrEqual(s[k]);
+      expect(h[k], k).toBeLessThanOrEqual(s[k]);
+    }
+    for (const k of ["launchPrice", "launchWindowOrbits", "debris", "failures", "bursts", "interestFade"] as const) {
+      expect(e[k], k).toBeLessThanOrEqual(s[k]);
+      expect(h[k], k).toBeGreaterThanOrEqual(s[k]);
+    }
+    expect(e.crossingStrikes.max).toBeLessThanOrEqual(s.crossingStrikes.min);
+    expect(h.crossingStrikes.min).toBeGreaterThanOrEqual(s.crossingStrikes.min);
+    expect([s.funding, s.launchPrice, s.debris, s.failures, s.bursts, s.interestFade, s.launchWindowOrbits]).toEqual([1, 1, 1, 1, 1, 1, LAUNCH_WINDOW_ORBITS]);
+    expect(s.crossingStrikes).toEqual(CROSSING.strikes);
+    expect(SCRUBS.odds.easy).toBeLessThanOrEqual(SCRUBS.odds.standard);
+    expect(FATIGUE.orbits.easy).toBeGreaterThanOrEqual(FATIGUE.orbits.standard);
   });
 });
 

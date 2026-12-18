@@ -3,7 +3,7 @@
 // extinguishers. Spare parts allow for the Wear the station can expect (a
 // service for every piece each time it reaches half worn, plus any repairs
 // owed now); extinguishers for the fires it can expect from failures and bursts.
-import { EQUIPMENT_TYPES, FIRE, NOMINAL_TEMPERATURE, REFIT_SPARES, RESERVE, REPAIR_SPARES, SERVICE_SPARES, WEAR } from "./content";
+import { DIFFICULTIES, EQUIPMENT_TYPES, FIRE, NOMINAL_TEMPERATURE, REFIT_SPARES, RESERVE, REPAIR_SPARES, SERVICE_SPARES, WEAR } from "./content";
 import type { Level } from "./levels";
 import type { Station } from "./station";
 import { burstChancePerOrbit, failureChancePerOrbit, wearRuns, wornPieces } from "./wear";
@@ -56,8 +56,8 @@ function reserveFor(station: Station): Reserve | null {
   const burning = station.fires.filter((f) => !queued("fight-fire", f)).reduce((sum, f) => sum + FIRE.extinguishers[f.size], 0);
   const firesPerOrbit = working.reduce((sum, p) => {
     const type = EQUIPMENT_TYPES[p.equipment] as { draw: number; storage?: number };
-    const battery = type.storage ? burstChancePerOrbit(p.wear, station.temperature[p.moduleId] ?? NOMINAL_TEMPERATURE) : 0;
-    const failing = p.mount.kind === "slot" && type.draw > 0 ? failureChancePerOrbit(p.wear) * FIRE.startChance : 0;
+    const battery = type.storage ? burstChancePerOrbit(p.wear, station.temperature[p.moduleId] ?? NOMINAL_TEMPERATURE, DIFFICULTIES[station.difficulty].bursts) : 0;
+    const failing = p.mount.kind === "slot" && type.draw > 0 ? failureChancePerOrbit(p.wear, DIFFICULTIES[station.difficulty].failures) * FIRE.startChance : 0;
     return sum + battery + failing;
   }, 0);
   const extinguishers = lasts(c.cargo.extinguishers ?? 0, burning, firesPerOrbit * FIRE.extinguishers.small);

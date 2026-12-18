@@ -1,6 +1,6 @@
 # Spec: Easy and Hard tuning, and geostationary orbit
 
-_Status: specced. From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 6](chapter-6-self-sufficient.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: the tuning pass is built (#244: Easy, Standard and Hard in the campaign; see design.md); geostationary orbit is specced. From the chapter 6 design session (2026-12-18): decisions in [design.md](../design.md#chapter-6-and-after-design-session-2026-12-18). Follows [chapter 6](chapter-6-self-sufficient.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 

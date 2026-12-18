@@ -3,15 +3,14 @@
 // next window with everything it carried; nothing is lost and contract
 // deadlines stand. Each launch's roll comes from the campaign's seed and its own
 // number, on a generator of the scrubs' own, so nothing else seeded shifts.
-import { LAUNCH_VEHICLES, LAUNCH_WINDOW_ORBITS, SCRUBS } from "./content";
+import { LAUNCH_VEHICLES, SCRUBS } from "./content";
 import { escalating } from "./escalation";
-import type { LaunchOrder } from "./launches";
+import { launchWindowOrbits, type LaunchOrder } from "./launches";
 import { nextRandom } from "./random";
 import { grounded } from "./standDown";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
-const WINDOW_TICKS = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
 
 /** Whether launches can be scrubbed now: from the chapter they start in, on a difficulty that has them. */
 export function scrubsPossible(station: Station): boolean {
@@ -38,9 +37,9 @@ export function stepScrubs(station: Station): Station {
   for (const l of due) {
     const { value, reason } = scrubRoll(c.seed, l.id);
     if (value >= odds) continue;
-    held.set(l.id, { ...l, window: l.window + WINDOW_TICKS, scrubbed: true });
+    held.set(l.id, { ...l, window: l.window + launchWindowOrbits(station) * TICKS_PER_ORBIT, scrubbed: true });
     news.push(
-      `Launch scrubbed: the ${LAUNCH_VEHICLES[l.vehicle].name.toLowerCase()} stays on the ground for ${reason}. It flies at the next window, ${LAUNCH_WINDOW_ORBITS} orbits later, with everything aboard.`,
+      `Launch scrubbed: the ${LAUNCH_VEHICLES[l.vehicle].name.toLowerCase()} stays on the ground for ${reason}. It flies at the next window, ${launchWindowOrbits(station)} orbits later, with everything aboard.`,
     );
   }
   if (held.size === 0) return station;

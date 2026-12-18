@@ -358,7 +358,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come** (updated 2026-12-18; chapters 3 to 6, Campaign complete and Free play are built): Easy and Hard tuning, and geostationary orbit. See "Chapter 6 and after (design session, 2026-12-18)".
+**Still to come** (updated 2026-12-18; chapters 3 to 6, Campaign complete, Free play, and Easy and Hard are built): geostationary orbit, and Hard's single save. See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -706,7 +706,7 @@ Round 3:
 - **Crew become records**: [ADR 0009](adr/0009-crew-carry-a-record-each.md).
 - **Specs and tickets**: one spec for chapter 6 (with Fatigue, the Control centre and Partner unlocks), one for scrubbed launches, one for geostationary and the tuning pass. Tickets, under one parent issue: scrubbed launches; crew records; Fatigue; Greenhouse; Harvester; Workshop; Control centre; Partner unlocks; chapter 6 opening, run, Campaign complete and Free play, proven winnable; Easy and Hard tuning; geostationary.
 
-Built (#234): **Scrubbed launches**, as rule R18. A launch reaching its window rolls once, from the seed and its own number: 10% on Standard, 20% on Hard (the campaign is still played on Standard; Easy doesn't exist yet, so "none on Easy" waits for it). A scrubbed launch flies at the next window with everything aboard and is marked "scrubbed once" in Launches; the planner says launches can slip whenever they can. In the three-seed playthrough only seed 2 changed: chapter 5 done by orbit 213 (was 208), 48 orbits after chapter 4, with $105.2M.
+Built (#234): **Scrubbed launches**, as rule R18. A launch reaching its window rolls once, from the seed and its own number: 10% on Standard, 20% on Hard (none on Easy, which came with #244). A scrubbed launch flies at the next window with everything aboard and is marked "scrubbed once" in Launches; the planner says launches can slip whenever they can. In the three-seed playthrough only seed 2 changed: chapter 5 done by orbit 213 (was 208), 48 orbits after chapter 4, with $105.2M.
 
 Built (#235): **crew records** ([ADR 0009](adr/0009-crew-carry-a-record-each.md)), the prefactor for **Fatigue**. Each crew member in the campaign has a record (an id, a role once roles run, when they came aboard, their module) that follows the modules' counts; the longest aboard move or leave first. A rotation can name who goes home (`choose-going-home`); the picker for it comes with Fatigue. No change in play: the three-seed playthrough is unchanged.
 
@@ -725,6 +725,42 @@ Built (#241): **Partner unlocks**, as rule R24. Each Bloc names the chapter 6 un
 Built (#242): **the self-sufficient run**, as rule R25, chapter 6's last milestone: 30 orbits in a row with no supplies from Earth. It starts counting once a Greenhouse has harvested, the Harvester has delivered and a Workshop is joined (until then its milestone reads "Starts with a first harvest and a Workshop", and so on), and shows "N of 30 orbits without supplies from Earth". A launch carrying any food, water, spare parts or extinguishers sets it back to zero as it lifts off, with news; crew, modules and equipment alone don't. The launch planner warns before booking one ("the self-sufficient run goes back to zero (12 of 30 orbits so far)"), and from chapter 6 the board offers no supplies as a reward in kind. **Tuning:** the chapter couldn't be paid for. Chapter 5 ends with $95M to $143M (late pressure keeps it under three module carriers), but chapter 6 needs about $600M: three unlocks, two module carriers with a Greenhouse and a Workshop, and a truss of radiators and solar panels (the grow lights and fabricator draw 5.5 kW, and their heat takes the end of the chain offline without it). With no Breakthrough left to hold it, public interest fades and funding with it. So chapter 6 opens with a one-off **Grant** of $450M from Earth, said in its briefing and shown in the ledger. The three-seed playthrough now plays chapter 6 to its last milestone: it develops all three unlocks, docks the Greenhouse at the end of the chain and the Workshop beyond it, a cooling truss beside them, staffs the Workshop, hosts no guests (a port stays free for the Harvester), books no supplies once the run can start, and orders a crew rotation when Fatigue comes. Seed 1: 44 orbits; seed 2: 45; seed 3: 44, at the low end of the 45 to 60 aimed for, with the pacing count's longest gap 2 orbits.
 
 Built (#243): **Campaign complete and Free play**. Finishing chapter 6 gives its public interest reward and news ("The campaign is complete"), then records the run on the campaign, saved with it: orbits, difficulty, seed, money at the end, peak public interest (kept as the campaign goes), contracts completed, the blocs whose Breakthroughs were delivered and those Favoured at the end. The **Campaign complete** screen shows the record and the personal best on that difficulty (fewest orbits, kept in the browser beside the sandbox bests). Carry on in Free play closes it for good: the same station, with the board, wear, damage and Fatigue still running and no milestones, and Mission says so. Hard's single save is still to be built (the design's ironman save), so there's nothing extra to keep. The line about geostationary orbit comes with it (#245). The three-seed playthrough plays to Campaign complete, carries on and plays 10 orbits of Free play.
+
+Built (#244): **Easy, Standard and Hard in the campaign**, rule R26. New campaign has a difficulty choice (Standard by default), kept by the campaign, saved with it and shown in the mode label; the sandbox still offers Standard and Hard. Every number a difficulty changes is in `DIFFICULTIES`, as a multiplier against Standard, which is all ones and today's values, so Standard's three-seed playthrough is unchanged line for line. As tuned:
+
+| Lever | Easy | Standard | Hard |
+|---|---|---|---|
+| Funding | ×1.25 | ×1 | ×0.9 |
+| Launch vehicle price | ×0.8 | ×1 | ×1.15 |
+| Launch windows | every 2 orbits | every 2 orbits | every 3 orbits |
+| Paced debris strikes | none | 1 every 4 to 6 orbits | 15% more often |
+| Strikes per crossing pass | none | 4 to 6 | 4 to 7 |
+| Failures from wear (and the fires they start) | none | ×1 | ×1.25 |
+| Battery bursts | none | ×1 | ×1.25 |
+| World events | none | yes | yes |
+| Public interest fade | ×0.7 | ×1 | ×1 |
+| Warning grace before Offline | 450 ticks | 300 ticks | 260 ticks |
+| Offline cuts networks | no | no | yes |
+| Scrubbed launches (R18) | none | 10% | 20% |
+| Fatigue (R19) | 60 orbits | 40 | 30 |
+
+Easy keeps the chapters' teaching events, the first leak and the first fire, so every milestone can still be met, and wear still builds so Service has something to do; worn pieces just never fail. Its launch windows can't come oftener than a launch's transit (2 orbits), so Easy's launches are cheaper rather than more frequent. A slower interest fade was added for Easy in tuning: on seed 3 the autopilot delivered its Breakthrough and peaked at 91 but couldn't hold 80 for 5 orbits in a row.
+
+**The tuning pass.** The autopilot takes a difficulty and plays Easy and Hard on the three seeds as six more slow tests. First runs, with Hard at 0.85 funding, 1.25 launch prices, 200 ticks of grace and 5 to 7 strikes a pass, abandoned every Hard seed, in chapters 3 and 4, for water or air pressure: on Hard a module that goes offline cuts its networks, and the autopilot's habit of sealing a leaking module off behind its hatches let it bleed to red alone. Hard's numbers were eased to those above, and the autopilot learned two things a Hard player would: patch a small leak with the hatches open, the whole station's air buying the time; and, in chapter 6, order the Workshop and its cooling truss in the same window, docking the truss beyond the Workshop. Docked at the end of the chain past life support, the Greenhouse and Workshop make 6.3 kW that can't flow back up through life support's 6 kW connections, so life support overheated and, offline on Hard, could never cool. Standard's autopilot is untouched.
+
+Results (orbit each chapter was done by, money then and public interest):
+
+| | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
+|---|---|---|---|---|---|
+| Easy, seed 1 | 75, $270.6M, 87 | 124, $582.5M | 166, $655.9M | 210, $1300.2M | **254**, $926.3M |
+| Easy, seed 2 | 44, $69.1M, 79 | 93, $337.9M | 134, $472.2M | 177, $990.0M | **220**, $657.7M |
+| Easy, seed 3 | 69, $71.8M, 79 | 118, $198.9M | 161, $233.9M | 224, $837.1M | **269**, $551.7M |
+| Standard, seeds 1, 2, 3 | unchanged from #243 | | | | **244** ($108.0M), **258** ($20.2M), **258** ($8.0M) |
+| Hard, seed 1 | 78, $125.0M, 76 | 127, $343.7M | 169, $292.6M | 212, $734.4M | **257**, $58.1M |
+| Hard, seed 2 | 101, $75.7M, 72 | 150, $55.0M | 191, $18.3M | abandoned at orbit 208 for air pressure, before a Breakthrough | |
+| Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $219.1M | 233, $605.3M | **278**, $62.1M |
+
+Easy is won on all three seeds, from 38 orbits sooner than Standard to 11 later (the autopilot's pace is set by milestones, not money), with $550M to $930M to spare at the end (Standard: $8M to $108M); Hard on two of three, 13 to 20 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) is still to be built.
 
 ## Deferred
 

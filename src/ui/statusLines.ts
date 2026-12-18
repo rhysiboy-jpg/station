@@ -56,9 +56,9 @@ export function crossingLine(x: CrossingStatus): StatusLine {
 }
 
 /** Public interest (#171): out of 100, and how fast it fades once the fade is steeper than its base. */
-export function interestLine(interest: number): StatusLine {
-  const fade = interestFade(interest);
-  const steep = fade > CAMPAIGN_ECONOMY.publicInterest.fade.base + 1e-9;
+export function interestLine(interest: number, scale = 1): StatusLine {
+  const fade = interestFade(interest, scale);
+  const steep = fade > scale * CAMPAIGN_ECONOMY.publicInterest.fade.base + 1e-9;
   return { text: `${interest.toFixed(1)} / 100${steep ? ` · −${fade.toFixed(1)}/orbit` : ""}`, className: interest < 15 ? "warn" : "" };
 }
 

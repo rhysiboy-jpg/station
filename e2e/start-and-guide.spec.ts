@@ -28,6 +28,18 @@ test.describe("a first visit", () => {
   });
 });
 
+test("starts a campaign on a chosen difficulty (#244), kept in the save", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  await expect(dialog.getByRole("radio", { name: "Standard" })).toBeChecked();
+  await dialog.getByRole("radio", { name: "Hard" }).check();
+  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+
+  await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard");
+  await page.reload();
+  await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard");
+});
+
 test("starts a campaign from the start screen, with money and no build tools", async ({ page }) => {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);

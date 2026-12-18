@@ -18,7 +18,7 @@ import { newBreakthroughs, stepBreakthroughs } from "./breakthroughs";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 import { moneyMoved } from "./money";
-import type { CampaignRecord, CampaignState } from "./campaign";
+import { fundingOf, type CampaignRecord, type CampaignState } from "./campaign";
 
 export interface MilestoneProgress {
   label: string;
@@ -80,7 +80,7 @@ function meets(station: Station, m: Milestone): boolean {
     case "publicInterest":
       return c.publicInterest >= m.atLeast - 1e-9;
     case "funding":
-      return CAMPAIGN_ECONOMY.funding.base + CAMPAIGN_ECONOMY.funding.perPoint * c.publicInterest >= m.atLeast - 1e-9;
+      return fundingOf(station, c.publicInterest) >= m.atLeast - 1e-9;
   }
 }
 

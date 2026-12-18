@@ -27,6 +27,7 @@ import {
   applyCommand,
   campaignOf,
   CHAPTERS,
+  DIFFICULTIES,
   carriesSupplies,
   checkPlacement,
   createCampaign,
@@ -56,6 +57,7 @@ import {
   MODULE_TYPES,
   offerNeeds,
   orbitOf,
+  offlineWhy,
   portsOf,
   TICKS_PER_ORBIT,
   UNLOCKS,
@@ -66,6 +68,7 @@ import {
   type ModuleTypeId,
   type Placement,
   type Rotation,
+  type Difficulty,
   type Station,
 } from "./index";
 
@@ -95,7 +98,9 @@ function tryRun(station: Station, command: Command): Station {
   }
   // While chapter 6's modules are still to dock, no other module is launched: it would take their money, and the
   // pressurised port they need.
-  if (building6 && command.type === "order-launch" && command.manifest.module && command.manifest.module !== "greenhouse" && command.manifest.module !== "workshop") return station;
+  // On Hard the cooling truss goes up between them (#244).
+  const allowed = ["greenhouse", "workshop", ...(station.difficulty === "hard" ? ["truss"] : [])];
+  if (building6 && command.type === "order-launch" && command.manifest.module && !allowed.includes(command.manifest.module)) return station;
   const result = applyCommand(station, command);
   if (pacing && result.ok && !ROUTINE.includes(command.type)) pace.decisions.add(Math.floor(station.tick / TICKS_PER_ORBIT));
   return result.ok ? result.station : station;
@@ -159,7 +164,10 @@ function trussPort(station: Station): { position: { x: number; y: number }; rota
   let best: { position: { x: number; y: number }; rotation: Rotation } | null = null;
   let most = -1;
   const reach = (station.campaign?.chapter ?? 1) >= 6 ? 14 : 8;
-  const near = (station.campaign?.chapter ?? 1) >= 6 ? station.modules.find((m) => m.type === "greenhouse")?.position : undefined;
+  // On Hard, beyond the Workshop once it's in (#244).
+  const nearType = station.difficulty === "hard" && station.modules.some((m) => m.type === "workshop") ? "workshop" : "greenhouse";
+  const near = (station.campaign?.chapter ?? 1) >= 6 ? station.modules.find((m) => m.type === nearType)?.position : undefined;
+  const keepFor = station.difficulty === "hard" && (station.campaign?.chapter ?? 1) >= 6 && !station.modules.some((m) => m.type === "workshop") ? ("workshop" as const) : undefined;
   for (let r = 1; r <= reach; r++) {
     for (let y = -r; y <= r; y++) {
       for (let x = -r; x <= r; x++) {
@@ -168,6 +176,8 @@ function trussPort(station: Station): { position: { x: number; y: number }; rota
           if (!checkPlacement(station, placement).ok) continue;
           const trial = { ...placement, id: -1, slots: [], hardpoints: MODULE_TYPES.truss.hardpoints.map(() => null), crew: 0 };
           const free = hardpointsOf({ ...station, modules: [...station.modules, trial] }, trial).filter((h) => !h.blocked && !h.taken).length;
+          // On Hard (#244) the cooling truss can dock before the Workshop: it mustn't take the Workshop's port.
+          if (keepFor && !findPort({ ...station, modules: [...station.modules, trial] }, keepFor)) continue;
           // In chapter 6, as near the Greenhouse as it can, to carry its heat away (#242).
           const score = near ? free * 100 - Math.abs(x - near.x) - Math.abs(y - near.y) : free;
           if (score > most) {
@@ -269,6 +279,8 @@ function decide(station: Station, options = { launches: true }): Station {
 
   // Dock arrivals: a spacecraft at the first free docking port the pop-up offers, a module at the first port that fits.
   for (const arrival of report(s).arrivals) {
+    // On Hard (#244), chapter 6's cooling truss waits for the Workshop flying in with it, to dock beyond it.
+    if (s.difficulty === "hard" && arrival.module === "truss" && report(s).chapter >= 6 && report(s).arrivals.some((a) => a.module === "workshop")) continue;
     const port = isSpacecraft(arrival.module) ? dockingSpots(s, arrival.id)[0] : arrival.module === "truss" ? trussPort(s) : findPort(s, arrival.module);
     const docked = port ? tryRun(s, { type: "dock", arrivalId: arrival.id, position: port.position, rotation: port.rotation }) : s;
     if (docked !== s && arrival.module === "cargo-ship") tally.cargoShipsDocked += 1;
@@ -424,7 +436,10 @@ function decide3(station: Station): Station {
   }
   // Leaks: a player closes hatches to find the side; the autopilot peeks. It seals each leaking module off
   // behind its hatches, so the rest keeps its air, searches and patches it from outside, then opens it again.
-  for (const id of new Set(s.leaks.map((l) => l.moduleId))) {
+  // On Hard (#244) a sealed module bleeds to red alone and, offline, cuts its networks: a small leak is patched
+  // with the hatches open, the whole station's air buying the time.
+  const sealing = (id: number) => s.difficulty !== "hard" || s.leaks.some((l) => l.moduleId === id && l.size === "large");
+  for (const id of new Set(s.leaks.map((l) => l.moduleId).filter(sealing))) {
     for (const h of hatchesOf(s).filter(({ closed, connection: { a, b } }) => !closed && (a.moduleId === id || b.moduleId === id))) {
       const next = tryRun(s, { type: "toggle-hatch", hatch: h.key, seal: id });
       if (next !== s) sealed.add(h.key);
@@ -536,8 +551,8 @@ function decide4(station: Station): Station {
 const watch5 = { escalated: false, refusedGrounded: 0, steps: [] as string[], peakInterest: 0, hotWaits: 0, rebuilt: [] as string[], reviews: 0, disinformation: false, openData: "", fitted: "", sun: null as null | { tick: number; panels: number }, sunFitted: "", longRunSeen: undefined as number | undefined, highSince: undefined as number | undefined, longestHighBefore: 0 };
 
 /** A module carrier with a truss and this equipment, in the soonest window that will take it. */
-function orderTruss(s: Station, equipment: Partial<Record<EquipmentTypeId, number>>): Station {
-  for (const window of report(s).windows) {
+function orderTruss(s: Station, equipment: Partial<Record<EquipmentTypeId, number>>, after = -1): Station {
+  for (const window of report(s).windows.filter((w) => w > after)) {
     const next = tryRun(s, { type: "order-launch", vehicle: "module-carrier", window, manifest: { module: "truss", equipment, food: 0, water: 0 } });
     if (next !== s) return next;
   }
@@ -663,6 +678,9 @@ function decide5(station: Station): Station {
   return decide4(s);
 }
 
+/** Money every 5 orbits of chapter 6, for the difficulty runs' log (#244). */
+const money6: string[] = [];
+const seenOffline = new Set<number>();
 /** What the chapter 6 autopilot has done (#242). */
 const watch6 = { cooled: "", steps: [] as string[], suppliesRefused: 0, rotations: 0, runStarts: [] as number[] };
 /** From chapter 6, the autopilot books no launch carrying supplies: the self-sufficient run counts (#242). */
@@ -690,6 +708,14 @@ function decide6(station: Station): Station {
   let s = station;
   if (report(s).chapter < 6) return decide5(s);
   const at = () => `orbit ${orbitOf(s).orbit}`;
+  for (const id of s.offline) {
+    if (seenOffline.has(id)) continue;
+    seenOffline.add(id);
+    const m = s.modules.find((x) => x.id === id);
+    if (m) money6.push(`[${m.type} offline at ${(s.tick / TICKS_PER_ORBIT).toFixed(1)}: ${offlineWhy(s, m)} ${JSON.stringify(s.temperature[id]?.toFixed(0))}C]`);
+  }
+  for (const id of seenOffline) if (!s.offline.includes(id)) seenOffline.delete(id);
+  if (s.tick % (5 * TICKS_PER_ORBIT) < TICKS_PER_ORBIT / 10) money6.push(`${orbitOf(s).orbit}:${report(s).money.toFixed(0)}/${report(s).publicInterest.toFixed(0)}`);
   const c = () => s.campaign as NonNullable<Station["campaign"]>;
   const ready = (u: "greenhouse" | "harvester" | "workshop") => c().developed.includes(u);
   const started = (u: "greenhouse" | "harvester" | "workshop") => ready(u) || c().developing.some((d) => d.id === u);
@@ -699,25 +725,32 @@ function decide6(station: Station): Station {
   const develop = (u: "greenhouse" | "harvester" | "workshop") => ({ done: () => started(u), cost: UNLOCKS[u].price, run: () => tryRun(s, { type: "develop", unlock: u }), what: `${UNLOCKS[u].name} developing` });
   const order = (u: "greenhouse" | "workshop") => ({
     done: () => built(u),
-    cost: LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS[u].price,
+    cost: LAUNCH_VEHICLES["module-carrier"].price * DIFFICULTIES[s.difficulty].launchPrice + MODULE_COSTS[u].price,
     // The Workshop goes on after the Greenhouse, which needs the water network through the chain.
     run: () => (ready(u) && (u === "greenhouse" || s.modules.some((m) => m.type === "greenhouse")) ? orderModule(s, u) : s),
     what: `${UNLOCKS[u].name} ordered`,
   });
   // The grow lights and the fabricator draw 5.5 kW between them, and the heat would take the chain offline: a
-  // truss of radiators and solar panels, once both modules are docked.
+  // truss of radiators and solar panels, once both modules are docked. On Hard (#244), with launch windows 3 orbits
+  // apart and an offline module cutting its networks, the Workshop's heat can't flow back up the chain past life
+  // support: the truss flies in the Workshop's own window and docks beyond it as soon as it's in.
   const cooling = {
     done: () => watch6.cooled !== "",
-    cost: LAUNCH_VEHICLES["module-carrier"].price + MODULE_COSTS.truss.price + 20,
+    cost: LAUNCH_VEHICLES["module-carrier"].price * DIFFICULTIES[s.difficulty].launchPrice + MODULE_COSTS.truss.price + 20,
     run: () => {
-      if (s.modules.filter((m) => m.type === "greenhouse" || m.type === "workshop").length < 2) return s;
-      const next = orderTruss(s, { radiator: 3, "solar-panel": 2 });
+      const workshopLaunch = c().launches.find((l) => l.manifest.module === "workshop");
+      const early = s.difficulty === "hard" && workshopLaunch !== undefined;
+      if (!early && s.modules.filter((m) => m.type === "greenhouse" || m.type === "workshop").length < 2) return s;
+      const next = orderTruss(s, { radiator: 3, "solar-panel": 2 }, workshopLaunch ? workshopLaunch.window - 1 : -1);
       if (next !== s) watch6.cooled = at();
       return next;
     },
     what: "a truss of radiators and solar panels ordered",
   };
-  const plan = [develop("greenhouse"), develop("workshop"), develop("harvester"), order("greenhouse"), order("workshop"), cooling];
+  const plan =
+    s.difficulty === "hard"
+      ? [develop("greenhouse"), develop("workshop"), develop("harvester"), order("greenhouse"), order("workshop"), cooling]
+      : [develop("greenhouse"), develop("workshop"), develop("harvester"), order("greenhouse"), order("workshop"), cooling];
   building6 = !(s.modules.some((m) => m.type === "greenhouse") && s.modules.some((m) => m.type === "workshop"));
   const step = plan.find((p) => !p.done());
   if (step && report(s).money >= step.cost) {
@@ -763,7 +796,7 @@ function decide6(station: Station): Station {
  * starves the test worker, which then can't report back to the runner.
  */
 async function play(seed: number, done: (s: Station) => boolean, orbits: number, autopilot = decide, from?: Station, record = false): Promise<Station> {
-  let s = from ?? createCampaign(seed);
+  let s = from ?? createCampaign(seed, difficulty);
   const step = TICKS_PER_ORBIT / 10;
   for (let i = 0; i < orbits * 10 && !done(s) && !s.abandoned; i++) {
     if (record && !pace.chapterStarts.has(report(s).chapter)) pace.chapterStarts.set(report(s).chapter, Math.floor(s.tick / TICKS_PER_ORBIT));
@@ -778,6 +811,8 @@ async function play(seed: number, done: (s: Station) => boolean, orbits: number,
 
 /** The seed this file's campaign is played on: each test file plays one (#210). */
 let seed = 1;
+/** The difficulty it's played on (#244): Standard unless the file chooses another. */
+let difficulty: Difficulty = "standard";
 
 /** Chapters 1 and 2, played once and shared; then chapter 3. */
 let chapters12: Promise<Station> | undefined;
@@ -1005,3 +1040,56 @@ export function playthrough(chosen: number): void {
   });
 }
 
+
+/** What a run on another difficulty reached (#244): each chapter's end orbit and money, and where it stopped. */
+interface DifficultyRun {
+  chapters: { chapter: number; orbit: number; money: number; interest: number }[];
+  complete: boolean;
+  abandoned: boolean;
+  stoppedIn: number;
+}
+
+/**
+ * The same autopilot on Easy or Hard (#244): chapter by chapter while it keeps going, then each chapter's pace
+ * and money, for design.md. The Standard playthrough's own checks (shelters, reviews, the Escalation) are left
+ * out: Easy has no world events, and Hard may not get that far. `wins` says whether this seed reaches Campaign complete.
+ */
+export function playthroughOn(chosen: number, level: Exclude<Difficulty, "standard">, wins: boolean): void {
+  seed = chosen;
+  difficulty = level;
+  describe(`the campaign on ${DIFFICULTIES[level].name}, seed ${chosen}`, { timeout: 600_000 }, () => {
+    it(wins ? "is won" : "is played as far as it goes", async () => {
+      const run: DifficultyRun = { chapters: [], complete: false, abandoned: false, stoppedIn: 1 };
+      const steps: [number, () => Promise<Station>][] = [
+        [2, throughChapter2],
+        [3, throughChapter3],
+        [4, throughChapter4],
+        [5, throughChapter5],
+        [6, throughChapter6],
+      ];
+      let end = createCampaign(chosen, level);
+      for (const [last, through] of steps) {
+        end = await through();
+        run.stoppedIn = report(end).chapter;
+        if (end.abandoned || (last < 6 && report(end).chapter <= last) || (last === 6 && end.campaign?.complete === undefined)) break;
+        run.chapters.push({ chapter: last, orbit: orbitOf(end).orbit, money: report(end).money, interest: report(end).publicInterest });
+      }
+      run.complete = end.campaign?.complete !== undefined;
+      run.abandoned = end.abandoned;
+      const paces = [1, 2, 3, 4, 5, 6].filter((c) => pace.chapterStarts.has(c + 1)).map((chapter) => ({ chapter, ...paceOf(chapter) }));
+      const chapters = run.chapters.map((c) => `chapter${c.chapter === 2 ? "s 1 and 2" : " " + c.chapter} by orbit ${c.orbit} with $${c.money.toFixed(1)}M and ${c.interest.toFixed(0)} interest`);
+      console.log(
+        `${DIFFICULTIES[level].name}, seed ${chosen}: ` +
+          (run.complete ? `Campaign complete by orbit ${orbitOf(end).orbit}` : `stopped in chapter ${run.stoppedIn}${run.abandoned ? " (abandoned)" : ""} at orbit ${orbitOf(end).orbit}`) +
+          (run.complete ? "" : `; interest ${report(end).publicInterest.toFixed(0)}, peak ${watch5.peakInterest.toFixed(0)}, steps ${watch5.steps.join(", ")}, running ${report(end).contracts.map((k) => k.contract.title).join(", ")}, board ${report(end).board.map((o) => o.contract.title).join(", ")}, breakthroughs ${JSON.stringify(end.campaign?.breakthrough)}, money $${report(end).money.toFixed(1)}M, chapter 6 steps ${watch6.steps.join(", ")}, modules ${end.modules.map((m) => `${m.type}${m.crew ? `(${m.crew})` : ""}${end.offline.includes(m.id) ? "[off]" : ""}`).join(" ")}, arrivals ${report(end).arrivals.map((a) => a.module).join(" ")}, money by chapter 6 orbit: ${money6.join(" ")}`) +
+          (run.complete ? "" : `; unmet: ${report(end).milestones.filter((m) => !m.met).map((m) => m.label).join(", ") || "none"}${end.abandoned ? `; abandoned (${JSON.stringify(end.abandonedBecause)}) after: ${report(end).news.slice(-12).map((n) => `[${(n.tick / TICKS_PER_ORBIT).toFixed(1)}] ${n.text}`).join(" | ")}` : ""}`) +
+          `. Done: ${chapters.join("; ") || "nothing"}. Pace: ${paces.map((p) => `chapter ${p.chapter} ${p.orbits} orbits, longest gap ${p.longestGap}`).join("; ")}.`,
+      );
+      reloads(end);
+      if (wins) {
+        expect(run.abandoned).toBe(false);
+        expect(end.campaign?.complete).toMatchObject({ difficulty: level, seed: chosen });
+      }
+    });
+  });
+}

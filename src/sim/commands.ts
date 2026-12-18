@@ -160,7 +160,7 @@ const BUILD_COMMANDS: ReadonlySet<Command["type"]> = new Set(["place", "remove",
 
 /**
  * Commands the campaign doesn't allow, and why: parts are bought, launched and
- * installed there, money and time can't be taken back, and it's played on Standard.
+ * installed there, money and time can't be taken back, and it keeps the difficulty it was started on (#244).
  */
 const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
   place: "In the campaign, modules arrive by launch and dock at a port you choose.",
@@ -169,7 +169,7 @@ const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
   unfit: "In the campaign, crew take equipment off as a job.",
   undo: "There's no undo in the campaign: money and time, once spent, are spent.",
   crew: "In the campaign, new crew arrive by launch. You can move crew between modules with +.",
-  difficulty: "The campaign is played on Standard.",
+  difficulty: "A campaign keeps the difficulty it was started on.",
   challenge: "Challenges are for the sandbox.",
 };
 

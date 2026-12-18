@@ -5,7 +5,7 @@ export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecis
 export type { CampaignRecord, CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
-export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
+export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, launchWindowOrbits, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { atLimitWords, BONUS_WORDS, wishBonus, contractById, endContract, runningLimit } from "./contracts";
 export { fillBoard } from "./board";
@@ -33,7 +33,7 @@ export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
 export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
-export { failureOf, offlineWhy } from "./failure";
+export { failureOf, offlineAfterTicks, offlineWhy } from "./failure";
 export { airLevel, co2Level, smokeLevel, foodLevel, levelAbove, levelBelow, o2Level, powerLevel, pressureLevel, temperatureLevel, waterLevel, worseLevel } from "./levels";
 export type { FailureReport, ModuleStatus, Warning, Condition, Level } from "./failure";
 export { heatOf, heatHeldBack } from "./heat";

@@ -831,7 +831,7 @@ export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { m
 
 /**
  * Scrubbed launches (#234, R18): from `fromChapter`, a launch can be held on the ground at its window by
- * weather or a fault, at odds by difficulty (none on Easy once Easy exists), and flies at the next window.
+ * weather or a fault, at odds by difficulty (none on Easy), and flies at the next window.
  */
 export const SCRUBS: {
   fromChapter: number;
@@ -839,7 +839,7 @@ export const SCRUBS: {
   reasons: readonly string[];
 } = {
   fromChapter: 2,
-  odds: { standard: 0.1, hard: 0.2 },
+  odds: { easy: 0, standard: 0.1, hard: 0.2 },
   reasons: [
     "high winds over the launch site",
     "lightning in the area",
@@ -851,11 +851,11 @@ export const SCRUBS: {
 };
 
 /**
- * Fatigue (#236, R19), from chapter 6: crew aboard at least `orbits` (by difficulty; 60 on Easy once Easy exists)
+ * Fatigue (#236, R19), from chapter 6: crew aboard at least `orbits` (by difficulty: 60 on Easy, 40 on Standard, 30 on Hard)
  * are fatigued, and a job they work on takes `jobSlowdown` times as long. Counted from chapter 6's opening.
  */
 export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number } = {
-  orbits: { standard: 40, hard: 30 },
+  orbits: { easy: 60, standard: 40, hard: 30 },
   jobSlowdown: 1.5,
 };
 
@@ -1066,13 +1066,90 @@ export const OFFLINE_AFTER_TICKS = 300;
 /** Water below this share of tank capacity is a yellow warning for crew. */
 export const WATER_LOW_FRACTION = 0.25;
 
-export type Difficulty = "standard" | "hard";
+export type Difficulty = "easy" | "standard" | "hard";
 
-export const DIFFICULTIES: Record<Difficulty, { name: string; offlineCutsNetworks: boolean }> = {
+/**
+ * What a difficulty changes ([ADR 0006](../../docs/adr/0006-difficulty-decides-what-offline-modules-cut.md), #244).
+ * Every number is a multiplier or setting against Standard, which is all ones and today's values. Easy is
+ * played only in the campaign; the sandbox keeps Standard and Hard.
+ */
+export interface DifficultyLevel {
+  name: string;
+  /** Whether an offline module cuts every network it sits on, splitting the station. */
+  offlineCutsNetworks: boolean;
+  /** Ticks a module stays red before it goes offline: the warning grace. */
+  offlineAfterTicks: number;
+  /** Funding, both its base and its part from public interest. */
+  funding: number;
+  /** A launch vehicle's price (not the cargo on it). */
+  launchPrice: number;
+  /** Orbits between launch windows in low Earth orbit. */
+  launchWindowOrbits: number;
+  /** Paced debris strikes: their gap is divided by this; 0 means none. */
+  debris: number;
+  /** Strikes in each pass of the Debris crossing. */
+  crossingStrikes: { min: number; max: number };
+  /** The chance a worn piece fails, and so the fires that start from failures; 0 means nothing fails from wear. */
+  failures: number;
+  /** The chance a battery bursts. */
+  bursts: number;
+  /** Whether world events (Scrutiny, Disinformation) happen. */
+  worldEvents: boolean;
+  /** How fast public interest fades each orbit. */
+  interestFade: number;
+}
+
+export const DIFFICULTIES: Record<Difficulty, DifficultyLevel> = {
+  /**
+   * The offline module's hull still carries power, heat, air and water through. More funding and cheaper
+   * launches; public interest fades slower; no paced or crossing debris and nothing fails from wear (the first leak and first fire, which teach,
+   * still come), no bursts, no world events, and a longer grace. Windows can't come oftener than a launch's
+   * transit (C rule), so they stay at 2 orbits.
+   */
+  easy: {
+    name: "Easy",
+    offlineCutsNetworks: false,
+    offlineAfterTicks: 450,
+    funding: 1.25,
+    launchPrice: 0.8,
+    launchWindowOrbits: 2,
+    debris: 0,
+    crossingStrikes: { min: 0, max: 0 },
+    failures: 0,
+    bursts: 0,
+    worldEvents: false,
+    interestFade: 0.7,
+  },
   /** An offline module's hull still carries power, heat, air and water through to the modules beyond. */
-  standard: { name: "Standard", offlineCutsNetworks: false },
-  /** An offline module cuts every network it sits on, splitting the station. */
-  hard: { name: "Hard", offlineCutsNetworks: true },
+  standard: {
+    name: "Standard",
+    offlineCutsNetworks: false,
+    offlineAfterTicks: OFFLINE_AFTER_TICKS,
+    funding: 1,
+    launchPrice: 1,
+    launchWindowOrbits: 2,
+    debris: 1,
+    crossingStrikes: CROSSING.strikes,
+    failures: 1,
+    bursts: 1,
+    worldEvents: true,
+    interestFade: 1,
+  },
+  /** An offline module cuts every network it sits on; less funding, pricier and rarer launches, more damage, shorter grace. */
+  hard: {
+    name: "Hard",
+    offlineCutsNetworks: true,
+    offlineAfterTicks: 260,
+    funding: 0.9,
+    launchPrice: 1.15,
+    launchWindowOrbits: 3,
+    debris: 1.15,
+    crossingStrikes: { min: 4, max: 7 },
+    failures: 1.25,
+    bursts: 1.25,
+    worldEvents: true,
+    interestFade: 1,
+  },
 };
 
 /** Lab racks one crew member can tend. Untended racks idle. */

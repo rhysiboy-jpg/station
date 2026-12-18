@@ -393,6 +393,9 @@ body:not(.campaign) .campaign-only,
 .start-choices strong { font-size: 13px; }
 .start-choices span { font-size: 11px; color: var(--muted); line-height: 1.4; }
 .start [hidden] { display: none; }
+.start-difficulty { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line); font-size: 12px; }
+.start-difficulty legend { padding: 0 4px; color: var(--muted); font-size: 11px; }
+.start-difficulty label { display: flex; align-items: center; gap: 4px; }
 /* The tour waits until a game has been chosen. */
 .starting .tour { display: none; }
 .start .banner-actions:has(> [hidden]:only-child) { display: none; }

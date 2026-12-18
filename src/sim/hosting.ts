@@ -20,7 +20,7 @@ export interface HostRun {
 }
 
 /** When a Host contract accepted now brings its guests: the first launch window after, plus the transit. */
-export const hostArrival = (tick: number): number => (launchWindowsAfter(tick, 1)[0] ?? tick) + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
+export const hostArrival = (tick: number, windowOrbits?: number): number => (launchWindowsAfter(tick, 1, windowOrbits)[0] ?? tick) + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
 
 /** A running contract's payload or visitors' capsule, docking or docked; undefined if it isn't at a port. */
 export const hostedModule = (station: Station, runId: number): PlacedModule | undefined => station.modules.find((m) => m.hostFor === runId);

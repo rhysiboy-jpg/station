@@ -4,6 +4,7 @@
 // it pays; missed or abandoned, it costs. The board, experiments,
 // complications and standing each have their own module. Campaign only.
 import { moveInterest } from "./interest";
+import { launchWindowOrbits } from "./launches";
 import { moneyMoved } from "./money";
 import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
@@ -242,7 +243,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, sending: null } }
       : {}),
     // Its sponsor launches its guests, free, at the next window (#147).
-    ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick), stayed: 0 } } : {}),
+    ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick, launchWindowOrbits(station)), stayed: 0 } } : {}),
   };
   const taken: CampaignState = {
     ...c,

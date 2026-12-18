@@ -4,7 +4,7 @@
 // so contracts and debris don't shift them. Never in the sandbox or challenges,
 // and never before chapter 4: wear only runs once the campaign has a failure state.
 import { modeFactor } from "./controlCentre";
-import { BURST, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
+import { BURST, CAMPAIGN_ECONOMY, DIFFICULTIES, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import type { PowerReport } from "./power";
@@ -34,14 +34,14 @@ export const wears = (id: EquipmentTypeId): boolean => (EQUIPMENT_TYPES[id] as E
 export const wearOf = (station: Station, moduleId: ModuleId, mount: MountRef): number => station.wear[mountKey(moduleId, mount)] ?? 0;
 
 /** The chance a piece this worn fails within an orbit: none below half worn, climbing to `WEAR.failuresPerOrbit` at full wear. */
-export function failureChancePerOrbit(wear: number): number {
+export function failureChancePerOrbit(wear: number, scale = 1): number {
   if (wear < WEAR.safeBelow) return 0;
-  return (WEAR.failuresPerOrbit * (Math.min(1, wear) - WEAR.safeBelow)) / (1 - WEAR.safeBelow);
+  return (scale * WEAR.failuresPerOrbit * (Math.min(1, wear) - WEAR.safeBelow)) / (1 - WEAR.safeBelow);
 }
 
 /** The chance a battery bursts within an orbit (#166): rare, likelier as it wears and as its module heats up. */
-export function burstChancePerOrbit(wear: number, celsius: number): number {
-  return BURST.perOrbit + BURST.wornPerOrbit * Math.min(1, wear) + BURST.hotPerDegree * Math.max(0, celsius - BURST.hotAbove);
+export function burstChancePerOrbit(wear: number, celsius: number, scale = 1): number {
+  return scale * (BURST.perOrbit + BURST.wornPerOrbit * Math.min(1, wear) + BURST.hotPerDegree * Math.max(0, celsius - BURST.hotAbove));
 }
 
 export interface WornPiece {
@@ -204,7 +204,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
         if ((EQUIPMENT_TYPES[equipment] as { storage?: number }).storage) {
           const b = nextRandom(random);
           random = b.state;
-          if (b.value < burstChancePerOrbit(now, tidied.temperature[module.id] ?? NOMINAL_TEMPERATURE) / TICKS_PER_ORBIT) {
+          if (b.value < burstChancePerOrbit(now, tidied.temperature[module.id] ?? NOMINAL_TEMPERATURE, DIFFICULTIES[tidied.difficulty].bursts) / TICKS_PER_ORBIT) {
             damaged.push(key);
             const where = MODULE_TYPES[module.type].name.toLowerCase();
             news.push(`A battery in the ${where} has burst. It's damaged, and does nothing until crew repair it.`);
@@ -215,7 +215,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
             return;
           }
         }
-        const chance = failureChancePerOrbit(now) / TICKS_PER_ORBIT;
+        const chance = failureChancePerOrbit(now, DIFFICULTIES[tidied.difficulty].failures) / TICKS_PER_ORBIT;
         if (chance <= 0) return;
         const r = nextRandom(random);
         random = r.state;

@@ -249,6 +249,12 @@
         <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
         <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
       </div>
+      <fieldset class="start-difficulty" id="start-difficulty">
+        <legend>Campaign difficulty</legend>
+        <label title="More funding and cheaper launches; no debris strikes or failures from wear beyond the first lessons; a longer warning grace."><input type="radio" name="campaign-difficulty" value="easy" /> Easy</label>
+        <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
+        <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
+      </fieldset>
       <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
       <div class="banner-actions">
         <button type="button" id="start-cancel">Cancel</button>

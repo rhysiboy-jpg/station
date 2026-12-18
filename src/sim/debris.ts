@@ -5,7 +5,7 @@
 // nothing until a Repair spacewalk. A seeded threat budget paces them: one
 // every few orbits, from chapter 3, unless held off. Strikes have a generator
 // of their own, so contracts and the board don't shift them.
-import { ATTITUDE, CAMPAIGN_ECONOMY, CROSSING, DEBRIS, EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type Side } from "./content";
+import { ATTITUDE, CAMPAIGN_ECONOMY, CROSSING, DEBRIS, DIFFICULTIES, EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type Side } from "./content";
 import { exposedModules, facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
 import { fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import { hatchesOf, toggleHatch } from "./hatches";
@@ -133,9 +133,9 @@ export function debrisStrike(station: Station, draw: () => number): { station: S
 export const newDebris = (seed: number): DebrisState => ({ random: (seed ^ 0x5bd1e995) >>> 0 });
 
 /** Ticks until the next paced strike: a seeded pick between the gap's two ends. */
-function gapTicks(r: number): number {
+function gapTicks(r: number, debris = 1): number {
   const { min, max } = DEBRIS.gapOrbits;
-  return Math.round((min + (max - min) * r) * TICKS_PER_ORBIT);
+  return Math.round(((min + (max - min) * r) / debris) * TICKS_PER_ORBIT);
 }
 
 /**
@@ -172,8 +172,11 @@ export function stepDebris(station: Station): Station {
     return news(station, "Mission control: the first leak is patched. Well done. Debris will keep coming, mostly from the front: shield what faces it.", { ...debris, firstLeak: "patched", held: false });
   }
   if (debris.held) return station;
+  // Easy has no paced strikes (#244); the first leak above still teaches.
+  const pace = DIFFICULTIES[station.difficulty].debris;
+  if (pace <= 0) return station;
   if (debris.nextAt === undefined) {
-    debris = { ...debris, nextAt: station.tick + gapTicks(draw()) };
+    debris = { ...debris, nextAt: station.tick + gapTicks(draw(), pace) };
     return { ...station, campaign: { ...c, debris: { ...debris, random: state } } };
   }
   if (station.tick < debris.nextAt) return station;
@@ -181,10 +184,10 @@ export function stepDebris(station: Station): Station {
   const x = c.crossing;
   if (x && !x.through && station.tick >= x.at - CROSSING.warningOrbits * TICKS_PER_ORBIT && station.tick < x.at + ((CROSSING.passes - 1) * CROSSING.gapOrbits + CROSSING.passOrbits) * TICKS_PER_ORBIT) {
     const after = x.at + ((CROSSING.passes - 1) * CROSSING.gapOrbits + CROSSING.passOrbits) * TICKS_PER_ORBIT;
-    return { ...station, campaign: { ...c, debris: { ...debris, nextAt: after + gapTicks(draw()), random: state } } };
+    return { ...station, campaign: { ...c, debris: { ...debris, nextAt: after + gapTicks(draw(), pace), random: state } } };
   }
   const { station: struck, strike } = debrisStrike(station, draw);
-  const nextAt = station.tick + gapTicks(draw());
+  const nextAt = station.tick + gapTicks(draw(), pace);
   const sc = struck.campaign as NonNullable<Station["campaign"]>;
   return {
     ...struck,
