@@ -42,6 +42,10 @@ _Avoid_: Door, bulkhead, airlock (that's a module crew go outside from)
 A small card that names whatever is under the pointer (a **Module**, a **Port** or a piece of **Equipment**) and its key figures in words, leading with the overlay showing.
 _Avoid_: Tooltip (fine in code), hover card
 
+**Look**:
+How the **Station** is drawn, chosen in Settings: **Illustrated** (real hardware, with Earth below) or **Schematic** (the blueprint: flat shapes, one colour per **Network**). An overlay always shows the schematic.
+_Avoid_: Skin, theme, graphics mode
+
 **Truss joint**:
 A **Connection** involving an unpressurised **Module** (**Truss**): it carries power, heat and data, but no crew or air. Drawn as one solid bar.
 _Avoid_: Strut, mount

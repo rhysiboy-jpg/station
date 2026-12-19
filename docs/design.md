@@ -29,6 +29,8 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 - **Complaint: disasters compound into total loss.** Ours: a seeded threat budget paces strikes, the crossing is announced in advance, and Easy turns off all damage but the first leak and fire, which teach.
 - **Asked for: more management detail.** Players want building usage, per-colonist needs, and why things happen. Ours: the inspector's readouts and the Ledger. More per-crew detail would help as **Fatigue** and crew records grow.
 
+**Surviving Mars** (Haemimont Games, 2018) is also an inspiration, not a model, for the look: Orbitwright copies none of its art, buildings or style. What it inspired is a strong, consistent art direction that makes a world memorable, and day and night you can see. Its 1960s space-age style suits its Mars; ours suits grounded, near-future engineering (see **Look**). Its players (Gamewise, 100 of its 29,428 Steam reviews, read on 2026-12-19) call its visuals appealing, atmospheric and calming, and its interface heavy on micromanagement; 94 of the 100 were about its paid relaunch, so the sample says little else.
+
 ## Player and structure
 
 - **Role:** architect and engineer, with a light tycoon layer. Crew and money are pressures on the layout, not the main event.
@@ -285,7 +287,33 @@ The first milestone is a sandbox that answers one question: is the layout puzzle
 
 ## Look
 
-A clean schematic or blueprint style: flat shapes, clear colour coding per network, readable overlays. Simple, but attractive. Prettier art once the game is proven.
+The prototype's look was a clean schematic or blueprint style: flat shapes, clear colour coding per network, readable overlays, with prettier art once the game was proven. Decided on 2026-12-19, once six chapters and Free play were proven winnable by the playthrough, the station gets a real look:
+
+1. **Direction: technical illustration.** A 2D top-down illustration on the same grid, in the style of NASA press-kit cutaways and ISS assembly drawings: real hardware (hull panels, window ports, thermal blankets, truss lattice), clean lines and labels. Turning on an overlay switches the station to the schematic look, so the networks read as they do now. 3D stays deferred (**Player and structure**).
+2. **Scope.** The station view and what's behind it come first. The panels keep their style, with small changes to match. Sound is designed separately, later.
+3. **Behind the station.** Earth turning slowly below, a sun whose light follows the orbit, and stars. In **Eclipse** the view darkens and the station's lights come on, so night is seen, not only read on the orbit bar. The grid shows only while building. The background stays dim enough that the station and its warnings stand out.
+4. **What moves carries information.** Solar panels turn to the sun and go dark in eclipse; radiators glow brighter the more heat they dump; crew show as small figures in the module they're in (placed, not walking: crew stay counts in modules); spacecraft fly in to dock; lab racks blink while they work. Nothing moves only for decoration.
+5. **Readability is protected.** Each network's colour, the docking ports' pink, and yellow and red for warnings stay reserved in the art: no hull or decoration uses them. Text keeps its current minimum size. A test checks the illustrated view against these colour rules, as the content tests check parts.
+6. **Drawn in code, from data.** No image files: like equipment's shape and colour from its role (#107), each module's illustration comes from its size, role and ports, so a new part is drawn right with no art. [content-rules.md](content-rules.md) gains a look rule, checked by the content tests.
+7. **Modules told apart by shape.** Each kind has its own silhouette and details: window ports and sleep-station hatches on a Habitat, a rack bay along a Lab, tanks and pipe runs on a Life support module, open lattice on a Truss segment, glazed panels lit in the grow lights' colour on a Greenhouse, a docking collar ring on a Spaceport, a curved rim on a Centrifuge ring. Labels stay, as small plates that Settings can hide.
+8. **Hardware colours.** Off-white thermal blankets for hulls, as on the ISS; cool greys for truss and fittings; dark steel for hatches and collars. No gold foil (too close to the warning yellow, as R4 found). Colour on the station comes from equipment: blue solar panels, glowing radiators.
+9. **Earth from above.** In low Earth orbit, Earth fills the background: oceans, land and cloud drifting slowly past, the line between day and night sweeping across at eclipse, city lights on the night side. In geostationary orbit, Earth is a whole, smaller disc that never moves, so the two orbits look different. All of it dimmed under the station.
+10. **The overlay switch.** About a 150 ms crossfade from illustration to schematic; instant when the player's system asks for reduced motion.
+11. **A Look setting.** Settings offers Illustrated or Schematic: some players prefer the blueprint, and it suits slow machines. The schematic drawing is kept, not replaced.
+12. **Tests.** A pure test checks every hull and decoration colour against the reserved ones, as the equipment look test does now; the pixel browser test checks that an overlay brings back the schematic; the performance benchmark checks a large illustrated station draws within its frame budget.
+13. **Crew.** Small top-down figures, one per crew member, each with a shoulder patch in their role's colour (scientist, engineer, general; none of them a reserved colour). A crew member working a job stands at the part being worked on; on a spacewalk the figure goes out along the hull, as now. Visitors and tourists wear civilian colours. A module with more crew than fit shows a number instead.
+14. **Spacecraft.** Each kind has its own silhouette: a cone for a crew capsule, a cylinder with solar wings for a cargo ship, the module itself on a module carrier, a sleeker capsule for tourists. They fly in from off screen to the docking port while docking, filling as now, and fly off when they leave.
+15. **Damage uses the warning colours.** A fire flickers red-orange inside its module; smoke fills it with grey haze; a leak vents a jet of white mist from the hole; a debris strike flashes and leaves a scorch mark until repaired; Burnt out equipment is blackened; an Offline module's lights go out and its hull dims. The red status rings stay, so a warning reads zoomed out.
+16. **Wear.** Hulls and equipment grow slightly grimy and scuffed as they wear, and Service cleans them. It is subtle on purpose: the Wear overlay is where wear is read exactly.
+17. **Detail by zoom.** Zoomed out: silhouettes, colours and warning rings. Middle: module detail, equipment and crew. Zoomed in: panel lines, window glow and rack lights. Big late stations stay readable and within the frame budget.
+18. **The panels.** They keep their dark, monospaced blueprint style, gain a slightly translucent dark-glass background so the station shows through, and corners and borders matching the illustration's steel. Layout, text and sizes don't change.
+19. **Building previews stay schematic.** A part being placed is drawn as a schematic outline over the illustration, with the grid showing, so what is planned reads apart from what is built. A place it can't go keeps today's warning colour.
+
+Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
+
+- **Stable Orbit** (2017): the closest game to ours, a realistic station above Earth. Its look was its strength: animated radiators, turning solar panels, a station "floating convincingly above Earth". Players left after 1 to 3 hours for want of content. Earth below and working hardware make a station feel real; our depth is what it lacked.
+- **Space Haven** (2020): top-down pixel art, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
+- **Starmancer** (2021): 3D shapes with pixel art, praised for a charming look and a clean, readable interface. The two go together.
 
 ## Decided after the prototype was built
 
