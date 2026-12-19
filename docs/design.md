@@ -799,7 +799,7 @@ Free play after Campaign complete kept the board, wear, damage and Fatigue runni
   1. **Full house:** 12 crew aboard at once.
   2. **Research campus:** lab racks working in 3 labs at once.
   3. **Cut the cord:** 100 orbits in a row with no supplies from Earth.
-  4. **Even hand:** both blocs at trusted or better at once, held for 10 orbits. Both at favoured would be close to impossible with rivalry.
+  4. **Even hand:** both blocs at trusted or better at once, held for 20 orbits (10 until the playthrough showed it met almost at once). Both at favoured would be close to impossible with rivalry.
   5. **Well rested:** 50 orbits with no crew fatigued.
   6. **Firehose:** 200 GB sent to Earth within 10 orbits (about a dish fed by four full labs; 500 GB was beyond any station, a dish alone sending about 300 GB in 10 orbits).
   7. **Grand hotel:** 8 visitors hosted at once.

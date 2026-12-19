@@ -102,7 +102,7 @@ describe("Ambitions (#252)", () => {
     expect(met(stepAmbitions(reset, NO_POWER))).toEqual([]);
   });
 
-  it("Even hand: both blocs at trusted or better, held for 10 orbits; the count resets when one drops", () => {
+  it("Even hand: both blocs at trusted or better, held for 20 orbits; the count resets when one drops", () => {
     const c = campaign(freePlay());
     const named = sponsorsFor(1)
       .filter((x) => x.kind !== "company" && x.tier !== "local")
@@ -113,14 +113,14 @@ describe("Ambitions (#252)", () => {
     const trusted = freePlay({ standing: { [aster]: 1, [talon]: 2 } });
     const start = stepAmbitions(trusted, NO_POWER);
     expect(campaign(start).late?.heldSince?.["even-hand"]).toBe(300 * ORBIT);
-    const nine = stepAmbitions(later(start, 9), NO_POWER);
+    const nine = stepAmbitions(later(start, 19), NO_POWER);
     expect(met(nine)).toEqual([]);
-    expect(campaignOf(nine)?.ambitions[3]?.progress).toBe("9 of 10 orbits held");
+    expect(campaignOf(nine)?.ambitions[3]?.progress).toBe("19 of 20 orbits held");
     // One bloc drops back to new: the count is gone.
     const dropped = stepAmbitions({ ...nine, campaign: { ...campaign(nine), standing: { [aster]: 0, [talon]: 2 } } }, NO_POWER);
     expect(campaign(dropped).late?.heldSince?.["even-hand"]).toBeUndefined();
     expect(campaignOf(dropped)?.ambitions[3]?.progress).toBe("1 of 2 blocs at trusted or better");
-    const ten = stepAmbitions(later(start, 10), NO_POWER);
+    const ten = stepAmbitions(later(start, 20), NO_POWER);
     expect(met(ten)).toEqual(["even-hand"]);
   });
 
