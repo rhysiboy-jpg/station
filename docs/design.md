@@ -301,6 +301,12 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 10. **The overlay switch.** About a 150 ms crossfade from illustration to schematic; instant when the player's system asks for reduced motion.
 11. **A Look setting.** Settings offers Illustrated or Schematic: some players prefer the blueprint, and it suits slow machines. The schematic drawing is kept, not replaced.
 12. **Tests.** A pure test checks every hull and decoration colour against the reserved ones, as the equipment look test does now; the pixel browser test checks that an overlay brings back the schematic; the performance benchmark checks a large illustrated station draws within its frame budget.
+13. **Crew.** Small top-down figures, one per crew member, each with a shoulder patch in their role's colour (scientist, engineer, general; none of them a reserved colour). A crew member working a job stands at the part being worked on; on a spacewalk the figure goes out along the hull, as now. Visitors and tourists wear civilian colours. A module with more crew than fit shows a number instead.
+14. **Spacecraft.** Each kind has its own silhouette: a cone for a crew capsule, a cylinder with solar wings for a cargo ship, the module itself on a module carrier, a sleeker capsule for tourists. They fly in from off screen to the docking port while docking, filling as now, and fly off when they leave.
+15. **Damage uses the warning colours.** A fire flickers red-orange inside its module; smoke fills it with grey haze; a leak vents a jet of white mist from the hole; a debris strike flashes and leaves a scorch mark until repaired; Burnt out equipment is blackened; an Offline module's lights go out and its hull dims. The red status rings stay, so a warning reads zoomed out.
+16. **Wear.** Hulls and equipment grow slightly grimy and scuffed as they wear, and Service cleans them. It is subtle on purpose: the Wear overlay is where wear is read exactly.
+17. **Detail by zoom.** Zoomed out: silhouettes, colours and warning rings. Middle: module detail, equipment and crew. Zoomed in: panel lines, window glow and rack lights. Big late stations stay readable and within the frame budget.
+18. **The panels.** They keep their dark, monospaced blueprint style, gain a slightly translucent dark-glass background so the station shows through, and corners and borders matching the illustration's steel. Layout, text and sizes don't change.
 
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
