@@ -858,7 +858,7 @@ function decideFree(station: Station): Station {
   const c = () => s.campaign as NonNullable<Station["campaign"]>;
   const at = () => `orbit ${orbitOf(s).orbit}`;
   const kit = UNLOCKS["exercise-kit"];
-  if (!c().developed.includes("exercise-kit") && !c().developing.some((d) => d.id === "exercise-kit") && report(s).money >= kit.price + 50) {
+  if (!c().developed.includes("exercise-kit") && !c().developing.some((d) => d.id === "exercise-kit") && report(s).money >= kit.price + 10) {
     const next = tryRun(s, { type: "develop", unlock: "exercise-kit" });
     if (next !== s) watchFree.steps.push(`Exercise kit developing at ${at()}`);
     s = next;
