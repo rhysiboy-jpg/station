@@ -107,3 +107,21 @@ Skip to next, ticks a second while it runs (it wants 1,000; campaign stations ju
 | sandbox 100 | 31 | 106 |
 
 Working out what's failing costs nearly a tick on the 100-module station (4.1 ms against 5.5 ms in Node). So the worker sends the ticks it has run about once a frame, with that worked out once, rather than after every slice of ticks.
+
+## #264: power sheds in fewer tries
+
+When a network can't serve everything, power drops items from the end one at a time and solves the network again after each (ADR 0004). Two exact shortcuts now reach the same answer with fewer solves:
+
+- A module that no power can reach when the drops start will get nothing, whatever else is dropped. So its items are dropped at once.
+- An item dropped that got no power wasn't used by the search, so the next solve would come out the same. That solve is read again instead.
+
+`src/sim/shedding.test.ts` checks that the new loop and the one-at-a-time loop give the same report and the same tick, on every bench station and on 12 generated ones, in sunlight and eclipse, with batteries full and empty. It fails if either shortcut is made inexact. The shed-reason check is also worked out once a tier rather than once a module.
+
+Solves a tick on the 100-module station: 70 before, 9 after. Sim, ms/tick (`npm run bench`, 5 runs of 600 ticks), on the same machine:
+
+| | chapter 5 | free play | sandbox 25 | sandbox 50 | sandbox 100 |
+|---|---|---|---|---|---|
+| Before | 0.262 | 0.439 | 0.653 | 1.309 | 4.393 (min 4.286) |
+| After | 0.262 | 0.367 | 0.532 | 1.412 | 2.544 (min 2.436) |
+
+The 100-module station doesn't reach the 2 ms target. The biggest part left is heat's fair-share search, about 30% of a tick; power is now about 40%, mostly the solves that remain. The smaller stations' changes are within this machine's noise.

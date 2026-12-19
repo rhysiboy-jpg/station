@@ -4,7 +4,7 @@ import { modeFactor } from "./controlCentre";
 import { isDamaged } from "./debris";
 import { remembered, rememberedBy } from "./memo";
 import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, MODULE_TYPES, type Priority } from "./content";
-import { addLimits, FlowGraph, limitFlows, type ArcHandle } from "./flow";
+import { addLimits, FlowGraph, FLOW_EPSILON, limitFlows, type ArcHandle, type Checkpoint } from "./flow";
 import { connectionLimitsOf, networksOf, type ConnectionLimit, type Network } from "./networks";
 import { wideIdleReason, type MountRef } from "./equipment";
 import { isOffline, moduleById, type ModuleId, type PlacedModule, type Station } from "./station";
@@ -285,12 +285,20 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
    * Serves the given items (each module's next few loads, in order), dropping
    * from the end one item at a time until everything left gets through. A
    * module's items run as a prefix: if one can't, none after it does.
+   *
+   * Dropping an item that got no power leaves every other flow as it was: the
+   * search never used its arc. So the same solve is read again without it,
+   * and only dropping one that did get power needs a fresh solve (#264).
    */
   const serve = (group: { plan: ModulePlan; count: number }[], tier: Priority, batteries: boolean) => {
     const want = group.map((g) => ({ ...g }));
+    const slow = oneAtATime > 0;
+    let trimmed = slow;
+    // Every try starts from the graph as it is now.
+    let before: Checkpoint | undefined;
     for (;;) {
       if (want.every((w) => w.count === 0)) return;
-      const before = graph.checkpoint();
+      before ??= graph.checkpoint();
       const arcs = want.map(({ plan, count }) =>
         plan.loads.slice(plan.running, plan.running + count).map((l) => (l.kw > 0 ? graph.addArc(plan.node, SINK, l.kw) : undefined)),
       );
@@ -299,17 +307,56 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
       graph.augment(SOURCE, SINK);
       if (batteries) allowBatteries(tier);
       graph.augment(SOURCE, SINK);
-      let short = -1;
-      want.forEach((_, i) => {
-        if ((arcs[i] ?? []).some((arc) => arc !== undefined && !graph.saturated(arc))) short = i;
-      });
-      if (short === -1) {
-        for (const w of want) w.plan.running += w.count;
-        return;
+      /** Items dropped since this solve that got no power: their arcs are closed if what's left gets through. */
+      const unused: ArcHandle[] = [];
+      for (;;) {
+        // The most recently built module that came up short.
+        let short = -1;
+        want.forEach((w, i) => {
+          if ((arcs[i] ?? []).slice(0, w.count).some((arc) => arc !== undefined && !graph.saturated(arc))) short = i;
+        });
+        if (short === -1) {
+          for (const arc of unused) graph.setCapacity(arc, 0);
+          for (const w of want) w.plan.running += w.count;
+          return;
+        }
+        // Drop its last item.
+        const w = want[short] as { count: number };
+        w.count -= 1;
+        const arc = (arcs[short] as (ArcHandle | undefined)[])[w.count];
+        if (slow || (arc !== undefined && graph.flow(arc) > 0)) break;
+        if (arc !== undefined) unused.push(arc);
       }
-      // Drop the last item of the most recently built module that came up short, and try again.
+      // It had power: solve again without it.
       graph.rollback(before);
-      (want[short] as { count: number }).count -= 1;
+      // The first time, also drop what can't get power at all.
+      if (!trimmed) {
+        trimmed = true;
+        trimUnreachable(want, batteries, tier, before);
+      }
+    }
+  };
+
+  /**
+   * Drops at once what the loop above would drop one try at a time (#264):
+   * every item of a module no power can reach, from its first that draws
+   * anything. Every load already served is saturated, so nothing more reaches
+   * the sink yet, and a module the source can't reach now never will, however
+   * the others' items are routed: its items get nothing, and leaving them out
+   * changes no other module's flow. So the loop ends just as it would have.
+   */
+  const trimUnreachable = (want: { plan: ModulePlan; count: number }[], batteries: boolean, tier: Priority, at: Checkpoint): void => {
+    freezeBatteries();
+    if (batteries) allowBatteries(tier);
+    const reach = graph.reachable(SOURCE);
+    graph.rollback(at);
+    if (reach.has(SINK)) return;
+    for (const w of want) {
+      if (reach.has(w.plan.node)) continue;
+      const items = w.plan.loads.slice(w.plan.running, w.plan.running + w.count);
+      // An item that draws (next to) nothing gets through on no power.
+      const first = items.findIndex((l) => l.kw > FLOW_EPSILON);
+      if (first !== -1) w.count = first;
     }
   };
 
@@ -367,10 +414,17 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
   // Why each module's shed tiers are off.
   const loads = plans.flatMap((p) => p.loads);
   // Each module's batteries give down to the tier's floor of their own capacity, as allowBatteries lets them (#215).
+  // The same for every module, so worked out once a tier (#264).
+  const coverableKept = new Map<Priority, boolean>();
   const coverable = (tier: Priority) => {
-    const deficit = (demandUpTo(loads, tier) - production) * HOURS_PER_TICK;
-    const usable = plans.reduce((sum, p) => sum + Math.max(0, p.stored - BATTERY_FLOORS[tier] * p.capacity), 0);
-    return deficit <= 0 || deficit <= usable;
+    let kept = coverableKept.get(tier);
+    if (kept === undefined) {
+      const deficit = (demandUpTo(loads, tier) - production) * HOURS_PER_TICK;
+      const usable = plans.reduce((sum, p) => sum + Math.max(0, p.stored - BATTERY_FLOORS[tier] * p.capacity), 0);
+      kept = deficit <= 0 || deficit <= usable;
+      coverableKept.set(tier, kept);
+    }
+    return kept;
   };
   for (const p of plans) {
     for (let tier = p.runningUpTo + 1; tier <= LOWEST_PRIORITY; tier++) {
@@ -479,6 +533,23 @@ export function powerReport(station: Station, findBottlenecks: boolean): PowerRe
     modules,
     connections,
   };
+}
+
+/** Above 0, power sheds one item a try, as it did before #264: for the test that the two agree. */
+let oneAtATime = 0;
+
+/**
+ * Runs `work` with power shed one item a try, re-solving after each, as before
+ * #264: for the test that the fast loop gives the same answers. Work it out on
+ * stations nothing has been remembered for (a copy), or it reads the fast answers.
+ */
+export function sheddingOneAtATime<T>(work: () => T): T {
+  oneAtATime++;
+  try {
+    return work();
+  } finally {
+    oneAtATime--;
+  }
 }
 
 /** One tick of power flow on every network: shed equipment draws nothing, batteries take the difference. */
