@@ -10,7 +10,7 @@ import { CARGO_SHIP, CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentT
 import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
 import type { CargoHold } from "./campaign";
-import { equipmentName, hardpointFacing, hardpointsOf, mountKey, type MountRef } from "./equipment";
+import { equipmentName, hardpointFacing, hardpointsOf, mountKey, spanPartner, SPIN_ENVELOPE_HARDPOINT, wideMountProblem, type MountRef } from "./equipment";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
@@ -398,6 +398,7 @@ function mountOf(
   if (kind === "install" && !hardpoint.equipment) {
     if (hardpoint.blocked) return refuse("blocked", "That hardpoint is blocked: another module is attached on that face.");
     if (hardpoint.taken) return refuse("blocked", "Other equipment already hangs in the cell that hardpoint faces.");
+    if (hardpoint.inEnvelope) return refuse("blocked", SPIN_ENVELOPE_HARDPOINT);
   }
   return { module, current: hardpoint.equipment, duration };
 }
@@ -442,6 +443,15 @@ export function queueInstall(
   // Two installs can't hang equipment in the same cell (Rule E2a, #213).
   if (mount.kind === "hardpoint" && queuedInstallFacing(station, moduleId, mount.index)) {
     return refuse("blocked", "Another install queued will hang its equipment in the cell that hardpoint faces.");
+  }
+  // The Deep-space dish (#256): two free hardpoints on a flank face, the other not queued for either.
+  if (mount.kind === "hardpoint") {
+    const wide = wideMountProblem(station, target.module, mount.index, equipment);
+    if (wide) return refuse("blocked", wide);
+    const partner = (EQUIPMENT_TYPES[equipment] as EquipmentType).spans === 2 ? spanPartner(target.module, mount.index) : undefined;
+    if (partner !== undefined && queuedInstallFacing(station, moduleId, partner)) {
+      return refuse("blocked", "Another install queued will hang its equipment where the dish's second hardpoint faces.");
+    }
   }
   const held = c.cargo.equipment[equipment] ?? 0;
   if (held < 1) return refuse("not-in-hold", `There's no ${type.name.toLowerCase()} in the cargo hold. Order one on a launch.`);
@@ -873,7 +883,7 @@ export function stepJobs(before: Station, after: Station): Station {
     if (job.kind === "install" && mount?.kind === "hardpoint" && job.equipment) {
       const module = modules.find((m) => m.id === job.moduleId);
       const h = module && hardpointsOf({ ...after, modules }, module)[mount.index];
-      if (!h || h.blocked || h.taken) {
+      if (!h || h.blocked || h.taken || h.inEnvelope || wideMountProblem({ ...after, modules }, module, mount.index, job.equipment)) {
         put(job.equipment, job.wear ?? 0);
         news.push({ tick: after.tick, text: `The ${EQUIPMENT_TYPES[job.equipment].name.toLowerCase()} couldn't be fitted on the ${nameOf(job.moduleId)}: something now uses that space. It's back in the hold.`, change: 0 });
         continue;

@@ -372,7 +372,7 @@ Everything decided at the docking playtest is built, plus contract variety and a
 - the station read once per frame: a big station's frame went from about 5 ms to 0.5 ms, a tick from about 1.2 ms to 0.3 ms;
 - the browser tests split by area and set up by name.
 
-**Still to come** (updated 2026-12-18; chapters 1 to 6, Campaign complete, Free play, Easy and Hard with Hard's single save, and geostationary orbit are built): Free play's late game. See "Free play's late game (design session, 2026-12-18)". See "Chapter 6 and after (design session, 2026-12-18)".
+**Still to come** (updated 2026-12-19; chapters 1 to 6, Campaign complete, Free play and its late game, Easy and Hard with Hard's single save, and geostationary orbit are built): playtesting the late game. See "Free play's late game (design session, 2026-12-18)". See "Chapter 6 and after (design session, 2026-12-18)".
 
 
 
@@ -801,7 +801,7 @@ Free play after Campaign complete kept the board, wear, damage and Fatigue runni
   3. **Cut the cord:** 100 orbits in a row with no supplies from Earth.
   4. **Even hand:** both blocs at trusted or better at once, held for 10 orbits. Both at favoured would be close to impossible with rivalry.
   5. **Well rested:** 50 orbits with no crew fatigued.
-  6. **Firehose:** 500 GB sent to Earth within 10 orbits.
+  6. **Firehose:** 200 GB sent to Earth within 10 orbits (about a dish fed by four full labs; 500 GB was beyond any station, a dish alone sending about 300 GB in 10 orbits).
   7. **Grand hotel:** 8 visitors hosted at once.
   8. **Weathered it:** a whole debris season with no module going offline.
 - **Eras:** each lasts 50 orbits, announced 10 orbits ahead in news and Mission, as the crossing is. They're drawn in a seeded order from a deck of six, with quiet gaps of 0 to 20 orbits between them. They rotate and never stack: variety, not decline.
@@ -838,6 +838,38 @@ Free play after Campaign complete kept the board, wear, damage and Fatigue runni
 - **Record:** the Campaign complete record and the save gain the Ambitions met, with their orbits, and the orbits spent in Free play. There's no separate best: Ambitions aren't a race.
 - **Stations already in Free play** join the late game when they load. Ambitions count from that moment, none are met in hindsight, and the first era is announced 10 orbits ahead.
 - **Proof:** on each of the three seeds, the autopilot meets at least one Ambition and lives through one era change.
+
+Built (#252 to #257), and decided while building:
+
+- **Ambitions** (#252, rule R28) are listed in Mission with their progress, and the record keeps those met with their orbits.
+- **Eras** (#253, rule R29) are shown in Mission with the orbits left, and announced 10 orbits ahead. A supply strike stops cargo launches mid-era, and the planner says why. Easy leaves out the debris season and the supply strike.
+- **The Exercise kit** (#254, rule R30) is in Research from Free play's first orbit. A kit counts as in use while it serves crew, and its shaking disturbs a lab in or joined to its module.
+- **The Centrifuge** (#255, rule R31): spin-up is a wait, not offline, and the ring's beds and rest work only while its hub is online. The Talon Compact halves it while Favoured.
+- **The Deep-space dish** (#256, rule R32) goes on a flank face only. In the sandbox, or before an attitude is set, any face will do. A manoeuvre that turns it to the front or rear stops it, as does having no radiator on its module. The Aster Accord halves it. **Firehose** asks for 200 GB within 10 orbits, not 500: a dish alone sends about 300 GB in 10 orbits, and the station's other downlink can't make up the rest.
+- **The Spaceport** (#257, rule R33) has two module ports at opposite corners, north and south, with its four docking ports on its flanks. With one module port, only the one module it joined could hold its visitors' beds, and no module has 8. It sits in line: station, Spaceport, then a module of its own for its visitors. Tourists arrive in one spacecraft, up to 8 aboard.
+
+Built (#258): **Free play proven.** The playthrough carries on past Campaign complete until one era has ended and another begun and an Ambition is met, at most 140 orbits. The Free play autopilot keeps chapter 6's player and develops the Exercise kit. It buys spare parts from Earth only below 60 (a large patch's worth), and services nothing below that, keeping them for leaks. Without that, the self-sufficient station ran its parts down on services, a leak went unpatched, and it was abandoned about 70 orbits in. Easy, Hard and geostationary won seeds carry on through one era change too. Results on 2026-12-19:
+
+| Run | Campaign complete | Free play to | Ambitions met (orbit) | Next era began |
+|---|---|---|---|---|
+| Standard, seed 1 | 243 | 321 | Even hand (253) | 320 |
+| Standard, seed 2 | 257 | 335 | Even hand (285) | 334 |
+| Standard, seed 3 | 257 | 326 | Even hand (301) | 325 |
+| Easy, seed 1 | 254 | 331 | Even hand (322), Well rested (326) | 330 |
+| Easy, seed 2 | 220 | 297 | Even hand (247), Well rested (294) | 296 |
+| Easy, seed 3 | 269 | 337 | Even hand (278) | 336 |
+| Hard, seed 1 | 257 | abandoned at 319 (air pressure) | none | |
+| Hard, seed 3 | 278 | 346 | Even hand (308) | 345 |
+| Geostationary, seed 2 | 386 | 463 | Even hand (395) | 462 |
+| Geostationary, seed 3 | 378 | 446 | Even hand (387) | 445 |
+
+What the runs show, for tuning:
+
+- **Even hand comes first, on every run.** Both blocs already trust the station by chapter 6's end, so it's met 9 to 68 orbits into Free play. Left as the first Ambition; the others take a longer plan.
+- **Cut the cord takes a quiet station.** Buying spare parts restarts the run, so the autopilot gets 2 to 70 orbits of it, never 100.
+- **The Exercise kit has no home on the chapter 6 station.** Its only free slots are in or joined to the lab, where a kit's shaking would disturb experiments, so the autopilot develops it but fits none. A player would build a module for it; the autopilot doesn't. Well rested was met only on Easy, where fatigue comes later.
+- **Hard, seed 1 wins the campaign but doesn't last in Free play.** A debris season's leaks outrun its spare parts and money (about $20M), and it's abandoned for air pressure about 75 orbits in. Its file's header says so. Nothing was tuned for it: Hard is meant to be able to end like this.
+- **No capstone was built by the autopilot.** Their prices ($120M to $250M) sit above what the chapter 6 station keeps once it's paying its way, so they're a player's long plan, as intended.
 
 ## Deferred
 

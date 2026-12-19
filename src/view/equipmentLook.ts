@@ -28,6 +28,8 @@ const ROLE_COLOUR: Record<EquipmentRole, number> = {
   "grows-food": 0xe07bd8,
   // The fabricator (#239): machine-tool teal (copper sat too close to the warning yellow, R4).
   "makes-spares": 0x5fb3b3,
+  // The Exercise kit (#254): a pale gym-mat sand, too grey to read as a warning (R4).
+  "keeps-fit": 0xd9c9b0,
 };
 
 export function equipmentLook(id: EquipmentTypeId): EquipmentLook {

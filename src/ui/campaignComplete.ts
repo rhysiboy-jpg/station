@@ -1,7 +1,7 @@
 // Campaign complete (#243): the run's record in words, the personal best per
 // orbit type and difficulty beside the sandbox's, and the screen that closes
 // into Free play. A first Campaign complete opens geostationary orbit (#245).
-import { BLOCS, DIFFICULTIES, ORBITS, type BlocId, type CampaignRecord, type OrbitType, type Station } from "../sim";
+import { AMBITIONS, BLOCS, DIFFICULTIES, ORBITS, type BlocId, type CampaignRecord, type OrbitType, type Station } from "../sim";
 import { money } from "./contractCards";
 
 const KEY = "orbitwright.campaignBests";
@@ -19,6 +19,11 @@ export function recordRows(r: CampaignRecord): { label: string; value: string }[
     { label: "Contracts completed", value: String(r.contracts) },
     { label: "Breakthroughs", value: blocs(r.breakthroughs) },
     { label: "Favoured", value: blocs(r.favoured) },
+    // Free play (#252): the Ambitions met, each with its orbit, and the orbits since.
+    ...(r.freePlayOrbits !== undefined ? [{ label: "Orbits in Free play", value: String(r.freePlayOrbits) }] : []),
+    ...(r.ambitions !== undefined
+      ? [{ label: "Ambitions met", value: r.ambitions.length === 0 ? "none yet" : r.ambitions.map((a) => `${AMBITIONS.find((x) => x.id === a.id)?.name ?? a.id} (orbit ${a.orbit})`).join(", ") }]
+      : []),
   ];
 }
 

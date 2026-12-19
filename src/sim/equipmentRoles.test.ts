@@ -28,6 +28,8 @@ describe("equipment roles", () => {
       fabricator: ["makes-spares"],
       "closed-loop-recycler": ["recycles-water"],
       "hardened-life-support": ["makes-air"],
+      "exercise-kit": ["keeps-fit"],
+      "deep-space-dish": ["sends-data"],
     });
   });
 

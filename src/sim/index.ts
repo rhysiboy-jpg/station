@@ -16,6 +16,8 @@ export { cargoSupplies, dockingPortsFreeAt, dockingSpots, equipmentCount, freeDo
 export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export { campaignRecord } from "./chapters";
+export { eraReport, type EraReport, type EraState } from "./eras";
+export { ambitionProgress, lateGameRuns, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
 export { hostArrival, hostedModule, type HostRun } from "./hosting";
@@ -88,6 +90,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   EXPERIMENT_PASS,
   FLAGSHIP_EXPERIMENT,
   HOSTING,
+  TOURISM,
   REWARDS_IN_KIND,
   RETAINER,
   RUSH,
@@ -141,6 +144,10 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   REPAIR_SPARES,
   CROSSING,
   ORBITS,
+  AMBITIONS,
+  ERAS,
+  EXERCISE,
+  CENTRIFUGE,
 } from "./content";
 export type {
   ModuleType,
@@ -177,6 +184,10 @@ export type {
   Chapter,
   Milestone,
   GuideStep,
+  Ambition,
+  AmbitionId,
+  Era,
+  EraId,
 } from "./content";
 export { moduleWaitsOf, partReadout, timeToShed } from "./readouts";
 export type { ModuleWait, PartReadout, ReadoutLine } from "./readouts";
@@ -211,7 +222,9 @@ export { isWorkshop, sparesPerOrbitOf, stepWorkshops, whyNotMaking, workshopRead
 export { carriesSupplies, resetsRun, runMilestone, runOrbits, runWaitsFor, stepRun } from "./selfSufficient";
 export { controlReaches, hasControlled, isControlled, modeOf, modeReading, setMode, whyNotControlled, type ModeReading, type RunMode } from "./controlCentre";
 export { cropReading, foodPerOrbitOf, stepGreenhouses, whyNotGrowing, type Crop, type CropReading } from "./greenhouse";
-export { crewFatigueIn, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";
+export { crewFatigueIn, exerciseNow, fatigueRate, fatigueRuns, fatigueThreshold, goingHomeChoices, isFatigued, type CrewFatigue } from "./fatigue";
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
 export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";
+export { envelopePreview, hubOf, inSpinEnvelope, ringWorking, spinEnvelope, spinningUp, spinUpProgress, workingRings } from "./centrifuge";
+export { onFlank, spanPartner, wideIdleReason, wideMountProblem } from "./equipment";

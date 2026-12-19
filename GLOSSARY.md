@@ -422,6 +422,18 @@ _Avoid_: Bearing, axle
 The **Centrifuge**'s spinning part, where crew sleep in partial gravity and **Fatigue** comes slower and wears off.
 _Avoid_: Gravity module, spin module
 
+**Spin port**:
+The port at the **Spin hub**'s far end, where the **Centrifuge ring** joins. Nothing else joins one.
+_Avoid_: Axis port, ring port
+
+**Spin envelope**:
+The clear space a **Spin hub** keeps around where its **Centrifuge ring** goes: a cell around the ring, nine cells across and three deep. Nothing else may be built in it.
+_Avoid_: Exclusion zone, clearance
+
+**Spin-up**:
+The few **Orbits** after a **Centrifuge ring** joins while it comes up to speed. Its beds can't be used until it's done.
+_Avoid_: Warm-up
+
 **Deep-space dish**:
 A large antenna, built in **Free play**, on a flank face, with many times an antenna's downlink and a heavy power draw.
 _Avoid_: Big antenna, radio telescope

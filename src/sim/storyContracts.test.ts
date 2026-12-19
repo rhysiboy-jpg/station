@@ -89,7 +89,8 @@ describe("a choice of reward", () => {
       return r.value;
     };
     const made = Array.from({ length: 2000 }, (_, i) => generateContract(CONTRACT_TEMPLATES[i % CONTRACT_TEMPLATES.length] as (typeof CONTRACT_TEMPLATES)[number], cap, sponsorsFor(1), draw, i));
-    const commercial = made.filter((k) => k.kind === "commercial");
+    // Controversial work never offers a choice (#150): the share is of the rest.
+    const commercial = made.filter((k) => k.kind === "commercial" && !k.controversial);
     const share = commercial.filter((k) => k.rewardChoices).length / commercial.length;
     expect(share).toBeGreaterThan(0.2);
     expect(share).toBeLessThan(0.3);

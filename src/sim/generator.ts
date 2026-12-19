@@ -23,6 +23,7 @@ import {
   STANDING,
   STORY_SPONSORS,
   UNLOCKS,
+  TOURISM,
   type Complication,
   type ContractWork,
   type Leaning,
@@ -137,7 +138,7 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
   let freeHardpoints = 0;
   for (const m of joined) {
     for (const e of m.hardpoints) if (e) fitted[e] = (fitted[e] ?? 0) + 1;
-    freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken).length;
+    freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken && !h.inEnvelope).length;
     modules[m.type] = (modules[m.type] ?? 0) + 1;
     warmest[m.type] = warmestOf(station, m.type);
   }
@@ -357,12 +358,13 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
   },
   visitors: (demand, { cap, step, draw }) => {
     // As many as spare beds allow, or a step more; at least 1, at most a capsule's 4 seats.
+    // Tourists (#257, R33): 4 to 8, in a ship that docks at a Spaceport.
     const spare = cap.spareBeds ?? 0;
-    const n = Math.min(4, Math.max(1, spare + step));
+    const n = demand.tourists ? Math.min(TOURISM.most, Math.max(TOURISM.fewest, spare + step)) : Math.min(4, Math.max(1, spare + step));
     const wish = draw() < 0.5 ? demand.wishes[Math.floor(draw() * demand.wishes.length)] : undefined;
     return {
       hold: { kind: "housed" },
-      host: { kind: "visitors", visitors: n, ...(wish ? { wish } : {}) },
+      host: { kind: "visitors", visitors: n, ...(wish ? { wish } : {}), ...(demand.tourists ? { tourism: true as const } : {}) },
       blanks: { visitors: n === 1 ? "1 visitor" : `${n} visitors` },
       difficulty: 1 + 1.5 * Math.max(0, n - spare) + ((cap.freePorts ?? 0) >= 1 ? 0 : 1.5),
       met: false,

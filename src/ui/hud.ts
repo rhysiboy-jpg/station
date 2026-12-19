@@ -4,7 +4,7 @@ import { setText } from "./setText";
 import { heatWhy } from "./contractCards";
 import { LEVEL_CLASS, statusLines, TIER_NAMES } from "./statusLines";
 import { floorLabels } from "./powerGauge";
-import { crewLine } from "./fatigueText";
+import { crewLine, exerciseLine } from "./fatigueText";
 import { cropLines } from "./cropText";
 import { workshopLines } from "./workshopText";
 import { MODE_NAMES, modeEffect, modeLine } from "./modeText";
@@ -15,6 +15,7 @@ import {
   co2Level,
   temperatureLevel,
   moduleWaitsOf,
+  wideIdleReason,
   cutOffFromAirOf,
   sealedOff,
   BATTERY_FLOORS,
@@ -60,6 +61,7 @@ import {
   engineersIn,
   rolesRun,
   crewFatigueIn,
+  exerciseNow,
   cropReading,
   workshopReading,
   modeReading,
@@ -266,9 +268,10 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   const wait = moduleWaitsOf(station).find((w) => w.moduleId === module.id);
   if (wait) {
     const left = seconds(wait.ticksLeft);
-    const what = { docking: "Docking", "hook-up": "Hook-up", unloading: "Unloading", handover: "Handover" }[wait.kind];
+    const what = { docking: "Docking", "hook-up": "Hook-up", unloading: "Unloading", handover: "Handover", "spin-up": "Spinning up" }[wait.kind];
     const crewWork = wait.kind === "hook-up" || wait.kind === "unloading";
-    html.push(`<p class="small wait">${what} · ${Math.floor(wait.progress * 100)}% · ${crewWork ? `about ${left} of crew work left` : `${left} left`} at 1×</p>`);
+    html.push(`<p class="small wait"${wait.kind === "spin-up" ? " data-spin-up" : ""}>${what} · ${Math.floor(wait.progress * 100)}% · ${crewWork ? `about ${left} of crew work left` : `${left} left`} at 1×</p>`);
+    if (wait.kind === "spin-up") html.push(`<p class="small muted">Its beds can be used once it's spun up.</p>`);
   }
   // A Greenhouse's crop (#237).
   const crop = cropReading(station, module.id);
@@ -457,6 +460,9 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const aboard = crewFatigueIn(station, module.id);
     if (aboard.length > 0) {
       html.push(`<dt>Aboard</dt><dd data-crew-roster>${aboard.map((p) => `<div${p.fatigued ? ' class="fatigued"' : ""}>${esc(crewLine(p))}</div>`).join("")}</dd>`);
+      // Exercise kits (#254): enough for everyone slows Fatigue.
+      const exercise = exerciseLine(exerciseNow(station, stationReadings(station).power));
+      if (exercise) html.push(`<dt>Exercise</dt><dd data-exercise>${esc(exercise)}</dd>`);
     }
     if (module.visitors) html.push(`<dt>Visitors</dt><dd>${module.visitors}, not crew. They do no jobs.</dd>`);
     // Move a crew member here from a particular module.
@@ -596,9 +602,14 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       const where = `${sideName[h.side]} face`;
       if (h.equipment) {
         const running = power?.running.hardpoints[h.index];
-        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, equipmentNote(h.equipment, power, running), ` <small>${where}</small>`));
+        // The Deep-space dish (#256): off a flank face, or with no radiator beside it, it doesn't run.
+        const idle = wideIdleReason(station, module, h.index);
+        const note = idle ? ` <br><small class="bad" data-dish-idle>Off: ${esc(idle)}</small>` : equipmentNote(h.equipment, power, running);
+        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, note, ` <small>${where}</small>`));
       } else if (h.blocked) {
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
+      } else if (h.inEnvelope) {
+        html.push(`<li class="muted" title="It faces into a Spin hub's spin envelope, where the Centrifuge ring turns."><span>Spin envelope <small>${where}</small></span></li>`);
       } else if (h.taken) {
         html.push(`<li class="muted" title="Equipment on a neighbouring module already uses the cell this faces."><span>Space taken <small>${where}</small></span></li>`);
       } else {

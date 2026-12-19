@@ -32,3 +32,11 @@ describe("an unlock in the Development window (#241)", () => {
     expect(costText(report("greenhouse", {}))).toBe(`${money(UNLOCKS.greenhouse.price)}, 5 orbits`);
   });
 });
+
+describe("Free play's unlocks (#254)", () => {
+  it("are listed only once they're open, never as a preview", () => {
+    const kit = { freePlay: true, chapter: 6, status: "locked" } as unknown as Parameters<typeof listed>[0];
+    expect(listed(kit, 6)).toBe(false);
+    expect(listed({ ...kit, status: "available" }, 6)).toBe(true);
+  });
+});

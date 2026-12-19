@@ -5,6 +5,8 @@ import { money } from "./contractCards";
 
 /** Whether the window lists it: anything open, the next chapter's as a preview, and Partner exclusives once their chapter comes. */
 export function listed(u: UnlockReport, chapter: number): boolean {
+  // Free play's unlocks (#254) are listed only once Free play has begun.
+  if (u.freePlay) return u.status !== "locked";
   return u.status !== "locked" || u.chapter === chapter + 1 || (u.bloc !== undefined && u.chapter <= chapter);
 }
 

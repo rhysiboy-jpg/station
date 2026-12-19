@@ -11,6 +11,10 @@ import {
   PROGRAMMES,
   BLOCS,
   BREAKTHROUGH,
+  AMBITIONS,
+  type AmbitionId,
+  ERAS,
+  type EraId,
   type BlocId,
   type ProgrammeId,
   type Contract,
@@ -37,6 +41,8 @@ import {
 } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Crop } from "./greenhouse";
+import type { LateGameState } from "./ambitions";
+import type { EraState } from "./eras";
 import {
   absentAs,
   amount,
@@ -206,6 +212,8 @@ function readModule(value: unknown, index: number): PlacedModule {
     ...(m.scientists === undefined ? {} : { scientists: wholeNumber(m.scientists, `modules.${index}.scientists`) }),
     // A Control centre setting (#240).
     ...(m.mode === "boost" || m.mode === "economy" ? { mode: m.mode } : {}),
+    // A Centrifuge ring spinning up (#255).
+    ...(m.spinUntil === undefined ? {} : { spinUntil: wholeNumber(m.spinUntil, `modules.${index}.spinUntil`) }),
   };
 }
 
@@ -453,6 +461,28 @@ const CAMPAIGN: Fields<Campaign> = {
       breakthroughs: list(blocId),
       favoured: list(blocId),
       freePlay: flag,
+      // Free play's Ambitions (#252): none in older saves.
+      ambitions: optional(list(shape<{ id: AmbitionId; orbit: number }>({ id: ambitionId, orbit: wholeNumber }))),
+      freePlayOrbits: optional(wholeNumber),
+    }),
+  ),
+  // Free play's late game (#252): none in older saves; a station in Free play starts it on loading.
+  late: optional(
+    shape<LateGameState>({
+      since: wholeNumber,
+      met: list(shape<LateGameState["met"][number]>({ id: ambitionId, tick: wholeNumber })),
+      heldSince: optional(recordOf(wholeNumber) as Reader<Partial<Record<AmbitionId, number>>>),
+      // The eras (#253): none in a save from before them; they start on loading.
+      eras: optional(
+        shape<EraState>({
+          current: optional(shape<NonNullable<EraState["current"]>>({ id: eraId, at: wholeNumber, bloc: optional(blocId), until: wholeNumber, spoiled: flag })),
+          next: shape<EraState["next"]>({ id: eraId, at: wholeNumber, bloc: optional(blocId), announced: flag }),
+          drawn: wholeNumber,
+          weathered: optional(wholeNumber),
+        }),
+      ),
+      // Firehose's window (#256): none in older saves.
+      sent: optional(list(amount)),
     }),
   ),
   // The Harvester (#238): none until it's developed.
@@ -650,6 +680,16 @@ function readContract(value: unknown, field: string): Contract {
   };
 }
 
+/** An Ambition's id (#252), or the file is refused. */
+function ambitionId(v: unknown, field: string): AmbitionId {
+  return typeof v === "string" && AMBITIONS.some((a) => a.id === v) ? (v as AmbitionId) : fail(`Part of the save is broken: ${field} isn't an Ambition the game knows.`);
+}
+
+/** An era's id (#253), or the file is refused. */
+function eraId(v: unknown, field: string): EraId {
+  return typeof v === "string" && ERAS.deck.some((e) => e.id === v) ? (v as EraId) : fail(`Part of the save is broken: ${field} isn't an era the game knows.`);
+}
+
 function blocId(v: unknown, field: string): BlocId {
   return typeof v === "string" && v in BLOCS ? (v as BlocId) : fail(`Part of the save is broken: ${field} isn't a bloc the game knows.`);
 }
@@ -717,6 +757,7 @@ function readHost(value: unknown, field: string): HostTerms {
       stay,
       visitors: wholeNumber(h.visitors, `${field}.visitors`),
       ...(h.wish === undefined ? {} : { wish: readHold(h.wish, `${field}.wish`) }),
+      ...(h.tourism === true ? { tourism: true as const } : {}),
     };
   }
   return fail(`Part of the save is broken: ${field}.kind isn't something to host the game knows.`);
@@ -931,6 +972,10 @@ function readMember(value: unknown, field: string): CrewMember {
     ...(role === undefined ? {} : { role }),
     arrived: wholeNumber(p.arrived, `${field}.arrived`),
     moduleId: wholeNumber(p.moduleId, `${field}.moduleId`),
+    // Rest from exercise (#254): none in older saves.
+    ...(p.rest === undefined ? {} : { rest: amount(p.rest, `${field}.rest`) }),
+    // Recovering in a Centrifuge ring (#255).
+    ...(p.recovering === true ? { recovering: true as const } : {}),
   };
 }
 

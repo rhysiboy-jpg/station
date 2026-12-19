@@ -17,7 +17,8 @@ export type EquipmentRole =
   | "protects"
   | "answers-disinformation"
   | "grows-food"
-  | "makes-spares";
+  | "makes-spares"
+  | "keeps-fit";
 
 /** Each role and the figure that gives it, in order of precedence: the first a piece of equipment has is its primary role. */
 const ROLE_FIGURES: [EquipmentRole, keyof EquipmentType][] = [
@@ -33,6 +34,7 @@ const ROLE_FIGURES: [EquipmentRole, keyof EquipmentType][] = [
   ["answers-disinformation", "answersDisinformation"],
   ["grows-food", "foodPerOrbit"],
   ["makes-spares", "sparesPerOrbit"],
+  ["keeps-fit", "exercisesCrew"],
 ];
 
 /** Everything a type of equipment does, primary role first. */

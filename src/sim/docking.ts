@@ -8,13 +8,15 @@
 // the hold; so does a module's or crew capsule's equipment. A cargo ship's
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
-import { CARGO_SHIP, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { CARGO_SHIP, CENTRIFUGE, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
+import { RING, spinUpTicks } from "./centrifuge";
 import { claimedCells } from "./equipment";
 import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
 import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { withoutLeftovers } from "./leftovers";
 import { scientistsIn } from "./roles";
+import { spaceportOf, touristsFor } from "./spaceport";
 import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -99,7 +101,7 @@ export const equipmentMass = (equipment: Cargo["equipment"]) =>
 export const unloadTicks = (equipment: Cargo["equipment"]) =>
   Math.max(CARGO_SHIP.minUnloadTicks, Math.round(equipmentMass(equipment) * CARGO_SHIP.unloadTicksPerKg));
 
-export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | "buries-equipment" | Extract<PlacementCheck, { ok: false }>["reason"];
+export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | "buries-equipment" | "not-at-spaceport" | Extract<PlacementCheck, { ok: false }>["reason"];
 
 /** Whether a module placed here would sit where external equipment hangs, or is queued to (Rule E2a, #213). */
 const buriesEquipment = (station: Station, placement: Placement): boolean => {
@@ -122,6 +124,13 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const placement = { type: arrival.module, position, rotation };
   const check = checkPlacement(station, placement);
   if (!check.ok) return check;
+  // Tourists' ships dock only at a Spaceport (#257, R33).
+  if (touristsFor(station, arrival.hostFor)) {
+    const candidate = { ...newModule(station.nextModuleId, placement), attachment: { stage: "docking" as const, until: station.tick } };
+    if (!spaceportOf([...station.modules, candidate], candidate.id)) {
+      return { ok: false, reason: "not-at-spaceport", message: "Tourists' spacecraft dock only at a Spaceport. Choose one of its docking ports." };
+    }
+  }
   if (buriesEquipment(station, placement)) {
     return {
       ok: false,
@@ -178,7 +187,11 @@ const SIDES: Side[] = ["north", "east", "south", "west"];
 /** The free docking ports a waiting spacecraft could dock at now, in module order. Empty for a module, or if none is free. */
 export function dockingSpots(station: Station, arrivalId: number): DockingSpot[] {
   const arrival = station.campaign?.arrivals.find((a) => a.id === arrivalId);
-  return arrival ? spotsFor(station, arrival.module) : [];
+  if (!arrival) return [];
+  const spots = spotsFor(station, arrival.module);
+  // Tourists' ships dock only at a Spaceport (#257, R33).
+  if (!touristsFor(station, arrival.hostFor)) return spots;
+  return spots.filter((spot) => station.modules.find((m) => m.id === spot.moduleId)?.type === "spaceport");
 }
 
 /** Where a spacecraft of this type could dock now. */
@@ -259,7 +272,8 @@ export function finishDocking(station: Station): { station: Station; news: strin
         if (x.id !== m.id) return x;
         if (needsHookUp) return { ...x, attachment: { stage: "hook-up" as const } };
         const { attachment: _done, ...joined } = x;
-        return joined;
+        // A Centrifuge ring (#255, R31) joins spinning up: its beds count once it's done.
+        return x.type === RING ? { ...joined, spinUntil: station.tick + spinUpTicks() } : joined;
       }),
     };
     if (needsHookUp) next = withHookUp(next, m.id);
@@ -291,7 +305,8 @@ export function finishDocking(station: Station): { station: Station; news: strin
       continue;
     }
     if (m.hostFor !== undefined) {
-      news.push(m.visitors ? `The visitors' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
+      const who = touristsFor(next, m.hostFor) ? "tourists" : "visitors";
+      news.push(m.visitors ? `The ${who}' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
       continue;
     }
     if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment && x.hostFor === undefined)) {
@@ -313,7 +328,9 @@ export function finishDocking(station: Station): { station: Station; news: strin
       handover ??
         (needsHookUp
           ? `The ${type.name.toLowerCase()} has docked. A hook-up spacewalk will connect its power, cooling, water and data.`
-          : `The ${type.name.toLowerCase()} has docked and is connected.`),
+          : m.type === RING
+            ? `The Centrifuge ring has docked and is connected. It spins up over ${CENTRIFUGE.spinUpOrbits} orbits before its beds can be used.`
+            : `The ${type.name.toLowerCase()} has docked and is connected.`),
     );
   }
   return { station: next, news, water };

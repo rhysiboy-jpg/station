@@ -3,11 +3,13 @@
 import { remembered, rememberedByKey } from "./memo";
 import { facingCell, footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
 import { MODULE_TYPES, type Resource } from "./content";
+import { envelopeCells, RING, SPIN_HUB, spinEnvelope } from "./centrifuge";
+import { claimedCells } from "./equipment";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type PlacementCheck =
   | { ok: true }
-  | { ok: false; reason: "overlaps" | "not-connected" | "wrong-port" | "blocks-docking-port"; message: string };
+  | { ok: false; reason: "overlaps" | "not-connected" | "wrong-port" | "blocks-docking-port" | "in-spin-envelope"; message: string };
 
 const cellKey = (x: number, y: number): string => `${x},${y}`;
 
@@ -30,22 +32,38 @@ export function checkPlacement(station: Station, placement: Placement): Placemen
   const stationPorts = station.modules.flatMap(portsOf);
   const ports = portsOf(placement);
   const pairs = ports.flatMap((port) => stationPorts.filter((other) => portsAlign(port, other)).map((other) => ({ port, other })));
+  // The Centrifuge (#255, R31): only its ring goes in a Spin hub's envelope, and only at that hub's Spin port.
+  const envelope = envelopeCells(station.modules);
+  const ringAt = placement.type === RING ? pairs.find(({ other }) => other.kind === "spin") : undefined;
+  const ringHub = ringAt ? envelope.get(cellKey(facingCell(ringAt.other).x, facingCell(ringAt.other).y)) : undefined;
+  if ([...footprint].some((c) => envelope.has(c) && (ringHub === undefined || envelope.get(c) !== ringHub))) {
+    return { ok: false, reason: "in-spin-envelope", message: "It's in a Spin hub's spin envelope: the Centrifuge ring needs that space clear around it." };
+  }
   const mismatch = pairs.find(({ port, other }) => port.kind !== other.kind);
   if (mismatch) {
     return {
       ok: false,
       reason: "wrong-port",
       message:
-        mismatch.port.kind === "docking"
-          ? "Spacecraft dock only at docking ports (the ringed ones)."
-          : "Modules join only at module ports: docking ports (the ringed ones) are kept for spacecraft.",
+        mismatch.port.kind === "spin" || mismatch.other.kind === "spin"
+          ? "The Centrifuge ring joins only a Spin hub's Spin port, and nothing else joins one."
+          : mismatch.port.kind === "docking"
+            ? "Spacecraft dock only at docking ports (the ringed ones)."
+            : "Modules join only at module ports: docking ports (the ringed ones) are kept for spacecraft.",
     };
   }
   if (pairs.length === 0) {
     return {
       ok: false,
       reason: "not-connected",
-      message: "None of its ports line up with a free port on the station.",
+      message: placement.type === RING ? "The Centrifuge ring joins only a Spin hub's Spin port: put it across the hub's far end." : "None of its ports line up with a free port on the station.",
+    };
+  }
+  if (placement.type === SPIN_HUB && !envelopeClear(station, placement)) {
+    return {
+      ok: false,
+      reason: "in-spin-envelope",
+      message: "Its spin envelope isn't clear: the Centrifuge ring needs the 9 by 3 cells beyond the hub free of modules, external equipment and the space in front of docking ports.",
     };
   }
 
@@ -64,6 +82,18 @@ export function checkPlacement(station: Station, placement: Placement): Placemen
 }
 
 const portKey = (p: PlacedPort): string => `${p.x},${p.y},${p.side}`;
+
+/** Whether a Spin hub placed here would have its envelope clear (R31): of modules, of equipment's cells, and of the space in front of free docking ports. */
+function envelopeClear(station: Station, hub: Placement): boolean {
+  const envelope = spinEnvelope(hub);
+  const occupied = station.modules.flatMap((m) => footprintOf(m).map((c) => cellKey(c.x, c.y)));
+  const taken = new Set(connectedPortKeys(station));
+  const dockingFronts = station.modules
+    .flatMap(portsOf)
+    .filter((p) => p.kind === "docking" && !taken.has(portKey(p)))
+    .map((p) => cellKey(facingCell(p).x, facingCell(p).y));
+  return ![...occupied, ...claimedCells(station), ...dockingFronts].some((c) => envelope.has(c));
+}
 
 /**
  * Whether a pressurised module placed here would be cut off from the station's
@@ -146,7 +176,7 @@ const layoutKey = (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.t
 /** The layout as text, worked out once per modules list: what anything depending only on the layout can be kept by (#185). */
 export const layoutKeyOf = remembered(layoutKey);
 
-const connectionsIn = rememberedByKey(layoutKeyOf, (modules: PlacedModule[]): Connection[] => {
+export const connectionsIn = rememberedByKey(layoutKeyOf, (modules: PlacedModule[]): Connection[] => {
   const connections: Connection[] = [];
   modules.forEach((first, i) => {
     for (const second of modules.slice(i + 1)) {

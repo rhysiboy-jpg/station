@@ -36,13 +36,15 @@ import { stepDebris, tidyDamage, type DebrisState } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
 import { rolesRun, tidyRoles, type RolesState } from "./roles";
+import { ambitionProgress, stepAmbitions, type AmbitionProgress, type LateGameState } from "./ambitions";
 import { blocOf, blocsRun } from "./blocs";
+import { eraReport, stepEras, type EraReport } from "./eras";
 import { afterBreakthroughs, busyWords, stepBreakthroughs, type BreakthroughState } from "./breakthroughs";
 import { stepEscalation, type EscalationState } from "./escalation";
 import { afterWorld, stepWorld, worldReport, type WorldReport, type WorldState } from "./world";
 import { stepWear, type FailureState } from "./wear";
 import { stepFires } from "./fire";
-import type { BlocId, Leaning, ProgrammeId, Side, SponsorTier } from "./content";
+import type { AmbitionId, BlocId, Leaning, ProgrammeId, Side, SponsorTier } from "./content";
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
@@ -59,6 +61,8 @@ import { arrivingAt, launchReport, launchWindowOrbits, launchWindowsAfter, type 
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
+import { stepSpinUp } from "./centrifuge";
+import { touristModules } from "./spaceport";
 import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, escapeSeatsOf, isOffline, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
@@ -228,6 +232,8 @@ export interface CampaignState {
   peakInterest?: number;
   /** Set when the last chapter is finished (#243): the run's record, and whether the player has carried on in Free play. */
   complete?: CampaignRecord;
+  /** Free play's late game (#252), from carrying on: the Ambitions met. */
+  late?: LateGameState;
 }
 
 /** The record of a finished campaign (#243), shown on Campaign complete and kept as a personal best. */
@@ -249,6 +255,10 @@ export interface CampaignRecord {
   favoured: BlocId[];
   /** True once the player has carried on: the Campaign complete screen is closed for good. */
   freePlay?: true;
+  /** The Ambitions met in Free play (#252), each with the orbit it was met in. */
+  ambitions?: { id: AmbitionId; orbit: number }[];
+  /** Orbits spent in Free play so far (#252). */
+  freePlayOrbits?: number;
 }
 
 /**
@@ -329,6 +339,10 @@ export interface CampaignReport {
   /** Mission control's briefing for the current chapter. */
   briefing: string[];
   milestones: MilestoneProgress[];
+  /** Free play's Ambitions (#252) and how each stands; empty before Free play. */
+  ambitions: AmbitionProgress[];
+  /** Free play's eras (#253): the one running and the next once announced; null before Free play. */
+  eras: EraReport | null;
   unlocks: UnlockReport[];
   /** Standing with each sponsor met or failed so far, by name: 0 new, 1 trusted, 2 favoured. */
   standing: Record<string, number>;
@@ -461,6 +475,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     // Chapter 1's briefing says what's different about the orbit type (#245).
     briefing: [...(chapterOf(c.chapter)?.briefing ?? []), ...(c.chapter === 1 ? ORBITS[station.orbit].briefing : [])],
     milestones: milestoneProgress(station),
+    ambitions: ambitionProgress(station, power ?? powerReport(station, false)),
+    eras: eraReport(station),
     unlocks: unlockReports(station),
     standing: c.standing,
     blocs: blocsReport(c),
@@ -629,6 +645,14 @@ const events: Stage = (station, { before, after }) => {
     happen("module-offline", id);
     if ((before.modules.find((m) => m.id === id)?.crew ?? 0) > 0) happen("crew-evacuated", id);
   }
+  // Tourists caught in it (#257, R33): their ship, its Spaceport, or a module joined to that, newly offline. Once per ship.
+  const newly = after.offline.filter((id) => !before.offline.includes(id));
+  if (newly.length > 0) {
+    for (const { ids } of touristModules(before)) {
+      const hit = newly.find((id) => ids.has(id));
+      if (hit !== undefined) happen("tourists-evacuated", hit);
+    }
+  }
   return withCampaign(station, { publicInterest, news });
 };
 
@@ -785,13 +809,15 @@ const roles: Stage = (station) => tidyRoles(station);
 /** Crew records follow the counts (#235): last, once everything that moves crew has. */
 const crew: Stage = (station) => tidyCrew(station);
 /** Fatigue's first news (#236), once the records are in line. */
-const fatigue: Stage = (station) => stepFatigue(station);
+const fatigue: Stage = (station, { power }) => stepFatigue(station, power);
 /** Greenhouses grow, harvest into the hold or lose their crop (#237), after the crew have eaten. */
 const greenhouses: Stage = (station, { power }) => stepGreenhouses(station, power);
 /** The Harvester's schedule (#238): it arrives, or gives up waiting for a port. */
 const harvester: Stage = (station) => stepHarvester(station);
 /** Workshops turn ore into Spare parts (#239), after the Harvester has unloaded and before jobs take parts. */
 const workshops: Stage = (station, { power }) => stepWorkshops(station, power);
+/** A Centrifuge ring that has spun up (#255) is ready: its beds count. */
+const spin: Stage = (station) => stepSpinUp(station);
 
 /** The campaign's tick, stage by stage, always in this order (ADR 0002). */
 /** Each bloc's Breakthrough programme stays on the board (#174). */
@@ -807,7 +833,12 @@ const scrubs: Stage = (station) => stepScrubs(station);
 /** The self-sufficient run starts, or a supplies launch lifting off now (not scrubbed) resets it (#242). */
 const run: Stage = (station) => stepRun(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, roles, crew, fatigue];
+/** Free play's Ambitions (#252): met once their readings reach their targets, after the chapters. */
+const ambitions: Stage = (station, { power }) => stepAmbitions(station, power);
+/** Free play's eras (#253): announced, begun and ended, before the board draws at their pay. */
+const eras: Stage = (station) => stepEras(station);
+
+const STAGES: Stage[] = [roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -821,4 +852,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, crew, fatigue } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;

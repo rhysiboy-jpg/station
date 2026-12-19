@@ -35,6 +35,10 @@ describe("equipment looks", () => {
       fabricator: 0x5fb3b3,
       "closed-loop-recycler": network.water,
       "hardened-life-support": network.air,
+      // The Exercise kit (#254): a pale sand.
+      "exercise-kit": 0xd9c9b0,
+      // The Deep-space dish (#256): an antenna, bigger.
+      "deep-space-dish": 0xdcc2ff,
     });
     expect(equipmentLook("open-data-antenna").shape).toBe("dish");
     expect(equipmentLook("shielding").shape).toBe("plate");

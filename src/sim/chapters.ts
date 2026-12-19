@@ -2,6 +2,7 @@
 // Milestones are checked every tick and stay met once met; when all are met,
 // the chapter is finished: public interest rises, the news says so, and the
 // next chapter opens with a fresh contract board. Play carries on after the last.
+import { startLateGame } from "./ambitions";
 import { runWaitsFor } from "./selfSufficient";
 import { moveInterest } from "./interest";
 import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
@@ -121,6 +122,8 @@ export function openChapter(station: Station, number: number): Station {
 export function openingIfMissed(station: Station): Station {
   const c = station.campaign;
   const opening = c && chapterOf(c.chapter)?.opening;
+  // A station already in Free play from before the late game (#252), or its eras (#253), starts them now.
+  if (c?.complete?.freePlay && !c.late?.eras) return openingIfMissed(startLateGame(station));
   if (!c || !opening) return station;
   const missed = (opening.firstLeakOrbits !== undefined && c.debris === undefined) || (opening.wear === true && c.failures === undefined);
   if (missed) return openChapter(station, c.chapter);
@@ -199,8 +202,8 @@ export function campaignRecord(station: Station): CampaignRecord {
 export function carryOn(station: Station): { ok: true; station: Station } | { ok: false; reason: "not-complete"; message: string } {
   const c = station.campaign;
   if (!c?.complete) return { ok: false, reason: "not-complete", message: "Free play opens once the campaign is complete." };
-  if (c.complete.freePlay) return { ok: true, station };
-  return { ok: true, station: { ...station, campaign: { ...c, complete: { ...c.complete, freePlay: true } } } };
+  if (c.complete.freePlay) return { ok: true, station: startLateGame(station) };
+  return { ok: true, station: startLateGame({ ...station, campaign: { ...c, complete: { ...c.complete, freePlay: true } } }) };
 }
 
 export function stepChapters(before: Station): Station {

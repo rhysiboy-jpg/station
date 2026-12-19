@@ -20,6 +20,14 @@ describe("Campaign complete's record (#243)", () => {
     expect(recordRows({ ...record, breakthroughs: [], favoured: [] }).slice(-2).map((r) => r.value)).toEqual(["none", "none"]);
   });
 
+  it("adds Free play's orbits and the Ambitions met, with their orbits, once Free play has begun (#252)", () => {
+    expect(recordRows({ ...record, freePlayOrbits: 0, ambitions: [] }).slice(-2)).toEqual([
+      { label: "Orbits in Free play", value: "0" },
+      { label: "Ambitions met", value: "none yet" },
+    ]);
+    expect(recordRows({ ...record, freePlayOrbits: 80, ambitions: [{ id: "full-house", orbit: 260 }, { id: "even-hand", orbit: 301 }] }).at(-1)?.value).toBe("Full house (orbit 260), Even hand (orbit 301)");
+  });
+
   describe("bests per difficulty, fewest orbits", () => {
     const store = new Map<string, string>();
     beforeEach(() => {

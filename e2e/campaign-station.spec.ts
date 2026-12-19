@@ -1141,4 +1141,98 @@ test("Campaign complete shows the run's record, then carries on in Free play wit
   await expect(screen).toBeHidden();
   // Mission shows Free play, with no milestones.
   await expect(page.locator("#chapter [data-free-play]")).toHaveText("Free play");
+  // ...and its Ambitions (#252), none met yet.
+  await expect(page.locator("#chapter [data-ambitions-count]")).toHaveText("Ambitions: 0 of 8 met");
+});
+
+test("a Free play save lists the Ambitions with their progress and the record keeps those met (#252)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 300 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [{ id: "cut-the-cord" as const, orbit: 290 }], freePlayOrbits: 56 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [{ id: "cut-the-cord" as const, tick: 290 * TICKS_PER_ORBIT }] };
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, complete, late } }, "free-play.json");
+  const chapter = page.locator("#chapter");
+  await expect(chapter.locator("[data-ambitions-count]")).toHaveText("Ambitions: 1 of 8 met");
+  await expect(chapter.locator('[data-ambition="full-house"]')).toContainText("Full house: 12 crew aboard at once. (2 of 12 crew aboard)");
+  await expect(chapter.locator('[data-ambition="cut-the-cord"]')).toContainText("✓ Cut the cord: met in orbit 290.");
+  await expect(chapter.locator("[data-record]")).toContainText("Ambitions metCut the cord (orbit 290)");
+});
+
+test("in Free play, Mission shows the era and the planner refuses a cargo launch in a supply strike (#253)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 321 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 77 };
+  // A supply strike began 21 orbits ago: its cargo strike runs for 8 orbits from now.
+  const eras = { current: { id: "supply-strike" as const, at: 300 * TICKS_PER_ORBIT, until: 350 * TICKS_PER_ORBIT }, next: { id: "launch-boom" as const, at: 360 * TICKS_PER_ORBIT }, drawn: 2 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras };
+  await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "strike.json");
+  await expect(page.locator("#chapter [data-eras]")).toContainText("Era: Supply strike. No cargo launches fly for 8 orbits mid-era. 29 orbits left.");
+  const planner = (await win(page, "launches")).locator("#planner");
+  await planner.getByRole("button", { name: "More: Food" }).click();
+  await expect(planner.locator("#planner-blockers")).toContainText("Cargo launch crews are on strike from orbit 321 to orbit 329");
+});
+
+test("in Free play, Research offers the Exercise kit, and the inspector says when kits keep the crew fit (#254)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 300 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 56 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras: { next: { id: "launch-boom" as const, at: 400 * TICKS_PER_ORBIT }, drawn: 1 } };
+  // A kit in the habitat's first slot, for its two crew.
+  const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, slots: m.slots.map((s, i) => (i === 0 ? ("exercise-kit" as const) : s)) } : m));
+  await load(page, { ...start, tick, modules, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "gym.json");
+  await clickCell(page, 0, 2);
+  await expect(page.locator("#inspector [data-exercise]")).toHaveText("Fatigue comes at 0.75×: 1 exercise kit keeps all 2 crew fit.");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Exercise kit");
+});
+
+test("in Free play, the Centrifuge ring spins up with a progress line, and Research offers the Centrifuge (#255)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 300 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 56 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras: { next: { id: "launch-boom" as const, at: 400 * TICKS_PER_ORBIT }, drawn: 1 } };
+  // A Spin hub above the truss, and its ring halfway through spinning up.
+  const hub = { id: 10, type: "spin-hub" as const, position: { x: 0, y: -5 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 0 };
+  const ring = { id: 11, type: "centrifuge-ring" as const, position: { x: -3, y: -6 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 0, spinUntil: tick + 2 * TICKS_PER_ORBIT };
+  await load(page, { ...start, tick, modules: [...start.modules, hub, ring], nextModuleId: 12, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "centrifuge.json");
+  await clickCell(page, 2, -6);
+  await expect(page.locator("#inspector h2")).toHaveText("Centrifuge ring");
+  await expect(page.locator("#inspector [data-spin-up]")).toContainText("Spinning up · 50%");
+  await expect(page.locator("#inspector")).toContainText("Its beds can be used once it's spun up.");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Centrifuge");
+});
+
+test("in Free play, a Deep-space dish with no radiator on its module says why it's off, and Research offers it (#256)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 300 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 56 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras: { next: { id: "launch-boom" as const, at: 400 * TICKS_PER_ORBIT }, drawn: 1 } };
+  // The dish across the truss's east face, the west face's radiator taken off.
+  const modules = start.modules.map((m) => (m.type === "truss" ? { ...m, hardpoints: ["deep-space-dish" as const, "solar-panel" as const, null, null] } : m));
+  await load(page, { ...start, tick, modules, campaign: { ...c, chapter: 6, attitude: "north", money: 500, complete, late } }, "dish.json");
+  await clickCell(page, 0, -2);
+  await expect(page.locator("#inspector [data-dish-idle]")).toHaveText("Off: it needs a radiator on this module to shed its heat");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Deep-space dish");
+});
+
+test("in Free play, a Spaceport joins above the truss, and Research offers it (#257)", async ({ page }) => {
+  const start = createCampaign(1);
+  const c = start.campaign as NonNullable<Station["campaign"]>;
+  const tick = 300 * TICKS_PER_ORBIT;
+  const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 56 };
+  const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras: { next: { id: "launch-boom" as const, at: 400 * TICKS_PER_ORBIT }, drawn: 1 } };
+  // The Spaceport's south port on the truss's north port.
+  const port = { id: 10, type: "spaceport" as const, position: { x: -1, y: -5 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 };
+  await load(page, { ...start, tick, modules: [...start.modules, port], nextModuleId: 11, campaign: { ...c, chapter: 6, money: 500, complete, late } }, "spaceport.json");
+  await clickCell(page, -1, -5);
+  await expect(page.locator("#inspector h2")).toHaveText("Spaceport");
+  const research = await win(page, "development");
+  await expect(research).toContainText("Spaceport");
 });

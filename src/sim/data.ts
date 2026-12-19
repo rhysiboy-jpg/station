@@ -65,7 +65,7 @@ interface Store {
   held: number;
 }
 
-function moduleFigures(station: Station, module: PlacedModule, power: PowerReport) {
+export function moduleFigures(station: Station, module: PlacedModule, power: PowerReport) {
   const running = power.modules[module.id]?.running ?? { slots: [], hardpoints: [] };
   const typeOf = (e: string | null) => (e ? (EQUIPMENT_TYPES[e as keyof typeof EQUIPMENT_TYPES] as EquipmentType) : undefined);
 

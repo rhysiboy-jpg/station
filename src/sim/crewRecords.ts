@@ -20,6 +20,10 @@ export interface CrewMember {
   arrived: number;
   /** The module they're in. */
   moduleId: ModuleId;
+  /** Ticks taken off their Fatigue count by rest (#254): exercise slows it. Absent is none. */
+  rest?: number;
+  /** Recovering from Fatigue in a Centrifuge ring (#255): set once fatigued there, until their count is back to nothing. */
+  recovering?: true;
 }
 
 /** A module's crew places by role: scientists and engineers once roles run, otherwise just crew. */

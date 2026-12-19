@@ -15,7 +15,8 @@ export interface PortDefinition {
  * New parts join only at ports of their own kind. Ports are module ports
  * unless they say otherwise.
  */
-export type PortKind = "module" | "docking";
+/** A Spin port (#255, R31) joins a Spin hub to its Centrifuge ring, and nothing else. */
+export type PortKind = "module" | "docking" | "spin";
 
 export interface Port extends PortDefinition {
   kind?: PortKind;
@@ -403,6 +404,86 @@ export const MODULE_TYPES = {
     maxCrew: 2,
     heatCapacity: 300,
   },
+  // The Centrifuge (#255, R31), Free play's: a zero-g hub that doesn't rotate, joined to the station on its spin
+  // axis, with the spin motor (3 kW, M7's exception) and a Spin port at its far end for the ring.
+  "spin-hub": {
+    name: "Spin hub",
+    short: "SPIN",
+    width: 1,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south", kind: "spin" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 3,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 40,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 600,
+  },
+  // The Centrifuge's ring, drawn edge-on as a bar across the hub's far end: beds in partial gravity, and nothing
+  // else. It joins only a Spin hub's Spin port, and needs the hub's envelope clear around it (R31).
+  "centrifuge-ring": {
+    name: "Centrifuge ring",
+    short: "RING",
+    width: 7,
+    height: 1,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [{ x: 3, y: 0, side: "north", kind: "spin" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.7,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 140,
+    waterTank: 0,
+    beds: 8,
+    maxCrew: 8,
+    heatCapacity: 2100,
+  },
+  // The Spaceport (#257, R33), Free play's: four docking ports for visitors' spacecraft on its flanks, and two module
+  // ports, north and south: one to join the station by, one for a module of its own. No beds: its visitors sleep in the modules joined to it.
+  spaceport: {
+    name: "Spaceport",
+    short: "PORT",
+    width: 2,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      // Module ports at opposite corners, north and south; the docking ports on the flanks, clear of both.
+      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 1, side: "south" },
+      { x: 0, y: 0, side: "west", kind: "docking" },
+      { x: 0, y: 1, side: "west", kind: "docking" },
+      { x: 1, y: 0, side: "east", kind: "docking" },
+      { x: 1, y: 1, side: "east", kind: "docking" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 80,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 1200,
+  },
   // An uncrewed cargo spacecraft, like Cargo Dragon or Cygnus (campaign). It
   // docks at a docking port; its food and water go to the hold at once, crew
   // unload its equipment as a job, and then it leaves. Pressurised so crew can
@@ -582,6 +663,12 @@ export interface EquipmentType {
   foodPerOrbit?: number;
   /** The fabricator (#239): kg of Spare parts it makes from as much Ore each orbit, while staffed. */
   sparesPerOrbit?: number;
+  /** The Exercise kit (#254): how many crew one kit keeps fit, while it runs. */
+  exercisesCrew?: number;
+  /** The Deep-space dish (#256, R32): it takes two hardpoints on one face, the one it's fitted on and the other beside it. */
+  spans?: 2;
+  /** The Deep-space dish (#256, R32): once the station has an attitude, it fits and runs only on a flank face. */
+  flankOnly?: true;
   /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
   builtIn?: true;
   /** How fast it wears against a standard piece (#241): Hardened life support wears at half. Absent is 1. */
@@ -663,6 +750,12 @@ export const EQUIPMENT_TYPES = {
   "grow-lights": { name: "Grow lights", short: "GROW", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
   // Built into the Workshop (#239): a 3D printer, mill and recycler for metal parts.
   fabricator: { name: "Fabricator", short: "FAB", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
+  // An Exercise kit (#254), from Free play once developed: a treadmill, a cycle and a resistance rig, like the
+  // ISS's T2, CEVIS and ARED in one rack. Each keeps 3 crew fit; it shakes the module, so it upsets labs nearby.
+  "exercise-kit": { name: "Exercise kit", shortName: "Exercise", short: "GYM", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
+  // The Deep-space dish (#256, R32), Free play's: a big high-gain antenna across two hardpoints of a flank face,
+  // its 3 kW of heat shed by a radiator on its own module.
+  "deep-space-dish": { name: "Deep-space dish", shortName: "Dish", short: "DISH", mount: "external", draw: 3, priority: 4, downlinkPerHour: 20, spans: 2, flankOnly: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;
@@ -759,6 +852,9 @@ export const REPAIR_SPARES: Partial<Record<EquipmentTypeId, number>> = {
   // Partner exclusives (#241), as the pieces they improve on.
   "closed-loop-recycler": 30,
   "hardened-life-support": 30,
+  // Free play (#254): moving parts, so it wears sooner than a rack.
+  "exercise-kit": 20,
+  "deep-space-dish": 30,
 };
 
 /**
@@ -894,8 +990,11 @@ export interface Bloc {
   /** How it speaks: a line for its news. */
   voice: string;
   rival: BlocId;
-  /** Partner unlocks (#241, R24): the chapter 6 unlock it discounts at Favoured, and its exclusive. */
-  partner: { discounted: UnlockId; exclusive: UnlockId };
+  /**
+   * Partner unlocks (#241, R24): the chapter 6 unlock it discounts at Favoured, and its exclusive; in Free play
+   * (#255), its capstone, which it discounts the same way.
+   */
+  partner: { discounted: UnlockId; exclusive: UnlockId; capstone?: UnlockId };
 }
 export const BLOCS: Record<BlocId, Bloc> = {
   aster: {
@@ -903,16 +1002,161 @@ export const BLOCS: Record<BlocId, Bloc> = {
     short: "Aster Accord",
     voice: "The Accord speaks of open science and shared orbits, and keeps a long memory.",
     rival: "talon",
-    partner: { discounted: "greenhouse", exclusive: "closed-loop-recycler" },
+    partner: { discounted: "greenhouse", exclusive: "closed-loop-recycler", capstone: "deep-space-dish" },
   },
   talon: {
     name: "the Talon Compact",
     short: "Talon Compact",
     voice: "The Compact prizes results, pays on time, and expects loyalty in return.",
     rival: "aster",
-    partner: { discounted: "workshop", exclusive: "hardened-life-support" },
+    partner: { discounted: "workshop", exclusive: "hardened-life-support", capstone: "centrifuge" },
   },
 };
+
+/**
+ * Ambitions (#252, R28): Free play's long-term goals, all shown in Mission and met in any order, the same on every
+ * difficulty and orbit. Each is judged on one reading: met once it reaches `target` (held for `heldOrbits` orbits,
+ * if it has them). Meeting one moves public interest by `publicInterest`, with its `news`, and pays no money.
+ */
+export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered" | "crewRested" | "sentIn10Orbits" | "visitorsAboard";
+export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it" | "well-rested" | "firehose" | "grand-hotel";
+export interface Ambition {
+  id: AmbitionId;
+  name: string;
+  /** What it asks, as Mission lists it. */
+  goal: string;
+  reading: AmbitionReading;
+  target: number;
+  /** Orbits the reading must stay at its target, for a held Ambition. */
+  heldOrbits?: number;
+  publicInterest: number;
+  news: string;
+}
+export const AMBITIONS: readonly Ambition[] = [
+  {
+    id: "full-house",
+    name: "Full house",
+    goal: "12 crew aboard at once.",
+    reading: "crewAboard",
+    target: 12,
+    publicInterest: 10,
+    news: "Full house: twelve crew aboard at once. The station is a town now, and the public loves it.",
+  },
+  {
+    id: "research-campus",
+    name: "Research campus",
+    goal: "Lab racks working in 3 labs at once.",
+    reading: "labsWorking",
+    target: 3,
+    publicInterest: 10,
+    news: "Research campus: racks working in three labs at once. Universities queue to put their names on the station.",
+  },
+  {
+    id: "cut-the-cord",
+    name: "Cut the cord",
+    goal: "100 orbits in a row with no supplies from Earth.",
+    reading: "orbitsWithoutSupplies",
+    target: 100,
+    publicInterest: 10,
+    news: "Cut the cord: a hundred orbits with no supplies from Earth. The station feeds and mends itself.",
+  },
+  {
+    id: "even-hand",
+    name: "Even hand",
+    goal: "Both blocs at trusted or better, held for 10 orbits.",
+    reading: "blocsTrusted",
+    target: 2,
+    heldOrbits: 10,
+    publicInterest: 10,
+    news: "Even hand: both blocs have trusted the station for ten orbits. Commentators call it neutral ground.",
+  },
+  {
+    id: "weathered-it",
+    name: "Weathered it",
+    goal: "A whole debris season with no module going offline.",
+    reading: "debrisSeasonsWeathered",
+    target: 1,
+    publicInterest: 10,
+    news: "Weathered it: a whole debris season, and not one module went offline. Insurers take note.",
+  },
+  {
+    id: "well-rested",
+    name: "Well rested",
+    goal: "50 orbits in a row with no crew fatigued.",
+    reading: "crewRested",
+    target: 1,
+    heldOrbits: 50,
+    publicInterest: 10,
+    news: "Well rested: fifty orbits and nobody aboard worn out. Doctors call it a model for long stays.",
+  },
+  {
+    id: "firehose",
+    name: "Firehose",
+    goal: "200 GB sent to Earth within 10 orbits.",
+    reading: "sentIn10Orbits",
+    target: 200,
+    publicInterest: 10,
+    news: "Firehose: 200 GB sent home in ten orbits. Ground stations are queueing to take the station's data.",
+  },
+  {
+    id: "grand-hotel",
+    name: "Grand hotel",
+    goal: "8 visitors aboard at once.",
+    reading: "visitorsAboard",
+    target: 8,
+    publicInterest: 10,
+    news: "Grand hotel: eight visitors aboard at once. The station's visitors' book is the most exclusive on or off Earth.",
+  },
+];
+
+/**
+ * Eras (#253, R29): in Free play, stretches of `orbits` orbits that each change one thing, announced `warningOrbits`
+ * ahead, drawn in a seeded order from the deck with quiet gaps between. They rotate and never stack. Each holds its
+ * multipliers against no era (all ones): a launch vehicle's price, one bloc's contract pay, the pace of paced Debris
+ * strikes, experiments' pay and other contracts' pay; or a strike on cargo launches part way through. Pay is set when
+ * an offer is drawn. `leftOut` names the difficulties that don't draw it.
+ */
+export type EraId = "launch-boom" | "launch-slump" | "bloc-ascendant" | "debris-season" | "science-rush" | "supply-strike";
+export interface Era {
+  id: EraId;
+  name: string;
+  /** What it changes, as Mission says it. `{bloc}` becomes the bloc's name. */
+  says: string;
+  launchPrice?: number;
+  /** One bloc, drawn with the era, has its contracts pay this much. */
+  blocPay?: number;
+  debris?: number;
+  experimentPay?: number;
+  otherPay?: number;
+  /** No cargo launches (none with crew aboard) fly from this orbit of the era, for this many. */
+  cargoStrike?: { fromOrbit: number; orbits: number };
+  leftOut?: Difficulty[];
+  /** The news as it begins. `{bloc}` becomes the bloc's name. */
+  news: string;
+}
+export const ERAS: { orbits: number; warningOrbits: number; gapOrbits: { min: number; max: number }; deck: readonly Era[] } = {
+  orbits: 50,
+  warningOrbits: 10,
+  gapOrbits: { min: 0, max: 20 },
+  deck: [
+    { id: "launch-boom", name: "Launch boom", says: "Launches cost 0.7×.", launchPrice: 0.7, news: "A launch boom: new rockets and price wars. Every launch costs less for the next 50 orbits." },
+    { id: "launch-slump", name: "Launch slump", says: "Launches cost 1.4×.", launchPrice: 1.4, news: "A launch slump: makers cut back and prices climb. Every launch costs more for the next 50 orbits." },
+    { id: "bloc-ascendant", name: "Bloc ascendant", says: "{bloc}'s contracts pay 1.5×.", blocPay: 1.5, news: "{bloc} is in the ascendant: its contracts pay half as much again for the next 50 orbits." },
+    { id: "debris-season", name: "Debris season", says: "Debris strikes come twice as often.", debris: 2, leftOut: ["easy"], news: "A debris season: a break-up in a nearby orbit. Strikes come twice as often for the next 50 orbits." },
+    { id: "science-rush", name: "Science rush", says: "Experiments pay 2×, other contracts 0.8×.", experimentPay: 2, otherPay: 0.8, news: "A science rush: experiments pay twice as much, other work a little less, for the next 50 orbits." },
+    {
+      id: "supply-strike",
+      name: "Supply strike",
+      says: "No cargo launches fly for 8 orbits mid-era.",
+      cargoStrike: { fromOrbit: 21, orbits: 8 },
+      leftOut: ["easy"],
+      news: "A supply strike looms: cargo launch crews walk out mid-era, for 8 orbits. Crew launches still fly. Stock up.",
+    },
+  ],
+};
+
+/** The Exercise kit (#254, R30): Fatigue's rate while kits keep everyone aboard fit. */
+export const EXERCISE = { fatigueRate: 0.75 } as const;
 
 /** Partner unlocks (#241, R24): what a Favoured bloc takes off its discounted unlock, as a share of the price. */
 export const PARTNER = { discount: 0.5 } as const;
@@ -1405,7 +1649,7 @@ export const CAMPAIGN_ECONOMY = {
   newsKept: 30,
 } as const;
 
-export type PublicInterestEvent = "module-offline" | "crew-evacuated";
+export type PublicInterestEvent = "module-offline" | "crew-evacuated" | "tourists-evacuated";
 
 /**
  * What moves public interest, by how much, and the news that explains it.
@@ -1419,6 +1663,11 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
   "crew-evacuated": {
     change: -5,
     text: "Crew were forced out of the {module} as it failed. Footage of the evacuation leads the evening news.",
+  },
+  // Tourism (#257, R33): paying visitors caught in an evacuation.
+  "tourists-evacuated": {
+    change: -10,
+    text: "Tourists were caught in an evacuation as the {module} failed. Their holiday videos are everywhere.",
   },
 };
 
@@ -1514,6 +1763,9 @@ export const EQUIPMENT_COSTS: Record<EquipmentTypeId, PartCost> = {
   "grow-lights": { mass: 400, price: 4 },
   // Built into the Workshop (#239), likewise.
   fabricator: { mass: 500, price: 6 },
+  "exercise-kit": { mass: 300, price: 2 },
+  // A dish a few metres across, with its drive and feed: about a light cargo vehicle's load.
+  "deep-space-dish": { mass: 1200, price: 25 },
   // Partner exclusives (#241): dearer than the pieces they improve on.
   "closed-loop-recycler": { mass: 550, price: 8 },
   "hardened-life-support": { mass: 600, price: 8 },
@@ -1539,6 +1791,11 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   airlock: { mass: 6000, price: 30 },
   // Like the ISS's Harmony docking adapters on a small node.
   "docking-node": { mass: 7000, price: 35 },
+  // The Centrifuge (#255): a node with a spin motor and bearing, and a ring as heavy as a module carrier takes.
+  "spin-hub": { mass: 8000, price: 60 },
+  "centrifuge-ring": { mass: 16000, price: 150 },
+  // A docking node grown to four ports (#257).
+  spaceport: { mass: 12000, price: 70 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
   // Carries a cargo launch's cargo; its price is the launch's.
@@ -1756,7 +2013,7 @@ export interface Contract {
  * bonus if it's met at the end of their stay). They stay `stay` orbits once
  * docked; the contract's length adds `HOSTING.slackOrbits` to that.
  */
-export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-payload" } | { kind: "visitors"; visitors: number; wish?: Hold });
+export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-payload" } | { kind: "visitors"; visitors: number; wish?: Hold; tourism?: true });
 
 /**
  * Hosting (#147). A Host contract runs its stay plus `slackOrbits`: time for
@@ -1765,6 +2022,9 @@ export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-p
  * `wishBonus` of the reward more.
  */
 export const HOSTING = { slackOrbits: LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS + 2, visitorPay: 2.5, wishBonus: 0.25 } as const;
+
+/** Tourism (#257, R33): a Tourism contract brings `fewest` to `most` tourists in one ship. */
+export const TOURISM = { fewest: 4, most: 8 } as const;
 
 /**
  * Retainers (#149): a minimum term of `minOrbits`; ending within it costs
@@ -2108,13 +2368,17 @@ export interface Unlock {
   orbits: number;
   /** The module it lets you order, if any. */
   module?: ModuleTypeId;
+  /** A second module it lets you order (#255): the Centrifuge's ring, beside its hub. */
+  alsoModule?: ModuleTypeId;
   /** The equipment it lets you order, if any (#202). */
   equipment?: EquipmentTypeId;
   /** A Partner exclusive (#241, R24): developable only while this bloc is Favoured. */
   bloc?: BlocId;
+  /** Free play's (#254): available only once the player has carried on in Free play. */
+  freePlay?: true;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit" | "centrifuge" | "deep-space-dish" | "spaceport";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -2217,7 +2481,53 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     equipment: "hardened-life-support",
     bloc: "talon",
   },
+  // Free play (#254): for the long stays ahead.
+  "exercise-kit": {
+    name: "Exercise kit",
+    description: "Equipment for one slot that keeps 3 crew fit. With enough kits for everyone aboard, Fatigue comes at 0.75×. It shakes its module: labs in it or joined to it are disturbed.",
+    chapter: 6,
+    price: 20,
+    orbits: 3,
+    equipment: "exercise-kit",
+    freePlay: true,
+  },
+  centrifuge: {
+    name: "Centrifuge",
+    description: "A Spin hub and a Centrifuge ring, each on its own module carrier: crew sleeping in the ring tire at half the rate, and fatigued crew there recover. It needs a clear space at an end of the station, and its spin disturbs labs nearby.",
+    chapter: 6,
+    price: 250,
+    orbits: 12,
+    module: "spin-hub",
+    alsoModule: "centrifuge-ring",
+    freePlay: true,
+  },
+  "deep-space-dish": {
+    name: "Deep-space dish",
+    description: "A big dish across two hardpoints of a flank face, sending up to 20 GB/h to Earth. It draws 3 kW, and runs only with a radiator on its module to shed the heat.",
+    chapter: 6,
+    price: 150,
+    orbits: 8,
+    equipment: "deep-space-dish",
+    freePlay: true,
+  },
+  spaceport: {
+    name: "Spaceport",
+    description: "A module with four docking ports for visitors' spacecraft. It brings Tourism contracts: 4 to 8 paying visitors, who need beds on the modules joined to it.",
+    chapter: 6,
+    price: 120,
+    orbits: 8,
+    module: "spaceport",
+    freePlay: true,
+  },
 };
+
+/**
+ * The Centrifuge (#255, R31). The envelope: `across` cells either side of the ring's middle and `along` cells
+ * either side of its row, the Spin hub's own cells apart (3×9). The ring spins up over `spinUpOrbits` once
+ * joined; crew sleeping in it gain Fatigue at `fatigueRate` (stacking with the Exercise kit), and fatigued crew
+ * there are fresh again after `recoveryOrbits`.
+ */
+export const CENTRIFUGE = { across: 4, along: 1, spinUpOrbits: 4, fatigueRate: 0.5, recoveryOrbits: 10 } as const;
 
 /** The robotic arm: one job at a time, taking this many times as long as a spacewalk to the same hardpoint. */
 export const ROBOTIC_ARM = { slowdown: 2 } as const;

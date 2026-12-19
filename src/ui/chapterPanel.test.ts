@@ -1,7 +1,7 @@
 // The chapter guide's steps that wait for an event (#217), worked out without a page.
 import { describe, expect, it } from "vitest";
 import { advance, CHAPTERS, createCampaign, type Station } from "../sim";
-import { currentGuideStep, freePlayText } from "./chapterPanel";
+import { ambitionLine, currentGuideStep, eraLines, freePlayText } from "./chapterPanel";
 
 type Campaign = NonNullable<Station["campaign"]>;
 const campaign = (station: Station) => station.campaign as Campaign;
@@ -71,5 +71,22 @@ describe("the chapter guide says what the game does (#227)", () => {
 describe("Free play (#243)", () => {
   it("says the campaign is complete, and what still runs", () => {
     expect(freePlayText(244)).toBe("The campaign is complete, in 244 orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.");
+  });
+});
+
+describe("Ambitions in Mission (#252)", () => {
+  it("say the goal and how close it is, or the orbit it was met in", () => {
+    expect(ambitionLine({ id: "full-house", name: "Full house", goal: "12 crew aboard at once.", metOrbit: null, progress: "9 of 12 crew aboard" })).toBe("Full house: 12 crew aboard at once. (9 of 12 crew aboard)");
+    expect(ambitionLine({ id: "full-house", name: "Full house", goal: "12 crew aboard at once.", metOrbit: 312, progress: null })).toBe("Full house: met in orbit 312.");
+  });
+});
+
+describe("eras in Mission (#253)", () => {
+  it("say the era running, what it changes and the orbits left, then the next once announced", () => {
+    expect(eraLines({ current: { name: "Launch boom", says: "Launches cost 0.7×.", orbitsLeft: 32 }, next: null })).toEqual(["Era: Launch boom. Launches cost 0.7×. 32 orbits left."]);
+    expect(eraLines({ current: null, next: { name: "Debris season", says: "Debris strikes come twice as often.", inOrbits: 1 } })).toEqual([
+      "No era: a quiet stretch.",
+      "Next: Debris season, in 1 orbit. Debris strikes come twice as often.",
+    ]);
   });
 });

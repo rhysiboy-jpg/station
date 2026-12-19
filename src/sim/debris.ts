@@ -6,6 +6,7 @@
 // every few orbits, from chapter 3, unless held off. Strikes have a generator
 // of their own, so contracts and the board don't shift them.
 import { ATTITUDE, CAMPAIGN_ECONOMY, CROSSING, DEBRIS, DIFFICULTIES, EQUIPMENT_TYPES, MODULE_TYPES, ORBITS, type EquipmentType, type Side } from "./content";
+import { eraDebris } from "./eras";
 import { exposedModules, facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
 import { fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import { hatchesOf, toggleHatch } from "./hatches";
@@ -173,7 +174,8 @@ export function stepDebris(station: Station): Station {
   }
   if (debris.held) return station;
   // Easy has no paced strikes (#244); the first leak above still teaches.
-  const pace = DIFFICULTIES[station.difficulty].debris * ORBITS[station.orbit].debris;
+  // A debris season (#253) brings them twice as often.
+  const pace = DIFFICULTIES[station.difficulty].debris * ORBITS[station.orbit].debris * eraDebris(c);
   if (pace <= 0) return station;
   if (debris.nextAt === undefined) {
     debris = { ...debris, nextAt: station.tick + gapTicks(draw(), pace) };
