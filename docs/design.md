@@ -307,6 +307,7 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 16. **Wear.** Hulls and equipment grow slightly grimy and scuffed as they wear, and Service cleans them. It is subtle on purpose: the Wear overlay is where wear is read exactly.
 17. **Detail by zoom.** Zoomed out: silhouettes, colours and warning rings. Middle: module detail, equipment and crew. Zoomed in: panel lines, window glow and rack lights. Big late stations stay readable and within the frame budget.
 18. **The panels.** They keep their dark, monospaced blueprint style, gain a slightly translucent dark-glass background so the station shows through, and corners and borders matching the illustration's steel. Layout, text and sizes don't change.
+19. **Building previews stay schematic.** A part being placed is drawn as a schematic outline over the illustration, with the grid showing, so what is planned reads apart from what is built. A place it can't go keeps today's warning colour.
 
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
