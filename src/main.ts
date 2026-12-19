@@ -118,6 +118,8 @@ function syncSpeed(): void {
   const key = `${speed}:${skipping}`;
   if (key === sentSpeed) return;
   sentSpeed = key;
+  // Paused, the station stays as the player last saw it: ticks already on their way are dropped.
+  if (speed === 0) sim.adopt(station);
   sim.setSpeed(speed, skipping);
 }
 document.addEventListener("visibilitychange", syncSpeed);
