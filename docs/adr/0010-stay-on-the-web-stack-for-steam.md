@@ -1,6 +1,6 @@
 # Stay on the web stack for Steam: the simulation on a worker, shipped in Electron
 
-_Status: proposed (2026-12-19), from the engine spike. Revisits [ADR 0001](0001-typescript-sim-core-separate-from-rendering.md)'s promise to reconsider the engine alongside 3D and desktop/Steam._
+_Status: accepted (2026-12-19), from the engine spike. Revisits [ADR 0001](0001-typescript-sim-core-separate-from-rendering.md)'s promise to reconsider the engine alongside 3D and desktop/Steam._
 
 The game targets the browser and a Steam desktop build, not mobile. Late stations will be large, so simulation speed decides the choice: a 100-module station should run smoothly at 10×, and Skip to next should manage at least 50× on it. We measured before choosing:
 
@@ -15,7 +15,7 @@ The game targets the browser and a Steam desktop build, not mobile. Late station
 | Sandbox 50 at 100× | 47 fps and 354 ticks/s, against 60 fps and 802 ticks/s |
 | The built game in Electron 33 | runs unchanged from its files; steamworks.js loads |
 
-**Decision (proposed):** keep TypeScript, PixiJS and Vite. Move the simulation to a Web Worker, so drawing never waits on it and Skip to next gets a whole core. Make the power solver's shedding loop shed several items per try instead of one, keeping its results the same, which is where a 100-module station loses its time. Ship to Steam by wrapping the build in Electron, with steamworks.js for achievements and cloud saves.
+**Decision:** keep TypeScript, PixiJS and Vite. Move the simulation to a Web Worker, so drawing never waits on it and Skip to next gets a whole core. Make the power solver's shedding loop shed several items per try instead of one, keeping its results the same, which is where a 100-module station loses its time. Ship to Steam by wrapping the build in Electron, with steamworks.js for achievements and cloud saves.
 
 **Why not another engine:** the time goes in the simulation, not the drawing, and no engine makes TypeScript faster. Cocos Creator, or Unity with PuerTS, would run the TypeScript simulation as it is on the same kind of JavaScript engine, so they would not speed it up; they would add an editor and native builds, but the illustrated look is drawn in code from data, which PixiJS already does. A C# or GDScript port might run the simulation two to three times faster (an estimate, not measured), but means rewriting about 19,400 lines of simulation and 16,000 of tests and proving the campaign again; the worker and the shedding fix target the same cost for far less work. How far they get is not yet measured: the worker alone took sandbox 100 from 89 to 144 ticks/s at 100×, and 50× needs 500.
 
