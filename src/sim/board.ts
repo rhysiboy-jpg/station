@@ -90,7 +90,9 @@ export function fillBoard(station: Station, how: BoardFill, chapter?: number): P
   const offers = () => board.filter((o) => !o.teaser && !waiting(o)).length;
   const upTo = how === "orbit" ? offers() + 1 : BOARD.min + Math.floor(draw() * (BOARD.max - BOARD.min + 1));
   const open = templatesFor(ch, station.orbit).filter((t) => !away.has(t.id));
-  const fits = open.filter((t) => (!needsLab(t) || cap.lab) && buildable(t, cap));
+  // Tourism (#257, R33): Free play's, while a Spaceport is joined.
+  const tourism = c.late !== undefined && (cap.modules?.spaceport ?? 0) > 0;
+  const fits = open.filter((t) => (!needsLab(t) || cap.lab) && buildable(t, cap) && (!t.tourism || tourism));
   // Controversial work is drawn apart, at its share (#150).
   const templates = fits.filter((t) => !t.controversial);
   const contentious = ch >= CONTROVERSIAL.fromChapter ? fits.filter((t) => t.controversial) : [];

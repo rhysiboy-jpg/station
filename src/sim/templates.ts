@@ -31,7 +31,7 @@ export type Demand =
   /** A Host contract's payload, kept powered, and maybe kept cool and linked to an antenna, for its stay (#147). */
   | { kind: "payload"; cooler: boolean; linked: boolean; demanding?: true }
   /** A Host contract's visitors: as many as spare beds allow, or a step more; half the time with one of these wishes. */
-  | { kind: "visitors"; wishes: Hold[] }
+  | { kind: "visitors"; wishes: Hold[]; /** Tourism (#257, R33): 4 to 8 tourists, who dock at a Spaceport. */ tourists?: true }
   /** Antenna downlink kept spare (#245): one antenna's worth, or two. */
   | { kind: "spareDownlink" };
 
@@ -80,6 +80,8 @@ export interface ContractTemplate {
   controversial?: true;
   /** Drawn only in this orbit type (#245): a Relay contract, in geostationary. Absent is any. */
   orbit?: OrbitType;
+  /** Tourism (#257, R33): drawn only in Free play while a Spaceport is joined. */
+  tourism?: true;
 }
 
 export const CONTRACT_TEMPLATES: ContractTemplate[] = [
@@ -727,6 +729,27 @@ export const CONTRACT_TEMPLATES: ContractTemplate[] = [
     reward: { base: 7.5, perDifficulty: 10, perOrbit: 0.75, publicInterest: 0 },
     penaltyShare: 0.3,
     complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [1, 2], payShare: 0.4, texts: ["The visitors are loving it: they ask to stay {orbits} orbits longer, for more pay."] }],
+  },
+  // Tourism (#257, R33): Free play's, while a Spaceport is joined. More visitors, paying more.
+  {
+    id: "tourism",
+    kind: "commercial",
+    work: "host",
+    fromChapter: 6,
+    sponsor: "company",
+    trade: "Tours",
+    tourism: true,
+    demands: [{ kind: "visitors", tourists: true, wishes: [{ kind: "fitted", equipment: "antenna", atLeast: 1 }, { kind: "racks", atLeast: 1 }] }],
+    orbits: [3, 6],
+    titles: ["Orbital cruise", "Grand tour", "Holiday at the Spaceport"],
+    briefs: [
+      "A tour group of {visitors} for {orbits} orbits: they dock at the Spaceport and sleep beside it.",
+      "Our holidaymakers, {visitors}, have booked {orbits} orbits: beds by the Spaceport, air and food.",
+      "Host {visitors} for {orbits} orbits; their ship docks at your Spaceport, and they pay well.",
+    ],
+    reward: { base: 10, perDifficulty: 12, perOrbit: 1, publicInterest: 0 },
+    penaltyShare: 0.3,
+    complications: [{ kind: "extension", at: [0.4, 0.6], orbits: [1, 2], payShare: 0.4, texts: ["The tourists are loving it: they ask to stay {orbits} orbits longer, for more pay."] }],
   },
 ];
 

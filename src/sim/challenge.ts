@@ -21,6 +21,7 @@ import { freeDockingPorts } from "./docking";
 import { powerReport, type PowerReport } from "./power";
 import { bedsOf, crewOf, peopleOf, type ChallengeRun, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
+import { spaceportBedsSpare } from "./spaceport";
 
 export interface HoldProgress {
   kind: Hold["kind"];
@@ -258,7 +259,8 @@ const HOLD_KINDS: {
     label: () => "A bed for everyone aboard",
     reading: (station) => {
       // Spare beds: below zero, someone has none.
-      const value = bedsOf(station.modules) - peopleOf(station.modules);
+      // Visitors docked at a Spaceport also need beds on the modules joined to it (#257, R33).
+      const value = Math.min(bedsOf(station.modules) - peopleOf(station.modules), spaceportBedsSpare(station) ?? Infinity);
       return { value, met: value >= 0 };
     },
     valueText: String,

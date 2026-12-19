@@ -453,6 +453,37 @@ export const MODULE_TYPES = {
     maxCrew: 8,
     heatCapacity: 2100,
   },
+  // The Spaceport (#257, R33), Free play's: four docking ports for visitors' spacecraft on its flanks, and two module
+  // ports, north and south: one to join the station by, one for a module of its own. No beds: its visitors sleep in the modules joined to it.
+  spaceport: {
+    name: "Spaceport",
+    short: "PORT",
+    width: 2,
+    height: 2,
+    pressurised: true,
+    airlock: false,
+    seats: 0,
+    buildable: true,
+    orderable: true,
+    ports: [
+      // Module ports at opposite corners, north and south; the docking ports on the flanks, clear of both.
+      { x: 0, y: 0, side: "north" },
+      { x: 1, y: 1, side: "south" },
+      { x: 0, y: 0, side: "west", kind: "docking" },
+      { x: 0, y: 1, side: "west", kind: "docking" },
+      { x: 1, y: 0, side: "east", kind: "docking" },
+      { x: 1, y: 1, side: "east", kind: "docking" },
+    ],
+    slots: 0,
+    hardpoints: [],
+    draw: 0.4,
+    capacity: { power: 8, heat: 6, air: 0.07 },
+    volume: 80,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 2,
+    heatCapacity: 1200,
+  },
   // An uncrewed cargo spacecraft, like Cargo Dragon or Cygnus (campaign). It
   // docks at a docking port; its food and water go to the hold at once, crew
   // unload its equipment as a job, and then it leaves. Pressurised so crew can
@@ -987,8 +1018,8 @@ export const BLOCS: Record<BlocId, Bloc> = {
  * difficulty and orbit. Each is judged on one reading: met once it reaches `target` (held for `heldOrbits` orbits,
  * if it has them). Meeting one moves public interest by `publicInterest`, with its `news`, and pays no money.
  */
-export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered" | "crewRested" | "sentIn10Orbits";
-export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it" | "well-rested" | "firehose";
+export type AmbitionReading = "crewAboard" | "labsWorking" | "orbitsWithoutSupplies" | "blocsTrusted" | "debrisSeasonsWeathered" | "crewRested" | "sentIn10Orbits" | "visitorsAboard";
+export type AmbitionId = "full-house" | "research-campus" | "cut-the-cord" | "even-hand" | "weathered-it" | "well-rested" | "firehose" | "grand-hotel";
 export interface Ambition {
   id: AmbitionId;
   name: string;
@@ -1066,6 +1097,15 @@ export const AMBITIONS: readonly Ambition[] = [
     target: 200,
     publicInterest: 10,
     news: "Firehose: 200 GB sent home in ten orbits. Ground stations are queueing to take the station's data.",
+  },
+  {
+    id: "grand-hotel",
+    name: "Grand hotel",
+    goal: "8 visitors aboard at once.",
+    reading: "visitorsAboard",
+    target: 8,
+    publicInterest: 10,
+    news: "Grand hotel: eight visitors aboard at once. The station's visitors' book is the most exclusive on or off Earth.",
   },
 ];
 
@@ -1609,7 +1649,7 @@ export const CAMPAIGN_ECONOMY = {
   newsKept: 30,
 } as const;
 
-export type PublicInterestEvent = "module-offline" | "crew-evacuated";
+export type PublicInterestEvent = "module-offline" | "crew-evacuated" | "tourists-evacuated";
 
 /**
  * What moves public interest, by how much, and the news that explains it.
@@ -1623,6 +1663,11 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
   "crew-evacuated": {
     change: -5,
     text: "Crew were forced out of the {module} as it failed. Footage of the evacuation leads the evening news.",
+  },
+  // Tourism (#257, R33): paying visitors caught in an evacuation.
+  "tourists-evacuated": {
+    change: -10,
+    text: "Tourists were caught in an evacuation as the {module} failed. Their holiday videos are everywhere.",
   },
 };
 
@@ -1749,6 +1794,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   // The Centrifuge (#255): a node with a spin motor and bearing, and a ring as heavy as a module carrier takes.
   "spin-hub": { mass: 8000, price: 60 },
   "centrifuge-ring": { mass: 16000, price: 150 },
+  // A docking node grown to four ports (#257).
+  spaceport: { mass: 12000, price: 70 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
   // Carries a cargo launch's cargo; its price is the launch's.
@@ -1966,7 +2013,7 @@ export interface Contract {
  * bonus if it's met at the end of their stay). They stay `stay` orbits once
  * docked; the contract's length adds `HOSTING.slackOrbits` to that.
  */
-export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-payload" } | { kind: "visitors"; visitors: number; wish?: Hold });
+export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-payload" } | { kind: "visitors"; visitors: number; wish?: Hold; tourism?: true });
 
 /**
  * Hosting (#147). A Host contract runs its stay plus `slackOrbits`: time for
@@ -1975,6 +2022,9 @@ export type HostTerms = { stay: number } & ({ kind: "payload"; module?: "large-p
  * `wishBonus` of the reward more.
  */
 export const HOSTING = { slackOrbits: LAUNCH_WINDOW_ORBITS + LAUNCH_TRANSIT_ORBITS + 2, visitorPay: 2.5, wishBonus: 0.25 } as const;
+
+/** Tourism (#257, R33): a Tourism contract brings `fewest` to `most` tourists in one ship. */
+export const TOURISM = { fewest: 4, most: 8 } as const;
 
 /**
  * Retainers (#149): a minimum term of `minOrbits`; ending within it costs
@@ -2328,7 +2378,7 @@ export interface Unlock {
   freePlay?: true;
 }
 
-export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit" | "centrifuge" | "deep-space-dish";
+export type UnlockId = "airlock-module" | "robotic-arm" | "lab" | "docking-node" | "mission-control" | "open-data" | "greenhouse" | "harvester" | "workshop" | "control-centre" | "closed-loop-recycler" | "hardened-life-support" | "exercise-kit" | "centrifuge" | "deep-space-dish" | "spaceport";
 
 export const UNLOCKS: Record<UnlockId, Unlock> = {
   "airlock-module": {
@@ -2458,6 +2508,15 @@ export const UNLOCKS: Record<UnlockId, Unlock> = {
     price: 150,
     orbits: 8,
     equipment: "deep-space-dish",
+    freePlay: true,
+  },
+  spaceport: {
+    name: "Spaceport",
+    description: "A module with four docking ports for visitors' spacecraft. It brings Tourism contracts: 4 to 8 paying visitors, who need beds on the modules joined to it.",
+    chapter: 6,
+    price: 120,
+    orbits: 8,
+    module: "spaceport",
     freePlay: true,
   },
 };

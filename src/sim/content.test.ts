@@ -16,6 +16,7 @@ import {
   PUBLIC_INTEREST_EVENTS,
   AMBITIONS,
   CENTRIFUGE,
+  TOURISM,
   ERAS,
   CAMPAIGN_START,
   FOOD_LOW_ORBITS,
@@ -547,6 +548,28 @@ describe("The Centrifuge (rule R31)", () => {
     expect(MODULE_TYPES["spin-hub"]).toMatchObject({ width: 1, height: 2, beds: 0, draw: 3 });
     expect(MODULE_TYPES["centrifuge-ring"]).toMatchObject({ width: 7, height: 1, beds: 8 });
     expect(CENTRIFUGE).toEqual({ across: 4, along: 1, spinUpOrbits: 4, fatigueRate: 0.5, recoveryOrbits: 10 });
+  });
+});
+
+describe("the Spaceport and Tourism (rule R33)", () => {
+  it("is in data: a Free play module with four docking ports and no beds, a Tourism template paying more than other visitors, an evacuation cost and Grand hotel", () => {
+    expect(UNLOCKS.spaceport).toMatchObject({ module: "spaceport", freePlay: true });
+    expect(UNLOCKS.spaceport.bloc).toBeUndefined();
+    const port: ModuleType = MODULE_TYPES.spaceport;
+    expect(port).toMatchObject({ width: 2, height: 2, beds: 0, slots: 0, hardpoints: [], orderable: true, buildable: true });
+    expect(port.ports.filter((p) => p.kind === "docking")).toHaveLength(4);
+    expect(port.ports.filter((p) => p.kind === undefined || p.kind === "module")).toHaveLength(2);
+    expect(MODULE_COSTS.spaceport.mass).toBeLessThanOrEqual(LAUNCH_VEHICLES["module-carrier"].massLimit);
+    const tourism = CONTRACT_TEMPLATES.filter((t) => t.tourism);
+    expect(tourism.map((t) => t.id)).toEqual(["tourism"]);
+    expect(tourism[0]?.demands).toEqual([expect.objectContaining({ kind: "visitors", tourists: true })]);
+    expect(TOURISM).toEqual({ fewest: 4, most: 8 });
+    for (const other of CONTRACT_TEMPLATES.filter((t) => !t.tourism && t.demands.some((d) => d.kind === "visitors"))) {
+      expect(tourism[0]?.reward.base).toBeGreaterThan(other.reward.base);
+      expect(tourism[0]?.reward.perDifficulty).toBeGreaterThan(other.reward.perDifficulty);
+    }
+    expect(PUBLIC_INTEREST_EVENTS["tourists-evacuated"].change).toBe(-10);
+    expect(AMBITIONS.find((a) => a.id === "grand-hotel")).toMatchObject({ reading: "visitorsAboard", target: 8 });
   });
 });
 

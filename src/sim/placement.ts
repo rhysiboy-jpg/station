@@ -176,7 +176,7 @@ const layoutKey = (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.t
 /** The layout as text, worked out once per modules list: what anything depending only on the layout can be kept by (#185). */
 export const layoutKeyOf = remembered(layoutKey);
 
-const connectionsIn = rememberedByKey(layoutKeyOf, (modules: PlacedModule[]): Connection[] => {
+export const connectionsIn = rememberedByKey(layoutKeyOf, (modules: PlacedModule[]): Connection[] => {
   const connections: Connection[] = [];
   modules.forEach((first, i) => {
     for (const second of modules.slice(i + 1)) {

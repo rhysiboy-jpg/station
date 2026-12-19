@@ -11,7 +11,7 @@ import { eraDeck, newEras, type EraState } from "./eras";
 import { isFatigued } from "./fatigue";
 import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
-import { crewOf, type Station } from "./station";
+import { crewOf, visitorsOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** Free play's late game (#252): when it started, the Ambitions met, and since when each held one has held. */
@@ -73,6 +73,9 @@ function reading(station: Station, power: PowerReport, r: AmbitionReading): numb
       return c.late.eras?.weathered ?? 0;
     case "crewRested":
       return crewOf(station.modules) > 0 && !c.members.some((p) => isFatigued(station, p)) ? 1 : 0;
+    case "visitorsAboard":
+      // Visitors docked, not still docking (#257).
+      return visitorsOf(station.modules.filter((m) => !m.attachment));
     case "sentIn10Orbits":
       // Sent since the oldest of the last 10 orbits' starts (#256): none counted before Free play.
       return c.late.sent?.[0] === undefined ? 0 : Math.max(0, station.downlinked - c.late.sent[0]);
@@ -100,6 +103,8 @@ function progressWords(station: Station, power: PowerReport, a: Ambition): strin
       if (tired > 0) return `${tired} crew fatigued`;
       return value < a.target ? "no crew aboard" : `${heldOrbits(station, a)} of ${a.heldOrbits ?? 0} orbits with no one fatigued`;
     }
+    case "visitorsAboard":
+      return `${value} of ${a.target} visitors aboard`;
     case "sentIn10Orbits":
       return `${Math.floor(value)} of ${a.target} GB sent in the last 10 orbits`;
     case "debrisSeasonsWeathered": {

@@ -757,6 +757,7 @@ function readHost(value: unknown, field: string): HostTerms {
       stay,
       visitors: wholeNumber(h.visitors, `${field}.visitors`),
       ...(h.wish === undefined ? {} : { wish: readHold(h.wish, `${field}.wish`) }),
+      ...(h.tourism === true ? { tourism: true as const } : {}),
     };
   }
   return fail(`Part of the save is broken: ${field}.kind isn't something to host the game knows.`);

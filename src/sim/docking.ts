@@ -16,6 +16,7 @@ import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { withoutLeftovers } from "./leftovers";
 import { scientistsIn } from "./roles";
+import { spaceportOf, touristsFor } from "./spaceport";
 import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -100,7 +101,7 @@ export const equipmentMass = (equipment: Cargo["equipment"]) =>
 export const unloadTicks = (equipment: Cargo["equipment"]) =>
   Math.max(CARGO_SHIP.minUnloadTicks, Math.round(equipmentMass(equipment) * CARGO_SHIP.unloadTicksPerKg));
 
-export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | "buries-equipment" | Extract<PlacementCheck, { ok: false }>["reason"];
+export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no-arm" | "buries-equipment" | "not-at-spaceport" | Extract<PlacementCheck, { ok: false }>["reason"];
 
 /** Whether a module placed here would sit where external equipment hangs, or is queued to (Rule E2a, #213). */
 const buriesEquipment = (station: Station, placement: Placement): boolean => {
@@ -123,6 +124,13 @@ export function dockModule(station: Station, arrivalId: number, position: GridCe
   const placement = { type: arrival.module, position, rotation };
   const check = checkPlacement(station, placement);
   if (!check.ok) return check;
+  // Tourists' ships dock only at a Spaceport (#257, R33).
+  if (touristsFor(station, arrival.hostFor)) {
+    const candidate = { ...newModule(station.nextModuleId, placement), attachment: { stage: "docking" as const, until: station.tick } };
+    if (!spaceportOf([...station.modules, candidate], candidate.id)) {
+      return { ok: false, reason: "not-at-spaceport", message: "Tourists' spacecraft dock only at a Spaceport. Choose one of its docking ports." };
+    }
+  }
   if (buriesEquipment(station, placement)) {
     return {
       ok: false,
@@ -179,7 +187,11 @@ const SIDES: Side[] = ["north", "east", "south", "west"];
 /** The free docking ports a waiting spacecraft could dock at now, in module order. Empty for a module, or if none is free. */
 export function dockingSpots(station: Station, arrivalId: number): DockingSpot[] {
   const arrival = station.campaign?.arrivals.find((a) => a.id === arrivalId);
-  return arrival ? spotsFor(station, arrival.module) : [];
+  if (!arrival) return [];
+  const spots = spotsFor(station, arrival.module);
+  // Tourists' ships dock only at a Spaceport (#257, R33).
+  if (!touristsFor(station, arrival.hostFor)) return spots;
+  return spots.filter((spot) => station.modules.find((m) => m.id === spot.moduleId)?.type === "spaceport");
 }
 
 /** Where a spacecraft of this type could dock now. */
@@ -293,7 +305,8 @@ export function finishDocking(station: Station): { station: Station; news: strin
       continue;
     }
     if (m.hostFor !== undefined) {
-      news.push(m.visitors ? `The visitors' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
+      const who = touristsFor(next, m.hostFor) ? "tourists" : "visitors";
+      news.push(m.visitors ? `The ${who}' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
       continue;
     }
     if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment && x.hostFor === undefined)) {

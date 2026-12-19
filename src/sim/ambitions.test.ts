@@ -39,7 +39,7 @@ function crewed(s: Station, crew: number): Station {
 
 describe("Ambitions (#252)", () => {
   it("are in data: each with a name, a goal, a reading, a target and a public interest reward, the same everywhere", () => {
-    expect(AMBITIONS.map((a) => a.id)).toEqual(["full-house", "research-campus", "cut-the-cord", "even-hand", "weathered-it", "well-rested", "firehose"]);
+    expect(AMBITIONS.map((a) => a.id)).toEqual(["full-house", "research-campus", "cut-the-cord", "even-hand", "weathered-it", "well-rested", "firehose", "grand-hotel"]);
     for (const a of AMBITIONS) {
       expect(a.target).toBeGreaterThan(0);
       expect(a.publicInterest).toBeGreaterThan(0);
@@ -51,7 +51,7 @@ describe("Ambitions (#252)", () => {
     expect(campaignOf(createCampaign(1))?.ambitions).toEqual([]);
     const s = freePlay();
     expect(campaign(s).late).toMatchObject({ since: 300 * ORBIT, met: [] });
-    expect(campaignOf(s)?.ambitions.map((a) => a.name)).toEqual(["Full house", "Research campus", "Cut the cord", "Even hand", "Weathered it", "Well rested", "Firehose"]);
+    expect(campaignOf(s)?.ambitions.map((a) => a.name)).toEqual(["Full house", "Research campus", "Cut the cord", "Even hand", "Weathered it", "Well rested", "Firehose", "Grand hotel"]);
     expect(campaign(s).complete).toMatchObject({ ambitions: [], freePlayOrbits: 0 });
   });
 

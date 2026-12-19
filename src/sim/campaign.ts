@@ -62,6 +62,7 @@ import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
 import { stepSpinUp } from "./centrifuge";
+import { touristModules } from "./spaceport";
 import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, escapeSeatsOf, isOffline, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
@@ -643,6 +644,14 @@ const events: Stage = (station, { before, after }) => {
     if (before.offline.includes(id)) continue;
     happen("module-offline", id);
     if ((before.modules.find((m) => m.id === id)?.crew ?? 0) > 0) happen("crew-evacuated", id);
+  }
+  // Tourists caught in it (#257, R33): their ship, its Spaceport, or a module joined to that, newly offline. Once per ship.
+  const newly = after.offline.filter((id) => !before.offline.includes(id));
+  if (newly.length > 0) {
+    for (const { ids } of touristModules(before)) {
+      const hit = newly.find((id) => ids.has(id));
+      if (hit !== undefined) happen("tourists-evacuated", hit);
+    }
   }
   return withCampaign(station, { publicInterest, news });
 };
