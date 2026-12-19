@@ -19,4 +19,21 @@ The game targets the browser and a Steam desktop build, not mobile. Late station
 
 **Why not another engine:** the time goes in the simulation, not the drawing, and no engine makes TypeScript faster. Cocos Creator, or Unity with PuerTS, would run the TypeScript simulation as it is on the same kind of JavaScript engine, so they would not speed it up; they would add an editor and native builds, but the illustrated look is drawn in code from data, which PixiJS already does. A C# or GDScript port might run the simulation two to three times faster (an estimate, not measured), but means rewriting about 19,400 lines of simulation and 16,000 of tests and proving the campaign again; the worker and the shedding fix target the same cost for far less work. How far they get is not yet measured: the worker alone took sandbox 100 from 89 to 144 ticks/s at 100×, and 50× needs 500.
 
-**Revisit if:** after the worker and the shedding fix, a 100-module station still can't reach 50× in Skip to next; or 3D is chosen, which would put a Three.js or Babylon.js view on the same simulation (ADR 0001).
+**Revisit if:** after the worker and the shedding fix, a 100-module station still can't reach 50× in Skip to next (it can't yet: see below); or 3D is chosen, which would put a Three.js or Babylon.js view on the same simulation (ADR 0001).
+
+## Measured after the worker and the shedding fix (#263–#265)
+
+Skip to next on the 100-module station falls short of 50×. In the browser benchmark, timed from the page, it runs between about 285 and 410 ticks a second; this container's figures vary that much from run to run. Inside the worker it runs about 350. 50× needs 500. Sandbox 50 reaches 555 to 690.
+
+| Measured (cloud container, software rendering) | Result |
+|---|---|
+| Sandbox 100, Skip to next, ticks/s | 106 after the worker, 271 after the shedding fix, now 285 to 410 once running (230 to 315 counted from the click, since the skip takes a moment to start) |
+| Inside the worker during the skip, per second | 857 ms ticking (350 ticks, 2.45 ms each), 74 ms working out what's failing, 7 ms posting |
+| The same ticks on a bare worker, no game around it | 378 ticks/s |
+| A 100-module tick in Node | 2.2 to 2.5 ms: the same as in the browser's worker |
+| Where it goes | power about 55% (the shedding loop about 27%, setting up the networks about 17%, each module's figures about 10%), heat about 30% (two full solves of the cooling loop), life support about 8% |
+| Tried and left out | the flow graph in flat typed arrays, and a many-paths-a-search max flow for heat: neither changed the tick measurably |
+
+So the time is the simulation's own work, spread across power and heat, and the browser runs it as fast as Node does. Neither the engine nor the solver's inner loop is what's slow. What #265 kept was sharing work between the tick and what the page is sent. Power works out what runs once, whether or not bottlenecks are asked for. Heat keeps its fair-share answer for the same inputs. That brought the worker's extra work per tick down by about two-thirds, with exactly the same results.
+
+**Next step (proposed):** carry the solves from one tick to the next. On most ticks nothing changes what runs: the same modules run the same tiers, and only battery charge and temperatures drift. A tick could check last tick's answer with one solve, and fall back to serving tier by tier only when the check fails. The cooling loop could do the same with last tick's share. Like #264, it needs a test that the result is exactly what solving from scratch gives. If that still leaves the 100-module station short, the choice is between accepting about 30× there (Skip to next still ends at the same moment, only more slowly) and porting the simulation (the estimate above). Moving to another engine on the same JavaScript wouldn't help.
