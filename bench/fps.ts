@@ -1,6 +1,7 @@
 // The browser benchmark: `npm run bench:fps`. Builds the game, serves the
 // build, imports each bench station and measures frames per second paused
-// and at 10× over a few seconds each, in headless Chromium.
+// and at 10× over a few seconds each, and how fast Skip to next runs, in
+// headless Chromium.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Page } from "@playwright/test";
@@ -60,13 +61,51 @@ server.on("exit", () => (serverExited = true));
 try {
   await waitForServer();
   const browser = await chromium.launch();
-  for (const b of BENCH_STATIONS) {
+  // Names given on the command line pick stations: `npm run bench:fps -- "sandbox 100"`.
+  const only = process.argv.slice(2);
+  for (const b of BENCH_STATIONS.filter((s) => only.length === 0 || only.includes(s.name))) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     // Decisions would pause the clock part way through a measurement.
     await page.addInitScript(() => localStorage.setItem("orbitwright.pauseDecisions", "off"));
     await page.goto(URL);
     await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
     await dismiss(page);
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+    await dismiss(page);
+    // Skip to next first (#265), on the station as loaded: it runs the clock at 100× (1,000 ticks a second)
+    // until something needs the player, and won't start once a warning is up.
+    // Campaign stations skip quiet stretches in one jump, so their figure is how long the skip took.
+    // Watched from the page, so a skip that stops is seen within a few milliseconds.
+    const watch = page.evaluate((seconds) => new Promise<{ ticks: number[]; times: number[]; ended: boolean }>((done) => {
+      const view = document.getElementById("view") as HTMLElement;
+      const button = document.getElementById("skip-next") as HTMLElement;
+      const tick = () => Number(view.dataset.tick ?? 0);
+      const ticks = [tick()];
+      const times = [performance.now()];
+      const end = performance.now() + seconds * 1000;
+      let started = false;
+      const look = () => {
+        const pressed = button.getAttribute("aria-pressed") === "true";
+        started ||= pressed;
+        if (tick() !== ticks[ticks.length - 1]) { ticks.push(tick()); times.push(performance.now()); }
+        const ended = started && !pressed;
+        if (ended || performance.now() > end) done({ ticks, times, ended });
+        else setTimeout(look, 5);
+      };
+      look();
+    }), SECONDS);
+    await page.locator("#skip-next").click();
+    const { ticks, times, ended } = await watch;
+    const at = (list: number[], i: number) => list[i < 0 ? list.length + i : i] as number;
+    const skipped = at(ticks, -1) - at(ticks, 0);
+    const seconds = (at(times, -1) - at(times, 0)) / 1000;
+    // Steady: from the first tick seen to the last, leaving out how long the skip took to start.
+    const steady = ticks.length > 2 ? (at(ticks, -1) - at(ticks, 1)) / ((at(times, -1) - at(times, 1)) / 1000) : NaN;
+    console.log(
+      `${b.name.padEnd(12)} skip    ${(skipped / Math.max(seconds, 1e-3)).toFixed(0).padStart(6)} ticks/s  steady ${Number.isFinite(steady) ? steady.toFixed(0) : "-"} ticks/s  (${skipped} ticks in ${seconds.toFixed(1)} s, ${ended ? "stopped" : "still skipping"})`,
+    );
+    // Back to the station as saved for the speeds.
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
     await dismiss(page);

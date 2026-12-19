@@ -219,14 +219,34 @@ const SINK = 1;
  * Restarting: a module above the tier it ran last tick needs sunlight alone,
  * or full batteries, so equipment doesn't flicker as a battery gains charge.
  */
+const servedKept = rememberedBy<Station, Served>();
 const resolvedKept = rememberedBy<Station, Resolved>();
 
-/** A network's power resolved for this station value: the report and the tick's step share it. */
-function resolve(station: Station, network: Network, sunlit: boolean, findBottlenecks: boolean): Resolved {
-  return resolvedKept(station, `${network.moduleIds.join(",")}|${sunlit}|${findBottlenecks}`, () => resolveNetwork(station, network, sunlit, findBottlenecks));
+/** What runs on a network, before shed reasons and connection flows are read off it. */
+interface Served {
+  plans: ModulePlan[];
+  graph: FlowGraph;
+  limits: ConnectionLimit[];
+  handles: ArcHandle[];
+  nodeOf: (id: ModuleId) => number;
+  production: number;
+  stored: number;
+  capacity: number;
 }
 
-function resolveNetwork(station: Station, network: Network, sunlit: boolean, findBottlenecks: boolean): Resolved {
+/**
+ * A network's power resolved for this station value: the report and the
+ * tick's step share it. What runs is worked out once, with or without
+ * bottlenecks asked for (#265): finding them only reads the solve.
+ */
+function resolve(station: Station, network: Network, sunlit: boolean, findBottlenecks: boolean): Resolved {
+  const key = `${network.moduleIds.join(",")}|${sunlit}`;
+  return resolvedKept(station, `${key}|${findBottlenecks}`, () =>
+    explain(network, servedKept(station, key, () => serveNetwork(station, network, sunlit)), findBottlenecks),
+  );
+}
+
+function serveNetwork(station: Station, network: Network, sunlit: boolean): Served {
   const modules = network.moduleIds.map((id) => moduleById(station, id));
   const graph = new FlowGraph(modules.length + 2);
   const nodes = new Map(modules.map((m, i) => [m.id, i + 2]));
@@ -395,6 +415,14 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
   }
   graph.augment(SOURCE, SINK);
   for (const p of plans) p.netCharge = (p.charge ? graph.flow(p.charge) : 0) - graph.flow(p.battery);
+  return { plans, graph, limits, handles, nodeOf, production, stored, capacity };
+}
+
+/** Why each module's shed tiers are off, and every connection's flow, read off a network's solve. */
+function explain(network: Network, served: Served, findBottlenecks: boolean): Resolved {
+  const { graph, limits, handles, nodeOf, production, stored, capacity } = served;
+  // Each reading has its own shed reasons; the rest of a plan is the solve's.
+  const plans = served.plans.map((p) => ({ ...p, shed: {} as ShedTiers }));
 
   // Bottlenecks: try to serve everything still shed, with batteries down to empty;
   // connections on the cut between what power can reach and what it can't are the limit.
@@ -460,8 +488,8 @@ function resolveNetwork(station: Station, network: Network, sunlit: boolean, fin
 }
 
 function modulePower(station: Station, module: PlacedModule, sunlit: boolean, plan?: ModulePlan): ModulePower {
-  const loads = loadsOf(station, module);
-  const packs = packsOf(station, module);
+  // A plan already holds its module's loads, batteries and sunlight (#265).
+  const loads = plan?.loads ?? loadsOf(station, module);
   const offline = isOffline(station, module.id);
   const count = plan?.running ?? 0;
   const runningUpTo = fullTiers(loads, count);
@@ -474,10 +502,10 @@ function modulePower(station: Station, module: PlacedModule, sunlit: boolean, pl
     if (load.mount) running[load.mount.kind === "slot" ? "slots" : "hardpoints"][load.mount.index] = true;
   }
   return {
-    production: solarOf(station, module, sunlit),
+    production: plan?.solar ?? solarOf(station, module, sunlit),
     demand: demandUpTo(loads, LOWEST_PRIORITY),
     draw: drawOf(loads, count),
-    ...packTotals(packs),
+    ...(plan ? { stored: plan.stored, capacity: plan.capacity } : packTotals(packsOf(station, module))),
     powered: !offline && count >= 1,
     offline,
     running,

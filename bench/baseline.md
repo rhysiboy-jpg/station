@@ -125,3 +125,35 @@ Solves a tick on the 100-module station: 70 before, 9 after. Sim, ms/tick (`npm 
 | After | 0.262 | 0.367 | 0.532 | 1.412 | 2.544 (min 2.436) |
 
 The 100-module station doesn't reach the 2 ms target. The biggest part left is heat's fair-share search, about 30% of a tick; power is now about 40%, mostly the solves that remain. The smaller stations' changes are within this machine's noise.
+
+## #265: Skip to next on the 100-module station
+
+`bench:fps` now measures Skip to next first on each station, as loaded, before the speeds. It then loads the station again for those. The skip is watched from the page, so its end is seen within a few milliseconds. It prints two rates. The first counts from the click. The second, "steady", counts from the first tick that moves, which leaves out the moment the skip takes to start. Campaign stations skip quiet stretches in one jump, so their rate is only how long the jump took. Names on the command line pick stations: `npm run bench:fps -- "sandbox 100"`.
+
+Skip to next, ticks a second (it wants 1,000):
+
+| | sandbox 25 | sandbox 50 | sandbox 100 |
+|---|---|---|---|
+| After #263 | 809 | 425 | 106 |
+| After #264 | 863 | 572 | 271 |
+| Now, from the click | 865 | 445 to 568 | 229 to 313 |
+| Now, steady | 968 | 555 to 692 | 285 to 408 |
+
+The ranges are from runs on the same machine an hour apart. The 100-module station doesn't reach 500. Timed inside the worker over a second of skipping, it spent 857 ms ticking (350 ticks, 2.45 ms each, the same as Node), 74 ms working out what's failing for the page, and 7 ms posting. A bare worker running the same ticks with nothing else does 378 a second. So what's left is the tick itself. ADR 0010 records the shortfall and the proposed next step.
+
+What changed, all with exactly the same results (`src/sim/sharedSolves.test.ts` checks that the readings and the tick come out the same whichever is worked out first):
+
+- What the page is sent re-solved every power network to find bottlenecks, though the tick had just worked out what runs. That part is now shared: finding bottlenecks only reads the solve.
+- It also re-ran heat's fair-share search. The search's answer is now kept for the same inputs.
+- Each module's power figures reuse the loads, batteries and sunlight its plan already holds.
+
+Sim, ms/tick on the 100-module station, the same machine, one after the other: 2.22 for main and 2.21 now for the tick alone. With what the page is sent worked out every fourth tick, as the worker does at this speed, it's 2.70 for main and 2.35 now.
+
+Tried and left out, since neither changed the tick measurably: the flow graph in flat typed arrays, and a max flow for heat that fills many paths per search.
+
+`npm run bench` now:
+
+| | chapter 5 | free play | sandbox 25 | sandbox 50 | sandbox 100 |
+|---|---|---|---|---|---|
+| ms/tick | 0.264 | 0.383 | 0.503 | 1.274 | 2.502 (min 2.417) |
+
