@@ -29,6 +29,8 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 - **Complaint: disasters compound into total loss.** Ours: a seeded threat budget paces strikes, the crossing is announced in advance, and Easy turns off all damage but the first leak and fire, which teach.
 - **Asked for: more management detail.** Players want building usage, per-colonist needs, and why things happen. Ours: the inspector's readouts and the Ledger. More per-crew detail would help as **Fatigue** and crew records grow.
 
+**Surviving Mars** (Haemimont Games, 2018) is also an inspiration, not a model, for the look: Orbitwright copies none of its art, buildings or style. What it inspired is a strong, consistent art direction that makes a world memorable, and day and night you can see. Its 1960s space-age style suits its Mars; ours suits grounded, near-future engineering (see **Look**). Its players (Gamewise, 100 of its 29,428 Steam reviews, read on 2026-12-19) call its visuals appealing, atmospheric and calming, and its interface heavy on micromanagement; 94 of the 100 were about its paid relaunch, so the sample says little else.
+
 ## Player and structure
 
 - **Role:** architect and engineer, with a light tycoon layer. Crew and money are pressures on the layout, not the main event.
@@ -285,7 +287,19 @@ The first milestone is a sandbox that answers one question: is the layout puzzle
 
 ## Look
 
-A clean schematic or blueprint style: flat shapes, clear colour coding per network, readable overlays. Simple, but attractive. Prettier art once the game is proven.
+The prototype's look was a clean schematic or blueprint style: flat shapes, clear colour coding per network, readable overlays, with prettier art once the game was proven. Decided on 2026-12-19, once six chapters and Free play were proven winnable by the playthrough, the station gets a real look:
+
+1. **Direction: technical illustration.** A 2D top-down illustration on the same grid, in the style of NASA press-kit cutaways and ISS assembly drawings: real hardware (hull panels, window ports, thermal blankets, truss lattice), clean lines and labels. Turning on an overlay switches the station to the schematic look, so the networks read as they do now. 3D stays deferred (**Player and structure**).
+2. **Scope.** The station view and what's behind it come first. The panels keep their style, with small changes to match. Sound is designed separately, later.
+3. **Behind the station.** Earth turning slowly below, a sun whose light follows the orbit, and stars. In **Eclipse** the view darkens and the station's lights come on, so night is seen, not only read on the orbit bar. The grid shows only while building. The background stays dim enough that the station and its warnings stand out.
+4. **What moves carries information.** Solar panels turn to the sun and go dark in eclipse; radiators glow brighter the more heat they dump; crew show as small figures in the module they're in (placed, not walking: crew stay counts in modules); spacecraft fly in to dock; lab racks blink while they work. Nothing moves only for decoration.
+5. **Readability is protected.** Each network's colour, the docking ports' pink, and yellow and red for warnings stay reserved in the art: no hull or decoration uses them. Text keeps its current minimum size. A test checks the illustrated view against these colour rules, as the content tests check parts.
+
+Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
+
+- **Stable Orbit** (2017): the closest game to ours, a realistic station above Earth. Its look was its strength: animated radiators, turning solar panels, a station "floating convincingly above Earth". Players left after 1 to 3 hours for want of content. Earth below and working hardware make a station feel real; our depth is what it lacked.
+- **Space Haven** (2020): top-down pixel art, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
+- **Starmancer** (2021): 3D shapes with pixel art, praised for a charming look and a clean, readable interface. The two go together.
 
 ## Decided after the prototype was built
 
