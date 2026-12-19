@@ -16,8 +16,8 @@ import {
   MODULE_TYPES,
   partReadout,
   orbitOf,
-  TICKS_PER_SECOND_AT_1X,
   type Command,
+  type FailureReport,
   wearRuns,
   DIFFICULTIES,
   keepsOneSave,
@@ -52,12 +52,12 @@ import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
 import { bindCampaignComplete, geostationaryOpen } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
-import { skipStop } from "./ui/skip";
+import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { bindKeyboard } from "./ui/keyboard";
-import { runTicks } from "./ui/frameBudget";
+import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
 import { bindSaveControls, readAutosave, showSaveControls } from "./ui/saves";
 import {
@@ -83,10 +83,46 @@ import { esc } from "./ui/html";
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
-/** Never run more than this many ticks in one frame, so a stalled tab doesn't freeze on return. */
-const MAX_TICKS_PER_FRAME = 50;
-
 let station: Station = createStation();
+/**
+ * The clock, on its own thread (#263): it runs the ticks and hands the station
+ * back. Every command is applied here, to the station on screen, and handed
+ * to the clock to carry on from.
+ */
+const sim = simThread(station, (ran, failure) => {
+  const before = station;
+  station = ran.station;
+  if (failure) knownFailure.set(station, failure);
+  moved = true;
+  // The tick, for the browser benchmark's ticks a second.
+  view.dataset.tick = String(station.tick);
+  if (ran.stopped) {
+    time.endSkip(ran.stopped);
+    dirty = true;
+  }
+  // Something went wrong at speed (#164): drop to 1×, never unpausing.
+  time.ticked(before, station);
+  // The clock waits after a stop until it's told the speed again.
+  if (ran.held) sentSpeed = null;
+});
+document.body.dataset.clock = sim.where;
+/** Each station's warnings, when the clock worked them out on its thread: the view reads them every frame. */
+const knownFailure = new WeakMap<Station, FailureReport>();
+const failureOf = (s: Station): FailureReport => knownFailure.get(s) ?? stationReadings(s).failure;
+/** The speed last sent to the clock; null to send it again. */
+let sentSpeed: string | null = null;
+/** Tells the clock the speed, when it has changed: paused while the page is hidden, as a page's frames stop then. */
+function syncSpeed(): void {
+  const skipping = time.skipping();
+  const speed = document.hidden ? 0 : skipping ? SKIP_SPEED : time.speed();
+  const key = `${speed}:${skipping}`;
+  if (key === sentSpeed) return;
+  sentSpeed = key;
+  // Paused, the station stays as the player last saw it: ticks already on their way are dropped.
+  if (speed === 0) sim.adopt(station);
+  sim.setSpeed(speed, skipping);
+}
+document.addEventListener("visibilitychange", syncSpeed);
 let tool: Tool = null;
 /** Speed, pause, Skip to next and the pop-ups that hold the clock (#224, #229). */
 const time = bindTimeControls(
@@ -190,6 +226,7 @@ function run(command: Command): boolean {
   const result = applyCommand(station, command);
   if (result.ok) {
     station = result.station;
+    sim.adopt(station);
     const lost = result.displaced.map(
       (d) => `${EQUIPMENT_TYPES[d.equipment].name.toLowerCase()} on the ${MODULE_TYPES[moduleById(d.moduleId)?.type ?? "core-node"].name.toLowerCase()}`,
     );
@@ -265,6 +302,7 @@ function startGame(mode: "sandbox" | "campaign"): void {
 /** Swaps in a different station (new, loaded or imported) and resets the view around it. */
 function replaceStation(next: Station): void {
   station = next;
+  sim.adopt(next);
   document.body.classList.toggle("campaign", next.campaign !== null);
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
     ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}${keepsOneSave(next) ? " · one save" : ""}`
@@ -304,7 +342,7 @@ function moduleAt(cell: GridCell): PlacedModule | undefined {
 const pressureGauges = (s: Station) =>
   Object.fromEntries(Object.entries(s.pressure).map(([id, p]) => [id, { share: p / NOMINAL_PRESSURE_KPA, level: pressureLevel(p) }]));
 /** Whether any module is in red and counting down to offline: those pulse. */
-const anyRed = (s: Station) => Object.values(stationReadings(s).failure.modules).some((m) => m.ticksToOffline !== null);
+const anyRed = (s: Station) => Object.values(failureOf(s).modules).some((m) => m.ticksToOffline !== null);
 const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecraft(a.module)) ?? false;
 
 /**
@@ -482,7 +520,7 @@ async function start(): Promise<void> {
       pointedOut: pointedOut ?? undefined,
       showFreeHardpoints: external,
       overlay: overlay ? overlayFor(overlay, station) : undefined,
-      status: stationReadings(station).failure.modules,
+      status: failureOf(station).modules,
       pressure: pressureGauges(station),
       // The direction of travel (#157): east until the player picks an attitude in chapter 3.
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
@@ -737,28 +775,14 @@ async function start(): Promise<void> {
   document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
   document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
   document.getElementById("start-cancel")?.addEventListener("click", closeStart);
-  // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second.
-  let pending = 0;
+  // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
+  // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
-    pending += (ticker.deltaMS / 1000) * TICKS_PER_SECOND_AT_1X * time.speed();
-    // Ticks run until the frame's time budget is spent (#188); the rest carry over, never more than a frame's worth.
-    const wanted = Math.min(Math.floor(pending), MAX_TICKS_PER_FRAME);
-    // While skipping, ticks stop at the first one that needs the player.
-    const { station: next, ran: ticks, stopped } = runTicks(station, wanted, undefined, undefined, time.skipping() ? skipStop : undefined);
-    pending = stopped ? 0 : Math.min(pending - ticks, MAX_TICKS_PER_FRAME);
-    if (ticks > 0) {
-      const before = station;
-      station = next;
-      if (stopped) {
-        time.endSkip(stopped);
-        dirty = true;
-      }
-      // Something went wrong at speed (#164): drop to 1×, never unpausing.
-      time.ticked(before, station);
-      moved = true;
-    }
+    syncSpeed();
+    sim.frame(ticker.deltaMS);
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
     time.frame(station);
+    syncSpeed();
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
     const nextDock = time.decisions.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
     if (nextDock && !dockPopup.isOpen() && station.campaign && !popupPlaceTaken("dock")) {

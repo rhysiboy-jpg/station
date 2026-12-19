@@ -145,7 +145,7 @@
     "rotation": 90,
     "slots": [],
     "hardpoints": [],
-    "crew": 1
+    "crew": 0
    },
    {
     "id": 12,
@@ -192,7 +192,7 @@
      "data-storage"
     ],
     "hardpoints": [],
-    "crew": 1
+    "crew": 0
    },
    {
     "id": 15,
@@ -311,7 +311,7 @@
      "data-storage"
     ],
     "hardpoints": [],
-    "crew": 1
+    "crew": 0
    },
    {
     "id": 23,
@@ -361,7 +361,7 @@
     "rotation": 180,
     "slots": [],
     "hardpoints": [],
-    "crew": 1
+    "crew": 0
    },
    {
     "id": 27,
@@ -1453,10 +1453,6 @@
   "air": {},
   "water": {},
   "temperature": {},
-  "data": {},
-  "downlinked": 0,
-  "dataLost": 0,
-  "challenge": null,
   "redTicks": {},
   "offline": [],
   "abandoned": false,
@@ -1465,10 +1461,14 @@
   "leaks": [],
   "closedHatches": [],
   "damaged": [],
-  "wear": {},
   "fires": [],
   "burntOut": [],
+  "wear": {},
   "difficulty": "standard",
+  "data": {},
+  "downlinked": 0,
+  "dataLost": 0,
+  "challenge": null,
   "campaign": null
  }
 }

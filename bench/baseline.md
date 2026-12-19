@@ -83,3 +83,27 @@ New stations: `freeplay.json` (seed 1's playthrough after Free play, 10 modules)
 | free play | 100× | 60 fps, 1007 ticks/s | 60 fps, 1005 ticks/s |
 
 See [ADR 0010](../docs/adr/0010-stay-on-the-web-stack-for-steam.md).
+
+## #263: the simulation on a Web Worker
+
+`bench:fps` now also prints ticks a second and the page's own script time a second, from Chrome's metrics. It turns off pausing for Decisions, which used to stop the clock part way through a measurement. It refuses to run if something already answers on its port: a preview server left from an earlier run used to answer in its place. `sandbox100.json` had four crew in rooms with no water, so it was abandoned 300 ticks in, in the middle of the 10× measurement. They're taken out (16 crew now), and nothing else changed.
+
+Main and this branch, one after the other on the same machine, 1440×900:
+
+| | Main | Worker |
+|---|---|---|
+| sandbox 50, 10× | 38 fps, 104 ticks/s, page script 205 ms/s | 40 fps, 105 ticks/s, 111 ms/s |
+| sandbox 100, 10× | 17 fps (p95 67 ms), 39 ticks/s, 313 ms/s | 19 fps (p95 83 ms), 108 ticks/s, 230 ms/s |
+| chapter 5, 10× | 58 fps, 103 ticks/s | 54 fps, 103 ticks/s |
+
+So the 100-module station keeps up at 10× and draws a little faster. Frame rate here is held down by the container drawing in software: Chrome counts the page's main thread busy all the time, even paused, so a machine with a graphics card should gain more.
+
+Skip to next, ticks a second while it runs (it wants 1,000; campaign stations jump quiet stretches in one go, so only the sandbox ones tick through):
+
+| | Main | Worker |
+|---|---|---|
+| sandbox 25 | 349 | 809 |
+| sandbox 50 | 163 | 425 |
+| sandbox 100 | 31 | 106 |
+
+Working out what's failing costs nearly a tick on the 100-module station (4.1 ms against 5.5 ms in Node). So the worker sends the ticks it has run about once a frame, with that worked out once, rather than after every slice of ticks.

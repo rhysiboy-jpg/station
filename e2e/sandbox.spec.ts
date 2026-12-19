@@ -14,7 +14,8 @@ test("loads, places a module, runs time and toggles an overlay", async ({ page }
   await page.getByRole("button", { name: "One more crew" }).click();
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
 
-  // Run time at 10x: the orbit marker moves.
+  // Run time at 10x: the orbit marker moves. The clock runs on its own thread (#263).
+  await expect(page.locator("body")).toHaveAttribute("data-clock", "worker");
   const marker = page.locator("#orbit-marker");
   const before = await marker.evaluate((el) => (el as HTMLElement).style.left);
   await page.getByRole("button", { name: "10×" }).click();
