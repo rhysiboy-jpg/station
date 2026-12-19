@@ -2,7 +2,9 @@
 // bottlenecks). Station graphs are tiny, so plain Edmonds-Karp is plenty; it
 // is deterministic because every search visits arcs in the order they were added.
 
-const EPSILON = 1e-9;
+/** Room left on an arc below this counts as none. */
+export const FLOW_EPSILON = 1e-9;
+const EPSILON = FLOW_EPSILON;
 
 interface Arc {
   to: number;
