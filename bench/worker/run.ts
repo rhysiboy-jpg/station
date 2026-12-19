@@ -10,9 +10,15 @@ const URL = `http://localhost:${PORT}/`;
 const SECONDS = 5;
 const files = process.argv.slice(2).length ? process.argv.slice(2) : ["sandbox50.json", "sandbox100.json"];
 
-const server = spawn("npx", ["vite", "bench/worker", "--port", String(PORT), "--strictPort"], { stdio: "ignore" });
+if (await fetch(URL).then(() => true, () => false)) throw new Error(`port ${PORT} is in use: stop the server on it first`);
+// Its own process group, so stopping it stops vite too and not just npx: a server left
+// running would answer the next run's requests from whatever it was serving.
+const server = spawn("npx", ["vite", "bench/worker", "--port", String(PORT), "--strictPort"], { stdio: "ignore", detached: true });
+let serverExited = false;
+server.on("exit", () => (serverExited = true));
 try {
   for (let i = 0; ; i++) {
+    if (serverExited) throw new Error(`the server stopped: is port ${PORT} in use?`);
     try { if ((await fetch(URL)).ok) break; } catch { /* not yet */ }
     if (i > 200) throw new Error("no server");
     await new Promise((r) => setTimeout(r, 100));
@@ -46,5 +52,9 @@ try {
   }
   await browser.close();
 } finally {
-  server.kill();
+  try {
+    process.kill(-(server.pid as number));
+  } catch {
+    // Already gone.
+  }
 }
