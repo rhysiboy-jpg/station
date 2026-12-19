@@ -67,3 +67,19 @@ Browser, frames per second, and how many times a second the station is drawn fro
 
 After, redraws stay at 0 to 0.5 a second. The bench stations have no warning; with a module in red the station used to be drawn again about 37 times a second, and a browser test now holds it under 10.
 
+
+## Engine spike (2026-12-19)
+
+New stations: `freeplay.json` (seed 1's playthrough after Free play, 10 modules) and `sandbox100.json` (100 modules, placed over a wider area). Sim, ms/tick, one run each on the same machine: free play 0.46, sandbox 50 1.37, sandbox 100 3.8 (5.2 with another job running). `bench/prof.ts` advances one station for a CPU profile; at 100 modules about 60% of a tick is the power solver's shedding loop (70 tries a tick, against 4 at 50 modules) and 18% the heat solver.
+
+`bench/worker/run.ts` draws a station as the game does, with the simulation inline within the frame budget (the game today) or on a Web Worker; frames a second and ticks a second over 5 s:
+
+| Station | Speed | Inline | Worker |
+|---|---|---|---|
+| sandbox 50 | 10× | 58 fps, 101 ticks/s | 59 fps, 100 ticks/s |
+| sandbox 50 | 100× | 47 fps, 354 ticks/s | 60 fps, 802 ticks/s |
+| sandbox 100 | 10× | 34 fps, 78 ticks/s | 55 fps, 101 ticks/s |
+| sandbox 100 | 100× | 36 fps, 89 ticks/s | 50 fps, 144 ticks/s |
+| free play | 100× | 60 fps, 1007 ticks/s | 60 fps, 1005 ticks/s |
+
+See [ADR 0010](../docs/adr/0010-stay-on-the-web-stack-for-steam.md).

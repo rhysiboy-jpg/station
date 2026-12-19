@@ -4,7 +4,7 @@ import { writeFileSync } from "node:fs";
 import { saveStation } from "../src/sim";
 import { fixturePath, generateSandbox } from "./stations";
 
-for (const n of [25, 50]) {
+for (const n of [25, 50, 100]) {
   const s = generateSandbox(n);
   writeFileSync(fixturePath(`sandbox${n}.json`), saveStation(s));
   console.log(`sandbox${n}.json: ${s.modules.length} modules`);
