@@ -1063,12 +1063,12 @@ export const AMBITIONS: readonly Ambition[] = [
   {
     id: "even-hand",
     name: "Even hand",
-    goal: "Both blocs at trusted or better, held for 10 orbits.",
+    goal: "Both blocs at trusted or better, held for 20 orbits.",
     reading: "blocsTrusted",
     target: 2,
-    heldOrbits: 10,
+    heldOrbits: 20,
     publicInterest: 10,
-    news: "Even hand: both blocs have trusted the station for ten orbits. Commentators call it neutral ground.",
+    news: "Even hand: both blocs have trusted the station for twenty orbits. Commentators call it neutral ground.",
   },
   {
     id: "weathered-it",

@@ -28,7 +28,7 @@ The Campaign complete record keeps what was met.
 7. As a player, I want "Full house": 12 crew aboard at once.
 8. As a player, I want "Research campus": lab racks working in 3 labs at once.
 9. As a player, I want "Cut the cord": 100 orbits in a row with no supplies from Earth. It should count the same way as chapter 6's self-sufficient run.
-10. As a player, I want "Even hand": both blocs at trusted or better at once, held for 10 orbits, so that rivalry becomes a balancing puzzle.
+10. As a player, I want "Even hand": both blocs at trusted or better at once, held for 20 orbits, so that rivalry becomes a balancing puzzle.
 11. As a player, I want "Well rested": 50 orbits with no crew fatigued.
 12. As a player, I want "Firehose": 200 GB sent to Earth within 10 orbits.
 13. As a player, I want "Grand hotel": 8 visitors hosted at once.
