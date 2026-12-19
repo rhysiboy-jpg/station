@@ -20,6 +20,8 @@
 import { describe, expect, it } from "vitest";
 import {
   advance,
+  connectionsOf,
+  EQUIPMENT_TYPES,
   loadStation,
   saveStation,
   ATTITUDES,
@@ -95,9 +97,14 @@ const ROUTINE: Command["type"][] = ["assign-experiment", "toggle-hatch"];
 /** Whether play() is recording into `pace` now. */
 let pacing = false;
 
+/** Free play's floor of spare parts (#258): a large patch's worth. */
+const FREE_PLAY_SPARES = 60;
+
 /** Applies a command if the game accepts it; a refused one changes nothing. */
 function tryRun(station: Station, command: Command): Station {
-  if (noSupplies && command.type === "order-launch" && carriesSupplies(command.manifest)) {
+  // In Free play (#258) the run is only an Ambition: spare parts running short come from Earth, before a leak can't be patched.
+  const shortOfSpares = station.campaign?.complete?.freePlay === true && (station.campaign.cargo.spares ?? 0) < FREE_PLAY_SPARES;
+  if (noSupplies && !shortOfSpares && command.type === "order-launch" && carriesSupplies(command.manifest)) {
     watch6.suppliesRefused += 1;
     return station;
   }
@@ -329,8 +336,8 @@ function decide(station: Station, options = { launches: true }): Station {
   const coolFirst = s.orbit === "GEO" && stationReadings(s).heat.networks.some((n) => n.load > n.capacity * 0.9);
   const installRank = (id: EquipmentTypeId) => (linkFirst && id === "antenna" ? -2 : coolFirst && id === "radiator" ? -1 : keepRank(id, s));
   for (const [id, n] of held.sort(([a], [b]) => installRank(a) - installRank(b))) {
-    // Shielding goes on the front, by the chapter 3 autopilot.
-    if (id === "shielding") continue;
+    // Shielding goes on the front, by the chapter 3 autopilot; exercise kits away from the labs, by Free play's.
+    if (id === "shielding" || id === "exercise-kit") continue;
     for (let i = 0; i < n; i++) {
       const queued = (moduleId: number, kind: "slot" | "hardpoint", index: number) =>
         report(s).jobs.some((j) => j.moduleId === moduleId && j.mount?.kind === kind && j.mount.index === index);
@@ -822,6 +829,81 @@ function decide6(station: Station): Station {
   return decide5(s);
 }
 
+/** What the Free play autopilot has seen (#258): the first era, when the next began, and the steps it took. */
+const watchFree = { firstEra: undefined as number | undefined, changedAt: undefined as number | undefined, steps: [] as string[] };
+
+/** Whether one era has ended and another begun since Free play started (#258). */
+const eraChanged = (s: Station) => {
+  const current = s.campaign?.late?.eras?.current;
+  if (current && watchFree.firstEra === undefined) watchFree.firstEra = current.at;
+  if (current && watchFree.firstEra !== undefined && current.at !== watchFree.firstEra && watchFree.changedAt === undefined) watchFree.changedAt = Math.floor(s.tick / TICKS_PER_ORBIT);
+  return watchFree.changedAt !== undefined;
+};
+
+/** The Ambitions met so far, with the orbit each was met. */
+const ambitionsMet = (s: Station) => s.campaign?.complete?.ambitions ?? [];
+
+/**
+ * What a Free play player does on top of chapter 6's (#258): keeps the self-sufficient run going, buying spare parts
+ * from Earth only when they run short; develops the Exercise kit once money allows; and launches kits for everyone
+ * aboard, as many as there are homes for: free slots in modules with no lab in or joined to them, where their shaking
+ * disturbs no experiment.
+ */
+function decideFree(station: Station): Station {
+  let s = station;
+  const c = () => s.campaign as NonNullable<Station["campaign"]>;
+  const at = () => `orbit ${orbitOf(s).orbit}`;
+  const kit = UNLOCKS["exercise-kit"];
+  if (!c().developed.includes("exercise-kit") && !c().developing.some((d) => d.id === "exercise-kit") && report(s).money >= kit.price + 50) {
+    const next = tryRun(s, { type: "develop", unlock: "exercise-kit" });
+    if (next !== s) watchFree.steps.push(`Exercise kit developing at ${at()}`);
+    s = next;
+  }
+  if (c().developed.includes("exercise-kit")) {
+    // A kit's home: a free slot in a module with no lab in or joined to it.
+    const labs = new Set(s.modules.filter((m) => m.type === "lab").map((m) => m.id));
+    const byLab = new Set<number>();
+    for (const { a, b } of connectionsOf(s)) {
+      if (labs.has(a.moduleId)) byLab.add(b.moduleId);
+      if (labs.has(b.moduleId)) byLab.add(a.moduleId);
+    }
+    const queued = (moduleId: number, index: number) => report(s).jobs.some((j) => j.moduleId === moduleId && j.mount?.kind === "slot" && j.mount.index === index);
+    const homes = s.modules.flatMap((m) =>
+      m.attachment || labs.has(m.id) || byLab.has(m.id) ? [] : m.slots.flatMap((e, index) => (e === null && !queued(m.id, index) ? [{ moduleId: m.id, type: m.type, index }] : [])),
+    );
+    const crew = s.modules.reduce((sum, m) => sum + m.crew, 0);
+    const wanted = Math.ceil(crew / (EQUIPMENT_TYPES["exercise-kit"].exercisesCrew ?? 3));
+    const held = report(s).cargo.equipment["exercise-kit"] ?? 0;
+    const kits =
+      s.modules.reduce((sum, m) => sum + m.slots.filter((e) => e === "exercise-kit").length, 0) +
+      held +
+      report(s).jobs.filter((j) => j.equipment === "exercise-kit").length +
+      c().launches.reduce((sum, l) => sum + (l.manifest.equipment["exercise-kit"] ?? 0), 0) +
+      c().deliveries.reduce((sum, d) => sum + (d.cargo.equipment["exercise-kit"] ?? 0), 0);
+    const room = Math.min(wanted - kits, homes.length - held);
+    if (room > 0) {
+      for (const window of report(s).windows) {
+        const next = tryRun(s, { type: "order-launch", vehicle: "light-cargo", window, manifest: { equipment: { "exercise-kit": room }, food: 0, water: 0 } });
+        if (next !== s) {
+          watchFree.steps.push(`${room} exercise kit(s) ordered at ${at()}`);
+          s = next;
+          break;
+        }
+      }
+    } else if (kits < wanted && !watchFree.steps.some((x) => x.startsWith("no home"))) {
+      watchFree.steps.push(`no home for an exercise kit away from the lab at ${at()}`);
+    }
+    // Fit those in the hold.
+    const home = homes[0];
+    if (held > 0 && home) {
+      const next = tryRun(s, { type: "queue-install", moduleId: home.moduleId, mount: { kind: "slot", index: home.index }, equipment: "exercise-kit" });
+      if (next !== s) watchFree.steps.push(`an exercise kit fitted in the ${home.type} at ${at()}`);
+      s = next;
+    }
+  }
+  return decide6(s);
+}
+
 /**
  * Plays from a fresh campaign, deciding every tenth of an orbit, until `done`
  * or the orbit budget runs out. Yields every orbit: a long synchronous run
@@ -866,6 +948,17 @@ const throughChapter6 = () =>
       pace.chapterStarts.set(7, Math.floor(end.tick / TICKS_PER_ORBIT));
       return end;
     }));
+
+/** Free play (#258): carried on from Campaign complete until one era has ended and another begun, and an Ambition is met. */
+let freePlay: Promise<Station> | undefined;
+const FREE_PLAY_ORBITS = 140;
+const throughFreePlay = (needsAmbition = true) =>
+  (freePlay ??= throughChapter6().then((end) => {
+    if (end.campaign?.complete === undefined || end.abandoned) return end;
+    const carried = applyCommand(end, { type: "carry-on" });
+    if (!carried.ok) throw new Error(carried.message);
+    return play(1, (s) => eraChanged(s) && (!needsAmbition || ambitionsMet(s).length > 0), FREE_PLAY_ORBITS, decideFree, carried.station);
+  }));
 
 /** A save made anywhere in the campaign loads again (#189: every sponsor it names is one the game knows). */
 const reloads = (s: Station) => {
@@ -1020,6 +1113,25 @@ export function playthrough(chosen: number): void {
       reloads(later);
     });
 
+    it("carries on into Free play (#258): an Ambition met, the Exercise kit developed, and one era ended and another begun", async () => {
+      const start = await throughChapter6();
+      const end = await throughFreePlay();
+      const met = ambitionsMet(end);
+      const progress = campaignOf(end)?.ambitions.filter((a) => a.progress).map((a) => `${a.name}: ${a.progress}`) ?? [];
+      // How it went, for design.md's results table.
+      console.log(
+        `Free play, seed ${chosen}: from orbit ${start.campaign?.complete?.orbits} to orbit ${orbitOf(end).orbit}, with $${report(end).money.toFixed(1)}M and ` +
+          `${report(end).publicInterest.toFixed(0)} interest; met ${met.map((a) => `${a.id} at orbit ${a.orbit}`).join(", ") || "none"}; the next era began at orbit ${watchFree.changedAt}; ` +
+          `${watchFree.steps.join("; ")}; still to go: ${progress.join("; ")}.` +
+          (end.abandoned ? ` Abandoned (${JSON.stringify(end.abandonedBecause)}) after: ${report(end).news.slice(-15).map((n) => `[${(n.tick / TICKS_PER_ORBIT).toFixed(1)}] ${n.text}`).join(" | ")}` : ""),
+      );
+      expect(end.abandoned).toBe(false);
+      reloads(end);
+      expect(met.length).toBeGreaterThanOrEqual(1);
+      expect(end.campaign?.developed).toContain("exercise-kit");
+      expect(watchFree.changedAt).toBeDefined();
+    });
+
     // Pacing (#204, #207). Chapter 2's early wait, saving for the lab once the Lab partnership's credit is in, is filled
     // by data work: chapter 1's first cargo brings an antenna as well as data storage, so relay and imaging contracts fit.
     it("keeps a decision about every orbit (#204, #207): no chapter waits more than 5 orbits in a row", async () => {
@@ -1125,6 +1237,16 @@ export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, 
       if (wins) {
         expect(run.abandoned).toBe(false);
         expect(end.campaign?.complete).toMatchObject({ difficulty: level, orbit, seed: chosen });
+        // Free play (#258): carried on through one era change without being abandoned.
+        const later = await throughFreePlay(false);
+        const met = ambitionsMet(later);
+        console.log(
+          `${DIFFICULTIES[level].name}${where}, seed ${chosen}, Free play: to orbit ${orbitOf(later).orbit}${later.abandoned ? ` (abandoned: ${JSON.stringify(later.abandonedBecause)})` : ""}; ` +
+            `met ${met.map((a) => `${a.id} at orbit ${a.orbit}`).join(", ") || "none"}; the next era began at orbit ${watchFree.changedAt}; ${watchFree.steps.join("; ")}.`,
+        );
+        expect(later.abandoned).toBe(false);
+        expect(watchFree.changedAt).toBeDefined();
+        reloads(later);
       }
     });
   });
