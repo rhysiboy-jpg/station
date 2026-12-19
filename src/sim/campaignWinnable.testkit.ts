@@ -562,8 +562,10 @@ function decide4(station: Station): Station {
   }
   // Burnt out: refit it.
   for (const id of s.burntOut) if (!queued("refit", id)) s = tryRun(s, { type: "queue-refit", moduleId: id });
-  // Service what's due, most worn first, a few at a time.
-  for (const p of dueForService(s).slice(0, 3)) {
+  // Service what's due, most worn first, a few at a time. In Free play (#258), not below the floor of spare parts:
+  // they're kept for patching a leak.
+  const keepSpares = s.campaign?.complete?.freePlay === true && (s.campaign.cargo.spares ?? 0) < FREE_PLAY_SPARES;
+  for (const p of keepSpares ? [] : dueForService(s).slice(0, 3)) {
     const already = report(s).jobs.some((j) => j.kind === "service" && j.moduleId === p.moduleId && j.mount?.kind === p.mount.kind && j.mount.index === p.mount.index);
     if (!already) {
       const next = tryRun(s, { type: "queue-service", moduleId: p.moduleId, mount: p.mount });
@@ -575,7 +577,9 @@ function decide4(station: Station): Station {
   const r = report(s);
   const reserve = reserveOf(s);
   const low = (r.cargo.extinguishers ?? 0) < 4 || (r.cargo.spares ?? 0) < 80 || (reserve !== null && reserve.orbits < 20);
-  if (low && !grounded(s) && r.launches.length === 0 && r.money > priceOf("light-cargo", s) + 10) {
+  // In Free play a launch already booked doesn't hold back spare parts running short (#258).
+  const booked = keepSpares ? r.launches.some((l) => carriesSupplies(l.manifest)) : r.launches.length > 0;
+  if (low && !grounded(s) && !booked && r.money > priceOf("light-cargo", s) + 10) {
     const extinguishers = Math.max(0, 6 - (r.cargo.extinguishers ?? 0));
     s = tryRun(s, { type: "order-launch", vehicle: "light-cargo", window: r.windows[0] ?? 0, manifest: { equipment: {}, food: 80, water: 20, spares: 120, extinguishers } });
   }
@@ -1198,9 +1202,10 @@ interface DifficultyRun {
 /**
  * The same autopilot on Easy or Hard (#244): chapter by chapter while it keeps going, then each chapter's pace
  * and money, for design.md. The Standard playthrough's own checks (shelters, reviews, the Escalation) are left
- * out: Easy has no world events, and Hard may not get that far. `wins` says whether this seed reaches Campaign complete.
+ * out: Easy has no world events, and Hard may not get that far. `wins` says whether this seed reaches Campaign complete;
+ * a won seed then carries on into Free play (#258), and `lastsFreePlay` says whether it lasts through one era change.
  */
-export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO"): void {
+export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO", lastsFreePlay = wins): void {
   seed = chosen;
   difficulty = level;
   orbitType = orbit;
@@ -1241,11 +1246,14 @@ export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, 
         const later = await throughFreePlay(false);
         const met = ambitionsMet(later);
         console.log(
-          `${DIFFICULTIES[level].name}${where}, seed ${chosen}, Free play: to orbit ${orbitOf(later).orbit}${later.abandoned ? ` (abandoned: ${JSON.stringify(later.abandonedBecause)})` : ""}; ` +
+          `${DIFFICULTIES[level].name}${where}, seed ${chosen}, Free play: to orbit ${orbitOf(later).orbit}${later.abandoned ? ` (abandoned: ${JSON.stringify(later.abandonedBecause)}, after: ${report(later).news.slice(-15).map((n) => `[${(n.tick / TICKS_PER_ORBIT).toFixed(1)}] ${n.text}`).join(" | ")}; spares ${later.campaign?.cargo.spares?.toFixed(0)}; money by orbit ${money6.slice(-12).join(" ")})` : ""}; ` +
             `met ${met.map((a) => `${a.id} at orbit ${a.orbit}`).join(", ") || "none"}; the next era began at orbit ${watchFree.changedAt}; ${watchFree.steps.join("; ")}.`,
         );
-        expect(later.abandoned).toBe(false);
-        expect(watchFree.changedAt).toBeDefined();
+        // A won seed whose Free play doesn't last says why in its file's header.
+        if (lastsFreePlay) {
+          expect(later.abandoned).toBe(false);
+          expect(watchFree.changedAt).toBeDefined();
+        }
         reloads(later);
       }
     });
