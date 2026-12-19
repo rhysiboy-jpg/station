@@ -194,7 +194,10 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
           let share = Math.max(floor, Math.min(1, open > 0 ? spare / open : 1));
           // Who is held at the share found: those behind a full cut.
           let behindCut: Set<number> | undefined;
-          if (!tryAmounts(at(share), atFloor)) {
+          const fits = tryAmounts(at(share), atFloor);
+          // Solved from no flow and it fits: the graph holds just what solving these amounts afresh would give (#278).
+          const fresh = fits && atFloor === undefined && solvingTwice === 0;
+          if (!fits) {
             const found = shareBehindCut(share);
             share = found.share;
             behindCut = found.behind;
@@ -205,7 +208,7 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
           if (share >= 1) break;
           if (!behindCut) {
             // Whoever can't push more on to a radiator is held at this share.
-            tryAmounts(amounts);
+            if (!fresh) tryAmounts(amounts);
             atFloor = graph.flows();
             const canGrow = graph.reaching(SINK);
             behindCut = new Set(members.map((_, i) => i + 2).filter((node) => !canGrow.has(node)));
@@ -297,6 +300,23 @@ export function heatHeldBack(report: HeatReport, moduleId: ModuleId): { short: b
   // The full connection nearest the module: one it sits on, if any. None: the radiators can't keep up.
   const at = cut.find((c) => c.a === moduleId || c.b === moduleId) ?? cut[0] ?? null;
   return { short, at };
+}
+
+/** Above 0, the fair share search solves a share that fits again before reading who is held, as before #278. */
+let solvingTwice = 0;
+
+/**
+ * Runs `work` with the fair share search as it was before #278, solving a
+ * share that fits a second time from no flow: for the test that the two
+ * agree. Work it out on stations nothing has been remembered for (a copy).
+ */
+export function fairShareSolvingTwice<T>(work: () => T): T {
+  solvingTwice++;
+  try {
+    return work();
+  } finally {
+    solvingTwice--;
+  }
 }
 
 /** Current temperatures and heat flows for the station. */

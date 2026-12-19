@@ -157,3 +157,16 @@ Tried and left out, since neither changed the tick measurably: the flow graph in
 |---|---|---|---|---|---|
 | ms/tick | 0.264 | 0.383 | 0.503 | 1.274 | 2.502 (min 2.417) |
 
+## #278: the fair share in fewer solves
+
+When the cooling loop can't keep up, the fair share search tries a share and, if it fits, reads who is held there from what can't push more heat to a radiator. It used to solve that share a second time from no flow first. When the try that fit had itself started from no flow, as it does on the first round, the graph already held exactly that solve, so the second one is skipped. On the 100-module station that's one solve of the loop a tick instead of two. `src/sim/fairShare.test.ts` checks the heat report and the temperatures 5 ticks on agree with solving twice, on every bench station and on 12 generated ones, as they are and 30 °C hotter.
+
+Starting the search from last tick's share, as #278 first proposed, can't give exactly the same answer. Where the search follows a cut, the total the solver pushes across it and the cut's own capacity differ in the last bit about 70% of the time (sandbox 50 and generated stations, 1,800 cuts). Any start other than no flow changes that total, and the share and temperatures with it.
+
+| | chapter 5 | free play | sandbox 25 | sandbox 50 | sandbox 100 |
+|---|---|---|---|---|---|
+| ms/tick, #265 | 0.264 | 0.383 | 0.503 | 1.274 | 2.502 (min 2.417) |
+| ms/tick, now | 0.243 | 0.377 | 0.450 | 1.137 | 1.937 (min 1.926) |
+
+Skip to next, ticks a second: sandbox 50 592 from the click and 706 steady; sandbox 100 338 and 450 (285 to 408 steady after #265).
+
