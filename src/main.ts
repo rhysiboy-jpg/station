@@ -527,7 +527,7 @@ async function start(): Promise<void> {
     const illustrated = look === "illustrated" && !overlay;
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
-    if (illustrated) backdrop.update(backdropOf(station.orbit, station.tick), width, height);
+    if (illustrated) backdrop.update(backdropOf(station.orbit, station.tick, station.campaign?.seed), width, height);
     // For tests: Earth's pictures have loaded and it has been drawn.
     if (illustrated && backdrop.ready()) view.dataset.earth = "ready";
     gridLayer.visible = !illustrated || building;

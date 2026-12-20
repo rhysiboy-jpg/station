@@ -1,12 +1,16 @@
 // The Illustrated look's backdrop drawn (#267): what backdropOf says, in
 // screen space under the grid and the station.
 //
-// Earth is NASA's Blue Marble by day and Black Marble by night, with a cloud
-// map and a water mask, laid on a globe by one shader: each pixel follows its
+// Earth is NASA's Blue Marble by day and Black Marble by night, with cloud
+// and a water mask, laid on a globe by one shader: each pixel follows its
 // line of sight from the station to the ground, or past the limb into the air
 // and space. In low Earth orbit the station looks out sideways from its
 // orbit, 51.6 degrees inclined, with the limb near the top of the view; in
 // geostationary orbit Earth is a whole, smaller disc.
+//
+// The cloud follows the world's weather (#285): two cloud maps of the same
+// climate, each drifting with the prevailing winds while it fades in and out,
+// and the storms weather.ts says are about, drawn as spirals.
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn at half size into a texture, only when the clock has moved it, and
@@ -14,10 +18,12 @@
 import { Assets, Container, Geometry, Mesh, RenderTexture, Shader, Sprite, Texture, type Renderer } from "pixi.js";
 import dayUrl from "../assets/earth/day.jpg";
 import nightUrl from "../assets/earth/night.jpg";
-import cloudsUrl from "../assets/earth/clouds.jpg";
+import cloudsAUrl from "../assets/earth/clouds-a.jpg";
+import cloudsBUrl from "../assets/earth/clouds-b.jpg";
 import waterUrl from "../assets/earth/water.png";
 import { orbitFrame, type Backdrop } from "./backdrop";
 import { backdropColours as colours } from "./palette";
+import { DRIFT_ORBITS, MAX_STORMS, WIND } from "./weather";
 
 export interface BackdropView {
   layer: Container;
@@ -49,10 +55,12 @@ void main() {
 }`;
 
 const fragment = `
+precision highp float;
 in vec2 vUV;
 uniform sampler2D uDay;
 uniform sampler2D uNight;
 uniform sampler2D uClouds;
+uniform sampler2D uCloudsB;
 uniform sampler2D uWater;
 uniform vec2 uSize;
 uniform float uMode;
@@ -68,6 +76,10 @@ uniform vec3 uSpace;
 uniform vec3 uStar;
 uniform vec3 uAir;
 uniform vec3 uCity;
+uniform float uOrbits;
+uniform vec4 uStorms[${MAX_STORMS}];
+uniform vec4 uStormCentres[${MAX_STORMS}];
+uniform float uStormCount;
 
 const float PI = 3.14159265;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
@@ -84,6 +96,65 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// The prevailing wind at a latitude in degrees, in degrees of longitude an orbit: weather.ts's windAt.
+float windAt(float lat) {
+  float l = abs(lat);
+  float t = lat / 18.0;
+  float m = (l - 48.0) / 12.0;
+  float p = (l - 75.0) / 8.0;
+  return ${WIND.trades.toFixed(3)} * exp(-t * t) + ${WIND.westerlies.toFixed(3)} * exp(-m * m) + ${WIND.polar.toFixed(3)} * exp(-p * p);
+}
+
+// The cloud here: two maps of the same climate, each drifting with the wind
+// while it fades in and out, back home when it shows most.
+float cloudAt(vec2 uv) {
+  float drift = windAt(90.0 - uv.y * 180.0) * ${DRIFT_ORBITS.toFixed(1)} / 360.0;
+  float a = fract(uOrbits / ${DRIFT_ORBITS.toFixed(1)});
+  float b = fract(a + 0.5);
+  float wa = 1.0 - abs(2.0 * a - 1.0);
+  float wb = 1.0 - wa;
+  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uCloudsB, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
+  // Two maps half shown each are paler than one: lifted back.
+  return clamp(c / sqrt(wa * wa + wb * wb), 0.0, 1.0);
+}
+
+// The storms about at world point w: spiral arms round a dense core, turning
+// anticlockwise in the north and clockwise in the south, with an eye at their height.
+float stormsAt(vec3 w, vec2 uv) {
+  float c = 0.0;
+  for (int i = 0; i < ${MAX_STORMS}; i++) {
+    if (float(i) >= uStormCount) break;
+    // Far from this storm, as most of the globe is: skipped before the costly part.
+    vec4 at = uStormCentres[i];
+    vec3 centre = at.xyz;
+    float d = dot(w, centre);
+    if (d < at.w) continue;
+    vec4 s = uStorms[i];
+    float r = acos(min(d, 1.0)) / s.z;
+    vec3 east = normalize(vec3(-sin(s.y), cos(s.y), 0.0));
+    vec3 north = cross(centre, east);
+    float turn = s.x >= 0.0 ? 1.0 : -1.0;
+    float around = atan(dot(w, north), dot(w, east)) * turn;
+    // Bands bent and broken by the cloud's own noise, so no two storms look drawn by compass.
+    float bend = texture2D(uCloudsB, uv * 0.8).r - 0.5;
+    float detail = 0.55 + 0.45 * texture2D(uClouds, uv * 3.0).r;
+    float arms = 0.5 + 0.5 * cos(2.0 * around + 6.0 * log(r + 0.04) + bend * 3.0);
+    float body;
+    if (abs(s.x) < 0.6) {
+      // A tropical cyclone: a dense disc of cloud at its heart, ragged spiral bands round it.
+      float heart = smoothstep(0.45, 0.25, r + bend * 0.15);
+      float bands = smoothstep(0.45, 0.85, arms) * smoothstep(1.3, 0.35, r) * detail;
+      body = max(heart, bands);
+    } else {
+      // A mid-latitude low: thin curling arms with clear sky between, and a small core.
+      body = smoothstep(1.4, 0.3, r) * smoothstep(0.5, 0.85, arms) * 0.9 * detail + smoothstep(0.3, 0.0, r) * 0.5;
+    }
+    float eye = mix(1.0, smoothstep(0.03, 0.08, r), smoothstep(0.75, 1.0, s.w) * step(abs(s.x), 0.6));
+    c = max(c, clamp(s.w * body, 0.0, 1.0) * eye);
+  }
+  return c;
+}
+
 vec3 starsAt(vec2 px) {
   float h = hash(floor(px / 2.0));
   return h > 0.993 ? uStar * ((h - 0.993) / 0.007) : vec3(0.0);
@@ -96,7 +167,7 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   vec2 uv = mapAt(w);
   vec3 day = texture2D(uDay, uv).rgb;
   vec3 night = texture2D(uNight, uv).rgb;
-  float cloud = texture2D(uClouds, uv).r;
+  float cloud = max(cloudAt(uv), stormsAt(w, uv));
   float water = texture2D(uWater, uv).r;
   vec3 c = mix(day, vec3(0.93, 0.95, 0.97), cloud);
   float sunlight = max(dot(n, sun), 0.0);
@@ -188,6 +259,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       uDay: Texture.WHITE.source,
       uNight: Texture.WHITE.source,
       uClouds: Texture.WHITE.source,
+      uCloudsB: Texture.WHITE.source,
       uWater: Texture.WHITE.source,
       earth: {
         uSize: { value: new Float32Array([1, 1]), type: "vec2<f32>" },
@@ -204,6 +276,10 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uStar: { value: rgb(colours.star), type: "vec3<f32>" },
         uAir: { value: rgb(colours.limb), type: "vec3<f32>" },
         uCity: { value: rgb(colours.city), type: "vec3<f32>" },
+        uOrbits: { value: 0, type: "f32" },
+        uStorms: { value: new Float32Array(4 * MAX_STORMS), type: "vec4<f32>", size: MAX_STORMS },
+        uStormCentres: { value: new Float32Array(4 * MAX_STORMS), type: "vec4<f32>", size: MAX_STORMS },
+        uStormCount: { value: 0, type: "f32" },
       },
     },
   });
@@ -215,11 +291,18 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   let ready = false;
   let drawnKey = "";
 
-  void Promise.all([dayUrl, nightUrl, cloudsUrl, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
-    for (const t of [day, night, clouds, water]) t!.source.addressMode = "repeat";
+  void Promise.all([dayUrl, nightUrl, cloudsAUrl, cloudsBUrl, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, cloudsB, water]) => {
+    for (const t of [day, night, clouds, cloudsB, water]) {
+      t!.source.addressMode = "repeat";
+      // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
+      t!.source.autoGenerateMipmaps = true;
+      t!.source.style.mipmapFilter = "linear";
+      t!.source.updateMipmaps();
+    }
     shader.resources.uDay = day!.source;
     shader.resources.uNight = night!.source;
     shader.resources.uClouds = clouds!.source;
+    shader.resources.uCloudsB = cloudsB!.source;
     shader.resources.uWater = water!.source;
     ready = true;
     loaded();
@@ -233,7 +316,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       const w = Math.max(1, Math.round(width * SCALE));
       const h = Math.max(1, Math.round(height * SCALE));
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
-      const turn = b.earth.kind === "fills" ? Math.round(b.earth.orbits * 20000) : Math.round(b.earth.sunAngle * 2000);
+      const turn = Math.round(b.orbits * 20000);
       const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}`;
       if (key === drawnKey) return;
       if (!target || target.width !== w || target.height !== h) {
@@ -245,12 +328,26 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       (u.uSize as Float32Array).set([width, height]);
       u.uDim = b.dim;
       u.uNightShare = b.night;
+      u.uOrbits = b.orbits;
+      const storms = u.uStorms as Float32Array;
+      storms.fill(0);
+      const out = b.storms.filter((s) => s.strength > 0);
+      u.uStormCount = out.length;
+      const centres = u.uStormCentres as Float32Array;
+      out.forEach((s, i) => {
+        const lat = (s.latitude * Math.PI) / 180;
+        const lon = (s.longitude * Math.PI) / 180;
+        const radius = (s.radius * Math.PI) / 180;
+        storms.set([lat, lon, radius, s.strength], i * 4);
+        // Where the storm sits on the unit globe, and how near a point must be to be in it.
+        centres.set([Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(Math.min(1.5 * radius, Math.PI))], i * 4);
+      });
       if (b.earth.kind === "fills") {
         u.uMode = 0;
         // Looking down just far enough that the limb sits where backdropOf puts it.
         const dip = Math.acos(1 / (1 + ALTITUDE));
         u.uPitch = dip - Math.atan((2 * b.earth.limb - 1) * TAN_HALF);
-        const frame = orbitFrame(b.earth.orbits);
+        const frame = orbitFrame(b.orbits);
         (u.uUp as Float32Array).set(frame.up);
         (u.uAlong as Float32Array).set(frame.along);
         (u.uCross as Float32Array).set(frame.cross);

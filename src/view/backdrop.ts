@@ -8,6 +8,7 @@
 // shows city lights. In geostationary orbit Earth is a whole, smaller disc
 // that never moves; only the sunlit part of it turns with the day.
 import { dayTicks, TICKS_PER_ORBIT, type OrbitType } from "../sim";
+import { stormsAt, type Storm } from "./weather";
 
 /** How much of an orbit the line between day and night takes to cross the view: at the start and the end of Eclipse. */
 export const SWEEP = 0.05;
@@ -21,8 +22,6 @@ export interface Backdrop {
         limb: number;
         /** How far the surface has drifted, as a share of one turn (0 to 1), once an orbit. */
         drift: number;
-        /** Orbits flown, with the share of this one: Earth turns about 23 degrees under the orbit each one. */
-        orbits: number;
       }
     | {
         kind: "disc";
@@ -45,6 +44,10 @@ export interface Backdrop {
   cityLights: boolean;
   /** How far everything behind the station is dimmed (0 none, 1 black): always some, more in Eclipse. */
   dim: number;
+  /** Orbits flown, with the share of this one: Earth turns about 23 degrees under the orbit each one, and the cloud drifts. */
+  orbits: number;
+  /** The storms about (#285), from the campaign's seed and the clock. */
+  storms: Storm[];
 }
 
 /** Behind the station is always dimmed this much, so the station and its warnings stand out. */
@@ -52,8 +55,10 @@ export const DAY_DIM = 0.45;
 /** And this much at the depth of Eclipse. */
 export const ECLIPSE_DIM = 0.8;
 
-/** What's behind the station at this tick in this orbit. */
-export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
+/** What's behind the station at this tick in this orbit, with the weather from this seed (a campaign's; 0 in the sandbox). */
+export function backdropOf(orbit: OrbitType, tick: number, seed = 0): Backdrop {
+  const orbits = tick / TICKS_PER_ORBIT;
+  const storms = stormsAt(seed, orbits);
   const progress = (((tick % TICKS_PER_ORBIT) + TICKS_PER_ORBIT) % TICKS_PER_ORBIT) / TICKS_PER_ORBIT;
   // The day ends where the simulation says Eclipse begins.
   const day = dayTicks({ orbit }) / TICKS_PER_ORBIT;
@@ -65,6 +70,8 @@ export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
       night: 0,
       cityLights: false,
       dim: DAY_DIM,
+      orbits,
+      storms,
     };
   }
   // Night comes in from the left as Eclipse begins, and leaves by the left before the day does:
@@ -73,11 +80,13 @@ export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
   const terminator = night > 0 && night < 1 ? night : null;
   return {
     orbit,
-    earth: { kind: "fills", limb: 0.12, drift: progress, orbits: tick / TICKS_PER_ORBIT },
+    earth: { kind: "fills", limb: 0.12, drift: progress },
     terminator,
     night,
     cityLights: night > 0,
     dim: DAY_DIM + (ECLIPSE_DIM - DAY_DIM) * night,
+    orbits,
+    storms,
   };
 }
 
