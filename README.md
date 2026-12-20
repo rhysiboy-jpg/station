@@ -43,3 +43,7 @@ The benchmark's stations and its recorded results are in [`bench/`](bench/baseli
 - `src/main.ts`: owns the current station and what the player is doing (tool, selection, overlay), draws each frame and applies every command. The fixed-tick loop runs on a Web Worker (`ui/sim.worker.ts`, with the clock itself in `ui/simCore.ts`), which hands the station back as ticks run; `ui/simThread.ts` falls back to running it on the page. The camera (`ui/camera.ts`) and speed, pause and Skip to next (`ui/timeControls.ts`) are its own modules. Panels, banners, keyboard shortcuts and saves live in `src/ui/`, one file per campaign window. The UI asks the sim for every number and rule; `ui/simRules.test.ts` stops it restating them.
 
 Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. CI runs on every pull request.
+
+## Credits
+
+Earth behind the station in the Illustrated look is NASA's Blue Marble and Black Marble imagery (public domain). Its sources are listed in [src/assets/earth](src/assets/earth/README.md).

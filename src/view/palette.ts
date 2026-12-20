@@ -90,16 +90,8 @@ export const hardware = {
 export const backdropColours = {
   space: 0x03070f,
   star: 0xdfe6f5,
-  ocean: 0x1b3f63,
-  oceanDeep: 0x10293f,
-  land: 0x4d5a45,
-  desert: 0x7d7260,
-  ice: 0xc9d3dc,
-  cloud: 0xe8edf1,
-  /** The thin bright line of air along Earth's limb. */
+  /** The thin blue air along Earth's limb, and the haze towards it. */
   limb: 0x8aa9cc,
-  /** Earth's night side. */
-  night: 0x050b16,
   /** City lights: a pale warm white, far from the warning yellow. */
   city: 0xf4e7cf,
 };

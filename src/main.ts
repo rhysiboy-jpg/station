@@ -483,7 +483,9 @@ async function start(): Promise<void> {
   // or zoom move; the station, redrawn only when something it shows changes;
   // and on top what follows the pointer, redrawn each time. Pulses animate
   // the station's drawing in place.
-  const backdrop = createBackdropView(app.renderer);
+  const backdrop = createBackdropView(app.renderer, () => {
+    dirty = true;
+  });
   const gridLayer = new Container();
   const world = new Container();
   const top = new Container();
@@ -526,6 +528,8 @@ async function start(): Promise<void> {
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
     if (illustrated) backdrop.update(backdropOf(station.orbit, station.tick), width, height);
+    // For tests: Earth's pictures have loaded and it has been drawn.
+    if (illustrated && backdrop.ready()) view.dataset.earth = "ready";
     gridLayer.visible = !illustrated || building;
     view.dataset.look = illustrated ? "illustrated" : "schematic";
     view.dataset.grid = String(gridLayer.visible);

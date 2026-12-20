@@ -9,6 +9,8 @@ import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
 test.use({ look: "illustrated" });
 
+const view = (page: Page) => page.locator("#view");
+
 /** Opens a sandbox station at this tick, paused. */
 async function at(page: Page, tick: number): Promise<void> {
   await page.locator('[data-speed="0"]').click();
@@ -16,13 +18,14 @@ async function at(page: Page, tick: number): Promise<void> {
   await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
   await expect(page.locator("#orbit-label")).toHaveText("Orbit 1");
   await page.mouse.move(5, 450); // keep the pointer off the station
+  // Earth's pictures load once, then it's drawn behind the station.
+  if ((await view(page).getAttribute("data-look")) === "illustrated") await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
 }
 
 /** An empty spot well away from the station, and the core node's hull, clear of its label and details. */
 const empty = (page: Page) => pixelAt(page, 3, -4);
 const station = (page: Page) => pixelAt(page, 0, 0, -10, 12);
 const brightness = (rgb: Rgb) => rgb[0] + rgb[1] + rgb[2];
-const view = (page: Page) => page.locator("#view");
 
 test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the plain grid", async ({ page }) => {
   await at(page, 100);

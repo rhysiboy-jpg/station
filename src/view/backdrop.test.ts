@@ -1,7 +1,7 @@
 // What's behind the station (#267): a pure function of the orbit and the clock.
 import { describe, expect, it } from "vitest";
 import { dayTicks, ORBITS, TICKS_PER_ORBIT } from "../sim";
-import { backdropOf, DAY_DIM, ECLIPSE_DIM, SWEEP } from "./backdrop";
+import { backdropOf, DAY_DIM, ECLIPSE_DIM, orbitFrame, SWEEP } from "./backdrop";
 
 const at = (share: number) => Math.round(share * TICKS_PER_ORBIT);
 const dusk = ORBITS.LEO.dayFraction;
@@ -13,8 +13,29 @@ describe("behind the station (#267)", () => {
     expect(a.earth.kind).toBe("fills");
     if (a.earth.kind !== "fills" || b.earth.kind !== "fills") return;
     expect(b.earth.drift - a.earth.drift).toBeCloseTo(0.1);
-    // A whole orbit later it's back where it was.
-    expect(backdropOf("LEO", at(0.2) + TICKS_PER_ORBIT)).toEqual(a);
+    // A whole orbit later it's back where it was in its orbit and its light, with Earth turned an orbit's worth below.
+    const later = backdropOf("LEO", at(0.2) + TICKS_PER_ORBIT);
+    expect({ ...later, earth: { ...later.earth, orbits: 0 } }).toEqual({ ...a, earth: { ...a.earth, orbits: 0 } });
+    if (later.earth.kind === "fills") expect(later.earth.orbits - a.earth.orbits).toBeCloseTo(1);
+  });
+
+  it("in low Earth orbit, the ground below follows a 51.6 degree orbit, with Earth turning about 23 degrees under it each orbit", () => {
+    const length = (v: number[]) => Math.hypot(...v);
+    const dot = (a: number[], b: number[]) => a.reduce((sum, x, i) => sum + x * b[i]!, 0);
+    const latitudes: number[] = [];
+    for (let i = 0; i < 200; i++) {
+      const { up, along, cross } = orbitFrame(i / 200);
+      // Three directions at right angles, each one long.
+      for (const v of [up, along, cross]) expect(length(v)).toBeCloseTo(1);
+      expect(dot(up, along)).toBeCloseTo(0);
+      expect(dot(up, cross)).toBeCloseTo(0);
+      latitudes.push((Math.asin(up[2]) * 180) / Math.PI);
+    }
+    expect(Math.max(...latitudes)).toBeCloseTo(51.6, 0);
+    expect(Math.min(...latitudes)).toBeCloseTo(-51.6, 0);
+    // The same point in the orbit an orbit later is about 23 degrees further west.
+    const longitude = (orbits: number) => (Math.atan2(orbitFrame(orbits).up[1], orbitFrame(orbits).up[0]) * 180) / Math.PI;
+    expect(longitude(0.25) - longitude(1.25)).toBeCloseTo((360 * 92) / 1436, 1);
   });
 
   it("in geostationary orbit, Earth is a smaller disc that doesn't move, and it's never night", () => {
