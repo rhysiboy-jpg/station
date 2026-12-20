@@ -8,9 +8,8 @@
 // orbit, 51.6 degrees inclined, with the limb near the top of the view; in
 // geostationary orbit Earth is a whole, smaller disc.
 //
-// The cloud follows the world's weather (#285): NASA's cloud map, drifting
-// with the prevailing winds, and wound into spirals round the tropical storms
-// weather.ts says are about.
+// The cloud is NASA's cloud map (#285), with the world's real patterns,
+// drifting with the prevailing winds.
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn at half size into a texture, only when the clock has moved it, and
@@ -22,7 +21,7 @@ import cloudsUrl from "../assets/earth/clouds.jpg";
 import waterUrl from "../assets/earth/water.png";
 import { orbitFrame, type Backdrop } from "./backdrop";
 import { backdropColours as colours } from "./palette";
-import { DRIFT_ORBITS, MAX_STORMS, WIND } from "./weather";
+import { DRIFT_ORBITS, WIND } from "./weather";
 
 export interface BackdropView {
   layer: Container;
@@ -75,9 +74,6 @@ uniform vec3 uStar;
 uniform vec3 uAir;
 uniform vec3 uCity;
 uniform float uOrbits;
-uniform vec4 uStorms[${MAX_STORMS}];
-uniform vec4 uStormCentres[${MAX_STORMS}];
-uniform float uStormCount;
 
 const float PI = 3.14159265;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
@@ -116,42 +112,6 @@ float cloudAt(vec2 uv) {
   return smoothstep(0.08, 0.85, c);
 }
 
-// The tropical storms about wind the real cloud round them: the point the
-// cloud is read from is turned about each storm's centre, more the nearer it
-// is, so the cloud around falls into spiral arms, anticlockwise in the north
-// and clockwise in the south. Returns where to read the cloud, how much the
-// storm piles it up (0 to 1), and the eye, a clear hole at the storm's height.
-vec3 swirl(vec3 w, out float pile, out float eye, out float shift, out float borrow) {
-  pile = 0.0;
-  eye = 1.0;
-  shift = 0.0;
-  borrow = 0.0;
-  for (int i = 0; i < ${MAX_STORMS}; i++) {
-    if (float(i) >= uStormCount) break;
-    // Far from this storm, as most of the globe is: skipped before the costly part.
-    vec4 at = uStormCentres[i];
-    float d = dot(w, at.xyz);
-    if (d < at.w) continue;
-    vec4 s = uStorms[i];
-    float r = acos(min(d, 1.0)) / s.z;
-    float near = smoothstep(1.5, 0.0, r);
-    float angle = (s.x >= 0.0 ? -1.0 : 1.0) * s.w * 3.2 * near;
-    vec3 k = at.xyz;
-    w = w * cos(angle) + cross(k, w) * sin(angle) + k * dot(k, w) * (1.0 - cos(angle));
-    pile = max(pile, s.w * near);
-    // A storm over clear sea still has cloud all through: its cloud is mixed with the
-    // stormy belt of the other hemisphere's, which is always cloudy, read from as far away
-    // in latitude as the storm is from that belt.
-    float weight = s.w * smoothstep(1.4, 0.5, r);
-    if (weight > borrow) {
-      borrow = weight;
-      shift = s.x - (s.x >= 0.0 ? -0.87 : 0.87);
-    }
-    eye = min(eye, mix(1.0, smoothstep(0.02, 0.06, r), smoothstep(0.75, 1.0, s.w)));
-  }
-  return w;
-}
-
 vec3 starsAt(vec2 px) {
   float h = hash(floor(px / 2.0));
   return h > 0.993 ? uStar * ((h - 0.993) / 0.007) : vec3(0.0);
@@ -164,17 +124,7 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   vec2 uv = mapAt(w);
   vec3 day = texture2D(uDay, uv).rgb;
   vec3 night = texture2D(uNight, uv).rgb;
-  float pile;
-  float clear;
-  float shift;
-  float borrow;
-  vec3 from = swirl(w, pile, clear, shift, borrow);
-  vec2 read = from == w ? uv : mapAt(from);
-  float cloud = cloudAt(read);
-  if (borrow > 0.0) cloud = mix(cloud, cloudAt(read + vec2(0.0, shift / PI)), borrow);
-  // Near its heart a storm is cloud all through: the real cloud thickened, then a dense core.
-  cloud = clamp(cloud * (1.0 + 1.5 * pile) + 0.25 * pile * pile, 0.0, 1.0);
-  cloud = max(cloud, smoothstep(0.72, 0.95, pile) * (0.8 + 0.2 * cloud)) * clear;
+  float cloud = cloudAt(uv);
   float water = texture2D(uWater, uv).r;
   vec3 c = mix(day, vec3(0.93, 0.95, 0.97), cloud);
   float sunlight = max(dot(n, sun), 0.0);
@@ -283,9 +233,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uAir: { value: rgb(colours.limb), type: "vec3<f32>" },
         uCity: { value: rgb(colours.city), type: "vec3<f32>" },
         uOrbits: { value: 0, type: "f32" },
-        uStorms: { value: new Float32Array(4 * MAX_STORMS), type: "vec4<f32>", size: MAX_STORMS },
-        uStormCentres: { value: new Float32Array(4 * MAX_STORMS), type: "vec4<f32>", size: MAX_STORMS },
-        uStormCount: { value: 0, type: "f32" },
       },
     },
   });
@@ -334,19 +281,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       u.uDim = b.dim;
       u.uNightShare = b.night;
       u.uOrbits = b.orbits;
-      const storms = u.uStorms as Float32Array;
-      storms.fill(0);
-      const out = b.storms.filter((s) => s.strength > 0);
-      u.uStormCount = out.length;
-      const centres = u.uStormCentres as Float32Array;
-      out.forEach((s, i) => {
-        const lat = (s.latitude * Math.PI) / 180;
-        const lon = (s.longitude * Math.PI) / 180;
-        const radius = (s.radius * Math.PI) / 180;
-        storms.set([lat, lon, radius, s.strength], i * 4);
-        // Where the storm sits on the unit globe, and how near a point must be to be in it.
-        centres.set([Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat), Math.cos(Math.min(1.5 * radius, Math.PI))], i * 4);
-      });
       if (b.earth.kind === "fills") {
         u.uMode = 0;
         // Looking down just far enough that the limb sits where backdropOf puts it.
