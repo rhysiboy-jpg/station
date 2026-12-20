@@ -46,4 +46,42 @@ export function levelColour(level: Level, ok: number): number {
   return level === "red" ? palette.danger : level === "yellow" ? palette.warning : ok;
 }
 
+/**
+ * The reserved colours (#267): what colour means across the game. Networks,
+ * the docking ports' pink, the warning yellow and red, and the placement
+ * previews. Nothing drawn for looks may use them or come near them.
+ */
+export const reserved = {
+  networks: Object.values(network),
+  docking: [palette.dockingPort],
+  warnings: [palette.warning, palette.danger],
+  previews: [palette.valid, palette.invalid],
+};
+
+/** Every reserved colour in one list. */
+export const reservedColours: readonly number[] = [...reserved.networks, ...reserved.docking, ...reserved.warnings, ...reserved.previews];
+
+/** What's behind the station in the Illustrated look (#267): kept clear of every reserved colour. */
+export const backdropColours = {
+  space: 0x03070f,
+  star: 0xdfe6f5,
+  ocean: 0x1b3f63,
+  oceanDeep: 0x10293f,
+  land: 0x4d5a45,
+  desert: 0x7d7260,
+  ice: 0xc9d3dc,
+  cloud: 0xe8edf1,
+  /** The thin bright line of air along Earth's limb. */
+  limb: 0x8aa9cc,
+  /** Earth's night side. */
+  night: 0x050b16,
+  /** City lights: a pale warm white, far from the warning yellow. */
+  city: 0xf4e7cf,
+};
+
+/** How far apart two colours are, in RGB. */
+export function colourDistance(a: number, b: number): number {
+  const channel = (c: number, shift: number) => (c >> shift) & 0xff;
+  return Math.hypot(channel(a, 16) - channel(b, 16), channel(a, 8) - channel(b, 8), channel(a, 0) - channel(b, 0));
+}
 
