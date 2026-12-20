@@ -9,8 +9,8 @@
 // geostationary orbit Earth is a whole, smaller disc.
 //
 // The cloud follows the world's weather (#285): NASA's cloud map, drifting
-// with the prevailing winds, and the tropical storms weather.ts says are
-// about, drawn as spirals.
+// with the prevailing winds, and wound into spirals round the tropical storms
+// weather.ts says are about.
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn at half size into a texture, only when the clock has moved it, and
@@ -94,18 +94,6 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
-// Smooth noise, for the storms' ragged edges: value noise, two octaves.
-float noise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
-}
-
-float fbm(vec2 p) {
-  return (2.0 * noise(p) + noise(p * 2.03)) / 3.0;
-}
-
 // The prevailing wind at a latitude in degrees, in degrees of longitude an orbit: weather.ts's windAt.
 float windAt(float lat) {
   float l = abs(lat);
@@ -128,36 +116,40 @@ float cloudAt(vec2 uv) {
   return smoothstep(0.08, 0.85, c);
 }
 
-// The tropical storms about at world point w: spiral arms round a dense core,
-// turning anticlockwise in the north and clockwise in the south.
-float stormsAt(vec3 w, vec2 uv) {
-  float c = 0.0;
+// The tropical storms about wind the real cloud round them: the point the
+// cloud is read from is turned about each storm's centre, more the nearer it
+// is, so the cloud around falls into spiral arms, anticlockwise in the north
+// and clockwise in the south. Returns where to read the cloud, how much the
+// storm piles it up (0 to 1), and the eye, a clear hole at the storm's height.
+vec3 swirl(vec3 w, out float pile, out float eye, out float shift, out float borrow) {
+  pile = 0.0;
+  eye = 1.0;
+  shift = 0.0;
+  borrow = 0.0;
   for (int i = 0; i < ${MAX_STORMS}; i++) {
     if (float(i) >= uStormCount) break;
     // Far from this storm, as most of the globe is: skipped before the costly part.
     vec4 at = uStormCentres[i];
-    vec3 centre = at.xyz;
-    float d = dot(w, centre);
+    float d = dot(w, at.xyz);
     if (d < at.w) continue;
     vec4 s = uStorms[i];
     float r = acos(min(d, 1.0)) / s.z;
-    vec3 east = normalize(vec3(-sin(s.y), cos(s.y), 0.0));
-    vec3 north = cross(centre, east);
-    float turn = s.x >= 0.0 ? 1.0 : -1.0;
-    float around = atan(dot(w, north), dot(w, east)) * turn;
-    // Bands bent and broken by noise, so no two storms look drawn by compass.
-    vec2 g = uv * vec2(360.0, 180.0);
-    float bend = noise(g / 5.0 + float(i) * 17.0) - 0.5;
-    float detail = 0.35 + 0.65 * fbm(g / 1.2 + float(i) * 31.0);
-    float arms = 0.5 + 0.5 * cos(2.0 * around + 6.0 * log(r + 0.04) + bend * 3.0);
-    // A dense disc of cloud at its heart, ragged spiral bands round it, and an eye at its height.
-    float heart = smoothstep(0.45, 0.2, r + bend * 0.25) * (0.75 + 0.25 * detail);
-    float bands = smoothstep(0.5, 0.9, arms * (0.55 + 0.7 * detail)) * smoothstep(1.3, 0.35, r) * detail;
-    float body = max(heart, bands);
-    float eye = mix(1.0, smoothstep(0.03, 0.08, r), smoothstep(0.75, 1.0, s.w));
-    c = max(c, clamp(s.w * body, 0.0, 1.0) * eye);
+    float near = smoothstep(1.5, 0.0, r);
+    float angle = (s.x >= 0.0 ? -1.0 : 1.0) * s.w * 3.2 * near;
+    vec3 k = at.xyz;
+    w = w * cos(angle) + cross(k, w) * sin(angle) + k * dot(k, w) * (1.0 - cos(angle));
+    pile = max(pile, s.w * near);
+    // A storm over clear sea still has cloud all through: its cloud is mixed with the
+    // stormy belt of the other hemisphere's, which is always cloudy, read from as far away
+    // in latitude as the storm is from that belt.
+    float weight = s.w * smoothstep(1.4, 0.5, r);
+    if (weight > borrow) {
+      borrow = weight;
+      shift = s.x - (s.x >= 0.0 ? -0.87 : 0.87);
+    }
+    eye = min(eye, mix(1.0, smoothstep(0.02, 0.06, r), smoothstep(0.75, 1.0, s.w)));
   }
-  return c;
+  return w;
 }
 
 vec3 starsAt(vec2 px) {
@@ -172,7 +164,17 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   vec2 uv = mapAt(w);
   vec3 day = texture2D(uDay, uv).rgb;
   vec3 night = texture2D(uNight, uv).rgb;
-  float cloud = max(cloudAt(uv), stormsAt(w, uv));
+  float pile;
+  float clear;
+  float shift;
+  float borrow;
+  vec3 from = swirl(w, pile, clear, shift, borrow);
+  vec2 read = from == w ? uv : mapAt(from);
+  float cloud = cloudAt(read);
+  if (borrow > 0.0) cloud = mix(cloud, cloudAt(read + vec2(0.0, shift / PI)), borrow);
+  // Near its heart a storm is cloud all through: the real cloud thickened, then a dense core.
+  cloud = clamp(cloud * (1.0 + 1.5 * pile) + 0.25 * pile * pile, 0.0, 1.0);
+  cloud = max(cloud, smoothstep(0.72, 0.95, pile) * (0.8 + 0.2 * cloud)) * clear;
   float water = texture2D(uWater, uv).r;
   vec3 c = mix(day, vec3(0.93, 0.95, 0.97), cloud);
   float sunlight = max(dot(n, sun), 0.0);
