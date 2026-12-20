@@ -15,8 +15,9 @@ describe("behind the station (#267)", () => {
     expect(b.earth.drift - a.earth.drift).toBeCloseTo(0.1);
     // A whole orbit later it's back where it was in its orbit and its light, with Earth turned an orbit's worth below.
     const later = backdropOf("LEO", at(0.2) + TICKS_PER_ORBIT);
-    expect({ ...later, earth: { ...later.earth, orbits: 0 } }).toEqual({ ...a, earth: { ...a.earth, orbits: 0 } });
-    if (later.earth.kind === "fills") expect(later.earth.orbits - a.earth.orbits).toBeCloseTo(1);
+    expect(later.earth).toEqual(a.earth);
+    expect([later.night, later.dim]).toEqual([a.night, a.dim]);
+    expect(later.orbits - a.orbits).toBeCloseTo(1);
   });
 
   it("in low Earth orbit, the ground below follows a 51.6 degree orbit, with Earth turning about 23 degrees under it each orbit", () => {

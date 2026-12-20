@@ -1,12 +1,15 @@
 // The Illustrated look's backdrop drawn (#267): what backdropOf says, in
 // screen space under the grid and the station.
 //
-// Earth is NASA's Blue Marble by day and Black Marble by night, with a cloud
-// map and a water mask, laid on a globe by one shader: each pixel follows its
+// Earth is NASA's Blue Marble by day and Black Marble by night, with cloud
+// and a water mask, laid on a globe by one shader: each pixel follows its
 // line of sight from the station to the ground, or past the limb into the air
 // and space. In low Earth orbit the station looks out sideways from its
 // orbit, 51.6 degrees inclined, with the limb near the top of the view; in
 // geostationary orbit Earth is a whole, smaller disc.
+//
+// The cloud is NASA's cloud map (#285), with the world's real patterns,
+// drifting with the prevailing winds.
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn at half size into a texture, only when the clock has moved it, and
@@ -18,6 +21,7 @@ import cloudsUrl from "../assets/earth/clouds.jpg";
 import waterUrl from "../assets/earth/water.png";
 import { orbitFrame, type Backdrop } from "./backdrop";
 import { backdropColours as colours } from "./palette";
+import { DRIFT_ORBITS, WIND } from "./weather";
 
 export interface BackdropView {
   layer: Container;
@@ -49,6 +53,7 @@ void main() {
 }`;
 
 const fragment = `
+precision highp float;
 in vec2 vUV;
 uniform sampler2D uDay;
 uniform sampler2D uNight;
@@ -68,6 +73,7 @@ uniform vec3 uSpace;
 uniform vec3 uStar;
 uniform vec3 uAir;
 uniform vec3 uCity;
+uniform float uOrbits;
 
 const float PI = 3.14159265;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
@@ -84,6 +90,28 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// The prevailing wind at a latitude in degrees, in degrees of longitude an orbit: weather.ts's windAt.
+float windAt(float lat) {
+  float l = abs(lat);
+  float t = lat / 18.0;
+  float m = (l - 48.0) / 12.0;
+  float p = (l - 75.0) / 8.0;
+  return ${WIND.trades.toFixed(3)} * exp(-t * t) + ${WIND.westerlies.toFixed(3)} * exp(-m * m) + ${WIND.polar.toFixed(3)} * exp(-p * p);
+}
+
+// The cloud here: NASA's cloud map drawn twice, each copy drifting with the
+// wind while it fades in and out, back home when it shows most.
+float cloudAt(vec2 uv) {
+  float drift = windAt(90.0 - uv.y * 180.0) * ${DRIFT_ORBITS.toFixed(1)} / 360.0;
+  float a = fract(uOrbits / ${DRIFT_ORBITS.toFixed(1)});
+  float b = fract(a + 0.5);
+  float wa = 1.0 - abs(2.0 * a - 1.0);
+  float wb = 1.0 - wa;
+  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uClouds, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
+  // Thin haze thinned, thick cloud kept: the ground shows through as it does from orbit.
+  return smoothstep(0.08, 0.85, c);
+}
+
 vec3 starsAt(vec2 px) {
   float h = hash(floor(px / 2.0));
   return h > 0.993 ? uStar * ((h - 0.993) / 0.007) : vec3(0.0);
@@ -96,7 +124,7 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   vec2 uv = mapAt(w);
   vec3 day = texture2D(uDay, uv).rgb;
   vec3 night = texture2D(uNight, uv).rgb;
-  float cloud = texture2D(uClouds, uv).r;
+  float cloud = cloudAt(uv);
   float water = texture2D(uWater, uv).r;
   vec3 c = mix(day, vec3(0.93, 0.95, 0.97), cloud);
   float sunlight = max(dot(n, sun), 0.0);
@@ -204,6 +232,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uStar: { value: rgb(colours.star), type: "vec3<f32>" },
         uAir: { value: rgb(colours.limb), type: "vec3<f32>" },
         uCity: { value: rgb(colours.city), type: "vec3<f32>" },
+        uOrbits: { value: 0, type: "f32" },
       },
     },
   });
@@ -216,7 +245,13 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   let drawnKey = "";
 
   void Promise.all([dayUrl, nightUrl, cloudsUrl, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
-    for (const t of [day, night, clouds, water]) t!.source.addressMode = "repeat";
+    for (const t of [day, night, clouds, water]) {
+      t!.source.addressMode = "repeat";
+      // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
+      t!.source.autoGenerateMipmaps = true;
+      t!.source.style.mipmapFilter = "linear";
+      t!.source.updateMipmaps();
+    }
     shader.resources.uDay = day!.source;
     shader.resources.uNight = night!.source;
     shader.resources.uClouds = clouds!.source;
@@ -233,7 +268,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       const w = Math.max(1, Math.round(width * SCALE));
       const h = Math.max(1, Math.round(height * SCALE));
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
-      const turn = b.earth.kind === "fills" ? Math.round(b.earth.orbits * 20000) : Math.round(b.earth.sunAngle * 2000);
+      const turn = Math.round(b.orbits * 20000);
       const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}`;
       if (key === drawnKey) return;
       if (!target || target.width !== w || target.height !== h) {
@@ -245,12 +280,13 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       (u.uSize as Float32Array).set([width, height]);
       u.uDim = b.dim;
       u.uNightShare = b.night;
+      u.uOrbits = b.orbits;
       if (b.earth.kind === "fills") {
         u.uMode = 0;
         // Looking down just far enough that the limb sits where backdropOf puts it.
         const dip = Math.acos(1 / (1 + ALTITUDE));
         u.uPitch = dip - Math.atan((2 * b.earth.limb - 1) * TAN_HALF);
-        const frame = orbitFrame(b.earth.orbits);
+        const frame = orbitFrame(b.orbits);
         (u.uUp as Float32Array).set(frame.up);
         (u.uAlong as Float32Array).set(frame.along);
         (u.uCross as Float32Array).set(frame.cross);
