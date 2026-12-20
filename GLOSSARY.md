@@ -466,6 +466,10 @@ _Avoid_: Control room, bridge, Mission control (which is on Earth)
 A **Launch** that weather or a fault holds on the ground until the next **Launch window**. Nothing is lost.
 _Avoid_: Delay, cancelled launch
 
+**Launch site**:
+Where a **Launch** vehicle lifts off from on Earth: each vehicle has one. A launch held for weather has a thunderstorm over its site.
+_Avoid_: Spaceport (a module), pad, base
+
 **Unlock**:
 A new **Module**, **Equipment**, upgrade or **Launch** vehicle made available by a **Contract**, **Chapter** or **Public interest**. It must then be developed for **Money** before it can be bought.
 _Avoid_: Tech, research (as a verb for this)

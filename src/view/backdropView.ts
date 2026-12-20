@@ -9,7 +9,8 @@
 // geostationary orbit Earth is a whole, smaller disc.
 //
 // The cloud is NASA's cloud map (#285), with the world's real patterns,
-// drifting with the prevailing winds.
+// drifting with the prevailing winds. A launch held for weather has a
+// thunderstorm over its site, with lightning (#286).
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn at half size into a texture, only when the clock has moved it, and
@@ -21,12 +22,14 @@ import cloudsUrl from "../assets/earth/clouds.jpg";
 import waterUrl from "../assets/earth/water.png";
 import { orbitFrame, type Backdrop } from "./backdrop";
 import { backdropColours as colours } from "./palette";
+import { TICKS_PER_ORBIT } from "../sim";
 import { DRIFT_ORBITS, WIND } from "./weather";
 
 export interface BackdropView {
   layer: Container;
   /** Shows the backdrop for this moment on a screen this size. */
-  update(backdrop: Backdrop, width: number, height: number): void;
+  /** `steady`: reduced motion, so lightning glows steadily instead of flashing. */
+  update(backdrop: Backdrop, width: number, height: number, steady?: boolean): void;
   /** Earth's pictures have loaded and it has been drawn: until then nothing is drawn behind the station. */
   ready(): boolean;
 }
@@ -39,6 +42,10 @@ const ALTITUDE = 0.2;
 const TAN_HALF = Math.tan(Math.PI / 6);
 /** The longitude a geostationary station hangs over: the Atlantic, with Africa, Europe and the Americas in view. */
 const GEO_LONGITUDE = (-25 * Math.PI) / 180;
+/** At most this many storms over launch sites at once: one a site. */
+const MAX_SITE_STORMS = 4;
+/** A thunderstorm cluster's reach, in radians of arc: about 2.3 degrees. */
+const STORM_RADIUS = 0.04;
 
 const vertex = `
 in vec2 aPosition;
@@ -74,6 +81,10 @@ uniform vec3 uStar;
 uniform vec3 uAir;
 uniform vec3 uCity;
 uniform float uOrbits;
+uniform vec4 uStorms[${MAX_SITE_STORMS}];
+uniform float uStormCount;
+uniform float uFlashes;
+uniform float uSteady;
 
 const float PI = 3.14159265;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
@@ -112,6 +123,55 @@ float cloudAt(vec2 uv) {
   return smoothstep(0.08, 0.85, c);
 }
 
+// Thunderstorms over launch sites (#286): towering cloud in a ragged cluster a
+// few degrees across, read from the real cloud map at a finer scale so it has
+// its texture, lumpy tops with shadow between them so it stands out even over
+// cloud, and lightning lighting one part of it and then another. Most of the
+// globe is far from any, and skipped at the first test.
+// Soft value noise, for the storm's lumpy tops: the cloud photo itself has
+// straight swath edges that show when it is magnified.
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float lumps(vec2 p) {
+  return noise(p) * 0.55 + noise(p * 2.3 + 7.1) * 0.3 + noise(p * 5.1 + 3.7) * 0.15;
+}
+
+float siteStorms(vec3 w, vec2 uv, out float shade, out float flash) {
+  float c = 0.0;
+  shade = 1.0;
+  flash = 0.0;
+  for (int i = 0; i < ${MAX_SITE_STORMS}; i++) {
+    if (float(i) >= uStormCount) break;
+    vec4 s = uStorms[i];
+    float d = dot(w, s.xyz);
+    if (d < ${Math.cos(STORM_RADIUS * 1.6).toFixed(6)}) continue;
+    float r = acos(min(d, 1.0)) / ${STORM_RADIUS.toFixed(4)};
+    // Measured in degrees, so the lumps are the same size wherever the site is.
+    vec2 deg = uv * vec2(360.0, 180.0) + float(i) * 13.0;
+    float towers = lumps(deg * 0.9);
+    float tops = lumps(deg * 3.0 + 5.0);
+    float body = smoothstep(1.4, 0.4, r + (0.5 - towers) * 0.8);
+    float here = clamp(s.w * body * (0.9 + 0.4 * towers), 0.0, 1.0);
+    if (here > c) {
+      c = here;
+      shade = mix(0.6, 1.05, smoothstep(0.2, 0.8, tops * 0.6 + towers * 0.4));
+    }
+    // Now and then a part of it lights up, never on a pattern.
+    vec2 g = uv * vec2(360.0, 180.0) / 0.7;
+    vec2 cell = floor(g) + vec2(uFlashes, float(i) * 7.0);
+    vec2 spot = 0.5 + (vec2(hash(cell + 3.1), hash(cell + 5.7)) - 0.5) * 0.5;
+    float on = uSteady > 0.5 ? 0.3 : step(0.88, hash(cell));
+    float glow = uSteady > 0.5 ? 1.0 : smoothstep(0.55, 0.0, length(fract(g) - spot));
+    flash = max(flash, on * glow * here * smoothstep(0.6, 1.0, s.w));
+  }
+  return c;
+}
+
 vec3 starsAt(vec2 px) {
   float h = hash(floor(px / 2.0));
   return h > 0.993 ? uStar * ((h - 0.993) / 0.007) : vec3(0.0);
@@ -125,8 +185,14 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   vec3 day = texture2D(uDay, uv).rgb;
   vec3 night = texture2D(uNight, uv).rgb;
   float cloud = cloudAt(uv);
+  float storm = 0.0;
+  float shade = 1.0;
+  float flash = 0.0;
+  if (uStormCount > 0.0) storm = siteStorms(w, uv, shade, flash);
+  cloud = max(cloud, storm);
   float water = texture2D(uWater, uv).r;
   vec3 c = mix(day, vec3(0.93, 0.95, 0.97), cloud);
+  c = mix(c, vec3(0.93, 0.95, 0.97) * shade, storm);
   float sunlight = max(dot(n, sun), 0.0);
   vec3 halfway = normalize(sun + eye);
   float glint = pow(max(dot(n, halfway), 0.0), 400.0) * water * (1.0 - cloud) * 0.22;
@@ -139,7 +205,8 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   // By night: the ground and cloud faint and blue under moonlight, and the cities lit.
   vec3 moonlit = mix(day, vec3(0.8), cloud) * vec3(0.35, 0.45, 0.7) * 0.22;
   vec3 byNight = moonlit * (1.0 - uDim * 0.5) + uCity * lights;
-  return mix(byNight, byDay, lit);
+  // Lightning: bright in the dark, all but lost against sunlit cloud.
+  return mix(byNight, byDay, lit) + vec3(0.85, 0.9, 1.0) * flash * mix(2.0, 0.08, lit);
 }
 
 // Low Earth orbit: how much this part of the view is day. The line between
@@ -207,6 +274,29 @@ void main() {
 const rgb = (hex: number): Float32Array => new Float32Array([((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255]);
 
 /** `loaded` is called once Earth's pictures have loaded, so the view can be drawn again. */
+/**
+ * The storms over launch sites that can be seen now, as the shader takes
+ * them (centre on the unit globe, strength): one a site, the strongest, and
+ * none whose site is round the far side, so nothing is worked out for them.
+ */
+function stormsInView(b: Backdrop): [number, number, number, number][] {
+  const toward =
+    b.earth.kind === "fills" ? orbitFrame(b.orbits).up : ([Math.cos(GEO_LONGITUDE), Math.sin(GEO_LONGITUDE), 0] as const);
+  // From low Earth orbit the ground is seen to about 34 degrees from straight down; from geostationary, a hemisphere.
+  const near = b.earth.kind === "fills" ? Math.cos((40 * Math.PI) / 180) : 0;
+  const bySite = new Map<string, [number, number, number, number]>();
+  for (const s of b.storms) {
+    if (s.strength <= 0) continue;
+    const lat = (s.latitude * Math.PI) / 180;
+    const lon = (s.longitude * Math.PI) / 180;
+    const at: [number, number, number, number] = [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat), s.strength];
+    if (at[0] * toward[0] + at[1] * toward[1] + at[2] * toward[2] < near) continue;
+    const key = `${s.latitude},${s.longitude}`;
+    if ((bySite.get(key)?.[3] ?? 0) < s.strength) bySite.set(key, at);
+  }
+  return [...bySite.values()].slice(0, MAX_SITE_STORMS);
+}
+
 export function createBackdropView(renderer: Renderer, loaded: () => void): BackdropView {
   const layer = new Container();
   layer.label = "backdrop";
@@ -233,6 +323,10 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uAir: { value: rgb(colours.limb), type: "vec3<f32>" },
         uCity: { value: rgb(colours.city), type: "vec3<f32>" },
         uOrbits: { value: 0, type: "f32" },
+        uStorms: { value: new Float32Array(4 * MAX_SITE_STORMS), type: "vec4<f32>", size: MAX_SITE_STORMS },
+        uStormCount: { value: 0, type: "f32" },
+        uFlashes: { value: 0, type: "f32" },
+        uSteady: { value: 0, type: "f32" },
       },
     },
   });
@@ -263,13 +357,14 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   return {
     layer,
     ready: () => drawnKey !== "",
-    update(b, width, height) {
+    update(b, width, height, steady = false) {
       if (!ready) return;
       const w = Math.max(1, Math.round(width * SCALE));
       const h = Math.max(1, Math.round(height * SCALE));
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
       const turn = Math.round(b.orbits * 20000);
-      const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}`;
+      const storms = stormsInView(b);
+      const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}`;
       if (key === drawnKey) return;
       if (!target || target.width !== w || target.height !== h) {
         target?.destroy(true);
@@ -281,6 +376,13 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       u.uDim = b.dim;
       u.uNightShare = b.night;
       u.uOrbits = b.orbits;
+      const packed = u.uStorms as Float32Array;
+      packed.fill(0);
+      storms.forEach((x, i) => packed.set(x, i * 4));
+      u.uStormCount = storms.length;
+      // A new pattern of flashes every other tick.
+      u.uFlashes = Math.floor(b.orbits * (TICKS_PER_ORBIT / 2)) % 1000;
+      u.uSteady = steady ? 1 : 0;
       if (b.earth.kind === "fills") {
         u.uMode = 0;
         // Looking down just far enough that the limb sits where backdropOf puts it.

@@ -73,6 +73,7 @@ export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY
   CAMPAIGN_ECONOMY,
   FOOD_LOW_ORBITS,
   LAUNCH_VEHICLES,
+  LAUNCH_SITES,
   LAUNCH_WINDOW_ORBITS,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_WINDOWS_AHEAD,
@@ -167,6 +168,8 @@ export type {
   Goal,
   PublicInterestEvent,
   LaunchVehicleId,
+  LaunchSite,
+  ScrubReason,
   LaunchVehicle,
   PartCost,
   Contract,
@@ -213,7 +216,7 @@ export { reserveLevel, reserveOf, type Reserve, type ReserveSupply } from "./res
 export { grounded, newStandDown, standDownEnd, standDownTicksLeft, type StandDownState } from "./standDown";
 export { blocFlagship, breakthroughContract, type BreakthroughState } from "./breakthroughs";
 export { escalating, escalationGrounds, escalationWords, escalationTicksLeft, newEscalation, type EscalationState } from "./escalation";
-export { scrubRoll, scrubsPossible, stepScrubs } from "./scrubs";
+export { launchStorms, scrubRoll, scrubsPossible, stepScrubs, type LaunchStorm } from "./scrubs";
 export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
 export { crewMembers, tidyCrew, type CrewMember, type CrewMemberReport } from "./crewRecords";

@@ -45,6 +45,14 @@ export interface Backdrop {
   dim: number;
   /** Orbits flown, with the share of this one: Earth turns about 23 degrees under the orbit each one, and the cloud drifts. */
   orbits: number;
+  /** Thunderstorms over launch sites (#286): where, in degrees, and how built up, 0 to 1. */
+  storms: SiteStorm[];
+}
+
+export interface SiteStorm {
+  latitude: number;
+  longitude: number;
+  strength: number;
 }
 
 /** Behind the station is always dimmed this much, so the station and its warnings stand out. */
@@ -52,8 +60,8 @@ export const DAY_DIM = 0.45;
 /** And this much at the depth of Eclipse. */
 export const ECLIPSE_DIM = 0.8;
 
-/** What's behind the station at this tick in this orbit. */
-export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
+/** What's behind the station at this tick in this orbit, with any storms over launch sites. */
+export function backdropOf(orbit: OrbitType, tick: number, storms: SiteStorm[] = []): Backdrop {
   const orbits = tick / TICKS_PER_ORBIT;
   const progress = (((tick % TICKS_PER_ORBIT) + TICKS_PER_ORBIT) % TICKS_PER_ORBIT) / TICKS_PER_ORBIT;
   // The day ends where the simulation says Eclipse begins.
@@ -67,6 +75,7 @@ export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
       cityLights: false,
       dim: DAY_DIM,
       orbits,
+      storms,
     };
   }
   // Night comes in from the left as Eclipse begins, and leaves by the left before the day does:
@@ -81,6 +90,7 @@ export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
     cityLights: night > 0,
     dim: DAY_DIM + (ECLIPSE_DIM - DAY_DIM) * night,
     orbits,
+    storms,
   };
 }
 

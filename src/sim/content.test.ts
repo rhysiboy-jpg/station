@@ -29,6 +29,7 @@ import {
   REPAIR_SPARES,
   MODULE_COSTS,
   LAUNCH_VEHICLES,
+  LAUNCH_SITES,
   SUPPLY_COSTS,
   PATCH_SPARES,
   SERVICE_SPARES,
@@ -469,7 +470,20 @@ describe("scrubbed launches (rule R18)", () => {
     expect(SCRUBS.odds.hard).toBeGreaterThan(SCRUBS.odds.standard);
     expect(SCRUBS.odds.hard).toBeLessThan(0.5);
     expect(SCRUBS.reasons.length).toBeGreaterThan(1);
-    for (const r of SCRUBS.reasons) expect(r).toMatch(/^[a-z]/);
+    for (const r of SCRUBS.reasons) expect(r.text).toMatch(/^[a-z]/);
+    // Weather names the launch site, and a fault doesn't (#286); there are some of each.
+    for (const r of SCRUBS.reasons) expect(r.text.includes("{site}")).toBe(r.weather);
+    expect(SCRUBS.reasons.some((r) => r.weather)).toBe(true);
+    expect(SCRUBS.reasons.some((r) => !r.weather)).toBe(true);
+  });
+
+  it("each launch vehicle lifts off from a launch site on Earth (#286)", () => {
+    for (const id of Object.keys(LAUNCH_VEHICLES) as (keyof typeof LAUNCH_VEHICLES)[]) {
+      const site = LAUNCH_SITES[id];
+      expect(site.name.length).toBeGreaterThan(0);
+      expect(Math.abs(site.latitude)).toBeLessThanOrEqual(90);
+      expect(Math.abs(site.longitude)).toBeLessThanOrEqual(180);
+    }
   });
 });
 
