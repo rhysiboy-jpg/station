@@ -27,16 +27,12 @@ describe("the weather behind the station (#285)", () => {
   });
 
   it("storms keep to the seas where such storms really form and travel", () => {
-    // Tropical cyclones stay in their hemisphere's tropics and subtropics; lows in the stormy belts.
+    // Tropical cyclones stay in their hemisphere's tropics and subtropics.
     const bands: Record<string, [number, number]> = {
-      atlantic: [8, 45],
+      atlantic: [8, 40],
       "east-pacific": [8, 30],
-      "west-pacific": [6, 45],
-      "bay-of-bengal": [8, 25],
+      "west-pacific": [6, 40],
       "south-indian": [-35, -8],
-      "north-atlantic-low": [43, 65],
-      "north-pacific-low": [38, 62],
-      "southern-ocean-low": [-62, -43],
     };
     for (const seed of [1, 2, 3]) {
       for (const storms of overTime(seed)) {
@@ -54,10 +50,11 @@ describe("the weather behind the station (#285)", () => {
     const all = overTime(5);
     const counts = all.map((s) => s.length);
     expect(Math.max(...counts)).toBeLessThanOrEqual(MAX_STORMS);
-    // Most of the time a few, sometimes none in a basin.
+    // Now and then one or two, sometimes none at all.
     const average = counts.reduce((a, b) => a + b, 0) / counts.length;
-    expect(average).toBeGreaterThan(2);
+    expect(average).toBeGreaterThan(0.8);
     expect(average).toBeLessThan(MAX_STORMS * 0.7);
+    expect(counts.some((n) => n === 0)).toBe(true);
     for (const basin of Object.keys(BASINS)) {
       const present = all.filter((storms) => storms.some((s) => s.basin === basin)).length;
       expect(present, basin).toBeGreaterThan(0);
@@ -69,7 +66,7 @@ describe("the weather behind the station (#285)", () => {
     }
   });
 
-  it("a storm moves the way its basin's storms do: tropical ones west, lows east", () => {
+  it("a storm drifts west and away from the equator, as tropical storms do", () => {
     // Follow each storm for a few orbits while it's about.
     const moves: Record<string, number[]> = {};
     for (let t = 0; t < 1500; t += 5) {
@@ -82,11 +79,10 @@ describe("the weather behind the station (#285)", () => {
         if (east > 180) east -= 360;
         if (east < -180) east += 360;
         (moves[s.basin] ??= []).push(east);
+        expect(Math.abs(later.latitude)).toBeGreaterThanOrEqual(Math.abs(s.latitude));
       }
     }
     const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
-    expect(median(moves["west-pacific"]!)).toBeLessThan(0);
-    expect(median(moves["east-pacific"]!)).toBeLessThan(0);
-    expect(median(moves["southern-ocean-low"]!)).toBeGreaterThan(0);
+    for (const basin of Object.keys(BASINS)) expect(median(moves[basin]!), basin).toBeLessThan(0);
   });
 });

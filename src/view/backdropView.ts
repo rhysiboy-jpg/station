@@ -118,8 +118,8 @@ float cloudAt(vec2 uv) {
   return clamp(c / sqrt(wa * wa + wb * wb), 0.0, 1.0);
 }
 
-// The storms about at world point w: spiral arms round a dense core, turning
-// anticlockwise in the north and clockwise in the south, with an eye at their height.
+// The tropical storms about at world point w: spiral arms round a dense core,
+// turning anticlockwise in the north and clockwise in the south.
 float stormsAt(vec3 w, vec2 uv) {
   float c = 0.0;
   for (int i = 0; i < ${MAX_STORMS}; i++) {
@@ -139,17 +139,11 @@ float stormsAt(vec3 w, vec2 uv) {
     float bend = texture2D(uCloudsB, uv * 0.8).r - 0.5;
     float detail = 0.55 + 0.45 * texture2D(uClouds, uv * 3.0).r;
     float arms = 0.5 + 0.5 * cos(2.0 * around + 6.0 * log(r + 0.04) + bend * 3.0);
-    float body;
-    if (abs(s.x) < 0.6) {
-      // A tropical cyclone: a dense disc of cloud at its heart, ragged spiral bands round it.
-      float heart = smoothstep(0.45, 0.25, r + bend * 0.15);
-      float bands = smoothstep(0.45, 0.85, arms) * smoothstep(1.3, 0.35, r) * detail;
-      body = max(heart, bands);
-    } else {
-      // A mid-latitude low: thin curling arms with clear sky between, and a small core.
-      body = smoothstep(1.4, 0.3, r) * smoothstep(0.5, 0.85, arms) * 0.9 * detail + smoothstep(0.3, 0.0, r) * 0.5;
-    }
-    float eye = mix(1.0, smoothstep(0.03, 0.08, r), smoothstep(0.75, 1.0, s.w) * step(abs(s.x), 0.6));
+    // A dense disc of cloud at its heart, ragged spiral bands round it, and an eye at its height.
+    float heart = smoothstep(0.45, 0.25, r + bend * 0.15);
+    float bands = smoothstep(0.45, 0.85, arms) * smoothstep(1.3, 0.35, r) * detail;
+    float body = max(heart, bands);
+    float eye = mix(1.0, smoothstep(0.03, 0.08, r), smoothstep(0.75, 1.0, s.w));
     c = max(c, clamp(s.w * body, 0.0, 1.0) * eye);
   }
   return c;
