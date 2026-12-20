@@ -21,7 +21,9 @@ import {
 } from "../sim";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import { equipmentLook } from "./equipmentLook";
-import { levelColour, palette } from "./palette";
+import { moduleLook } from "./moduleLook";
+import { drawIllustratedModule } from "./moduleView";
+import { hardware, levelColour, palette } from "./palette";
 
 /** Size of one grid cell in screen pixels. */
 export const CELL = 48;
@@ -83,7 +85,12 @@ export interface StationDrawOptions {
   pressure?: Record<number, { share: number; level: "ok" | "yellow" | "red" }>;
   /** The direction of travel (#157): a faint arrow beyond the station on that side. Campaign only. */
   travel?: "north" | "east" | "south" | "west";
+  /** The Illustrated look (#268): modules drawn as hardware, with label plates. An overlay always shows the schematic. */
+  look?: "illustrated" | "schematic";
 }
+
+/** Whether a drawing with these options shows modules as hardware: the Illustrated look, with no overlay on. */
+export const drawsIllustrated = (options: StationDrawOptions): boolean => options.look === "illustrated" && !options.overlay;
 
 /** What moves every frame on a drawn station (#186): set without drawing it again. */
 export interface Animation {
@@ -116,6 +123,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.pointedOut ?? null,
     options.showFreeHardpoints === true,
     options.travel ?? null,
+    drawsIllustrated(options),
     round(options.labels ?? 1),
     // Only what's drawn of each status, its ring: a warning's readings move every tick and would redraw it all (#228).
     Object.entries(options.status ?? {}).map(([id, st]) => [id, st.level, st.offline]),
@@ -142,12 +150,17 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     joints.set(portKey(c.b.port), joint);
   }
 
+  const illustrated = drawsIllustrated(options);
   for (const module of station.modules) {
     let tint: number | undefined;
     if (options.removing === module.id) tint = palette.invalid;
     else if (options.overlay) tint = options.overlay.modules[module.id]?.tint;
 
-    const body = drawModuleBody(module, tint, options.overlay !== undefined && tint !== undefined && tint !== palette.invalid);
+    // As hardware in the Illustrated look; a module about to be removed keeps its warning tint.
+    const body =
+      illustrated && tint === undefined
+        ? drawIllustratedModule(module, bounds(module), moduleLook(module.type), CELL)
+        : drawModuleBody(module, tint, options.overlay !== undefined && tint !== undefined && tint !== palette.invalid);
     const status = options.status?.[module.id];
     if ((options.overlay && !options.overlay.modules[module.id]) || status?.offline) body.alpha = 0.35;
     if (module.attachment) body.alpha = module.attachment.stage === "docking" ? 0.3 : 0.6;
@@ -198,7 +211,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
     // Zoomed right out, no labels: none made, rather than made and dropped (#228).
     if ((options.labels ?? 1) > 0) {
-      const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]));
+      const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]), illustrated);
       label.alpha = options.labels ?? 1;
       layer.addChild(label);
     }
@@ -311,7 +324,7 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
   return g;
 }
 
-function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }): Container {
+function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }, plated = false): Container {
   const { left, top, width, height } = bounds(placement);
   const vertical = height > width;
   const group = new Container();
@@ -324,6 +337,13 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
   });
   label.anchor.set(0.5);
   label.alpha = 0.8;
+  // In the Illustrated look (#268), the name sits on a small plate, so it reads over the hardware.
+  const namePlate = plated ? new Graphics() : undefined;
+  if (namePlate) {
+    label.style.fill = hardware.plateText;
+    label.alpha = 1;
+    group.addChild(namePlate);
+  }
   group.addChild(label);
 
   if (overlay?.figure) {
@@ -348,6 +368,11 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
       .roundRect(-w / 2, figure.y - figure.anchor.y * figure.height - 1, w, h, 2)
       .fill({ color: palette.background, alpha: 0.85 });
     group.addChild(plate, figure);
+  }
+  if (namePlate && label.visible) {
+    const w = label.width + 6;
+    const h = label.height + 2;
+    namePlate.roundRect(label.x - w / 2, label.y - h / 2, w, h, 2).fill({ color: hardware.plate, alpha: 0.85 });
   }
   return group;
 }

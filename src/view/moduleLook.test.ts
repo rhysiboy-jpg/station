@@ -1,0 +1,51 @@
+// How modules look as hardware (#268): from their kind, size, role and ports.
+import { describe, expect, it } from "vitest";
+import { MODULE_TYPES, type ModuleTypeId } from "../sim";
+import { moduleLook } from "./moduleLook";
+import { hardware } from "./palette";
+
+const modules = Object.keys(MODULE_TYPES) as ModuleTypeId[];
+
+describe("module looks (#268)", () => {
+  it("each kind has its own details", () => {
+    expect(moduleLook("habitat").details).toEqual(expect.arrayContaining(["windows", "sleep-hatches"]));
+    expect(moduleLook("lab").details).toContain("rack-bay");
+    expect(moduleLook("life-support").details).toEqual(expect.arrayContaining(["tanks", "pipes"]));
+    expect(moduleLook("greenhouse").details).toContain("glazing");
+    expect(moduleLook("workshop").details).toContain("workbench");
+    expect(moduleLook("spaceport").details).toContain("collar-ring");
+    expect(moduleLook("airlock").details).toContain("outer-hatch");
+    expect(moduleLook("corridor").details).toContain("handrails");
+  });
+
+  it("each kind has its own silhouette", () => {
+    expect(moduleLook("truss").silhouette).toBe("lattice");
+    expect(moduleLook("centrifuge-ring").silhouette).toBe("rim");
+    expect(moduleLook("expandable").silhouette).toBe("expandable");
+    expect(moduleLook("control-centre").silhouette).toBe("cabinet");
+    expect(moduleLook("payload").silhouette).toBe("payload");
+    expect(moduleLook("crew-vehicle").silhouette).toBe("craft");
+    expect(moduleLook("habitat").silhouette).toBe("hull");
+  });
+
+  it("pressurised hulls are thermal blanket; structure is grey; frames and crates dark steel", () => {
+    for (const id of modules) {
+      const look = moduleLook(id);
+      if (["hull", "expandable", "rim", "craft"].includes(look.silhouette)) expect(look.colours.hull, id).toBe(hardware.blanket);
+    }
+    expect(moduleLook("truss").colours.hull).toBe(hardware.grey);
+    expect(moduleLook("control-centre").colours.hull).toBe(hardware.steel);
+  });
+
+  it("a Greenhouse's glazing is lit by its grow lights, and modules with beds have lit windows", () => {
+    expect(moduleLook("greenhouse").colours.glow).toBe(hardware.growGlow);
+    expect(moduleLook("habitat").colours.glow).toBe(hardware.windowLight);
+    expect(moduleLook("truss").colours.glow).toBeUndefined();
+  });
+
+  it("comes from the module's data: a new module with beds gets windows, with no change here", () => {
+    const ids = modules.filter((id) => MODULE_TYPES[id].beds > 0);
+    expect(ids.length).toBeGreaterThan(1);
+    for (const id of ids) expect(moduleLook(id).details, id).toContain("windows");
+  });
+});

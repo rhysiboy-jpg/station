@@ -72,6 +72,7 @@ import {
   drawModuleOutline,
   drawSpacewalker,
   drawStation,
+  drawsIllustrated,
   stationDrawKey,
   type StationDrawing,
   type StationDrawOptions,
@@ -488,11 +489,25 @@ async function start(): Promise<void> {
   const top = new Container();
   scene.addChild(backdrop.layer, gridLayer, world);
   let gridKey = "";
-  let drawn: { key: string; drawing: StationDrawing } | null = null;
+  let drawn: { key: string; drawing: StationDrawing; illustrated: boolean } | null = null;
+  // Turning an overlay on or off crossfades between the two looks (#268); the old drawing fades out over the new.
+  let fading: { layer: Container; start: number; ms: number } | null = null;
+  const CROSSFADE_MS = 150;
+  const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
   /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
   const animateView = (): void => {
+    if (fading && drawn) {
+      const t = Math.min(1, (performance.now() - fading.start) / fading.ms);
+      fading.layer.alpha = 1 - t;
+      drawn.drawing.layer.alpha = t;
+      if (t >= 1) {
+        world.removeChild(fading.layer);
+        fading.layer.destroy({ children: true });
+        fading = null;
+      }
+    }
     drawn?.drawing.animate({
       redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
@@ -542,12 +557,27 @@ async function start(): Promise<void> {
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
       waits: station.campaign ? moduleWaitsOf(station) : undefined,
       labels: showLabels ? camera.labels() : 0,
+      look,
     };
     const key = stationDrawKey(station, options);
     if (drawn?.key !== key) {
+      const shows = drawsIllustrated(options);
+      const changed = drawn !== null && drawn.illustrated !== shows;
+      const fade = changed && !reducedMotion() ? CROSSFADE_MS : 0;
+      // The drawing going out stays while the new one fades in over it; any earlier fade ends now.
+      const outgoing = fade > 0 && drawn ? drawn.drawing.layer : null;
       world.removeChild(top);
+      if (outgoing) world.removeChild(outgoing);
       clear(world);
-      drawn = { key, drawing: drawStation(station, options) };
+      fading = null;
+      drawn = { key, drawing: drawStation(station, options), illustrated: shows };
+      if (outgoing) {
+        fading = { layer: outgoing, start: performance.now(), ms: fade };
+        drawn.drawing.layer.alpha = 0;
+        world.addChild(outgoing);
+      }
+      // For tests: how long the last change of look took to fade, in ms.
+      if (changed) view.dataset.crossfade = String(fade);
       world.addChild(drawn.drawing.layer, top);
       // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
       view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
@@ -810,7 +840,7 @@ async function start(): Promise<void> {
     if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
     else if (moved) renderView();
     // Free docking ports and red modules pulse: animate the drawing in place (#228).
-    else if (spacecraftWaiting() || anyRed(station)) animateView();
+    else if (spacecraftWaiting() || anyRed(station) || fading) animateView();
   });
   app.renderer.on("resize", () => {
     dirty = true;

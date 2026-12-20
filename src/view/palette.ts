@@ -61,6 +61,31 @@ export const reserved = {
 /** Every reserved colour in one list. */
 export const reservedColours: readonly number[] = [...reserved.networks, ...reserved.docking, ...reserved.warnings, ...reserved.previews];
 
+/**
+ * The station as hardware in the Illustrated look (#268): off-white thermal
+ * blankets, cool greys and dark steel, glass, and the lights behind it. Kept
+ * clear of every reserved colour.
+ */
+export const hardware = {
+  /** Thermal blanket: the hull of a pressurised module. */
+  blanket: 0xe2dfd6,
+  /** The blanket's seams and shading. */
+  blanketShade: 0xb3b0a8,
+  /** Fittings: handrails, hatches, tanks, lattice. */
+  grey: 0x9aa3ad,
+  /** Collars, cabinets, crates and frames. */
+  steel: 0x434b55,
+  /** Window glass, unlit. */
+  glass: 0x26384c,
+  /** A window lit from inside: warm white, far from the warning yellow. */
+  windowLight: 0xf1ead8,
+  /** The glazing of a Greenhouse, lit by its grow lights: a muted violet clear of the docking pink and the data violet. */
+  growGlow: 0xb86fb0,
+  /** Label plates. */
+  plate: 0x1c242e,
+  plateText: 0xd6dde6,
+};
+
 /** What's behind the station in the Illustrated look (#267): kept clear of every reserved colour. */
 export const backdropColours = {
   space: 0x03070f,
@@ -78,6 +103,9 @@ export const backdropColours = {
   /** City lights: a pale warm white, far from the warning yellow. */
   city: 0xf4e7cf,
 };
+
+/** How close a colour drawn for a look may come to a reserved colour, in RGB distance (#267, #268). */
+export const LOOK_DISTANCE = 60;
 
 /** How far apart two colours are, in RGB. */
 export function colourDistance(a: number, b: number): number {
