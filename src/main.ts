@@ -482,7 +482,7 @@ async function start(): Promise<void> {
   // or zoom move; the station, redrawn only when something it shows changes;
   // and on top what follows the pointer, redrawn each time. Pulses animate
   // the station's drawing in place.
-  const backdrop = createBackdropView();
+  const backdrop = createBackdropView(app.renderer);
   const gridLayer = new Container();
   const world = new Container();
   const top = new Container();
