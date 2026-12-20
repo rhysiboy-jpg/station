@@ -8,9 +8,9 @@
 // orbit, 51.6 degrees inclined, with the limb near the top of the view; in
 // geostationary orbit Earth is a whole, smaller disc.
 //
-// The cloud follows the world's weather (#285): two cloud maps of the same
-// climate, each drifting with the prevailing winds while it fades in and out,
-// and the storms weather.ts says are about, drawn as spirals.
+// The cloud follows the world's weather (#285): NASA's cloud map, drifting
+// with the prevailing winds, and the tropical storms weather.ts says are
+// about, drawn as spirals.
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn at half size into a texture, only when the clock has moved it, and
@@ -18,8 +18,7 @@
 import { Assets, Container, Geometry, Mesh, RenderTexture, Shader, Sprite, Texture, type Renderer } from "pixi.js";
 import dayUrl from "../assets/earth/day.jpg";
 import nightUrl from "../assets/earth/night.jpg";
-import cloudsAUrl from "../assets/earth/clouds-a.jpg";
-import cloudsBUrl from "../assets/earth/clouds-b.jpg";
+import cloudsUrl from "../assets/earth/clouds.jpg";
 import waterUrl from "../assets/earth/water.png";
 import { orbitFrame, type Backdrop } from "./backdrop";
 import { backdropColours as colours } from "./palette";
@@ -60,7 +59,6 @@ in vec2 vUV;
 uniform sampler2D uDay;
 uniform sampler2D uNight;
 uniform sampler2D uClouds;
-uniform sampler2D uCloudsB;
 uniform sampler2D uWater;
 uniform vec2 uSize;
 uniform float uMode;
@@ -96,6 +94,18 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
 }
 
+// Smooth noise, for the storms' ragged edges: value noise, two octaves.
+float noise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float fbm(vec2 p) {
+  return (2.0 * noise(p) + noise(p * 2.03)) / 3.0;
+}
+
 // The prevailing wind at a latitude in degrees, in degrees of longitude an orbit: weather.ts's windAt.
 float windAt(float lat) {
   float l = abs(lat);
@@ -105,17 +115,17 @@ float windAt(float lat) {
   return ${WIND.trades.toFixed(3)} * exp(-t * t) + ${WIND.westerlies.toFixed(3)} * exp(-m * m) + ${WIND.polar.toFixed(3)} * exp(-p * p);
 }
 
-// The cloud here: two maps of the same climate, each drifting with the wind
-// while it fades in and out, back home when it shows most.
+// The cloud here: NASA's cloud map drawn twice, each copy drifting with the
+// wind while it fades in and out, back home when it shows most.
 float cloudAt(vec2 uv) {
   float drift = windAt(90.0 - uv.y * 180.0) * ${DRIFT_ORBITS.toFixed(1)} / 360.0;
   float a = fract(uOrbits / ${DRIFT_ORBITS.toFixed(1)});
   float b = fract(a + 0.5);
   float wa = 1.0 - abs(2.0 * a - 1.0);
   float wb = 1.0 - wa;
-  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uCloudsB, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
-  // Two maps half shown each are paler than one: lifted back.
-  return clamp(c / sqrt(wa * wa + wb * wb), 0.0, 1.0);
+  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uClouds, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
+  // Thin haze thinned, thick cloud kept: the ground shows through as it does from orbit.
+  return smoothstep(0.08, 0.85, c);
 }
 
 // The tropical storms about at world point w: spiral arms round a dense core,
@@ -135,13 +145,14 @@ float stormsAt(vec3 w, vec2 uv) {
     vec3 north = cross(centre, east);
     float turn = s.x >= 0.0 ? 1.0 : -1.0;
     float around = atan(dot(w, north), dot(w, east)) * turn;
-    // Bands bent and broken by the cloud's own noise, so no two storms look drawn by compass.
-    float bend = texture2D(uCloudsB, uv * 0.8).r - 0.5;
-    float detail = 0.55 + 0.45 * texture2D(uClouds, uv * 3.0).r;
+    // Bands bent and broken by noise, so no two storms look drawn by compass.
+    vec2 g = uv * vec2(360.0, 180.0);
+    float bend = noise(g / 5.0 + float(i) * 17.0) - 0.5;
+    float detail = 0.35 + 0.65 * fbm(g / 1.2 + float(i) * 31.0);
     float arms = 0.5 + 0.5 * cos(2.0 * around + 6.0 * log(r + 0.04) + bend * 3.0);
     // A dense disc of cloud at its heart, ragged spiral bands round it, and an eye at its height.
-    float heart = smoothstep(0.45, 0.25, r + bend * 0.15);
-    float bands = smoothstep(0.45, 0.85, arms) * smoothstep(1.3, 0.35, r) * detail;
+    float heart = smoothstep(0.45, 0.2, r + bend * 0.25) * (0.75 + 0.25 * detail);
+    float bands = smoothstep(0.5, 0.9, arms * (0.55 + 0.7 * detail)) * smoothstep(1.3, 0.35, r) * detail;
     float body = max(heart, bands);
     float eye = mix(1.0, smoothstep(0.03, 0.08, r), smoothstep(0.75, 1.0, s.w));
     c = max(c, clamp(s.w * body, 0.0, 1.0) * eye);
@@ -253,7 +264,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       uDay: Texture.WHITE.source,
       uNight: Texture.WHITE.source,
       uClouds: Texture.WHITE.source,
-      uCloudsB: Texture.WHITE.source,
       uWater: Texture.WHITE.source,
       earth: {
         uSize: { value: new Float32Array([1, 1]), type: "vec2<f32>" },
@@ -285,8 +295,8 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   let ready = false;
   let drawnKey = "";
 
-  void Promise.all([dayUrl, nightUrl, cloudsAUrl, cloudsBUrl, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, cloudsB, water]) => {
-    for (const t of [day, night, clouds, cloudsB, water]) {
+  void Promise.all([dayUrl, nightUrl, cloudsUrl, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
+    for (const t of [day, night, clouds, water]) {
       t!.source.addressMode = "repeat";
       // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
       t!.source.autoGenerateMipmaps = true;
@@ -296,7 +306,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
     shader.resources.uDay = day!.source;
     shader.resources.uNight = night!.source;
     shader.resources.uClouds = clouds!.source;
-    shader.resources.uCloudsB = cloudsB!.source;
     shader.resources.uWater = water!.source;
     ready = true;
     loaded();

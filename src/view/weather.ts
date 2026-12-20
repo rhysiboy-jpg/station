@@ -23,7 +23,7 @@ export function windAt(latitude: number): number {
  * it fades in and out, and back home when it shows most: so clouds move with
  * the wind but the world's cloud patterns stay where they are.
  */
-export const DRIFT_ORBITS = 30;
+export const DRIFT_ORBITS = 8;
 
 /** Where tropical cyclones form: the photo already has the lows of the stormy belts. */
 export type Basin = "atlantic" | "east-pacific" | "west-pacific" | "south-indian";
