@@ -21,6 +21,8 @@ export interface Backdrop {
         limb: number;
         /** How far the surface has drifted, as a share of one turn (0 to 1), once an orbit. */
         drift: number;
+        /** Orbits flown, with the share of this one: Earth turns about 23 degrees under the orbit each one. */
+        orbits: number;
       }
     | {
         kind: "disc";
@@ -71,7 +73,7 @@ export function backdropOf(orbit: OrbitType, tick: number): Backdrop {
   const terminator = night > 0 && night < 1 ? night : null;
   return {
     orbit,
-    earth: { kind: "fills", limb: 0.12, drift: progress },
+    earth: { kind: "fills", limb: 0.12, drift: progress, orbits: tick / TICKS_PER_ORBIT },
     terminator,
     night,
     cityLights: night > 0,
@@ -86,4 +88,32 @@ function nightShare(progress: number, dayEnds: number): number {
   if (progress < dayEnds + SWEEP) return Math.max(1 / (SWEEP * TICKS_PER_ORBIT), (progress - dayEnds) / SWEEP);
   if (progress > 1 - SWEEP) return (1 - progress) / SWEEP;
   return 1;
+}
+
+/** The orbit's tilt to the equator, the ISS's. */
+const INCLINATION = (51.6 * Math.PI) / 180;
+/** How far Earth turns under the orbit each orbit: 92 minutes of its 1,436. */
+const EARTH_TURN = (2 * Math.PI * 92) / 1436;
+/** Where the first orbit crosses the equator, so the first view crosses land. */
+const START_NODE = -0.087;
+
+export type Vec3 = [number, number, number];
+
+/**
+ * Low Earth orbit's frame on Earth as it has turned, after this many orbits:
+ * the point below, the way along the orbit, and the way across it that the
+ * station looks.
+ */
+export function orbitFrame(orbits: number): { up: Vec3; along: Vec3; cross: Vec3 } {
+  const a = 2 * Math.PI * (orbits - Math.floor(orbits));
+  const node = START_NODE - EARTH_TURN * orbits;
+  // Tilted by the inclination about the x axis, then turned to the node about the pole.
+  const tilt = (x: number, y: number): Vec3 => {
+    const [tx, ty, tz] = [x, y * Math.cos(INCLINATION), y * Math.sin(INCLINATION)];
+    return [tx * Math.cos(node) - ty * Math.sin(node), tx * Math.sin(node) + ty * Math.cos(node), tz];
+  };
+  const up = tilt(Math.cos(a), Math.sin(a));
+  const along = tilt(-Math.sin(a), Math.cos(a));
+  const cross: Vec3 = [up[1] * along[2] - up[2] * along[1], up[2] * along[0] - up[0] * along[2], up[0] * along[1] - up[1] * along[0]];
+  return { up, along, cross };
 }
