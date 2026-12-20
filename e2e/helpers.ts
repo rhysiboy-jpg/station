@@ -12,22 +12,29 @@ export type Start = "sandbox" | "start screen";
 /**
  * Every browser test's setup, chosen by option rather than by its title:
  * `test.use({ start: "start screen" })` for a campaign test, and
- * `test.use({ firstVisit: true })` to keep the tour. Page errors fail the test.
+ * `test.use({ firstVisit: true })` to keep the tour, and `test.use({ look: "illustrated" })`
+ * for the Illustrated look (#267); tests use the Schematic look otherwise, so
+ * they see the plain grid. Page errors fail the test.
  */
-export const test = base.extend<{ start: Start; firstVisit: boolean }>({
+export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illustrated" | "schematic" }>({
   start: ["sandbox", { option: true }],
   firstVisit: [false, { option: true }],
-  page: async ({ page, start, firstVisit }, use) => {
+  look: ["schematic", { option: true }],
+  page: async ({ page, start, firstVisit, look }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // Start each test from a clean station; the tour is skipped except on a first visit.
-    await page.addInitScript((tourDone) => {
-      if (!sessionStorage.getItem("e2e-started")) {
-        localStorage.clear();
-        if (tourDone) localStorage.setItem("orbitwright.tour", "done");
-        sessionStorage.setItem("e2e-started", "1");
-      }
-    }, !firstVisit);
+    await page.addInitScript(
+      ({ tourDone, look }) => {
+        if (!sessionStorage.getItem("e2e-started")) {
+          localStorage.clear();
+          if (tourDone) localStorage.setItem("orbitwright.tour", "done");
+          localStorage.setItem("orbitwright.look", look);
+          sessionStorage.setItem("e2e-started", "1");
+        }
+      },
+      { tourDone: !firstVisit, look },
+    );
     await page.goto("/");
     await expect(page.locator("#view canvas")).toBeVisible();
     // A first visit opens the start screen; most tests play the sandbox.

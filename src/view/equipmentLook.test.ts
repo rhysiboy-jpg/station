@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT_TYPES, type EquipmentTypeId } from "../sim";
 import { equipmentLook } from "./equipmentLook";
-import { network, palette } from "./palette";
+import { network, reserved } from "./palette";
 
 describe("equipment looks", () => {
   it("are drawn by what they do: solar wings, radiator fins, or a dish", () => {
@@ -61,7 +61,7 @@ describe("equipment colours keep clear of warnings (R4, #227)", () => {
     const near = (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) => {
       const { hue, saturation } = hueOf(equipmentLook(id).colour);
       if (saturation < 0.25) return false;
-      return [palette.warning, palette.danger].some((w) => {
+      return reserved.warnings.some((w) => {
         const apart = Math.abs(hue - hueOf(w).hue);
         return Math.min(apart, 360 - apart) < 20;
       });

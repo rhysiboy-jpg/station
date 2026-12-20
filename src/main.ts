@@ -56,6 +56,9 @@ import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
+import { labelsSetting, lookSetting, setLabelsSetting, setLookSetting, type Look } from "./ui/look";
+import { backdropOf } from "./view/backdrop";
+import { createBackdropView } from "./view/backdropView";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
@@ -165,6 +168,9 @@ document.addEventListener("pointerover", (e) => {
   }
 });
 let overlay: OverlayKind | null = null;
+/** The Look settings (#267): how the game is drawn, and whether labels show. */
+let look: Look = lookSetting();
+let showLabels = labelsSetting();
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
 /** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
@@ -476,10 +482,11 @@ async function start(): Promise<void> {
   // or zoom move; the station, redrawn only when something it shows changes;
   // and on top what follows the pointer, redrawn each time. Pulses animate
   // the station's drawing in place.
+  const backdrop = createBackdropView(app.renderer);
   const gridLayer = new Container();
   const world = new Container();
   const top = new Container();
-  scene.addChild(gridLayer, world);
+  scene.addChild(backdrop.layer, gridLayer, world);
   let gridKey = "";
   let drawn: { key: string; drawing: StationDrawing } | null = null;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
@@ -498,8 +505,17 @@ async function start(): Promise<void> {
     view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
     const { width, height } = app.screen;
     const o = origin();
+    // The Illustrated look (#267): Earth behind the station, and the grid only while
+    // building. Schematic, or an overlay showing, is the plain grid as ever.
+    const illustrated = look === "illustrated" && !overlay;
+    const building = tool !== null || dockPreview !== null;
+    backdrop.layer.visible = illustrated;
+    if (illustrated) backdrop.update(backdropOf(station.orbit, station.tick), width, height);
+    gridLayer.visible = !illustrated || building;
+    view.dataset.look = illustrated ? "illustrated" : "schematic";
+    view.dataset.grid = String(gridLayer.visible);
     const nextGridKey = `${width}x${height}@${o.x},${o.y}x${camera.zoom}`;
-    if (nextGridKey !== gridKey) {
+    if (gridLayer.visible && nextGridKey !== gridKey) {
       clear(gridLayer);
       gridLayer.addChild(drawGrid(width, height, o.x, o.y, camera.zoom));
       gridKey = nextGridKey;
@@ -525,7 +541,7 @@ async function start(): Promise<void> {
       // The direction of travel (#157): east until the player picks an attitude in chapter 3.
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
       waits: station.campaign ? moduleWaitsOf(station) : undefined,
-      labels: camera.labels(),
+      labels: showLabels ? camera.labels() : 0,
     };
     const key = stationDrawKey(station, options);
     if (drawn?.key !== key) {
@@ -1025,6 +1041,22 @@ document.getElementById("restart-tour")?.addEventListener("click", () => {
 const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
 pauseSetting.checked = pauseSettingOn();
 pauseSetting.addEventListener("change", () => setPauseSetting(pauseSetting.checked));
+
+const lookChoice = document.getElementById("look") as HTMLSelectElement;
+lookChoice.value = look;
+lookChoice.addEventListener("change", () => {
+  look = lookChoice.value === "schematic" ? "schematic" : "illustrated";
+  setLookSetting(look);
+  dirty = true;
+});
+
+const labelsChoice = document.getElementById("show-labels") as HTMLInputElement;
+labelsChoice.checked = showLabels;
+labelsChoice.addEventListener("change", () => {
+  showLabels = labelsChoice.checked;
+  setLabelsSetting(showLabels);
+  dirty = true;
+});
 
 const showHints = document.getElementById("show-hints") as HTMLInputElement;
 showHints.checked = hintsEnabled();

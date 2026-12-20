@@ -34,6 +34,16 @@
         </div>
         <h2>Settings</h2>
         <div class="list">
+          <label class="setting" title="Illustrated: Earth behind the station, and the grid only while building. Schematic: the plain grid, always.">
+            Look
+            <select id="look">
+              <option value="illustrated">Illustrated</option>
+              <option value="schematic">Schematic</option>
+            </select>
+          </label>
+          <label class="toggle" title="Module names on the station, when zoomed in far enough to read them.">
+            <input type="checkbox" id="show-labels" checked /> Show labels
+          </label>
           <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
             <input type="checkbox" id="show-hints" checked /> Show hints
           </label>
