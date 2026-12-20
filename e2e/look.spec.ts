@@ -1,8 +1,10 @@
 // The Look (#267, #268): Earth behind the station and modules drawn as hardware
 // in the Illustrated look, the grid only while building, an overlay crossfading
-// to the schematic, and the Look and Show labels settings.
+// to the schematic, the Look and Show labels settings, and a storm over a
+// launch site held for weather (#286).
 import type { Page } from "@playwright/test";
-import { createStation, saveStation } from "../src/sim";
+import { PNG } from "pngjs";
+import { advance, applyCommand, createCampaign, createStation, saveStation, type Station } from "../src/sim";
 import { hardware, palette } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
@@ -110,4 +112,44 @@ test("Look and Show labels are kept in this browser across a reload", async ({ p
   const again = await menu(page);
   await expect(again.locator("#look")).toHaveValue("schematic");
   await expect(again.getByLabel("Show labels")).not.toBeChecked();
+});
+
+/**
+ * A chapter 2 campaign that ordered a Light cargo for the window at tick 2400,
+ * seen at tick 4972, when Wallops is in view to the left of the station. With
+ * this seed the launch is scrubbed for weather; on Easy nothing is scrubbed.
+ */
+function stormSave(difficulty: "standard" | "easy"): string {
+  const start = createCampaign(22);
+  const station: Station = { ...start, difficulty, campaign: { ...start.campaign!, chapter: 2, money: 500 } };
+  const ordered = applyCommand(station, { type: "order-launch", vehicle: "light-cargo", window: 2400, manifest: { equipment: {}, food: 30, water: 0 } });
+  if (!ordered.ok) throw new Error(ordered.message);
+  return saveStation(advance(ordered.station, 4972 - ordered.station.tick));
+}
+
+/** The backdrop round Wallops, as raw pixels. */
+async function overWallops(page: Page, file: string): Promise<Buffer> {
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
+  await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
+  await page.mouse.move(5, 300);
+  await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
+  // Long enough for the backdrop to be redrawn for this moment.
+  await page.waitForTimeout(500);
+  return PNG.sync.read(await page.screenshot({ clip: { x: 240, y: 350, width: 120, height: 100 } })).data;
+}
+
+test("a launch scrubbed for weather has a storm over its site, and a clear launch none (#286)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const clear = await overWallops(page, stormSave("easy"));
+  const stormy = await overWallops(page, stormSave("standard"));
+  let changed = 0;
+  for (let i = 0; i < clear.length; i += 4) {
+    const d = Math.abs(clear[i]! - stormy[i]!) + Math.abs(clear[i + 1]! - stormy[i + 1]!) + Math.abs(clear[i + 2]! - stormy[i + 2]!);
+    if (d > 24) changed++;
+  }
+  // The storm covers much of the patch round the site; the same clear launch again changes nothing.
+  expect(changed, "pixels changed by the storm").toBeGreaterThan(clear.length / 4 / 5);
+  const again = await overWallops(page, stormSave("easy"));
+  expect(Buffer.compare(again, clear), "the same clear moment drawn again").toBe(0);
 });

@@ -929,21 +929,31 @@ export const STAND_DOWN = { startOrbits: { min: 20, max: 35 }, lengthOrbits: { m
  * Scrubbed launches (#234, R18): from `fromChapter`, a launch can be held on the ground at its window by
  * weather or a fault, at odds by difficulty (none on Easy), and flies at the next window.
  */
+export interface ScrubReason {
+  /** Why, after "for": a weather reason names the launch site where it says {site}. */
+  text: string;
+  /** Weather, seen from the station as a storm over the launch site (#286), or a technical fault. */
+  weather: boolean;
+}
+
 export const SCRUBS: {
   fromChapter: number;
   odds: Record<Difficulty, number>;
-  reasons: readonly string[];
+  reasons: readonly ScrubReason[];
+  /** A weather scrub's storm (#286): it builds over this many orbits to the window, and lingers this many after the held launch flies. */
+  storm: { buildsOrbits: number; lingersOrbits: number };
 } = {
   fromChapter: 2,
   odds: { easy: 0, standard: 0.1, hard: 0.2 },
   reasons: [
-    "high winds over the launch site",
-    "lightning in the area",
-    "thick cloud and rain at the pad",
-    "a sensor reading out of limits in the final checks",
-    "a valve that wouldn't close during fuelling",
-    "a ground computer fault in the countdown",
+    { text: "high winds over {site}", weather: true },
+    { text: "lightning over {site}", weather: true },
+    { text: "thick cloud and rain at {site}", weather: true },
+    { text: "a sensor reading out of limits in the final checks", weather: false },
+    { text: "a valve that wouldn't close during fuelling", weather: false },
+    { text: "a ground computer fault in the countdown", weather: false },
   ],
+  storm: { buildsOrbits: 2, lingersOrbits: 1 },
 };
 
 /**
@@ -1700,6 +1710,25 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true, maker: "talon" },
   /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
   "crew-capsule": { name: "Crew vehicle", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
+};
+
+export interface LaunchSite {
+  name: string;
+  /** Degrees, north and east positive. */
+  latitude: number;
+  longitude: number;
+}
+
+/** Where each vehicle lifts off (#286): the real site its counterpart uses. */
+export const LAUNCH_SITES: Record<LaunchVehicleId, LaunchSite> = {
+  /** Like Cygnus: Wallops, Virginia. */
+  "light-cargo": { name: "Wallops", latitude: 37.83, longitude: -75.49 },
+  /** Kourou, French Guiana. */
+  "medium-cargo": { name: "Kourou", latitude: 5.24, longitude: -52.77 },
+  /** Baikonur, Kazakhstan. */
+  "module-carrier": { name: "Baikonur", latitude: 45.96, longitude: 63.31 },
+  /** Like Crew Dragon: Cape Canaveral, Florida. */
+  "crew-capsule": { name: "Cape Canaveral", latitude: 28.56, longitude: -80.58 },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */

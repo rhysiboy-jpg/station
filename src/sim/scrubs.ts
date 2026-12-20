@@ -3,7 +3,8 @@
 // next window with everything it carried; nothing is lost and contract
 // deadlines stand. Each launch's roll comes from the campaign's seed and its own
 // number, on a generator of the scrubs' own, so nothing else seeded shifts.
-import { LAUNCH_VEHICLES, SCRUBS } from "./content";
+// A weather scrub names the launch site, and a storm is seen over it (#286).
+import { LAUNCH_SITES, LAUNCH_VEHICLES, SCRUBS, type LaunchSite, type ScrubReason } from "./content";
 import { escalating } from "./escalation";
 import { launchWindowOrbits, type LaunchOrder } from "./launches";
 import { nextRandom } from "./random";
@@ -19,11 +20,14 @@ export function scrubsPossible(station: Station): boolean {
 }
 
 /** This launch's roll, from the seed and its number: whether it scrubs, and the reason it would give. */
-export function scrubRoll(seed: number, launchId: number): { value: number; reason: string } {
+export function scrubRoll(seed: number, launchId: number): { value: number; reason: ScrubReason } {
   const a = nextRandom((seed ^ 0x2f1c9e43 ^ Math.imul(launchId + 1, 0x9e3779b1)) >>> 0);
   const b = nextRandom(a.state);
-  return { value: a.value, reason: SCRUBS.reasons[Math.floor(b.value * SCRUBS.reasons.length)] ?? "bad weather" };
+  return { value: a.value, reason: SCRUBS.reasons[Math.floor(b.value * SCRUBS.reasons.length)] ?? SCRUBS.reasons[0]! };
 }
+
+/** A scrub's reason as the news says it: weather over the launch site, named. */
+const reasonText = (reason: ScrubReason, site: LaunchSite) => reason.text.replace("{site}", site.name);
 
 /** One tick of scrubs: each launch reaching its window now may be held to the next one, with news. */
 export function stepScrubs(station: Station): Station {
@@ -39,7 +43,7 @@ export function stepScrubs(station: Station): Station {
     if (value >= odds) continue;
     held.set(l.id, { ...l, window: l.window + launchWindowOrbits(station) * TICKS_PER_ORBIT, scrubbed: true });
     news.push(
-      `Launch scrubbed: the ${LAUNCH_VEHICLES[l.vehicle].name.toLowerCase()} stays on the ground for ${reason}. It flies at the next window, ${launchWindowOrbits(station)} orbits later, with everything aboard.`,
+      `Launch scrubbed: the ${LAUNCH_VEHICLES[l.vehicle].name.toLowerCase()} stays on the ground for ${reasonText(reason, LAUNCH_SITES[l.vehicle])}. It flies at the next window, ${launchWindowOrbits(station)} orbits later, with everything aboard.`,
     );
   }
   if (held.size === 0) return station;
@@ -51,4 +55,42 @@ export function stepScrubs(station: Station): Station {
       news: [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))],
     },
   };
+}
+
+/** A storm over a launch site (#286), for the look alone: how built up it is, 0 to 1. */
+export interface LaunchStorm {
+  site: LaunchSite;
+  strength: number;
+}
+
+/**
+ * The storms over launch sites now (#286): one over the site of each launch
+ * that will be, or was, held for weather. It builds from `SCRUBS.storm.buildsOrbits`
+ * before the window (the roll is known ahead, from the seed and the launch's
+ * number), stays while the launch is held, and fades over `lingersOrbits` after
+ * it flies. A launch held for a fault, or flying on time, has clear skies.
+ * Nothing in the rules reads it.
+ */
+export function launchStorms(station: Station): LaunchStorm[] {
+  const c = station.campaign;
+  if (!c) return [];
+  const build = SCRUBS.storm.buildsOrbits * TICKS_PER_ORBIT;
+  const linger = SCRUBS.storm.lingersOrbits * TICKS_PER_ORBIT;
+  const t = station.tick;
+  const storms: LaunchStorm[] = [];
+  for (const l of c.launches) {
+    const { value, reason } = scrubRoll(c.seed, l.id);
+    if (!reason.weather) continue;
+    let strength: number;
+    if (l.scrubbed) {
+      // Held: the storm stays until it flies, then clears.
+      strength = t <= l.window ? 1 : 1 - (t - l.window) / linger;
+    } else {
+      // Not yet at its window: a storm builds if the roll will hold it.
+      if (t >= l.window || !scrubsPossible(station) || value >= SCRUBS.odds[station.difficulty]) continue;
+      strength = 1 - (l.window - t) / build;
+    }
+    if (strength > 0) storms.push({ site: LAUNCH_SITES[l.vehicle], strength: Math.min(1, strength) });
+  }
+  return storms;
 }

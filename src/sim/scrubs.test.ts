@@ -7,7 +7,9 @@ import {
   createCampaign,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_WINDOW_ORBITS,
+  launchStorms,
   launchWindowsAfter,
+  LAUNCH_SITES,
   loadStation,
   saveStation,
   SCRUBS,
@@ -29,11 +31,12 @@ const ok = (station: Station, command: Command): Station => {
   return r.station;
 };
 
-/** The first seed whose first launch scrubs (or, with `scrubs` false, flies). */
-function seedWhere(scrubs: boolean, odds = SCRUBS.odds.standard): number {
+/** The first seed whose first launch scrubs (or, with `scrubs` false, flies), for weather or a fault if `weather` is given. */
+function seedWhere(scrubs: boolean, odds = SCRUBS.odds.standard, weather?: boolean): number {
   for (let seed = 1; seed < 10_000; seed++) {
     const id = campaign(createCampaign(seed)).nextLaunchId;
-    if (scrubRoll(seed, id).value < odds === scrubs) return seed;
+    const roll = scrubRoll(seed, id);
+    if (roll.value < odds === scrubs && (weather === undefined || roll.reason.weather === weather)) return seed;
   }
   throw new Error("no such seed");
 }
@@ -115,5 +118,53 @@ describe("scrubbed launches (#234)", () => {
     const loaded = loadStation(saveStation(changed));
     if (!loaded.ok) throw new Error(loaded.message);
     expect(campaign(loaded.station).launches[0]?.scrubbed).toBe(true);
+  });
+
+  it("names the launch site when the weather holds a launch, and not for a fault (#286)", () => {
+    const weather = booked(seedWhere(true, SCRUBS.odds.standard, true));
+    const stormy = news(toTick(weather.station, weather.window)).find((t) => t.startsWith("Launch scrubbed"));
+    expect(stormy).toContain(LAUNCH_SITES["light-cargo"].name);
+    const fault = booked(seedWhere(true, SCRUBS.odds.standard, false));
+    const faulty = news(toTick(fault.station, fault.window)).find((t) => t.startsWith("Launch scrubbed"));
+    expect(faulty).toBeDefined();
+    expect(faulty).not.toContain(LAUNCH_SITES["light-cargo"].name);
+  });
+});
+
+describe("storms over launch sites (#286)", () => {
+  const BUILD = SCRUBS.storm.buildsOrbits * TICKS_PER_ORBIT;
+  const LINGER = SCRUBS.storm.lingersOrbits * TICKS_PER_ORBIT;
+  const strengthAt = (station: Station, tick: number) => launchStorms(toTick(station, tick))[0]?.strength ?? 0;
+
+  it("builds over the launch site before a weather scrub the sim then rolls, holds while it's held, and clears after it flies", () => {
+    const { station, window } = booked(seedWhere(true, SCRUBS.odds.standard, true));
+    expect(strengthAt(station, window - BUILD - 1)).toBe(0);
+    // Predicted ahead: half built an orbit before the window, over the light cargo vehicle's site.
+    const ahead = launchStorms(toTick(station, window - BUILD / 2));
+    expect(ahead).toHaveLength(1);
+    expect(ahead[0]?.site).toEqual(LAUNCH_SITES["light-cargo"]);
+    expect(ahead[0]?.strength).toBeCloseTo(0.5, 5);
+    // And the sim holds it, for weather.
+    const held = toTick(station, window);
+    expect(campaign(held).launches[0]?.scrubbed).toBe(true);
+    expect(strengthAt(station, window)).toBe(1);
+    expect(strengthAt(station, window + WINDOW)).toBe(1);
+    expect(strengthAt(station, window + WINDOW + LINGER / 2)).toBeCloseTo(0.5, 5);
+    expect(strengthAt(station, window + WINDOW + LINGER)).toBe(0);
+  });
+
+  it("leaves clear skies for a fault scrub and a launch that flies on time", () => {
+    for (const { station, window } of [booked(seedWhere(true, SCRUBS.odds.standard, false)), booked(seedWhere(false))]) {
+      for (const t of [window - BUILD / 2, window, window + WINDOW / 2, window + WINDOW + LINGER / 2]) expect(strengthAt(station, t)).toBe(0);
+    }
+  });
+
+  it("is never there when launches can't be scrubbed: in chapter 1, on Easy, or in the sandbox", () => {
+    const seed = seedWhere(true, SCRUBS.odds.standard, true);
+    const chapter1 = booked(seed, 1);
+    expect(strengthAt(chapter1.station, chapter1.window - BUILD / 2)).toBe(0);
+    const easy = booked(seed);
+    expect(strengthAt({ ...easy.station, difficulty: "easy" }, easy.window - BUILD / 2)).toBe(0);
+    expect(launchStorms({ ...easy.station, campaign: null })).toEqual([]);
   });
 });

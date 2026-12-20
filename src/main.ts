@@ -36,6 +36,7 @@ import {
   NOMINAL_PRESSURE_KPA,
   pressureLevel,
   envelopePreview,
+  launchStorms,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -527,7 +528,10 @@ async function start(): Promise<void> {
     const illustrated = look === "illustrated" && !overlay;
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
-    if (illustrated) backdrop.update(backdropOf(station.orbit, station.tick), width, height);
+    if (illustrated) {
+      const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
+      backdrop.update(backdropOf(station.orbit, station.tick, storms), width, height, reducedMotion());
+    }
     // For tests: Earth's pictures have loaded and it has been drawn.
     if (illustrated && backdrop.ready()) view.dataset.earth = "ready";
     gridLayer.visible = !illustrated || building;
