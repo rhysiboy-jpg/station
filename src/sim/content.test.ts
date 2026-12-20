@@ -3,6 +3,8 @@
 // part genuinely needs to break one, change the rule in the doc first, then here.
 import { describe, expect, it } from "vitest";
 import { SPONSOR_WORDS } from "./templates";
+import { moduleLook } from "../view/moduleLook";
+import { colourDistance, LOOK_DISTANCE, reservedColours } from "../view/palette";
 import {
   CHALLENGES,
   CREW,
@@ -12,6 +14,7 @@ import {
   TICKS_PER_ORBIT,
   type EquipmentType,
   type ModuleType,
+  type ModuleTypeId,
   type PortDefinition,
   PUBLIC_INTEREST_EVENTS,
   AMBITIONS,
@@ -133,8 +136,16 @@ describe("names (rule N1)", () => {
   });
 });
 
-describe.each(modules)("module %s", (_id, type) => {
+describe.each(modules)("module %s", (id, type) => {
   const cells = type.width * type.height;
+
+  it("M14: has a look, from its kind, size, role and ports, in no reserved colour", () => {
+    const look = moduleLook(id as ModuleTypeId);
+    expect(look.silhouette).toBeTruthy();
+    for (const colour of Object.values(look.colours)) {
+      for (const r of reservedColours) expect(colourDistance(colour, r), `${colour.toString(16)} near ${r.toString(16)}`).toBeGreaterThanOrEqual(LOOK_DISTANCE);
+    }
+  });
 
   it("M1: is a whole-cell rectangle with at least one port", () => {
     expect(Number.isInteger(type.width) && type.width >= 1).toBe(true);

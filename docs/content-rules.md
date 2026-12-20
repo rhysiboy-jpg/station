@@ -128,6 +128,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 | M11 | Port ratings, tanks, beds and crew room go in the module's data, never as special cases in code. |
 | **M12** **[tested]** | A port is a module port unless it's marked as a **Docking port** or a **Spin port** (R31: the Spin hub's and its ring's, joining only each other). A spacecraft (escape vehicle, and later cargo ships) has exactly one port, a docking port. A module with docking ports (the docking hub) also has module ports, so it can join the station. New parts join only at ports of their own kind, and nothing may stand in front of a free docking port. |
 | **M13** **[tested]** | Every module is orderable in the campaign except spacecraft (they arrive by themselves), the **Docking hub** (the campaign's start) and a module only a story contract gives (the **Expandable module**, kept from the BEAM contract). Every module is in the sandbox's build palette except the docking hub, the cargo ship and the **Visiting payload** (either size); the **Escape vehicle** is there, placed at a **Docking port**, and once one is placed its seats cap the crew as in the campaign. |
+| **M14** **[tested]** | It has a look in the Illustrated look, worked out from its data in `src/view/moduleLook.ts`: its silhouette from whether it's pressurised, a spacecraft, powered or long and spinning; its details from its beds (window ports and sleep-station hatches), tank, slots, built-in equipment, docking and spin ports, and airlock. So a new module needs no art. Its colours are hardware colours (thermal blanket, greys, dark steel, glass and lights), never within reach of a reserved colour: a network's, the docking ports' pink, the warning yellow and red, or a placement preview's. |
 
 ## Equipment
 
@@ -249,7 +250,7 @@ There are five resources. Each moves through its own **Network** of connected mo
 
 1. Add the entry to `MODULE_TYPES` with every field (the type system requires them).
 2. Follow M1 to M11, then run `npm test`. The content rules test it automatically.
-3. Check it on screen: does its short label fit, and are its ports and hardpoints readable?
+3. Check it on screen, in both looks: does its short label fit, are its ports and hardpoints readable, and does its illustrated look (M14) say what it is?
 4. Add a build test if it introduces a new placement case.
 5. Record any bend from real figures in the balance changes list.
 

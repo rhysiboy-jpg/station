@@ -1,0 +1,84 @@
+// How a module looks as hardware in the Illustrated look (#268): its
+// silhouette, details and colours, from its kind, size, role and ports. Pure:
+// no Pixi, so it's tested directly and a new module gets a look with no art.
+import { isSpacecraft, MODULE_TYPES, primaryRole, type ModuleType, type ModuleTypeId } from "../sim";
+import { hardware } from "./palette";
+
+export type Silhouette =
+  /** A pressurised hull in thermal blanket. */
+  | "hull"
+  /** A soft hull, carried on one port (the Expandable module). */
+  | "expandable"
+  /** A long spinning ring, drawn edge-on with a curved rim (the Centrifuge ring). */
+  | "rim"
+  /** Open lattice: structure that holds no air (the Truss segment). */
+  | "lattice"
+  /** Racks of computers on a frame, unpressurised but powered (the Control centre). */
+  | "cabinet"
+  /** A crate docked for its sponsor (the Visiting payload). */
+  | "payload"
+  /** A spacecraft docked at a port. */
+  | "craft";
+
+export type ModuleDetail =
+  | "windows"
+  | "sleep-hatches"
+  | "rack-bay"
+  | "tanks"
+  | "pipes"
+  | "glazing"
+  | "workbench"
+  | "collar-ring"
+  | "docking-adapters"
+  | "bearing"
+  | "outer-hatch"
+  | "handrails";
+
+export interface ModuleLook {
+  silhouette: Silhouette;
+  /** Drawn on the silhouette, in this order. */
+  details: ModuleDetail[];
+  /** The hull, its trim (seams, frames, fittings), and the light it shows, if any. */
+  colours: { hull: number; trim: number; glow?: number };
+}
+
+/** The longest side a module has before it counts as a ring rather than a hub. */
+const RING_LENGTH = 5;
+
+export function moduleLook(id: ModuleTypeId): ModuleLook {
+  const type: ModuleType = MODULE_TYPES[id];
+  const docking = type.ports.filter((p) => p.kind === "docking").length;
+  const spin = type.ports.some((p) => p.kind === "spin");
+  const roles = (type.builtIn ?? []).map(primaryRole);
+  const length = Math.max(type.width, type.height);
+
+  if (!type.pressurised) {
+    if (isSpacecraft(id)) return { silhouette: "payload", details: [], colours: { hull: hardware.steel, trim: hardware.blanketShade } };
+    // Structure draws nothing of its own; a powered frame holds racks.
+    if (type.draw === 0) return { silhouette: "lattice", details: [], colours: { hull: hardware.grey, trim: hardware.steel } };
+    return { silhouette: "cabinet", details: ["rack-bay"], colours: { hull: hardware.steel, trim: hardware.grey, glow: hardware.windowLight } };
+  }
+  if (isSpacecraft(id)) return { silhouette: "craft", details: type.seats > 0 ? ["windows"] : [], colours: { hull: hardware.blanket, trim: hardware.blanketShade, glow: hardware.windowLight } };
+
+  const silhouette: Silhouette = spin && length >= RING_LENGTH ? "rim" : type.ports.length === 1 ? "expandable" : "hull";
+  const details: ModuleDetail[] = [];
+  let glow: number | undefined;
+  if (type.beds > 0) {
+    details.push("windows");
+    if (silhouette !== "rim") details.push("sleep-hatches");
+    glow = hardware.windowLight;
+  }
+  if (roles.includes("grows-food")) {
+    details.push("glazing");
+    glow = hardware.growGlow;
+  } else if (roles.includes("makes-spares")) details.push("workbench");
+  else if (type.waterTank > 0 && type.beds === 0) details.push("tanks", "pipes");
+  else if (type.slots >= 2 && type.beds === 0) details.push("rack-bay");
+  if (docking >= 3) details.push("collar-ring");
+  else if (docking > 0) details.push("docking-adapters");
+  if (spin && silhouette !== "rim") details.push("bearing");
+  if (type.airlock && type.ports.length <= 2) details.push("outer-hatch");
+  // A way through and nothing else: handrails along its length.
+  if (details.length === 0 && type.slots === 0 && length >= 3) details.push("handrails");
+  return { silhouette, details, colours: { hull: hardware.blanket, trim: hardware.blanketShade, ...(glow ? { glow } : {}) } };
+}

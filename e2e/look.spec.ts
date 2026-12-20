@@ -1,10 +1,11 @@
-// The Look (#267): Earth behind the station in the Illustrated look, the grid
-// only while building, and the Look and Show labels settings.
+// The Look (#267, #268): Earth behind the station and modules drawn as hardware
+// in the Illustrated look, the grid only while building, an overlay crossfading
+// to the schematic, and the Look and Show labels settings.
 import type { Page } from "@playwright/test";
 import { createStation, saveStation } from "../src/sim";
-import { palette } from "../src/view/palette";
+import { hardware, palette } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
-import { hex, near, pixelAt, type Rgb } from "./pixels";
+import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
 test.use({ look: "illustrated" });
 
@@ -17,9 +18,9 @@ async function at(page: Page, tick: number): Promise<void> {
   await page.mouse.move(5, 450); // keep the pointer off the station
 }
 
-/** An empty spot well away from the station, and the core node's middle. */
+/** An empty spot well away from the station, and the core node's hull, clear of its label and details. */
 const empty = (page: Page) => pixelAt(page, 3, -4);
-const station = (page: Page) => pixelAt(page, 0, 0, -8, 8);
+const station = (page: Page) => pixelAt(page, 0, 0, -10, 12);
 const brightness = (rgb: Rgb) => rgb[0] + rgb[1] + rgb[2];
 const view = (page: Page) => page.locator("#view");
 
@@ -36,12 +37,48 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day));
   expect(await station(page)).toEqual(core);
 
-  // Schematic: the plain background, and the station drawn just the same.
+  // The station is hardware: the core node's hull is thermal blanket.
+  expect(near(core, hardware.blanket, 30), `core node hull ${hex(core)}`).toBe(true);
+
+  // Schematic: the plain background, and the station as a blueprint.
   await (await menu(page)).locator("#look").selectOption("schematic");
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const plain = await empty(page);
   expect(near(plain, palette.background, 3), `schematic ${hex(plain)}`).toBe(true);
-  expect(await station(page)).toEqual(core);
+  const blueprint = await station(page);
+  expect(near(blueprint, palette.moduleFill, 30), `schematic core node ${hex(blueprint)}`).toBe(true);
+});
+
+test("an overlay crossfades to the schematic, at once when motion is reduced (#268)", async ({ page }) => {
+  await at(page, 100);
+  expect(near(await station(page), hardware.blanket, 30)).toBe(true);
+  // The heat overlay: the station turns schematic over about 150 ms.
+  await page.keyboard.press("h");
+  await expect(view(page)).toHaveAttribute("data-crossfade", "150");
+  await expect.poll(async () => near(await station(page), hardware.blanket, 30)).toBe(false);
+  // And back.
+  await page.keyboard.press("h");
+  await expect.poll(async () => near(await station(page), hardware.blanket, 30)).toBe(true);
+
+  // Asking for reduced motion makes the change instant.
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.keyboard.press("h");
+  await expect(view(page)).toHaveAttribute("data-crossfade", "0");
+  expect(near(await station(page), hardware.blanket, 30)).toBe(false);
+});
+
+test("a part's preview is a schematic outline, with the grid showing (#268)", async ({ page }) => {
+  await at(page, 100);
+  const before = await pixelAt(page, 0, 3, -10, 0);
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  const spot = await screenPoint(page, 0, 3);
+  await page.mouse.move(spot.x, spot.y);
+  await expect(view(page)).toHaveAttribute("data-grid", "true");
+  // The preview is drawn there as a placement outline, not as hardware.
+  await expect.poll(async () => hex(await pixelAt(page, 0, 3, -10, 0))).not.toBe(hex(before));
+  const preview = await pixelAt(page, 0, 3, -10, 0);
+  expect(near(preview, hardware.blanket, 60), `preview ${hex(preview)}`).toBe(false);
+  expect(near(preview, hardware.blanketShade, 60), `preview ${hex(preview)}`).toBe(false);
 });
 
 test("the grid shows only while building, and always under an overlay", async ({ page }) => {
