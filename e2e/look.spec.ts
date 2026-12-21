@@ -176,6 +176,13 @@ test("equipment is hardware: solar cells, not the power colour, dark in Eclipse 
   await expect.poll(async () => near(await panel(), network.power, 30)).toBe(true);
 });
 
+/** Closes the chapter's briefing, which opens over the station, however slow the machine: left open it hides what a test looks at. */
+async function closeBriefing(page: Page): Promise<void> {
+  const begin = page.getByRole("button", { name: "Begin" });
+  await begin.click({ timeout: 20_000 });
+  await expect(begin).toBeHidden();
+}
+
 /** A campaign with a scientist and engineers aboard, one of them fitting a rack, and visitors in their capsule (#270). */
 function crewed(): Station {
   const start = createCampaign(1);
@@ -201,7 +208,7 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   const figures = crewScene(station).figures;
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
-  await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
+  await closeBriefing(page);
   await page.mouse.move(5, 450);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await page.waitForTimeout(300);
