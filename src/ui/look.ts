@@ -1,11 +1,15 @@
 // The Look settings (#267): how the game is drawn, Illustrated or Schematic,
-// and whether module labels show. Per-browser conveniences like Show hints,
+// whether module labels show, and how much detail Earth is drawn with (#288). Per-browser conveniences like Show hints,
 // so they live in local storage, never in saves.
 
 export type Look = "illustrated" | "schematic";
 
 const LOOK_KEY = "orbitwright.look";
 const LABELS_KEY = "orbitwright.labels";
+const EARTH_KEY = "orbitwright.earthDetail";
+
+/** High: Earth at the screen's full pixel density. Low: at half size, for slower graphics. */
+export type EarthDetail = "high" | "low";
 
 function read(key: string): string | null {
   try {
@@ -39,4 +43,13 @@ export function labelsSetting(): boolean {
 
 export function setLabelsSetting(on: boolean): void {
   write(LABELS_KEY, on ? "on" : "off");
+}
+
+/** How much detail Earth is drawn with: High unless Low was picked. */
+export function earthDetailSetting(): EarthDetail {
+  return read(EARTH_KEY) === "low" ? "low" : "high";
+}
+
+export function setEarthDetailSetting(detail: EarthDetail): void {
+  write(EARTH_KEY, detail);
 }

@@ -13,8 +13,9 @@
 // thunderstorm over its site, with lightning (#286).
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
-// drawn at half size into a texture, only when the clock has moved it, and
-// that texture is shown stretched. Paused, it costs one sprite.
+// drawn into a texture, at the screen's pixel density or at half size as the
+// Earth detail setting says (#288), only when the clock has moved it, and
+// that texture is shown. Paused, it costs one sprite.
 import { Assets, Container, Geometry, Mesh, RenderTexture, Shader, Sprite, Texture, type Renderer } from "pixi.js";
 import dayUrl from "../assets/earth/day.jpg";
 import nightUrl from "../assets/earth/night.jpg";
@@ -28,14 +29,23 @@ import { DRIFT_ORBITS, WIND } from "./weather";
 export interface BackdropView {
   layer: Container;
   /** Shows the backdrop for this moment on a screen this size. */
-  /** `steady`: reduced motion, so lightning glows steadily instead of flashing. */
-  update(backdrop: Backdrop, width: number, height: number, steady?: boolean): void;
+  /**
+   * `steady`: reduced motion, so lightning glows steadily instead of flashing.
+   * `detail`: high draws at the screen's pixel density, low at half size (#288).
+   */
+  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: "high" | "low"): void;
   /** Earth's pictures have loaded and it has been drawn: until then nothing is drawn behind the station. */
   ready(): boolean;
 }
 
-/** The globe is drawn at this share of the screen's size, then stretched: Earth's pictures are softer than this anyway. */
-const SCALE = 0.5;
+/**
+ * At high Earth detail the globe is drawn at the screen's own pixel density
+ * (#288), up to this; at low, at this share of the screen's size, then
+ * stretched, for slower graphics.
+ */
+const DENSITY = { high: 2, low: 0.5 } as const;
+/** Fine cloud detail: so many cells a degree, finer than the cloud map's 0.18 degrees a pixel. */
+const CLOUD_DETAIL = 6;
 /** How high the station looks down from, in Earth radii: higher than a real station's 400 km, so the pictures stay sharp enough. */
 const ALTITUDE = 0.2;
 /** Half the view's height, as the tangent of its angle: a 60 degree view. */
@@ -85,6 +95,7 @@ uniform vec4 uStorms[${MAX_SITE_STORMS}];
 uniform float uStormCount;
 uniform float uFlashes;
 uniform float uSteady;
+uniform float uCloudDetail;
 
 const float PI = 3.14159265;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
@@ -110,26 +121,9 @@ float windAt(float lat) {
   return ${WIND.trades.toFixed(3)} * exp(-t * t) + ${WIND.westerlies.toFixed(3)} * exp(-m * m) + ${WIND.polar.toFixed(3)} * exp(-p * p);
 }
 
-// The cloud here: NASA's cloud map drawn twice, each copy drifting with the
-// wind while it fades in and out, back home when it shows most.
-float cloudAt(vec2 uv) {
-  float drift = windAt(90.0 - uv.y * 180.0) * ${DRIFT_ORBITS.toFixed(1)} / 360.0;
-  float a = fract(uOrbits / ${DRIFT_ORBITS.toFixed(1)});
-  float b = fract(a + 0.5);
-  float wa = 1.0 - abs(2.0 * a - 1.0);
-  float wb = 1.0 - wa;
-  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uClouds, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
-  // Thin haze thinned, thick cloud kept: the ground shows through as it does from orbit.
-  return smoothstep(0.08, 0.85, c);
-}
-
-// Thunderstorms over launch sites (#286): towering cloud in a ragged cluster a
-// few degrees across, read from the real cloud map at a finer scale so it has
-// its texture, lumpy tops with shadow between them so it stands out even over
-// cloud, and lightning lighting one part of it and then another. Most of the
-// globe is far from any, and skipped at the first test.
-// Soft value noise, for the storm's lumpy tops: the cloud photo itself has
-// straight swath edges that show when it is magnified.
+// Soft value noise, for fine detail the pictures are too coarse to have: cloud
+// edges and the storms' lumpy tops. (Magnified, the cloud photo shows its
+// straight satellite swath edges instead.)
 float noise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -141,6 +135,38 @@ float lumps(vec2 p) {
   return noise(p) * 0.55 + noise(p * 2.3 + 7.1) * 0.3 + noise(p * 5.1 + 3.7) * 0.15;
 }
 
+// The cloud here: NASA's cloud map drawn twice, each copy drifting with the
+// wind while it fades in and out, back home when it shows most.
+float cloudAt(vec2 uv) {
+  float drift = windAt(90.0 - uv.y * 180.0) * ${DRIFT_ORBITS.toFixed(1)} / 360.0;
+  float a = fract(uOrbits / ${DRIFT_ORBITS.toFixed(1)});
+  float b = fract(a + 0.5);
+  float wa = 1.0 - abs(2.0 * a - 1.0);
+  float wb = 1.0 - wa;
+  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uClouds, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
+  // Thin haze thinned, thick cloud kept: the ground shows through as it does from orbit.
+  c = smoothstep(0.08, 0.85, c);
+  // The map is about 20 km a pixel, soft up close (#288): where it is partly
+  // cloudy, finer detail that drifts with each copy breaks it into patches
+  // with crisp edges. Clear sky and solid cloud stay as they are, so no cloud
+  // appears where the map has none. Only from low Earth orbit: on the small
+  // geostationary disc it would be finer than a pixel, and sparkle.
+  if (uCloudDetail > 0.5 && c > 0.01 && c < 0.99) {
+    vec2 deg = uv * vec2(360.0, 180.0) * ${CLOUD_DETAIL.toFixed(1)};
+    float shift = drift * 360.0 * ${CLOUD_DETAIL.toFixed(1)};
+    float detail = wa * lumps(deg - vec2(shift * (a - 0.5), 0.0)) + wb * lumps(deg - vec2(shift * (b - 0.5), 0.0) + 17.0);
+    // Soft gradients become crisp-edged patches, about as much cloud overall.
+    float crisp = smoothstep(0.3, 0.7, c + (detail - 0.5) * 1.1);
+    c = mix(c, crisp, 0.65);
+  }
+  return c;
+}
+
+// Thunderstorms over launch sites (#286): towering cloud in a ragged cluster a
+// few degrees across, read from the real cloud map at a finer scale so it has
+// its texture, lumpy tops with shadow between them so it stands out even over
+// cloud, and lightning lighting one part of it and then another. Most of the
+// globe is far from any, and skipped at the first test.
 float siteStorms(vec3 w, vec2 uv, out float shade, out float flash) {
   float c = 0.0;
   shade = 1.0;
@@ -327,6 +353,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uStormCount: { value: 0, type: "f32" },
         uFlashes: { value: 0, type: "f32" },
         uSteady: { value: 0, type: "f32" },
+        uCloudDetail: { value: 1, type: "f32" },
       },
     },
   });
@@ -357,10 +384,11 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   return {
     layer,
     ready: () => drawnKey !== "",
-    update(b, width, height, steady = false) {
+    update(b, width, height, steady = false, detail = "high") {
       if (!ready) return;
-      const w = Math.max(1, Math.round(width * SCALE));
-      const h = Math.max(1, Math.round(height * SCALE));
+      const density = Math.min(renderer.resolution, DENSITY[detail]);
+      const w = Math.max(1, Math.round(width * density));
+      const h = Math.max(1, Math.round(height * density));
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
       const turn = Math.round(b.orbits * 20000);
       const storms = stormsInView(b);
@@ -383,6 +411,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       // A new pattern of flashes every other tick.
       u.uFlashes = Math.floor(b.orbits * (TICKS_PER_ORBIT / 2)) % 1000;
       u.uSteady = steady ? 1 : 0;
+      u.uCloudDetail = b.earth.kind === "fills" ? 1 : 0;
       if (b.earth.kind === "fills") {
         u.uMode = 0;
         // Looking down just far enough that the limb sits where backdropOf puts it.

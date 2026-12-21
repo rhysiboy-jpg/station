@@ -57,7 +57,7 @@ import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
-import { labelsSetting, lookSetting, setLabelsSetting, setLookSetting, type Look } from "./ui/look";
+import { earthDetailSetting, labelsSetting, lookSetting, setEarthDetailSetting, setLabelsSetting, setLookSetting, type EarthDetail, type Look } from "./ui/look";
 import { backdropOf } from "./view/backdrop";
 import { createBackdropView } from "./view/backdropView";
 import { bindKeyboard } from "./ui/keyboard";
@@ -173,6 +173,7 @@ let overlay: OverlayKind | null = null;
 /** The Look settings (#267): how the game is drawn, and whether labels show. */
 let look: Look = lookSetting();
 let showLabels = labelsSetting();
+let earthDetail: EarthDetail = earthDetailSetting();
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
 /** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
@@ -530,7 +531,7 @@ async function start(): Promise<void> {
     backdrop.layer.visible = illustrated;
     if (illustrated) {
       const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
-      backdrop.update(backdropOf(station.orbit, station.tick, storms), width, height, reducedMotion());
+      backdrop.update(backdropOf(station.orbit, station.tick, storms), width, height, reducedMotion(), earthDetail);
     }
     // For tests: Earth's pictures have loaded and it has been drawn.
     if (illustrated && backdrop.ready()) view.dataset.earth = "ready";
@@ -1085,6 +1086,14 @@ lookChoice.value = look;
 lookChoice.addEventListener("change", () => {
   look = lookChoice.value === "schematic" ? "schematic" : "illustrated";
   setLookSetting(look);
+  dirty = true;
+});
+
+const earthDetailChoice = document.getElementById("earth-detail") as HTMLSelectElement;
+earthDetailChoice.value = earthDetail;
+earthDetailChoice.addEventListener("change", () => {
+  earthDetail = earthDetailChoice.value === "low" ? "low" : "high";
+  setEarthDetailSetting(earthDetail);
   dirty = true;
 });
 

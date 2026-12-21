@@ -4,9 +4,9 @@ Laid on the globe behind the station in the Illustrated look (`src/view/backdrop
 
 | File | What | Source |
 |---|---|---|
-| `day.jpg` | Earth by day, no cloud | NASA Blue Marble, via the [three-globe](https://github.com/vasturiano/three-globe) examples. Public domain. |
+| `day.jpg` | Earth by day, no cloud, 8192 × 4096 (#288) | NASA Blue Marble Next Generation with topography and bathymetry, July 2004 (Reto Stöckli, NASA Earth Observatory). Public domain. |
 | `night.jpg` | City lights | NASA Black Marble, via the same. Public domain. Reduced to 2048 × 1024. |
 | `water.png` | Water (white) and land (black), for sun glint | Via the same. Reduced to 1024 × 512. |
-| `clouds.jpg` | Cloud cover, white on black, which the shader drifts with the winds | NASA Blue Marble clouds (Reto Stöckli, NASA Goddard Space Flight Center). Public domain. Made greyscale. |
+| `clouds.jpg` | Cloud cover, white on black, which the shader drifts with the winds | NASA Blue Marble clouds (Reto Stöckli, NASA Goddard Space Flight Center). Public domain. Made greyscale. The shader adds finer detail at its edges in low Earth orbit (#288). |
 
 NASA's imagery is credited in the game's Settings, and in the README.
