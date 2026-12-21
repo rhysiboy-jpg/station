@@ -150,9 +150,17 @@ async function overWallops(page: Page, file: string): Promise<Buffer> {
   await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
   await page.mouse.move(5, 300);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
-  // Long enough for the backdrop to be redrawn for this moment.
-  await page.waitForTimeout(500);
-  return PNG.sync.read(await page.screenshot({ clip: { x: 240, y: 350, width: 120, height: 100 } })).data;
+  // The backdrop is redrawn for this moment within a frame or a few, sooner or
+  // later as the graphics allow: wait until the picture stops changing.
+  const shot = async () => PNG.sync.read(await page.screenshot({ clip: { x: 240, y: 350, width: 120, height: 100 } })).data;
+  let last = await shot();
+  for (let tries = 0; tries < 20; tries++) {
+    await page.waitForTimeout(250);
+    const now = await shot();
+    if (Buffer.compare(now, last) === 0) return now;
+    last = now;
+  }
+  throw new Error("the backdrop never stopped changing");
 }
 
 test("a launch scrubbed for weather has a storm over its site, and a clear launch none (#286)", async ({ page }) => {
