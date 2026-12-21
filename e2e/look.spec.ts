@@ -29,7 +29,7 @@ async function at(page: Page, tick: number): Promise<void> {
 
 /** An empty spot well away from the station, the core node's hull where it's cut through, and its deck, clear of its label and rack. */
 const empty = (page: Page) => pixelAt(page, 3, -4);
-const station = (page: Page) => pixelAt(page, 0, 0, -16, 10);
+const station = (page: Page) => pixelAt(page, 0, 0, -19, 12);
 const deck = (page: Page) => pixelAt(page, 0, 0, -10, 12);
 const brightness = (rgb: Rgb) => rgb[0] + rgb[1] + rgb[2];
 

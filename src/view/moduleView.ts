@@ -7,7 +7,7 @@
 import { Container, Graphics } from "pixi.js";
 import { MODULE_TYPES, type EquipmentTypeId, type Placement } from "../sim";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
-import { bounds, CELL, MODULE_INSET, WALL } from "./geometry";
+import { CELL, hullBounds, hullInset, WALL } from "./geometry";
 import { fittingsOf, hullSize, type Fitting } from "./interior";
 import type { ModuleLook } from "./moduleLook";
 import { hardware, palette } from "./palette";
@@ -39,7 +39,8 @@ const COLLAR = 10;
 export function drawIllustratedModule(placement: Placement, look: ModuleLook, options: ModuleDrawOptions): ModuleDrawing {
   const type = MODULE_TYPES[placement.type];
   const { w, h } = hullSize(placement.type);
-  const at = bounds(placement);
+  const at = hullBounds(placement);
+  const gap = hullInset(placement.type);
   const holder = new Container();
   holder.position.set(at.left + at.width / 2, at.top + at.height / 2);
   holder.pivot.set(w / 2, h / 2);
@@ -47,7 +48,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
 
   const shell = new Graphics();
   const lamps: ModuleDrawing["lamps"] = [];
-  const ports = type.ports.map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - MODULE_INSET, doorway: options.doorways[i] }));
+  const ports = type.ports.map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - gap, doorway: options.doorways[i] }));
   /** A rectangle at a port, from `from` to `to` outward of the hull's edge, `half` either side of its middle. */
   const atPort = (g: Graphics, p: (typeof ports)[number], from: number, to: number, half: number, off = 0): Graphics => {
     const [a, b] = [p.along + off - half, half * 2];
@@ -60,8 +61,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const joints = (g: Graphics) => {
     for (const p of ports) {
       if (p.doorway !== "joint") continue;
-      atPort(g, p, -1, MODULE_INSET, COLLAR).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
-      for (const off of [-6, 0, 6]) atPort(g, p, 1.5, 3.5, 1, off).fill(hardware.grey);
+      atPort(g, p, -1, gap, COLLAR).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
+      for (const off of [-6, 0, 6]) atPort(g, p, gap / 2 - 1, gap / 2 + 1, 1, off).fill(hardware.grey);
     }
   };
 
@@ -79,7 +80,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const light = new Graphics();
   // Collars go under the hull, so each stands out from its wall.
   joints(shell);
-  for (const p of ports) if (p.doorway === "open" || p.doorway === "closed") atPort(shell, p, -1, MODULE_INSET, COLLAR).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
+  for (const p of ports) if (p.doorway === "open" || p.doorway === "closed") atPort(shell, p, -1, gap, COLLAR).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
   outline(shell, look, w, h, 0).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
   // A soft hull is quilted: ribs across its wall.
   if (look.silhouette === "expandable") for (const r of [1.6, 3]) outline(shell, look, w, h, r).stroke({ width: 0.7, color: look.colours.trim, alpha: 0.8 });
@@ -101,8 +102,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   // Doorways through the hull; a port with nothing on it is shut with a steel hatch.
   for (const p of ports) {
     if (p.doorway === "open" || p.doorway === "closed") {
-      atPort(deck, p, -WALL - 1, MODULE_INSET, DOOR).fill(hardware.deck);
-      atPort(light, p, -WALL, MODULE_INSET, DOOR).fill({ color: hardware.roomLight, alpha: 0.2 });
+      atPort(deck, p, -WALL - 1, gap, DOOR).fill(hardware.deck);
+      atPort(light, p, -WALL, gap, DOOR).fill({ color: hardware.roomLight, alpha: 0.2 });
     } else atPort(shell, p, -WALL + 1, 0, DOOR).fill(hardware.steel);
   }
 
@@ -160,7 +161,7 @@ function outline(g: Graphics, look: ModuleLook, w: number, h: number, inset: num
   const i = inset;
   if (look.silhouette === "craft") {
     // Broad at its docking port, to the east, tapering away from it.
-    const n = h * 0.22;
+    const n = h * 0.14;
     const slope = (n * i) / w;
     return g.poly([w - i, i + slope, w - i, h - i - slope, i, h - n - i + slope, i, n + i - slope]);
   }

@@ -3,8 +3,8 @@
 // along the hull on a spacewalk. Placed, never walking. Pure: read from the
 // station's crew and its job queue, with no Pixi.
 import { hardpointsOf, MODULE_TYPES, rolesRun, scientistsIn, stationReadings, type JobReport, type ModuleId, type PlacedModule, type Station } from "../sim";
-import { bounds, CELL, edgeFrame, type Point } from "./geometry";
-import { fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
+import { bounds, CELL, edgeFrame, hullBounds, type Point } from "./geometry";
+import { airlockMarkSpot, fittingsOf, hullSize, nameRunsUp, rackCentre, toGrid } from "./interior";
 import { moduleLook } from "./moduleLook";
 
 export interface CrewFigure extends Point {
@@ -47,32 +47,35 @@ export function standingSpots(module: PlacedModule): Point[] {
   const type = MODULE_TYPES[module.type];
   if (!type.pressurised) return [];
   const { w, h } = hullSize(module.type);
-  const { left, top, width, height } = bounds(module);
+  const { left, top, width, height } = hullBounds(module);
   const turned = module.rotation % 180 !== 0;
   // A figure is widest left to right on screen, whichever way the module is turned.
   const [pitchX, pitchY] = turned ? [PITCH_Y, PITCH_X] : [PITCH_X, PITCH_Y];
   const [halfX, halfY] = turned ? [HALF_DEPTH, HALF_WIDTH] : [HALF_WIDTH, HALF_DEPTH];
-  const columns = Math.floor((w - EDGE * 2) / pitchX) + 1;
-  const rows = Math.floor((h - EDGE * 2) / pitchY) + 1;
+  // A spacecraft tapers away from its docking port, so they keep off its narrow end and its sloping sides.
+  const craft = moduleLook(module.type).silhouette === "craft";
+  const [nearX, nearY] = craft ? [16, 11] : [EDGE, EDGE];
+  const across = w - nearX - EDGE;
+  const down = h - nearY * 2;
+  const columns = Math.floor(across / pitchX) + 1;
+  const rows = Math.floor(down / pitchY) + 1;
   // Spread to fill the module, so the first and last stand by its walls.
-  const at = (i: number, n: number, length: number) => (n > 1 ? EDGE + ((length - EDGE * 2) * i) / (n - 1) : length / 2);
+  const at = (i: number, n: number, from: number, length: number) => from + (n > 1 ? (length * i) / (n - 1) : length / 2);
   // The name, along the module's long side on screen.
   const name = { along: (type.short.length * 7) / 2, across: 5 };
-  const label = height > width ? { x: name.across, y: name.along } : { x: name.along, y: name.across };
-  // In a one-cell module there's no room to spare: a figure's edge may touch the name.
-  const gap = Math.max(width, height) > CELL ? 2 : -2;
+  const label = nameRunsUp(module) ? { x: name.across, y: name.along } : { x: name.along, y: name.across };
+  const gap = craft ? 0 : 2;
   const fittings = fittingsOf(module.type).filter((f) => !f.open);
-  const craft = moduleLook(module.type).silhouette === "craft";
 
+  const mark = airlockMarkSpot(module.type);
   const spots: Point[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
-      const x = at(c, columns, w);
-      const y = at(r, rows, h);
+      const x = at(c, columns, nearX, across);
+      const y = at(r, rows, nearY, down);
       if (fittings.some((f) => x + halfX - 1 > f.x && x - halfX + 1 < f.x + f.w && y + halfY - 1 > f.y && y - halfY + 1 < f.y + f.h)) continue;
-      if (craft && Math.abs(y - h / 2) + halfY - 1 > (h / 2) * (1 - 0.44 * (1 - x / w))) continue;
       const spot = toGrid(module, { x, y });
-      if (type.airlock && spot.x + HALF_WIDTH > left + width - 14 && spot.y - HALF_DEPTH < top + 13) continue;
+      if (type.airlock && x + halfX > mark.x - 5 && y - halfY < mark.y + 5) continue;
       if (Math.abs(spot.x - left - width / 2) < label.x + HALF_WIDTH + gap && Math.abs(spot.y - top - height / 2) < label.y + HALF_DEPTH + gap) continue;
       spots.push(spot);
     }

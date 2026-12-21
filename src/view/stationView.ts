@@ -25,8 +25,9 @@ import type { ConnectionOverlay, Overlay } from "./overlays";
 import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
 import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
-import { bounds, CELL, edgeFrame, MODULE_INSET } from "./geometry";
+import { bounds, CELL, edgeFrame, hullInset, MODULE_INSET } from "./geometry";
 import { moduleLook } from "./moduleLook";
+import { airlockMarkSpot, nameRunsUp, toGrid } from "./interior";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
 import { hardware, levelColour, palette } from "./palette";
 
@@ -192,8 +193,10 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const body = drawing?.g ?? drawModuleBody(module, tint, options.overlay !== undefined && tint !== undefined && tint !== palette.invalid);
     if ((options.overlay && !options.overlay.modules[module.id]) || (status?.offline && !drawing)) body.alpha = 0.35;
     if (module.attachment) body.alpha = module.attachment.stage === "docking" ? 0.3 : 0.6;
+    // Its rings stand just off the hull as drawn.
+    const grow = drawing ? MODULE_INSET - hullInset(module.type) : 0;
     if (status && (status.offline || status.level !== "ok")) {
-      const ring = drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning));
+      const ring = drawStatusRing(module, status.offline ? palette.offline : levelColour(status.level, palette.warning), 3 + grow);
       // A module in red pulses while it counts down to offline (#155).
       if (!status.offline && status.level === "red") redRings.push(ring);
       layer.addChild(ring);
@@ -206,8 +209,8 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const wait = options.waits?.find((w) => w.moduleId === module.id);
     const from = wait ? sideJoined(station, module) : undefined;
     if (wait) layer.addChild(drawFill(module, wait.progress, from ?? "west"));
-    if (options.selected === module.id) layer.addChild(drawStatusRing(module, palette.selected, 7));
-    if (options.pointedOut === module.id) layer.addChild(drawStatusRing(module, palette.warning, 11));
+    if (options.selected === module.id) layer.addChild(drawStatusRing(module, palette.selected, 7 + grow));
+    if (options.pointedOut === module.id) layer.addChild(drawStatusRing(module, palette.warning, 11 + grow));
     for (const port of portsOf(module)) {
       const joint = joints.get(portKey(port));
       // As hardware, a joined port is part of the module: a doorway or a collar. Its rings, bars and shut hatches still show.
@@ -220,7 +223,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
         layer.addChild(g);
       }
     }
-    if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module));
+    if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module, drawing !== undefined));
     for (const hardpoint of hardpointsOf(station, module)) {
       if (hardpoint.equipment) {
         let piece: Graphics;
@@ -366,7 +369,7 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
 
 function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }, plated = false, onDeck = false): Container {
   const { left, top, width, height } = bounds(placement);
-  const vertical = height > width;
+  const vertical = onDeck ? nameRunsUp(placement) : height > width;
   const group = new Container();
   group.position.set(left + width / 2, top + height / 2);
   if (vertical) group.rotation = -Math.PI / 2;
@@ -558,11 +561,10 @@ function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphi
   return g.poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });
 }
 
-/** An airlock's mark, top right (clear of slots and the label): a hatch wheel. Spacewalks start from these modules. */
-function drawAirlockMark(placement: Placement): Graphics {
+/** An airlock's mark, top right (clear of slots and the label), or in the corner a cutaway's fittings leave clear: a hatch wheel. Spacewalks start from these modules. */
+function drawAirlockMark(placement: Placement, cutaway: boolean): Graphics {
   const { left, top, width } = bounds(placement);
-  const x = left + width - 9;
-  const y = top + 9;
+  const { x, y } = cutaway ? toGrid(placement, airlockMarkSpot(placement.type)) : { x: left + width - 9, y: top + 9 };
   return new Graphics()
     .circle(x, y, 4.5)
     .stroke({ width: 1.5, color: palette.label })
