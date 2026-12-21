@@ -48,4 +48,4 @@ Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. C
 
 ## Credits
 
-Earth behind the station in the Illustrated look is NASA's Blue Marble and Black Marble imagery (public domain). Its sources are listed in [src/assets/earth](src/assets/earth/README.md).
+Earth behind the station in the Illustrated look is NASA's Blue Marble and Black Marble imagery (public domain), and the stars beyond it are the Yale Bright Star Catalogue's. Its sources are listed in [src/assets/earth](src/assets/earth/README.md).

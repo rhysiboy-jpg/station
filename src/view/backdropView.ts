@@ -266,8 +266,10 @@ vec3 fills(vec2 px) {
   // Past the limb: the thin blue air, then space and stars. By night only a faint glow of air.
   float closest = length(eyeAt + d * max(-b, 0.0)) - 1.0;
   float air = exp(-max(closest, 0.0) / 0.018) * (0.35 + 0.65 * lit);
-  vec3 s = d.x * uSkyAlong + d.y * uSkyCross + d.z * uSkyUp;
-  vec3 sky = uSpace * (1.0 - uDim) + milkyWay(s) * uStarlight * (1.0 - lit) * (1.0 - clamp(air * 3.0, 0.0, 1.0)) * (1.0 - uDim * 0.5);
+  vec3 sky = uSpace * (1.0 - uDim);
+  // The Milky Way only where the sky shows, and only at night: it costs.
+  float dark = uStarlight * (1.0 - lit) * (1.0 - clamp(air * 3.0, 0.0, 1.0));
+  if (dark > 0.0 && near < 0.003) sky += milkyWay(d.x * uSkyAlong + d.y * uSkyCross + d.z * uSkyUp) * dark * (1.0 - uDim * 0.5);
   sky = mix(sky, uAir * mix(0.45, 1.3 * (1.0 - uDim), lit), clamp(air, 0.0, 1.0));
   // Airglow: a thin green line of glowing air, about 100 km up, over the night side.
   float glow = (closest - 0.0155) / 0.0016;
@@ -484,7 +486,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         // Points: brighter stars a little bigger, all of them a pixel or two across.
         sprite.scale.set(((1.3 + 1.6 * Math.sqrt(Math.min(star.brightness, 1.5))) * (w / width)) / STAR_DOT);
         sprite.tint = (Math.round(star.colour[0] * 255) << 16) | (Math.round(star.colour[1] * 255) << 8) | Math.round(star.colour[2] * 255);
-        sprite.alpha = Math.min(1, star.brightness * 2.5) * dim;
+        sprite.alpha = Math.min(1, star.brightness * 6) * dim;
       });
       if (shownStars.length > 0) renderer.render({ container: starLayer, target, clear: false });
       shown.scale.set(width / w, height / h);

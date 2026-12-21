@@ -89,7 +89,6 @@ export const hardware = {
 /** What's behind the station in the Illustrated look (#267): kept clear of every reserved colour. */
 export const backdropColours = {
   space: 0x03070f,
-  star: 0xdfe6f5,
   /** The thin blue air along Earth's limb, and the haze towards it. */
   limb: 0x8aa9cc,
   /** City lights: a pale warm white, far from the warning yellow. */

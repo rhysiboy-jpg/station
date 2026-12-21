@@ -12,7 +12,7 @@ import catalogue from "../assets/earth/stars.json";
 import { ALTITUDE, geoSkyFrame, pitchFor, skyFrame, TAN_HALF, type Backdrop, type Vec3 } from "./backdrop";
 
 /** A star of the catalogue: its direction against the sky, magnitude, and colour. */
-interface CatalogueStar {
+export interface CatalogueStar {
   at: Vec3;
   magnitude: number;
   colour: Vec3;
@@ -51,7 +51,7 @@ export function starColour(kelvin: number): Vec3 {
 let stars: CatalogueStar[] | null = null;
 
 /** The catalogue, brightest first: right ascension and declination in hundredths of a degree, magnitude in tenths, temperature in hundreds of kelvin. */
-function starsOf(): CatalogueStar[] {
+export function catalogueStars(): CatalogueStar[] {
   if (stars) return stars;
   const raw = catalogue as number[];
   stars = [];
@@ -82,6 +82,16 @@ export function litAt(night: number, x: number, y: number): number {
   return t * t * (3 - 2 * t);
 }
 
+/**
+ * A star setting into the air: how much of its light gets through, and the
+ * tint the air gives it, when the line of sight to it passes this close to
+ * the ground (in Earth radii). The lower, the dimmer and the redder.
+ */
+export function throughAir(closest: number): { light: number; tint: Vec3 } {
+  const air = Math.exp(-Math.max(closest, 0) / 0.03);
+  return { light: 1 - 0.9 * air, tint: [1, 1 - 0.35 * air, 1 - 0.65 * air] };
+}
+
 /** The stars in the view now, on a screen this size. */
 export function starsInView(b: Backdrop, width: number, height: number): ViewStar[] {
   if (b.starlight <= 0) return [];
@@ -95,7 +105,7 @@ function lowOrbitStars(b: Backdrop, limb: number, width: number, height: number)
   const aspect = width / height;
   const eye = 1 + ALTITUDE;
   const shown: ViewStar[] = [];
-  for (const star of starsOf()) {
+  for (const star of catalogueStars()) {
     if (star.magnitude > FAINTEST) break;
     // The star's direction in the view's frame: along, across (where the station looks) and up.
     const x = dot(star.at, along);
@@ -111,12 +121,11 @@ function lowOrbitStars(b: Backdrop, limb: number, width: number, height: number)
     if (along0 < 0 && along0 * along0 - (eye * eye - 1) > 0) continue;
     const closest = along0 < 0 ? Math.sqrt(eye * eye - along0 * along0) - 1 : eye - 1;
     const dark = 1 - litAt(b.night, sx, sy);
-    // Setting into the air: dimmer, and redder, the lower the line of sight passes.
-    const air = Math.exp(-closest / 0.03);
-    const brightness = brightnessOf(star.magnitude) * b.starlight * dark * (1 - 0.9 * air);
+    const air = throughAir(closest);
+    const brightness = brightnessOf(star.magnitude) * b.starlight * dark * air.light;
     if (brightness < 0.02) continue;
     const c = star.colour;
-    shown.push({ x: sx * width, y: sy * height, brightness, colour: [c[0], c[1] * (1 - 0.35 * air), c[2] * (1 - 0.65 * air)] });
+    shown.push({ x: sx * width, y: sy * height, brightness, colour: [c[0] * air.tint[0], c[1] * air.tint[1], c[2] * air.tint[2]] });
   }
   return shown;
 }
@@ -129,7 +138,7 @@ function geoStars(b: Backdrop, width: number, height: number): ViewStar[] {
   const scale = radius / Math.tan(Math.asin(1 / 6.62));
   const [cx, cy] = [b.earth.x * width, b.earth.y * height];
   const shown: ViewStar[] = [];
-  for (const star of starsOf()) {
+  for (const star of catalogueStars()) {
     if (star.magnitude > FAINTEST_IN_SUNLIGHT) break;
     const forward = dot(star.at, look);
     if (forward <= 0) continue;

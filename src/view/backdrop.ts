@@ -135,10 +135,13 @@ export const TAN_HALF = Math.tan(Math.PI / 6);
 export const GEO_LONGITUDE = (-25 * Math.PI) / 180;
 /**
  * How far Earth had turned against the stars at the start, in radians: the
- * sidereal time at longitude 0. Chosen so the first nights show the winter
- * sky round Orion and the Plough.
+ * sidereal time at longitude 0. Chosen so the nights show the winter sky:
+ * Capella, Aldebaran, Bellatrix in Orion, and Dubhe in the Plough. (The orbit
+ * holds still against the stars, so every night shows the same stretch of
+ * sky; the station looks towards the orbit's pole, at declination +38, so the
+ * far southern sky never shows.)
  */
-export const SKY_START = 0;
+export const SKY_START = (210 * Math.PI) / 180;
 
 /** How far down the low Earth orbit view looks, in radians, so the limb sits this far down it (a share of its height). */
 export function pitchFor(limb: number): number {
