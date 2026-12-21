@@ -1,6 +1,6 @@
 // Where things sit on a drawn module, in grid space (pixels at zoom 1). Shared
 // by what draws the station and what works out where crew stand. No Pixi.
-import { footprintOf, type Placement, type PlacedPort } from "../sim";
+import { footprintOf, isSpacecraft, MODULE_TYPES, type Placement, type PlacedPort } from "../sim";
 
 /** Size of one grid cell in screen pixels. */
 export const CELL = 48;
@@ -28,11 +28,31 @@ export function bounds(placement: Placement): { left: number; top: number; width
   };
 }
 
-/** The top-left corner of a slot's rack, in the row along the module's top-left edge. */
-export function slotCorner(placement: Placement, index: number): Point {
-  const { left, top } = bounds(placement);
-  return { x: left + 5 + index * 9, y: top + 5 };
+/** How thick a cut-through hull is drawn. */
+export const WALL = 4;
+
+export interface Rect { x: number; y: number; w: number; h: number }
+
+/** A run of fittings along one long wall: `far` for the right or bottom one. */
+function alongWall(placement: Placement, index: number, far: boolean, length: number, depth: number, gap: number): Rect {
+  const { left, top, width, height } = bounds(placement);
+  const start = WALL + 1 + index * (length + gap);
+  return height > width
+    ? { x: far ? left + width - WALL - depth : left + WALL, y: top + start, w: depth, h: length }
+    : { x: left + start, y: far ? top + height - WALL - depth : top + WALL, w: length, h: depth };
 }
+
+const small = (p: Placement) => { const b = bounds(p); return Math.max(b.width, b.height) <= CELL; };
+
+/** A slot's rack, against the left or top wall. */
+export const slotRect = (placement: Placement, index: number): Rect => small(placement) ? alongWall(placement, index, false, 9, 7, 9) : alongWall(placement, index, false, 14, 9, 4);
+
+export const bunkRects = (p: Placement): Rect[] => Array.from({ length: isSpacecraft(p.type) ? 0 : MODULE_TYPES[p.type].beds }, (_, i) => alongWall(p, i, true, 20, 11, 6));
+
+export const tankRects = (p: Placement): Rect[] => {
+  const t = MODULE_TYPES[p.type];
+  return t.waterTank > 0 && t.beds === 0 && !small(p) && !isSpacecraft(p.type) ? [0, 1, 2, 3].map((i) => alongWall(p, i, true, 9, 9, 9)) : [];
+};
 
 /** Point on the module's outer edge for a port or hardpoint, plus outward and along directions. */
 export function edgeFrame(point: PlacedPort) {

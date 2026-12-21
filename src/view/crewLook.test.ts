@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand, createCampaign, createStation, crewMembers, facingCell, hardpointsOf, MODULE_TYPES, type Command, type EquipmentTypeId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { crewScene, standingSpots, type CrewFigure } from "./crewLook";
-import { bounds, CELL, slotCorner } from "./geometry";
+import { bounds, CELL, slotRect } from "./geometry";
 import { colourDistance, hardware, LOOK_DISTANCE, reservedColours } from "./palette";
 import { stationDrawKey } from "./stationView";
 
@@ -62,7 +62,7 @@ describe("crew figures (#270)", () => {
     expect(figures).toHaveLength(crewMembers(s).length);
     const working = figures.filter((f) => f.jobId !== undefined);
     expect(working).toHaveLength(1);
-    const rack = slotCorner(module(s, HABITAT), 2);
+    const rack = slotRect(module(s, HABITAT), 2);
     expect(working[0]!.moduleId).toBe(HABITAT);
     expect(Math.hypot(working[0]!.x - rack.x, working[0]!.y - rack.y)).toBeLessThan(CELL / 2);
     expect(Math.sin(working[0]!.facing)).toBeLessThan(0); // up, towards the rack

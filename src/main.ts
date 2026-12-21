@@ -524,7 +524,7 @@ async function start(): Promise<void> {
     drawn?.drawing.animate({
       redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, steady: reducedMotion() } : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, steady: reducedMotion(), night: backdropOf(station.orbit, station.tick).night } : undefined,
     });
   };
 

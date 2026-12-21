@@ -5,6 +5,7 @@
 import { Container, Graphics } from "pixi.js";
 import { portsOf, type Placement } from "../sim";
 import type { ModuleLook } from "./moduleLook";
+import { bunkRects, tankRects, WALL } from "./geometry";
 import { hardware } from "./palette";
 
 /** A module's rectangle in grid space, inset from its cells. */
@@ -183,4 +184,87 @@ export function drawIllustratedModule(placement: Placement, rect: ModuleRect, lo
   }
   holder.addChild(g);
   return holder;
+}
+
+/** MOCK-UP: a module with its roof off: a cut hull round a lit deck, with its fittings along the walls. */
+export function drawCutaway(placement: Placement, rect: ModuleRect, look: ModuleLook, cell: number, doors: { x: number; y: number; side: string }[]): { g: Container; night: (n: number) => void } {
+  const { left: x, top: y, width: w, height: h } = rect;
+  const vertical = h > w;
+  const holder = new Container();
+  const wall = new Graphics();
+  const deck = new Graphics();
+  const light = new Graphics();
+  const craft = look.silhouette === "craft";
+  const outline = (g: Graphics, i: number): Graphics => {
+    if (!craft) return g.roundRect(x + i, y + i, w - 2 * i, h - 2 * i, Math.max(2, 7 - i));
+    const side = portsOf(placement)[0]?.side ?? "east";
+    const n = 0.22;
+    const map = (u: number, v: number): number[] => {
+      // u runs from the narrow end to the docking port.
+      const t = side === "east" || side === "south" ? u : 1 - u;
+      const across = side === "east" || side === "west";
+      const inset = (1 - u) * n;
+      const c = v < 0 ? inset : 1 - inset;
+      return across ? [x + t * w + (t < 0.5 ? i : -i), y + c * h + (v < 0 ? i : -i)] : [x + c * w + (v < 0 ? i : -i), y + t * h + (t < 0.5 ? i : -i)];
+    };
+    return g.poly([...map(0, -1), ...map(1, -1), ...map(1, 1), ...map(0, 1)]);
+  };
+  outline(wall, 0).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
+  outline(deck, WALL).fill(hardware.deck).stroke({ width: 1, color: hardware.steel });
+  // Deck panels.
+  const step = 14;
+  if (!craft) {
+    if (vertical) for (let d = WALL + step; d < h - WALL; d += step) deck.moveTo(x + WALL + 1, y + d).lineTo(x + w - WALL - 1, y + d);
+    else for (let d = WALL + step; d < w - WALL; d += step) deck.moveTo(x + d, y + WALL + 1).lineTo(x + d, y + h - WALL - 1);
+    deck.stroke({ width: 1, color: hardware.deckLine, alpha: 0.55 });
+  }
+  // A light strip down the middle, brighter in Eclipse.
+  outline(light, WALL).fill({ color: 0xffe9c4, alpha: 0.2 });
+  if (!craft) for (let i = 0; i < 14; i++) {
+    const in_ = WALL + 1 + i * (Math.min(w, h) / 2 - WALL - 3) / 14;
+    light.roundRect(x + in_, y + in_, w - 2 * in_, h - 2 * in_, 8).fill({ color: 0xffe9c4, alpha: 0.016 });
+  }
+  // Doorways through the hull, where it joins its neighbours.
+  for (const d of doors) {
+    const cx = d.x * cell + cell / 2, cy = d.y * cell + cell / 2;
+    const o = 7;
+    if (d.side === "north") deck.rect(cx - o, y - 6, o * 2, WALL + 7);
+    else if (d.side === "south") deck.rect(cx - o, y + h - WALL - 1, o * 2, WALL + 7);
+    else if (d.side === "west") deck.rect(x - 6, cy - o, WALL + 7, o * 2);
+    else deck.rect(x + w - WALL - 1, cy - o, WALL + 7, o * 2);
+    deck.fill(hardware.deck);
+  }
+  const fit = new Graphics();
+  if (look.details.includes("windows") && !craft) {
+    // Windows set in the wall beside the racks and at the far side.
+    for (let d = 14; d < (vertical ? h : w) - 12; d += 22)
+      for (const far of [0, 1]) {
+        if (vertical) fit.rect(far ? x + w - WALL + 0.5 : x + 0.5, y + d, WALL - 1, 9);
+        else fit.rect(x + d, far ? y + h - WALL + 0.5 : y + 0.5, 9, WALL - 1);
+      }
+    fit.fill(hardware.glass);
+  }
+  for (const b of bunkRects(placement)) {
+    fit.roundRect(b.x, b.y, b.w, b.h, 2).fill(hardware.steel).stroke({ width: 0.8, color: hardware.grey });
+    fit.roundRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3, 2).fill(hardware.bunk);
+    if (vertical) fit.roundRect(b.x + 2.5, b.y + 2.5, b.w - 5, 4, 1.5).fill(hardware.pillow);
+    else fit.roundRect(b.x + 2.5, b.y + 2.5, 4, b.h - 5, 1.5).fill(hardware.pillow);
+  }
+  for (const t of tankRects(placement)) {
+    const r = t.w / 2;
+    fit.circle(t.x + r, t.y + r, r).fill(hardware.grey).stroke({ width: 1, color: hardware.steel });
+    fit.circle(t.x + r - 1.4, t.y + r - 1.4, 1.5).fill({ color: hardware.blanket, alpha: 0.8 });
+  }
+  if (look.details.includes("collar-ring")) fit.circle(x + w / 2, y + h / 2, 11).stroke({ width: 1.5, color: hardware.deckLine });
+  holder.addChild(wall, deck, light, fit);
+  return {
+    g: holder,
+    night: (n) => {
+      const c = Math.round(255 - 120 * n);
+      wall.tint = (c << 16) | (Math.min(255, c + 6) << 8) | Math.min(255, c + 18);
+      light.alpha = 0.35 + 0.65 * n;
+      light.tint = 0xffffff;
+      deck.tint = 0xffffff;
+    },
+  };
 }

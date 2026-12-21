@@ -23,9 +23,9 @@ import type { ConnectionOverlay, Overlay } from "./overlays";
 import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
 import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
-import { bounds, CELL, edgeFrame, MODULE_INSET, slotCorner } from "./geometry";
+import { bounds, CELL, edgeFrame, MODULE_INSET, slotRect } from "./geometry";
 import { moduleLook } from "./moduleLook";
-import { drawIllustratedModule } from "./moduleView";
+import { drawCutaway, drawIllustratedModule } from "./moduleView";
 import { hardware, levelColour, palette } from "./palette";
 
 export { CELL };
@@ -104,7 +104,7 @@ export interface Animation {
    * the tick (lab racks blink by it), and whether motion is reduced (they're
    * steadily lit instead).
    */
-  equipment?: { states: Record<string, EquipmentState>; tick: number; steady: boolean };
+  equipment?: { states: Record<string, EquipmentState>; tick: number; steady: boolean; night?: number };
 }
 
 export interface StationDrawing {
@@ -162,6 +162,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   const illustrated = drawsIllustrated(options);
   // Crew as figures (#270): under each module's label and warnings, which must stay readable.
   const crew: CrewScene | undefined = illustrated ? crewScene(station) : undefined;
+  const nights: ((n: number) => void)[] = [];
   // Hardware that shows its state (#269): set each frame from the readings, not drawn again.
   const live: { id: string; show: (state: EquipmentState | undefined, blink: boolean) => void }[] = [];
   for (const module of station.modules) {
@@ -170,7 +171,10 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     else if (options.overlay) tint = options.overlay.modules[module.id]?.tint;
 
     // As hardware in the Illustrated look; a module about to be removed keeps its warning tint.
-    const body =
+    const roofless = illustrated && tint === undefined && MODULE_TYPES[module.type].pressurised;
+    const cut = roofless ? drawCutaway(module, bounds(module), moduleLook(module.type), CELL, portsOf(module).filter((p) => joints.get(portKey(p)) === "hatch")) : undefined;
+    if (cut) nights.push(cut.night);
+    const body = cut ? cut.g :
       illustrated && tint === undefined
         ? drawIllustratedModule(module, bounds(module), moduleLook(module.type), CELL)
         : drawModuleBody(module, tint, options.overlay !== undefined && tint !== undefined && tint !== palette.invalid);
@@ -235,8 +239,8 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
     // Zoomed right out, no labels: none made, rather than made and dropped (#228).
     if ((options.labels ?? 1) > 0) {
-      const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]), illustrated);
-      label.alpha = options.labels ?? 1;
+      const label = drawLabel(module, moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]), illustrated && !roofless);
+      label.alpha = (options.labels ?? 1) * (roofless ? 0.8 : 1);
       layer.addChild(label);
     }
   }
@@ -252,6 +256,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     layer,
     animate: ({ redPulse, pulse, equipment }) => {
       if (equipment) {
+        for (const n of nights) n(equipment.night ?? 0);
         const blink = equipment.steady || blinkOn(equipment.tick);
         for (const { id, show } of live) show(equipment.states[id], blink);
       }
@@ -421,7 +426,9 @@ export function moduleFigure(
 function drawSlots(station: Station, module: PlacedModule): Graphics {
   const g = new Graphics();
   module.slots.forEach((equipment, i) => {
-    const { x, y } = slotCorner(module, i);
+    const { left, top } = bounds(module);
+    const x = left + 5 + i * 9;
+    const y = top + 5;
     if (equipment && isDamaged(station, module.id, i, "slot")) {
       g.rect(x, y, 6, 6).fill({ color: palette.danger });
       g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
@@ -760,18 +767,29 @@ function drawRacks(station: Station, module: PlacedModule): { g: Graphics; light
   const g = new Graphics();
   const lights: [number, (state: EquipmentState | undefined, blink: boolean) => void][] = [];
   module.slots.forEach((equipment, i) => {
-    const { x, y } = slotCorner(module, i);
-    if (equipment && isDamaged(station, module.id, i, "slot")) {
-      g.rect(x, y, 6, 6).fill({ color: palette.danger });
-      g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
-    } else if (equipment) {
-      const look = hardwareLook(equipment);
-      g.rect(x, y, 7, 7).fill({ color: look.body }).stroke({ width: 1, color: look.trim });
-      const lamp = new Graphics().rect(x + 4, y + 1.5, 2, 2).fill({ color: look.light ?? hardware.rackLight });
-      lamp.alpha = 0.15;
-      g.addChild(lamp);
-      lights.push([i, (state, blink) => void (lamp.alpha = state?.light === "on" || (state?.light === "blinking" && blink) ? 1 : 0.15)]);
-    } else g.rect(x + 0.5, y + 0.5, 6, 6).stroke({ width: 1, color: hardware.grey, alpha: 0.6 });
+    const r = slotRect(module, i);
+    const tall = r.h > r.w;
+    if (!equipment) {
+      g.rect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1).stroke({ width: 1, color: hardware.grey, alpha: 0.35 });
+      return;
+    }
+    const broken = isDamaged(station, module.id, i, "slot");
+    const look = hardwareLook(equipment);
+    g.roundRect(r.x, r.y, r.w, r.h, 1).fill(hardware.grey).stroke({ width: 0.8, color: hardware.steel });
+    g.rect(r.x + 1.5, r.y + 1.5, r.w - 3, r.h - 3).fill(look.body);
+    // Drawers across the rack's face.
+    for (const t of [1 / 3, 2 / 3]) tall ? g.moveTo(r.x + 1.5, r.y + r.h * t).lineTo(r.x + r.w - 1.5, r.y + r.h * t) : g.moveTo(r.x + r.w * t, r.y + 1.5).lineTo(r.x + r.w * t, r.y + r.h - 1.5);
+    g.stroke({ width: 0.7, color: hardware.grey, alpha: 0.6 });
+    if (broken) {
+      g.moveTo(r.x, r.y).lineTo(r.x + r.w, r.y + r.h).moveTo(r.x + r.w, r.y).lineTo(r.x, r.y + r.h).stroke({ width: 1.5, color: palette.danger });
+      return;
+    }
+    const lamp = new Graphics();
+    for (const t of [1 / 6, 1 / 2, 5 / 6]) tall ? lamp.rect(r.x + r.w - 4.5, r.y + r.h * t - 1, 2, 2) : lamp.rect(r.x + r.w * t - 1, r.y + r.h - 4.5, 2, 2);
+    lamp.fill(look.light ?? hardware.rackLight);
+    lamp.alpha = 0.15;
+    g.addChild(lamp);
+    lights.push([i, (state, blink) => void (lamp.alpha = state?.light === "on" || (state?.light === "blinking" && blink) ? 1 : 0.15)]);
   });
   return { g, lights };
 }

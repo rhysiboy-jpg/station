@@ -94,16 +94,21 @@ export const hardware = {
   /** The light on a running rack or box: a pale mint, far from the air network's green. */
   rackLight: 0xc8ecdc,
   /** Crew (#270): their clothes, a slate that shows on blanket and on steel, and hair. */
-  crewClothes: 0x4c5f78,
+  crewClothes: 0xa9bdd2,
   hair: 0x3a2c25,
   /** Crew shoulder patches by role: white before roles run, then teal for scientists and rust for engineers. */
   patchGeneral: 0xf4f6f8,
   patchScientist: 0x0f8f8c,
   patchEngineer: 0xb8611f,
   /** Visitors and tourists: khaki, not the crew's slate. */
-  civilian: 0x8a7446,
+  civilian: 0xb39c68,
   /** A spacesuit. */
   spacesuit: 0xf2f3f1,
+  /** Inside a cut-through module. */
+  deck: 0x39434f,
+  deckLine: 0x4a5663,
+  bunk: 0x6b7f96,
+  pillow: 0xd8dee6,
   /** Label plates. */
   plate: 0x1c242e,
   plateText: 0xd6dde6,
