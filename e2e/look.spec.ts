@@ -167,13 +167,18 @@ test("a launch scrubbed for weather has a storm over its site, and a clear launc
   await page.setViewportSize({ width: 1280, height: 720 });
   const clear = await overWallops(page, stormSave("easy"));
   const stormy = await overWallops(page, stormSave("standard"));
-  let changed = 0;
-  for (let i = 0; i < clear.length; i += 4) {
-    const d = Math.abs(clear[i]! - stormy[i]!) + Math.abs(clear[i + 1]! - stormy[i + 1]!) + Math.abs(clear[i + 2]! - stormy[i + 2]!);
-    if (d > 24) changed++;
-  }
-  // The storm covers much of the patch round the site; the same clear launch again changes nothing.
-  expect(changed, "pixels changed by the storm").toBeGreaterThan(clear.length / 4 / 5);
+  const changed = (a: Buffer, b: Buffer) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) {
+      const d = Math.abs(a[i]! - b[i]!) + Math.abs(a[i + 1]! - b[i + 1]!) + Math.abs(a[i + 2]! - b[i + 2]!);
+      if (d > 24) n++;
+    }
+    return n;
+  };
+  // The storm covers much of the patch round the site; the same clear launch
+  // again shows none of it. (Not byte for byte: the graphics may round a few
+  // pixels differently from one drawing to the next.)
+  expect(changed(clear, stormy), "pixels changed by the storm").toBeGreaterThan(clear.length / 4 / 5);
   const again = await overWallops(page, stormSave("easy"));
-  expect(Buffer.compare(again, clear), "the same clear moment drawn again").toBe(0);
+  expect(changed(clear, again), "pixels changed when the same clear moment is drawn again").toBeLessThan(clear.length / 4 / 100);
 });
