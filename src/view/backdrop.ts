@@ -47,6 +47,13 @@ export interface Backdrop {
   orbits: number;
   /** Thunderstorms over launch sites (#286): where, in degrees, and how built up, 0 to 1. */
   storms: SiteStorm[];
+  /**
+   * How much the stars show (#290), 0 to 1: none by day, when sunlit Earth
+   * and the station outshine them; coming out over the first part of Eclipse,
+   * as eyes adjust to the dark; and in geostationary orbit, always in
+   * sunlight, only a little.
+   */
+  starlight: number;
 }
 
 export interface SiteStorm {
@@ -59,6 +66,11 @@ export interface SiteStorm {
 export const DAY_DIM = 0.45;
 /** And this much at the depth of Eclipse. */
 export const ECLIPSE_DIM = 0.8;
+
+/** How long into Eclipse the stars take to come out, as a share of an orbit: about 7 minutes. */
+export const STARS_COME_OUT = 0.08;
+/** In geostationary orbit's constant sunlight, only the brightest stars show, faintly. */
+export const GEO_STARLIGHT = 0.3;
 
 /** What's behind the station at this tick in this orbit, with any storms over launch sites. */
 export function backdropOf(orbit: OrbitType, tick: number, storms: SiteStorm[] = []): Backdrop {
@@ -76,6 +88,7 @@ export function backdropOf(orbit: OrbitType, tick: number, storms: SiteStorm[] =
       dim: DAY_DIM,
       orbits,
       storms,
+      starlight: GEO_STARLIGHT,
     };
   }
   // Night comes in from the left as Eclipse begins, and leaves by the left before the day does:
@@ -91,6 +104,8 @@ export function backdropOf(orbit: OrbitType, tick: number, storms: SiteStorm[] =
     dim: DAY_DIM + (ECLIPSE_DIM - DAY_DIM) * night,
     orbits,
     storms,
+    // At dawn they go with the dark itself, as the day sweeps back across the view.
+    starlight: progress < day ? 0 : Math.min(1, (progress - day) / STARS_COME_OUT),
   };
 }
 
@@ -111,6 +126,55 @@ const EARTH_TURN = (2 * Math.PI * 92) / 1436;
 const START_NODE = -0.087;
 
 export type Vec3 = [number, number, number];
+
+/** How high the station looks down from, in Earth radii: higher than a real station's 400 km, so the pictures stay sharp enough. */
+export const ALTITUDE = 0.2;
+/** Half the view's height, as the tangent of its angle: a 60 degree view. */
+export const TAN_HALF = Math.tan(Math.PI / 6);
+/** The longitude a geostationary station hangs over: the Atlantic, with Africa, Europe and the Americas in view. */
+export const GEO_LONGITUDE = (-25 * Math.PI) / 180;
+/**
+ * How far Earth had turned against the stars at the start, in radians: the
+ * sidereal time at longitude 0. Chosen so the nights show the winter sky:
+ * Capella, Aldebaran, Bellatrix in Orion, and Dubhe in the Plough. (The orbit
+ * holds still against the stars, so every night shows the same stretch of
+ * sky; the station looks towards the orbit's pole, at declination +38, so the
+ * far southern sky never shows.)
+ */
+export const SKY_START = (210 * Math.PI) / 180;
+
+/** How far down the low Earth orbit view looks, in radians, so the limb sits this far down it (a share of its height). */
+export function pitchFor(limb: number): number {
+  const dip = Math.acos(1 / (1 + ALTITUDE));
+  return dip - Math.atan((2 * limb - 1) * TAN_HALF);
+}
+
+/** Turns a direction on the turning Earth into the same direction against the stars, after this many orbits. */
+function againstStars(v: Vec3, angle: number): Vec3 {
+  return [v[0] * Math.cos(angle) - v[1] * Math.sin(angle), v[0] * Math.sin(angle) + v[1] * Math.cos(angle), v[2]];
+}
+
+/**
+ * Low Earth orbit's frame against the stars (#290), in the sky's own
+ * directions: x towards the March equinox, z the celestial pole. The orbit
+ * holds still against the stars while Earth turns under it, so the sky turns
+ * past the view once an orbit.
+ */
+export function skyFrame(orbits: number): { up: Vec3; along: Vec3; cross: Vec3 } {
+  const f = orbitFrame(orbits);
+  const angle = SKY_START + EARTH_TURN * orbits;
+  return { up: againstStars(f.up, angle), along: againstStars(f.along, angle), cross: againstStars(f.cross, angle) };
+}
+
+/**
+ * In geostationary orbit, the station's frame against the stars: the way to
+ * Earth's centre it looks, east to its right and north up. It turns with
+ * Earth, once an orbit, which there is a day.
+ */
+export function geoSkyFrame(orbits: number): { look: Vec3; east: Vec3; north: Vec3 } {
+  const angle = SKY_START + GEO_LONGITUDE + 2 * Math.PI * orbits;
+  return { look: [-Math.cos(angle), -Math.sin(angle), 0], east: [-Math.sin(angle), Math.cos(angle), 0], north: [0, 0, 1] };
+}
 
 /**
  * Low Earth orbit's frame on Earth as it has turned, after this many orbits:

@@ -532,6 +532,8 @@ async function start(): Promise<void> {
     if (illustrated) {
       const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
       backdrop.update(backdropOf(station.orbit, station.tick, storms), width, height, reducedMotion(), earthDetail);
+      // For tests: the moment and the storms the backdrop shows now.
+      if (backdrop.ready()) view.dataset.earthDrawn = `${station.tick}:${storms.length}`;
     }
     // For tests: Earth's pictures have loaded and it has been drawn.
     if (illustrated && backdrop.ready()) view.dataset.earth = "ready";

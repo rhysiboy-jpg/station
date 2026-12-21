@@ -21,7 +21,8 @@ import dayUrl from "../assets/earth/day.jpg";
 import nightUrl from "../assets/earth/night.jpg";
 import cloudsUrl from "../assets/earth/clouds.jpg";
 import waterUrl from "../assets/earth/water.png";
-import { orbitFrame, type Backdrop } from "./backdrop";
+import { ALTITUDE, GEO_LONGITUDE, orbitFrame, pitchFor, skyFrame, TAN_HALF, type Backdrop } from "./backdrop";
+import { GALACTIC_CENTRE, GALACTIC_POLE, starsInView } from "./sky";
 import { backdropColours as colours } from "./palette";
 import { TICKS_PER_ORBIT } from "../sim";
 import { DRIFT_ORBITS, WIND } from "./weather";
@@ -46,12 +47,6 @@ export interface BackdropView {
 const DENSITY = { high: 2, low: 0.5 } as const;
 /** Fine cloud detail: so many cells a degree, finer than the cloud map's 0.18 degrees a pixel. */
 const CLOUD_DETAIL = 6;
-/** How high the station looks down from, in Earth radii: higher than a real station's 400 km, so the pictures stay sharp enough. */
-const ALTITUDE = 0.2;
-/** Half the view's height, as the tangent of its angle: a 60 degree view. */
-const TAN_HALF = Math.tan(Math.PI / 6);
-/** The longitude a geostationary station hangs over: the Atlantic, with Africa, Europe and the Americas in view. */
-const GEO_LONGITUDE = (-25 * Math.PI) / 180;
 /** At most this many storms over launch sites at once: one a site. */
 const MAX_SITE_STORMS = 4;
 /** A thunderstorm cluster's reach, in radians of arc: about 2.3 degrees. */
@@ -87,7 +82,6 @@ uniform vec3 uCross;
 uniform vec3 uDisc;
 uniform float uSunAngle;
 uniform vec3 uSpace;
-uniform vec3 uStar;
 uniform vec3 uAir;
 uniform vec3 uCity;
 uniform float uOrbits;
@@ -96,6 +90,12 @@ uniform float uStormCount;
 uniform float uFlashes;
 uniform float uSteady;
 uniform float uCloudDetail;
+uniform float uStarlight;
+uniform vec3 uSkyUp;
+uniform vec3 uSkyAlong;
+uniform vec3 uSkyCross;
+uniform vec3 uGalacticPole;
+uniform vec3 uGalacticCentre;
 
 const float PI = 3.14159265;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
@@ -198,9 +198,15 @@ float siteStorms(vec3 w, vec2 uv, out float shade, out float flash) {
   return c;
 }
 
-vec3 starsAt(vec2 px) {
-  float h = hash(floor(px / 2.0));
-  return h > 0.993 ? uStar * ((h - 0.993) / 0.007) : vec3(0.0);
+// The Milky Way (#290), faint along the galactic plane and brightest towards
+// the galaxy's centre, lumpy with dust: in direction s against the sky.
+vec3 milkyWay(vec3 s) {
+  float b = dot(s, uGalacticPole);
+  float centre = dot(s, uGalacticCentre) * 0.5 + 0.5;
+  float band = exp(-b * b / (0.012 + 0.03 * centre * centre));
+  vec2 at = vec2(atan(s.y, s.x), asin(clamp(s.z, -1.0, 1.0))) * 40.0;
+  float dust = 0.55 + 0.45 * lumps(at) - 0.35 * smoothstep(0.55, 0.8, lumps(at * 0.5 + 9.0)) * exp(-b * b / 0.002);
+  return vec3(0.75, 0.8, 0.95) * band * (0.35 + 0.65 * centre * centre) * max(dust, 0.0) * 0.07;
 }
 
 // The ground at world point w, with its normal n, the way back to the eye and
@@ -260,8 +266,14 @@ vec3 fills(vec2 px) {
   // Past the limb: the thin blue air, then space and stars. By night only a faint glow of air.
   float closest = length(eyeAt + d * max(-b, 0.0)) - 1.0;
   float air = exp(-max(closest, 0.0) / 0.018) * (0.35 + 0.65 * lit);
-  vec3 sky = uSpace + starsAt(px) * (1.0 - clamp(air * 3.0, 0.0, 1.0));
-  sky = mix(sky * (1.0 - uDim), uAir * mix(0.45, 1.3 * (1.0 - uDim), lit), clamp(air, 0.0, 1.0));
+  vec3 sky = uSpace * (1.0 - uDim);
+  // The Milky Way only where the sky shows, and only at night: it costs.
+  float dark = uStarlight * (1.0 - lit) * (1.0 - clamp(air * 3.0, 0.0, 1.0));
+  if (dark > 0.0 && near < 0.003) sky += milkyWay(d.x * uSkyAlong + d.y * uSkyCross + d.z * uSkyUp) * dark * (1.0 - uDim * 0.5);
+  sky = mix(sky, uAir * mix(0.45, 1.3 * (1.0 - uDim), lit), clamp(air, 0.0, 1.0));
+  // Airglow: a thin green line of glowing air, about 100 km up, over the night side.
+  float glow = (closest - 0.0155) / 0.0016;
+  sky += vec3(0.25, 0.75, 0.35) * 0.22 * exp(-glow * glow) * (1.0 - lit) * (1.0 - uDim * 0.5);
   if (near <= 0.0 || -b - sqrt(near) <= 0.0) return sky;
   vec3 hit = eyeAt + d * (-b - sqrt(near));
   vec3 w = hit.x * uAlong + hit.y * uCross + hit.z * uUp;
@@ -287,8 +299,7 @@ vec3 disc(vec2 px) {
   vec2 outward = q / sqrt(r2);
   float sunward = smoothstep(-0.3, 0.4, dot(vec2(outward.x, -outward.y), sun.xy));
   float air = exp(-rim / 0.02) * sunward;
-  vec3 sky = uSpace + starsAt(px) * (1.0 - clamp(air * 3.0, 0.0, 1.0));
-  return mix(sky, uAir * 1.3, clamp(air, 0.0, 1.0)) * (1.0 - uDim);
+  return mix(uSpace, uAir * 1.3, clamp(air, 0.0, 1.0)) * (1.0 - uDim);
 }
 
 void main() {
@@ -296,6 +307,24 @@ void main() {
   vec3 c = uMode < 0.5 ? fills(px) : disc(px);
   gl_FragColor = vec4(c, 1.0);
 }`;
+
+/** A star's soft dot, this many pixels across, drawn once. */
+const STAR_DOT = 16;
+let dot: Texture | null = null;
+function starDot(): Texture {
+  if (dot) return dot;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = STAR_DOT;
+  const g = canvas.getContext("2d")!;
+  const glow = g.createRadialGradient(STAR_DOT / 2, STAR_DOT / 2, 0, STAR_DOT / 2, STAR_DOT / 2, STAR_DOT / 2);
+  glow.addColorStop(0, "rgba(255,255,255,1)");
+  glow.addColorStop(0.35, "rgba(255,255,255,0.55)");
+  glow.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = glow;
+  g.fillRect(0, 0, STAR_DOT, STAR_DOT);
+  dot = Texture.from(canvas);
+  return dot;
+}
 
 const rgb = (hex: number): Float32Array => new Float32Array([((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255]);
 
@@ -345,7 +374,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uDisc: { value: new Float32Array(3), type: "vec3<f32>" },
         uSunAngle: { value: 0, type: "f32" },
         uSpace: { value: rgb(colours.space), type: "vec3<f32>" },
-        uStar: { value: rgb(colours.star), type: "vec3<f32>" },
         uAir: { value: rgb(colours.limb), type: "vec3<f32>" },
         uCity: { value: rgb(colours.city), type: "vec3<f32>" },
         uOrbits: { value: 0, type: "f32" },
@@ -354,6 +382,12 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uFlashes: { value: 0, type: "f32" },
         uSteady: { value: 0, type: "f32" },
         uCloudDetail: { value: 1, type: "f32" },
+        uStarlight: { value: 0, type: "f32" },
+        uSkyUp: { value: new Float32Array(3), type: "vec3<f32>" },
+        uSkyAlong: { value: new Float32Array(3), type: "vec3<f32>" },
+        uSkyCross: { value: new Float32Array(3), type: "vec3<f32>" },
+        uGalacticPole: { value: new Float32Array(GALACTIC_POLE), type: "vec3<f32>" },
+        uGalacticCentre: { value: new Float32Array(GALACTIC_CENTRE), type: "vec3<f32>" },
       },
     },
   });
@@ -361,6 +395,8 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   const globe = new Mesh({ geometry, shader });
   const shown = new Sprite();
   layer.addChild(shown);
+  const starLayer = new Container();
+  const starSprites: Sprite[] = [];
   let target: RenderTexture | null = null;
   let ready = false;
   let drawnKey = "";
@@ -392,7 +428,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
       const turn = Math.round(b.orbits * 20000);
       const storms = stormsInView(b);
-      const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}`;
+      const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}:${Math.round(b.starlight * 100)}`;
       if (key === drawnKey) return;
       if (!target || target.width !== w || target.height !== h) {
         target?.destroy(true);
@@ -412,15 +448,19 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       u.uFlashes = Math.floor(b.orbits * (TICKS_PER_ORBIT / 2)) % 1000;
       u.uSteady = steady ? 1 : 0;
       u.uCloudDetail = b.earth.kind === "fills" ? 1 : 0;
+      u.uStarlight = b.starlight;
       if (b.earth.kind === "fills") {
         u.uMode = 0;
         // Looking down just far enough that the limb sits where backdropOf puts it.
-        const dip = Math.acos(1 / (1 + ALTITUDE));
-        u.uPitch = dip - Math.atan((2 * b.earth.limb - 1) * TAN_HALF);
+        u.uPitch = pitchFor(b.earth.limb);
         const frame = orbitFrame(b.orbits);
         (u.uUp as Float32Array).set(frame.up);
         (u.uAlong as Float32Array).set(frame.along);
         (u.uCross as Float32Array).set(frame.cross);
+        const sky = skyFrame(b.orbits);
+        (u.uSkyUp as Float32Array).set(sky.up);
+        (u.uSkyAlong as Float32Array).set(sky.along);
+        (u.uSkyCross as Float32Array).set(sky.cross);
       } else {
         u.uMode = 1;
         (u.uDisc as Float32Array).set([b.earth.x * width, b.earth.y * height, b.earth.radius * Math.min(width, height)]);
@@ -428,6 +468,27 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       }
       globe.scale.set(w, h);
       renderer.render({ container: globe, target, clear: true });
+      // The stars over it, as soft points.
+      const shownStars = starsInView(b, width, height);
+      while (starSprites.length < shownStars.length) {
+        const sprite = new Sprite(starDot());
+        sprite.anchor.set(0.5);
+        sprite.blendMode = "add";
+        starSprites.push(sprite);
+        starLayer.addChild(sprite);
+      }
+      starSprites.forEach((sprite, i) => {
+        const star = shownStars[i];
+        sprite.visible = star !== undefined;
+        if (!star) return;
+        const dim = 1 - b.dim * 0.3;
+        sprite.position.set(star.x * (w / width), star.y * (h / height));
+        // Points: brighter stars a little bigger, all of them a pixel or two across.
+        sprite.scale.set(((1.3 + 1.6 * Math.sqrt(Math.min(star.brightness, 1.5))) * (w / width)) / STAR_DOT);
+        sprite.tint = (Math.round(star.colour[0] * 255) << 16) | (Math.round(star.colour[1] * 255) << 8) | Math.round(star.colour[2] * 255);
+        sprite.alpha = Math.min(1, star.brightness * 6) * dim;
+      });
+      if (shownStars.length > 0) renderer.render({ container: starLayer, target, clear: false });
       shown.scale.set(width / w, height / h);
       drawnKey = key;
     },
