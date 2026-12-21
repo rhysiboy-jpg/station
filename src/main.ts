@@ -59,6 +59,8 @@ import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { earthDetailSetting, labelsSetting, lookSetting, setEarthDetailSetting, setLabelsSetting, setLookSetting, type EarthDetail, type Look } from "./ui/look";
 import { backdropOf } from "./view/backdrop";
+import type { EquipmentState } from "./view/equipmentLook";
+import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
@@ -500,6 +502,13 @@ async function start(): Promise<void> {
   const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
+  /** What each piece of equipment is doing (#269), worked out once for each state of the station. */
+  let equipmentFor: { station: Station; states: Record<string, EquipmentState> } | null = null;
+  const equipmentNow = (): Record<string, EquipmentState> => {
+    if (equipmentFor?.station !== station) equipmentFor = { station, states: equipmentStates(station, backdropOf(station.orbit, station.tick).night) };
+    return equipmentFor.states;
+  };
+
   /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
   const animateView = (): void => {
     if (fading && drawn) {
@@ -515,6 +524,7 @@ async function start(): Promise<void> {
     drawn?.drawing.animate({
       redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, steady: reducedMotion() } : undefined,
     });
   };
 

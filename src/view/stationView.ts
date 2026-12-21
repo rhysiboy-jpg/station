@@ -20,7 +20,8 @@ import {
   type Station,
 } from "../sim";
 import type { ConnectionOverlay, Overlay } from "./overlays";
-import { equipmentLook } from "./equipmentLook";
+import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
+import { mountId } from "./equipmentState";
 import { moduleLook } from "./moduleLook";
 import { drawIllustratedModule } from "./moduleView";
 import { hardware, levelColour, palette } from "./palette";
@@ -98,6 +99,12 @@ export interface Animation {
   redPulse?: number;
   /** 0 to 1 while a spacecraft waits in orbit: free docking ports pulse. */
   pulse?: number;
+  /**
+   * The Illustrated look's equipment (#269): each piece's state by mountId,
+   * the tick (lab racks blink by it), and whether motion is reduced (they're
+   * steadily lit instead).
+   */
+  equipment?: { states: Record<string, EquipmentState>; tick: number; steady: boolean };
 }
 
 export interface StationDrawing {
@@ -151,6 +158,8 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   }
 
   const illustrated = drawsIllustrated(options);
+  // Hardware that shows its state (#269): set each frame from the readings, not drawn again.
+  const live: { id: string; show: (state: EquipmentState | undefined, blink: boolean) => void }[] = [];
   for (const module of station.modules) {
     let tint: number | undefined;
     if (options.removing === module.id) tint = palette.invalid;
@@ -191,7 +200,12 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (MODULE_TYPES[module.type].airlock) layer.addChild(drawAirlockMark(module));
     for (const hardpoint of hardpointsOf(station, module)) {
       if (hardpoint.equipment) {
-        const piece = drawExternal(hardpoint, hardpoint.equipment);
+        let piece: Graphics;
+        if (illustrated) {
+          const hw = drawHardware(hardpoint, hardpoint.equipment);
+          piece = hw.g;
+          live.push({ id: mountId(module.id, "hardpoint", hardpoint.index), show: hw.show });
+        } else piece = drawExternal(hardpoint, hardpoint.equipment);
         layer.addChild(piece);
         // Damaged by debris (#158): dimmed, with a red cross until repaired.
         if (isDamaged(station, module.id, hardpoint.index)) {
@@ -202,7 +216,11 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       else if (hardpoint.blocked || hardpoint.taken) layer.addChild(drawBlocked(hardpoint));
       else layer.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
-    layer.addChild(drawSlots(station, module));
+    if (illustrated) {
+      const racks = drawRacks(station, module);
+      layer.addChild(racks.g);
+      for (const [i, show] of racks.lights) live.push({ id: mountId(module.id, "slot", i), show });
+    } else layer.addChild(drawSlots(station, module));
     // A fire (#165): flames on the module, bigger when large.
     const fire = station.fires.find((f) => f.moduleId === module.id);
     if (fire) layer.addChild(drawFire(module, fire.size));
@@ -219,7 +237,11 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   return {
     layer,
-    animate: ({ redPulse, pulse }) => {
+    animate: ({ redPulse, pulse, equipment }) => {
+      if (equipment) {
+        const blink = equipment.steady || blinkOn(equipment.tick);
+        for (const { id, show } of live) show(equipment.states[id], blink);
+      }
       for (const ring of redRings) ring.alpha = redPulse === undefined ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(redPulse * Math.PI));
       for (const { port, g } of pulses) {
         g.visible = pulse !== undefined;
@@ -668,6 +690,109 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
   }
   g.label = EQUIPMENT_TYPES[equipment].name;
   return g;
+}
+
+/** Blends two colours: `t` of the way from a to b. */
+function blend(a: number, b: number, t: number): number {
+  const ch = (c: number, k: number) => (c >> k) & 0xff;
+  const mix = (k: number) => Math.round(ch(a, k) + (ch(b, k) - ch(a, k)) * t);
+  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+}
+
+/**
+ * A piece outside a module as hardware (#269): solar cells on a mast that
+ * turns them to the sun, white radiator panels that glow with the heat they
+ * dump, a dish, or a shield plate. `show` sets its state without drawing the
+ * station again.
+ */
+function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId): { g: Graphics; show: (state: EquipmentState | undefined, blink: boolean) => void } {
+  const g = new Graphics();
+  g.label = EQUIPMENT_TYPES[equipment].name;
+  const look = hardwareLook(equipment);
+  const f = edgeFrame(hardpoint);
+  const depth = CELL * 0.62;
+  const mount = () => g.poly(outwardRect(hardpoint, 0, 6, 4)).fill({ color: look.trim });
+
+  if (look.shape === "panel") {
+    const art = new Graphics();
+    g.addChild(art);
+    mount();
+    let shown = "";
+    const draw = (face: number, lit: number) => {
+      const key = `${Math.round(face * 40)}:${Math.round(lit * 40)}`;
+      if (key === shown) return;
+      shown = key;
+      art.clear();
+      const span = CELL * 0.8 * face;
+      const cells = blend(hardware.solarDark, look.body, lit);
+      art.poly(outwardRect(hardpoint, 6, depth, span)).fill({ color: cells }).stroke({ width: 1, color: look.trim });
+      // The panel's cells, across and along: they close up as it turns edge-on.
+      for (const t of [0.25, 0.5, 0.75]) {
+        const a = outwardRect(hardpoint, 6 + depth * t, 0, span);
+        art.moveTo(a[0] as number, a[1] as number).lineTo(a[6] as number, a[7] as number);
+      }
+      const mid = outwardRect(hardpoint, 6, depth, 0);
+      art.moveTo(mid[0] as number, mid[1] as number).lineTo(mid[2] as number, mid[3] as number);
+      art.stroke({ width: 1, color: look.trim, alpha: 0.5 });
+    };
+    draw(1, 1);
+    return { g, show: (state) => draw(state?.panel?.face ?? 1, state?.panel?.lit ?? 1) };
+  }
+  if (look.shape === "fins") {
+    mount();
+    const body = outwardRect(hardpoint, 6, depth, CELL * 0.5);
+    g.poly(body).fill({ color: look.body }).stroke({ width: 1, color: look.trim });
+    const glow = new Graphics().poly(body).fill({ color: look.light ?? look.body });
+    glow.alpha = 0;
+    g.addChild(glow);
+    const fins = new Graphics();
+    for (const a of [-0.15, 0, 0.15]) {
+      const fin = outwardRect(hardpoint, 8, CELL * 0.55, 0);
+      const ox = f.along[0] * CELL * a;
+      const oy = f.along[1] * CELL * a;
+      fins.moveTo((fin[0] as number) + ox, (fin[1] as number) + oy).lineTo((fin[2] as number) + ox, (fin[3] as number) + oy);
+    }
+    fins.stroke({ width: 1, color: look.trim, alpha: 0.7 });
+    g.addChild(fins);
+    return { g, show: (state) => void (glow.alpha = (state?.glow ?? 0) * 0.85) };
+  }
+  if (look.shape === "plate") {
+    g.poly(outwardRect(hardpoint, 3, 5, CELL * 0.96)).fill({ color: look.body, alpha: 0.95 }).stroke({ width: 1, color: look.trim });
+    return { g, show: () => {} };
+  }
+  // A dish on a mast.
+  const tip = { x: f.x + f.out[0] * CELL * 0.45, y: f.y + f.out[1] * CELL * 0.45 };
+  g.moveTo(f.x, f.y).lineTo(tip.x, tip.y).stroke({ width: 2, color: look.trim });
+  g.circle(tip.x, tip.y, 7).fill({ color: look.body }).stroke({ width: 1.5, color: look.trim });
+  g.circle(tip.x, tip.y, 3).stroke({ width: 1, color: look.trim, alpha: 0.6 });
+  return { g, show: () => {} };
+}
+
+/**
+ * Equipment inside a module as rack and box faces (#269), each with a lamp:
+ * lit while it runs, blinking while a lab rack works, dark when off. A
+ * damaged one in red, crossed, as in the schematic.
+ */
+function drawRacks(station: Station, module: PlacedModule): { g: Graphics; lights: [number, (state: EquipmentState | undefined, blink: boolean) => void][] } {
+  const { left, top } = bounds(module);
+  const g = new Graphics();
+  const lights: [number, (state: EquipmentState | undefined, blink: boolean) => void][] = [];
+  module.slots.forEach((equipment, i) => {
+    const x = left + 5 + i * 9;
+    const y = top + 5;
+    if (equipment && isDamaged(station, module.id, i, "slot")) {
+      g.rect(x, y, 6, 6).fill({ color: palette.danger });
+      g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
+    } else if (equipment) {
+      const look = hardwareLook(equipment);
+      g.rect(x, y, 7, 7).fill({ color: look.body }).stroke({ width: 1, color: look.trim });
+      const lamp = new Graphics().rect(x + 4, y + 1.5, 2, 2).fill({ color: look.light ?? hardware.rackLight });
+      lamp.alpha = 0.15;
+      g.addChild(lamp);
+      lights.push([i, (state, blink) => void (lamp.alpha = state?.light === "on" || (state?.light === "blinking" && blink) ? 1 : 0.15)]);
+    } else g.rect(x + 0.5, y + 0.5, 6, 6).stroke({ width: 1, color: hardware.grey, alpha: 0.6 });
+  });
+  return { g, lights };
 }
 
 function portKey(port: PlacedPort): string {

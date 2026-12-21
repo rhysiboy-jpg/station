@@ -1,11 +1,12 @@
 // The Look (#267, #268): Earth behind the station and modules drawn as hardware
 // in the Illustrated look, the grid only while building, an overlay crossfading
 // to the schematic, the Look and Show labels settings, and a storm over a
-// launch site held for weather (#286), and the stars only at night (#290).
+// launch site held for weather (#286), the stars only at night (#290), and
+// equipment as hardware (#269).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { advance, applyCommand, createCampaign, createStation, saveStation, type Station } from "../src/sim";
-import { hardware, palette } from "../src/view/palette";
+import { advance, applyCommand, createCampaign, createStation, saveStation, type Command, type Station } from "../src/sim";
+import { hardware, network, palette } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
@@ -128,6 +129,46 @@ test("at low Earth detail, Earth is still drawn behind the station (#288)", asyn
   expect(near(low, palette.background, 3), `low detail ${hex(low)}`).toBe(false);
   // Much the same picture, only softer.
   expect(near(low, (high[0] << 16) | (high[1] << 8) | high[2], 40), `high ${hex(high)}, low ${hex(low)}`).toBe(true);
+});
+
+/** A sandbox station with solar panels and a radiator on a truss, and a lab of racks, at this tick. */
+async function equipped(page: Page, tick: number): Promise<void> {
+  const run = (s: Station, ...commands: Command[]) =>
+    commands.reduce((x, c) => {
+      const r = applyCommand(x, c);
+      if (!r.ok) throw new Error(r.message);
+      return r.station;
+    }, s);
+  const station = run(
+    createStation(),
+    { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 },
+    { type: "fit", moduleId: 2, mount: { kind: "hardpoint", index: 0 }, equipment: "solar-panel" },
+    { type: "fit", moduleId: 2, mount: { kind: "hardpoint", index: 1 }, equipment: "solar-panel" },
+    { type: "fit", moduleId: 2, mount: { kind: "hardpoint", index: 3 }, equipment: "radiator" },
+  );
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation({ ...station, tick })) });
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
+  await expect(view(page)).toHaveAttribute("data-earth-drawn", new RegExp(`^${tick}:`));
+  await page.waitForTimeout(300);
+}
+
+test("equipment is hardware: solar cells, not the power colour, dark in Eclipse (#269)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // The panel on the truss's south side stands in the cell below it: a spot on its cells, clear of the lines between them.
+  const panel = () => pixelAt(page, 3, 1, -10, -3);
+  await equipped(page, 100);
+  const day = await panel();
+  expect(near(day, hardware.solarCell, 30), `panel by day ${hex(day)}`).toBe(true);
+  expect(near(day, network.power, 60), `panel by day ${hex(day)}`).toBe(false);
+  await equipped(page, 1000);
+  const night = await panel();
+  expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day) * 0.6);
+  // The schematic keeps the network colour.
+  await (await menu(page)).locator("#look").selectOption("schematic");
+  await page.mouse.move(5, 450);
+  await expect.poll(async () => near(await panel(), network.power, 30)).toBe(true);
 });
 
 /** Points of light in the strip of sky above the limb: pixels clearly brighter than the sky round them. */

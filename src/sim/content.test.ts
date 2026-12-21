@@ -3,6 +3,7 @@
 // part genuinely needs to break one, change the rule in the doc first, then here.
 import { describe, expect, it } from "vitest";
 import { SPONSOR_WORDS } from "./templates";
+import { hardwareLook } from "../view/equipmentLook";
 import { moduleLook } from "../view/moduleLook";
 import { colourDistance, LOOK_DISTANCE, reservedColours } from "../view/palette";
 import {
@@ -13,6 +14,7 @@ import {
   SECONDS_PER_TICK,
   TICKS_PER_ORBIT,
   type EquipmentType,
+  type EquipmentTypeId,
   type ModuleType,
   type ModuleTypeId,
   type PortDefinition,
@@ -217,6 +219,14 @@ describe.each(modules)("module %s", (id, type) => {
 });
 
 describe.each(equipment)("equipment %s", (_id, type) => {
+  it("E13: has a hardware look, from its role and where it mounts, in no reserved colour", () => {
+    const look = hardwareLook(_id as EquipmentTypeId);
+    expect(look.shape).toBeTruthy();
+    for (const colour of [look.body, look.trim, ...(look.light === undefined ? [] : [look.light])]) {
+      for (const r of reservedColours) expect(colourDistance(colour, r), `${colour.toString(16)} near ${r.toString(16)}`).toBeGreaterThanOrEqual(LOOK_DISTANCE);
+    }
+  });
+
   it("E1: has exactly one role", () => {
     expect(() => roleOf(type)).not.toThrow();
   });
