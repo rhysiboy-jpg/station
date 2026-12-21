@@ -2,8 +2,10 @@
 // each, standing in their module, at the part while they work a job, or out
 // along the hull on a spacewalk. Placed, never walking. Pure: read from the
 // station's crew and its job queue, with no Pixi.
-import { hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, rolesRun, scientistsIn, stationReadings, type JobReport, type ModuleId, type PlacedModule, type Station } from "../sim";
-import { bounds, CELL, bunkRects, edgeFrame, slotRect, tankRects, type Point } from "./geometry";
+import { hardpointsOf, MODULE_TYPES, rolesRun, scientistsIn, stationReadings, type JobReport, type ModuleId, type PlacedModule, type Station } from "../sim";
+import { bounds, CELL, edgeFrame, type Point } from "./geometry";
+import { fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
+import { moduleLook } from "./moduleLook";
 
 export interface CrewFigure extends Point {
   /** The module they stand in, or are working on from outside. */
@@ -39,59 +41,50 @@ const SPACEWALK_APART = 9;
 
 /**
  * The places in a module where a figure can stand: a grid inside the hull,
- * clear of its racks, its airlock's mark and its name.
+ * clear of its fittings, its airlock's mark and its name.
  */
 export function standingSpots(module: PlacedModule): Point[] {
   const type = MODULE_TYPES[module.type];
   if (!type.pressurised) return [];
+  const { w, h } = hullSize(module.type);
   const { left, top, width, height } = bounds(module);
-  const columns = Math.floor((width - EDGE * 2) / PITCH_X) + 1;
-  const rows = Math.floor((height - EDGE * 2) / PITCH_Y) + 1;
+  const turned = module.rotation % 180 !== 0;
+  // A figure is widest left to right on screen, whichever way the module is turned.
+  const [pitchX, pitchY] = turned ? [PITCH_Y, PITCH_X] : [PITCH_X, PITCH_Y];
+  const [halfX, halfY] = turned ? [HALF_DEPTH, HALF_WIDTH] : [HALF_WIDTH, HALF_DEPTH];
+  const columns = Math.floor((w - EDGE * 2) / pitchX) + 1;
+  const rows = Math.floor((h - EDGE * 2) / pitchY) + 1;
   // Spread to fill the module, so the first and last stand by its walls.
   const at = (i: number, n: number, length: number) => (n > 1 ? EDGE + ((length - EDGE * 2) * i) / (n - 1) : length / 2);
-  // The name's plate, along the module's long side.
-  const vertical = height > width;
-  const name = { along: (type.short.length * 7 + 4) / 2, across: 5 };
-  const label = vertical ? { x: name.across, y: name.along } : { x: name.along, y: name.across };
-  // In a module one cell across there's no room to spare: the plate, drawn on top, may cover a figure's edge.
-  const gap = Math.min(width, height) > CELL ? 2 : -2;
-  const fittings = [...module.slots.map((_, i) => slotRect(module, i)), ...bunkRects(module), ...tankRects(module)];
-  const broad = isSpacecraft(module.type) ? (portsOf(module)[0]?.side ?? "east") : undefined;
+  // The name, along the module's long side on screen.
+  const name = { along: (type.short.length * 7) / 2, across: 5 };
+  const label = height > width ? { x: name.across, y: name.along } : { x: name.along, y: name.across };
+  // In a one-cell module there's no room to spare: a figure's edge may touch the name.
+  const gap = Math.max(width, height) > CELL ? 2 : -2;
+  const fittings = fittingsOf(module.type).filter((f) => !f.open);
+  const craft = moduleLook(module.type).silhouette === "craft";
 
   const spots: Point[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
-      const x = at(c, columns, width);
-      const y = at(r, rows, height);
-      const reach = 1;
-      if (fittings.some((f) => left + x + HALF_WIDTH - reach > f.x && left + x - HALF_WIDTH + reach < f.x + f.w && top + y + HALF_DEPTH - reach > f.y && top + y - HALF_DEPTH + reach < f.y + f.h)) continue;
-      if (Math.abs(x - width / 2) < label.x + HALF_WIDTH + gap && Math.abs(y - height / 2) < label.y + HALF_DEPTH + gap) continue;
-      if (broad && !insideCapsule(x, y, width, height, broad)) continue;
-      spots.push({ x: left + x, y: top + y });
+      const x = at(c, columns, w);
+      const y = at(r, rows, h);
+      if (fittings.some((f) => x + halfX - 1 > f.x && x - halfX + 1 < f.x + f.w && y + halfY - 1 > f.y && y - halfY + 1 < f.y + f.h)) continue;
+      if (craft && Math.abs(y - h / 2) + halfY - 1 > (h / 2) * (1 - 0.44 * (1 - x / w))) continue;
+      const spot = toGrid(module, { x, y });
+      if (type.airlock && spot.x + HALF_WIDTH > left + width - 14 && spot.y - HALF_DEPTH < top + 13) continue;
+      if (Math.abs(spot.x - left - width / 2) < label.x + HALF_WIDTH + gap && Math.abs(spot.y - top - height / 2) < label.y + HALF_DEPTH + gap) continue;
+      spots.push(spot);
     }
   }
   return spots;
-}
-
-/** Whether a figure fits in a capsule here: it tapers by 22% a side, away from its docking port. */
-function insideCapsule(x: number, y: number, width: number, height: number, broad: "north" | "east" | "south" | "west"): boolean {
-  const across = broad === "east" || broad === "west";
-  const along = across ? x / width : y / height;
-  const taper = broad === "east" || broad === "south" ? 1 - along : along;
-  const size = across ? height : width;
-  const from = across ? y : x;
-  const inset = size * 0.22 * taper + (across ? HALF_DEPTH - 1 : HALF_WIDTH - 1);
-  return from >= inset && from <= size - inset;
 }
 
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** The part an inside job is worked at: its slot's rack, the fire's flames, or the middle of the module. */
 function partOf(module: PlacedModule, job: JobReport): Point {
-  if (job.mount?.kind === "slot") {
-    const r = slotRect(module, job.mount.index);
-    return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
-  }
+  if (job.mount?.kind === "slot") return rackCentre(module, job.mount.index);
   const { left, top, width, height } = bounds(module);
   if (job.kind === "fight-fire") return { x: left + 12, y: top + height - 12 };
   return { x: left + width / 2, y: top + height / 2 };

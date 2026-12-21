@@ -3,7 +3,7 @@
 // existing job is drawn right with no change here. Pure: no Pixi. In the
 // Illustrated look (#269), equipment is hardware, and its state follows the
 // station's readings.
-import { EQUIPMENT_TYPES, primaryRole, type EquipmentRole, type EquipmentTypeId } from "../sim";
+import { EQUIPMENT_TYPES, primaryRole, type EquipmentRole, type EquipmentType, type EquipmentTypeId } from "../sim";
 import { hardware, network } from "./palette";
 
 export interface EquipmentLook {
@@ -49,19 +49,41 @@ export function equipmentLook(id: EquipmentTypeId): EquipmentLook {
  */
 export interface HardwareLook {
   shape: EquipmentLook["shape"] | "rack";
+  /**
+   * What tells it from others of its shape. Outside: a Prototype panel or
+   * radiator that rolls or folds out, a flat array rather than a dish, a dish
+   * across two hardpoints. Inside: what the rack's face shows.
+   */
+  style?: "roll-out" | "array" | "wide" | RackFace;
   body: number;
   trim: number;
   /** The light it shows when working: a radiator's glow, a rack's lamp. */
   light?: number;
 }
 
+/** Battery cells, air vents, a water drum, experiment drawers, storage blades, a treadmill, or a plain box. */
+export type RackFace = "cells" | "vents" | "drum" | "drawers" | "blades" | "treadmill" | "box";
+
+const FACE: Partial<Record<EquipmentRole, RackFace>> = {
+  "stores-power": "cells",
+  "makes-air": "vents",
+  "recycles-water": "drum",
+  "makes-data": "drawers",
+  "stores-data": "blades",
+  "keeps-fit": "treadmill",
+};
+
 export function hardwareLook(id: EquipmentTypeId): HardwareLook {
-  if (EQUIPMENT_TYPES[id].mount === "internal") return { shape: "rack", body: hardware.rackFace, trim: hardware.grey, light: hardware.rackLight };
+  const type = EQUIPMENT_TYPES[id] as EquipmentType;
+  const role = primaryRole(id);
+  if (type.mount === "internal") return { shape: "rack", style: (role && FACE[role]) ?? "box", body: hardware.rackFace, trim: hardware.grey, light: hardware.rackLight };
   const { shape } = equipmentLook(id);
-  if (shape === "panel") return { shape, body: hardware.solarCell, trim: hardware.grey };
-  if (shape === "fins") return { shape, body: hardware.radiatorPanel, trim: hardware.grey, light: hardware.radiatorGlow };
+  const rolled = type.prototype ? { style: "roll-out" as const } : {};
+  if (shape === "panel") return { shape, ...rolled, body: hardware.solarCell, trim: hardware.grey };
+  if (shape === "fins") return { shape, ...rolled, body: hardware.radiatorPanel, trim: hardware.grey, light: hardware.radiatorGlow };
   if (shape === "plate") return { shape, body: hardware.grey, trim: hardware.steel };
-  return { shape, body: hardware.blanket, trim: hardware.steel };
+  const style = type.spans === 2 ? { style: "wide" as const } : role === "answers-disinformation" ? { style: "array" as const } : {};
+  return { shape, ...style, body: hardware.blanket, trim: hardware.steel };
 }
 
 /**

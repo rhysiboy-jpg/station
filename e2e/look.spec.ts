@@ -27,9 +27,10 @@ async function at(page: Page, tick: number): Promise<void> {
   if ((await view(page).getAttribute("data-look")) === "illustrated") await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
 }
 
-/** An empty spot well away from the station, and the core node's hull, clear of its label and details. */
+/** An empty spot well away from the station, the core node's hull where it's cut through, and its deck, clear of its label and rack. */
 const empty = (page: Page) => pixelAt(page, 3, -4);
-const station = (page: Page) => pixelAt(page, 0, 0, -10, 12);
+const station = (page: Page) => pixelAt(page, 0, 0, -16, 10);
+const deck = (page: Page) => pixelAt(page, 0, 0, -10, 12);
 const brightness = (rgb: Rgb) => rgb[0] + rgb[1] + rgb[2];
 
 test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the plain grid", async ({ page }) => {
@@ -37,13 +38,15 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   await expect(view(page)).toHaveAttribute("data-look", "illustrated");
   const day = await empty(page);
   const core = await station(page);
+  const room = await deck(page);
   expect(near(day, palette.background, 3), `behind the station ${hex(day)}`).toBe(false);
 
-  // In Eclipse the backdrop darkens; the station is drawn the same over it.
+  // In Eclipse the backdrop and the hull darken, and the rooms light up (#270).
   await at(page, 1000);
   const night = await empty(page);
   expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day));
-  expect(await station(page)).toEqual(core);
+  expect(brightness(await station(page))).toBeLessThan(brightness(core) * 0.75);
+  expect(brightness(await deck(page))).toBeGreaterThan(brightness(room) * 1.1);
 
   // The station is hardware: the core node's hull is thermal blanket.
   expect(near(core, hardware.blanket, 30), `core node hull ${hex(core)}`).toBe(true);
@@ -53,7 +56,7 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const plain = await empty(page);
   expect(near(plain, palette.background, 3), `schematic ${hex(plain)}`).toBe(true);
-  const blueprint = await station(page);
+  const blueprint = await deck(page);
   expect(near(blueprint, palette.moduleFill, 30), `schematic core node ${hex(blueprint)}`).toBe(true);
 });
 

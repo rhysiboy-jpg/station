@@ -4,7 +4,8 @@
 import { describe, expect, it } from "vitest";
 import { applyCommand, createCampaign, createStation, crewMembers, facingCell, hardpointsOf, MODULE_TYPES, type Command, type EquipmentTypeId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { crewScene, standingSpots, type CrewFigure } from "./crewLook";
-import { bounds, CELL, slotRect } from "./geometry";
+import { bounds, CELL } from "./geometry";
+import { rackCentre } from "./interior";
 import { colourDistance, hardware, LOOK_DISTANCE, reservedColours } from "./palette";
 import { stationDrawKey } from "./stationView";
 
@@ -62,10 +63,11 @@ describe("crew figures (#270)", () => {
     expect(figures).toHaveLength(crewMembers(s).length);
     const working = figures.filter((f) => f.jobId !== undefined);
     expect(working).toHaveLength(1);
-    const rack = slotRect(module(s, HABITAT), 2);
+    const rack = rackCentre(module(s, HABITAT), 2);
     expect(working[0]!.moduleId).toBe(HABITAT);
     expect(Math.hypot(working[0]!.x - rack.x, working[0]!.y - rack.y)).toBeLessThan(CELL / 2);
-    expect(Math.sin(working[0]!.facing)).toBeLessThan(0); // up, towards the rack
+    // Towards the rack.
+    expect(Math.cos(working[0]!.facing - Math.atan2(rack.y - working[0]!.y, rack.x - working[0]!.x))).toBeGreaterThan(0.7);
   });
 
   it("go to the job's module when it isn't the one they live in", () => {
