@@ -622,8 +622,8 @@ async function start(): Promise<void> {
     if (intent.hint) hint(intent.hint.text, intent.hint.bad ?? false);
     else if (!tool) hint("");
     if (dockPreview) top.addChild(drawGhost(dockPreview, true));
-    // Crew outside on spacewalks.
-    for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
+    // Crew outside on spacewalks, in the schematic; the Illustrated look draws its own crew (#270).
+    if (!drawsIllustrated(options)) for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
     renderReadout();
   };
 

@@ -21,19 +21,19 @@ import {
 } from "../sim";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
+import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
+import { bounds, CELL, edgeFrame, MODULE_INSET, slotCorner } from "./geometry";
 import { moduleLook } from "./moduleLook";
 import { drawIllustratedModule } from "./moduleView";
 import { hardware, levelColour, palette } from "./palette";
 
-/** Size of one grid cell in screen pixels. */
-export const CELL = 48;
+export { CELL };
 
 const PORT_LENGTH = 16;
 const PORT_DEPTH = 5;
 /** Radius of a docking port's ring, which stands just out from the edge. */
 const DOCKING_RING = 6;
-const MODULE_INSET = 6;
 const MAJOR_EVERY = 4;
 const FONT = "ui-monospace, Menlo, Consolas, monospace";
 
@@ -131,6 +131,8 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.showFreeHardpoints === true,
     options.travel ?? null,
     drawsIllustrated(options),
+    // The Illustrated look's crew (#270): who stands where changes as crew move and jobs start and finish.
+    drawsIllustrated(options) ? crewKey(station) : null,
     round(options.labels ?? 1),
     // Only what's drawn of each status, its ring: a warning's readings move every tick and would redraw it all (#228).
     Object.entries(options.status ?? {}).map(([id, st]) => [id, st.level, st.offline]),
@@ -158,6 +160,8 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   }
 
   const illustrated = drawsIllustrated(options);
+  // Crew as figures (#270): under each module's label and warnings, which must stay readable.
+  const crew: CrewScene | undefined = illustrated ? crewScene(station) : undefined;
   // Hardware that shows its state (#269): set each frame from the readings, not drawn again.
   const live: { id: string; show: (state: EquipmentState | undefined, blink: boolean) => void }[] = [];
   for (const module of station.modules) {
@@ -180,6 +184,8 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       layer.addChild(ring);
     }
     layer.addChild(body);
+    const inside = crew?.figures.filter((f) => f.moduleId === module.id && !f.outside) ?? [];
+    if (inside.length > 0) layer.addChild(drawCrew(inside));
     const pressure = options.pressure?.[module.id];
     if (pressure) layer.addChild(drawPressureGauge(module, pressure.share, levelColour(pressure.level, palette.portJoined)));
     const wait = options.waits?.find((w) => w.moduleId === module.id);
@@ -234,6 +240,13 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       layer.addChild(label);
     }
   }
+  for (const { moduleId, people } of crew?.crowded ?? []) {
+    const module = station.modules.find((m) => m.id === moduleId);
+    if (module) layer.addChild(drawCrowd(module, people));
+  }
+  // Crew out on spacewalks, over the hull and what's mounted on it.
+  const outside = crew?.figures.filter((f) => f.outside) ?? [];
+  if (outside.length > 0) layer.addChild(drawCrew(outside));
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   return {
     layer,
@@ -288,20 +301,6 @@ export function drawEquipmentGhost(hardpoint: PlacedPort, equipment: EquipmentTy
 export function drawModuleOutline(placement: Placement, colour: number): Graphics {
   const { left, top, width, height } = bounds(placement);
   return new Graphics().roundRect(left - 3, top - 3, width + 6, height + 6, 8).stroke({ width: 2, color: colour });
-}
-
-function bounds(placement: Placement) {
-  const cells = footprintOf(placement);
-  const xs = cells.map((c) => c.x);
-  const ys = cells.map((c) => c.y);
-  const left = Math.min(...xs) * CELL + MODULE_INSET;
-  const top = Math.min(...ys) * CELL + MODULE_INSET;
-  return {
-    left,
-    top,
-    width: (Math.max(...xs) + 1) * CELL - MODULE_INSET - left,
-    height: (Math.max(...ys) + 1) * CELL - MODULE_INSET - top,
-  };
 }
 
 function drawModuleBody(placement: Placement, tint: number | undefined, outlineOnly: boolean): Graphics {
@@ -420,11 +419,9 @@ export function moduleFigure(
 
 /** Internal slots as a row of small pips along the module's top-left edge; a damaged one (#158, #225) in red, crossed. */
 function drawSlots(station: Station, module: PlacedModule): Graphics {
-  const { left, top } = bounds(module);
   const g = new Graphics();
   module.slots.forEach((equipment, i) => {
-    const x = left + 5 + i * 9;
-    const y = top + 5;
+    const { x, y } = slotCorner(module, i);
     if (equipment && isDamaged(station, module.id, i, "slot")) {
       g.rect(x, y, 6, 6).fill({ color: palette.danger });
       g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
@@ -432,20 +429,6 @@ function drawSlots(station: Station, module: PlacedModule): Graphics {
     else g.rect(x + 0.5, y + 0.5, 5, 5).stroke({ width: 1, color: palette.hardpointFree });
   });
   return g;
-}
-
-/** Point on the module's outer edge for a port or hardpoint, plus outward and along directions. */
-function edgeFrame(point: PlacedPort) {
-  const cx = point.x * CELL + CELL / 2;
-  const cy = point.y * CELL + CELL / 2;
-  const edge = CELL / 2 - MODULE_INSET;
-  const out = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[point.side] as [number, number];
-  return {
-    x: cx + out[0] * edge,
-    y: cy + out[1] * edge,
-    out,
-    along: [-out[1], out[0]] as [number, number],
-  };
 }
 
 /** A rectangle starting `from` px outward from the edge, `depth` deep and `span` wide. */
@@ -774,12 +757,10 @@ function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId): { g: G
  * damaged one in red, crossed, as in the schematic.
  */
 function drawRacks(station: Station, module: PlacedModule): { g: Graphics; lights: [number, (state: EquipmentState | undefined, blink: boolean) => void][] } {
-  const { left, top } = bounds(module);
   const g = new Graphics();
   const lights: [number, (state: EquipmentState | undefined, blink: boolean) => void][] = [];
   module.slots.forEach((equipment, i) => {
-    const x = left + 5 + i * 9;
-    const y = top + 5;
+    const { x, y } = slotCorner(module, i);
     if (equipment && isDamaged(station, module.id, i, "slot")) {
       g.rect(x, y, 6, 6).fill({ color: palette.danger });
       g.moveTo(x - 1, y - 1).lineTo(x + 7, y + 7).moveTo(x + 7, y - 1).lineTo(x - 1, y + 7).stroke({ width: 1.5, color: palette.danger });
@@ -799,9 +780,69 @@ function portKey(port: PlacedPort): string {
   return `${port.x},${port.y},${port.side}`;
 }
 
+/** What each figure wears: its clothes and its shoulder patch. Visitors have no patch. */
+const CREW_WEAR: Record<CrewFigure["wears"], { clothes: number; patch?: number }> = {
+  general: { clothes: hardware.crewClothes, patch: hardware.patchGeneral },
+  scientist: { clothes: hardware.crewClothes, patch: hardware.patchScientist },
+  engineer: { clothes: hardware.crewClothes, patch: hardware.patchEngineer },
+  civilian: { clothes: hardware.civilian },
+};
+
+/**
+ * Crew as small figures from above (#270): shoulders, head, and arms reaching
+ * the way they face, with a patch in their role's colour. Outside, a white
+ * suit with a dark visor, on a tether.
+ */
+function drawCrew(figures: CrewFigure[]): Graphics {
+  const g = new Graphics();
+  for (const f of figures) {
+    const { clothes, patch } = CREW_WEAR[f.wears];
+    const cos = Math.cos(f.facing);
+    const sin = Math.sin(f.facing);
+    // Ahead of the figure and to its right, in grid space.
+    const at = (ahead: number, right: number): [number, number] => [f.x + cos * ahead - sin * right, f.y + sin * ahead + cos * right];
+    const box = (ahead: number, right: number, depth: number, width: number): number[] =>
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, r]) => at(ahead + (a! * depth) / 2, right + (r! * width) / 2));
+    const body = f.outside ? hardware.spacesuit : clothes;
+    const edge = { width: 0.8, color: hardware.steel, join: "round" as const };
+    if (f.outside) g.moveTo(...at(-4, 0)).lineTo(...at(SPACEWALK_REACH + 1, 0)).stroke({ width: 0.8, color: hardware.grey });
+    for (const side of [-1, 1]) g.poly(box(2.6, side * 4.2, 5, 2.2)).fill(body).stroke(edge);
+    g.poly(box(0, 0, 4.6, 11)).fill(body).stroke(edge);
+    // A life-support pack behind.
+    if (f.outside) g.poly(box(-3.2, 0, 3, 7)).fill(hardware.grey).stroke(edge);
+    if (patch !== undefined) g.poly(box(0, 3.9, 3.6, 2.8)).fill(patch);
+    g.circle(...at(0.4, 0), 2.7).fill(f.outside ? hardware.spacesuit : hardware.hair).stroke(edge);
+    if (f.outside) g.circle(...at(1.5, 0), 1.6).fill(hardware.glass);
+  }
+  g.label = "Crew";
+  return g;
+}
+
+/** A module too full for figures (#270): how many people are in it, beside a head and shoulders. */
+function drawCrowd(module: PlacedModule, people: number): Container {
+  const { left, top, width, height } = bounds(module);
+  const group = new Container();
+  const count = new Text({ text: String(people), style: { fontFamily: FONT, fontSize: 9, fill: hardware.plateText } });
+  const w = count.width + 14;
+  const h = 11;
+  const plate = new Graphics()
+    .roundRect(0, 0, w, h, 2)
+    .fill({ color: hardware.plate, alpha: 0.9 })
+    .circle(6, 3.6, 2)
+    .roundRect(3, 6, 6, 3.6, 1.5)
+    .fill(hardware.plateText);
+  count.anchor.set(0, 0.5);
+  count.position.set(11, h / 2);
+  group.addChild(plate, count);
+  group.position.set(left + width - w - 2, top + height - h - 1);
+  group.label = "Crew count";
+  return group;
+}
+
 /**
  * A crew member outside on a spacewalk, at the cell the hardpoint faces: a
- * small suited figure, drawn in the label colour (crew aren't a network).
+ * small suited figure, drawn in the label colour (crew aren't a network). The
+ * schematic's; the Illustrated look draws its own (#270).
  */
 export function drawSpacewalker(cell: { x: number; y: number }): Graphics {
   const cx = cell.x * CELL + CELL / 2;

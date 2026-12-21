@@ -2,10 +2,12 @@
 // in the Illustrated look, the grid only while building, an overlay crossfading
 // to the schematic, the Look and Show labels settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
-// equipment as hardware (#269).
+// equipment as hardware (#269), and crew as figures (#270).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, applyCommand, createCampaign, createStation, saveStation, type Command, type Station } from "../src/sim";
+import { crewScene, type CrewFigure } from "../src/view/crewLook";
+import { CELL } from "../src/view/geometry";
 import { hardware, network, palette } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
@@ -169,6 +171,55 @@ test("equipment is hardware: solar cells, not the power colour, dark in Eclipse 
   await (await menu(page)).locator("#look").selectOption("schematic");
   await page.mouse.move(5, 450);
   await expect.poll(async () => near(await panel(), network.power, 30)).toBe(true);
+});
+
+/** A campaign with a scientist and engineers aboard, one of them fitting a rack, and visitors in their capsule (#270). */
+function crewed(): Station {
+  const start = createCampaign(1);
+  const modules = start.modules.map((m) =>
+    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "crew-vehicle" ? { ...m, crew: 0, visitors: 3 } : m,
+  );
+  const campaign = { ...start.campaign!, roles: { scientists: 2, chosen: true }, cargo: { ...start.campaign!.cargo, equipment: { "data-storage": 1, antenna: 1 } } };
+  const habitat = modules.find((m) => m.type === "habitat")!.id;
+  const commands: Command[] = [
+    { type: "queue-install", moduleId: habitat, mount: { kind: "slot", index: 2 }, equipment: "data-storage" },
+    { type: "queue-install", moduleId: habitat, mount: { kind: "hardpoint", index: 0 }, equipment: "antenna" },
+  ];
+  return commands.reduce((s: Station, c) => {
+    const r = applyCommand(s, c);
+    if (!r.ok) throw new Error(r.message);
+    return r.station;
+  }, { ...start, modules, campaign });
+}
+
+test("crew are figures in their modules, at their jobs and outside, and the schematic has none (#270)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const station = crewed();
+  const figures = crewScene(station).figures;
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
+  await page.waitForTimeout(300);
+
+  // Each figure's shoulders, just off its head to its left, clear of the patch on its right.
+  const clothes = (f: CrewFigure) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.sin(f.facing) * 4, f.y - CELL / 2 - Math.cos(f.facing) * 4);
+  const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
+  const seen = { crew: 0, civilian: 0, suit: 0 };
+  for (const f of figures) {
+    const kind = f.outside ? "suit" : f.wears === "civilian" ? "civilian" : "crew";
+    const pixel = await clothes(f);
+    expect(near(pixel, worn[kind], 40), `${kind} at ${f.x},${f.y}: ${hex(pixel)}`).toBe(true);
+    seen[kind]++;
+  }
+  expect(seen).toEqual({ crew: 2, civilian: 3, suit: 2 });
+
+  // The schematic draws no figures in its modules.
+  await (await menu(page)).locator("#look").selectOption("schematic");
+  await page.mouse.move(5, 450);
+  const inside = figures.find((f) => !f.outside)!;
+  await expect.poll(async () => near(await clothes(inside), hardware.crewClothes, 40)).toBe(false);
 });
 
 /** Points of light in the strip of sky above the limb: pixels clearly brighter than the sky round them. */
