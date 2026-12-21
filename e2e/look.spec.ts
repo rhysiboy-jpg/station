@@ -102,8 +102,9 @@ test("the grid shows only while building, and always under an overlay", async ({
   await expect(view(page)).toHaveAttribute("data-look", "illustrated");
 });
 
-test("Look and Show labels are kept in this browser across a reload", async ({ page }) => {
+test("Look, Earth detail and Show labels are kept in this browser across a reload", async ({ page }) => {
   const settings = await menu(page);
+  await settings.locator("#earth-detail").selectOption("low");
   await settings.locator("#look").selectOption("schematic");
   await settings.getByLabel("Show labels").uncheck();
   await page.reload();
@@ -111,7 +112,22 @@ test("Look and Show labels are kept in this browser across a reload", async ({ p
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const again = await menu(page);
   await expect(again.locator("#look")).toHaveValue("schematic");
+  await expect(again.locator("#earth-detail")).toHaveValue("low");
   await expect(again.getByLabel("Show labels")).not.toBeChecked();
+});
+
+test("at low Earth detail, Earth is still drawn behind the station (#288)", async ({ page }) => {
+  await at(page, 100);
+  const high = await empty(page);
+  const settings = await menu(page);
+  await settings.locator("#earth-detail").selectOption("low");
+  await settings.locator("summary").click();
+  await page.mouse.move(5, 450);
+  await page.waitForTimeout(300);
+  const low = await empty(page);
+  expect(near(low, palette.background, 3), `low detail ${hex(low)}`).toBe(false);
+  // Much the same picture, only softer.
+  expect(near(low, (high[0] << 16) | (high[1] << 8) | high[2], 40), `high ${hex(high)}, low ${hex(low)}`).toBe(true);
 });
 
 /**

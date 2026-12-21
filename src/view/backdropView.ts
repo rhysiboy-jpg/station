@@ -13,8 +13,9 @@
 // thunderstorm over its site, with lightning (#286).
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
-// drawn into a texture at the screen's pixel density (#288), only when the
-// clock has moved it, and that texture is shown. Paused, it costs one sprite.
+// drawn into a texture, at the screen's pixel density or at half size as the
+// Earth detail setting says (#288), only when the clock has moved it, and
+// that texture is shown. Paused, it costs one sprite.
 import { Assets, Container, Geometry, Mesh, RenderTexture, Shader, Sprite, Texture, type Renderer } from "pixi.js";
 import dayUrl from "../assets/earth/day.jpg";
 import nightUrl from "../assets/earth/night.jpg";
@@ -28,17 +29,21 @@ import { DRIFT_ORBITS, WIND } from "./weather";
 export interface BackdropView {
   layer: Container;
   /** Shows the backdrop for this moment on a screen this size. */
-  /** `steady`: reduced motion, so lightning glows steadily instead of flashing. */
-  update(backdrop: Backdrop, width: number, height: number, steady?: boolean): void;
+  /**
+   * `steady`: reduced motion, so lightning glows steadily instead of flashing.
+   * `detail`: high draws at the screen's pixel density, low at half size (#288).
+   */
+  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: "high" | "low"): void;
   /** Earth's pictures have loaded and it has been drawn: until then nothing is drawn behind the station. */
   ready(): boolean;
 }
 
 /**
- * The globe is drawn at the screen's own pixel density (#288), up to this:
- * past it the extra pixels cost more than they show.
+ * At high Earth detail the globe is drawn at the screen's own pixel density
+ * (#288), up to this; at low, at this share of the screen's size, then
+ * stretched, for slower graphics.
  */
-const MAX_DENSITY = 1;
+const DENSITY = { high: 2, low: 0.5 } as const;
 /** Fine cloud detail: so many cells a degree, finer than the cloud map's 0.18 degrees a pixel. */
 const CLOUD_DETAIL = 6;
 /** How high the station looks down from, in Earth radii: higher than a real station's 400 km, so the pictures stay sharp enough. */
@@ -379,9 +384,9 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   return {
     layer,
     ready: () => drawnKey !== "",
-    update(b, width, height, steady = false) {
+    update(b, width, height, steady = false, detail = "high") {
       if (!ready) return;
-      const density = Math.min(renderer.resolution, MAX_DENSITY);
+      const density = Math.min(renderer.resolution, DENSITY[detail]);
       const w = Math.max(1, Math.round(width * density));
       const h = Math.max(1, Math.round(height * density));
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
