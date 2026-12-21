@@ -11,6 +11,8 @@
     "test": "vitest run --pool=threads --no-isolate",
     "test:watch": "vitest",
     "test:slow": "SLOW=1 vitest run slow.test",
+    "test:slow:compare": "node bench/slowBaseline.mjs",
+    "test:slow:baseline": "node bench/slowBaseline.mjs --update",
     "test:all": "SLOW=1 vitest run",
     "check": "npm run typecheck && npm run test:all && npm run e2e",
     "typecheck": "tsc -p tsconfig.sim.json && tsc -p tsconfig.json",

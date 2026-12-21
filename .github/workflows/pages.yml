@@ -1,8 +1,11 @@
 name: Deploy to GitHub Pages
 
 # Needs Settings > Pages > Build and deployment > Source set to "GitHub Actions".
+# Deploys once CI has passed on main, so the tests aren't run a second time.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -17,15 +20,19 @@ concurrency:
 
 jobs:
   build:
+    # Only after CI passed on a push to main (or when started by hand).
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The commit CI tested, not whatever main is by now.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run test:all
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with:
