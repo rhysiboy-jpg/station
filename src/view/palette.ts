@@ -81,6 +81,18 @@ export const hardware = {
   windowLight: 0xf1ead8,
   /** The glazing of a Greenhouse, lit by its grow lights: a muted violet clear of the docking pink and the data violet. */
   growGlow: 0xb86fb0,
+  /** Solar cells (#269): deep navy, darker than the power network's cyan and the water network's blue. */
+  solarCell: 0x22365e,
+  /** Solar cells in Eclipse: all but black. */
+  solarDark: 0x0e1522,
+  /** Radiator panels: white, to shed heat. */
+  radiatorPanel: 0xeef1f4,
+  /** A radiator dumping heat: a soft warm glow, kept clear of the heat network's orange and the warnings. */
+  radiatorGlow: 0xf2a98c,
+  /** The faces of racks and boxes inside a module. */
+  rackFace: 0x2c333c,
+  /** The light on a running rack or box: a pale mint, far from the air network's green. */
+  rackLight: 0xc8ecdc,
   /** Label plates. */
   plate: 0x1c242e,
   plateText: 0xd6dde6,
