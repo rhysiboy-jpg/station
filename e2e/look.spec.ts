@@ -170,16 +170,17 @@ function stormSave(difficulty: "standard" | "easy"): string {
   return saveStation(advance(ordered.station, 4972 - ordered.station.tick));
 }
 
-/** The backdrop round Wallops, as raw pixels. */
-async function overWallops(page: Page, file: string): Promise<Buffer> {
+/** The backdrop round Wallops, as raw pixels, clear of the panels (which blur what's behind them). */
+async function overWallops(page: Page, file: string, storms: number): Promise<Buffer> {
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
   await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
   await page.mouse.move(5, 300);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
-  // The backdrop is redrawn for this moment within a frame or a few, sooner or
-  // later as the graphics allow: wait until the picture stops changing.
-  const shot = async () => PNG.sync.read(await page.screenshot({ clip: { x: 240, y: 350, width: 120, height: 100 } })).data;
+  // Drawn for this save's moment, with its storm or none...
+  await expect(view(page)).toHaveAttribute("data-earth-drawn", `4972:${storms}`, { timeout: 15_000 });
+  // ...and on screen: wait until the picture stops changing.
+  const shot = async () => PNG.sync.read(await page.screenshot({ clip: { x: 290, y: 350, width: 80, height: 100 } })).data;
   let last = await shot();
   for (let tries = 0; tries < 20; tries++) {
     await page.waitForTimeout(250);
@@ -192,8 +193,8 @@ async function overWallops(page: Page, file: string): Promise<Buffer> {
 
 test("a launch scrubbed for weather has a storm over its site, and a clear launch none (#286)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  const clear = await overWallops(page, stormSave("easy"));
-  const stormy = await overWallops(page, stormSave("standard"));
+  const clear = await overWallops(page, stormSave("easy"), 0);
+  const stormy = await overWallops(page, stormSave("standard"), 1);
   const changed = (a: Buffer, b: Buffer) => {
     let n = 0;
     for (let i = 0; i < a.length; i += 4) {
@@ -206,6 +207,6 @@ test("a launch scrubbed for weather has a storm over its site, and a clear launc
   // again shows none of it. (Not byte for byte: the graphics may round a few
   // pixels differently from one drawing to the next.)
   expect(changed(clear, stormy), "pixels changed by the storm").toBeGreaterThan(clear.length / 4 / 5);
-  const again = await overWallops(page, stormSave("easy"));
+  const again = await overWallops(page, stormSave("easy"), 0);
   expect(changed(clear, again), "pixels changed when the same clear moment is drawn again").toBeLessThan(clear.length / 4 / 100);
 });
