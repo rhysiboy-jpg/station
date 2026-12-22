@@ -142,6 +142,23 @@ describe("the tourists' ship", () => {
     expect(campaign(docked).news.some((n) => n.text.startsWith("The tourists' spacecraft has docked: 4 visitors are aboard."))).toBe(true);
   });
 
+  it("is their own, 3 cells long, and older saves, where it was an escape vehicle, load with it (#298)", () => {
+    const here = arrived(tourism(withSpaceport(freePlay()), 4));
+    const id = campaign(here).arrivals.at(-1)?.id ?? 0;
+    expect(campaign(here).arrivals.at(-1)?.module).toBe("tourist-ship");
+    const spot = dockingSpots(here, id)[0] as ReturnType<typeof dockingSpots>[number];
+    const docked = advance(ok(applyCommand(here, { type: "dock", arrivalId: id, position: spot.position, rotation: spot.rotation })), DOCKING_TICKS + 1);
+    const asBefore = (s: Station) => saveStation(s).replaceAll('"tourist-ship"', '"crew-vehicle"');
+    for (const s of [here, docked]) {
+      const loaded = loadStation(asBefore(s));
+      if (!loaded.ok) throw new Error(loaded.message);
+      expect(loaded.station.modules.map((m) => m.type)).toEqual(s.modules.map((m) => m.type));
+      expect(campaign(loaded.station).arrivals.map((a) => a.module)).toEqual(campaign(s).arrivals.map((a) => a.module));
+    }
+    // The station's own escape vehicle stays one.
+    expect(docked.modules.filter((m) => m.type === "crew-vehicle")).toHaveLength(1);
+  });
+
   it("keeps its tourists' needs in the save", () => {
     const s = tourism(withSpaceport(freePlay()), 5);
     const loaded = loadStation(saveStation(s));
@@ -156,9 +173,9 @@ function touristsAboard(n: number, joined: PlacedModule["type"][] = []): Station
   let s = withSpaceport(freePlay());
   const port = spaceport(s);
   for (const type of joined) s = placedJoinedTo(s, type, port.id);
-  const spot = dockingSpots({ ...s, campaign: { ...campaign(s), arrivals: [{ id: 99, module: "crew-vehicle" }] } }, 99).find((x) => x.moduleId === port.id);
+  const spot = dockingSpots({ ...s, campaign: { ...campaign(s), arrivals: [{ id: 99, module: "tourist-ship" }] } }, 99).find((x) => x.moduleId === port.id);
   if (!spot) throw new Error("no free Spaceport port");
-  const ship = { ...newModule(s.nextModuleId, { type: "crew-vehicle", position: spot.position, rotation: spot.rotation }), visitors: n, hostFor: 1 };
+  const ship = { ...newModule(s.nextModuleId, { type: "tourist-ship", position: spot.position, rotation: spot.rotation }), visitors: n, hostFor: 1 };
   return { ...s, modules: [...s.modules, ship], nextModuleId: s.nextModuleId + 1 };
 }
 const spaceportOfJoined = (s: Station, portId: number, id: number) => spaceportOf(s.modules, id)?.id === portId;

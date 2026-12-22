@@ -7,7 +7,7 @@
 // launches or dockings.
 import { ATTITUDE, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, isSpacecraft, type EquipmentType, type Side } from "./content";
 import { hardpointsOf } from "./equipment";
-import { footprintOf, hardpointPositionsOf } from "./geometry";
+import { footprintOf, hardpointPositionsOf, heldCells } from "./geometry";
 import { moneyMoved } from "./money";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -55,11 +55,12 @@ const facesKept = rememberedBy<Station, FaceExposure[]>();
 
 function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
   // Visiting spacecraft (cargo ships, guests' capsules and payloads) come and go, so they never shape the front
-  // (#219); the station's own escape vehicles stay, and do.
+  // (#219); the station's own escape vehicles stay, and do, by their cell at the port: a capsule's length (#298)
+  // is no cover from debris.
   const exposed = exposedModules(station);
   const visiting = (m: PlacedModule) => isSpacecraft(m.type) && !(m.type === "crew-vehicle" && m.hostFor === undefined);
   const owner = new Map<string, ModuleId>();
-  for (const m of station.modules) if (!visiting(m)) for (const c of footprintOf(m)) owner.set(`${c.x},${c.y}`, m.id);
+  for (const m of station.modules) if (!visiting(m)) for (const c of heldCells(m)) owner.set(`${c.x},${c.y}`, m.id);
   const cells = [...owner.keys()].map((k) => k.split(",").map(Number) as [number, number]);
   const blockedBeyond = (x: number, y: number, side: Side, self: ModuleId): boolean => {
     const [dx, dy] = STEP[side];
@@ -74,7 +75,7 @@ function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
     const footprint = footprintOf(m);
     const mine = new Set(footprint.map((c) => `${c.x},${c.y}`));
     const hardpoints = hardpointPositionsOf(m);
-    // A hardpoint blocked by an attached module can never take shielding (#219).
+    // A hardpoint blocked by an attached module (#219), or facing into a docking approach (#298), can never take shielding.
     const states = hardpointsOf(station, m);
     return (["north", "east", "south", "west"] as Side[]).map((side): FaceExposure => {
       const [dx, dy] = STEP[side];
@@ -91,7 +92,7 @@ function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
         facing: facingOf(side, attitude),
         open: edge.some((c) => !blockedBeyond(c.x, c.y, side, m.id)),
         shielded,
-        shieldable: onFace.some(({ index }) => !states[index]?.blocked),
+        shieldable: onFace.some(({ index }) => !states[index]?.blocked && !states[index]?.approach),
       };
     });
   });

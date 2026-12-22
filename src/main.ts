@@ -35,6 +35,7 @@ import {
   stationReadings,
   NOMINAL_PRESSURE_KPA,
   pressureLevel,
+  approachPreview,
   envelopePreview,
   launchStorms,
   withMission,
@@ -71,6 +72,7 @@ import { createTour } from "./ui/tour";
 import { bindSaveControls, readAutosave, showSaveControls } from "./ui/saves";
 import {
   CELL,
+  drawApproaches,
   drawEquipmentGhost,
   drawGhost,
   drawSpinEnvelope,
@@ -644,6 +646,14 @@ async function start(): Promise<void> {
     const placing = ghost?.kind === "module" ? ghost.placement : (dockPreview ?? undefined);
     const envelope = placing ? envelopePreview(station, placing) : [];
     if (envelope.length > 0) top.addChild(drawSpinEnvelope(envelope));
+    // The approaches docking ports need clear (#298): while building outside the station, or choosing a port.
+    const outside = tool?.kind === "place" || tool?.kind === "dock" || (tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external");
+    const approaches = outside || dockPopup.isOpen() ? approachPreview(station, placing) : [];
+    // A piece pointed into one is what's in its way.
+    if (tool?.kind === "equip" && intent.hint?.bad) for (const c of approaches) if (c.x === hover?.x && c.y === hover?.y) c.obstructed = true;
+    if (approaches.length > 0) top.addChild(drawApproaches(approaches));
+    // For tests: how many cells of approach show, and how many of them are obstructed.
+    view.dataset.approach = `${approaches.length}:${approaches.filter((c) => c.obstructed).length}`;
     if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
     else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
     else if (ghost?.kind === "outline") top.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));

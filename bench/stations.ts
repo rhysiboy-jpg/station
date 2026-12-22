@@ -45,7 +45,7 @@ export function generateSandbox(target: number, seed = 7, span = target > 50 ? 4
   let s: Station = createStation();
   let state = seed;
   const rnd = () => (state = (state * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-  const types = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((t) => t !== "cargo-ship" && t !== "crew-vehicle");
+  const types = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((t) => t !== "cargo-ship" && t !== "crew-vehicle" && t !== "tourist-ship");
   for (let i = 0; i < 40000 && s.modules.length < target; i++) {
     const r = applyCommand(s, {
       type: "place",

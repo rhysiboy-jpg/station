@@ -26,9 +26,14 @@ export interface ModuleType {
   name: string;
   /** Short label drawn on the module. */
   short: string;
-  /** Size in grid cells before rotation. */
+  /** Size in grid cells before rotation. For a spacecraft, its cell at the docking port: see `length`. */
   width: number;
   height: number;
+  /**
+   * Spacecraft only (#298): how many cells long it is, out from its docking port. It's placed by its cell at the
+   * port, and the rest lie straight out from that, away from the station. One cell wide, so ships fit side by side.
+   */
+  length?: number;
   /** Holds air and crew. Only pressurised modules join the air network. */
   pressurised: boolean;
   /** Spacewalks start here (campaign). The core node and docking hub serve as basic ones. */
@@ -493,6 +498,7 @@ export const MODULE_TYPES = {
     short: "SHIP",
     width: 1,
     height: 1,
+    length: 2,
     pressurised: true,
     airlock: false,
     seats: 0,
@@ -517,6 +523,7 @@ export const MODULE_TYPES = {
     short: "LPAY",
     width: 1,
     height: 1,
+    length: 2,
     pressurised: false,
     airlock: false,
     seats: 0,
@@ -564,6 +571,7 @@ export const MODULE_TYPES = {
     short: "PAY",
     width: 1,
     height: 1,
+    length: 2,
     pressurised: false,
     airlock: false,
     seats: 0,
@@ -585,10 +593,34 @@ export const MODULE_TYPES = {
     short: "EV",
     width: 1,
     height: 1,
+    length: 2,
     pressurised: true,
     airlock: false,
     seats: 4,
     buildable: true,
+    orderable: false,
+    ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
+    slots: 0,
+    hardpoints: [],
+    draw: 0,
+    capacity: { power: 1, heat: 1, air: 0.07 },
+    volume: 10,
+    waterTank: 0,
+    beds: 0,
+    maxCrew: 4,
+    heatCapacity: 300,
+  },
+  // Tourists' own ship (#257, R33), longer than any other: it docks only at a Spaceport, and takes them home again.
+  "tourist-ship": {
+    name: "Tourists' ship",
+    short: "TOUR",
+    width: 1,
+    height: 1,
+    length: 3,
+    pressurised: true,
+    airlock: false,
+    seats: 4,
+    buildable: false,
     orderable: false,
     ports: [{ x: 0, y: 0, side: "east", kind: "docking" }],
     slots: 0,
@@ -1827,6 +1859,8 @@ export const MODULE_COSTS: Record<ModuleTypeId, PartCost> = {
   spaceport: { mass: 12000, price: 70 },
   // Arrives on a crew launch; its price is the launch's.
   "crew-vehicle": { mass: 7000, price: 70 },
+  // The tourists' own (#298): the player never pays for it.
+  "tourist-ship": { mass: 9000, price: 90 },
   // Carries a cargo launch's cargo; its price is the launch's.
   "cargo-ship": { mass: 3000, price: 40 },
   // What its sponsor pays to launch it: the player never does.

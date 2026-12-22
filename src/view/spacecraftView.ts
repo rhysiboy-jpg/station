@@ -190,7 +190,7 @@ export function createDepartures(): Departures {
       for (const m of undocked(before, after)) {
         const look = spacecraftLook(before, m);
         if (!look) continue;
-        const berth = berthOf(m, look.kind);
+        const berth = berthOf(m);
         const drawing = drawSpacecraft(look, berth);
         drawing.lights(true);
         layer.addChild(drawing.g);

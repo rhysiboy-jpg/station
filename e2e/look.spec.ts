@@ -2,10 +2,11 @@
 // in the Illustrated look, the grid only while building, an overlay crossfading
 // to the schematic, the Look and Show labels settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
-// equipment as hardware (#269), crew as figures (#270), and spacecraft (#271).
+// equipment as hardware (#269), crew as figures (#270), spacecraft (#271), and
+// the approaches docking ports need clear (#298).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { advance, applyCommand, createCampaign, createStation, saveStation, type Command, type Station } from "../src/sim";
+import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, type Command, type Station } from "../src/sim";
 import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { CELL } from "../src/view/geometry";
 import { hardware, network, palette, patchColours } from "../src/view/palette";
@@ -366,4 +367,54 @@ test("a launch scrubbed for weather has a storm over its site, and a clear launc
   expect(changed(clear, stormy), "pixels changed by the storm").toBeGreaterThan(clear.length / 4 / 5);
   const again = await overWallops(page, stormSave("easy"), 0);
   expect(changed(clear, again), "pixels changed when the same clear moment is drawn again").toBeLessThan(clear.length / 4 / 100);
+});
+
+test("docking ports' approaches show while building and while choosing a port, an obstructed cell in red with why (#298)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const place = (s: Station, command: Omit<Extract<Command, { type: "place" }>, "type">): Station => {
+    const r = applyCommand(s, { type: "place", ...command });
+    if (!r.ok) throw new Error(r.message);
+    return r.station;
+  };
+  // A docking node below the core node, its docking ports facing east and west along row 1; and core nodes in a row above the east one.
+  let station = place(createStation(), { module: "docking-node", position: { x: 0, y: 1 }, rotation: 0 });
+  for (const x of [1, 2, 3]) station = place(station, { module: "core-node", position: { x, y: 0 }, rotation: 0 });
+  // Somewhere a lab joins the station and lies across the approach.
+  const at = [-3, -2, -1, 0, 1, 2, 3, 4].flatMap((x) => [1, 2].map((y) => ({ x, y }))).find((position) => {
+    const r = checkPlacement(station, { type: "lab", position, rotation: 0 });
+    return !r.ok && r.reason === "blocks-docking-port";
+  });
+  if (!at) throw new Error("no lab lies across the approach");
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-approach", "0:0");
+
+  for (const look of ["illustrated", "schematic"] as const) {
+    if (look === "schematic") {
+      await (await menu(page)).locator("#look").selectOption("schematic");
+      // The first click elsewhere only folds the menu away.
+      await page.locator("#station-menu summary").click();
+    }
+    await expect(view(page)).toHaveAttribute("data-look", look);
+    await page.locator('#modules [data-id="lab"]').click();
+    await expect(view(page)).toHaveAttribute("data-approach", "6:0");
+    // The west one, which nothing is near: on its chevron, drawn over the background.
+    await expect.poll(async () => near(await pixelAt(page, -2, 1, 3, 0), palette.dockingPort, 90)).toBe(true);
+    const over = await screenPoint(page, at.x + Math.floor((MODULE_TYPES.lab.width - 1) / 2), at.y + Math.floor((MODULE_TYPES.lab.height - 1) / 2));
+    await page.mouse.move(over.x, over.y);
+    await expect(view(page)).toHaveAttribute("data-approach", /^6:[1-3]$/);
+    await expect(page.locator("#message, #hint").filter({ hasText: "approach to the docking node's east docking port" }).first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.mouse.move(5, 450);
+    await expect(view(page)).toHaveAttribute("data-approach", "0:0");
+  }
+
+  // Choosing a port for a cargo ship: the docking hub's two show.
+  const start = createCampaign(1);
+  const waiting = { ...start, campaign: { ...start.campaign!, arrivals: [{ id: 1, module: "cargo-ship" as const, cargo: { food: 10, water: 0, equipment: {} } }], nextArrivalId: 2 } };
+  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
+  await closeBriefing(page);
+  await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
+  await expect(view(page)).toHaveAttribute("data-approach", "6:0");
 });

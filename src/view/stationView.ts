@@ -1,6 +1,7 @@
 // Draws simulation state with PixiJS. Reads state only; never changes it.
 import { Container, Graphics, Text } from "pixi.js";
 import {
+  type ApproachCell,
   connectionsOf,
   DOCKING_TICKS,
   hatchKey,
@@ -200,7 +201,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     // As hardware in the Illustrated look (#268), its rooms open to view (#270); a module about to be removed keeps its warning tint.
     const status = options.status?.[module.id];
     const craft = illustrated && tint === undefined ? spacecraftLook(station, module) : undefined;
-    const berth = craft && berthOf(module, craft.kind);
+    const berth = craft && berthOf(module);
     const box: Box = berth ?? bounds(module);
     const on = berth ? spacecraft : layer;
     const drawing =
@@ -393,6 +394,32 @@ export function drawSpinEnvelope(cells: readonly { x: number; y: number }[]): Gr
   const g = new Graphics();
   for (const c of cells) g.rect(c.x * CELL + 4, c.y * CELL + 4, CELL - 8, CELL - 8);
   return g.fill({ color: palette.invalid, alpha: 0.08 }).stroke({ width: 1, color: palette.invalid, alpha: 0.35 });
+}
+
+/** The approaches docking ports need clear (#298): pink, with chevrons pointing in to the port; red and crossed out where something is in the way. */
+export function drawApproaches(cells: readonly ApproachCell[]): Graphics {
+  const g = new Graphics();
+  for (const { x, y, side, obstructed, taken } of cells) {
+    const colour = obstructed ? palette.invalid : palette.dockingPort;
+    const [left, top] = [x * CELL + 4, y * CELL + 4];
+    const size = CELL - 8;
+    g.rect(left, top, size, size)
+      .fill({ color: colour, alpha: obstructed ? 0.28 : 0.1 })
+      .stroke({ width: obstructed ? 2 : 1, color: colour, alpha: obstructed ? 0.95 : 0.6 });
+    if (obstructed) {
+      g.moveTo(left + 8, top + 8).lineTo(left + size - 8, top + size - 8).moveTo(left + size - 8, top + 8).lineTo(left + 8, top + size - 8);
+      g.stroke({ width: 2.5, color: colour });
+      continue;
+    }
+    // The spacecraft docked there says it already.
+    if (taken) continue;
+    const { out, along } = edgeFrame({ x, y, side });
+    const [cx, cy] = [(x + 0.5) * CELL, (y + 0.5) * CELL];
+    const at = (o: number, a: number) => [cx + out[0] * o + along[0] * a, cy + out[1] * o + along[1] * a] as const;
+    g.moveTo(...at(4, -7)).lineTo(...at(-4, 0)).lineTo(...at(4, 7));
+    g.stroke({ width: 1.5, color: colour, alpha: 0.7, join: "round" });
+  }
+  return g;
 }
 
 /** A preview of external equipment about to go on a hardpoint. */

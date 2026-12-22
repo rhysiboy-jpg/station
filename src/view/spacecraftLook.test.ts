@@ -1,9 +1,9 @@
 // How spacecraft look and move (#271): a silhouette for each kind, one cell wide,
 // the patch on the station's own, and the way in and off again.
 import { describe, expect, it } from "vitest";
-import { createCampaign, MODULE_TYPES, isSpacecraft, portsOf, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
+import { createCampaign, footprintOf, MODULE_TYPES, isSpacecraft, portsOf, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { CELL, edgeFrame, MODULE_INSET } from "./geometry";
-import { berthOf, departing, dockingProgress, FLIGHT, flightFade, flightOut, SPACECRAFT_CELLS, spacecraftKind, spacecraftLook, undocked, wayIn, type SpacecraftKind } from "./spacecraftLook";
+import { berthOf, departing, dockingProgress, FLIGHT, flightFade, flightOut, spacecraftKind, spacecraftLook, undocked, wayIn } from "./spacecraftLook";
 import { stationDrawKey } from "./stationView";
 
 const VEHICLE = 5;
@@ -12,15 +12,14 @@ const campaign = start.campaign!;
 const change = (s: Station, m: Partial<PlacedModule>): Station => ({ ...s, modules: s.modules.map((x) => (x.id === VEHICLE ? { ...x, ...m } : x)) });
 const vehicle = (s: Station) => s.modules.find((m) => m.id === VEHICLE)!;
 const look = (s: Station) => spacecraftLook(s, vehicle(s))!;
-const kinds = Object.keys(SPACECRAFT_CELLS) as SpacecraftKind[];
 
 describe("spacecraft looks (#271)", () => {
   it("tell each kind apart, from what it carries", () => {
-    expect(spacecraftKind("crew-vehicle", false)).toBe("crew");
-    expect(spacecraftKind("crew-vehicle", true)).toBe("liner");
-    expect(spacecraftKind("cargo-ship", false)).toBe("cargo");
-    expect(spacecraftKind("payload", false)).toBe("payload");
-    expect(spacecraftKind("large-payload", false)).toBe("large-payload");
+    expect(spacecraftKind("crew-vehicle")).toBe("crew");
+    expect(spacecraftKind("tourist-ship")).toBe("liner");
+    expect(spacecraftKind("cargo-ship")).toBe("cargo");
+    expect(spacecraftKind("payload")).toBe("payload");
+    expect(spacecraftKind("large-payload")).toBe("large-payload");
     for (const m of start.modules) expect(spacecraftLook(start, m) !== undefined, m.type).toBe(isSpacecraft(m.type));
   });
 
@@ -33,21 +32,19 @@ describe("spacecraft looks (#271)", () => {
   it("lie one cell wide, straight out from their docking port, at every rotation", () => {
     for (const type of (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter(isSpacecraft)) {
       for (const rotation of [0, 90, 180, 270] as const) {
-        for (const kind of kinds) {
-          const placement = { type, position: { x: 4, y: -3 }, rotation };
-          const f = edgeFrame(portsOf(placement)[0]!);
-          const b = berthOf(placement, kind);
-          expect(b.at).toEqual({ x: f.x, y: f.y });
-          expect(b.out[0] + f.out[0]).toBeCloseTo(0);
-          expect(b.out[1] + f.out[1]).toBeCloseTo(0);
-          expect([b.width, b.height].sort((p, q) => p - q)).toEqual([CELL - MODULE_INSET * 2, SPACECRAFT_CELLS[kind] * CELL - MODULE_INSET * 2]);
-          // Its own cell is the one by the port, and the rest lie beyond it.
-          const cell = { x: 4 * CELL + MODULE_INSET, y: -3 * CELL + MODULE_INSET };
-          expect(b.left).toBeLessThanOrEqual(cell.x);
-          expect(b.top).toBeLessThanOrEqual(cell.y);
-          expect(b.left + b.width).toBeGreaterThanOrEqual(cell.x + CELL - MODULE_INSET * 2);
-          expect(b.top + b.height).toBeGreaterThanOrEqual(cell.y + CELL - MODULE_INSET * 2);
-        }
+        const placement = { type, position: { x: 4, y: -3 }, rotation };
+        const f = edgeFrame(portsOf(placement)[0]!);
+        const b = berthOf(placement);
+        expect(b.at).toEqual({ x: f.x, y: f.y });
+        expect(b.out[0] + f.out[0]).toBeCloseTo(0);
+        expect(b.out[1] + f.out[1]).toBeCloseTo(0);
+        expect([b.width, b.height].sort((p, q) => p - q)).toEqual([CELL - MODULE_INSET * 2, footprintOf(placement).length * CELL - MODULE_INSET * 2]);
+        // Its own cell is the one by the port, and the rest lie beyond it.
+        const cell = { x: 4 * CELL + MODULE_INSET, y: -3 * CELL + MODULE_INSET };
+        expect(b.left).toBeLessThanOrEqual(cell.x);
+        expect(b.top).toBeLessThanOrEqual(cell.y);
+        expect(b.left + b.width).toBeGreaterThanOrEqual(cell.x + CELL - MODULE_INSET * 2);
+        expect(b.top + b.height).toBeGreaterThanOrEqual(cell.y + CELL - MODULE_INSET * 2);
       }
     }
   });
