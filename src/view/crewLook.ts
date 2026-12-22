@@ -2,10 +2,9 @@
 // each, standing in their module, at the part while they work a job, or out
 // along the hull on a spacewalk. Placed, never walking. Pure: read from the
 // station's crew and its job queue, with no Pixi.
-import { hardpointsOf, MODULE_TYPES, rolesRun, scientistsIn, stationReadings, type JobReport, type ModuleId, type PlacedModule, type Station } from "../sim";
-import { bounds, CELL, edgeFrame, hullBounds, type Point } from "./geometry";
+import { hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, rolesRun, scientistsIn, stationReadings, type JobReport, type ModuleId, type PlacedModule, type Station } from "../sim";
+import { bounds, CELL, edgeFrame, hullBounds, MODULE_INSET, type Point } from "./geometry";
 import { airlockMarkSpot, fittingsOf, hullSize, nameRunsUp, rackCentre, toGrid } from "./interior";
-import { moduleLook } from "./moduleLook";
 
 export interface CrewFigure extends Point {
   /** The module they stand in, or are working on from outside. */
@@ -22,7 +21,7 @@ export interface CrewFigure extends Point {
 
 export interface CrewScene {
   figures: CrewFigure[];
-  /** Modules with more people than figures fit: how many are in each, drawn as a number instead. */
+  /** Modules with more people than figures fit, and spacecraft, which are closed hulls (#271): how many are in each, drawn as a number instead. */
   crowded: { moduleId: ModuleId; people: number }[];
 }
 
@@ -45,18 +44,15 @@ const SPACEWALK_APART = 9;
  */
 export function standingSpots(module: PlacedModule): Point[] {
   const type = MODULE_TYPES[module.type];
-  if (!type.pressurised) return [];
+  if (!type.pressurised || isSpacecraft(module.type)) return [];
   const { w, h } = hullSize(module.type);
   const { left, top, width, height } = hullBounds(module);
   const turned = module.rotation % 180 !== 0;
   // A figure is widest left to right on screen, whichever way the module is turned.
   const [pitchX, pitchY] = turned ? [PITCH_Y, PITCH_X] : [PITCH_X, PITCH_Y];
   const [halfX, halfY] = turned ? [HALF_DEPTH, HALF_WIDTH] : [HALF_WIDTH, HALF_DEPTH];
-  // A spacecraft tapers away from its docking port, so they keep off its narrow end and its sloping sides.
-  const craft = moduleLook(module.type).silhouette === "craft";
-  const [nearX, nearY] = craft ? [16, 11] : [EDGE, EDGE];
-  const across = w - nearX - EDGE;
-  const down = h - nearY * 2;
+  const across = w - EDGE * 2;
+  const down = h - EDGE * 2;
   const columns = Math.floor(across / pitchX) + 1;
   const rows = Math.floor(down / pitchY) + 1;
   // Spread to fill the module, so the first and last stand by its walls.
@@ -64,15 +60,15 @@ export function standingSpots(module: PlacedModule): Point[] {
   // The name, along the module's long side on screen.
   const name = { along: (type.short.length * 7) / 2, across: 5 };
   const label = nameRunsUp(module) ? { x: name.across, y: name.along } : { x: name.along, y: name.across };
-  const gap = craft ? 0 : 2;
-  const fittings = fittingsOf(module.type).filter((f) => !f.open);
+  const gap = 2;
+  const fittings = fittingsOf(module.type);
 
   const mark = airlockMarkSpot(module.type);
   const spots: Point[] = [];
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < columns; c++) {
-      const x = at(c, columns, nearX, across);
-      const y = at(r, rows, nearY, down);
+      const x = at(c, columns, EDGE, across);
+      const y = at(r, rows, EDGE, down);
       if (fittings.some((f) => x + halfX - 1 > f.x && x - halfX + 1 < f.x + f.w && y + halfY - 1 > f.y && y - halfY + 1 < f.y + f.h)) continue;
       const spot = toGrid(module, { x, y });
       if (type.airlock && x + halfX > mark.x - 5 && y - halfY < mark.y + 5) continue;
@@ -104,6 +100,13 @@ function spacewalkSpot(station: Station, module: PlacedModule, job: JobReport, i
     y: f.y + f.out[1] * SPACEWALK_REACH + f.along[1] * off,
     facing: Math.atan2(-f.out[1], -f.out[0]),
   };
+}
+
+/** Crew working a job in a spacecraft: at its hatch, between it and the station, facing in, side by side. */
+function hatchSpot(module: PlacedModule, i: number, of: number): { x: number; y: number; facing: number } {
+  const f = edgeFrame(portsOf(module)[0]!);
+  const off = (i - (of - 1) / 2) * PITCH_X;
+  return { x: f.x + f.out[0] * MODULE_INSET + f.along[0] * off, y: f.y + f.out[1] * MODULE_INSET + f.along[1] * off, facing: Math.atan2(-f.out[1], -f.out[0]) };
 }
 
 /** The jobs being worked, by whom: what moves crew from where they live. */
@@ -157,7 +160,14 @@ export function crewScene(station: Station): CrewScene {
 
   for (const m of station.modules) {
     const visitors = Array.from({ length: m.visitors ?? 0 }, (): Person => ({ wears: "civilian" }));
-    const people = [...(workers.get(m.id) ?? []), ...(free.get(m.id) ?? []), ...visitors];
+    const working = workers.get(m.id) ?? [];
+    if (isSpacecraft(m.type)) {
+      working.forEach(({ wears, job }, i) => figures.push({ moduleId: m.id, wears, ...(job ? { jobId: job.id } : {}), outside: false, ...hatchSpot(m, i, working.length) }));
+      const aboard = (free.get(m.id) ?? []).length + visitors.length;
+      if (aboard > 0) crowded.push({ moduleId: m.id, people: aboard });
+      continue;
+    }
+    const people = [...working, ...(free.get(m.id) ?? []), ...visitors];
     if (people.length === 0) continue;
     const spots = standingSpots(m);
     if (people.length > spots.length) {

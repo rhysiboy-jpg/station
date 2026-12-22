@@ -1,6 +1,6 @@
 // How modules look as hardware (#268): from their kind, size, role and ports.
 import { describe, expect, it } from "vitest";
-import { MODULE_TYPES, type ModuleTypeId } from "../sim";
+import { isSpacecraft, MODULE_TYPES, type ModuleTypeId } from "../sim";
 import { moduleLook } from "./moduleLook";
 import { hardware } from "./palette";
 
@@ -18,8 +18,10 @@ describe("module looks (#268)", () => {
     expect(moduleLook("airlock").details).toContain("outer-hatch");
     expect(moduleLook("corridor").details).toContain("handrails");
     expect(moduleLook("spin-hub").details).toContain("bearing");
-    expect(moduleLook("crew-vehicle").details).toEqual(["seats"]);
-    expect(moduleLook("cargo-ship").details).toEqual(["cargo"]);
+  });
+
+  it("a spacecraft is a closed hull: nothing inside it shows (#271)", () => {
+    for (const id of modules.filter(isSpacecraft)) expect(moduleLook(id), id).toMatchObject({ silhouette: "craft", details: [] });
   });
 
   it("each kind has its own silhouette", () => {
@@ -27,7 +29,6 @@ describe("module looks (#268)", () => {
     expect(moduleLook("centrifuge-ring").silhouette).toBe("rim");
     expect(moduleLook("expandable").silhouette).toBe("expandable");
     expect(moduleLook("control-centre").silhouette).toBe("cabinet");
-    expect(moduleLook("payload").silhouette).toBe("payload");
     expect(moduleLook("crew-vehicle").silhouette).toBe("craft");
     expect(moduleLook("habitat").silhouette).toBe("hull");
   });
@@ -35,7 +36,7 @@ describe("module looks (#268)", () => {
   it("pressurised hulls are thermal blanket; structure is grey; frames and crates dark steel", () => {
     for (const id of modules) {
       const look = moduleLook(id);
-      if (["hull", "expandable", "rim", "craft"].includes(look.silhouette)) expect(look.colours.hull, id).toBe(hardware.blanket);
+      if (["hull", "expandable", "rim"].includes(look.silhouette)) expect(look.colours.hull, id).toBe(hardware.blanket);
     }
     expect(moduleLook("truss").colours.hull).toBe(hardware.grey);
     expect(moduleLook("control-centre").colours.hull).toBe(hardware.steel);

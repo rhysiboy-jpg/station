@@ -88,7 +88,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
 
   // Deck panels, and a runner of light that pools in the middle of the room.
   const along = h > w ? h : w;
-  if (look.silhouette !== "craft" && look.silhouette !== "expandable") {
+  if (look.silhouette !== "expandable") {
     for (let d = WALL + 14; d < along - WALL - 4; d += 14) {
       if (h > w) deck.moveTo(WALL + 1, d).lineTo(w - WALL - 1, d);
       else deck.moveTo(d, WALL + 3).lineTo(d, h - WALL - 3);
@@ -159,12 +159,6 @@ export function nightTint(n: number): number {
 /** The hull's outline, `inset` in from its edge. */
 function outline(g: Graphics, look: ModuleLook, w: number, h: number, inset: number): Graphics {
   const i = inset;
-  if (look.silhouette === "craft") {
-    // Broad at its docking port, to the east, tapering away from it.
-    const n = h * 0.14;
-    const slope = (n * i) / w;
-    return g.poly([w - i, i + slope, w - i, h - i - slope, i, h - n - i + slope, i, n + i - slope]);
-  }
   if (look.silhouette === "rim") {
     // Edge-on, the ring's rim curves away at either end.
     const bow = 5;
@@ -179,7 +173,7 @@ function outline(g: Graphics, look: ModuleLook, w: number, h: number, inset: num
   return g.roundRect(i, i, w - 2 * i, h - 2 * i, Math.max(2, radius - i));
 }
 
-/** Unpressurised modules, from outside: open truss, a frame of computers (their screens in `lit`), or a crate. */
+/** Unpressurised modules, from outside: open truss, or a frame of computers (their screens in `lit`). */
 function drawFrame(g: Graphics, lit: Graphics, look: ModuleLook, w: number, h: number): void {
   const { hull, trim, glow } = look.colours;
   if (look.silhouette === "lattice") {
@@ -202,24 +196,17 @@ function drawFrame(g: Graphics, lit: Graphics, look: ModuleLook, w: number, h: n
     return;
   }
   g.roundRect(0, 0, w, h, 3).fill(hull).stroke({ width: 1.5, color: trim });
-  if (look.details.includes("rack-bay")) {
-    // Two rows of computers either side of a cable run, each with a lit screen.
-    g.rect(w / 2 - 2, 5, 4, h - 10).fill({ color: trim, alpha: 0.5 });
-    const rows = Math.floor((h - 8) / 13);
-    for (let row = 0; row < rows; row++) {
-      const y = 6 + (row * (h - 8)) / rows;
-      for (const x of [4, w - 15]) {
-        g.rect(x, y, 11, 10).fill(hardware.rackFace).stroke({ width: 0.8, color: trim });
-        lit.rect(x + 2, y + 2, 7, 3).fill({ color: glow ?? hardware.windowLight, alpha: 0.75 });
-        g.moveTo(x + 2, y + 7.5).lineTo(x + 9, y + 7.5).stroke({ width: 0.8, color: trim, alpha: 0.7 });
-      }
+  // Two rows of computers either side of a cable run, each with a lit screen.
+  g.rect(w / 2 - 2, 5, 4, h - 10).fill({ color: trim, alpha: 0.5 });
+  const rows = Math.floor((h - 8) / 13);
+  for (let row = 0; row < rows; row++) {
+    const y = 6 + (row * (h - 8)) / rows;
+    for (const x of [4, w - 15]) {
+      g.rect(x, y, 11, 10).fill(hardware.rackFace).stroke({ width: 0.8, color: trim });
+      lit.rect(x + 2, y + 2, 7, 3).fill({ color: glow ?? hardware.windowLight, alpha: 0.75 });
+      g.moveTo(x + 2, y + 7.5).lineTo(x + 9, y + 7.5).stroke({ width: 0.8, color: trim, alpha: 0.7 });
     }
-    return;
   }
-  // A crate: its experiment strapped in and wrapped in blanket, with a handle at each corner.
-  g.roundRect(7, 7, w - 14, h - 14, 3).fill(hardware.blanket).stroke({ width: 1, color: trim });
-  g.moveTo(w / 2 - 7, 3).lineTo(w / 2 - 7, h - 3).moveTo(w / 2 + 7, 3).lineTo(w / 2 + 7, h - 3).stroke({ width: 1.5, color: hardware.grey });
-  for (const x of [4, w - 4]) for (const y of [4, h - 4]) g.circle(x, y, 1.5).fill(hardware.grey);
 }
 
 type Port = { side: string; along: number };
@@ -335,15 +322,6 @@ function drawFitting(g: Graphics, f: Fitting): void {
       g.fill(hardware.blanket);
       g.circle(x + w / 2, y + 29, 2.2).stroke({ width: 1.2, color: hardware.steel });
       g.rect(x + 2.5, y + 34, w - 5, 5).fill(hardware.steel);
-      break;
-    }
-    case "seats": {
-      g.roundRect(x, y, w, h, 2.5).fill(hardware.steel).stroke({ width: 0.8, color: hardware.grey, alpha: 0.8 });
-      break;
-    }
-    case "crate": {
-      box(hardware.blanketShade, 1);
-      g.moveTo(x, y).lineTo(x + w, y + h).moveTo(x + w, y).lineTo(x, y + h).stroke({ width: 0.8, color: hardware.steel });
       break;
     }
     case "suits": {

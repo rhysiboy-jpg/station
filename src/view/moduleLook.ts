@@ -15,9 +15,7 @@ export type Silhouette =
   | "lattice"
   /** Racks of computers on a frame, unpressurised but powered (the Control centre). */
   | "cabinet"
-  /** A crate docked for its sponsor (the Visiting payload). */
-  | "payload"
-  /** A spacecraft docked at a port. */
+  /** A spacecraft: a closed hull, drawn by its own look (spacecraftLook.ts, #271). */
   | "craft";
 
 /** What the cutaway shows inside a module, or on its frame. Its slots' racks are always shown. */
@@ -44,11 +42,7 @@ export type ModuleDetail =
   | "bearing"
   /** A hatch to space, and suits by it. */
   | "outer-hatch"
-  | "handrails"
-  /** Seats, one a person it carries. */
-  | "seats"
-  /** Strapped-down crates. */
-  | "cargo";
+  | "handrails";
 
 export interface ModuleLook {
   silhouette: Silhouette;
@@ -68,13 +62,13 @@ export function moduleLook(id: ModuleTypeId): ModuleLook {
   const roles = (type.builtIn ?? []).map(primaryRole);
   const length = Math.max(type.width, type.height);
 
+  // Closed, so nothing inside it shows.
+  if (isSpacecraft(id)) return { silhouette: "craft", details: [], colours: { hull: type.pressurised ? hardware.blanket : hardware.steel, trim: hardware.blanketShade } };
   if (!type.pressurised) {
-    if (isSpacecraft(id)) return { silhouette: "payload", details: [], colours: { hull: hardware.steel, trim: hardware.blanketShade } };
     // Structure draws nothing of its own; a powered frame holds racks.
     if (type.draw === 0) return { silhouette: "lattice", details: [], colours: { hull: hardware.grey, trim: hardware.steel } };
     return { silhouette: "cabinet", details: ["rack-bay"], colours: { hull: hardware.steel, trim: hardware.grey, glow: hardware.windowLight } };
   }
-  if (isSpacecraft(id)) return { silhouette: "craft", details: [type.seats > 0 ? "seats" : "cargo"], colours: { hull: hardware.blanket, trim: hardware.blanketShade, glow: hardware.windowLight } };
 
   const silhouette: Silhouette = spin && length >= RING_LENGTH ? "rim" : type.ports.length === 1 ? "expandable" : "hull";
   const details: ModuleDetail[] = [];

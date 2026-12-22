@@ -8,14 +8,12 @@ import { MODULE_TYPES, type ModuleTypeId, type Placement } from "../sim";
 import { CELL, hullBounds, hullInset, WALL, type Point, type Rect } from "./geometry";
 import { moduleLook } from "./moduleLook";
 
-export type FittingKind = "rack" | "bunk" | "galley" | "table" | "tank" | "planter" | "workbench" | "fabricator" | "glovebox" | "seats" | "crate" | "suits" | "bench" | "bearing";
+export type FittingKind = "rack" | "bunk" | "galley" | "table" | "tank" | "planter" | "workbench" | "fabricator" | "glovebox" | "suits" | "bench" | "bearing";
 
 export interface Fitting extends Rect {
   kind: FittingKind;
   /** A rack's slot. */
   slot?: number;
-  /** Something people sit in or float over, so it doesn't keep them off it. */
-  open?: true;
 }
 
 /** A module's hull, unturned. */
@@ -55,8 +53,6 @@ export function fittingsOf(id: ModuleTypeId): Fitting[] {
       add("workbench", w - WALL - 12, 10, 12, 46);
       add("fabricator", WALL, h - 46, 18, 26);
     } else if (detail === "glovebox") add("glovebox", w - WALL - 11, 10, 11, 42);
-    else if (detail === "seats") for (const y of [11, h - 11]) for (const x of [16, w - 10]) add("seats", x - 5, y - 4, 10, 8, { open: true });
-    else if (detail === "cargo") for (const y of [8, h - 15]) add("crate", w - WALL - 11, y, 9, 7);
     else if (detail === "outer-hatch") add("suits", WALL, h - WALL - 8, 7, 8);
     else if (detail === "bearing") add("bearing", w / 2 - 11, type.ports.find((p) => "kind" in p && p.kind === "spin")?.side === "north" ? 5 : h - 27, 22, 22);
     else if (detail === "lounge") for (const y of [18, h - 27]) add("bench", 27, y, 30, 9);
@@ -79,10 +75,10 @@ export function toGrid(placement: Placement, point: Point): Point {
 /** Where an airlock's mark goes, in the module's own frame: the corner its fittings leave clear. */
 export const airlockMarkSpot = (id: ModuleTypeId): Point => ({ x: hullSize(id).w - WALL - 6.5, y: WALL + 6.5 });
 
-/** Whether a module's name runs up it rather than across: along a long module, or between an upright spacecraft's seats. */
+/** Whether a module's name runs up it rather than across: along a long module. */
 export function nameRunsUp(placement: Placement): boolean {
   const { width, height } = hullBounds(placement);
-  return height > width || (height === width && placement.rotation % 180 !== 0 && moduleLook(placement.type).silhouette === "craft");
+  return height > width;
 }
 
 /** The middle of a slot's rack, in grid space. */

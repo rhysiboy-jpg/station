@@ -2,13 +2,13 @@
 // in the Illustrated look, the grid only while building, an overlay crossfading
 // to the schematic, the Look and Show labels settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
-// equipment as hardware (#269), and crew as figures (#270).
+// equipment as hardware (#269), crew as figures (#270), and spacecraft (#271).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, applyCommand, createCampaign, createStation, saveStation, type Command, type Station } from "../src/sim";
 import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { CELL } from "../src/view/geometry";
-import { hardware, network, palette } from "../src/view/palette";
+import { hardware, network, palette, patchColours } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
@@ -183,11 +183,11 @@ async function closeBriefing(page: Page): Promise<void> {
   await expect(begin).toBeHidden();
 }
 
-/** A campaign with a scientist and engineers aboard, one of them fitting a rack, and visitors in their capsule (#270). */
+/** A campaign with a scientist and engineers aboard, one of them fitting a rack, and visitors in the docking hub (#270). */
 function crewed(): Station {
   const start = createCampaign(1);
   const modules = start.modules.map((m) =>
-    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "crew-vehicle" ? { ...m, crew: 0, visitors: 3 } : m,
+    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "docking-hub" ? { ...m, visitors: 3 } : m,
   );
   const campaign = { ...start.campaign!, roles: { scientists: 2, chosen: true }, cargo: { ...start.campaign!.cargo, equipment: { "data-storage": 1, antenna: 1 } } };
   const habitat = modules.find((m) => m.type === "habitat")!.id;
@@ -230,6 +230,56 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await page.mouse.move(5, 450);
   const inside = figures.find((f) => !f.outside)!;
   await expect.poll(async () => near(await clothes(inside), hardware.crewClothes, 40)).toBe(false);
+});
+
+test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const start = createCampaign(1);
+  const mission = { ...start.mission, shape: "round" as const, symbol: "star" as const, ground: "maroon" as const, symbolColour: "white" as const, trim: "sky" as const };
+  /** A cargo ship at the hub's east port, docked or part way in. */
+  const withShip = (docking: number | null): Station => ({
+    ...start,
+    mission,
+    tick: 100,
+    nextModuleId: 11,
+    modules: [
+      ...start.modules,
+      { ...start.modules.find((m) => m.type === "crew-vehicle")!, id: 10, type: "cargo-ship", crew: 0, position: { x: 1, y: 0 }, rotation: 180, ...(docking === null ? {} : { attachment: { stage: "docking" as const, until: 100 + docking } }) },
+    ],
+    campaign: { ...start.campaign!, deliveries: [{ moduleId: 10, cargo: { food: 0, water: 0, equipment: {} }, ...(docking === null ? { leavesAt: 101 } : {}) }] },
+  });
+  const open = async (station: Station, briefing = false) => {
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+    // The chapter's briefing opens only the first time.
+    if (briefing) await closeBriefing(page);
+    await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
+    await page.mouse.move(5, 450);
+    await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
+  };
+  // On the ship's hull, off its name, in the second cell out from its port; and on the capsule's patch, off its symbol.
+  const hull = () => pixelAt(page, 2, 0, -10, 8);
+  const patch = () => pixelAt(page, -1, 0, -19, 6);
+
+  await open(withShip(null), true);
+  await expect.poll(async () => near(await hull(), hardware.blanket, 40)).toBe(true);
+  expect(near(await patch(), patchColours.maroon, 40), `patch ${hex(await patch())}`).toBe(true);
+
+  // Unloaded, it leaves as the clock runs, and its port is free.
+  await page.locator('[data-speed="1"]').click();
+  await expect.poll(async () => near(await hull(), hardware.blanket, 40), { timeout: 20_000 }).toBe(false);
+
+  // Half way through docking it's still on its way in, and nearly docked it's nearly there.
+  await open(withShip(150));
+  const far = await hull();
+  expect(near(far, hardware.blanket, 40), `berth while it's far off ${hex(far)}`).toBe(false);
+  await open(withShip(1));
+  await expect.poll(async () => near(await hull(), hardware.blanket, 40)).toBe(true);
+
+  // The schematic has neither patch nor hull.
+  await (await menu(page)).locator("#look").selectOption("schematic");
+  await page.mouse.move(5, 450);
+  await expect.poll(async () => near(await patch(), patchColours.maroon, 40)).toBe(false);
 });
 
 /** Points of light in the strip of sky above the limb: pixels clearly brighter than the sky round them. */
