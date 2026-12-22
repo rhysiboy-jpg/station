@@ -3,11 +3,14 @@
 // and at 10× over a few seconds each, and how fast Skip to next runs, in
 // headless Chromium. Then the 100-module station in each look at each level of
 // detail (#273); `npm run bench:fps -- looks` for just those.
-import { spawn } from "node:child_process";
+// Without a window Chromium draws in software: add `--window` to open one and measure
+// the computer's graphics card. Leave the window in front while it runs.
+import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { BENCH_STATIONS, fixturePath } from "./stations";
 
+const WINDOWS = process.platform === "win32";
 const PORT = 4199;
 const URL = `http://localhost:${PORT}/`;
 const SECONDS = 4;
@@ -120,14 +123,24 @@ async function measureLooks(browser: Browser): Promise<void> {
 if (await fetch(URL).then(() => true, () => false)) throw new Error(`port ${PORT} is in use: stop the server on it first`);
 // Its own process group, so stopping it stops vite too and not just npx: a server left
 // running would answer the next run's requests from whatever it was serving.
-const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore", detached: true });
+const server = spawn("npx", ["vite", "preview", "--port", String(PORT), "--strictPort"], { stdio: "ignore", detached: !WINDOWS, shell: WINDOWS });
 let serverExited = false;
 server.on("exit", () => (serverExited = true));
 try {
   await waitForServer();
-  const browser = await chromium.launch();
+  const args = process.argv.slice(2);
+  const browser = await chromium.launch({ headless: !args.includes("--window") });
+  // What draws: a graphics card's name, or SwiftShader, which is software.
+  const probe = await browser.newPage();
+  const renderer = await probe.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2");
+    const info = gl?.getExtension("WEBGL_debug_renderer_info");
+    return gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "unknown";
+  });
+  await probe.close();
+  console.log(`Drawn by: ${renderer}`);
   // Names given on the command line pick stations: `npm run bench:fps -- "sandbox 100"`.
-  const only = process.argv.slice(2);
+  const only = args.filter((a) => !a.startsWith("--"));
   for (const b of BENCH_STATIONS.filter((s) => only.length === 0 || only.includes(s.name))) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     // Decisions would pause the clock part way through a measurement.
@@ -181,7 +194,8 @@ try {
   await browser.close();
 } finally {
   try {
-    process.kill(-(server.pid as number));
+    if (WINDOWS) spawnSync("taskkill", ["/pid", String(server.pid), "/T", "/F"]);
+    else process.kill(-(server.pid as number));
   } catch {
     // Already gone.
   }

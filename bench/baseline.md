@@ -183,7 +183,7 @@ Skip to next, ticks a second: sandbox 50 592 from the click and 706 steady; sand
 
 For comparison, after: the schematic is 20 to 21 fps paused at every level, with 121 to 127 ms/s of page script at 10× (238 to 244 before). Earth alone is 31 fps paused and only 7 fps at 10×, with 14 ms/s of page script. The schematic's own frame rate moved between runs by up to 5 fps, so small differences in fps mean little.
 
-**The frame budget isn't shown to be met here.** This container has no graphics card: Chromium draws every pixel in software, and Earth alone already takes 150 ms a frame at 10×. What can be measured is the game's own script, which is about 10% of the time at 10×, at every level. The frame rate needs measuring on a machine with a graphics card.
+**The frame budget isn't shown to be met here.** This container has no graphics card: Chromium draws every pixel in software, and Earth alone already takes 150 ms a frame at 10×. What can be measured is the game's own script, which is about 10% of the time at 10×, at every level. The frame rate needs measuring on a machine with a graphics card, with `npm run bench:fps -- looks --window`: without a window, Chromium draws in software there too. The first line it prints says what drew.
 
 Where the script time went:
 
