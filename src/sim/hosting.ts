@@ -33,7 +33,7 @@ export const hostWaitOrbits = (station: Pick<Station, "difficulty" | "orbit">): 
 export const hostedModule = (station: Station, runId: number): PlacedModule | undefined => station.modules.find((m) => m.hostFor === runId);
 
 /** What a Host contract's guests arrive in. */
-const vehicleOf = (k: Contract) => (k.host?.kind === "visitors" ? ("crew-vehicle" as const) : (k.host?.module ?? ("payload" as const)));
+const vehicleOf = (k: Contract) => (k.host?.kind === "visitors" ? (k.host.tourism ? ("tourist-ship" as const) : ("crew-vehicle" as const)) : (k.host?.module ?? ("payload" as const)));
 
 /** Guests whose launch has reached the station join the dock queue, with news. */
 export function sponsorArrivals(station: Station): { station: Station; news: string[] } {

@@ -79,8 +79,9 @@ import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { holdFields, isHoldKind } from "./challenge";
 import { hardpointsOf } from "./equipment";
-import { footprintOf, type Rotation } from "./geometry";
+import { heldCells, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
+import { touristsFor } from "./spaceport";
 import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Fire, type Attachment, type Leak, type ChallengeRun, type PlacedModule, type Station } from "./station";
 
 /**
@@ -175,8 +176,21 @@ function readFile(file: unknown): Station {
     campaign,
     history: [],
   };
-  checkLayout(station);
-  return station;
+  const current = withTouristShips(station);
+  checkLayout(current);
+  return current;
+}
+
+/** Saves before tourists had a ship of their own (#298): theirs were escape vehicles, docked or still waiting. */
+function withTouristShips(station: Station): Station {
+  const c = station.campaign;
+  if (!c) return station;
+  const theirs = (hostFor: number | undefined, type: ModuleTypeId) => type === "crew-vehicle" && touristsFor(station, hostFor);
+  return {
+    ...station,
+    modules: station.modules.map((m) => (theirs(m.hostFor, m.type) ? { ...m, type: "tourist-ship" as const } : m)),
+    campaign: { ...c, arrivals: c.arrivals.map((a) => (theirs(a.hostFor, a.module) ? { ...a, module: "tourist-ship" as const } : a)) },
+  };
 }
 
 function readModule(value: unknown, index: number): PlacedModule {
@@ -250,7 +264,8 @@ function checkLayout(station: Station): void {
 
   const cells = new Set<string>();
   for (const m of modules) {
-    for (const c of footprintOf(m)) {
+    // A spacecraft's length may overlap something in saves from before ships had one (#298): only its cell at the port counts.
+    for (const c of heldCells(m)) {
       const key = `${c.x},${c.y}`;
       if (cells.has(key)) fail("Two modules overlap.");
       cells.add(key);

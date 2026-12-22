@@ -1,32 +1,36 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
 import { remembered, rememberedByKey } from "./memo";
-import { facingCell, footprintOf, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
-import { MODULE_TYPES, type Resource } from "./content";
+import { facingCell, footprintOf, heldCells, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
+import { EQUIPMENT_TYPES, isSpacecraft, MODULE_TYPES, type Resource, type Side } from "./content";
 import { envelopeCells, RING, SPIN_HUB, spinEnvelope } from "./centrifuge";
+import { APPROACH_CELLS, approachCells, approachName, approachOf, dockingPortsOf } from "./approach";
 import { claimedCells } from "./equipment";
 import type { ModuleId, PlacedModule, Station } from "./station";
 
 export type PlacementCheck =
   | { ok: true }
-  | { ok: false; reason: "overlaps" | "not-connected" | "wrong-port" | "blocks-docking-port" | "in-spin-envelope"; message: string };
+  | { ok: false; reason: "overlaps" | "not-connected" | "wrong-port" | "blocks-docking-port" | "approach-blocked" | "in-spin-envelope"; message: string };
 
 const cellKey = (x: number, y: number): string => `${x},${y}`;
 
 /**
  * Whether a module could be placed here, and if not, why. Never changes the
  * station. New parts join only at ports of their own kind (spacecraft at
- * docking ports, modules at module ports), and nothing may sit in front of a
- * free docking port unless it docks there. Joins already made stay joined
- * whatever their kinds, so older stations stay whole.
+ * docking ports, modules at module ports), and nothing is built in a docking
+ * port's approach (#298), nor a module with docking ports where theirs aren't
+ * clear. Joins already made stay joined whatever their kinds, so older
+ * stations stay whole; and a spacecraft needs only its cell at the port, so
+ * docking ports there keep working whatever was already built further out.
  */
 export function checkPlacement(station: Station, placement: Placement): PlacementCheck {
-  const occupied = new Set(
-    station.modules.flatMap((m) => footprintOf(m).map((c) => cellKey(c.x, c.y))),
-  );
-  const footprint = new Set(footprintOf(placement).map((c) => cellKey(c.x, c.y)));
+  const spacecraft = isSpacecraft(placement.type);
+  const cellsOf = spacecraft ? heldCells : footprintOf;
+  const occupied = new Set(station.modules.flatMap((m) => cellsOf(m).map((c) => cellKey(c.x, c.y))));
+  const footprint = new Set(cellsOf(placement).map((c) => cellKey(c.x, c.y)));
   if ([...footprint].some((c) => occupied.has(c))) {
-    return { ok: false, reason: "overlaps", message: "It overlaps another module." };
+    const ship = station.modules.find((m) => isSpacecraft(m.type) && cellsOf(m).some((c) => footprint.has(cellKey(c.x, c.y))));
+    return { ok: false, reason: "overlaps", message: ship ? `The ${MODULE_TYPES[ship.type].name.toLowerCase()} docked there is in the way.` : "It overlaps another module." };
   }
 
   const stationPorts = station.modules.flatMap(portsOf);
@@ -63,36 +67,76 @@ export function checkPlacement(station: Station, placement: Placement): Placemen
     return {
       ok: false,
       reason: "in-spin-envelope",
-      message: "Its spin envelope isn't clear: the Centrifuge ring needs the 9 by 3 cells beyond the hub free of modules, external equipment and the space in front of docking ports.",
+      message: "Its spin envelope isn't clear: the Centrifuge ring needs the 9 by 3 cells beyond the hub free of modules, external equipment and docking ports' approaches.",
     };
   }
 
-  const joinedPorts = new Set(pairs.map(({ other }) => portKey(other)));
-  const taken = new Set(connectedPortKeys(station));
-  const blocked = stationPorts.find((p) => {
-    if (p.kind !== "docking" || taken.has(portKey(p)) || joinedPorts.has(portKey(p))) return false;
-    const facing = facingCell(p);
-    return footprint.has(cellKey(facing.x, facing.y));
-  });
+  if (spacecraft) return { ok: true };
+  const approaches = approachCells(station.modules);
+  const blocked = [...footprint].map((c) => approaches.get(c)).find((owner) => owner !== undefined);
   if (blocked) {
-    return { ok: false, reason: "blocks-docking-port", message: "It would block a docking port: keep the space in front of it clear for spacecraft." };
+    return { ok: false, reason: "blocks-docking-port", message: `It's in ${approachName(blocked)}: keep it clear.` };
+  }
+  const own = ownApproach(station, placement).find((c) => c.inTheWay !== null);
+  if (own) {
+    return { ok: false, reason: "approach-blocked", message: `Its ${own.side} docking port needs ${APPROACH_CELLS} clear cells straight out: ${own.inTheWay} is in the way.` };
   }
 
   return { ok: true };
 }
 
+/** The approaches a module placed here would need (#298), cell by cell, and what's in the way of each. */
+export function ownApproach(station: Station, placement: Placement): { x: number; y: number; side: Side; inTheWay: string | null }[] {
+  const ports = dockingPortsOf(placement);
+  if (ports.length === 0) return [];
+  const built = new Map(station.modules.flatMap((m) => footprintOf(m).map((c) => [cellKey(c.x, c.y), m] as const)));
+  const claimed = claimedCells(station);
+  const envelope = envelopeCells(station.modules);
+  const approaches = approachCells(station.modules);
+  const inTheWay = (key: string): string | null => {
+    const module = built.get(key);
+    if (module) return `the ${MODULE_TYPES[module.type].name.toLowerCase()}`;
+    const piece = claimed.get(key);
+    if (claimed.has(key)) return piece ? `the ${EQUIPMENT_TYPES[piece].name.toLowerCase()}` : "external equipment";
+    if (envelope.has(key)) return "a Spin hub's spin envelope";
+    const other = approaches.get(key);
+    return other ? approachName(other) : null;
+  };
+  return ports.flatMap((port) => approachOf(port).map((c) => ({ ...c, side: port.side, inTheWay: inTheWay(cellKey(c.x, c.y)) })));
+}
+
+/** An approach's cell to show while building or choosing a port, and whether something would be in its way. */
+export interface ApproachCell {
+  x: number;
+  y: number;
+  /** Which way out from its port it lies. */
+  side: Side;
+  obstructed: boolean;
+  /** Whether a docked spacecraft is there now: it's what the cell is kept clear for. */
+  taken: boolean;
+}
+
+/** Every docking port's approach (#298), with those of a module about to be placed: obstructed where it would be in the way of one, or something is in the way of its own. */
+export function approachPreview(station: Station, placement?: Placement): ApproachCell[] {
+  const building = placement && !isSpacecraft(placement.type) ? placement : undefined;
+  const footprint = new Set(building ? footprintOf(building).map((c) => cellKey(c.x, c.y)) : []);
+  const ships = new Set(station.modules.filter((m) => isSpacecraft(m.type)).flatMap((m) => footprintOf(m).map((c) => cellKey(c.x, c.y))));
+  const cells = new Map<string, ApproachCell>();
+  for (const [key, owner] of approachCells(station.modules)) {
+    const [x, y] = key.split(",").map(Number) as [number, number];
+    cells.set(key, { x, y, side: owner.side, obstructed: footprint.has(key), taken: ships.has(key) });
+  }
+  for (const c of building ? ownApproach(station, building) : []) cells.set(cellKey(c.x, c.y), { x: c.x, y: c.y, side: c.side, obstructed: c.inTheWay !== null, taken: false });
+  return [...cells.values()];
+}
+
 const portKey = (p: PlacedPort): string => `${p.x},${p.y},${p.side}`;
 
-/** Whether a Spin hub placed here would have its envelope clear (R31): of modules, of equipment's cells, and of the space in front of free docking ports. */
+/** Whether a Spin hub placed here would have its envelope clear (R31): of modules, of equipment's cells, and of docking ports' approaches (#298). */
 function envelopeClear(station: Station, hub: Placement): boolean {
   const envelope = spinEnvelope(hub);
   const occupied = station.modules.flatMap((m) => footprintOf(m).map((c) => cellKey(c.x, c.y)));
-  const taken = new Set(connectedPortKeys(station));
-  const dockingFronts = station.modules
-    .flatMap(portsOf)
-    .filter((p) => p.kind === "docking" && !taken.has(portKey(p)))
-    .map((p) => cellKey(facingCell(p).x, facingCell(p).y));
-  return ![...occupied, ...claimedCells(station), ...dockingFronts].some((c) => envelope.has(c));
+  return ![...occupied, ...claimedCells(station).keys(), ...approachCells(station.modules).keys()].some((c) => envelope.has(c));
 }
 
 /**
@@ -104,11 +148,6 @@ export function cutOffFromAir(station: Station, placement: Placement): boolean {
   if (!MODULE_TYPES[placement.type].pressurised) return false;
   const joined = station.modules.filter((m) => portsOf(m).some((q) => portsOf(placement).some((p) => portsAlign(p, q))));
   return joined.length > 0 && joined.every((m) => !MODULE_TYPES[m.type].pressurised);
-}
-
-/** Every port on the station already joined to another. */
-function connectedPortKeys(station: Station): string[] {
-  return connectionsOf(station).flatMap(({ a, b }) => [portKey(a.port), portKey(b.port)]);
 }
 
 /** True when two placed modules are joined by a pair of aligned ports. */

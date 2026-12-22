@@ -6,7 +6,8 @@ import { spinUpProgress } from "./centrifuge";
 import { isDamaged } from "./debris";
 import { BATTERY_FLOORS, DOCKING_TICKS, EQUIPMENT_TYPES, HANDOVER_TICKS, MODULE_TYPES, NOMINAL_TEMPERATURE, ORBITS, type EquipmentType, type Priority } from "./content";
 import { hardpointsOf } from "./equipment";
-import { facingCell, footprintOf, portsOf, type GridCell } from "./geometry";
+import { facingCell, portsOf, type GridCell } from "./geometry";
+import { APPROACH_CELLS, moduleOn } from "./approach";
 import { lifeSupportOf } from "./lifeSupport";
 import { cutOffFromAirOf } from "./networks";
 import { sealedOff } from "./hatches";
@@ -97,7 +98,7 @@ const kw = (n: number) => `${n.toFixed(1)} kW`;
  */
 export function partReadout(station: Station, cell: GridCell, side?: Side): PartReadout | null {
   const at = (c: GridCell) => c.x === cell.x && c.y === cell.y;
-  const module = station.modules.find((m) => footprintOf(m).some(at));
+  const module = moduleOn(station.modules, cell);
 
   if (module && side) {
     const port = portsOf(module).find((p) => at(p) && p.side === side);
@@ -112,7 +113,7 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
           kind: "port",
           title: other === undefined ? "Docking port · free" : shut ? "Docking port · hatch closed" : "Docking port",
           lines: [
-            { text: other === undefined ? "Kept for spacecraft: a cargo ship or escape vehicle can dock here." : `Joined to the ${nameOf(station, other)}.` },
+            { text: other === undefined ? `Kept for spacecraft: a cargo ship or escape vehicle can dock here. The ${APPROACH_CELLS} cells straight out from it stay clear.` : `Joined to the ${nameOf(station, other)}.` },
             ...(shut ? [{ text: "Closed: no crew or air pass. Click it to open." }] : []),
           ],
         };

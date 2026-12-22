@@ -202,13 +202,18 @@ describe.each(modules)("module %s", (id, type) => {
     const spacecraft = kinds.every((k) => k === "docking");
     if (spacecraft) expect(kinds).toHaveLength(1);
     if (spacecraft) expect(type.orderable).toBe(false);
+    // Its length (#298): 2 or 3 cells out from its docking port, and only a spacecraft has one.
+    const { length } = type as ModuleType;
+    if (spacecraft) expect([2, 3]).toContain(length);
+    if (spacecraft) expect([type.width, type.height]).toEqual([1, 1]);
+    else expect(length).toBeUndefined();
     expect(type.seats > 0 ? spacecraft : true).toBe(true);
   });
 
-  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub, a cargo ship or a visiting payload", () => {
+  it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub, a cargo ship, the tourists' ship or a visiting payload", () => {
     const spacecraft = type.ports.every((p) => "kind" in p && p.kind === "docking");
     expect(type.orderable).toBe(!spacecraft && !["Docking hub", "Expandable module"].includes(type.name));
-    expect(type.buildable).toBe(!["Docking hub", "Cargo ship", "Visiting payload", "Large payload"].includes(type.name));
+    expect(type.buildable).toBe(!["Docking hub", "Cargo ship", "Tourists' ship", "Visiting payload", "Large payload"].includes(type.name));
   });
 
   it("M7: its own systems draw no more than 0.2 kW per cell; a visiting payload, up to 2 kW; the Spin hub's motor, 3 kW", () => {
@@ -855,7 +860,7 @@ describe("unlocks (rule U2)", () => {
   });
 
   it("every module the campaign can't start with is behind an unlock, except spacecraft, the docking hub and a story contract's module", () => {
-    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "payload", "large-payload", "expandable", "docking-hub"];
+    const starting = ["core-node", "corridor", "habitat", "life-support", "truss", "crew-vehicle", "cargo-ship", "tourist-ship", "payload", "large-payload", "expandable", "docking-hub"];
     const gated = Object.values(UNLOCKS).flatMap((u) => [...(u.module ? [u.module] : []), ...(u.alsoModule ? [u.alsoModule] : [])]);
     for (const id of Object.keys(MODULE_TYPES)) expect(starting.includes(id) || gated.includes(id as never)).toBe(true);
   });

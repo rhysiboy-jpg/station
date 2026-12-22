@@ -1,9 +1,10 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
 import { rememberedByKey } from "./memo";
 import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId } from "./content";
-import { facingCell, footprintOf, hardpointPositionsOf, type GridCell, type PlacedPort } from "./geometry";
+import { facingCell, hardpointPositionsOf, heldCells, type GridCell, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { envelopeCells } from "./centrifuge";
+import { approachCells, approachHardpoint, type ApproachOwner } from "./approach";
 
 /** Why nothing hangs from a hardpoint facing into a Spin hub's envelope (#255, R31). */
 export const SPIN_ENVELOPE_HARDPOINT = "That hardpoint faces into a Spin hub's spin envelope: nothing may hang where the Centrifuge ring turns.";
@@ -49,7 +50,12 @@ export interface HardpointState extends PlacedPort {
   taken: boolean;
   /** The cell it faces is in a Spin hub's envelope (#255, R31): nothing may hang there. */
   inEnvelope: boolean;
+  /** The docking port whose approach (#298) it faces into, or null: nothing new may hang there. */
+  approach: ApproachOwner | null;
 }
+
+/** Whether a piece could go on this hardpoint now: it's empty, and nothing uses or needs the cell it faces. */
+export const hardpointFree = (h: HardpointState): boolean => !h.equipment && !h.blocked && !h.taken && !h.inEnvelope && !h.approach;
 
 /** Who is using a cell: external equipment fitted on some module's hardpoint. */
 interface CellUser {
@@ -105,10 +111,10 @@ export interface Displaced {
 }
 
 function occupiedCells(modules: PlacedModule[]): Set<string> {
-  return new Set(modules.flatMap((m) => footprintOf(m).map((c) => `${c.x},${c.y}`)));
+  return new Set(modules.flatMap((m) => heldCells(m).map((c) => `${c.x},${c.y}`)));
 }
 
-function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = new Map<string, CellUser>(), envelope = new Map<string, ModuleId>()): HardpointState[] {
+function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = new Map<string, CellUser>(), envelope = new Map<string, ModuleId>(), approaches = new Map<string, ApproachOwner>()): HardpointState[] {
   return hardpointPositionsOf(module).map((position, index) => {
     const facing = facingCell(position);
     const user = inUse.get(`${facing.x},${facing.y}`);
@@ -122,6 +128,7 @@ function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = ne
       blocked: cells.some((c) => occupied.has(`${c.x},${c.y}`)),
       taken: user !== undefined && !(user.moduleId === module.id && user.index === index),
       inEnvelope: envelope.has(`${facing.x},${facing.y}`),
+      approach: approaches.get(`${facing.x},${facing.y}`) ?? null,
     };
   });
 }
@@ -129,7 +136,7 @@ function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = ne
 /** A module's hardpoints with their equipment and whether each is blocked or its cell taken. */
 export function hardpointsOf(station: Station, module: PlacedModule): HardpointState[] {
   const cells = cellsOf(station.modules);
-  return hardpointStates(module, cells.occupied, cells.inUse, envelopeCells(station.modules));
+  return hardpointStates(module, cells.occupied, cells.inUse, envelopeCells(station.modules), approachCells(station.modules));
 }
 
 /** The cells modules take and those external equipment uses, worked out once per layout. */
@@ -155,16 +162,16 @@ export function hardpointFacing(module: PlacedModule, index: number): GridCell |
 
 /**
  * Cells external equipment needs (Rule E2a): those fitted equipment hangs in, and those an install queued in
- * the campaign will hang it in (#213). A module docked over one would bury it.
+ * the campaign will hang it in (#213). A module docked over one would bury it. Each with what hangs there.
  */
-export function claimedCells(station: Station): Set<string> {
-  const cells = new Set(cellsInUse(station.modules).keys());
+export function claimedCells(station: Station): Map<string, EquipmentTypeId | undefined> {
+  const cells = new Map<string, EquipmentTypeId | undefined>([...cellsInUse(station.modules)].map(([key, user]) => [key, user.equipment]));
   for (const job of station.campaign?.jobs ?? []) {
     if (job.kind !== "install" || job.mount?.kind !== "hardpoint") continue;
     const module = station.modules.find((m) => m.id === job.moduleId);
     if (!module) continue;
     const pieces = job.equipment ? cellsOfPiece(module, job.mount.index, job.equipment) : [hardpointFacing(module, job.mount.index)];
-    for (const f of pieces) if (f) cells.add(`${f.x},${f.y}`);
+    for (const f of pieces) if (f) cells.set(`${f.x},${f.y}`, job.equipment);
   }
   return cells;
 }
@@ -190,7 +197,7 @@ export function clearBlockedHardpoints(modules: PlacedModule[]): { modules: Plac
   return { modules: cleared, displaced };
 }
 
-export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "space-taken" | "empty" | "built-in";
+export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "in-approach" | "space-taken" | "empty" | "built-in";
 
 export function fitEquipment(
   station: Station,
@@ -225,6 +232,8 @@ export function fitEquipment(
   if (mount.kind === "hardpoint" && hardpointsOf(station, module)[mount.index]?.inEnvelope) {
     return { ok: false, reason: "blocked", message: SPIN_ENVELOPE_HARDPOINT };
   }
+  const approach = mount.kind === "hardpoint" ? hardpointsOf(station, module)[mount.index]?.approach : null;
+  if (approach) return { ok: false, reason: "in-approach", message: approachHardpoint(approach) };
   const wide = mount.kind === "hardpoint" ? wideMountProblem(station, module, mount.index, equipment) : null;
   if (wide) return { ok: false, reason: "blocked", message: wide };
   const user = mount.kind === "hardpoint" ? cellUserFacing(station, module, mount.index) : undefined;
@@ -287,7 +296,7 @@ export function wideMountProblem(station: Station, module: PlacedModule, index: 
   if (partner === undefined) return `The ${name.toLowerCase()} takes two hardpoints on one face, and this face has only one. A truss's long side has two.`;
   const states = hardpointsOf(station, module);
   const p = states[partner];
-  if (!p || p.equipment || p.blocked || p.inEnvelope || (p.taken && cellUserFacing(station, module, partner)?.moduleId !== module.id)) {
+  if (!p || p.equipment || p.blocked || p.inEnvelope || p.approach || (p.taken && cellUserFacing(station, module, partner)?.moduleId !== module.id)) {
     return `The ${name.toLowerCase()} takes two hardpoints on one face: the other one on this face isn't free.`;
   }
   return null;

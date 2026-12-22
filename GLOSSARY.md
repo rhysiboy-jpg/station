@@ -19,8 +19,12 @@ A fixed point on a **Module**'s edge where it can join another **Module**'s **Po
 _Avoid_: Docking point, socket, connector
 
 **Docking port**:
-A **Port** kept for spacecraft, such as **Escape vehicles**: they **Dock** only there, and no **Module** may join at or stand in front of one. Drawn as a ring.
+A **Port** kept for spacecraft, such as **Escape vehicles**: they **Dock** only there, and no **Module** may join at one or stand in its **Approach**. Drawn as a ring.
 _Avoid_: Docking point, berth
+
+**Approach**:
+The clear way in that every **Docking port** needs: the cells straight out from it, as many as the longest spacecraft is long. Nothing is built or hung there, even while a ship is docked.
+_Avoid_: Docking corridor, keep-out zone, clearance
 
 **Docking hub**:
 The campaign's first **Module**: a node with **Docking ports** east and west and module **Ports** north and south. It can't be ordered or removed; the ordinary core node can be ordered, as a junction.

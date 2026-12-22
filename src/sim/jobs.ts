@@ -11,6 +11,7 @@ import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece, withoutWorn } from "./hold";
 import type { CargoHold } from "./campaign";
 import { equipmentName, hardpointFacing, hardpointsOf, mountKey, spanPartner, SPIN_ENVELOPE_HARDPOINT, wideMountProblem, type MountRef } from "./equipment";
+import { approachHardpoint } from "./approach";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
 import { connectionsFor, connectionsOf, hatchKey } from "./placement";
@@ -81,6 +82,7 @@ export type JobRejection =
   | "slot-taken"
   | "wrong-mount"
   | "blocked"
+  | "in-approach"
   | "no-airlock"
   | "hook-up-needed"
   | "unload-needed"
@@ -399,6 +401,7 @@ function mountOf(
     if (hardpoint.blocked) return refuse("blocked", "That hardpoint is blocked: another module is attached on that face.");
     if (hardpoint.taken) return refuse("blocked", "Other equipment already hangs in the cell that hardpoint faces.");
     if (hardpoint.inEnvelope) return refuse("blocked", SPIN_ENVELOPE_HARDPOINT);
+    if (hardpoint.approach) return refuse("in-approach", approachHardpoint(hardpoint.approach));
   }
   return { module, current: hardpoint.equipment, duration };
 }
@@ -879,7 +882,8 @@ export function stepJobs(before: Station, after: Station): Station {
     }
     const mount = job.mount;
     // The layout may have changed since it was queued: equipment can't go on a blocked hardpoint or into a
-    // taken cell (Rule E2a, #213), so it goes back to the hold.
+    // taken cell (Rule E2a, #213), so it goes back to the hold. Not for an approach (#298): one can't be put over a
+    // queued install, so an install facing into one was queued in an older save, and goes ahead.
     if (job.kind === "install" && mount?.kind === "hardpoint" && job.equipment) {
       const module = modules.find((m) => m.id === job.moduleId);
       const h = module && hardpointsOf({ ...after, modules }, module)[mount.index];

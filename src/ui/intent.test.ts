@@ -63,6 +63,20 @@ describe("placing and docking", () => {
     expect(elsewhere.hint?.text).toMatch(/joins only a Spin hub's Spin port/);
   });
 
+  it("a docking port's approach (#298) refuses modules and equipment before the click, saying whose it is", () => {
+    // A docking node below the core node: its docking ports face east and west along row 1.
+    const s = ok(applyCommand(createStation(), { type: "place", module: "docking-node", position: { x: 0, y: 1 }, rotation: 0 }));
+    const beside = ok(applyCommand(s, { type: "place", module: "corridor", position: { x: 1, y: 0 }, rotation: 90 }));
+    // The corridor along row 0 has a hardpoint facing down into row 1.
+    const panel = intentAt(beside, { kind: "equip", equipment: "solar-panel" }, { x: 2, y: 1 }, 0, undefined);
+    expect(panel.click).toBeUndefined();
+    expect(panel.hint).toEqual({ text: panel.refusal, bad: true });
+    expect(panel.refusal).toMatch(/approach to the docking node's east docking port/);
+    // A corridor hanging down from its far end just clears the 3 cells.
+    const node = ok(applyCommand(beside, { type: "place", module: "core-node", position: { x: 4, y: 0 }, rotation: 0 }));
+    expect(intentAt(node, { kind: "place", module: "corridor" }, { x: 4, y: 2 }, 0, undefined).ghost).toMatchObject({ ok: true });
+  });
+
   it("docking sends dock, then says it's docking and puts the tool down", () => {
     const s = createCampaign(1);
     const i = intentAt(s, { kind: "dock", module: "corridor", arrivalId: 7 }, { x: 0, y: 3 }, 0, undefined);

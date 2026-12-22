@@ -2,7 +2,7 @@
 // kind, its size, whose patch it carries, who is aboard, and its way in to its
 // docking port and off again. Spacecraft are closed hulls: there's nothing to
 // manage inside one, so what matters shows outside. Pure: no Pixi.
-import { isPayload, isSpacecraft, MODULE_TYPES, opposite, portsOf, touristsFor, type MissionPatch, type ModuleId, type ModuleTypeId, type PlacedModule, type Placement, type Side, type Station } from "../sim";
+import { footprintOf, isPayload, isSpacecraft, MODULE_TYPES, opposite, portsOf, type MissionPatch, type ModuleId, type ModuleTypeId, type PlacedModule, type Placement, type Side, type Station } from "../sim";
 import { CELL, edgeFrame, MODULE_INSET, type Point } from "./geometry";
 
 export type SpacecraftKind =
@@ -17,9 +17,6 @@ export type SpacecraftKind =
   /** The same on a bigger frame. */
   | "large-payload";
 
-/** How many cells long each kind is drawn, out from its docking port. All are one cell wide, so they fit side by side at a Spaceport. */
-export const SPACECRAFT_CELLS: Record<SpacecraftKind, number> = { crew: 2, cargo: 2, liner: 3, payload: 2, "large-payload": 2 };
-
 export interface SpacecraftLook {
   kind: SpacecraftKind;
   /** The mission's patch, on the station's own capsules. */
@@ -29,16 +26,16 @@ export interface SpacecraftLook {
 }
 
 /** What kind of spacecraft this is, from what it carries. */
-export function spacecraftKind(type: ModuleTypeId, tourists: boolean): SpacecraftKind {
+export function spacecraftKind(type: ModuleTypeId): SpacecraftKind {
   if (isPayload(type)) return type === "large-payload" ? "large-payload" : "payload";
-  if (tourists) return "liner";
+  if (type === "tourist-ship") return "liner";
   return MODULE_TYPES[type].seats > 0 ? "crew" : "cargo";
 }
 
 /** The look of a spacecraft at the station; undefined for a module. */
 export function spacecraftLook(station: Station, module: PlacedModule): SpacecraftLook | undefined {
   if (!isSpacecraft(module.type)) return undefined;
-  const kind = spacecraftKind(module.type, touristsFor(station, module.hostFor));
+  const kind = spacecraftKind(module.type);
   const c = station.campaign;
   // Unloaded and leaving, or taking the old crew home once the handover is done.
   const leaving = c !== null && (c.deliveries.some((d) => d.moduleId === module.id && d.leavesAt !== undefined) || c.decisions.some((d) => d.rotation?.leaving === module.id));
@@ -62,11 +59,11 @@ export interface Berth {
 }
 
 /** A spacecraft's berth, once docked. */
-export function berthOf(placement: Placement, kind: SpacecraftKind): Berth {
+export function berthOf(placement: Placement): Berth {
   const port = portsOf(placement)[0]!;
   const { x, y, out } = edgeFrame(port);
   const away: [number, number] = [-out[0] || 0, -out[1] || 0];
-  const length = SPACECRAFT_CELLS[kind] * CELL - MODULE_INSET * 2;
+  const length = footprintOf(placement).length * CELL - MODULE_INSET * 2;
   const half = CELL / 2 - MODULE_INSET;
   const [tailX, tailY] = [x + away[0] * length, y + away[1] * length];
   const across = away[0] !== 0;

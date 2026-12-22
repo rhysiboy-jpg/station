@@ -1,5 +1,5 @@
 // Grid geometry for placed modules: footprints and ports after rotation.
-import { MODULE_TYPES, type ModuleTypeId, type PortDefinition, type PortKind, type Side } from "./content";
+import { MODULE_TYPES, type ModuleType, type ModuleTypeId, type PortDefinition, type PortKind, type Side } from "./content";
 
 export interface GridCell {
   x: number;
@@ -36,14 +36,29 @@ function quarterTurns(rotation: Rotation): number {
   return rotation / 90;
 }
 
-/** Width and height in cells once rotated. */
+/** A part's size in cells, in words: "2×3", and a spacecraft's by its length, "1×2". */
+export function sizeText(type: ModuleTypeId): string {
+  const t: ModuleType = MODULE_TYPES[type];
+  return `${t.width}×${t.length ?? t.height}`;
+}
+
+/** Width and height in cells once rotated. A spacecraft's, of its cell at the docking port. */
 export function sizeOf(placement: Placement): { width: number; height: number } {
   const { width, height } = MODULE_TYPES[placement.type];
   return quarterTurns(placement.rotation) % 2 === 0 ? { width, height } : { width: height, height: width };
 }
 
-/** The grid cells a placed module covers. */
+/**
+ * The cells no other module may share. All it covers, but for a spacecraft (#298), only its cell at the docking
+ * port: in a station from an older save, the rest of it may overlap something already there.
+ */
+export const heldCells = (placement: Placement): GridCell[] => ((MODULE_TYPES[placement.type] as ModuleType).length ? [placement.position] : footprintOf(placement));
+
+/** The grid cells a placed module covers. A spacecraft's run out from its docking port, the cell at the port first. */
 export function footprintOf(placement: Placement): GridCell[] {
+  const length = (MODULE_TYPES[placement.type] as ModuleType).length;
+  const dock = length ? portsOf(placement)[0] : undefined;
+  if (length && dock) return Array.from({ length }, (_, i) => stepOut({ ...dock, side: opposite(dock.side) }, i));
   const { width, height } = sizeOf(placement);
   const cells: GridCell[] = [];
   for (let dy = 0; dy < height; dy++) {
@@ -87,11 +102,14 @@ function placeEdgePoint(placement: Placement, point: PortDefinition): PlacedPort
   return { x: placement.position.x + x, y: placement.position.y + y, side };
 }
 
-/** The cell a port faces: where a matching port would have to be. */
-export function facingCell(port: PlacedPort): GridCell {
+/** The cell so many steps straight out from a port. */
+export function stepOut(port: PlacedPort, steps: number): GridCell {
   const offset = OFFSET[port.side];
-  return { x: port.x + offset.x, y: port.y + offset.y };
+  return { x: port.x + offset.x * steps, y: port.y + offset.y * steps };
 }
+
+/** The cell a port faces: where a matching port would have to be. */
+export const facingCell = (port: PlacedPort): GridCell => stepOut(port, 1);
 
 export function opposite(side: Side): Side {
   return SIDES[(SIDES.indexOf(side) + 2) % 4] as Side;

@@ -187,7 +187,7 @@ function trussPort(station: Station): { position: { x: number; y: number }; rota
           const placement = { type: "truss" as const, position: { x, y }, rotation };
           if (!checkPlacement(station, placement).ok) continue;
           const trial = { ...placement, id: -1, slots: [], hardpoints: MODULE_TYPES.truss.hardpoints.map(() => null), crew: 0 };
-          const free = hardpointsOf({ ...station, modules: [...station.modules, trial] }, trial).filter((h) => !h.blocked && !h.taken).length;
+          const free = hardpointsOf({ ...station, modules: [...station.modules, trial] }, trial).filter((h) => !h.blocked && !h.taken && !h.approach).length;
           // On Hard (#244) the cooling truss can dock before the Workshop: it mustn't take the Workshop's port.
           if (keepFor && !findPort({ ...station, modules: [...station.modules, trial] }, keepFor)) continue;
           // In chapter 6, as near the Greenhouse as it can, to carry its heat away (#242).

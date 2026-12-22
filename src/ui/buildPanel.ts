@@ -1,5 +1,5 @@
 // The build panel's buttons: one per module type, equipment type and overlay.
-import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId, type ModuleTypeId } from "../sim";
+import { EQUIPMENT_TYPES, MODULE_TYPES, sizeText, type EquipmentType, type EquipmentTypeId, type ModuleTypeId } from "../sim";
 import { OVERLAYS, type OverlayKind } from "../view/overlays";
 import { equipmentLook } from "../view/equipmentLook";
 
@@ -33,7 +33,7 @@ export function buildPanel(actions: BuildPanelActions): void {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.id = id;
-    button.innerHTML = `<span>${type.name}</span><small>${type.width}×${type.height} ${index < 9 ? ` <kbd>${index + 1}</kbd>` : ""}</small>`;
+    button.innerHTML = `<span>${type.name}</span><small>${sizeText(id)} ${index < 9 ? ` <kbd>${index + 1}</kbd>` : ""}</small>`;
     button.addEventListener("click", () => actions.pickModule(id));
     modules.appendChild(button);
   });

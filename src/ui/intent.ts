@@ -5,15 +5,17 @@
 // the rules live there and not here. Pure: no DOM, no Pixi.
 import {
   applyCommand,
+  approachHardpoint,
   checkPlacement,
   cutOffFromAir,
   EQUIPMENT_TYPES,
   facingCell,
-  footprintOf,
+  hardpointFree,
   hardpointsOf,
   hatchAt,
   lockedFor,
   MODULE_TYPES,
+  moduleOn,
   ROBOTIC_ARM,
   SECONDS_PER_TICK,
   sizeOf,
@@ -59,7 +61,7 @@ export interface Intent {
 }
 
 export const moduleAt = (station: Station, cell: GridCell): PlacedModule | undefined =>
-  station.modules.find((m) => footprintOf(m).some((c) => c.x === cell.x && c.y === cell.y));
+  moduleOn(station.modules, cell);
 
 /** A module placed centred on a cell. */
 export function placementAt(module: ModuleTypeId, cell: GridCell, rotation: Rotation): Placement {
@@ -83,12 +85,16 @@ export function freeHardpointFacing(
   for (const module of station.modules) {
     for (const hardpoint of hardpointsOf(station, module)) {
       const f = facingCell(hardpoint);
-      if (f.x === cell.x && f.y === cell.y && !hardpoint.equipment && !hardpoint.blocked && !hardpoint.taken && !hardpoint.inEnvelope) free.push({ module, hardpoint });
+      if (f.x === cell.x && f.y === cell.y && hardpointFree(hardpoint)) free.push({ module, hardpoint });
     }
   }
   const wanted = side && side in OPPOSITE_SIDE ? OPPOSITE_SIDE[side as keyof typeof OPPOSITE_SIDE] : undefined;
   return free.find((t) => t.hardpoint.side === wanted) ?? free[0] ?? null;
 }
+
+/** Every hardpoint facing a cell. */
+const hardpointsFacing = (station: Station, cell: GridCell): HardpointState[] =>
+  station.modules.flatMap((m) => hardpointsOf(station, m)).filter((h) => facingCell(h).x === cell.x && facingCell(h).y === cell.y);
 
 /** The kind of command a tool sends, for asking the sim whether it's locked. */
 function commandOf(station: Station, tool: NonNullable<Tool>): Command["type"] {
@@ -164,7 +170,12 @@ export function intentAt(station: Station, tool: Tool, cell: GridCell | null, ro
   const name = lower(EQUIPMENT_TYPES[equipment].name);
   if (EQUIPMENT_TYPES[equipment].mount === "external") {
     const target = freeHardpointFacing(station, cell, side);
-    if (!target) return { refusal: "Point at the empty cell beside a free hardpoint." };
+    if (!target) {
+      // Beside a hardpoint that a docking port's approach keeps empty (#298): say so before the click.
+      const approach = hardpointsFacing(station, cell).find((h) => h.approach && !h.equipment)?.approach;
+      if (approach) return { refusal: approachHardpoint(approach), hint: { text: approachHardpoint(approach), bad: true } };
+      return { refusal: "Point at the empty cell beside a free hardpoint." };
+    }
     const mount = { kind: "hardpoint" as const, index: target.hardpoint.index };
     const ghost: Ghost = { kind: "equipment", hardpoint: target.hardpoint, equipment };
     if (!station.campaign) return { ghost, click: { command: { type: "fit", moduleId: target.module.id, mount, equipment } } };

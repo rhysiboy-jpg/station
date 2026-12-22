@@ -11,7 +11,7 @@
 import { CARGO_SHIP, CENTRIFUGE, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
 import { RING, spinUpTicks } from "./centrifuge";
 import { claimedCells } from "./equipment";
-import { facingCell, footprintOf, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
+import { facingCell, heldCells, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
 import { dropJobsOn, withHookUp, withUnload } from "./jobs";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { withoutLeftovers } from "./leftovers";
@@ -106,7 +106,8 @@ export type DockRejection = "sandbox" | "no-such-arrival" | "docking-busy" | "no
 /** Whether a module placed here would sit where external equipment hangs, or is queued to (Rule E2a, #213). */
 const buriesEquipment = (station: Station, placement: Placement): boolean => {
   const claimed = claimedCells(station);
-  return footprintOf(placement).some((c) => claimed.has(`${c.x},${c.y}`));
+  // A spacecraft's length lies in its port's approach (#298): only its cell at the port need be free of equipment.
+  return heldCells(placement).some((c) => claimed.has(`${c.x},${c.y}`));
 };
 type Result = { ok: true; station: Station } | { ok: false; reason: DockRejection; message: string };
 

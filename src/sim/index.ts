@@ -45,7 +45,9 @@ export type { Network } from "./networks";
 export { orbitOf, hasEclipse, dayTicks, ORBITS_PER_DAY, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, SECONDS_PER_TICK } from "./time";
 export { keepsOneSave, canExport } from "./singleSave";
 export type { OrbitState, OrbitPhase } from "./time";
-export { hardpointsOf } from "./equipment";
+export { hardpointFree, hardpointsOf } from "./equipment";
+export { APPROACH_CELLS, approachHardpoint, moduleOn } from "./approach";
+export type { ApproachCell } from "./placement";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
 export { equipmentName, mountKey, parseMountKey } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun, Attachment } from "./station";
@@ -53,9 +55,9 @@ export { MISSION_NAME_MAX, PATCH_COLOURS, PATCH_SHAPES, PATCH_SYMBOLS, readyMiss
 export type { MissionPatch, PatchColour, PatchRole, PatchShape, PatchSymbol } from "./mission";
 export { applyCommand, crewSourceFor, lockedFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
-export { checkPlacement, connectionsFor, connectionsOf, cutOffFromAir } from "./placement";
+export { approachPreview, checkPlacement, connectionsFor, connectionsOf, cutOffFromAir } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
-export { facingCell, footprintOf, opposite, portsOf, sizeOf } from "./geometry";
+export { facingCell, footprintOf, opposite, portsOf, sizeOf, sizeText } from "./geometry";
 export { touristsFor } from "./spaceport";
 export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
 export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, BATTERY_FLOORS,

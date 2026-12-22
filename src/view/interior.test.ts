@@ -1,10 +1,11 @@
 // What stands inside each module (#270): it fits its hull and leaves the doorways clear.
 import { describe, expect, it } from "vitest";
-import { MODULE_TYPES, portsOf, type ModuleTypeId, type Placement } from "../sim";
+import { isSpacecraft, MODULE_TYPES, portsOf, type ModuleTypeId, type Placement } from "../sim";
 import { CELL, edgeFrame, hullInset, MODULE_INSET, type Rect } from "./geometry";
 import { fittingsOf, hullSize, toGrid } from "./interior";
 
-const pressurised = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].pressurised);
+// Cutaways only: a spacecraft is a closed hull (#271).
+const pressurised = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].pressurised && !isSpacecraft(id));
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 describe("a module's fittings (#270)", () => {

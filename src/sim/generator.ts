@@ -44,7 +44,7 @@ import { randomStream } from "./random";
 import { tightenHold, warmestOf } from "./challenge";
 import { does } from "./equipmentRoles";
 import { freeDockingPorts } from "./docking";
-import { hardpointsOf } from "./equipment";
+import { hardpointFree, hardpointsOf } from "./equipment";
 import { bedsOf, crewOf, peopleOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 import { CAST_TIERS, CONTRACTOR_VOICE, KIND_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
@@ -138,7 +138,7 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
   let freeHardpoints = 0;
   for (const m of joined) {
     for (const e of m.hardpoints) if (e) fitted[e] = (fitted[e] ?? 0) + 1;
-    freeHardpoints += hardpointsOf(station, m).filter((h) => !h.equipment && !h.blocked && !h.taken && !h.inEnvelope).length;
+    freeHardpoints += hardpointsOf(station, m).filter(hardpointFree).length;
     modules[m.type] = (modules[m.type] ?? 0) + 1;
     warmest[m.type] = warmestOf(station, m.type);
   }

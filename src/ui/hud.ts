@@ -9,6 +9,8 @@ import { cropLines } from "./cropText";
 import { workshopLines } from "./workshopText";
 import { MODE_NAMES, modeEffect, modeLine } from "./modeText";
 import {
+  approachHardpoint,
+  sizeText,
   o2Level,
   mountKey,
   parseMountKey,
@@ -263,7 +265,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
 
   const html: string[] = [];
   html.push(`<h2>${type.name}</h2>`);
-  html.push(`<p class="muted">${type.width}×${type.height} · ${type.pressurised ? "pressurised" : "unpressurised"}</p>`);
+  html.push(`<p class="muted">${sizeText(module.type)} · ${type.pressurised ? "pressurised" : "unpressurised"}</p>`);
   // A timed wait: how far along, and how long is left.
   const wait = moduleWaitsOf(station).find((w) => w.moduleId === module.id);
   if (wait) {
@@ -610,6 +612,8 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
       } else if (h.inEnvelope) {
         html.push(`<li class="muted" title="It faces into a Spin hub's spin envelope, where the Centrifuge ring turns."><span>Spin envelope <small>${where}</small></span></li>`);
+      } else if (h.approach) {
+        html.push(`<li class="muted" title="${esc(approachHardpoint(h.approach))}"><span>Docking approach <small>${where}</small></span></li>`);
       } else if (h.taken) {
         html.push(`<li class="muted" title="Equipment on a neighbouring module already uses the cell this faces."><span>Space taken <small>${where}</small></span></li>`);
       } else {
