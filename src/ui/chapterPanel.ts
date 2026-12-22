@@ -6,6 +6,7 @@
 import { CHAPTERS, guideProgress, type AmbitionProgress, type EraReport, type GuideStep, type Station, stationReadings } from "../sim";
 import { recordRows } from "./campaignComplete";
 import { hintsEnabled } from "./hints";
+import { showMission } from "./missionPatch";
 import { patch } from "./patch";
 
 const SEEN_KEY = "orbitwright.briefings";
@@ -96,6 +97,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
   const showBriefing = (s: Station) => {
     const c = stationReadings(s).campaign;
     if (!c?.chapterTitle) return;
+    showMission(document.getElementById("briefing-mission") as HTMLElement, s.mission);
     (document.getElementById("briefing-title") as HTMLElement).textContent = `Chapter ${c.chapter}: ${c.chapterTitle}`;
     const body = document.getElementById("briefing-body") as HTMLElement;
     body.replaceChildren(

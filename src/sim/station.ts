@@ -1,6 +1,7 @@
 import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type OrbitType, type ModuleType } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Placement } from "./geometry";
+import { readyMission, type MissionPatch } from "./mission";
 
 export type { OrbitType } from "./content";
 
@@ -136,6 +137,8 @@ export interface Station {
   /** Each piece of equipment's Wear (#164), 0 to 1, by mount as `damaged` is; a piece not listed has none. */
   wear: Record<string, number>;
   difficulty: Difficulty;
+  /** The mission's name and patch (#296): for looks, and read by no rule. */
+  mission: MissionPatch;
   /** Campaign state, or null in the sandbox. */
   campaign: CampaignState | null;
   /** Earlier module layouts, most recent last, for undo. */
@@ -169,6 +172,7 @@ export function createStation(): Station {
     fires: [],
     burntOut: [],
     difficulty: "standard",
+    mission: readyMission(0),
     campaign: null,
     history: [],
   };

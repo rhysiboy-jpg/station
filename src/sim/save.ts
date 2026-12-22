@@ -68,6 +68,7 @@ import {
   type Reader,
   plain,
 } from "./schema";
+import { readMission, readyMission } from "./mission";
 import { knownSponsor } from "./generator";
 import { FORMER_SPONSOR_WORDS } from "./templates";
 import { contractById, type ContractRun } from "./contracts";
@@ -128,6 +129,8 @@ function readFile(file: unknown): Station {
   const s = object(top.station, "station");
 
   const modules = array(s.modules, "modules").map((m, i) => readModule(m, i));
+  // Files before version 4 predate the campaign.
+  const campaign = version < 4 ? null : readCampaign(s.campaign);
   const station: Station = {
     orbit: s.orbit === "LEO" || s.orbit === "GEO" ? s.orbit : fail("The station's orbit isn't one the game knows."),
     tick: wholeNumber(s.tick, "tick"),
@@ -162,13 +165,14 @@ function readFile(file: unknown): Station {
       typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
         ? (s.difficulty as Station["difficulty"])
         : fail("Part of the save is broken: its difficulty isn't one the game knows."),
+    // Saves before the mission's name and patch (#296): a ready-made one, always the same for the same game.
+    mission: s.mission === undefined ? readyMission(campaign?.seed ?? 0) : readMission(s.mission, "mission"),
     data: record(s.data, "data", (v, k) => amount(v, `data.${k}`)),
     downlinked: amount(s.downlinked, "downlinked"),
     dataLost: amount(s.dataLost, "dataLost"),
     // Version 1 files predate challenges.
     challenge: version < 2 ? null : readChallenge(s.challenge),
-    // Files before version 4 predate the campaign.
-    campaign: version < 4 ? null : readCampaign(s.campaign),
+    campaign,
     history: [],
   };
   checkLayout(station);

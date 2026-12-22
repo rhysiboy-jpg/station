@@ -2,6 +2,7 @@
 // Storage can be missing or blocked (private windows, cleared site data), so
 // every access is wrapped and the game carries on without it.
 import { canExport, keepsOneSave, loadStation, orbitOf, saveStation, type LoadResult, type Station } from "../sim";
+import { exportName } from "./missionPatch";
 
 const AUTOSAVE_KEY = "orbitwright.autosave";
 const BROKEN_KEY = "orbitwright.autosave.unreadable";
@@ -126,7 +127,7 @@ export function exportStation(station: Station): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `orbitwright-station-orbit-${orbitOf(station).orbit}.json`;
+  link.download = exportName(station.mission, orbitOf(station).orbit);
   document.body.append(link);
   link.click();
   link.remove();
