@@ -1,10 +1,11 @@
 // The browser benchmark: `npm run bench:fps`. Builds the game, serves the
 // build, imports each bench station and measures frames per second paused
 // and at 10× over a few seconds each, and how fast Skip to next runs, in
-// headless Chromium.
+// headless Chromium. Then the 100-module station in each look at each level of
+// detail (#273); `npm run bench:fps -- looks` for just those.
 import { spawn } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { chromium, type Page } from "@playwright/test";
+import { chromium, type Browser, type Page } from "@playwright/test";
 import { BENCH_STATIONS, fixturePath } from "./stations";
 
 const PORT = 4199;
@@ -50,6 +51,70 @@ const frames = (page: Page): Promise<number[]> =>
       }),
     SECONDS,
   );
+
+/** Runs at this speed for a few seconds and prints how it went. */
+async function measure(page: Page, name: string, speed: number): Promise<void> {
+  await page.locator(`[data-speed="${speed}"]`).click();
+  await page.waitForTimeout(500);
+  const draws = async () => Number((await page.locator("#view").getAttribute("data-draws")) ?? 0);
+  const drawnBefore = await draws();
+  const tick = async () => Number((await page.locator("#view").getAttribute("data-tick")) ?? 0);
+  const tickBefore = await tick();
+  // The page's own work (#263): time its main thread spent running script and tasks, a second.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const metric = async (name: string) => ((await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0) * 1000;
+  const scriptBefore = await metric("ScriptDuration");
+  const taskBefore = await metric("TaskDuration");
+  const times = (await frames(page)).sort((a, z) => a - z);
+  const script = ((await metric("ScriptDuration")) - scriptBefore) / SECONDS;
+  const task = ((await metric("TaskDuration")) - taskBefore) / SECONDS;
+  await cdp.detach();
+  // Ticks run a second (#263): at 10× the game wants 100.
+  const tps = ((await tick()) - tickBefore) / SECONDS;
+  // Station drawings made from scratch a second (#228): it should be near 0 unless the layout or what it shows changes.
+  const redraws = ((await draws()) - drawnBefore) / SECONDS;
+  const mean = times.reduce((a, t) => a + t, 0) / times.length;
+  const at = (q: number) => (times[Math.floor(times.length * q)] as number).toFixed(1);
+  console.log(`${name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms  redraws ${redraws.toFixed(1)}/s  ${tps.toFixed(0)} ticks/s  page script ${script.toFixed(0)} ms/s, busy ${task.toFixed(0)} ms/s`);
+}
+
+/**
+ * The Illustrated look on the 100-module station at each level of detail
+ * (#273): zoomed out, in the middle and zoomed in. The schematic at the same
+ * zoom, with no Earth behind it, and Earth with one module in front of it,
+ * are what to compare it with.
+ */
+const ZOOMS = [
+  { level: "far", zoom: 0.35 },
+  { level: "middle", zoom: 0.75 },
+  { level: "near", zoom: 1.5 },
+] as const;
+
+async function measureLooks(browser: Browser): Promise<void> {
+  const b = BENCH_STATIONS.find((s) => s.name === "sandbox 100")!;
+  for (const look of ["schematic", "Earth alone", "illustrated"]) {
+    for (const { level, zoom } of look === "Earth alone" ? ZOOMS.slice(0, 1) : ZOOMS) {
+      const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+      await page.addInitScript(({ look, zoom }) => {
+        localStorage.setItem("orbitwright.look", look);
+        localStorage.setItem("orbitwright.zoom", String(zoom));
+      }, { look: look === "schematic" ? look : "illustrated", zoom });
+      await page.goto(URL);
+      await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+      await dismiss(page);
+      await page.locator('[data-speed="0"]').click();
+      // Earth alone: a new sandbox, one module.
+      if (look !== "Earth alone") await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+      await dismiss(page);
+      await page.waitForTimeout(1500);
+      const objects = await page.locator("#view").getAttribute("data-objects");
+      console.log(`${look}, ${level} (zoom ${zoom}): ${objects} display objects`);
+      for (const speed of [0, 10]) await measure(page, `  ${level}`, speed);
+      await page.close();
+    }
+  }
+}
 
 // Another server on the port would be measured in its place.
 if (await fetch(URL).then(() => true, () => false)) throw new Error(`port ${PORT} is in use: stop the server on it first`);
@@ -109,33 +174,10 @@ try {
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
     await dismiss(page);
-    for (const speed of [0, 10]) {
-      await page.locator(`[data-speed="${speed}"]`).click();
-      await page.waitForTimeout(500);
-      const draws = async () => Number((await page.locator("#view").getAttribute("data-draws")) ?? 0);
-      const drawnBefore = await draws();
-      const tick = async () => Number((await page.locator("#view").getAttribute("data-tick")) ?? 0);
-      const tickBefore = await tick();
-      // The page's own work (#263): time its main thread spent running script and tasks, a second.
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Performance.enable");
-      const metric = async (name: string) => ((await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0) * 1000;
-      const scriptBefore = await metric("ScriptDuration");
-      const taskBefore = await metric("TaskDuration");
-      const times = (await frames(page)).sort((a, z) => a - z);
-      const script = ((await metric("ScriptDuration")) - scriptBefore) / SECONDS;
-      const task = ((await metric("TaskDuration")) - taskBefore) / SECONDS;
-      await cdp.detach();
-      // Ticks run a second (#263): at 10× the game wants 100.
-      const tps = ((await tick()) - tickBefore) / SECONDS;
-      // Station drawings made from scratch a second (#228): it should be near 0 unless the layout or what it shows changes.
-      const redraws = ((await draws()) - drawnBefore) / SECONDS;
-      const mean = times.reduce((a, t) => a + t, 0) / times.length;
-      const at = (q: number) => (times[Math.floor(times.length * q)] as number).toFixed(1);
-      console.log(`${b.name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms  redraws ${redraws.toFixed(1)}/s  ${tps.toFixed(0)} ticks/s  page script ${script.toFixed(0)} ms/s, busy ${task.toFixed(0)} ms/s`);
-    }
+    for (const speed of [0, 10]) await measure(page, b.name, speed);
     await page.close();
   }
+  if (only.length === 0 || only.includes("looks")) await measureLooks(browser);
   await browser.close();
 } finally {
   try {

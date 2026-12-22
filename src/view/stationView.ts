@@ -26,6 +26,7 @@ import {
 import { berthOf, dockingProgress, flightFade, flightOut, spacecraftLook, wayIn, type Berth } from "./spacecraftLook";
 import { drawCarrier, drawSpacecraft, NAME_AT } from "./spacecraftView";
 import type { ConnectionOverlay, Overlay } from "./overlays";
+import type { Detail } from "./detail";
 import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
 import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
@@ -75,6 +76,9 @@ export function drawGrid(width: number, height: number, originX: number, originY
 
 const isMajor = (index: number): boolean => ((index % MAJOR_EVERY) + MAJOR_EVERY) % MAJOR_EVERY === 0;
 
+/** Each module's warning level, and whether it's Offline. */
+export type ModuleStatus = Record<number, { level: "ok" | "yellow" | "red"; offline: boolean }>;
+
 export interface StationDrawOptions {
   /** Module drawn as about to be removed. */
   removing?: number;
@@ -87,10 +91,12 @@ export interface StationDrawOptions {
   overlay?: Overlay;
   /** Timed waits on modules (docking, hook-up, unloading, handover): each fills its module from its docking side. */
   waits?: ModuleWait[];
-  /** How visible labels and figures are, 0 to 1: they fade when zoomed out, leaving shapes and colours. */
-  labels?: number;
-  /** Warning level and offline state per module, drawn as a ring whatever the overlay. */
-  status?: Record<number, { level: "ok" | "yellow" | "red"; offline: boolean }>;
+  /** Whether labels and figures are drawn at all: not when zoomed right out. How visible they are is set with `fadeLabels`. */
+  labels?: boolean;
+  /** How much the Illustrated look draws, by zoom (#273). The schematic is the same at any zoom. */
+  detail?: Detail;
+  /** Warning level and offline state per module, drawn as a ring whatever the overlay. Only going Offline or coming back needs a redraw: a warning's ring is set with `showWarnings`. */
+  status?: ModuleStatus;
   /** Air pressure below nominal (#155), per module: its share of nominal and its level, drawn as a thin gauge. */
   pressure?: Record<number, { share: number; level: "ok" | "yellow" | "red" }>;
   /** The direction of travel (#157): a faint arrow beyond the station on that side. Campaign only. */
@@ -125,6 +131,10 @@ export interface StationDrawing {
   /** Whether something moves every frame while the clock runs: flying in to dock (#271), burning or venting (#272). */
   moving: boolean;
   animate(animation: Animation): void;
+  /** Rings modules by their warning level now, without a redraw (#273). */
+  showWarnings(status: ModuleStatus): void;
+  /** Sets how visible labels and figures are, 0 to 1: they fade as the view zooms out, without a redraw (#273). */
+  fadeLabels(alpha: number): void;
 }
 
 /**
@@ -134,10 +144,13 @@ export interface StationDrawing {
  */
 export function stationDrawKey(station: Station, options: StationDrawOptions = {}): string {
   const round = (v: number) => Math.round(v * 100);
+  const detail = drawsIllustrated(options) ? (options.detail ?? "near") : null;
+  // Far out nothing inside a module shows, nor its crew (#273): changes there draw nothing again.
+  const far = detail === "far";
   return JSON.stringify([
-    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.slots, m.hardpoints, m.attachment?.stage ?? null]),
+    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, far ? null : m.slots, m.hardpoints, m.attachment?.stage ?? null]),
     station.closedHatches,
-    station.damaged,
+    far ? station.damaged.filter((k) => !k.includes("s")) : station.damaged,
     station.burntOut,
     station.fires.map((f) => [f.moduleId, f.size]),
     options.removing ?? null,
@@ -145,16 +158,16 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.pointedOut ?? null,
     options.showFreeHardpoints === true,
     options.travel ?? null,
-    drawsIllustrated(options),
+    detail,
     // The Illustrated look's crew (#270): who stands where changes as crew move and jobs start and finish.
-    drawsIllustrated(options) ? crewKey(station) : null,
+    detail && !far ? crewKey(station) : null,
     // Its spacecraft (#271): their kinds, the patch they carry, and which are about to leave.
     drawsIllustrated(options) ? station.modules.map((m) => spacecraftLook(station, m) ?? null) : null,
     // Its damage and wear (#272).
     drawsIllustrated(options) ? damageLook(station) : null,
-    round(options.labels ?? 1),
-    // Only what's drawn of each status, its ring: a warning's readings move every tick and would redraw it all (#228).
-    Object.entries(options.status ?? {}).map(([id, st]) => [id, st.level, st.offline]),
+    options.labels !== false,
+    // Only which modules are Offline: a warning's readings move every tick (#228), and its ring is set on the drawing already made (#273).
+    Object.entries(options.status ?? {}).flatMap(([id, st]) => (st.offline ? [id] : [])),
     Object.entries(options.pressure ?? {}).map(([id, p]) => [id, round(p.share), p.level]),
     (options.waits ?? []).map((w) => [w.moduleId, w.kind, Math.floor(w.progress * 100)]),
     options.overlay ? [options.overlay.modules, options.overlay.connections.map((c) => [c.port, round(c.load), c.bottleneck, c.label ?? null])] : null,
@@ -164,7 +177,8 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
 /** The station in grid space: (0, 0) is the corner of grid cell (0, 0). */
 export function drawStation(station: Station, options: StationDrawOptions = {}): StationDrawing {
   const layer = new Container();
-  const redRings: Graphics[] = [];
+  const rings: { id: number; g: Graphics; box: Box; pad: number; shown: number | undefined }[] = [];
+  let redRings: Graphics[] = [];
   const pulses: { port: PlacedModulePort; g: Graphics }[] = [];
   // Each joined port, and what its connection is: a hatch between two pressurised
   // modules (crew and air pass), or a truss joint (power, heat and data only).
@@ -194,7 +208,10 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   // What goes over everything else, once the rest is drawn.
   const last: (() => void)[] = [];
   // Crew as figures (#270): under each module's label and warnings, which must stay readable.
-  const crew: CrewScene | undefined = illustrated ? crewScene(station) : undefined;
+  const detail: Detail = options.detail ?? "near";
+  const far = illustrated && detail === "far";
+  const labels: Container[] = [];
+  const crew: CrewScene | undefined = illustrated && !far ? crewScene(station) : undefined;
   // What dims in Eclipse (#270).
   const nights: ((n: number) => void)[] = [];
   // Hardware that shows its state (#269): set each frame from the readings, not drawn again.
@@ -218,6 +235,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     const drawing =
       illustrated && tint === undefined && !craft
         ? drawIllustratedModule(module, moduleLook(module.type), {
+            detail,
             doorways: portsOf(module).map((p) => DOORWAY[joints.get(portKey(p)) ?? "none"]),
             slots: module.slots,
             damagedSlot: (i) => isDamaged(station, module.id, i, "slot"),
@@ -248,12 +266,11 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (module.attachment && !flies) body.alpha = module.attachment.stage === "docking" ? 0.3 : 0.6;
     // Its rings stand just off the hull as drawn.
     const grow = drawing ? MODULE_INSET - hullInset(module.type) : 0;
-    if (status && (status.offline || status.level !== "ok")) {
-      const ring = drawStatusRing(box, status.offline ? palette.offline : levelColour(status.level, palette.warning), 3 + grow);
-      // A module in red pulses while it counts down to offline (#155).
-      if (!status.offline && status.level === "red") redRings.push(ring);
-      on.addChild(ring);
-    }
+    // Under the module, so its place is kept whether it has a warning now or not.
+    const ring = new Graphics();
+    ring.visible = false;
+    rings.push({ id: module.id, g: ring, box, pad: 3 + grow, shown: undefined });
+    on.addChild(ring);
     craftOn.addChild(body);
     const inside = crew?.figures.filter((f) => f.moduleId === module.id && !f.outside) ?? [];
     if (inside.length > 0) {
@@ -282,14 +299,14 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
         layer.addChild(g);
       }
     }
-    if (MODULE_TYPES[module.type].airlock) craftOn.addChild(drawAirlockMark(module, drawing !== undefined));
+    if (MODULE_TYPES[module.type].airlock && !far) craftOn.addChild(drawAirlockMark(module, drawing !== undefined));
     for (const hardpoint of hardpointsOf(station, module)) {
       if (hardpoint.equipment) {
         let piece: Graphics;
         if (illustrated) {
           const type: EquipmentType = EQUIPMENT_TYPES[hardpoint.equipment];
           const other = type.spans === 2 ? spanPartner(module, hardpoint.index) : undefined;
-          const hw = drawHardware(hardpoint, hardpoint.equipment, other === undefined ? undefined : hardpointsOf(station, module)[other]);
+          const hw = drawHardware(hardpoint, hardpoint.equipment, far, other === undefined ? undefined : hardpointsOf(station, module)[other]);
           piece = hw.g;
           dims(hw.night);
           const grime = look?.grime[mountId(module.id, "hardpoint", hardpoint.index)];
@@ -305,6 +322,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       }
       // The second hardpoint of a piece across two holds that piece's other half: not blocked, taken.
       else if (drawing && module.hardpoints.some((e, i) => e !== null && (EQUIPMENT_TYPES[e] as EquipmentType).spans === 2 && spanPartner(module, i) === hardpoint.index)) continue;
+      else if (far && !options.showFreeHardpoints) continue;
       else if (hardpoint.blocked || hardpoint.taken) craftOn.addChild(drawBlocked(hardpoint));
       else craftOn.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
     }
@@ -328,10 +346,10 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
     // Zoomed right out, no labels: none made, rather than made and dropped (#228).
-    if ((options.labels ?? 1) > 0) {
+    if (options.labels !== false) {
       const figure = moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]);
       const label = drawLabel(module, figure, illustrated, !!drawing && MODULE_TYPES[module.type].pressurised, craft && berth && { berth, name: along(berth, NAME_AT[craft.kind]) });
-      label.alpha = options.labels ?? 1;
+      labels.push(label);
       // What's flying in passes under its berth's label.
       if (flies) last.push(() => layer.addChild(label));
       else on.addChild(label);
@@ -370,9 +388,27 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   const flash = new Graphics();
   layer.addChild(flash);
+  const showWarnings = (status: ModuleStatus): void => {
+    redRings = [];
+    for (const ring of rings) {
+      const st = status[ring.id];
+      const colour = !st ? undefined : st.offline ? palette.offline : st.level === "ok" ? undefined : levelColour(st.level, palette.warning);
+      // A module in red pulses while it counts down to offline (#155).
+      if (colour === palette.danger) redRings.push(ring.g);
+      else ring.g.alpha = 1;
+      if (colour === ring.shown) continue;
+      ring.shown = colour;
+      ring.g.visible = colour !== undefined;
+      ring.g.clear();
+      if (colour !== undefined) drawStatusRing(ring.box, colour, ring.pad, ring.g);
+    }
+  };
+  showWarnings(options.status ?? {});
   return {
     layer,
+    showWarnings,
     moving: flights.length > 0 || flames.length > 0 || vents.length > 0,
+    fadeLabels: (alpha) => labels.forEach((l) => (l.alpha = alpha)),
     animate: ({ redPulse, pulse, equipment }) => {
       if (equipment) {
         for (const n of nights) n(equipment.night);
@@ -424,8 +460,8 @@ const drawBerth = ({ left, top, width, height }: Box): Graphics =>
   new Graphics().roundRect(left, top, width, height, 4).fill({ color: palette.background, alpha: 0.35 }).stroke({ width: 1, color: palette.progressFill, alpha: 0.9 });
 
 /** A ring just outside a module: yellow or red for warnings, grey when offline, white (further out) when selected. */
-function drawStatusRing({ left, top, width, height }: Box, colour: number, pad = 3): Graphics {
-  return new Graphics()
+function drawStatusRing({ left, top, width, height }: Box, colour: number, pad = 3, g = new Graphics()): Graphics {
+  return g
     .roundRect(left - pad, top - pad, width + pad * 2, height + pad * 2, 8)
     .stroke({ width: 2, color: colour, alpha: 0.9 });
 }
@@ -880,9 +916,10 @@ interface HardwareDrawing {
  * A piece outside a module as hardware (#269): solar cells on a mast that
  * turns them to the sun, white radiator panels that glow with the heat they
  * dump, a dish or a flat array, or a shield plate. A piece across two
- * hardpoints stands at its own, with a box at its `partner`.
+ * hardpoints stands at its own, with a box at its `partner`. From `far` out,
+ * the lines between cells and panels are left off (#273).
  */
-function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, partner?: PlacedPort): HardwareDrawing {
+function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort): HardwareDrawing {
   const g = new Graphics();
   g.label = EQUIPMENT_TYPES[equipment].name;
   const look = hardwareLook(equipment);
@@ -931,6 +968,7 @@ function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, partner
         return;
       }
       art.poly(outwardRect(hardpoint, 6, depth, span)).fill({ color: cells }).stroke({ width: 1, color: look.trim });
+      if (far) return;
       // The panel's cells, across and along: they close up as it turns edge-on.
       for (const t of [0.25, 0.5, 0.75]) art.moveTo(...spot(hardpoint, 6 + depth * t, -span / 2)).lineTo(...spot(hardpoint, 6 + depth * t, span / 2));
       art.moveTo(...spot(hardpoint, 6, 0)).lineTo(...spot(hardpoint, 6 + depth, 0));
@@ -961,7 +999,7 @@ function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, partner
       const body = outwardRect(hardpoint, 6, depth, span);
       base.poly(body).fill({ color: look.body }).stroke({ width: 1, color: look.trim });
       glow.poly(body).fill({ color: look.light ?? look.body });
-      for (const a of [-0.15, 0, 0.15]) fins.moveTo(...spot(hardpoint, 8, CELL * a)).lineTo(...spot(hardpoint, 4 + depth, CELL * a));
+      if (!far) for (const a of [-0.15, 0, 0.15]) fins.moveTo(...spot(hardpoint, 8, CELL * a)).lineTo(...spot(hardpoint, 4 + depth, CELL * a));
       fins.stroke({ width: 1, color: look.trim, alpha: 0.7 });
     }
     glow.alpha = 0;

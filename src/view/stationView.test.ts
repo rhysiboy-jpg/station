@@ -30,8 +30,13 @@ describe("the station's draw key during a warning (#228)", () => {
     expect(stationDrawKey(s, { status: warned(33.1, 40) })).toBe(stationDrawKey(s, { status: warned(33.4, 39) }));
   });
 
-  it("changes when the level or offline state does", () => {
-    expect(stationDrawKey(s, { status: warned(33.1, 40) })).not.toBe(stationDrawKey(s, { status: { 4: { level: "yellow", offline: false } } }));
+  it("stays the same as a warning comes, goes or worsens: only its ring is drawn (#273)", () => {
+    const yellow = { 4: { level: "yellow" as const, offline: false } };
+    expect(stationDrawKey(s, { status: warned(33.1, 40) })).toBe(stationDrawKey(s, { status: yellow }));
+    expect(stationDrawKey(s, { status: yellow })).toBe(stationDrawKey(s, { status: {} }));
+  });
+
+  it("changes when a module goes offline", () => {
     expect(stationDrawKey(s, { status: { 4: { level: "red", offline: true } } })).not.toBe(stationDrawKey(s, { status: { 4: { level: "red", offline: false } } }));
   });
 });

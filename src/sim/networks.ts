@@ -2,7 +2,8 @@
 import { carries, MODULE_TYPES, type Resource } from "./content";
 import type { PlacedPort } from "./geometry";
 import { rememberedBy, rememberedByKey } from "./memo";
-import { connectionsFor, layoutKeyOf } from "./placement";
+import { layoutKeyOf } from "./layoutKey";
+import { connectionsFor } from "./placement";
 import { isOffline, offlineCutsNetworks, type ModuleId, type PlacedModule, type Station } from "./station";
 
 export interface Network {

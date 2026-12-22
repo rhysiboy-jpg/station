@@ -170,3 +170,23 @@ Starting the search from last tick's share, as #278 first proposed, can't give e
 
 Skip to next, ticks a second: sandbox 50 592 from the click and 706 steady; sandbox 100 338 and 450 (285 to 408 steady after #265).
 
+
+## #273: detail by zoom, on the 100-module station
+
+`bench:fps` now ends with the 100-module station in each look at the three levels of detail (`npm run bench:fps -- looks` for just those): far (zoom 0.35), middle (0.75) and near (1.5). It also measures Earth with one module in front of it, to show what Earth alone costs. Before and after on the same machine, 1440×900:
+
+| Illustrated | Before: paused | After: paused | Before: 10×, page script | After: 10×, page script | Redraws a second at 10×, before / after |
+|---|---|---|---|---|---|
+| far | 10 fps (100 ms) | 15 fps (67 ms) | 227 ms/s | 98 ms/s | 2.5 / 0 |
+| middle | 7 fps (150 ms) | 9 fps (100 ms) | 244 ms/s | 103 ms/s | 2.3 / 0 |
+| near | 7 fps (150 ms) | 6 fps (183 ms) | 266 ms/s | 108 ms/s | 2.5 / 0 |
+
+For comparison, after: the schematic is 20 to 21 fps paused at every level, with 121 to 127 ms/s of page script at 10× (238 to 244 before). Earth alone is 31 fps paused and only 7 fps at 10×, with 14 ms/s of page script. The schematic's own frame rate moved between runs by up to 5 fps, so small differences in fps mean little.
+
+**The frame budget isn't shown to be met here.** This container has no graphics card: Chromium draws every pixel in software, and Earth alone already takes 150 ms a frame at 10×. What can be measured is the game's own script, which is about 10% of the time at 10×, at every level. The frame rate needs measuring on a machine with a graphics card.
+
+Where the script time went:
+
+- A module entering or leaving a warning drew the whole station again, about 2.5 times a second on this station. Its ring is now set on the drawing already made.
+- Drawing the station worked out the same layout as text three times for each module. It's now worked out once per layout.
+- Labels fading as the view zooms drew the station again at each step. Their fade is now set on the drawing already made, and each level's drawing is kept while it still stands.

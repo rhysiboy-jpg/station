@@ -4,6 +4,7 @@
 // at half the rate and fatigued crew there recover. The spin disturbs labs near the hub.
 import { CENTRIFUGE, MODULE_TYPES, type ModuleTypeId } from "./content";
 import { facingCell, footprintOf, portsAlign, portsOf, type GridCell, type Placement } from "./geometry";
+import { layoutKeyOf } from "./layoutKey";
 import { rememberedByKey } from "./memo";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -36,10 +37,8 @@ export function spinEnvelope(hub: Placement): Set<string> {
   return cells;
 }
 
-const layoutKey = (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}`).join("|");
-
 /** Every cell inside some Spin hub's envelope, with the hub whose it is. Worked out once per layout. */
-export const envelopeCells = rememberedByKey(layoutKey, (modules: PlacedModule[]): Map<string, ModuleId> => {
+export const envelopeCells = rememberedByKey(layoutKeyOf, (modules: PlacedModule[]): Map<string, ModuleId> => {
   const cells = new Map<string, ModuleId>();
   for (const m of modules) {
     if (m.type !== SPIN_HUB) continue;

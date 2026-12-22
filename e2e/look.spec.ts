@@ -3,7 +3,8 @@
 // to the schematic, the Look and Show labels settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
 // equipment as hardware (#269), crew as figures (#270), spacecraft (#271), the
-// approaches docking ports need clear (#298), and damage (#272).
+// approaches docking ports need clear (#298), damage (#272),
+// and detail by zoom (#273).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
@@ -347,6 +348,30 @@ test("damage is drawn over the illustration, with the status rings still showing
   await expect.poll(async () => brightness(await jet()), "mist").toBeGreaterThan(brightness(space) + 60);
   await page.keyboard.press("p");
   await expect.poll(async () => near(await jet(), palette.background, 20)).toBe(true);
+});
+
+test("zooming out closes the modules' roofs, and zooming back draws nothing again (#273)", async ({ page }) => {
+  await at(page, 100);
+  const detail = () => view(page).getAttribute("data-detail");
+  const draws = async () => Number(await view(page).getAttribute("data-draws"));
+  await expect.poll(detail).toBe("near");
+  expect(near(await deck(page), hardware.blanket, 40), "open to view").toBe(false);
+  for (const level of ["middle", "middle", "middle", "far"]) {
+    await page.keyboard.press("-");
+    await expect.poll(detail).toBe(level);
+  }
+  // The core node's roof, where its deck was.
+  await expect.poll(async () => near(await deck(page), hardware.blanket, 40), "roof").toBe(true);
+  const before = await draws();
+  for (let i = 0; i < 4; i++) await page.keyboard.press("=");
+  await expect.poll(detail).toBe("near");
+  await expect.poll(async () => near(await deck(page), hardware.blanket, 40), "open again").toBe(false);
+  for (let i = 0; i < 4; i++) await page.keyboard.press("-");
+  await expect.poll(detail).toBe("far");
+  expect(await draws(), "each level's drawing was kept").toBe(before);
+  // An overlay is the schematic at any zoom.
+  await page.keyboard.press("p");
+  await expect.poll(detail).toBe("");
 });
 
 test("no stars by day; the real stars at night, above the limb (#290)", async ({ page }) => {
