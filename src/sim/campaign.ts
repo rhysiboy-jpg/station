@@ -32,7 +32,7 @@ import {
 import { fillBoard, type Offer } from "./board";
 import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
-import { stepDebris, tidyDamage, type DebrisState } from "./debris";
+import { stepDebris, tidyDamage, type DebrisState, type LastStrike } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
 import { stepStandDown, type StandDownState } from "./standDown";
 import { rolesRun, tidyRoles, type RolesState } from "./roles";
@@ -194,6 +194,8 @@ export interface CampaignState {
   manoeuvreUntil?: number;
   /** The threat budget pacing Debris strikes (#158), once they can come. */
   debris?: DebrisState;
+  /** The last debris strike (#272), for drawing its flash. */
+  lastStrike?: LastStrike;
   /** The Debris crossing (#160), once forecast. */
   crossing?: CrossingState;
   /** Wear and failures (#164), from chapter 4: their own generator, and services done. */

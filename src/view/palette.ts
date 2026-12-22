@@ -111,10 +111,32 @@ export const hardware = {
   bunk: 0x6b7f96,
   pillow: 0xd8dee6,
   leaf: 0x3f6b45,
+  /** Grime and scuffs on worn hulls and equipment (#272). */
+  grime: 0x5e564a,
   /** Label plates. */
   plate: 0x1c242e,
   plateText: 0xd6dde6,
 };
+
+/**
+ * Damage in the Illustrated look (#272): fire and sparks in the warning
+ * colours, and smoke, mist and soot in greys that mean nothing else.
+ */
+export const damage = {
+  flame: palette.danger,
+  flameCore: palette.warning,
+  spark: palette.warning,
+  smoke: 0x8d9094,
+  mist: 0xf4f6f8,
+  soot: 0x14130f,
+};
+
+/** Blends two colours: `t` of the way from a to b. */
+export function blend(a: number, b: number, t: number): number {
+  const ch = (c: number, k: number) => (c >> k) & 0xff;
+  const mix = (k: number) => Math.round(ch(a, k) + (ch(b, k) - ch(a, k)) * t);
+  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
+}
 
 /** The colours a Mission patch can use (#296), by the names in sim/mission.ts: clear of every reserved colour, and told apart from each other. */
 export const patchColours: Record<PatchColour, number> = {

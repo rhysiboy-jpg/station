@@ -33,7 +33,9 @@ import { bounds, CELL, edgeFrame, hullInset, MODULE_INSET, type Point } from "./
 import { moduleLook } from "./moduleLook";
 import { airlockMarkSpot, nameRunsUp, toGrid } from "./interior";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
-import { hardware, levelColour, palette } from "./palette";
+import { blend, hardware, levelColour, palette } from "./palette";
+import { damageLook, flicker, grimeTint, hullId, type DamageNow } from "./damageLook";
+import { drawFireGlow, drawFlash, drawHaze, drawScorch, drawVent } from "./damageView";
 
 export { CELL };
 
@@ -112,14 +114,16 @@ export interface Animation {
    * steadily lit instead). `night` is how much of the view is in Eclipse, 0 to
    * 1: hulls dim and rooms light up (#270). `moment` is the tick with the part
    * of the next one gone by, so what flies in to dock moves smoothly (#271).
+   * `damage` is the smoke, venting air and strike to show (#272), and `clock`
+   * what flames and mist move by: tenths of a second, stopped while paused.
    */
-  equipment?: { states: Record<string, EquipmentState>; tick: number; moment: number; steady: boolean; night: number };
+  equipment?: { states: Record<string, EquipmentState>; tick: number; moment: number; steady: boolean; night: number; damage: DamageNow; clock: number };
 }
 
 export interface StationDrawing {
   layer: Container;
-  /** Whether something is flying in to dock (#271), so it moves every frame. */
-  flying: boolean;
+  /** Whether something moves every frame while the clock runs: flying in to dock (#271), burning or venting (#272). */
+  moving: boolean;
   animate(animation: Animation): void;
 }
 
@@ -146,6 +150,8 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     drawsIllustrated(options) ? crewKey(station) : null,
     // Its spacecraft (#271): their kinds, the patch they carry, and which are about to leave.
     drawsIllustrated(options) ? station.modules.map((m) => spacecraftLook(station, m) ?? null) : null,
+    // Its damage and wear (#272).
+    drawsIllustrated(options) ? damageLook(station) : null,
     round(options.labels ?? 1),
     // Only what's drawn of each status, its ring: a warning's readings move every tick and would redraw it all (#228).
     Object.entries(options.status ?? {}).map(([id, st]) => [id, st.level, st.offline]),
@@ -193,6 +199,11 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   const nights: ((n: number) => void)[] = [];
   // Hardware that shows its state (#269): set each frame from the readings, not drawn again.
   const live: { id: string; show(state: EquipmentState | undefined, blink: boolean): void }[] = [];
+  // Damage and wear (#272): what's drawn once, and what follows the readings and the clock.
+  const look = illustrated ? damageLook(station) : undefined;
+  const hazes: { id: number; g: Graphics }[] = [];
+  const flames: { id: number; g: Graphics; glow?: Graphics }[] = [];
+  const vents = (look?.vents ?? []).map((v) => ({ id: v.moduleId, drawing: drawVent(v) }));
   for (const module of station.modules) {
     let tint: number | undefined;
     if (options.removing === module.id) tint = palette.invalid;
@@ -211,15 +222,20 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
             slots: module.slots,
             damagedSlot: (i) => isDamaged(station, module.id, i, "slot"),
             offline: status?.offline === true,
+            burnt: look?.burnt.includes(module.id) ?? false,
+            grime: look?.grime[hullId(module.id)] ?? 0,
+            slotGrime: (i) => look?.grime[mountId(module.id, "slot", i)] ?? 0,
           })
         : undefined;
+    // An Offline module's hull is as dim as in Eclipse, whatever the light (#272).
+    const dims = (night: (n: number) => void) => void nights.push(status?.offline ? (n) => night(Math.max(n, OFFLINE_DIM)) : night);
     if (drawing) {
-      nights.push(drawing.night);
+      dims(drawing.night);
       for (const [i, show] of drawing.lamps) live.push({ id: mountId(module.id, "slot", i), show });
     }
     const ship = craft && berth && drawSpacecraft(craft, berth);
     if (ship) {
-      nights.push(ship.night);
+      dims(ship.night);
       const flying = module.attachment !== undefined;
       if (craft.leaving || flying) blinkers.push((blink) => ship.lights(flying || blink));
     }
@@ -275,7 +291,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
           const other = type.spans === 2 ? spanPartner(module, hardpoint.index) : undefined;
           const hw = drawHardware(hardpoint, hardpoint.equipment, other === undefined ? undefined : hardpointsOf(station, module)[other]);
           piece = hw.g;
-          nights.push(hw.night);
+          dims(hw.night);
+          const grime = look?.grime[mountId(module.id, "hardpoint", hardpoint.index)];
+          if (grime) piece.tint = grimeTint(grime);
           live.push({ id: mountId(module.id, "hardpoint", hardpoint.index), show: hw.show });
         } else piece = drawExternal(hardpoint, hardpoint.equipment);
         craftOn.addChild(piece);
@@ -293,7 +311,19 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (!drawing && !ship) layer.addChild(drawSlots(station, module));
     // A fire (#165): flames on the module, bigger when large.
     const fire = station.fires.find((f) => f.moduleId === module.id);
-    if (fire) on.addChild(drawFire(module, fire.size));
+    if (drawing && MODULE_TYPES[module.type].pressurised) {
+      // Its smoke hangs over the room and everyone in it; the flames show through (#272).
+      const haze = drawHaze(module);
+      hazes.push({ id: module.id, g: haze });
+      on.addChild(haze);
+    }
+    if (fire) {
+      const g = drawFire(module, fire.size);
+      const glow = drawing ? drawFireGlow(module, fire.size) : undefined;
+      if (glow) on.addChild(glow);
+      on.addChild(g);
+      if (illustrated) flames.push({ id: module.id, g, ...(glow ? { glow } : {}) });
+    }
     const joining =
       (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
       (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
@@ -331,13 +361,18 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   // Whatever is flying in passes over the station.
   layer.addChild(flying);
   for (const draw of last) draw();
+  // Scorch marks and venting holes, on the hull's edge and out from it.
+  for (const at of look?.scorches ?? []) layer.addChild(drawScorch(at, 9));
+  for (const v of vents) layer.addChild(v.drawing.g);
   // Crew out on spacewalks, over the hull and what's mounted on it.
   const outside = crew?.figures.filter((f) => f.outside) ?? [];
   if (outside.length > 0) layer.addChild(drawCrew(outside));
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
+  const flash = new Graphics();
+  layer.addChild(flash);
   return {
     layer,
-    flying: flights.length > 0,
+    moving: flights.length > 0 || flames.length > 0 || vents.length > 0,
     animate: ({ redPulse, pulse, equipment }) => {
       if (equipment) {
         for (const n of nights) n(equipment.night);
@@ -345,6 +380,19 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
         for (const { id, show } of live) show(equipment.states[id], blink);
         for (const lights of blinkers) lights(blink);
         for (const fly of flights) fly(equipment.moment, equipment.steady);
+        const { haze, venting, strike } = equipment.damage;
+        for (const { id, g } of hazes) {
+          g.visible = (haze[id] ?? 0) > 0;
+          g.alpha = haze[id] ?? 0;
+        }
+        for (const { id, g, glow } of flames) {
+          const height = flicker(equipment.clock, id, equipment.steady);
+          g.scale.y = height;
+          if (glow) glow.alpha = height * 0.85;
+        }
+        for (const v of vents) v.drawing.show(equipment.clock, equipment.steady, venting[v.id] ?? 0);
+        flash.clear();
+        if (strike) drawFlash(flash, strike, equipment.moment, equipment.steady);
       }
       for (const ring of redRings) ring.alpha = redPulse === undefined ? 1 : 0.35 + 0.65 * Math.abs(Math.sin(redPulse * Math.PI));
       for (const { port, g } of pulses) {
@@ -354,6 +402,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     },
   };
 }
+
+/** How far into the dark of Eclipse an Offline module's hull is dimmed. */
+const OFFLINE_DIM = 0.7;
 
 /** The space something covers, in grid space. */
 type Box = Pick<Berth, "left" | "top" | "width" | "height">;
@@ -692,7 +743,6 @@ function drawEmptyHardpoint(hardpoint: PlacedPort, highlight: boolean): Graphics
   return highlight ? g.fill({ color: palette.valid }) : g.fill({ color: palette.hardpointFree });
 }
 
-/** Damaged equipment (#158): a red cross over the cell it hangs in. */
 /** Flames in a module's corner (#165): one when small, three when large. */
 function drawFire(module: Placement, size: "small" | "large"): Graphics {
   const cells = footprintOf(module);
@@ -716,9 +766,13 @@ function drawFire(module: Placement, size: "small" | "large"): Graphics {
     flame(left + 24, 16);
   } else flame(left + 6, 14);
   g.label = size === "large" ? "Large fire" : "Small fire";
+  // They flicker from the foot of the flames.
+  g.pivot.y = bottom;
+  g.position.y = bottom;
   return g;
 }
 
+/** Damaged equipment (#158): a red cross over the cell it hangs in. */
 function drawDamage(hardpoint: PlacedPort): Graphics {
   const f = edgeFrame(hardpoint);
   const s = CELL * 0.18;
@@ -813,13 +867,6 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
   }
   g.label = EQUIPMENT_TYPES[equipment].name;
   return g;
-}
-
-/** Blends two colours: `t` of the way from a to b. */
-function blend(a: number, b: number, t: number): number {
-  const ch = (c: number, k: number) => (c >> k) & 0xff;
-  const mix = (k: number) => Math.round(ch(a, k) + (ch(b, k) - ch(a, k)) * t);
-  return (mix(16) << 16) | (mix(8) << 8) | mix(0);
 }
 
 /** A piece outside a module: `show` sets its state and `night` how dark it is, without drawing the station again. */

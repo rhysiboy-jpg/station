@@ -62,6 +62,7 @@ import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
 import { earthDetailSetting, labelsSetting, lookSetting, setEarthDetailSetting, setLabelsSetting, setLookSetting, type EarthDetail, type Look } from "./ui/look";
 import { backdropOf } from "./view/backdrop";
+import { damageNow, type DamageNow } from "./view/damageLook";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
@@ -529,6 +530,18 @@ async function start(): Promise<void> {
     return equipmentFor.states;
   };
 
+  /** The damage that moves with the readings (#272), worked out once a tick. */
+  let damageFor: { station: Station; speed: number; now: DamageNow } | undefined;
+  const damageShown = (): DamageNow => {
+    // Paused, a flash keeps the length it had.
+    const speed = time.speed() || (damageFor?.speed ?? 1);
+    if (damageFor?.station !== station || damageFor.speed !== speed) damageFor = { station, speed, now: damageNow(station, speed) };
+    return damageFor.now;
+  };
+  /** What flames and mist move by: tenths of a second the clock has run, at any speed, so they never race or strobe. */
+  let flameClock = 0;
+  let flameAt = 0;
+
   /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
   const animateView = (): void => {
     if (fading && drawn) {
@@ -545,10 +558,13 @@ async function start(): Promise<void> {
     leaving = departures.animate(performance.now(), night, reducedMotion());
     // Between ticks, how much of the next has gone by, so what flies in moves smoothly; none while the clock is stopped.
     const part = document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed());
+    const now = performance.now();
+    if (time.speed() > 0) flameClock += Math.min(250, now - flameAt) / 100;
+    flameAt = now;
     drawn?.drawing.animate({
       redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady: reducedMotion(), night } : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady: reducedMotion(), night, damage: damageShown(), clock: flameClock } : undefined,
     });
   };
 
@@ -900,7 +916,7 @@ async function start(): Promise<void> {
     if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
     else if (moved) renderView();
     // Free docking ports and red modules pulse: animate the drawing in place (#228).
-    else if (spacecraftWaiting() || anyRed(station) || fading || leaving || (drawn?.drawing.flying && time.speed() > 0)) animateView();
+    else if (spacecraftWaiting() || anyRed(station) || fading || leaving || (time.speed() > 0 && (drawn?.drawing.moving || (drawn?.illustrated && damageShown().strike)))) animateView();
   });
   app.renderer.on("resize", () => {
     dirty = true;

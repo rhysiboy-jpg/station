@@ -1,4 +1,4 @@
-import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type OrbitType, type ModuleType } from "./content";
+import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type OrbitType, type ModuleType, type Side } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Placement } from "./geometry";
 import { readyMission, type MissionPatch } from "./mission";
@@ -66,6 +66,8 @@ export interface Leak {
   size: "small" | "large";
   /** Whether crew know which module it's in (#156): a large one is heard at once; a small one must be found. */
   found: boolean;
+  /** The side a strike holed it on (#272), for drawing the hole; no rule reads it. Absent if no strike made it. */
+  side?: Side;
 }
 export type AbandonCause = (typeof ABANDON_CAUSES)[number];
 
