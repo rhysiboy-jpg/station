@@ -2,10 +2,12 @@
 // in the Illustrated look, the grid only while building, an overlay crossfading
 // to the schematic, the Look and Show labels settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
-// equipment as hardware (#269).
+// equipment as hardware (#269), and crew as figures (#270).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, applyCommand, createCampaign, createStation, saveStation, type Command, type Station } from "../src/sim";
+import { crewScene, type CrewFigure } from "../src/view/crewLook";
+import { CELL } from "../src/view/geometry";
 import { hardware, network, palette } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
@@ -25,9 +27,10 @@ async function at(page: Page, tick: number): Promise<void> {
   if ((await view(page).getAttribute("data-look")) === "illustrated") await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
 }
 
-/** An empty spot well away from the station, and the core node's hull, clear of its label and details. */
+/** An empty spot well away from the station, the core node's hull where it's cut through, and its deck, clear of its label and rack. */
 const empty = (page: Page) => pixelAt(page, 3, -4);
-const station = (page: Page) => pixelAt(page, 0, 0, -10, 12);
+const station = (page: Page) => pixelAt(page, 0, 0, -19, 12);
+const deck = (page: Page) => pixelAt(page, 0, 0, -10, 12);
 const brightness = (rgb: Rgb) => rgb[0] + rgb[1] + rgb[2];
 
 test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the plain grid", async ({ page }) => {
@@ -35,13 +38,15 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   await expect(view(page)).toHaveAttribute("data-look", "illustrated");
   const day = await empty(page);
   const core = await station(page);
+  const room = await deck(page);
   expect(near(day, palette.background, 3), `behind the station ${hex(day)}`).toBe(false);
 
-  // In Eclipse the backdrop darkens; the station is drawn the same over it.
+  // In Eclipse the backdrop and the hull darken, and the rooms light up (#270).
   await at(page, 1000);
   const night = await empty(page);
   expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day));
-  expect(await station(page)).toEqual(core);
+  expect(brightness(await station(page))).toBeLessThan(brightness(core) * 0.75);
+  expect(brightness(await deck(page))).toBeGreaterThan(brightness(room) * 1.1);
 
   // The station is hardware: the core node's hull is thermal blanket.
   expect(near(core, hardware.blanket, 30), `core node hull ${hex(core)}`).toBe(true);
@@ -51,7 +56,7 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const plain = await empty(page);
   expect(near(plain, palette.background, 3), `schematic ${hex(plain)}`).toBe(true);
-  const blueprint = await station(page);
+  const blueprint = await deck(page);
   expect(near(blueprint, palette.moduleFill, 30), `schematic core node ${hex(blueprint)}`).toBe(true);
 });
 
@@ -171,6 +176,62 @@ test("equipment is hardware: solar cells, not the power colour, dark in Eclipse 
   await expect.poll(async () => near(await panel(), network.power, 30)).toBe(true);
 });
 
+/** Closes the chapter's briefing, which opens over the station, however slow the machine: left open it hides what a test looks at. */
+async function closeBriefing(page: Page): Promise<void> {
+  const begin = page.getByRole("button", { name: "Begin" });
+  await begin.click({ timeout: 20_000 });
+  await expect(begin).toBeHidden();
+}
+
+/** A campaign with a scientist and engineers aboard, one of them fitting a rack, and visitors in their capsule (#270). */
+function crewed(): Station {
+  const start = createCampaign(1);
+  const modules = start.modules.map((m) =>
+    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "crew-vehicle" ? { ...m, crew: 0, visitors: 3 } : m,
+  );
+  const campaign = { ...start.campaign!, roles: { scientists: 2, chosen: true }, cargo: { ...start.campaign!.cargo, equipment: { "data-storage": 1, antenna: 1 } } };
+  const habitat = modules.find((m) => m.type === "habitat")!.id;
+  const commands: Command[] = [
+    { type: "queue-install", moduleId: habitat, mount: { kind: "slot", index: 2 }, equipment: "data-storage" },
+    { type: "queue-install", moduleId: habitat, mount: { kind: "hardpoint", index: 0 }, equipment: "antenna" },
+  ];
+  return commands.reduce((s: Station, c) => {
+    const r = applyCommand(s, c);
+    if (!r.ok) throw new Error(r.message);
+    return r.station;
+  }, { ...start, modules, campaign });
+}
+
+test("crew are figures in their modules, at their jobs and outside, and the schematic has none (#270)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const station = crewed();
+  const figures = crewScene(station).figures;
+  await page.locator('[data-speed="0"]').click();
+  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await closeBriefing(page);
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
+  await page.waitForTimeout(300);
+
+  // Each figure's shoulders, just off its head to its left, clear of the patch on its right.
+  const clothes = (f: CrewFigure) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.sin(f.facing) * 4, f.y - CELL / 2 - Math.cos(f.facing) * 4);
+  const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
+  const seen = { crew: 0, civilian: 0, suit: 0 };
+  for (const f of figures) {
+    const kind = f.outside ? "suit" : f.wears === "civilian" ? "civilian" : "crew";
+    const pixel = await clothes(f);
+    expect(near(pixel, worn[kind], 40), `${kind} at ${f.x},${f.y}: ${hex(pixel)}`).toBe(true);
+    seen[kind]++;
+  }
+  expect(seen).toEqual({ crew: 2, civilian: 3, suit: 2 });
+
+  // The schematic draws no figures in its modules.
+  await (await menu(page)).locator("#look").selectOption("schematic");
+  await page.mouse.move(5, 450);
+  const inside = figures.find((f) => !f.outside)!;
+  await expect.poll(async () => near(await clothes(inside), hardware.crewClothes, 40)).toBe(false);
+});
+
 /** Points of light in the strip of sky above the limb: pixels clearly brighter than the sky round them. */
 async function starPoints(page: Page): Promise<number> {
   const clip = { x: 290, y: 0, width: 640, height: 50 };
@@ -211,15 +272,20 @@ function stormSave(difficulty: "standard" | "easy"): string {
   return saveStation(advance(ordered.station, 4972 - ordered.station.tick));
 }
 
-/** The backdrop round Wallops, as raw pixels, clear of the panels (which blur what's behind them). */
-async function overWallops(page: Page, file: string, storms: number): Promise<Buffer> {
+/**
+ * The backdrop round Wallops, as raw pixels, clear of the panels (which blur what's behind them).
+ * `briefing`: the chapter's briefing opens, as it does the first time only.
+ */
+async function overWallops(page: Page, file: string, storms: number, briefing = false): Promise<Buffer> {
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
-  await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
+  if (briefing) await closeBriefing(page);
   await page.mouse.move(5, 300);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   // Drawn for this save's moment, with its storm or none...
   await expect(view(page)).toHaveAttribute("data-earth-drawn", `4972:${storms}`, { timeout: 15_000 });
+  // ...with the grid if the cargo ship is here, waiting to dock (a storm holds it on the ground)...
+  await expect(view(page)).toHaveAttribute("data-grid", String(storms === 0));
   // ...and on screen: wait until the picture stops changing.
   const shot = async () => PNG.sync.read(await page.screenshot({ clip: { x: 290, y: 350, width: 80, height: 100 } })).data;
   let last = await shot();
@@ -234,7 +300,7 @@ async function overWallops(page: Page, file: string, storms: number): Promise<Bu
 
 test("a launch scrubbed for weather has a storm over its site, and a clear launch none (#286)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  const clear = await overWallops(page, stormSave("easy"), 0);
+  const clear = await overWallops(page, stormSave("easy"), 0, true);
   const stormy = await overWallops(page, stormSave("standard"), 1);
   const changed = (a: Buffer, b: Buffer) => {
     let n = 0;

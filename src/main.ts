@@ -524,7 +524,7 @@ async function start(): Promise<void> {
     drawn?.drawing.animate({
       redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, steady: reducedMotion() } : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, steady: reducedMotion(), night: backdropOf(station.orbit, station.tick).night } : undefined,
     });
   };
 
@@ -622,8 +622,8 @@ async function start(): Promise<void> {
     if (intent.hint) hint(intent.hint.text, intent.hint.bad ?? false);
     else if (!tool) hint("");
     if (dockPreview) top.addChild(drawGhost(dockPreview, true));
-    // Crew outside on spacewalks.
-    for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
+    // Crew outside on spacewalks, in the schematic; the Illustrated look draws its own crew (#270).
+    if (!drawsIllustrated(options)) for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
     renderReadout();
   };
 

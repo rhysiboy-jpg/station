@@ -2,7 +2,7 @@
 // colours as before roles.
 import { describe, expect, it } from "vitest";
 import { EQUIPMENT_TYPES, type EquipmentTypeId } from "../sim";
-import { equipmentLook } from "./equipmentLook";
+import { equipmentLook, hardwareLook } from "./equipmentLook";
 import { network, reserved } from "./palette";
 
 describe("equipment looks", () => {
@@ -42,6 +42,18 @@ describe("equipment looks", () => {
     });
     expect(equipmentLook("open-data-antenna").shape).toBe("dish");
     expect(equipmentLook("shielding").shape).toBe("plate");
+  });
+});
+
+describe("equipment as hardware", () => {
+  it("each piece can be told from the others that do another job, or do it another way (#270)", () => {
+    const look = (id: EquipmentTypeId) => `${hardwareLook(id).shape} ${hardwareLook(id).style ?? ""}`;
+    const outside: EquipmentTypeId[] = ["solar-panel", "roll-out-solar", "radiator", "deployable-radiator", "antenna", "open-data-antenna", "deep-space-dish", "shielding"];
+    expect(new Set(outside.map(look)).size).toBe(outside.length);
+    const inside: EquipmentTypeId[] = ["battery", "oxygen-generator", "water-recycler", "lab-rack", "data-storage", "exercise-kit"];
+    expect(new Set(inside.map(look)).size).toBe(inside.length);
+    // Better versions of one job share its face.
+    expect(look("closed-loop-recycler")).toBe(look("water-recycler"));
   });
 });
 

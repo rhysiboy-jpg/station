@@ -1,5 +1,5 @@
 // How a module looks as hardware in the Illustrated look (#268): its
-// silhouette, details and colours, from its kind, size, role and ports. Pure:
+// silhouette, what's inside and its colours, from its kind, size, role and ports. Pure:
 // no Pixi, so it's tested directly and a new module gets a look with no art.
 import { isSpacecraft, MODULE_TYPES, primaryRole, type ModuleType, type ModuleTypeId } from "../sim";
 import { hardware } from "./palette";
@@ -20,23 +20,39 @@ export type Silhouette =
   /** A spacecraft docked at a port. */
   | "craft";
 
+/** What the cutaway shows inside a module, or on its frame. Its slots' racks are always shown. */
 export type ModuleDetail =
+  /** Window ports in the hull. */
   | "windows"
-  | "sleep-hatches"
+  /** Sleep stations, one a bed. */
+  | "bunks"
+  /** A galley counter and a table. */
+  | "galley"
+  /** Racks of computers with screens (the Control centre). */
   | "rack-bay"
+  /** A glovebox bench for experiments (the Lab). */
+  | "glovebox"
   | "tanks"
   | "pipes"
-  | "glazing"
+  /** Beds of plants under grow lights. */
+  | "planters"
+  /** A bench and a fabricator. */
   | "workbench"
-  | "collar-ring"
+  /** A ring on the deck and benches to wait on (the Spaceport). */
+  | "lounge"
   | "docking-adapters"
   | "bearing"
+  /** A hatch to space, and suits by it. */
   | "outer-hatch"
-  | "handrails";
+  | "handrails"
+  /** Seats, one a person it carries. */
+  | "seats"
+  /** Strapped-down crates. */
+  | "cargo";
 
 export interface ModuleLook {
   silhouette: Silhouette;
-  /** Drawn on the silhouette, in this order. */
+  /** Drawn in this order. */
   details: ModuleDetail[];
   /** The hull, its trim (seams, frames, fittings), and the light it shows, if any. */
   colours: { hull: number; trim: number; glow?: number };
@@ -58,23 +74,24 @@ export function moduleLook(id: ModuleTypeId): ModuleLook {
     if (type.draw === 0) return { silhouette: "lattice", details: [], colours: { hull: hardware.grey, trim: hardware.steel } };
     return { silhouette: "cabinet", details: ["rack-bay"], colours: { hull: hardware.steel, trim: hardware.grey, glow: hardware.windowLight } };
   }
-  if (isSpacecraft(id)) return { silhouette: "craft", details: type.seats > 0 ? ["windows"] : [], colours: { hull: hardware.blanket, trim: hardware.blanketShade, glow: hardware.windowLight } };
+  if (isSpacecraft(id)) return { silhouette: "craft", details: [type.seats > 0 ? "seats" : "cargo"], colours: { hull: hardware.blanket, trim: hardware.blanketShade, glow: hardware.windowLight } };
 
   const silhouette: Silhouette = spin && length >= RING_LENGTH ? "rim" : type.ports.length === 1 ? "expandable" : "hull";
   const details: ModuleDetail[] = [];
   let glow: number | undefined;
   if (type.beds > 0) {
     details.push("windows");
-    if (silhouette !== "rim") details.push("sleep-hatches");
+    details.push("bunks");
+    if (silhouette !== "rim") details.push("galley");
     glow = hardware.windowLight;
   }
   if (roles.includes("grows-food")) {
-    details.push("glazing");
+    details.push("planters");
     glow = hardware.growGlow;
   } else if (roles.includes("makes-spares")) details.push("workbench");
   else if (type.waterTank > 0 && type.beds === 0) details.push("tanks", "pipes");
-  else if (type.slots >= 2 && type.beds === 0) details.push("rack-bay");
-  if (docking >= 3) details.push("collar-ring");
+  else if (type.slots >= 2 && type.beds === 0 && silhouette === "hull") details.push("glovebox");
+  if (docking >= 3) details.push("lounge");
   else if (docking > 0) details.push("docking-adapters");
   if (spin && silhouette !== "rim") details.push("bearing");
   if (type.airlock && type.ports.length <= 2) details.push("outer-hatch");

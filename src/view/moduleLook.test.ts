@@ -8,14 +8,18 @@ const modules = Object.keys(MODULE_TYPES) as ModuleTypeId[];
 
 describe("module looks (#268)", () => {
   it("each kind has its own details", () => {
-    expect(moduleLook("habitat").details).toEqual(expect.arrayContaining(["windows", "sleep-hatches"]));
-    expect(moduleLook("lab").details).toContain("rack-bay");
+    expect(moduleLook("habitat").details).toEqual(expect.arrayContaining(["windows", "bunks", "galley"]));
+    expect(moduleLook("lab").details).toContain("glovebox");
+    expect(moduleLook("control-centre").details).toContain("rack-bay");
     expect(moduleLook("life-support").details).toEqual(expect.arrayContaining(["tanks", "pipes"]));
-    expect(moduleLook("greenhouse").details).toContain("glazing");
+    expect(moduleLook("greenhouse").details).toContain("planters");
     expect(moduleLook("workshop").details).toContain("workbench");
-    expect(moduleLook("spaceport").details).toContain("collar-ring");
+    expect(moduleLook("spaceport").details).toContain("lounge");
     expect(moduleLook("airlock").details).toContain("outer-hatch");
     expect(moduleLook("corridor").details).toContain("handrails");
+    expect(moduleLook("spin-hub").details).toContain("bearing");
+    expect(moduleLook("crew-vehicle").details).toEqual(["seats"]);
+    expect(moduleLook("cargo-ship").details).toEqual(["cargo"]);
   });
 
   it("each kind has its own silhouette", () => {
@@ -37,7 +41,7 @@ describe("module looks (#268)", () => {
     expect(moduleLook("control-centre").colours.hull).toBe(hardware.steel);
   });
 
-  it("a Greenhouse's glazing is lit by its grow lights, and modules with beds have lit windows", () => {
+  it("a Greenhouse is lit by its grow lights, and modules with beds have lit windows", () => {
     expect(moduleLook("greenhouse").colours.glow).toBe(hardware.growGlow);
     expect(moduleLook("habitat").colours.glow).toBe(hardware.windowLight);
     expect(moduleLook("truss").colours.glow).toBeUndefined();
