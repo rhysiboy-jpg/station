@@ -38,6 +38,7 @@ import {
   envelopePreview,
   launchStorms,
   withMission,
+  TICKS_PER_SECOND_AT_1X,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -83,6 +84,7 @@ import {
   type StationDrawOptions,
 } from "./view/stationView";
 import { overlayFor, type OverlayKind } from "./view/overlays";
+import { createDepartures } from "./view/spacecraftView";
 import { spacewalkerCells } from "./view/spacewalkers";
 import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } from "./ui/intent";
 import { gestures, type PointerInput } from "./ui/gestures";
@@ -101,6 +103,7 @@ let station: Station = createStation();
 const sim = simThread(station, (ran, failure) => {
   const before = station;
   station = ran.station;
+  tickedAt = performance.now();
   if (failure) knownFailure.set(station, failure);
   moved = true;
   // The tick, for the browser benchmark's ticks a second.
@@ -115,6 +118,12 @@ const sim = simThread(station, (ran, failure) => {
   if (ran.held) sentSpeed = null;
 });
 document.body.dataset.clock = sim.where;
+/** When the last ticks arrived. */
+let tickedAt = 0;
+/** The station the view last showed, to see what has undocked since (#271); null for a game just opened. */
+let lastShown: Station | null = null;
+/** Whether any spacecraft are still flying off. */
+let leaving = false;
 /** Each station's warnings, when the clock worked them out on its thread: the view reads them every frame. */
 const knownFailure = new WeakMap<Station, FailureReport>();
 const failureOf = (s: Station): FailureReport => knownFailure.get(s) ?? stationReadings(s).failure;
@@ -318,6 +327,7 @@ function startGame(mode: "sandbox" | "campaign"): void {
 /** Swaps in a different station (new, loaded or imported) and resets the view around it. */
 function replaceStation(next: Station): void {
   station = next;
+  lastShown = null;
   sim.adopt(next);
   document.body.classList.toggle("campaign", next.campaign !== null);
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
@@ -499,7 +509,9 @@ async function start(): Promise<void> {
   const gridLayer = new Container();
   const world = new Container();
   const top = new Container();
-  scene.addChild(backdrop.layer, gridLayer, world);
+  // Spacecraft flying off after they've undocked (#271): the station no longer holds them.
+  const departures = createDepartures();
+  scene.addChild(backdrop.layer, gridLayer, world, departures.layer);
   let gridKey = "";
   let drawn: { key: string; drawing: StationDrawing; illustrated: boolean } | null = null;
   // Turning an overlay on or off crossfades between the two looks (#268); the old drawing fades out over the new.
@@ -527,10 +539,14 @@ async function start(): Promise<void> {
         fading = null;
       }
     }
+    const night = drawn?.illustrated ? backdropOf(station.orbit, station.tick).night : 0;
+    leaving = departures.animate(performance.now(), night, reducedMotion());
+    // Between ticks, how much of the next has gone by, so what flies in moves smoothly; none while the clock is stopped.
+    const part = document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed());
     drawn?.drawing.animate({
       redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, steady: reducedMotion(), night: backdropOf(station.orbit, station.tick).night } : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady: reducedMotion(), night } : undefined,
     });
   };
 
@@ -543,6 +559,10 @@ async function start(): Promise<void> {
     // The Illustrated look (#267): Earth behind the station, and the grid only while
     // building. Schematic, or an overlay showing, is the plain grid as ever.
     const illustrated = look === "illustrated" && !overlay;
+    // What has undocked since the last look flies off, in the Illustrated look.
+    if (illustrated && lastShown) departures.watch(lastShown, station, performance.now());
+    else departures.clear();
+    lastShown = station;
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
     if (illustrated) {
@@ -570,6 +590,8 @@ async function start(): Promise<void> {
 
     world.position.set(o.x, o.y);
     world.scale.set(camera.zoom);
+    departures.layer.position.set(o.x, o.y);
+    departures.layer.scale.set(camera.zoom);
     const hovered = hover ? moduleAt(hover) : undefined;
     const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
     const options: StationDrawOptions = {
@@ -868,7 +890,7 @@ async function start(): Promise<void> {
     if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
     else if (moved) renderView();
     // Free docking ports and red modules pulse: animate the drawing in place (#228).
-    else if (spacecraftWaiting() || anyRed(station) || fading) animateView();
+    else if (spacecraftWaiting() || anyRed(station) || fading || leaving || (drawn?.drawing.flying && time.speed() > 0)) animateView();
   });
   app.renderer.on("resize", () => {
     dirty = true;

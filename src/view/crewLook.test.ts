@@ -2,7 +2,7 @@
 // module, at the part while they work a job, outside on a spacewalk, and a
 // number when a module is too full.
 import { describe, expect, it } from "vitest";
-import { applyCommand, createCampaign, createStation, crewMembers, facingCell, hardpointsOf, MODULE_TYPES, type Command, type EquipmentTypeId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
+import { applyCommand, createCampaign, createStation, crewMembers, facingCell, hardpointsOf, isSpacecraft, MODULE_TYPES, type Command, type EquipmentTypeId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { crewScene, standingSpots, type CrewFigure } from "./crewLook";
 import { bounds, CELL } from "./geometry";
 import { rackCentre } from "./interior";
@@ -101,10 +101,37 @@ describe("crew figures (#270)", () => {
   });
 
   it("show visitors in civilian clothes", () => {
+    const s = change(createCampaign(1), HABITAT, { crew: 0, visitors: 3 });
+    expect(crewScene(s).figures.filter((f) => f.moduleId === HABITAT).map((f) => f.wears)).toEqual(["civilian", "civilian", "civilian"]);
+  });
+
+  it("are a number in a spacecraft, a closed hull (#271), crew and visitors alike", () => {
     const start = createCampaign(1);
     const id = start.modules.find((m) => m.type === "crew-vehicle")!.id;
-    const s = change(start, id, { crew: 0, hostFor: 99, visitors: 3 });
-    expect(crewScene(s).figures.filter((f) => f.moduleId === id).map((f) => f.wears)).toEqual(["civilian", "civilian", "civilian"]);
+    const s = change(start, id, { crew: 1, visitors: 3 });
+    expect(crewScene(s).figures.filter((f) => f.moduleId === id)).toEqual([]);
+    expect(crewScene(s).crowded).toEqual([{ moduleId: id, people: 4 }]);
+    expect(crewScene(start).crowded).toEqual([]);
+  });
+
+  it("stand at a cargo ship's hatch while they unload it (#271), facing in, and aren't counted aboard", () => {
+    for (const rotation of [0, 180] as const) {
+      const start = createCampaign(1);
+      const id = 5;
+      const position = rotation === 0 ? { x: -1, y: 0 } : { x: 1, y: 0 };
+      const c = campaign(start);
+      const s: Station = {
+        ...change(start, id, { type: "cargo-ship", rotation, position }),
+        campaign: { ...c, jobs: [{ id: 1, kind: "unload", moduleId: id, duration: 60, progress: 0 }] as unknown as typeof c.jobs, deliveries: [{ moduleId: id, cargo: { food: 0, water: 0, equipment: { battery: 1 } } }] },
+      };
+      const scene = crewScene(s);
+      const working = scene.figures.filter((f) => f.jobId !== undefined);
+      expect(working).toHaveLength(1);
+      // Where the ship meets the hub, at the cells' edge.
+      expect(working[0]).toMatchObject({ moduleId: id, outside: false, x: rotation === 0 ? 0 : CELL, y: CELL / 2 });
+      expect(Math.cos(working[0]!.facing)).toBeCloseTo(rotation === 0 ? -1 : 1);
+      expect(scene.crowded).toEqual([]);
+    }
   });
 
   it("draw the station again when crew move or a job starts, not as time passes, and never for the schematic", () => {
@@ -131,11 +158,11 @@ describe("crew figures (#270)", () => {
   });
 
   it("fit in every module up to the crew it's made for, whichever way it's turned, and never on each other", () => {
-    for (const type of Object.keys(MODULE_TYPES) as ModuleTypeId[]) {
+    for (const type of (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((t) => !isSpacecraft(t))) {
       for (const rotation of [0, 90, 180, 270] as const) {
         const m = { ...createStation().modules[0]!, type, rotation, slots: Array.from({ length: MODULE_TYPES[type].slots }, () => null) };
         const spots = standingSpots(m);
-        expect(spots.length, `${type} at ${rotation}`).toBeGreaterThanOrEqual(Math.max(MODULE_TYPES[type].maxCrew, MODULE_TYPES[type].pressurised ? MODULE_TYPES[type].seats : 0));
+        expect(spots.length, `${type} at ${rotation}`).toBeGreaterThanOrEqual(MODULE_TYPES[type].maxCrew);
         for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(11 - 1e-6);
       }
     }

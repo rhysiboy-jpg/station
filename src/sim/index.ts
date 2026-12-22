@@ -55,7 +55,8 @@ export { applyCommand, crewSourceFor, lockedFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsFor, connectionsOf, cutOffFromAir } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
-export { facingCell, footprintOf, portsOf, sizeOf } from "./geometry";
+export { facingCell, footprintOf, opposite, portsOf, sizeOf } from "./geometry";
+export { touristsFor } from "./spaceport";
 export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
 export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, BATTERY_FLOORS,
   CREW,
