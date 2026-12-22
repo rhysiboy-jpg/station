@@ -37,6 +37,7 @@ import {
   pressureLevel,
   envelopePreview,
   launchStorms,
+  withMission,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
@@ -62,6 +63,7 @@ import { backdropOf } from "./view/backdrop";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
+import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
@@ -264,6 +266,8 @@ document.addEventListener(
 );
 
 const startScreen = document.getElementById("start") as HTMLElement;
+/** The new game's name and patch (#296), ready-made each time the screen opens. */
+const startPatch = patchDesigner(document.getElementById("start-patch") as HTMLElement);
 
 /**
  * Shows the start screen: a new sandbox station or a new campaign. On a first
@@ -279,6 +283,7 @@ function showStart(firstVisit: boolean): void {
   if (!geoOpen && geo.checked) (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"][value="LEO"]') as HTMLInputElement).checked = true;
   (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
   showHardSave();
+  startPatch.show(surprise(station.mission), false);
   startScreen.hidden = false;
   document.body.classList.add("starting");
   (document.getElementById("start-sandbox") as HTMLElement).focus();
@@ -302,11 +307,11 @@ function startGame(mode: "sandbox" | "campaign"): void {
   const difficulty = station.campaign ? "standard" : station.difficulty;
   const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
   const where = (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"]:checked:not(:disabled)')?.value ?? "LEO") as OrbitType;
-  replaceStation(
+  const next =
     mode === "campaign"
       ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
-      : { ...createStation(), difficulty },
-  );
+      : { ...createStation(), difficulty };
+  replaceStation(withMission(next, startPatch.read()));
   say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
@@ -328,6 +333,7 @@ function replaceStation(next: Station): void {
   // pop-ups, an overlay left on, and the camera panned away from it.
   campaignPanels.reset();
   dockPopup.close();
+  missionPatch.close();
   crewPopup.reset();
   shelterPopup.reset();
   if (overlay) toggleOverlay(overlay);
@@ -631,6 +637,7 @@ async function start(): Promise<void> {
   const renderPanels = (): void => {
     placeMessage();
     showSaveControls(station);
+    missionPatch.render(station.mission);
     renderStatus(station);
     systems.render(station);
     renderEconomy(station);
@@ -833,7 +840,7 @@ async function start(): Promise<void> {
   // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
   const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
   stationMenu.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour")) stationMenu.open = false;
+    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour, #edit-patch")) stationMenu.open = false;
   });
   document.addEventListener("pointerdown", (e) => {
     if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
@@ -1051,9 +1058,20 @@ const banners = createBanners({
   restore: (save) => {
     const loaded = loadStation(save);
     if (!loaded.ok) return say(`That backup couldn't be loaded: ${loaded.message}`, true);
-    replaceStation(loaded.station);
+    // The same campaign, so the name and patch it has now (#296).
+    replaceStation({ ...loaded.station, mission: station.mission });
     say(`Back to orbit ${orbitOf(loaded.station).orbit}. Good luck.`);
   },
+});
+const missionPatch = bindMissionPatch({
+  current: () => station.mission,
+  change: (mission) => {
+    station = withMission(station, mission);
+    sim.adopt(station);
+    dirty = true;
+  },
+  opened: () => time.popupOpened("patch"),
+  closed: () => time.popupClosed("patch"),
 });
 const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });
 

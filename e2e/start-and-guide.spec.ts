@@ -231,3 +231,68 @@ for (const [width, height] of [
     expect(top).toBe(true);
   });
 }
+
+test("a new game comes with a Mission patch to keep or change (#296), shown in the menu and on the briefing", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  const name = dialog.getByRole("textbox", { name: "Mission name" });
+  const patch = dialog.getByRole("img", { name: /^Mission patch of/ });
+  await expect(name).not.toHaveValue("");
+
+  // Surprise me makes another; a name typed by the player stays.
+  const before = await patch.getAttribute("aria-label");
+  await dialog.getByRole("button", { name: "Surprise me" }).click();
+  await expect(patch).not.toHaveAttribute("aria-label", before!);
+  const long = "The Extraordinarily Long Missionn";
+  await name.fill(`${long} and more`);
+  await dialog.getByRole("button", { name: "Surprise me" }).click();
+  await expect(name).toHaveValue(long.slice(0, 32));
+
+  // Each choice is a list of names, worked from the keyboard; a colour in use swaps.
+  await dialog.getByRole("combobox", { name: "Shape", exact: true }).focus();
+  await page.keyboard.type("Hex");
+  await dialog.getByRole("combobox", { name: "Symbol", exact: true }).selectOption("Rocket");
+  await dialog.getByRole("combobox", { name: "Trim", exact: true }).selectOption("None");
+  await dialog.getByRole("combobox", { name: "Symbol colour", exact: true }).selectOption("White");
+  await dialog.getByRole("combobox", { name: "Background", exact: true }).selectOption("Teal");
+  await dialog.getByRole("combobox", { name: "Symbol colour", exact: true }).selectOption("Teal");
+  await expect(patch).toHaveAttribute("aria-label", `Mission patch of ${long.slice(0, 32)}: hexagon, rocket, in white and teal`);
+
+  await name.fill("Kettle & Sons");
+  const words = "Mission patch of Kettle & Sons: hexagon, rocket, in white and teal";
+  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  const briefing = page.getByRole("dialog", { name: /^Chapter 1/ });
+  await expect(briefing.getByRole("img", { name: words })).toBeVisible();
+  await expect(briefing.getByText("Kettle & Sons", { exact: true })).toBeVisible();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+
+  const panel = await menu(page);
+  await expect(panel.getByRole("img", { name: words })).toBeVisible();
+  // The exported file is named after the mission, and holds it.
+  const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Export" }).click()]);
+  expect(download.suggestedFilename()).toBe("kettle-sons-orbit-1.json");
+  const exported = (await download.path())!;
+
+  // A reload keeps it.
+  await page.reload();
+  await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
+
+  // Settings changes it: Cancel and Esc don't, Save does. The game's own keys stay out of the dialog.
+  const settings = page.getByRole("dialog", { name: "Mission patch" });
+  const open = async () => (await menu(page)).getByRole("button", { name: "Mission patch…" }).click();
+  await open();
+  await expect(settings.getByRole("textbox", { name: "Mission name" })).toBeFocused();
+  await settings.getByRole("combobox", { name: "Shape", exact: true }).selectOption("Oval");
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
+  await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
+  await open();
+  await settings.getByRole("combobox", { name: "Shape", exact: true }).selectOption("Oval");
+  await settings.getByRole("textbox", { name: "Mission name" }).fill("<b>Second</b> Kite");
+  await settings.getByRole("button", { name: "Save" }).click();
+  await expect((await menu(page)).getByRole("img", { name: "Mission patch of bSecond/b Kite: oval, rocket, in white and teal" })).toBeVisible();
+
+  // Importing the file brings back the mission it was saved with.
+  await page.locator("#import-file").setInputFiles(exported);
+  await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
+});

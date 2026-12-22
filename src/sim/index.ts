@@ -49,6 +49,8 @@ export { hardpointsOf } from "./equipment";
 export type { HardpointState, MountRef, Displaced } from "./equipment";
 export { equipmentName, mountKey, parseMountKey } from "./equipment";
 export type { Station, PlacedModule, ModuleId, OrbitType, Air, ChallengeRun, Attachment } from "./station";
+export { MISSION_NAME_MAX, PATCH_COLOURS, PATCH_SHAPES, PATCH_SYMBOLS, readyMission, tidyMissionName, withMission, withPatchColour } from "./mission";
+export type { MissionPatch, PatchColour, PatchRole, PatchShape, PatchSymbol } from "./mission";
 export { applyCommand, crewSourceFor, lockedFor } from "./commands";
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { checkPlacement, connectionsFor, connectionsOf, cutOffFromAir } from "./placement";

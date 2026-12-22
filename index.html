@@ -15,6 +15,8 @@
       <!-- The station's file and settings, folded into a menu so the panel keeps off the map (#196). -->
       <details class="station-menu" id="station-menu">
         <summary>Menu</summary>
+        <!-- The mission's name and patch (#296). -->
+        <div class="mission" id="mission"></div>
         <h2>Station</h2>
         <div class="list">
           <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
@@ -58,6 +60,7 @@
           <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
             <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
           </label>
+          <button type="button" id="edit-patch" title="Change the mission's name and its patch.">Mission patch…</button>
           <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
         </div>
       </details>
@@ -254,6 +257,7 @@
       </div>
     </div>
     <div class="panel banner briefing" id="briefing" hidden role="dialog" aria-labelledby="briefing-title">
+      <div class="mission" id="briefing-mission"></div>
       <p class="tour-count">Briefing from mission control</p>
       <h2 id="briefing-title">Chapter</h2>
       <div id="briefing-body"></div>
@@ -280,9 +284,22 @@
         <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
         <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
       </fieldset>
+      <!-- A ready-made name and patch (#296), to keep, change or swap for another. -->
+      <fieldset class="start-difficulty start-patch">
+        <legend>Mission patch</legend>
+        <div id="start-patch"></div>
+      </fieldset>
       <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
       <div class="banner-actions">
         <button type="button" id="start-cancel">Cancel</button>
+      </div>
+    </div>
+    <div class="panel banner start" id="patch-dialog" hidden role="dialog" aria-labelledby="patch-dialog-title">
+      <h2 id="patch-dialog-title">Mission patch</h2>
+      <div id="patch-dialog-designer"></div>
+      <div class="banner-actions">
+        <button type="button" id="patch-save">Save</button>
+        <button type="button" id="patch-cancel">Cancel</button>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

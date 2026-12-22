@@ -1,7 +1,7 @@
 // Schematic / blueprint colours. One colour per network, used everywhere that
 // network appears; yellow and red are kept for warnings and nothing else.
 // Keep in step with the matching custom properties in style.css.
-import type { Level } from "../sim";
+import type { Level, PatchColour } from "../sim";
 
 /** One colour per network (overlays, inspector, totals, equipment swatches). */
 export const network = {
@@ -114,6 +114,20 @@ export const hardware = {
   /** Label plates. */
   plate: 0x1c242e,
   plateText: 0xd6dde6,
+};
+
+/** The colours a Mission patch can use (#296), by the names in sim/mission.ts: clear of every reserved colour, and told apart from each other. */
+export const patchColours: Record<PatchColour, number> = {
+  navy: 0x22365e,
+  black: 0x0c0f14,
+  forest: 0x3f6b45,
+  maroon: 0x7a2438,
+  plum: 0x6b3f78,
+  teal: 0x0f8f8c,
+  rust: 0xb8611f,
+  sand: 0xd9c7a0,
+  sky: 0xa9bdd2,
+  white: 0xf6f7f5,
 };
 
 /** What's behind the station in the Illustrated look (#267): kept clear of every reserved colour. */

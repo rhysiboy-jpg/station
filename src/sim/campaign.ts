@@ -57,6 +57,7 @@ import { stepGreenhouses, type Crop } from "./greenhouse";
 import { stepWorkshops } from "./workshop";
 import { stepRun } from "./selfSufficient";
 import { stepHarvester } from "./harvester";
+import { readyMission } from "./mission";
 import { arrivingAt, launchReport, launchWindowOrbits, launchWindowsAfter, type LaunchOrder, type LaunchReport } from "./launches";
 import { lifeSupportOf } from "./lifeSupport";
 import { powerReport, type PowerReport } from "./power";
@@ -555,6 +556,7 @@ export function createCampaign(seed: number, difficulty: Difficulty = "standard"
   const station: Station = {
     ...createStation(),
     difficulty,
+    mission: readyMission(random),
     orbit,
     modules,
     nextModuleId: modules.length + 1,
