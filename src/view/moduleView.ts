@@ -6,11 +6,12 @@
 // so everything is drawn once whichever way it's turned.
 import { Container, Graphics } from "pixi.js";
 import { MODULE_TYPES, type EquipmentTypeId, type Placement } from "../sim";
+import { grimeTint, multiply } from "./damageLook";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
 import { CELL, hullBounds, hullInset, WALL } from "./geometry";
 import { fittingsOf, hullSize, type Fitting } from "./interior";
 import type { ModuleLook } from "./moduleLook";
-import { hardware, palette } from "./palette";
+import { damage, hardware, palette } from "./palette";
 
 /** What a port joins to: a way through (its hatch open or closed), a solid joint to structure, or nothing yet. */
 export type Doorway = "open" | "closed" | "joint" | undefined;
@@ -30,6 +31,11 @@ export interface ModuleDrawOptions {
   damagedSlot(index: number): boolean;
   /** An Offline module: its rooms are dark. */
   offline: boolean;
+  /** Burnt out (#272): black inside. */
+  burnt: boolean;
+  /** How grimy its hull is, 0 to 1, and each slot's equipment (#272). */
+  grime: number;
+  slotGrime(index: number): number;
 }
 
 /** Half a doorway's width, and of the collar round it. */
@@ -73,7 +79,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     drawFrame(shell, lit, look, w, h);
     joints(shell);
     holder.addChild(shell, lit);
-    return { g: holder, night: (n) => void (shell.tint = nightTint(n)), lamps };
+    return { g: holder, night: (n) => void (shell.tint = multiply(nightTint(n), grimeTint(options.grime))), lamps };
   }
 
   const deck = new Graphics();
@@ -122,6 +128,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
       continue;
     }
     const lamp = drawRack(inside, f, equipment);
+    if (options.burnt) inside.rect(f.x, f.y, f.w, f.h).fill({ color: damage.soot, alpha: 0.8 });
+    else if (options.slotGrime(slot) > 0) inside.rect(f.x, f.y, f.w, f.h).fill({ color: hardware.grime, alpha: 0.45 * options.slotGrime(slot) });
     if (options.damagedSlot(slot)) {
       inside.moveTo(f.x, f.y).lineTo(f.x + f.w, f.y + f.h).moveTo(f.x + f.w, f.y).lineTo(f.x, f.y + f.h).stroke({ width: 1.8, color: palette.danger });
       lamp.destroy();
@@ -137,11 +145,18 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     deck.tint = 0x707680;
     inside.tint = 0x8c929c;
   }
+  // Burnt out: the room is charred, and soot has stained the hull.
+  if (options.burnt) {
+    deck.tint = 0x35332f;
+    inside.tint = 0x5a5550;
+    outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.45 });
+  }
+  drawScuffs(shell, options.grime, ports, w, h);
   holder.addChild(shell, deck, light, inside);
   return {
     g: holder,
     night: (n) => {
-      shell.tint = nightTint(n);
+      shell.tint = multiply(nightTint(n), grimeTint(options.grime));
       light.alpha = 0.2 + 0.8 * n;
     },
     lamps,
@@ -149,6 +164,22 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
 }
 
 const LAMP_OFF = 0.15;
+
+/** Scuffs along a worn hull's walls, more of them the grimier it is: always in the same places, so they build up. */
+function drawScuffs(g: Graphics, grime: number, ports: Port[], w: number, h: number): void {
+  const count = Math.round(grime * 14);
+  for (let i = 0; i < count; i++) {
+    const side = ["west", "east", "north", "south"][i % 4]!;
+    const upright = i % 4 < 2;
+    const long = 5 + (i % 3) * 3;
+    const d = 8 + ((i * 0.618 + 0.21) % 1) * ((upright ? h : w) - 16 - long);
+    if (ports.some((p) => p.side === side && p.along + COLLAR > d && p.along - COLLAR < d + long)) continue;
+    const across = (i % 4 === 0 || i % 4 === 2 ? 0 : (upright ? w : h) - WALL) + 0.5;
+    if (upright) g.rect(across, d, WALL - 1, long);
+    else g.rect(d, across, long, WALL - 1);
+    g.fill({ color: hardware.grime, alpha: 0.4 });
+  }
+}
 
 /** Hulls and frames in Eclipse: down to a bit over half as bright, and bluer. */
 export function nightTint(n: number): number {

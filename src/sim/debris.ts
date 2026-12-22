@@ -53,6 +53,9 @@ export interface Strike {
   text: string;
 }
 
+/** The last strike (#272), for its flash; no rule reads it. */
+export type LastStrike = Pick<Strike, "side" | "outcome" | "moduleId" | "hardpoint"> & { tick: number };
+
 const SIDES: Side[] = ["north", "east", "south", "west"];
 
 /** Picks from weights summing to 1. */
@@ -79,7 +82,7 @@ export function debrisStrike(station: Station, draw: () => number): { station: S
   const faces = facesOf(station, attitude).filter((f) => f.side === side && f.open);
   const face: FaceExposure | undefined = faces[Math.floor(draw() * faces.length)];
   const done = (s: Station, outcome: StrikeOutcome, text: string, extra: Partial<Strike> = {}) => ({
-    station: s,
+    station: s.campaign ? { ...s, campaign: { ...s.campaign, lastStrike: { tick: station.tick, side, outcome, ...extra } } } : s,
     strike: { side, facing, outcome, text, ...extra },
   });
   if (!face) return done(station, "missed", `Debris flew past the station's ${where[facing]} without hitting anything.`);
@@ -113,7 +116,7 @@ export function debrisStrike(station: Station, draw: () => number): { station: S
   };
   const leak = (size: "small" | "large") =>
     done(
-      withLeak(station, module.id, size),
+      withLeak(station, module.id, size, side),
       size,
       size === "large"
         ? `Debris holed the ${name}: a large leak! Seal it off behind its hatches, or patch it now.`

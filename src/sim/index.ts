@@ -213,7 +213,7 @@ export { hatchKey } from "./placement";
 export { leakAlerts, pressureOf, withLeak, type LeakAlert } from "./leaks";
 export type { Leak } from "./station";
 export { ATTITUDES, exposureOf, facesOf, facingOf, frontShielding, manoeuvring, type Attitude, type FaceExposure, type Facing, type ModuleExposure } from "./attitude";
-export { damageKey, debrisStrike, isDamaged, moduleDamaged, stepDebris, type DebrisState, type Strike, type StrikeOutcome } from "./debris";
+export { damageKey, debrisStrike, isDamaged, moduleDamaged, stepDebris, type DebrisState, type LastStrike, type Strike, type StrikeOutcome } from "./debris";
 export { fireHeatKw, fireIn, withFire } from "./fire";
 export { burstChancePerOrbit, dueForService, failureChancePerOrbit, moduleWear, startWear, wearOf, wearRuns, wornPieces, type FailureState, type WornPiece } from "./wear";
 export { crossingStatus, newCrossing, type CrossingState, type CrossingStatus } from "./crossing";

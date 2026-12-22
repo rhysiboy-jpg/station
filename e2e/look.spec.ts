@@ -2,13 +2,14 @@
 // in the Illustrated look, the grid only while building, an overlay crossfading
 // to the schematic, the Look and Show labels settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
-// equipment as hardware (#269), crew as figures (#270), spacecraft (#271), and
-// the approaches docking ports need clear (#298).
+// equipment as hardware (#269), crew as figures (#270), spacecraft (#271), the
+// approaches docking ports need clear (#298), and damage (#272).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, type Command, type Station } from "../src/sim";
+import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
 import { crewScene, type CrewFigure } from "../src/view/crewLook";
-import { CELL } from "../src/view/geometry";
+import { damageLook } from "../src/view/damageLook";
+import { bounds, CELL } from "../src/view/geometry";
 import { hardware, network, palette, patchColours } from "../src/view/palette";
 import { expect, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
@@ -301,6 +302,52 @@ async function starPoints(page: Page): Promise<number> {
   }
   return points;
 }
+
+test("damage is drawn over the illustration, with the status rings still showing, and an overlay has none of it (#272)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const start = createCampaign(1);
+  const habitat = start.modules.find((m) => m.type === "habitat")!;
+  const room = bounds(habitat);
+  const at = (x: number, y: number) => pixelAt(page, 0, 0, x - CELL / 2, y - CELL / 2);
+  const deck = () => at(room.left + 35, room.top + 20);
+  const show = async (station: Station) => {
+    await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+    await page.mouse.move(5, 450);
+  };
+  await page.locator('[data-speed="0"]').click();
+  const holed = withLeak(start, habitat.id, "large", "west");
+  const [vent] = damageLook(holed).vents;
+  const jet = () => at(vent!.x - 8, vent!.y);
+
+  await show(start);
+  await closeBriefing(page);
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
+  await page.waitForTimeout(300);
+  const clean = await deck();
+  const space = await jet();
+
+  // Mist from the hole, out into space.
+  await show(holed);
+  await expect.poll(async () => brightness(await jet()), "mist").toBeGreaterThan(brightness(space) + 60);
+
+  // A large fire: its flames, its smoke over the deck, and the red ring round the module.
+  const burning = withFire(start, habitat.id);
+  await show({ ...burning, fires: [{ ...burning.fires[0]!, size: "large" }], air: { ...burning.air, [habitat.id]: { o2: 20, co2: 0.1, smoke: 0.12 } } });
+  await expect.poll(async () => near(await at(room.left + 19, room.top + room.height - 12), palette.warning, 40), "flame").toBe(true);
+  expect(brightness(await deck()), "smoke over the deck").toBeGreaterThan(brightness(clean) + 15);
+  await expect.poll(async () => near(await at(room.left - 3, room.top + 60), palette.danger, 60)).toBe(true);
+
+  // Burnt out: charred.
+  await show({ ...start, burntOut: [habitat.id], offline: [habitat.id] });
+  await expect.poll(async () => brightness(await deck()), "burnt out").toBeLessThan(brightness(clean) * 0.5);
+
+  // An overlay is the plain schematic: no mist.
+  await show(holed);
+  await expect.poll(async () => brightness(await jet()), "mist").toBeGreaterThan(brightness(space) + 60);
+  await page.keyboard.press("p");
+  await expect.poll(async () => near(await jet(), palette.background, 20)).toBe(true);
+});
 
 test("no stars by day; the real stars at night, above the limb (#290)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });

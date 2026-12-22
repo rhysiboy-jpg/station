@@ -510,6 +510,16 @@ const CAMPAIGN: Fields<Campaign> = {
   standDown: optional(
     shape<NonNullable<Campaign["standDown"]>>({ at: wholeNumber, length: wholeNumber, began: optional(boolean), through: optional(boolean) }),
   ),
+  // The last strike, for its flash (#272): none in older saves.
+  lastStrike: optional(
+    shape<NonNullable<Campaign["lastStrike"]>>({
+      tick: wholeNumber,
+      side: oneOf("north", "east", "south", "west"),
+      outcome: oneOf("missed", "stopped", "small", "large", "equipment", "glanced"),
+      moduleId: optional(wholeNumber),
+      hardpoint: optional(wholeNumber),
+    }),
+  ),
   // The debris crossing (#160): none in older saves.
   crossing: optional(
     shape<NonNullable<Campaign["crossing"]>>({
@@ -1001,7 +1011,9 @@ function readMember(value: unknown, field: string): CrewMember {
 function readLeak(value: unknown, field: string): Leak {
   const l = object(value, field);
   const size = l.size === "small" || l.size === "large" ? l.size : fail(`Part of the save is broken: ${field}.size isn't valid.`);
-  return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size, found: l.found === undefined ? size === "large" : boolean(l.found, `${field}.found`) };
+  // Leaks saved before #272 don't say which side they're on.
+  const side = l.side === undefined ? undefined : oneOf("north", "east", "south", "west")(l.side, `${field}.side`);
+  return { moduleId: wholeNumber(l.moduleId, `${field}.moduleId`), size, found: l.found === undefined ? size === "large" : boolean(l.found, `${field}.found`), ...(side ? { side } : {}) };
 }
 
 function readFire(value: unknown, field: string): Fire {

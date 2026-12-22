@@ -95,6 +95,6 @@ export function leakAlerts(station: Station): LeakAlert[] {
 }
 
 /** A station with a new leak in a module (a strike makes these; tests and the debug hook start them directly). */
-export function withLeak(station: Station, moduleId: ModuleId, size: Leak["size"]): Station {
-  return { ...station, leaks: [...station.leaks, { moduleId, size, found: size === "large" }] };
+export function withLeak(station: Station, moduleId: ModuleId, size: Leak["size"], side?: Leak["side"]): Station {
+  return { ...station, leaks: [...station.leaks, { moduleId, size, found: size === "large", ...(side ? { side } : {}) }] };
 }
