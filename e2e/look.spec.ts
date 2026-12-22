@@ -272,15 +272,20 @@ function stormSave(difficulty: "standard" | "easy"): string {
   return saveStation(advance(ordered.station, 4972 - ordered.station.tick));
 }
 
-/** The backdrop round Wallops, as raw pixels, clear of the panels (which blur what's behind them). */
-async function overWallops(page: Page, file: string, storms: number): Promise<Buffer> {
+/**
+ * The backdrop round Wallops, as raw pixels, clear of the panels (which blur what's behind them).
+ * `briefing`: the chapter's briefing opens, as it does the first time only.
+ */
+async function overWallops(page: Page, file: string, storms: number, briefing = false): Promise<Buffer> {
   await page.locator('[data-speed="0"]').click();
   await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
-  await page.getByRole("button", { name: "Begin" }).click({ timeout: 2000 }).catch(() => {});
+  if (briefing) await closeBriefing(page);
   await page.mouse.move(5, 300);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   // Drawn for this save's moment, with its storm or none...
   await expect(view(page)).toHaveAttribute("data-earth-drawn", `4972:${storms}`, { timeout: 15_000 });
+  // ...with the grid if the cargo ship is here, waiting to dock (a storm holds it on the ground)...
+  await expect(view(page)).toHaveAttribute("data-grid", String(storms === 0));
   // ...and on screen: wait until the picture stops changing.
   const shot = async () => PNG.sync.read(await page.screenshot({ clip: { x: 290, y: 350, width: 80, height: 100 } })).data;
   let last = await shot();
@@ -295,7 +300,7 @@ async function overWallops(page: Page, file: string, storms: number): Promise<Bu
 
 test("a launch scrubbed for weather has a storm over its site, and a clear launch none (#286)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  const clear = await overWallops(page, stormSave("easy"), 0);
+  const clear = await overWallops(page, stormSave("easy"), 0, true);
   const stormy = await overWallops(page, stormSave("standard"), 1);
   const changed = (a: Buffer, b: Buffer) => {
     let n = 0;
