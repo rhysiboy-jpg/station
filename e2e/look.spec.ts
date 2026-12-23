@@ -319,6 +319,12 @@ test("damage is drawn over the illustration, with the status rings still showing
   const holed = withLeak(start, habitat.id, "large", "west");
   const [vent] = damageLook(holed).vents;
   const jet = () => at(vent!.x - 8, vent!.y);
+  // How much redder than any other colour the ring's place is. A red ring pulses down to about a third of its
+  // strength, so its full colour is there less than half the time, but it's plainly red all through.
+  const ringRed = async () => {
+    const [red, green, blue] = await at(room.left - 3, room.top + 60);
+    return red - Math.max(green, blue);
+  };
 
   await show(start);
   await closeBriefing(page);
@@ -327,6 +333,7 @@ test("damage is drawn over the illustration, with the status rings still showing
   await page.waitForTimeout(300);
   const clean = await deck();
   const space = await jet();
+  expect(await ringRed(), "no ring yet").toBeLessThan(10);
 
   // Mist from the hole, out into space.
   await show(holed);
@@ -337,7 +344,7 @@ test("damage is drawn over the illustration, with the status rings still showing
   await show({ ...burning, fires: [{ ...burning.fires[0]!, size: "large" }], air: { ...burning.air, [habitat.id]: { o2: 20, co2: 0.1, smoke: 0.12 } } });
   await expect.poll(async () => near(await at(room.left + 19, room.top + room.height - 12), palette.warning, 40), "flame").toBe(true);
   expect(brightness(await deck()), "smoke over the deck").toBeGreaterThan(brightness(clean) + 15);
-  await expect.poll(async () => near(await at(room.left - 3, room.top + 60), palette.danger, 60)).toBe(true);
+  await expect.poll(ringRed, "red ring").toBeGreaterThan(30);
 
   // Burnt out: charred.
   await show({ ...start, burntOut: [habitat.id], offline: [habitat.id] });
