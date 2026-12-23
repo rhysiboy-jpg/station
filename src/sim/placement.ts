@@ -1,7 +1,7 @@
 // Build rules: where a module may go, which modules are joined, and whether the
 // station stays one connected structure.
 import { layoutKeyOf } from "./layoutKey";
-import { rememberedByKey } from "./memo";
+import { remembered, rememberedByKey } from "./memo";
 import { facingCell, footprintOf, heldCells, portsAlign, portsOf, type PlacedPort, type Placement } from "./geometry";
 import { EQUIPMENT_TYPES, isSpacecraft, MODULE_TYPES, type Resource, type Side } from "./content";
 import { envelopeCells, RING, SPIN_HUB, spinEnvelope } from "./centrifuge";
@@ -15,6 +15,12 @@ export type PlacementCheck =
 
 const cellKey = (x: number, y: number): string => `${x},${y}`;
 
+// What checking a placement reads of the modules already there, kept while they stay as they are: the pointer
+// moving over the grid, or a random station being built, tries many placements on the same modules.
+const cellsHeld = remembered((modules: PlacedModule[]): ReadonlySet<string> => new Set(modules.flatMap((m) => heldCells(m).map((c) => cellKey(c.x, c.y)))));
+const cellsCovered = remembered((modules: PlacedModule[]): ReadonlySet<string> => new Set(modules.flatMap((m) => footprintOf(m).map((c) => cellKey(c.x, c.y)))));
+const portsOn = remembered((modules: PlacedModule[]) => modules.flatMap(portsOf));
+
 /**
  * Whether a module could be placed here, and if not, why. Never changes the
  * station. New parts join only at ports of their own kind (spacecraft at
@@ -27,14 +33,14 @@ const cellKey = (x: number, y: number): string => `${x},${y}`;
 export function checkPlacement(station: Station, placement: Placement): PlacementCheck {
   const spacecraft = isSpacecraft(placement.type);
   const cellsOf = spacecraft ? heldCells : footprintOf;
-  const occupied = new Set(station.modules.flatMap((m) => cellsOf(m).map((c) => cellKey(c.x, c.y))));
+  const occupied = (spacecraft ? cellsHeld : cellsCovered)(station.modules);
   const footprint = new Set(cellsOf(placement).map((c) => cellKey(c.x, c.y)));
   if ([...footprint].some((c) => occupied.has(c))) {
     const ship = station.modules.find((m) => isSpacecraft(m.type) && cellsOf(m).some((c) => footprint.has(cellKey(c.x, c.y))));
     return { ok: false, reason: "overlaps", message: ship ? `The ${MODULE_TYPES[ship.type].name.toLowerCase()} docked there is in the way.` : "It overlaps another module." };
   }
 
-  const stationPorts = station.modules.flatMap(portsOf);
+  const stationPorts = portsOn(station.modules);
   const ports = portsOf(placement);
   const pairs = ports.flatMap((port) => stationPorts.filter((other) => portsAlign(port, other)).map((other) => ({ port, other })));
   // The Centrifuge (#255, R31): only its ring goes in a Spin hub's envelope, and only at that hub's Spin port.
