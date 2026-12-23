@@ -7,6 +7,7 @@
 import { Container, Graphics } from "pixi.js";
 import { MODULE_TYPES, type EquipmentTypeId, type Placement } from "../sim";
 import { grimeTint, multiply } from "./damageLook";
+import type { Detail } from "./detail";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
 import { CELL, hullBounds, hullInset, WALL } from "./geometry";
 import { fittingsOf, hullSize, type Fitting } from "./interior";
@@ -25,6 +26,8 @@ export interface ModuleDrawing {
 }
 
 export interface ModuleDrawOptions {
+  /** How much of it to draw, by zoom (#273). */
+  detail: Detail;
   /** By port, in data order. */
   doorways: Doorway[];
   slots: readonly (EquipmentTypeId | null)[];
@@ -68,7 +71,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     for (const p of ports) {
       if (p.doorway !== "joint") continue;
       atPort(g, p, -1, gap, COLLAR).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
-      for (const off of [-6, 0, 6]) atPort(g, p, gap / 2 - 1, gap / 2 + 1, 1, off).fill(hardware.grey);
+      if (options.detail === "near") for (const off of [-6, 0, 6]) atPort(g, p, gap / 2 - 1, gap / 2 + 1, 1, off).fill(hardware.grey);
     }
   };
 
@@ -92,9 +95,18 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   if (look.silhouette === "expandable") for (const r of [1.6, 3]) outline(shell, look, w, h, r).stroke({ width: 0.7, color: look.colours.trim, alpha: 0.8 });
   outline(deck, look, w, h, WALL).fill(hardware.deck).stroke({ width: 1, color: hardware.steel });
 
+  const near = options.detail === "near";
+  // Far out, a roof closes it: a module is its silhouette.
+  if (options.detail === "far") {
+    drawRoof(shell, look, w, h);
+    if (options.burnt) outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.6 });
+    holder.addChild(shell);
+    return { g: holder, night: (n) => void (shell.tint = multiply(nightTint(n), grimeTint(options.grime))), lamps };
+  }
+
   // Deck panels, and a runner of light that pools in the middle of the room.
   const along = h > w ? h : w;
-  if (look.silhouette !== "expandable") {
+  if (near && look.silhouette !== "expandable") {
     for (let d = WALL + 14; d < along - WALL - 4; d += 14) {
       if (h > w) deck.moveTo(WALL + 1, d).lineTo(w - WALL - 1, d);
       else deck.moveTo(d, WALL + 3).lineTo(d, h - WALL - 3);
@@ -102,8 +114,9 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     deck.stroke({ width: 1, color: hardware.deckLine, alpha: 0.5 });
   }
   outline(light, look, w, h, WALL).fill({ color: hardware.roomLight, alpha: 0.2 });
-  const pools = 10;
-  for (let i = 1; i <= pools; i++) outline(light, look, w, h, WALL + (i * (Math.min(w, h) / 2 - WALL - 3)) / pools).fill({ color: hardware.roomLight, alpha: 0.03 });
+  // A few steps are smooth enough from further out.
+  const pools = near ? 10 : 3;
+  for (let i = 1; i <= pools; i++) outline(light, look, w, h, WALL + (i * (Math.min(w, h) / 2 - WALL - 3)) / pools).fill({ color: hardware.roomLight, alpha: 0.3 / pools });
 
   // Doorways through the hull; a port with nothing on it is shut with a steel hatch.
   for (const p of ports) {
@@ -114,7 +127,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   }
 
   const inside = new Graphics();
-  drawDetails(inside, look, ports, w, h);
+  const windows = near && look.details.includes("windows") ? new Graphics() : undefined;
+  drawDetails(inside, look, ports, w, h, windows);
   for (const f of fittingsOf(placement.type)) {
     if (f.kind !== "rack") {
       drawFitting(inside, f);
@@ -132,6 +146,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     else if (options.slotGrime(slot) > 0) inside.rect(f.x, f.y, f.w, f.h).fill({ color: hardware.grime, alpha: 0.45 * options.slotGrime(slot) });
     if (options.damagedSlot(slot)) {
       inside.moveTo(f.x, f.y).lineTo(f.x + f.w, f.y + f.h).moveTo(f.x + f.w, f.y).lineTo(f.x, f.y + f.h).stroke({ width: 1.8, color: palette.danger });
+    }
+    if (options.damagedSlot(slot) || !near) {
       lamp.destroy();
       continue;
     }
@@ -142,6 +158,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   // Offline: the room lights are out.
   if (options.offline) {
     light.visible = false;
+    if (windows) windows.visible = false;
     deck.tint = 0x707680;
     inside.tint = 0x8c929c;
   }
@@ -151,13 +168,15 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     inside.tint = 0x5a5550;
     outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.45 });
   }
-  drawScuffs(shell, options.grime, ports, w, h);
+  if (near) drawScuffs(shell, options.grime, ports, w, h);
   holder.addChild(shell, deck, light, inside);
+  if (windows) holder.addChild(windows);
   return {
     g: holder,
     night: (n) => {
       shell.tint = multiply(nightTint(n), grimeTint(options.grime));
       light.alpha = 0.2 + 0.8 * n;
+      if (windows) windows.alpha = n;
     },
     lamps,
   };
@@ -204,6 +223,15 @@ function outline(g: Graphics, look: ModuleLook, w: number, h: number, inset: num
   return g.roundRect(i, i, w - 2 * i, h - 2 * i, Math.max(2, radius - i));
 }
 
+/** A closed roof: blanket with a seam or two, and a spine in the module's colour. */
+function drawRoof(g: Graphics, look: ModuleLook, w: number, h: number): void {
+  outline(g, look, w, h, 5).stroke({ width: 1.5, color: look.colours.trim });
+  const tall = h >= w;
+  const long = tall ? h : w;
+  for (let d = CELL; d < long - 12; d += CELL) tall ? g.moveTo(2, d).lineTo(w - 2, d) : g.moveTo(d, 2).lineTo(d, h - 2);
+  g.stroke({ width: 1.5, color: look.colours.trim });
+}
+
 /** Unpressurised modules, from outside: open truss, or a frame of computers (their screens in `lit`). */
 function drawFrame(g: Graphics, lit: Graphics, look: ModuleLook, w: number, h: number): void {
   const { hull, trim, glow } = look.colours;
@@ -242,21 +270,31 @@ function drawFrame(g: Graphics, lit: Graphics, look: ModuleLook, w: number, h: n
 
 type Port = { side: string; along: number };
 
-/** What's on the walls and deck under the fittings: windows, pipes, rails, rings and hatches. */
-function drawDetails(g: Graphics, look: ModuleLook, ports: Port[], w: number, h: number): void {
+/** What's on the walls and deck under the fittings: windows, pipes, rails, rings and hatches. `lit` gets the windows as they glow in Eclipse (#273). */
+function drawDetails(g: Graphics, look: ModuleLook, ports: Port[], w: number, h: number, lit?: Graphics): void {
   const clear = (side: string, d: number, half: number) => !ports.some((p) => p.side === side && Math.abs(p.along - d) < DOOR + half);
   for (const detail of look.details) {
     if (detail === "windows") {
       // Along both long walls, clear of the doorways.
+      const panes: [number, number, number, number][] = [];
+      const pane = (...at: [number, number, number, number]) => {
+        panes.push(at);
+        g.rect(...at);
+      };
       for (let d = 19; d < Math.max(w, h) - 12; d += 24) {
-        if (h > w) for (const [side, x] of [["west", 0.5], ["east", w - WALL + 0.5]] as const) clear(side, d, 5) && g.rect(x, d - 4.5, WALL - 1, 9);
+        if (h > w) for (const [side, x] of [["west", 0.5], ["east", w - WALL + 0.5]] as const) clear(side, d, 5) && pane(x, d - 4.5, WALL - 1, 9);
         // A ring's rim bows out towards its middle.
         else {
           const bow = (1 - (2 * d / w - 1) ** 2) * 5;
-          for (const [side, y] of [["north", 5.5 - bow], ["south", h - 8.5 + bow]] as const) clear(side, d, 5) && g.rect(d - 4.5, y, 9, WALL - 1);
+          for (const [side, y] of [["north", 5.5 - bow], ["south", h - 8.5 + bow]] as const) clear(side, d, 5) && pane(d - 4.5, y, 9, WALL - 1);
         }
       }
       g.fill(hardware.glass);
+      if (lit) for (const [x, y, ww, wh] of panes) {
+        // The light spills a little way out into space.
+        for (const spill of [3.5, 2]) lit.roundRect(x - spill, y - spill, ww + spill * 2, wh + spill * 2, spill).fill({ color: hardware.windowLight, alpha: 0.12 });
+        lit.rect(x, y, ww, wh).fill(hardware.windowLight);
+      }
     } else if (detail === "pipes") {
       for (const x of [w - WALL - 7.5, w - WALL - 3.5]) g.moveTo(x, 7).lineTo(x, h - 7);
       g.stroke({ width: 1.2, color: hardware.grey, alpha: 0.7 });

@@ -170,3 +170,38 @@ Starting the search from last tick's share, as #278 first proposed, can't give e
 
 Skip to next, ticks a second: sandbox 50 592 from the click and 706 steady; sandbox 100 338 and 450 (285 to 408 steady after #265).
 
+
+## #273: detail by zoom, on the 100-module station
+
+`bench:fps` now ends with the 100-module station in each look at the three levels of detail (`npm run bench:fps -- looks` for just those): far (zoom 0.35), middle (0.75) and near (1.5). It also measures Earth with one module in front of it, to show what Earth alone costs. Before and after on the same machine, 1440×900:
+
+| Illustrated | Before: paused | After: paused | Before: 10×, page script | After: 10×, page script | Redraws a second at 10×, before / after |
+|---|---|---|---|---|---|
+| far | 10 fps (100 ms) | 15 fps (67 ms) | 227 ms/s | 98 ms/s | 2.5 / 0 |
+| middle | 7 fps (150 ms) | 9 fps (100 ms) | 244 ms/s | 103 ms/s | 2.3 / 0 |
+| near | 7 fps (150 ms) | 6 fps (183 ms) | 266 ms/s | 108 ms/s | 2.5 / 0 |
+
+For comparison, after: the schematic is 20 to 21 fps paused at every level, with 121 to 127 ms/s of page script at 10× (238 to 244 before). Earth alone is 31 fps paused and only 7 fps at 10×, with 14 ms/s of page script. The schematic's own frame rate moved between runs by up to 5 fps, so small differences in fps mean little.
+
+**This container can't show whether the frame budget is met.** It has no graphics card: Chromium draws every pixel in software, and Earth alone already takes 150 ms a frame at 10×. What can be measured is the game's own script, which is about 10% of the time at 10×, at every level. For the frame rate, run `npm run bench:fps -- looks --window` on a machine with a graphics card: without a window, Chromium draws in software there too. The first line it prints says what drew.
+
+**On a laptop, plugged in, the frame budget is met at every level.** Windows, Intel Iris Xe graphics, a screen of about 60 Hz, 1440×900, commit 064eff7. Two runs, plugged in throughout, agree:
+
+| Illustrated | fps | Median | p95 (both runs) | Page script (both runs) |
+|---|---|---|---|---|
+| far, paused | 60 | 16.7 ms | 16.9 / 16.9 ms | 42 / 47 ms/s |
+| far, 10× | 60 | 16.7 ms | 16.9 / 16.9 ms | 275 / 275 ms/s |
+| middle, paused | 60 | 16.7 ms | 16.9 / 16.9 ms | 49 / 50 ms/s |
+| middle, 10× | 60 | 16.7 ms | 16.9 / 16.9 ms | 335 / 339 ms/s |
+| near, paused | 60 | 16.7 ms | 16.8 / 16.8 ms | 67 / 78 ms/s |
+| near, 10× | 60 | 16.7 ms | 16.8 / 16.9 ms | 348 / 348 ms/s |
+
+The schematic and Earth alone also held 60 fps. The p95 is 0.1 to 0.2 ms over 16.7 in every row, Earth alone and the schematic included, so it's most likely the timing of the screen's refresh, not slow drawing: no frames were missed often enough to show. At 60 fps, 348 ms/s of page script is about 5.8 ms a frame, a third of the budget.
+
+**On battery it isn't settled.** Two earlier runs on the same laptop, the first on battery and the second with the charger going in about 28 seconds after the start, dropped to 50 fps at near and 10× (p95 33.5 and 33.4 ms), and the second also missed frames at middle and 10× (p95 33.1 ms). Battery power is a likely cause but not a proven one. Near at 10× is the one to watch, as is a full screen, larger than the 1440×900 measured.
+
+Where the script time went:
+
+- A module entering or leaving a warning drew the whole station again, about 2.5 times a second on this station. Its ring is now set on the drawing already made.
+- Drawing the station worked out the same layout as text three times for each module. It's now worked out once per layout.
+- Labels fading as the view zooms drew the station again at each step. Their fade is now set on the drawing already made, and each level's drawing is kept while it still stands.

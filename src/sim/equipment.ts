@@ -1,5 +1,5 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
-import { rememberedByKey } from "./memo";
+import { remembered, rememberedByKey } from "./memo";
 import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId } from "./content";
 import { facingCell, hardpointPositionsOf, heldCells, type GridCell, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
@@ -141,7 +141,7 @@ export function hardpointsOf(station: Station, module: PlacedModule): HardpointS
 
 /** The cells modules take and those external equipment uses, worked out once per layout. */
 const cellsOf = rememberedByKey(
-  (modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}:${m.hardpoints.join(",")}`).join("|"),
+  remembered((modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}:${m.hardpoints.join(",")}`).join("|")),
   (modules: PlacedModule[]) => ({ occupied: occupiedCells(modules), inUse: cellsInUse(modules) }),
 );
 

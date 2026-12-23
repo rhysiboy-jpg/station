@@ -63,6 +63,7 @@ import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type Hint
 import { earthDetailSetting, labelsSetting, lookSetting, setEarthDetailSetting, setLabelsSetting, setLookSetting, type EarthDetail, type Look } from "./ui/look";
 import { backdropOf } from "./view/backdrop";
 import { damageNow, type DamageNow } from "./view/damageLook";
+import { detailAt, type Detail } from "./view/detail";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
@@ -516,9 +517,24 @@ async function start(): Promise<void> {
   const departures = createDepartures();
   scene.addChild(backdrop.layer, gridLayer, world, departures.layer);
   let gridKey = "";
-  let drawn: { key: string; drawing: StationDrawing; illustrated: boolean } | null = null;
+  type Drawn = { key: string; drawing: StationDrawing; illustrated: boolean; detail: Detail };
+  let drawn: Drawn | null = null;
+  // The other detail levels' drawings (#273), kept so that zooming back draws nothing again while they still stand.
+  const shelf = new Map<Detail, Drawn>();
+  const clearShelf = (): void => {
+    for (const d of shelf.values()) d.drawing.layer.destroy({ children: true });
+    shelf.clear();
+  };
+  /** Takes a drawing off the view: kept if it's another level of what's showing now, or else destroyed. */
+  const putAway = (d: Drawn): void => {
+    world.removeChild(d.drawing.layer);
+    if (d.illustrated && drawn?.illustrated && d.detail !== drawn.detail) {
+      shelf.get(d.detail)?.drawing.layer.destroy({ children: true });
+      shelf.set(d.detail, d);
+    } else d.drawing.layer.destroy({ children: true });
+  };
   // Turning an overlay on or off crossfades between the two looks (#268); the old drawing fades out over the new.
-  let fading: { layer: Container; start: number; ms: number } | null = null;
+  let fading: { from: Drawn; start: number; ms: number } | null = null;
   const CROSSFADE_MS = 150;
   const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
@@ -546,11 +562,10 @@ async function start(): Promise<void> {
   const animateView = (): void => {
     if (fading && drawn) {
       const t = Math.min(1, (performance.now() - fading.start) / fading.ms);
-      fading.layer.alpha = 1 - t;
+      fading.from.drawing.layer.alpha = 1 - t;
       drawn.drawing.layer.alpha = t;
       if (t >= 1) {
-        world.removeChild(fading.layer);
-        fading.layer.destroy({ children: true });
+        putAway(fading.from);
         fading = null;
       }
     }
@@ -623,35 +638,49 @@ async function start(): Promise<void> {
       // The direction of travel (#157): east until the player picks an attitude in chapter 3.
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
       waits: station.campaign ? moduleWaitsOf(station) : undefined,
-      labels: showLabels ? camera.labels() : 0,
+      labels: showLabels && camera.labels() > 0,
+      detail: detailAt(camera.zoom),
       look,
     };
     const key = stationDrawKey(station, options);
     if (drawn?.key !== key) {
       const shows = drawsIllustrated(options);
+      const detail = detailAt(camera.zoom);
       const changed = drawn !== null && drawn.illustrated !== shows;
-      const fade = changed && !reducedMotion() ? CROSSFADE_MS : 0;
-      // The drawing going out stays while the new one fades in over it; any earlier fade ends now.
-      const outgoing = fade > 0 && drawn ? drawn.drawing.layer : null;
-      world.removeChild(top);
-      if (outgoing) world.removeChild(outgoing);
-      clear(world);
+      const zoomed = drawn !== null && drawn.illustrated && shows && drawn.detail !== detail;
+      const fade = (changed || zoomed) && !reducedMotion() ? CROSSFADE_MS : 0;
+      // Any earlier fade ends now.
+      if (fading) putAway(fading.from);
       fading = null;
-      drawn = { key, drawing: drawStation(station, options), illustrated: shows };
+      // Something it shows changed, not just the zoom: the other levels are out of date too.
+      if (!zoomed) clearShelf();
+      const kept = shelf.get(detail);
+      if (kept?.key === key) shelf.delete(detail);
+      const outgoing = drawn;
+      drawn = shows && kept?.key === key ? kept : { key, drawing: drawStation(station, options), illustrated: shows, detail };
+      const fresh = drawn !== kept;
+      drawn.drawing.layer.alpha = 1;
+      world.removeChild(top);
       if (outgoing) {
-        fading = { layer: outgoing, start: performance.now(), ms: fade };
-        drawn.drawing.layer.alpha = 0;
-        world.addChild(outgoing);
+        // The drawing going out stays while the new one fades in over it.
+        if (fade > 0) {
+          fading = { from: outgoing, start: performance.now(), ms: fade };
+          drawn.drawing.layer.alpha = 0;
+        } else putAway(outgoing);
       }
       // For tests: how long the last change of look took to fade, in ms.
       if (changed) view.dataset.crossfade = String(fade);
       world.addChild(drawn.drawing.layer, top);
+      // For tests: the level of detail showing.
+      view.dataset.detail = shows ? detail : "";
       // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
-      view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
+      if (fresh) view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
       // How many display objects the station drawing holds (#228): a long run mustn't grow it.
       const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
-      view.dataset.objects = String(count(world));
+      view.dataset.objects = String(count(drawn.drawing.layer) + count(top));
     }
+    drawn.drawing.fadeLabels(camera.labels());
+    drawn.drawing.showWarnings(options.status ?? {});
     animateView();
 
     // What pointing here with the tool in hand would do: its preview and hint.
