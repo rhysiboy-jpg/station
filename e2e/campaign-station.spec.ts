@@ -883,6 +883,50 @@ test("in eclipse with a shortage the HUD says what sheds next and when, and the 
   await expect(warning).toBeHidden();
 });
 
+test("every figure in the status panel shows in full, however long its line (#308)", async ({ page }) => {
+  // Every occasional line at once, at its longest: a crossing's pass coming with the crew sheltering, launches grounded, a bloc's
+  // vehicles grounded, one bloc under scrutiny and both spreading lies.
+  const saved = loadStation(readFileSync("bench/fixtures/freeplay.json", "utf8"));
+  if (!saved.ok) throw new Error(saved.message);
+  const { tick } = saved.station;
+  const c = saved.station.campaign as NonNullable<Station["campaign"]>;
+  const later = tick + 12 * TICKS_PER_ORBIT;
+  const lab = saved.station.modules.find((m) => m.crew > 0)!;
+  const capsule = saved.station.modules.find((m) => m.type === "crew-vehicle")!;
+  await load(page, {
+    ...saved.station,
+    campaign: {
+      ...c,
+      crossing: { ...c.crossing!, at: tick + 0.1 * TICKS_PER_ORBIT, passesDone: 0, through: false, sheltered: [{ from: lab.id, to: capsule.id, crew: lab.crew }] },
+      standDown: { at: tick, length: 12 * TICKS_PER_ORBIT, began: true },
+      escalation: { bloc: "talon", at: tick, length: 12 * TICKS_PER_ORBIT, began: true },
+      world: { ...c.world!, scrutiny: { bloc: "talon", until: later, why: "a weapons test in orbit" }, disinformation: { aster: later, talon: later } },
+    },
+  }, "world.json");
+  await expect(page.locator("#crossing")).toHaveText(/pass 1 of 3 in .* orbits · crew sheltering/);
+  await expect(page.locator("#stand-down")).toHaveText("launches return in 12.0 orbits");
+  await expect(page.locator("#escalation")).toHaveText("Talon Compact vehicles fly in 12.0 orbits");
+  await expect(page.locator("#scrutiny")).toHaveText("Talon Compact · 12.0 orbits");
+  await expect(page.locator("#disinformation")).toHaveText("Aster Accord · 12.0 orbits, Talon Compact · 12.0 orbits");
+
+  // How far each figure's text reaches past the edges of the panel's list, in pixels: none does.
+  const outside = () =>
+    page.locator(".status .totals.campaign-only").evaluate((list) => {
+      const edge = list.getBoundingClientRect();
+      return [...list.querySelectorAll<HTMLElement>("dt:not([hidden]), dd:not([hidden])")].flatMap((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        const over = Math.max(...[...text.getClientRects()].map((r) => Math.max(r.right - edge.right, edge.left - r.left)));
+        return over > 0.5 ? [`${el.id || el.textContent}: ${over.toFixed(0)} px`] : [];
+      });
+    });
+  for (const look of ["schematic", "illustrated"]) {
+    await page.locator("#look").selectOption(look, { force: true });
+    await expect(page.locator("#view")).toHaveAttribute("data-look", look);
+    expect(await outside(), look).toEqual([]);
+  }
+});
+
 test("a campaign window opens on the side of the screen away from the station (#196)", async ({ page }) => {
   await load(page, createCampaign(1), "sides.json");
   const window = page.locator("#window");

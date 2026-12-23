@@ -184,9 +184,13 @@ html, body {
 
 .totals dt { color: var(--muted); }
 .totals dd { margin: 0; text-align: right; }
-/* The status panel's figures keep to one line; a rate or what runs out first sits beside, smaller (#193). */
-.status .totals dt, .status .totals dd { white-space: nowrap; }
-.status .totals dd:not([hidden]) { display: flex; justify-content: flex-end; align-items: baseline; gap: 6px; }
+/* The status panel's labels keep to one line, and so do its figures while they fit; a rate or what runs out first
+   sits beside, smaller (#193). A figure too long for its column wraps, and leaves the others where they are (#308). */
+.status .totals { grid-template-columns: auto minmax(0, 1fr); }
+.status .totals dt { white-space: nowrap; }
+.status .totals dd { text-wrap: balance; }
+.status .totals dd .together { white-space: nowrap; }
+.status .totals dd:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 6px; }
 .status .totals dd .aside { font-size: 10px; color: var(--muted); }
 
 .good { color: var(--good); }
