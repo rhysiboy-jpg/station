@@ -205,3 +205,33 @@ Where the script time went:
 - A module entering or leaving a warning drew the whole station again, about 2.5 times a second on this station. Its ring is now set on the drawing already made.
 - Drawing the station worked out the same layout as text three times for each module. It's now worked out once per layout.
 - Labels fading as the view zooms drew the station again at each step. Their fade is now set on the drawing already made, and each level's drawing is kept while it still stands.
+
+## #262: less repeated work in a tick
+
+Four changes, all with exactly the same results:
+
+- The max-flow solver carried nothing from one path search to the next. After pushing along a path, everything the search found before the first arc it filled still stands, so it now carries on from there. `src/sim/flow.test.ts` checks it against a fresh search each time, to the last bit, on 300 random graphs.
+- A tick made a new modules list even when nobody moved, so whatever is remembered per layout was worked out again every tick. The list is now kept.
+- Heat's fair share was kept under a key of some 200 numbers written out as text, every tick. The numbers are now compared instead.
+- Power solved a tier a second time for batteries even when it couldn't use them. A network's connection limits and a module's lookup by id are also remembered now.
+
+To check the results, 25 stations (the bench ones and 20 generated) were run for 1,358 ticks each, with batteries as saved and empty, and the station, power report and heat report compared with main's every 97 ticks: identical.
+
+Sim, ms/tick (`npm run bench`), main and this branch one after the other on the same machine. It ran about 20 to 25% slower that day than when #278 was measured, so compare the rows with each other and not with earlier tables:
+
+| | chapter 5 | free play | sandbox 25 | sandbox 50 | sandbox 100 |
+|---|---|---|---|---|---|
+| Main | 0.372 | 0.510 | 0.646 | 1.800 | 2.796 (min 2.672) |
+| Now | 0.358 | 0.391 | 0.513 | 1.455 | 2.208 (min 2.053) |
+
+`npm run bench:fps -- skip` is new: Skip to next five times over on the big sandbox stations. On the 100-module one a skip ends after 496 ticks, before the browser has finished compiling the simulation, so one skip alone reads low. The rate "from the click" now counts from the click itself; it used to include the time the benchmark took to press the button, so the older figures from the click are too low.
+
+Skip to next, ticks a second from the click, median (range), main and this branch taking turns:
+
+| | Main | Now |
+|---|---|---|
+| sandbox 50, 1440×900, 10 skips each | 597 (553 to 709) | 691 (550 to 888) |
+| sandbox 100, 1440×900, 10 skips each | 353 (276 to 425) | 374 (311 to 561) |
+| sandbox 100, a 480×300 page, 20 skips each | 377 (306 to 442) | 462 (334 to 560) |
+
+**50× (500 ticks a second) on 100 modules isn't shown to be met.** This container draws in software on the same few cores the simulation runs on, which is why a small page skips faster. It needs measuring on a machine with a graphics card: `npm run bench:fps -- skip --window`.

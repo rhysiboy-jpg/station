@@ -2,13 +2,14 @@
 // build, imports each bench station and measures frames per second paused
 // and at 10× over a few seconds each, and how fast Skip to next runs, in
 // headless Chromium. Then the 100-module station in each look at each level of
-// detail (#273); `npm run bench:fps -- looks` for just those.
+// detail (#273); `npm run bench:fps -- looks` for just those. And Skip to next five times
+// over on the big sandbox stations (#262); `npm run bench:fps -- skip`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
-import { BENCH_STATIONS, fixturePath } from "./stations";
+import { BENCH_STATIONS, fixturePath, loadFixture } from "./stations";
 
 const WINDOWS = process.platform === "win32";
 const PORT = 4199;
@@ -119,6 +120,67 @@ async function measureLooks(browser: Browser): Promise<void> {
   }
 }
 
+/** Runs Skip to next once on the station loaded, whose clock is at `start`, and prints its rate. */
+async function measureSkip(page: Page, name: string, start: number): Promise<void> {
+  // Skip to next first (#265), on the station as loaded: it runs the clock at 100× (1,000 ticks a second)
+  // until something needs the player, and won't start once a warning is up.
+  // Campaign stations skip quiet stretches in one jump, so their figure is how long the skip took.
+  // Watched from the page, so a skip that stops is seen within a few milliseconds.
+  const watch = page.evaluate(({ seconds, start }) => new Promise<{ ticks: number[]; times: number[]; ended: boolean }>((done) => {
+    const view = document.getElementById("view") as HTMLElement;
+    const button = document.getElementById("skip-next") as HTMLElement;
+    // Written only as ticks run, so a station just loaded still shows the last one's.
+    delete view.dataset.tick;
+    const tick = () => Number(view.dataset.tick ?? start);
+    const ticks = [tick()];
+    const times = [performance.now()];
+    // From the click itself: what drives the page takes a moment to get to it.
+    button.addEventListener("click", () => (times[0] = performance.now()), { capture: true, once: true });
+    const end = performance.now() + seconds * 1000;
+    let started = false;
+    const look = () => {
+      const pressed = button.getAttribute("aria-pressed") === "true";
+      started ||= pressed;
+      if (tick() !== ticks[ticks.length - 1]) { ticks.push(tick()); times.push(performance.now()); }
+      const ended = started && !pressed;
+      if (ended || performance.now() > end) done({ ticks, times, ended });
+      else setTimeout(look, 5);
+    };
+    look();
+  }), { seconds: SECONDS, start });
+  await page.locator("#skip-next").click();
+  const { ticks, times, ended } = await watch;
+  const at = (list: number[], i: number) => list[i < 0 ? list.length + i : i] as number;
+  const skipped = at(ticks, -1) - at(ticks, 0);
+  const seconds = (at(times, -1) - at(times, 0)) / 1000;
+  // Steady: from the first tick seen to the last, leaving out how long the skip took to start.
+  const steady = ticks.length > 2 ? (at(ticks, -1) - at(ticks, 1)) / ((at(times, -1) - at(times, 1)) / 1000) : NaN;
+  console.log(
+    `${name.padEnd(12)} skip    ${(skipped / Math.max(seconds, 1e-3)).toFixed(0).padStart(6)} ticks/s  steady ${Number.isFinite(steady) ? steady.toFixed(0) : "-"} ticks/s  (${skipped} ticks in ${seconds.toFixed(1)} s, ${ended ? "stopped" : "still skipping"})`,
+  );
+}
+
+/**
+ * Skip to next on the big sandbox stations, five times over (#262): a skip there ends within 500 ticks, before
+ * the browser has finished compiling the simulation, so the later ones show the rate a long skip settles at.
+ */
+async function measureSkips(browser: Browser): Promise<void> {
+  for (const b of BENCH_STATIONS.filter((s) => s.name === "sandbox 50" || s.name === "sandbox 100")) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.goto(URL);
+    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await dismiss(page);
+    for (let i = 0; i < 5; i++) {
+      await page.locator('[data-speed="0"]').click();
+      await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+      await dismiss(page);
+      await page.waitForTimeout(500);
+      await measureSkip(page, b.name, loadFixture(b.file).tick);
+    }
+    await page.close();
+  }
+}
+
 // Another server on the port would be measured in its place.
 if (await fetch(URL).then(() => true, () => false)) throw new Error(`port ${PORT} is in use: stop the server on it first`);
 // Its own process group, so stopping it stops vite too and not just npx: a server left
@@ -151,38 +213,8 @@ try {
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
     await dismiss(page);
-    // Skip to next first (#265), on the station as loaded: it runs the clock at 100× (1,000 ticks a second)
-    // until something needs the player, and won't start once a warning is up.
-    // Campaign stations skip quiet stretches in one jump, so their figure is how long the skip took.
-    // Watched from the page, so a skip that stops is seen within a few milliseconds.
-    const watch = page.evaluate((seconds) => new Promise<{ ticks: number[]; times: number[]; ended: boolean }>((done) => {
-      const view = document.getElementById("view") as HTMLElement;
-      const button = document.getElementById("skip-next") as HTMLElement;
-      const tick = () => Number(view.dataset.tick ?? 0);
-      const ticks = [tick()];
-      const times = [performance.now()];
-      const end = performance.now() + seconds * 1000;
-      let started = false;
-      const look = () => {
-        const pressed = button.getAttribute("aria-pressed") === "true";
-        started ||= pressed;
-        if (tick() !== ticks[ticks.length - 1]) { ticks.push(tick()); times.push(performance.now()); }
-        const ended = started && !pressed;
-        if (ended || performance.now() > end) done({ ticks, times, ended });
-        else setTimeout(look, 5);
-      };
-      look();
-    }), SECONDS);
-    await page.locator("#skip-next").click();
-    const { ticks, times, ended } = await watch;
-    const at = (list: number[], i: number) => list[i < 0 ? list.length + i : i] as number;
-    const skipped = at(ticks, -1) - at(ticks, 0);
-    const seconds = (at(times, -1) - at(times, 0)) / 1000;
-    // Steady: from the first tick seen to the last, leaving out how long the skip took to start.
-    const steady = ticks.length > 2 ? (at(ticks, -1) - at(ticks, 1)) / ((at(times, -1) - at(times, 1)) / 1000) : NaN;
-    console.log(
-      `${b.name.padEnd(12)} skip    ${(skipped / Math.max(seconds, 1e-3)).toFixed(0).padStart(6)} ticks/s  steady ${Number.isFinite(steady) ? steady.toFixed(0) : "-"} ticks/s  (${skipped} ticks in ${seconds.toFixed(1)} s, ${ended ? "stopped" : "still skipping"})`,
-    );
+    // Skip to next first (#265), on the station as loaded.
+    await measureSkip(page, b.name, loadFixture(b.file).tick);
     // Back to the station as saved for the speeds.
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
@@ -190,6 +222,7 @@ try {
     for (const speed of [0, 10]) await measure(page, b.name, speed);
     await page.close();
   }
+  if (only.length === 0 || only.includes("skip")) await measureSkips(browser);
   if (only.length === 0 || only.includes("looks")) await measureLooks(browser);
   await browser.close();
 } finally {

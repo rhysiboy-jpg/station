@@ -66,7 +66,14 @@ function radiatorCapacity(module: PlacedModule, power: PowerReport, scale: numbe
   );
 }
 
-const sharesKept = rememberedBy<Station, number[]>();
+/** What a network's shares were worked out from, and the shares. */
+interface Shares {
+  wants: number[];
+  rejects: number[];
+  shares: number[];
+}
+const sharesKept = rememberedBy<Station, { last?: Shares }>();
+const same = (a: number[], b: number[]) => a.length === b.length && a.every((x, i) => Object.is(x, b[i]));
 
 /**
  * The heat flows for the coming tick. A loop with spare capacity takes all the
@@ -126,9 +133,9 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
       const share = Math.min(1, total > 0 ? capacity / total : 1);
       wants.forEach((w, i) => (removed[i] = w > 0 ? share * w : 0));
     } else {
-      // The tick and the readings ask for the same shares (#265): the search is kept by what it's given.
-      const key = `${network.moduleIds.join(",")}|${wants.join(",")}|${rejects.join(",")}`;
-      const shares = sharesKept(station, key, () => {
+      // The tick and the readings ask for the same shares (#265): the last search is kept, with what it was given.
+      const kept = sharesKept(station, network.moduleIds.join(","), () => ({}));
+      const search = () => {
         // One loop graph for every check, its takes set to the amounts tried (#184).
         const { graph, takes } = build(wants.map(() => 0));
         const tryAmounts = (amounts: number[], from?: Float64Array) => {
@@ -224,8 +231,9 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
           floor = share;
         }
         return [...removed];
-      });
-      shares.forEach((r, i) => (removed[i] = r));
+      };
+      if (!kept.last || !same(kept.last.wants, wants) || !same(kept.last.rejects, rejects)) kept.last = { wants, rejects, shares: search() };
+      kept.last.shares.forEach((r, i) => (removed[i] = r));
     }
     members.forEach((m, i) => {
       (modules[m.id] as ModuleHeat).removed = removed[i] as number;

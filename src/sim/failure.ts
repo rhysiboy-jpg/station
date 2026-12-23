@@ -197,7 +197,10 @@ export function stepFailure(
 
   const modules = abandoned
     ? station.modules.map((m) => (m.crew > 0 ? { ...m, crew: 0 } : m))
-    : station.modules.map((m) => (crew.get(m.id) === m.crew ? m : { ...m, crew: crew.get(m.id) ?? 0 }));
+    : // Kept as it is while nobody moves (#262): what's remembered for a modules list then lasts from tick to tick.
+      station.modules.every((m) => crew.get(m.id) === m.crew)
+      ? station.modules
+      : station.modules.map((m) => (crew.get(m.id) === m.crew ? m : { ...m, crew: crew.get(m.id) ?? 0 }));
   return { modules, redTicks: abandoned ? {} : redTicks, offline: after.offline, abandoned, abandonedBecause };
 }
 
