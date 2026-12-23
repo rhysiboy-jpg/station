@@ -349,6 +349,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (options.labels !== false) {
       const figure = moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]);
       const label = drawLabel(module, figure, illustrated, !!drawing && MODULE_TYPES[module.type].pressurised, craft && berth && { berth, name: along(berth, NAME_AT[craft.kind]) });
+      label.label = "Name";
       labels.push(label);
       // What's flying in passes under its berth's label.
       if (flies) last.push(() => layer.addChild(label));

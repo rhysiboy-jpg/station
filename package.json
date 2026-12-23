@@ -18,7 +18,7 @@
     "typecheck": "tsc -p tsconfig.sim.json && tsc -p tsconfig.json",
     "e2e": "playwright test --trace off",
     "bench": "vite-node bench/sim.ts",
-    "bench:fps": "vite build && vite-node bench/fps.ts",
+    "bench:fps": "vite build --mode bench && vite-node bench/fps.ts",
     "bench:fixtures": "vite-node bench/fixtures.ts"
   },
   "devDependencies": {

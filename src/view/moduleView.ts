@@ -12,6 +12,7 @@ import { hardwareLook, type EquipmentState } from "./equipmentLook";
 import { CELL, hullBounds, hullInset, WALL } from "./geometry";
 import { fittingsOf, hullSize, type Fitting } from "./interior";
 import type { ModuleLook } from "./moduleLook";
+import { leftOut } from "./leaveOut";
 import { damage, hardware, palette } from "./palette";
 
 /** What a port joins to: a way through (its hatch open or closed), a solid joint to structure, or nothing yet. */
@@ -106,7 +107,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
 
   // Deck panels, and a runner of light that pools in the middle of the room.
   const along = h > w ? h : w;
-  if (near && look.silhouette !== "expandable") {
+  if (near && look.silhouette !== "expandable" && !leftOut("panel lines")) {
     for (let d = WALL + 14; d < along - WALL - 4; d += 14) {
       if (h > w) deck.moveTo(WALL + 1, d).lineTo(w - WALL - 1, d);
       else deck.moveTo(d, WALL + 3).lineTo(d, h - WALL - 3);
@@ -152,6 +153,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
       continue;
     }
     lamp.alpha = LAMP_OFF;
+    lamp.label = "Rack light";
     inside.addChild(lamp);
     lamps.push([slot, (state, blink) => void (lamp.alpha = state?.light === "on" || (state?.light === "blinking" && blink) ? 1 : LAMP_OFF)]);
   }
@@ -169,8 +171,15 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.45 });
   }
   if (near) drawScuffs(shell, options.grime, ports, w, h);
+  shell.label = "Hull";
+  deck.label = "Deck";
+  light.label = "Room light";
+  inside.label = "Fittings";
   holder.addChild(shell, deck, light, inside);
-  if (windows) holder.addChild(windows);
+  if (windows) {
+    windows.label = "Window glow";
+    holder.addChild(windows);
+  }
   return {
     g: holder,
     night: (n) => {
