@@ -234,4 +234,13 @@ Skip to next, ticks a second from the click, median (range), main and this branc
 | sandbox 100, 1440×900, 10 skips each | 353 (276 to 425) | 374 (311 to 561) |
 | sandbox 100, a 480×300 page, 20 skips each | 377 (306 to 442) | 462 (334 to 560) |
 
-**50× (500 ticks a second) on 100 modules isn't shown to be met.** This container draws in software on the same few cores the simulation runs on, which is why a small page skips faster. It needs measuring on a machine with a graphics card: `npm run bench:fps -- skip --window`.
+**The container can't show whether 50× (500 ticks a second) is met on 100 modules.** It draws in software on the same few cores the simulation runs on, which is why a small page skips faster.
+
+**On a laptop, plugged in, 50× is met.** Windows 11, Intel Core i7-1165G7, Intel Iris Xe graphics, "Best performance" power mode, 1440×900, commit f59736d. Three runs of `npm run bench:fps -- skip --window`, leaving out the first skip on each station in each run while the browser warms up, so 12 skips each. Ticks a second:
+
+| | From the click, median (range) | Steady, range |
+|---|---|---|
+| sandbox 50 | 970 (786 to 988) | 808 to 1,015 |
+| sandbox 100 | 604 (487 to 658) | 496 to 673 |
+
+On sandbox 100, 11 of the 12 skips reached 500 and one ran at 487. The first skips, left out above, ran at 523 to 534. Skip to next wants 1,000 ticks a second, so sandbox 50 is close to as fast as it can go. Each skip lasts about a second, so this doesn't show how a much longer one holds up, and it wasn't measured on battery.
