@@ -206,7 +206,25 @@ The schematic and Earth alone also held 60 fps. The p95 is 0.1 to 0.2 ms over 16
 | middle | 59 / 57 | 16.7 / 16.7 ms | 16.9 / 17.1 ms | 712 / 687 ms/s |
 | near | 46 / 42 | 16.8 / 16.9 ms | 33.5 / 33.5 ms | 590 / 662 ms/s |
 
-Paused, every level holds 60 fps, and so do Earth alone and the schematic at every level and speed (59 to 60). Page script takes about twice as long as plugged in, but near uses no more of it than middle, which nearly holds, so script alone doesn't explain near: what's drawn there probably costs more too. That hasn't been measured. The simulation kept up with 10× throughout. Something else on the laptop was busy just before the second run, which may have slowed it. These runs can't tell battery power from the lower power mode. Two earlier runs, one on battery and one with the charger going in part way, dropped to 50 fps at near and 10× as well. A full screen, larger than the 1440×900 measured, hasn't been tried.
+**What costs the time up close (#307).** The same laptop, on battery (73 to 70%) and "Balanced", 1440×900, 23 December 2026, commit 0896644: `npm run bench:fps -- near --window` draws the near view without one part at a time, everything twice. "Card" is how long the graphics card takes over a frame, its median.
+
+| 10× | fps (both runs) | p95 | Card (both runs) | Draw calls a frame |
+|---|---|---|---|---|
+| schematic, near | 59 / 60 | 16.8 ms | 1.8 / 1.8 ms | 7 |
+| middle | 60 / 60 | 16.8 ms | 7.0 / 6.4 ms | 172 |
+| **near** (8 runs) | 45 to 52 | 33.4 to 33.5 ms | 8.7 to 9.9 ms | 315 |
+| without smooth edges | 60 / 60 | 16.8 ms | 5.1 / 4.6 ms | 315 |
+| without Earth | 58 / 59 | 16.9 ms | 6.9 / 6.3 ms | 315 |
+| without room light | 60 / 58 | 16.8 ms | 7.2 / 7.0 ms | 188 |
+| without what's off the screen | 57 / 60 | 33.1 / 16.8 ms | 9.2 / 8.3 ms | 222 |
+| without hulls | 57 / 55 | 33.3 ms | 7.6 / 7.5 ms | 306 |
+| without fittings | 58 / 56 | 16.9 / 33.3 ms | 7.9 / 7.9 ms | 255 |
+| without equipment, crew or names, each | 54 to 56 | 33.3 to 33.4 ms | 8.4 to 8.7 ms | 285 to 316 |
+| without panel lines, decks, window glow or rack lights, each | 45 to 53 | 33.3 to 33.5 ms | 8.4 to 9.0 ms | 305 to 315 |
+
+No one part is the whole of it: the card has several milliseconds to spare on average, so it's the page's work and the card's together that miss a frame. Smooth edges and Earth cost the card most, but both show, and middle has them too and holds. What near adds is room light: 11 shapes laid over each other in every room, too many corners for Pixi to draw rooms together, so 127 more draw calls. And a third of the triangles were off the screen. So room light is now one picture for each kind of module, and what's off the screen isn't drawn. In the container that takes near from 331 draw calls a frame to 153, and from 111,000 triangles to 64,000.
+
+Before that, from the first runs: paused, every level holds 60 fps, and so do Earth alone and the schematic at every level and speed (59 to 60). Page script takes about twice as long as plugged in, but near uses no more of it than middle, which nearly holds, so script alone doesn't explain near: what's drawn there probably costs more too. That hasn't been measured. The simulation kept up with 10× throughout. Something else on the laptop was busy just before the second run, which may have slowed it. These runs can't tell battery power from the lower power mode. Two earlier runs, one on battery and one with the charger going in part way, dropped to 50 fps at near and 10× as well. A full screen, larger than the 1440×900 measured, hasn't been tried.
 
 Where the script time went:
 

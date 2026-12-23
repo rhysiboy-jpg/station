@@ -4,8 +4,8 @@
 // it joins its neighbours. Structure and crates, which hold no air, are drawn
 // from outside. All in the module's own frame, then turned to lie as it does,
 // so everything is drawn once whichever way it's turned.
-import { Container, Graphics } from "pixi.js";
-import { MODULE_TYPES, type EquipmentTypeId, type Placement } from "../sim";
+import { Container, Graphics, Sprite, Texture } from "pixi.js";
+import { MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId, type Placement } from "../sim";
 import { grimeTint, multiply } from "./damageLook";
 import type { Detail } from "./detail";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
@@ -87,7 +87,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   }
 
   const deck = new Graphics();
-  const light = new Graphics();
+  const light = new Container();
+  const ways = new Graphics();
   // Collars go under the hull, so each stands out from its wall.
   joints(shell);
   for (const p of ports) if (p.doorway === "open" || p.doorway === "closed") atPort(shell, p, -1, gap, COLLAR).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
@@ -114,16 +115,15 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     }
     deck.stroke({ width: 1, color: hardware.deckLine, alpha: 0.5 });
   }
-  outline(light, look, w, h, WALL).fill({ color: hardware.roomLight, alpha: 0.2 });
-  // A few steps are smooth enough from further out.
-  const pools = near ? 10 : 3;
-  for (let i = 1; i <= pools; i++) outline(light, look, w, h, WALL + (i * (Math.min(w, h) / 2 - WALL - 3)) / pools).fill({ color: hardware.roomLight, alpha: 0.3 / pools });
+  const pool = new Sprite(roomLight(placement.type, look, w, h, near));
+  pool.setSize(w, h);
+  light.addChild(pool, ways);
 
   // Doorways through the hull; a port with nothing on it is shut with a steel hatch.
   for (const p of ports) {
     if (p.doorway === "open" || p.doorway === "closed") {
       atPort(deck, p, -WALL - 1, gap, DOOR).fill(hardware.deck);
-      atPort(light, p, -WALL, gap, DOOR).fill({ color: hardware.roomLight, alpha: 0.2 });
+      atPort(ways, p, -WALL, gap, DOOR).fill({ color: hardware.roomLight, alpha: 0.2 });
     } else atPort(shell, p, -WALL + 1, 0, DOOR).fill(hardware.steel);
   }
 
@@ -216,20 +216,57 @@ export function nightTint(n: number): number {
 }
 
 /** The hull's outline, `inset` in from its edge. */
-function outline(g: Graphics, look: ModuleLook, w: number, h: number, inset: number): Graphics {
-  const i = inset;
+function outline<P extends Graphics | CanvasRenderingContext2D>(g: P, look: ModuleLook, w: number, h: number, i: number): P {
   if (look.silhouette === "rim") {
     // Edge-on, the ring's rim curves away at either end.
     const bow = 5;
-    return g
-      .moveTo(i, bow + i)
-      .quadraticCurveTo(w / 2, -bow + i, w - i, bow + i)
-      .lineTo(w - i, h - bow - i)
-      .quadraticCurveTo(w / 2, h + bow - i, i, h - bow - i)
-      .closePath();
+    g.moveTo(i, bow + i);
+    g.quadraticCurveTo(w / 2, -bow + i, w - i, bow + i);
+    g.lineTo(w - i, h - bow - i);
+    g.quadraticCurveTo(w / 2, h + bow - i, i, h - bow - i);
+    g.closePath();
+  } else {
+    const radius = look.silhouette === "expandable" ? 13 : 7;
+    g.roundRect(i, i, w - 2 * i, h - 2 * i, Math.max(2, radius - i));
   }
-  const radius = look.silhouette === "expandable" ? 13 : 7;
-  return g.roundRect(i, i, w - 2 * i, h - 2 * i, Math.max(2, radius - i));
+  return g;
+}
+
+/** Fine enough for the closest zoom (2) on a screen of two pixels to one. */
+const LIGHT_DETAIL = 4;
+const lights = new Map<string, Texture>();
+
+/**
+ * The light on a room's deck, pooling in the middle: one picture for each kind
+ * of module, drawn once. As shapes laid over each other it was drawn 11 times
+ * over in every room, every frame, and slowed the zoomed-in view (#307).
+ */
+function roomLight(type: ModuleTypeId, look: ModuleLook, w: number, h: number, near: boolean): Texture {
+  const key = `${type}:${near}`;
+  const made = lights.get(key);
+  if (made) return made;
+  const canvas = document.createElement("canvas");
+  canvas.width = w * LIGHT_DETAIL;
+  canvas.height = h * LIGHT_DETAIL;
+  const c = canvas.getContext("2d")!;
+  c.scale(LIGHT_DETAIL, LIGHT_DETAIL);
+  c.fillStyle = `#${hardware.roomLight.toString(16).padStart(6, "0")}`;
+  const lay = (inset: number, alpha: number): void => {
+    c.beginPath();
+    c.globalAlpha = alpha;
+    outline(c, look, w, h, inset).fill();
+  };
+  lay(WALL, 0.2);
+  // A few steps are smooth enough from further out.
+  const pools = near ? 10 : 3;
+  for (let i = 1; i <= pools; i++) lay(WALL + (i * (Math.min(w, h) / 2 - WALL - 3)) / pools, 0.3 / pools);
+  const texture = Texture.from(canvas);
+  // It's shrunk at most zooms: mipmaps keep its edges clean.
+  texture.source.autoGenerateMipmaps = true;
+  texture.source.style.mipmapFilter = "linear";
+  texture.source.updateMipmaps();
+  lights.set(key, texture);
+  return texture;
 }
 
 /** A closed roof: blanket with a seam or two, and a spine in the module's colour. */

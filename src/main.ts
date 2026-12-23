@@ -672,7 +672,7 @@ async function start(): Promise<void> {
       // For tests: how long the last change of look took to fade, in ms.
       if (changed) view.dataset.crossfade = String(fade);
       world.addChild(drawn.drawing.layer, top);
-      if (fresh) hideLeftOut(drawn.drawing.layer, app.screen);
+      if (fresh) hideLeftOut(drawn.drawing.layer);
       // For tests: the level of detail showing.
       view.dataset.detail = shows ? detail : "";
       // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
@@ -681,6 +681,10 @@ async function start(): Promise<void> {
       const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
       view.dataset.objects = String(count(drawn.drawing.layer) + count(top));
     }
+    const seen = { left: -o.x / camera.zoom, top: -o.y / camera.zoom, right: (width - o.x) / camera.zoom, bottom: (height - o.y) / camera.zoom };
+    // For tests: how many pieces of the station are off the screen, and not drawn.
+    view.dataset.away = String(drawn.drawing.showWithin(seen));
+    fading?.from.drawing.showWithin(seen);
     drawn.drawing.fadeLabels(camera.labels());
     drawn.drawing.showWarnings(options.status ?? {});
     animateView();

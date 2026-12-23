@@ -11,7 +11,6 @@ const BENCH = import.meta.env.MODE === "bench";
 export const PARTS = {
   earth: [],
   "smooth edges": [],
-  "off-screen": [],
   "panel lines": [],
   hulls: ["Hull"],
   decks: ["Deck"],
@@ -30,8 +29,8 @@ const out: ReadonlySet<string> = new Set(BENCH ? (new URLSearchParams(location.s
 /** Whether the benchmark is leaving this part out. */
 export const leftOut = (part: Part): boolean => BENCH && out.has(part);
 
-/** Stops a station's drawing from drawing the parts left out, and with "off-screen", whatever lies outside the screen. */
-export function hideLeftOut(drawing: Container, screen: { width: number; height: number }): void {
+/** Stops a station's drawing from drawing the parts left out. */
+export function hideLeftOut(drawing: Container): void {
   if (!BENCH || out.size === 0) return;
   const labels = new Set<string>(Object.entries(PARTS).flatMap(([part, names]) => (out.has(part) ? names : [])));
   const hide = (c: Container): void => {
@@ -39,9 +38,4 @@ export function hideLeftOut(drawing: Container, screen: { width: number; height:
     else c.children.forEach(hide);
   };
   hide(drawing);
-  if (!leftOut("off-screen")) return;
-  for (const child of drawing.children) {
-    const { minX, minY, maxX, maxY } = child.getBounds();
-    if (maxX > minX && (maxX < 0 || maxY < 0 || minX > screen.width || minY > screen.height)) child.renderable = false;
-  }
 }

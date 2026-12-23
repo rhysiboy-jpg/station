@@ -4,7 +4,7 @@
 // launch site held for weather (#286), the stars only at night (#290), and
 // equipment as hardware (#269), crew as figures (#270), spacecraft (#271), the
 // approaches docking ports need clear (#298), damage (#272),
-// and detail by zoom (#273).
+// detail by zoom (#273), and what's off the screen left out (#307).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
@@ -379,6 +379,26 @@ test("zooming out closes the modules' roofs, and zooming back draws nothing agai
   // An overlay is the schematic at any zoom.
   await page.keyboard.press("p");
   await expect.poll(detail).toBe("");
+});
+
+test("what's off the screen isn't drawn, and is again once panned back to (#307)", async ({ page }) => {
+  await at(page, 100);
+  await expect(view(page)).toHaveAttribute("data-away", "0");
+  const spots = async () => [await station(page), await deck(page)];
+  const before = await spots();
+  const drag = async (from: number, to: number) => {
+    await page.mouse.move(400, from);
+    await page.mouse.down();
+    await page.mouse.move(400, to, { steps: 4 });
+    await page.mouse.up();
+  };
+  await drag(100, 750);
+  await expect.poll(async () => Number(await view(page).getAttribute("data-away"))).toBeGreaterThan(0);
+  await drag(750, 100);
+  await expect(view(page)).toHaveAttribute("data-away", "0");
+  await page.mouse.move(5, 450);
+  const after = await spots();
+  after.forEach((rgb, i) => expect(Math.max(...rgb.map((c, k) => Math.abs(c - before[i]![k]!))), `before ${hex(before[i]!)}, after ${hex(rgb)}`).toBeLessThanOrEqual(3));
 });
 
 test("no stars by day; the real stars at night, above the limb (#290)", async ({ page }) => {
