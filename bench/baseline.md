@@ -183,7 +183,22 @@ Skip to next, ticks a second: sandbox 50 592 from the click and 706 steady; sand
 
 For comparison, after: the schematic is 20 to 21 fps paused at every level, with 121 to 127 ms/s of page script at 10× (238 to 244 before). Earth alone is 31 fps paused and only 7 fps at 10×, with 14 ms/s of page script. The schematic's own frame rate moved between runs by up to 5 fps, so small differences in fps mean little.
 
-**The frame budget isn't shown to be met here.** This container has no graphics card: Chromium draws every pixel in software, and Earth alone already takes 150 ms a frame at 10×. What can be measured is the game's own script, which is about 10% of the time at 10×, at every level. The frame rate needs measuring on a machine with a graphics card, with `npm run bench:fps -- looks --window`: without a window, Chromium draws in software there too. The first line it prints says what drew.
+**This container can't show whether the frame budget is met.** It has no graphics card: Chromium draws every pixel in software, and Earth alone already takes 150 ms a frame at 10×. What can be measured is the game's own script, which is about 10% of the time at 10×, at every level. For the frame rate, run `npm run bench:fps -- looks --window` on a machine with a graphics card: without a window, Chromium draws in software there too. The first line it prints says what drew.
+
+**On a laptop, plugged in, the frame budget is met at every level.** Windows, Intel Iris Xe graphics, a screen of about 60 Hz, 1440×900, commit 064eff7. Two runs, plugged in throughout, agree:
+
+| Illustrated | fps | Median | p95 (both runs) | Page script (both runs) |
+|---|---|---|---|---|
+| far, paused | 60 | 16.7 ms | 16.9 / 16.9 ms | 42 / 47 ms/s |
+| far, 10× | 60 | 16.7 ms | 16.9 / 16.9 ms | 275 / 275 ms/s |
+| middle, paused | 60 | 16.7 ms | 16.9 / 16.9 ms | 49 / 50 ms/s |
+| middle, 10× | 60 | 16.7 ms | 16.9 / 16.9 ms | 335 / 339 ms/s |
+| near, paused | 60 | 16.7 ms | 16.8 / 16.8 ms | 67 / 78 ms/s |
+| near, 10× | 60 | 16.7 ms | 16.8 / 16.9 ms | 348 / 348 ms/s |
+
+The schematic and Earth alone also held 60 fps. The p95 is 0.1 to 0.2 ms over 16.7 in every row, Earth alone and the schematic included, so it's most likely the timing of the screen's refresh, not slow drawing: no frames were missed often enough to show. At 60 fps, 348 ms/s of page script is about 5.8 ms a frame, a third of the budget.
+
+**On battery it isn't settled.** Two earlier runs on the same laptop, the first on battery and the second with the charger going in about 28 seconds after the start, dropped to 50 fps at near and 10× (p95 33.5 and 33.4 ms), and the second also missed frames at middle and 10× (p95 33.1 ms). Battery power is a likely cause but not a proven one. Near at 10× is the one to watch, as is a full screen, larger than the 1440×900 measured.
 
 Where the script time went:
 
