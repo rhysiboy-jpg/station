@@ -19,7 +19,7 @@ The game targets the browser and a Steam desktop build, not mobile. Late station
 
 **Why not another engine:** the time goes in the simulation, not the drawing, and no engine makes TypeScript faster. Cocos Creator, or Unity with PuerTS, would run the TypeScript simulation as it is on the same kind of JavaScript engine, so they would not speed it up; they would add an editor and native builds, but the illustrated look is drawn in code from data, which PixiJS already does. A C# or GDScript port might run the simulation two to three times faster (an estimate, not measured), but means rewriting about 19,400 lines of simulation and 16,000 of tests and proving the campaign again; the worker and the shedding fix target the same cost for far less work. How far they get is not yet measured: the worker alone took sandbox 100 from 89 to 144 ticks/s at 100×, and 50× needs 500.
 
-**Revisit if:** after the worker and the shedding fix, a 100-module station still can't reach 50× in Skip to next (it can't yet: see below); or 3D is chosen, which would put a Three.js or Babylon.js view on the same simulation (ADR 0001).
+**Revisit if:** after the worker and the shedding fix, a 100-module station still can't reach 50× in Skip to next (it now does on a plugged-in laptop: see the end); or 3D is chosen, which would put a Three.js or Babylon.js view on the same simulation (ADR 0001).
 
 ## Measured after the worker and the shedding fix (#263–#265)
 
@@ -49,4 +49,8 @@ After #278 the 100-module station runs 1.94 ms a tick in Node and Skip to next a
 
 ## Less repeated work in a tick (#262)
 
-There was more to take out than "What's left" above suggests, still with exactly the same results: a tick on the 100-module station is about 21% shorter, main and the change measured one after the other. It came from carrying each path search on from the last one within a solve, and from not working out again what a layout already settled. Skip to next there now runs at a median of 374 to 462 ticks a second in the container, depending on how much is drawn, against 353 to 377 before. Whether it reaches 500 needs measuring on a machine with a graphics card (`bench/baseline.md`), before choosing between accepting the shortfall and porting the simulation.
+There was more to take out than "What's left" above suggests, still with exactly the same results: a tick on the 100-module station is about 21% shorter, main and the change measured one after the other. It came from carrying each path search on from the last one within a solve, and from not working out again what a layout already settled. Skip to next there now runs at a median of 374 to 462 ticks a second in the container, depending on how much is drawn, against 353 to 377 before. The container draws in software on the cores the simulation needs, so whether it reaches 500 had to be measured on a machine with a graphics card.
+
+**50× is met on a plugged-in laptop (2026-12-23).** With Intel Iris Xe graphics, Skip to next on the 100-module station runs at a median of 604 ticks a second, about 60×; 11 of 12 skips reached 500 and one ran at 487 (`bench/baseline.md`). It also holds 60 fps there at 10× (#273). So both targets are met there, and the simulation stays in TypeScript: there's no need to port it.
+
+On battery, in Windows' lower power mode, the same laptop meets neither in full: Skip to next runs at about 23× on that station, and the Illustrated look drops to 42 to 46 fps up close at 10×, while the other levels stay at 57 to 60. The targets are judged plugged in. A slower skip still ends at the same moment, so it doesn't reopen the choice above.

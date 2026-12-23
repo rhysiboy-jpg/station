@@ -198,7 +198,15 @@ For comparison, after: the schematic is 20 to 21 fps paused at every level, with
 
 The schematic and Earth alone also held 60 fps. The p95 is 0.1 to 0.2 ms over 16.7 in every row, Earth alone and the schematic included, so it's most likely the timing of the screen's refresh, not slow drawing: no frames were missed often enough to show. At 60 fps, 348 ms/s of page script is about 5.8 ms a frame, a third of the budget.
 
-**On battery it isn't settled.** Two earlier runs on the same laptop, the first on battery and the second with the charger going in about 28 seconds after the start, dropped to 50 fps at near and 10× (p95 33.5 and 33.4 ms), and the second also missed frames at middle and 10× (p95 33.1 ms). Battery power is a likely cause but not a proven one. Near at 10× is the one to watch, as is a full screen, larger than the 1440×900 measured.
+**On battery it's missed up close at 10×.** Two runs on the same laptop, unplugged throughout, in Windows' "Balanced" power mode ("Best performance" is what it uses plugged in), battery 79 to 81%, commit f59736d:
+
+| Illustrated, 10× | fps (both runs) | Median | p95 (both runs) | Page script (both runs) |
+|---|---|---|---|---|
+| far | 60 / 60 | 16.7 / 16.7 ms | 16.8 / 16.9 ms | 546 / 646 ms/s |
+| middle | 59 / 57 | 16.7 / 16.7 ms | 16.9 / 17.1 ms | 712 / 687 ms/s |
+| near | 46 / 42 | 16.8 / 16.9 ms | 33.5 / 33.5 ms | 590 / 662 ms/s |
+
+Paused, every level holds 60 fps, and so do Earth alone and the schematic at every level and speed (59 to 60). Page script takes about twice as long as plugged in, but near uses no more of it than middle, which nearly holds, so script alone doesn't explain near: what's drawn there probably costs more too. That hasn't been measured. The simulation kept up with 10× throughout. Something else on the laptop was busy just before the second run, which may have slowed it. These runs can't tell battery power from the lower power mode. Two earlier runs, one on battery and one with the charger going in part way, dropped to 50 fps at near and 10× as well. A full screen, larger than the 1440×900 measured, hasn't been tried.
 
 Where the script time went:
 
@@ -234,4 +242,22 @@ Skip to next, ticks a second from the click, median (range), main and this branc
 | sandbox 100, 1440×900, 10 skips each | 353 (276 to 425) | 374 (311 to 561) |
 | sandbox 100, a 480×300 page, 20 skips each | 377 (306 to 442) | 462 (334 to 560) |
 
-**50× (500 ticks a second) on 100 modules isn't shown to be met.** This container draws in software on the same few cores the simulation runs on, which is why a small page skips faster. It needs measuring on a machine with a graphics card: `npm run bench:fps -- skip --window`.
+**The container can't show whether 50× (500 ticks a second) is met on 100 modules.** It draws in software on the same few cores the simulation runs on, which is why a small page skips faster.
+
+**On a laptop, plugged in, 50× is met.** Windows 11, Intel Core i7-1165G7, Intel Iris Xe graphics, "Best performance" power mode, 1440×900, commit f59736d. Three runs of `npm run bench:fps -- skip --window`, leaving out the first skip on each station in each run while the browser warms up, so 12 skips each. Ticks a second:
+
+| | From the click, median (range) | Steady, range |
+|---|---|---|
+| sandbox 50 | 970 (786 to 988) | 808 to 1,015 |
+| sandbox 100 | 604 (487 to 658) | 496 to 673 |
+
+On sandbox 100, 11 of the 12 skips reached 500 and one ran at 487. The first skips, left out above, ran at 523 to 534. Skip to next wants 1,000 ticks a second, so sandbox 50 is close to as fast as it can go. Each skip lasts about a second, so this doesn't show how a much longer one holds up.
+
+**On battery it isn't met.** The same laptop, commit and measurement about ten minutes later, unplugged, in "Balanced" power mode, battery 81 to 83%:
+
+| | From the click, median (range) | Steady, range | Against plugged in |
+|---|---|---|---|
+| sandbox 50 | 310 (291 to 354) | 293 to 358 | 32% |
+| sandbox 100 | 233 (218 to 271) | 219 to 272 | 39% |
+
+That's about 23× on 100 modules. Skip to next still stops at the same moment, only later: this one took about 2 seconds rather than 1.
