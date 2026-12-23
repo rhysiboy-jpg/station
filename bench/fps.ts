@@ -2,13 +2,16 @@
 // build, imports each bench station and measures frames per second paused
 // and at 10× over a few seconds each, and how fast Skip to next runs, in
 // headless Chromium. Then the 100-module station in each look at each level of
-// detail (#273); `npm run bench:fps -- looks` for just those. And Skip to next five times
+// detail (#273); `npm run bench:fps -- looks` for just those. `npm run bench:fps -- near` draws the
+// zoomed-in view without one of its parts at a time (#307), to find what costs the time,
+// or without just the ones named: `npm run bench:fps -- near "room light" crew`. And Skip to next five times
 // over on the big sandbox stations (#262); `npm run bench:fps -- skip`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
+import { PARTS } from "../src/view/leaveOut";
 import { BENCH_STATIONS, fixturePath, loadFixture } from "./stations";
 
 const WINDOWS = process.platform === "win32";
@@ -120,6 +123,112 @@ async function measureLooks(browser: Browser): Promise<void> {
   }
 }
 
+/**
+ * Counts what each frame asks of the graphics card, and times the card itself
+ * where the browser allows it, by standing in for the canvas's drawing calls.
+ * Set up before the game starts.
+ */
+function watchCard(): void {
+  type Seen = { frames: number; calls: number; corners: number; gpu: number[]; timed: boolean };
+  const seen: Seen = { frames: 0, calls: 0, corners: 0, gpu: [], timed: false };
+  (window as unknown as { card: Seen }).card = seen;
+  let gl: WebGL2RenderingContext | undefined;
+  let timer: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null = null;
+  const proto = WebGL2RenderingContext.prototype;
+  const { drawElements, drawArrays } = proto;
+  const count = (context: WebGL2RenderingContext, corners: number): void => {
+    if (gl !== context) {
+      gl = context;
+      timer = context.getExtension("EXT_disjoint_timer_query_webgl2") as typeof timer;
+      seen.timed = timer !== null;
+    }
+    seen.calls++;
+    seen.corners += corners;
+  };
+  proto.drawElements = function (mode, n, type, offset) {
+    count(this, n);
+    drawElements.call(this, mode, n, type, offset);
+  };
+  proto.drawArrays = function (mode, first, n) {
+    count(this, n);
+    drawArrays.call(this, mode, first, n);
+  };
+  // Each frame timed whole. The card answers a few frames later.
+  const waiting: WebGLQuery[] = [];
+  const request = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (frame) =>
+    request((t) => {
+      if (!gl || !timer) return frame(t);
+      if (gl.getParameter(timer.GPU_DISJOINT_EXT)) waiting.splice(0).forEach((q) => gl!.deleteQuery(q));
+      while (waiting[0] && gl.getQueryParameter(waiting[0], gl.QUERY_RESULT_AVAILABLE)) {
+        const done = waiting.shift()!;
+        seen.gpu.push(Number(gl.getQueryParameter(done, gl.QUERY_RESULT)) / 1e6);
+        gl.deleteQuery(done);
+      }
+      const before = seen.calls;
+      const query = gl.createQuery()!;
+      gl.beginQuery(timer.TIME_ELAPSED_EXT, query);
+      frame(t);
+      gl.endQuery(timer.TIME_ELAPSED_EXT);
+      // The benchmark's own callback draws nothing: not a frame.
+      if (seen.calls > before) waiting.push(query);
+      else gl.deleteQuery(query);
+    });
+}
+
+/**
+ * The 100-module station zoomed in at 10×, drawn without one part at a time
+ * (#307), or only without those named. The middle zoom and the schematic,
+ * which hold their frame rate, are what to compare it with.
+ */
+async function measureNear(browser: Browser, named: string[]): Promise<void> {
+  const b = BENCH_STATIONS.find((s) => s.name === "sandbox 100")!;
+  type Run = { name: string; without?: string; look?: string; zoom?: number };
+  const whole: Run = { name: "whole" };
+  const parts = Object.keys(PARTS).filter((part) => named.length === 0 || named.includes(part));
+  // Whole again after every few, and everything a second time in reverse: a laptop slows as it warms up.
+  const pass: Run[] = [
+    { name: "schematic", look: "schematic" },
+    { name: "middle zoom", zoom: 0.75 },
+    ...parts.flatMap((part, i) => [...(i % 4 === 0 ? [whole] : []), { name: `without ${part}`, without: part }]),
+  ];
+  const results = new Map<string, string[]>();
+  for (const { name, without = "", look = "illustrated", zoom = 1.5 } of [...pass, ...[...pass].reverse()]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // vite-node's compiler names functions with a helper the page doesn't have.
+    await page.addInitScript("globalThis.__name ??= (f) => f");
+    await page.addInitScript(watchCard);
+    await page.addInitScript(({ look, zoom }) => {
+      localStorage.setItem("orbitwright.look", look);
+      localStorage.setItem("orbitwright.zoom", String(zoom));
+    }, { look, zoom });
+    await page.goto(`${URL}?without=${encodeURIComponent(without)}`);
+    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await dismiss(page);
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+    await dismiss(page);
+    await page.locator('[data-speed="10"]').click();
+    await page.waitForTimeout(1500);
+    const card = () => page.evaluate(() => {
+      const c = (window as unknown as { card: { calls: number; corners: number; gpu: number[]; timed: boolean } }).card;
+      return { calls: c.calls, corners: c.corners, gpu: c.gpu.splice(0), timed: c.timed };
+    });
+    const before = await card();
+    const times = (await frames(page)).sort((a, z) => a - z);
+    const after = await card();
+    await page.close();
+    const gpu = after.gpu.sort((a, z) => a - z);
+    const of = (list: number[], q: number) => list[Math.floor(list.length * q)]?.toFixed(1) ?? "-";
+    const each = (n: number) => (n / times.length).toFixed(0);
+    const line = `${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(3)} fps  p95 ${of(times, 0.95).padStart(5)} ms  card ${after.timed ? `${of(gpu, 0.5)} ms (p95 ${of(gpu, 0.95)})` : "not timed"}  ${each(after.calls - before.calls)} draw calls  ${each((after.corners - before.corners) / 3)} triangles a frame`;
+    console.log(`  ${name.padEnd(22)} ${line}`);
+    results.set(name, [...(results.get(name) ?? []), line]);
+  }
+  console.log("\nTogether:");
+  for (const [name, lines] of results) for (const line of lines) console.log(`  ${name.padEnd(22)} ${line}`);
+}
+
 /** Runs Skip to next once on the station loaded, whose clock is at `start`, and prints its rate. */
 async function measureSkip(page: Page, name: string, start: number): Promise<void> {
   // Skip to next first (#265), on the station as loaded: it runs the clock at 100× (1,000 ticks a second)
@@ -224,6 +333,8 @@ try {
   }
   if (only.length === 0 || only.includes("skip")) await measureSkips(browser);
   if (only.length === 0 || only.includes("looks")) await measureLooks(browser);
+  // Asked for by name only: it takes several minutes, and answers one question.
+  if (only.includes("near")) await measureNear(browser, only.filter((a) => a !== "near"));
   await browser.close();
 } finally {
   try {

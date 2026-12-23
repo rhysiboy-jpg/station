@@ -1,5 +1,5 @@
 // Draws simulation state with PixiJS. Reads state only; never changes it.
-import { Container, Graphics, Text } from "pixi.js";
+import { Bounds, Container, Graphics, Text } from "pixi.js";
 import {
   type ApproachCell,
   connectionsOf,
@@ -135,6 +135,8 @@ export interface StationDrawing {
   showWarnings(status: ModuleStatus): void;
   /** Sets how visible labels and figures are, 0 to 1: they fade as the view zooms out, without a redraw (#273). */
   fadeLabels(alpha: number): void;
+  /** Leaves out what's wholly off the screen, which shows this much of grid space (#307): it cost as much to draw as the rest. Gives how many pieces that is. */
+  showWithin(screen: { left: number; top: number; right: number; bottom: number }): number;
 }
 
 /**
@@ -349,6 +351,7 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     if (options.labels !== false) {
       const figure = moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]);
       const label = drawLabel(module, figure, illustrated, !!drawing && MODULE_TYPES[module.type].pressurised, craft && berth && { berth, name: along(berth, NAME_AT[craft.kind]) });
+      label.label = "Name";
       labels.push(label);
       // What's flying in passes under its berth's label.
       if (flies) last.push(() => layer.addChild(label));
@@ -404,8 +407,25 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     }
   };
   showWarnings(options.status ?? {});
+  let extents: { piece: Container; box: Bounds }[] | undefined;
   return {
     layer,
+    showWithin: ({ left, top, right, bottom }) => {
+      // Measured once: nothing here moves but what flies in, and what has no size yet is drawn as it happens (pulses, a strike).
+      extents ??= layer.children.flatMap((piece) => {
+        if (piece === flying) return [];
+        piece.updateLocalTransform();
+        const box = new Bounds();
+        box.addBounds(piece.getLocalBounds(), piece.localTransform);
+        return box.isPositive ? [{ piece, box }] : [];
+      });
+      let away = 0;
+      for (const { piece, box } of extents) {
+        piece.culled = box.maxX < left - SPILL || box.minX > right + SPILL || box.maxY < top - SPILL || box.minY > bottom + SPILL;
+        if (piece.culled) away++;
+      }
+      return away;
+    },
     showWarnings,
     moving: flights.length > 0 || flames.length > 0 || vents.length > 0,
     fadeLabels: (alpha) => labels.forEach((l) => (l.alpha = alpha)),
@@ -438,6 +458,9 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
     },
   };
 }
+
+/** How far flames and venting mist reach past where they were measured, at most. */
+const SPILL = CELL;
 
 /** How far into the dark of Eclipse an Offline module's hull is dimmed. */
 const OFFLINE_DIM = 0.7;

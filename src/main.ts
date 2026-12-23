@@ -88,6 +88,7 @@ import {
   type StationDrawOptions,
 } from "./view/stationView";
 import { overlayFor, type OverlayKind } from "./view/overlays";
+import { hideLeftOut, leftOut } from "./view/leaveOut";
 import { createDepartures } from "./view/spacecraftView";
 import { spacewalkerCells } from "./view/spacewalkers";
 import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } from "./ui/intent";
@@ -486,7 +487,7 @@ async function start(): Promise<void> {
   await app.init({
     resizeTo: host,
     background: palette.background,
-    antialias: true,
+    antialias: !leftOut("smooth edges"),
     autoDensity: true,
     resolution: window.devicePixelRatio || 1,
   });
@@ -598,7 +599,7 @@ async function start(): Promise<void> {
     lastShown = station;
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
-    if (illustrated) {
+    if (illustrated && !leftOut("earth")) {
       const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
       backdrop.update(backdropOf(station.orbit, station.tick, storms), width, height, reducedMotion(), earthDetail);
       // For tests: the moment and the storms the backdrop shows now.
@@ -671,6 +672,7 @@ async function start(): Promise<void> {
       // For tests: how long the last change of look took to fade, in ms.
       if (changed) view.dataset.crossfade = String(fade);
       world.addChild(drawn.drawing.layer, top);
+      if (fresh) hideLeftOut(drawn.drawing.layer);
       // For tests: the level of detail showing.
       view.dataset.detail = shows ? detail : "";
       // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
@@ -679,6 +681,10 @@ async function start(): Promise<void> {
       const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
       view.dataset.objects = String(count(drawn.drawing.layer) + count(top));
     }
+    const seen = { left: -o.x / camera.zoom, top: -o.y / camera.zoom, right: (width - o.x) / camera.zoom, bottom: (height - o.y) / camera.zoom };
+    // For tests: how many pieces of the station are off the screen, and not drawn.
+    view.dataset.away = String(drawn.drawing.showWithin(seen));
+    fading?.from.drawing.showWithin(seen);
     drawn.drawing.fadeLabels(camera.labels());
     drawn.drawing.showWarnings(options.status ?? {});
     animateView();
