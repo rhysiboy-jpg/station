@@ -88,9 +88,12 @@ export interface ConnectionLimit {
   port: PlacedPort;
 }
 
+/** Ticks that change nothing a network depends on share it, and its limits with it (#262). */
+const limitsKept = rememberedBy<Network, ConnectionLimit[]>();
+
 /** The connections between a network's modules, in station order. Each connection is one connection. */
 export function connectionLimitsOf(station: Station, network: Network, resource: LimitedResource): ConnectionLimit[] {
-  return limitsByTopology({ station, network, resource });
+  return limitsKept(network, resource, () => limitsByTopology({ station, network, resource }));
 }
 
 /** A network's connection limits depend only on what its networks do, and which network: kept by those (#185). */

@@ -65,7 +65,8 @@ export class FlowGraph {
   /** Pushes as much more as possible from `source` to `sink`, keeping existing flow. Returns the extra. */
   augment(source: number, sink: number): number {
     let total = 0;
-    while (this.shortestPath(source, sink)) {
+    let found = this.shortestPath(source, sink);
+    while (found) {
       const { prevNode, prevArc } = this;
       let push = Infinity;
       for (let node = sink; node !== source; ) {
@@ -74,14 +75,18 @@ export class FlowGraph {
         push = Math.min(push, arc.capacity - arc.flow);
         node = from;
       }
+      /** The node the full arc nearest the source leads to. */
+      let blocked = -1;
       for (let node = sink; node !== source; ) {
         const from = prevNode[node] as number;
         const arc = (this.arcs[from] as Arc[])[prevArc[node] as number] as Arc;
         arc.flow += push;
         ((this.arcs[arc.to] as Arc[])[arc.pair] as Arc).flow -= push;
+        if (arc.capacity - arc.flow <= EPSILON) blocked = node;
         node = from;
       }
       total += push;
+      found = blocked === -1 ? this.shortestPath(source, sink) : this.nextPath(sink, blocked);
     }
     return total;
   }
@@ -186,11 +191,14 @@ export class FlowGraph {
 
   // The breadth-first search's working space, reused from search to search
   // (#183): each node's arc in (by the node it's from and its index there),
-  // and a stamp marking the nodes this search has seen.
+  // a stamp marking the nodes this search has seen, and
+  // the order it found them in, with each one's place in it.
   private prevNode = new Int32Array(0);
   private prevArc = new Int32Array(0);
   private seenAt = new Uint32Array(0);
   private queue = new Int32Array(0);
+  private place = new Int32Array(0);
+  private queued = 0;
   private stamp = 0;
 
   /** Finds a shortest path with room left from `source` to `sink`, leaving it in `prevNode`/`prevArc`. False if there's none. */
@@ -201,28 +209,54 @@ export class FlowGraph {
       this.prevArc = new Int32Array(n);
       this.seenAt = new Uint32Array(n);
       this.queue = new Int32Array(n);
+      this.place = new Int32Array(n);
       this.stamp = 0;
     }
     if (++this.stamp === 0xffffffff) {
       this.seenAt.fill(0);
       this.stamp = 1;
     }
-    const { prevNode, prevArc, seenAt, queue, stamp } = this;
-    seenAt[source] = stamp;
-    queue[0] = source;
-    let tail = 1;
-    for (let head = 0; head < tail; head++) {
+    this.seenAt[source] = this.stamp;
+    this.queue[0] = source;
+    this.place[source] = 0;
+    return this.search(sink, 0, 0, 1);
+  }
+
+  /**
+   * The next shortest path after pushing along the last one, which filled the
+   * arc into `blocked` (the first it filled). Up to that arc a fresh search
+   * would find the same nodes in the same order: the arcs before it on the path
+   * still have room, and the ones the push opened lead back to nodes already
+   * seen. So the search carries on from there, and finds the path a fresh one
+   * would (#262).
+   */
+  private nextPath(sink: number, blocked: number): boolean {
+    const { queue, place, seenAt } = this;
+    const from = place[blocked] as number;
+    for (let i = from; i < this.queued; i++) seenAt[queue[i] as number] = 0;
+    return this.search(sink, place[this.prevNode[blocked] as number] as number, (this.prevArc[blocked] as number) + 1, from);
+  }
+
+  /** Searches on from the node at `head` in the queue, starting at its arc `first`. */
+  private search(sink: number, head: number, first: number, tail: number): boolean {
+    const { prevNode, prevArc, seenAt, queue, place, stamp } = this;
+    let index = first;
+    for (; head < tail; head++, index = 0) {
       const node = queue[head] as number;
       const list = this.arcs[node] as Arc[];
-      for (let index = 0; index < list.length; index++) {
+      for (; index < list.length; index++) {
         const arc = list[index] as Arc;
         if (seenAt[arc.to] === stamp || arc.capacity - arc.flow <= EPSILON) continue;
         seenAt[arc.to] = stamp;
         prevNode[arc.to] = node;
         prevArc[arc.to] = index;
+        place[arc.to] = tail;
         queue[tail++] = arc.to;
       }
-      if (seenAt[sink] === stamp) return true;
+      if (seenAt[sink] === stamp) {
+        this.queued = tail;
+        return true;
+      }
     }
     return false;
   }

@@ -325,16 +325,25 @@ function serveNetwork(station: Station, network: Network, sunlit: boolean): Serv
       // Sunlight first, then batteries if allowed.
       freezeBatteries();
       graph.augment(SOURCE, SINK);
-      if (batteries) allowBatteries(tier);
-      graph.augment(SOURCE, SINK);
+      if (batteries) {
+        allowBatteries(tier);
+        graph.augment(SOURCE, SINK);
+      }
       /** Items dropped since this solve that got no power: their arcs are closed if what's left gets through. */
       const unused: ArcHandle[] = [];
       for (;;) {
         // The most recently built module that came up short.
         let short = -1;
-        want.forEach((w, i) => {
-          if ((arcs[i] ?? []).slice(0, w.count).some((arc) => arc !== undefined && !graph.saturated(arc))) short = i;
-        });
+        for (let i = want.length - 1; i >= 0 && short === -1; i--) {
+          const items = arcs[i] as (ArcHandle | undefined)[];
+          for (let k = (want[i] as { count: number }).count - 1; k >= 0; k--) {
+            const arc = items[k];
+            if (arc !== undefined && !graph.saturated(arc)) {
+              short = i;
+              break;
+            }
+          }
+        }
         if (short === -1) {
           for (const arc of unused) graph.setCapacity(arc, 0);
           for (const w of want) w.plan.running += w.count;

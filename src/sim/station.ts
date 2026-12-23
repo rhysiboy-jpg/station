@@ -1,6 +1,7 @@
 import { DIFFICULTIES, MODULE_TYPES, type ChallengeId, type Difficulty, type EquipmentTypeId, type OrbitType, type ModuleType, type Side } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Placement } from "./geometry";
+import { remembered } from "./memo";
 import { readyMission, type MissionPatch } from "./mission";
 
 export type { OrbitType } from "./content";
@@ -181,8 +182,10 @@ export function createStation(): Station {
 }
 
 /** The module with this id. Ids come from the station itself, so a miss is a bug. */
+const modulesById = remembered((modules: PlacedModule[]) => new Map(modules.map((m) => [m.id, m])));
+
 export function moduleById(station: Station, id: ModuleId): PlacedModule {
-  const module = station.modules.find((m) => m.id === id);
+  const module = modulesById(station.modules).get(id);
   if (!module) throw new Error(`no module ${id}`);
   return module;
 }
