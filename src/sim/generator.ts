@@ -222,7 +222,7 @@ export const tierOpen = (tier: SponsorTier, publicInterest: number) => publicInt
  * first word, whatever its trade). Undefined for a name neither knows.
  */
 export function sponsorByName(cast: readonly Sponsor[], name: string): ({ tier: SponsorTier } & Leaning) | undefined {
-  const story = STORY_SPONSORS[name];
+  const story = Object.hasOwn(STORY_SPONSORS, name) ? STORY_SPONSORS[name] : undefined;
   if (story) return story;
   return (
     cast.find((s) => s.kind !== "company" && sponsorName(s) === name) ??

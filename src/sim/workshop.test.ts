@@ -99,6 +99,17 @@ describe("the Workshop (#239)", () => {
     expect(campaign(done).jobs.some((j) => j.kind === "make-extinguisher")).toBe(false);
   });
 
+  it("keeps an extinguisher being made, and the spare parts it took, through a save", () => {
+    const { station, id } = withWorkshop({ ore: 0, spares: 15 });
+    const queued = applyCommand(station, { type: "queue-make-extinguisher", moduleId: id });
+    if (!queued.ok) throw new Error(queued.message);
+    const started = advance(queued.station, 5);
+    const loaded = loadStation(saveStation(started));
+    if (!loaded.ok) throw new Error(loaded.message);
+    expect(campaign(loaded.station).jobs).toEqual(campaign(started).jobs);
+    expect(campaign(loaded.station).jobs.at(-1)).toMatchObject({ kind: "make-extinguisher", spares: WORKSHOP.extinguisherSpares });
+  });
+
   it("refuses an extinguisher without the spare parts, or outside a Workshop", () => {
     const { station, id } = withWorkshop({ spares: 5 });
     expect(applyCommand(station, { type: "queue-make-extinguisher", moduleId: id })).toMatchObject({ ok: false, reason: "no-spares" });
