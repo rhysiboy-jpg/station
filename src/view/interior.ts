@@ -193,3 +193,9 @@ export function rackCentre(placement: Placement, slot: number): Point {
   const rack = fittingsOf(placement.type).find((f) => f.slot === slot);
   return rack ? toGrid(placement, { x: rack.x + rack.w / 2, y: rack.y + rack.h / 2 }) : toGrid(placement, { x: hullSize(placement.type).w / 2, y: hullSize(placement.type).h / 2 });
 }
+
+/** Where a module's badge goes from far out, and how big (#339): in the middle of its roof, as big as its band allows, so it can still be read. */
+export function roofBadge(placement: Placement): { x: number; y: number; size: number } {
+  const { left, top, width, height } = hullBounds(placement);
+  return { x: left + width / 2, y: top + height / 2, size: Math.min(44, Math.min(width, height) * 0.72) };
+}

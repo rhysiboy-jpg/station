@@ -3,9 +3,10 @@
 import { describe, expect, it } from "vitest";
 import { hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, type ModuleTypeId, type PlacedModule, type Placement, type Station } from "../sim";
 import { BADGES } from "./badges";
+import { ZOOM_MIN } from "../ui/camera";
 import { bodyOf, bodyWide, crewPlaces } from "./crewLook";
 import { bounds, edgeFrame, type Rect } from "./geometry";
-import { airlockMarkSpot, badgeSpot, fittingsOf, toGrid } from "./interior";
+import { airlockMarkSpot, badgeSpot, roofBadge, fittingsOf, toGrid } from "./interior";
 
 const modules = Object.keys(MODULE_TYPES) as ModuleTypeId[];
 const ROTATIONS = [0, 90, 180, 270] as const;
@@ -15,6 +16,19 @@ const placed = (p: Placement, r: Rect): Rect => {
   const [a, b] = [toGrid(p, r), toGrid(p, { x: r.x + r.w, y: r.y + r.h })];
   return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
 };
+
+describe("badges on roofs, from far out (#339)", () => {
+  it.each(modules.filter((id) => !isSpacecraft(id)))("%s: in the middle, on its roof, and big enough to read at the smallest zoom", (id) => {
+    for (const rotation of ROTATIONS) {
+      const placement: Placement = { type: id, position: { x: 2, y: -3 }, rotation };
+      const { left, top, width, height } = bounds(placement);
+      const { x, y, size } = roofBadge(placement);
+      expect([x, y]).toEqual([left + width / 2, top + height / 2]);
+      expect(size).toBeLessThan(Math.min(width, height));
+      expect(size * ZOOM_MIN).toBeGreaterThan(6);
+    }
+  });
+});
 
 describe("module badges (#330, M15)", () => {
   it("every kind of module has one, and no two are alike", () => {

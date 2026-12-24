@@ -132,7 +132,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const near = options.detail === "near";
   // Far out, a roof closes it: a module is its silhouette.
   if (options.detail === "far") {
-    drawRoof(shell, look, w, h);
+    drawRoof(shell, look, w, h, placement.rotation);
     if (options.burnt) outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.6 });
     holder.addChild(shadow, shell);
     return { g: holder, night: (n) => void (shell.tint = multiply(nightTint(n), grimeTint(options.grime))), lamps };
@@ -351,13 +351,21 @@ function roomLight(type: ModuleTypeId, look: ModuleLook, w: number, h: number, n
   return texture;
 }
 
-/** A closed roof: blanket with a seam or two, and a spine in the module's colour. */
-function drawRoof(g: Graphics, look: ModuleLook, w: number, h: number): void {
-  outline(g, look, w, h, 5).stroke({ width: 1.5, color: look.colours.trim });
-  const tall = h >= w;
-  const long = tall ? h : w;
-  for (let d = CELL; d < long - 12; d += CELL) tall ? g.moveTo(2, d).lineTo(w - 2, d) : g.moveTo(d, 2).lineTo(d, h - 2);
-  g.stroke({ width: 1.5, color: look.colours.trim });
+/** A module's roof, seen from far out: a wide band in its room's colour down the middle of it (#339), for its badge to sit on. */
+function drawRoof(g: Graphics, look: ModuleLook, w: number, h: number, rotation: number): void {
+  // Along it; or across the screen, for a square one.
+  const down = h > w || (h === w && rotation % 180 !== 0);
+  const wide = Math.min(w, h) * 0.5;
+  const room = look.colours.room ?? hardware.roomPlain;
+  if (down) g.rect((w - wide) / 2, 1, wide, h - 2);
+  else g.rect(1, (h - wide) / 2, w - 2, wide);
+  g.fill(room);
+  for (const side of [-1, 1]) {
+    const at = (down ? w : h) / 2 + (side * wide) / 2;
+    if (down) g.moveTo(at, 1).lineTo(at, h - 1);
+    else g.moveTo(1, at).lineTo(w - 1, at);
+  }
+  g.stroke({ width: 1.2, color: hardware.ink, alpha: 0.6 });
 }
 
 /** Unpressurised modules, from outside: open truss, or a frame of computers (their screens in `lit`). */

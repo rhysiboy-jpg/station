@@ -35,7 +35,7 @@ import { mountId } from "./equipmentState";
 import { bounds, CELL, edgeFrame, outwardRect, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { moduleLook } from "./moduleLook";
 import { BADGES } from "./badges";
-import { airlockMarkSpot, BADGE_SIZE, badgeSpot, toGrid } from "./interior";
+import { airlockMarkSpot, BADGE_SIZE, badgeSpot, roofBadge, toGrid } from "./interior";
 import { drawHardware } from "./hardwareView";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
 import { hardware, levelColour, palette } from "./palette";
@@ -487,10 +487,13 @@ function drawName(scene: Scene, hull: Hull): void {
     (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
     (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
   // The Illustrated look has a badge instead of a code (#330). It goes with what's flying in.
-  if (illustrated && !scene.far) {
+  if (illustrated) {
     const spot = badgeSpot(module);
-    const at = craft && berth ? along(berth, NAME_AT[craft.kind]) : { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
+    const roof = roofBadge(module);
+    const at = craft && berth ? along(berth, NAME_AT[craft.kind]) : scene.far ? roof : { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
     const badge = drawBadge(module.type);
+    // Bigger on a roof from far out, where there's nothing for it to cover (#339).
+    if (scene.far) badge.scale.set((craft ? 24 : roof.size) / BADGE_SIZE);
     badge.position.set(at.x, at.y);
     if (flies) craftOn.addChild(badge);
     else on.addChild(badge);
