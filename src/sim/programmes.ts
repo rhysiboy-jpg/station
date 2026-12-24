@@ -8,6 +8,7 @@
 import { moveInterest } from "./interest";
 import { PROGRAMME, PROGRAMMES, STORY_SPONSORS, CAMPAIGN_ECONOMY, type Contract, type ProgrammeId } from "./content";
 import { generateContract, type Capability, type Sponsor } from "./generator";
+import { eraPaid } from "./eras";
 import { moneyMoved } from "./money";
 import { randomStream } from "./random";
 import { shiftStanding } from "./standing";
@@ -83,7 +84,7 @@ export function afterSteps(station: Station, endings: readonly EndedContract[], 
     }
     const next = step.step + 1;
     if (next < p.steps.length) {
-      const contract = programmeStep(step.id, next, cap, c.seed, c.nextOfferId);
+      const contract = eraPaid(c, programmeStep(step.id, next, cap, c.seed, c.nextOfferId));
       c = {
         ...c,
         board: [...c.board, { offerId: c.nextOfferId, contract, withdrawAt: tick + PROGRAMME.waitOrbits * TICKS_PER_ORBIT }],

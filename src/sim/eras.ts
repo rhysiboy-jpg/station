@@ -89,7 +89,10 @@ export const eraLaunchPrice = (c: Pick<CampaignState, "late"> | null | undefined
 /** What an era does to the pace of paced Debris strikes now (1 with none). */
 export const eraDebris = (c: Pick<CampaignState, "late"> | null | undefined): number => eraNow(c)?.debris ?? 1;
 
-/** An offer's pay in the era running now: set when it's drawn, so a contract keeps the pay it was accepted at. */
+/**
+ * An offer's pay in the era running now: every sum of money the contract can pay (#313), but not its fee, nor
+ * rewards in kind or money off. Set when it's drawn, so a contract keeps the pay it was accepted at.
+ */
 export function eraPaid(c: CampaignState, contract: Contract): Contract {
   const era = eraNow(c);
   if (!era) return contract;
@@ -99,7 +102,17 @@ export function eraPaid(c: CampaignState, contract: Contract): Contract {
     (contract.experiment ? (era.experimentPay ?? 1) : (era.otherPay ?? 1));
   if (scale === 1) return contract;
   const round = (x: number) => Math.round(x * scale * 10) / 10;
-  return { ...contract, reward: { ...contract.reward, money: round(contract.reward.money) }, ...(contract.bonus ? { bonus: { ...contract.bonus, money: round(contract.bonus.money) } } : {}) };
+  const paid = <T extends { money: number }>(terms: T): T => ({ ...terms, money: round(terms.money) });
+  const { reward, bonus, retainer, complication, rewardChoices } = contract;
+  return {
+    ...contract,
+    reward: paid(reward),
+    ...(bonus ? { bonus: paid(bonus) } : {}),
+    ...(retainer ? { retainer: { perOrbit: round(retainer.perOrbit) } } : {}),
+    ...(complication ? { complication: { ...complication, reward: paid(complication.reward) } } : {}),
+    // Kept equipment and modules pay money instead after a stay that wasn't clean; a discount's money is off an unlock.
+    ...(rewardChoices ? { rewardChoices: rewardChoices.map((r) => (r.kind === "money" || r.kind === "prototype" || r.kind === "module" ? paid(r) : r)) } : {}),
+  };
 }
 
 /** The ticks a supply strike holds cargo launches, from the era running or the next one announced. */

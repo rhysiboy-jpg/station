@@ -3,10 +3,13 @@ import { describe, expect, it } from "vitest";
 import { applyCommand, campaignOf, CHAPTERS, createCampaign, ERAS, launchWindowsAfter, launchWindowOrbits, loadStation, saveStation, sponsorName, sponsorsFor, TICKS_PER_ORBIT, vehiclePrice, type Station } from "./index";
 import { stepAmbitions } from "./ambitions";
 import { blocOf } from "./blocs";
+import { stepBreakthroughs } from "./breakthroughs";
 import { STORY_SPONSORS, type Contract, type EraId } from "./content";
-import { contractById } from "./contracts";
+import { contractById, type EndedContract } from "./contracts";
 import { eraDeck, eraDebris, eraPaid, nthEra, stepEras, type EraState } from "./eras";
+import { capabilityOf } from "./generator";
 import type { PowerReport } from "./power";
+import { afterSteps, programmeStep } from "./programmes";
 
 const ORBIT = TICKS_PER_ORBIT;
 const campaign = (s: Station) => s.campaign as NonNullable<Station["campaign"]>;
@@ -135,6 +138,55 @@ describe("Eras (#253)", () => {
     expect(eraPaid(rush, { ...work, experiment: undefined }).reward.money).toBe(8);
     // No era: as drawn.
     expect(eraPaid(c, work)).toBe(work);
+  });
+
+  it("change every sum of money a contract can pay, once, and nothing else (#313)", () => {
+    const rush = campaign(running(freePlay(), "science-rush"));
+    const k: Contract = {
+      ...contractById("cool-flames"),
+      experiment: undefined,
+      reward: { money: 10, publicInterest: 2 },
+      penalty: { money: 5, publicInterest: 1 },
+      bonus: { for: "speed", money: 2, publicInterest: 1 },
+      retainer: { perOrbit: 1 },
+      complication: { kind: "addon", at: 0.5, text: "More.", orbits: 1, reward: { money: 5, publicInterest: 1 } },
+      rewardChoices: [
+        { kind: "money", money: 10 },
+        { kind: "interest", publicInterest: 4 },
+        { kind: "discount", unlock: "greenhouse", money: 10 },
+        { kind: "launch", credit: 10 },
+        { kind: "prototype", equipment: "battery", money: 10 },
+        { kind: "module", module: "lab", money: 10 },
+      ],
+    };
+    expect(eraPaid(rush, k)).toEqual({
+      ...k,
+      reward: { money: 8, publicInterest: 2 },
+      bonus: { for: "speed", money: 1.6, publicInterest: 1 },
+      retainer: { perOrbit: 0.8 },
+      complication: { ...k.complication, reward: { money: 4, publicInterest: 1 } },
+      rewardChoices: [
+        { kind: "money", money: 8 },
+        { kind: "interest", publicInterest: 4 },
+        { kind: "discount", unlock: "greenhouse", money: 10 },
+        { kind: "launch", credit: 10 },
+        { kind: "prototype", equipment: "battery", money: 8 },
+        { kind: "module", module: "lab", money: 8 },
+      ],
+    });
+  });
+
+  it("change the pay of a programme's next step and a Breakthrough programme's, as they're offered (#313)", () => {
+    const s = freePlay();
+    const rush = running(s, "science-rush");
+    const cap = capabilityOf(s);
+    const met = { contract: programmeStep("meridian-link", 0, cap, 1, 1), met: true, text: "", money: 0, publicInterest: 0, runId: 1 } as unknown as EndedContract;
+    const next = (from: Station) => campaign(afterSteps(from, [met], cap)).board.find((o) => o.contract.programme?.step === 1)?.contract as Contract;
+    const usual = next(s);
+    expect(next(rush).reward.money).toBeCloseTo(usual.reward.money * (usual.experiment ? 2 : 0.8), 1);
+    const steps = (from: Station) => campaign(stepBreakthroughs({ ...from, campaign: { ...campaign(from), board: [], breakthrough: { rest: {}, delivered: [] } } })).board.map((o) => o.contract.reward.money);
+    expect(steps(s).length).toBeGreaterThan(0);
+    expect(steps(rush)).toEqual(steps(s).map((m) => m * 2));
   });
 
   it("hold cargo launches through a supply strike: the planner refuses one and says why; crew launches still fly", () => {

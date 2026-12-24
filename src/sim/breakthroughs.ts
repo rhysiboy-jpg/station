@@ -7,6 +7,7 @@
 import { BLOCS, BREAKTHROUGH, BREAKTHROUGHS, CAMPAIGN_ECONOMY, NOMINAL_TEMPERATURE, STORY_SPONSORS, type BlocId, type Contract } from "./content";
 import { BLOC_IDS, blocSplit, rivalry } from "./blocs";
 import { sponsorName, sponsorsFor } from "./generator";
+import { eraPaid } from "./eras";
 import { moneyMoved } from "./money";
 import { firstScrutiny } from "./world";
 import { escalationAfter } from "./escalation";
@@ -111,7 +112,7 @@ export function stepBreakthroughs(station: Station): Station {
     if (c.contracts.some((r) => r.contract.breakthrough?.bloc === bloc)) continue;
     if (board.some((o) => o.contract.breakthrough?.bloc === bloc)) continue;
     const step = b.running?.bloc === bloc ? b.running.step : 0;
-    board = [...board, { offerId: nextOfferId, contract: breakthroughContract(c.seed, bloc, step) }];
+    board = [...board, { offerId: nextOfferId, contract: eraPaid(c, breakthroughContract(c.seed, bloc, step)) }];
     nextOfferId += 1;
   }
   if (board.length === c.board.length && board.every((o, i) => o === c.board[i])) return station;
