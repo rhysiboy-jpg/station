@@ -333,7 +333,7 @@ export const holdValueText = (kind: Hold["kind"], value: number): string => kind
 /** Every kind of hold the game knows. */
 export const holdKinds = (): Hold["kind"][] => Object.keys(HOLD_KINDS) as Hold["kind"][];
 /** Whether the game knows a kind of hold. */
-export const isHoldKind = (kind: unknown): kind is Hold["kind"] => typeof kind === "string" && kind in HOLD_KINDS;
+export const isHoldKind = (kind: unknown): kind is Hold["kind"] => typeof kind === "string" && Object.hasOwn(HOLD_KINDS, kind);
 /** A hold kind's fields besides `kind`, as a save keeps them. */
 export const holdFields = (kind: Hold["kind"]): Record<string, HoldField> => kindOf(kind).fields;
 /** A hold a step harder, for a complication; undefined if it can't be. */

@@ -53,6 +53,7 @@ import {
   finite,
   integer,
   list,
+  names,
   nullable,
   object,
   oneOf,
@@ -105,6 +106,9 @@ export function saveStation(station: Station): string {
 
 export type LoadResult = { ok: true; station: Station } | { ok: false; message: string };
 
+/** What a save is refused with when reading it goes wrong in a way no check foresaw. */
+export const UNREADABLE = "Part of the save is broken, and the game can't read it.";
+
 export function loadStation(text: string): LoadResult {
   let file: unknown;
   try {
@@ -116,8 +120,8 @@ export function loadStation(text: string): LoadResult {
     // A campaign saved in chapter 3 before it existed gets its opening now (#159).
     return { ok: true, station: openingIfMissed(tidyCrew(readFile(file))) };
   } catch (error) {
-    if (error instanceof SaveError) return { ok: false, message: error.message };
-    throw error;
+    // Refused either way: an autosave that threw here would stop the game starting, on every reload.
+    return { ok: false, message: error instanceof SaveError ? error.message : UNREADABLE };
   }
 }
 
@@ -163,7 +167,7 @@ function readFile(file: unknown): Station {
     // Saves before wear (#164): nothing worn.
     wear: s.wear === undefined ? {} : record(s.wear, "wear", (v, k) => (/^\d+:s?\d+$/.test(k) && typeof v === "number" && v >= 0 && v <= 1 ? v : fail(`Part of the save is broken: wear.${k} isn't valid.`))),
     difficulty:
-      typeof s.difficulty === "string" && s.difficulty in DIFFICULTIES
+      names(DIFFICULTIES, s.difficulty)
         ? (s.difficulty as Station["difficulty"])
         : fail("Part of the save is broken: its difficulty isn't one the game knows."),
     // Saves before the mission's name and patch (#296): a ready-made one, always the same for the same game.
@@ -196,7 +200,7 @@ function withTouristShips(station: Station): Station {
 function readModule(value: unknown, index: number): PlacedModule {
   const m = object(value, `modules.${index}`);
   const type = m.type;
-  if (typeof type !== "string" || !(type in MODULE_TYPES)) fail(`Module ${index + 1} has a module type the game doesn't know.`);
+  if (!names(MODULE_TYPES, type)) fail(`Module ${index + 1} has a module type the game doesn't know.`);
   const moduleType = MODULE_TYPES[type as ModuleTypeId];
   const position = object(m.position, `modules.${index}.position`);
   const rotation = m.rotation;
@@ -206,7 +210,7 @@ function readModule(value: unknown, index: number): PlacedModule {
     if (list.length !== count) fail(`Module ${index + 1} should have ${count} ${key}, not ${list.length}.`);
     return list.map((e) => {
       if (e === null) return null;
-      if (typeof e !== "string" || !(e in EQUIPMENT_TYPES)) fail(`Module ${index + 1} holds equipment the game doesn't know.`);
+      if (!names(EQUIPMENT_TYPES, e)) fail(`Module ${index + 1} holds equipment the game doesn't know.`);
       const equipment = EQUIPMENT_TYPES[e as EquipmentTypeId];
       if (equipment.mount !== mount) {
         fail(`Module ${index + 1}: ${equipment.name} ${equipment.mount === "external" ? "goes on a hardpoint" : "goes in a slot"}.`);
@@ -555,7 +559,7 @@ const CAMPAIGN: Fields<Campaign> = {
 /** A generated sponsor's name from before #222, as it is now; undefined if it isn't one. */
 function renamedSponsor(seed: number, name: string): string | undefined {
   const [first, ...rest] = name.split(" ");
-  const now = FORMER_SPONSOR_WORDS[first ?? ""];
+  const now = names(FORMER_SPONSOR_WORDS, first ?? "") ? FORMER_SPONSOR_WORDS[first ?? ""] : undefined;
   if (!now || knownSponsor(seed, name)) return undefined;
   return now.map((word) => [word, ...rest].join(" ")).find((renamed) => knownSponsor(seed, renamed));
 }
@@ -572,7 +576,7 @@ function renamingSponsors(value: unknown, seed: number): unknown {
 
 function readCampaign(value: unknown): CampaignState | null {
   if (value === null) return null;
-  const seed = (value as { seed?: unknown }).seed;
+  const seed = object(value, "campaign").seed;
   const c = shape(CAMPAIGN)(typeof seed === "number" ? renamingSponsors(value, seed) : value, "campaign");
   // Every sponsor a campaign names is one the game could have written (#189).
   const named = [
@@ -589,7 +593,7 @@ function readCampaign(value: unknown): CampaignState | null {
 
 function readEquipmentCounts(value: unknown, field: string): Partial<Record<EquipmentTypeId, number>> {
   return record(value, field, (v, k) => {
-    if (!(k in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
+    if (!names(EQUIPMENT_TYPES, k)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
     return wholeNumber(v, `${field}.${k}`);
   });
 }
@@ -619,7 +623,7 @@ function wearValue(value: unknown, field: string): number {
 
 function readHeldWear(value: unknown, field: string): NonNullable<CampaignState["cargo"]["worn"]> {
   return record(value, field, (v, k) => {
-    if (!(k in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
+    if (!names(EQUIPMENT_TYPES, k)) fail(`Part of the save is broken: ${field} lists equipment the game doesn't know.`);
     return array(v, `${field}.${k}`).map((w, i) => wearValue(w, `${field}.${k}[${i}]`));
   }) as NonNullable<CampaignState["cargo"]["worn"]>;
 }
@@ -720,7 +724,7 @@ function eraId(v: unknown, field: string): EraId {
 }
 
 function blocId(v: unknown, field: string): BlocId {
-  return typeof v === "string" && v in BLOCS ? (v as BlocId) : fail(`Part of the save is broken: ${field} isn't a bloc the game knows.`);
+  return names(BLOCS, v) ? (v as BlocId) : fail(`Part of the save is broken: ${field} isn't a bloc the game knows.`);
 }
 
 /** A Breakthrough programme's step (#174). */
@@ -760,7 +764,7 @@ function readWorld(value: unknown, field: string): NonNullable<CampaignState["wo
 }
 
 function programmeId(v: unknown, field: string): ProgrammeId {
-  return typeof v === "string" && v in PROGRAMMES ? (v as ProgrammeId) : fail(`Part of the save is broken: ${field} isn't a programme the game knows.`);
+  return names(PROGRAMMES, v) ? (v as ProgrammeId) : fail(`Part of the save is broken: ${field} isn't a programme the game knows.`);
 }
 
 /** A programme and its step (#149). */
@@ -810,7 +814,7 @@ function readHold(value: unknown, field: string): Hold {
     if (type === "whole") hold[name] = wholeNumber(v, at);
     else if (type === "number") hold[name] = finite(v, at);
     else if (type === "module") hold[name] = moduleTypeOf(v, at);
-    else if (typeof v === "string" && v in EQUIPMENT_TYPES) hold[name] = v;
+    else if (names(EQUIPMENT_TYPES, v)) hold[name] = v;
     else fail(`Part of the save is broken: ${at} isn't known.`);
   }
   return hold as Hold;
@@ -846,7 +850,7 @@ function readRewardChoice(value: unknown, field: string): RewardChoice {
   if (r.kind === "launch") return { kind: "launch", credit: amount(r.credit, `${field}.credit`) };
   if (r.kind === "crew") return { kind: "crew" };
   if (r.kind === "prototype") {
-    if (typeof r.equipment !== "string" || !(r.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+    if (!names(EQUIPMENT_TYPES, r.equipment)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
     return { kind: "prototype", equipment: r.equipment as EquipmentTypeId, money: amount(r.money, `${field}.money`) };
   }
   if (r.kind === "module") return { kind: "module", module: moduleTypeOf(r.module, `${field}.module`), money: amount(r.money, `${field}.money`) };
@@ -917,13 +921,29 @@ function readExperimentRun(value: unknown, field: string): ExperimentRun {
   };
 }
 
+/** Every kind of job a save can hold. TypeScript refuses this table if a kind is left out, so a new job can't be forgotten in saves. */
+const JOB_KINDS: Record<Job["kind"], true> = {
+  install: true,
+  removal: true,
+  "hook-up": true,
+  unload: true,
+  "find-leak": true,
+  patch: true,
+  repair: true,
+  service: true,
+  "fight-fire": true,
+  refit: true,
+  review: true,
+  "make-extinguisher": true,
+};
+
 function readJob(value: unknown, field: string): Job {
   const j = object(value, field);
   const kind = j.kind;
-  if (kind !== "install" && kind !== "removal" && kind !== "hook-up" && kind !== "unload" && kind !== "find-leak" && kind !== "patch" && kind !== "repair" && kind !== "service" && kind !== "fight-fire" && kind !== "refit" && kind !== "review") fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
+  if (!names(JOB_KINDS, kind)) fail(`Part of the save is broken: ${field}.kind isn't a job the game knows.`);
   const base = {
     id: wholeNumber(j.id, `${field}.id`),
-    kind: kind as Job["kind"],
+    kind,
     moduleId: wholeNumber(j.moduleId, `${field}.moduleId`),
     progress: amount(j.progress, `${field}.progress`),
     ...(j.method === "arm" ? { method: "arm" as const } : {}),
@@ -931,11 +951,11 @@ function readJob(value: unknown, field: string): Job {
   if (kind === "hook-up" || kind === "unload" || kind === "find-leak") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`) };
   // Fight fire keeps the extinguishers it took (#165).
   if (kind === "fight-fire") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), extinguishers: wholeNumber(j.extinguishers, `${field}.extinguishers`) };
-  // A patch or a refit keeps the spares it took (#156, #166).
   // A review keeps the fee it took (#201).
   if (kind === "review") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), money: amount(j.money, `${field}.money`) };
-  if (kind === "patch" || kind === "refit") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
-  if (typeof j.equipment !== "string" || !(j.equipment in EQUIPMENT_TYPES)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
+  // A patch, a refit or an extinguisher being made keeps the spares it took (#156, #166, #239).
+  if (kind === "patch" || kind === "refit" || kind === "make-extinguisher") return { ...base, duration: wholeNumber(j.duration, `${field}.duration`), spares: amount(j.spares, `${field}.spares`) };
+  if (!names(EQUIPMENT_TYPES, j.equipment)) fail(`Part of the save is broken: ${field}.equipment isn't known.`);
   // The wear of a piece taken from the hold (#230).
   const held = j.wear === undefined ? {} : { wear: wearValue(j.wear, `${field}.wear`) };
   // A service in the hold (#230): no mount, the piece it took and its spares.
@@ -949,7 +969,7 @@ function readJob(value: unknown, field: string): Job {
     mount: { kind: mount.kind, index: wholeNumber(mount.index, `${field}.mount.index`) },
     equipment: j.equipment as EquipmentTypeId,
     // Jobs saved before durations were stored are inside work.
-    duration: j.duration === undefined ? JOB_TICKS[kind as "install" | "removal"] : wholeNumber(j.duration, `${field}.duration`),
+    duration: j.duration === undefined ? JOB_TICKS[kind] : wholeNumber(j.duration, `${field}.duration`),
     // A repair or service keeps the spares it took (#158, #164).
     ...(kind === "repair" || kind === "service" ? { spares: amount(j.spares, `${field}.spares`) } : {}),
     ...(kind === "install" ? held : {}),
@@ -957,18 +977,18 @@ function readJob(value: unknown, field: string): Job {
 }
 
 function unlockIdOf(value: unknown, field: string): UnlockId {
-  if (typeof value !== "string" || !(value in UNLOCKS)) fail(`Part of the save is broken: ${field} isn't an unlock the game knows.`);
+  if (!names(UNLOCKS, value)) fail(`Part of the save is broken: ${field} isn't an unlock the game knows.`);
   return value as UnlockId;
 }
 
 function moduleTypeOf(value: unknown, field: string): ModuleTypeId {
-  if (typeof value !== "string" || !(value in MODULE_TYPES)) fail(`Part of the save is broken: ${field} isn't a module the game knows.`);
+  if (!names(MODULE_TYPES, value)) fail(`Part of the save is broken: ${field} isn't a module the game knows.`);
   return value as ModuleTypeId;
 }
 
 function readLaunch(value: unknown, field: string): LaunchOrder {
   const l = object(value, field);
-  if (typeof l.vehicle !== "string" || !(l.vehicle in LAUNCH_VEHICLES)) fail(`Part of the save is broken: ${field}.vehicle isn't a launch vehicle.`);
+  if (!names(LAUNCH_VEHICLES, l.vehicle)) fail(`Part of the save is broken: ${field}.vehicle isn't a launch vehicle.`);
   const m = object(l.manifest, `${field}.manifest`);
   return {
     id: wholeNumber(l.id, `${field}.id`),

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { UNREADABLE } from "./save";
 import {
   advance,
   breakthroughContract,
@@ -250,5 +251,61 @@ describe("a save from before generated sponsors were renamed (#222)", () => {
     expect(names).toContain('"Ravensworth Institute of Technology"');
     expect(names).not.toContain('"Halden Telecom"');
     expect(names).toContain('"Halden Biomedical"');
+  });
+});
+
+describe("a save broken in any one place", () => {
+  /** Every field in a save, by path; one of each kind, so a hundred news items count once. */
+  function fieldsOf(value: unknown, path: string[] = [], seen = new Set<string>()): string[][] {
+    const kind = path.map((k) => (/^\d+$/.test(k) ? "#" : k)).join(".");
+    if (seen.has(kind)) return [];
+    seen.add(kind);
+    const inside = typeof value === "object" && value !== null ? Object.entries(value).flatMap(([k, v]) => fieldsOf(v, [...path, k], seen)) : [];
+    return path.length > 0 ? [path, ...inside] : inside;
+  }
+
+  it("is refused with a message about what's wrong, or loads, but never crashes the loader", async () => {
+    const { readFileSync } = await import("node:fs");
+    const saved = readFileSync("bench/fixtures/chapter5.json", "utf8");
+    const broken: [string, (parent: Record<string, unknown>, name: string) => void][] = [
+      ["missing", (parent, name) => delete parent[name]],
+      ["empty", (parent, name) => (parent[name] = {})],
+      // A name every JavaScript object has: it must not pass for one of the game's.
+      ["toString", (parent, name) => (parent[name] = "toString")],
+    ];
+    const unclear: string[] = [];
+    for (const path of fieldsOf(JSON.parse(saved))) {
+      for (const [how, breakIt] of broken) {
+        const file = JSON.parse(saved) as Record<string, unknown>;
+        const parent = path.slice(0, -1).reduce((at, k) => at[k] as Record<string, unknown>, file);
+        breakIt(parent, path.at(-1) as string);
+        const result = loadStation(JSON.stringify(file));
+        if (!result.ok && result.message === UNREADABLE) unclear.push(`${path.join(".")} ${how}`);
+      }
+    }
+    expect(unclear).toEqual([]);
+  });
+
+  it("is refused if it names a difficulty, equipment, module, bloc or hold the game doesn't have", async () => {
+    const { readFileSync } = await import("node:fs");
+    const saved = readFileSync("bench/fixtures/chapter5.json", "utf8");
+    const campaign = "station.campaign.";
+    for (const path of [
+      "station.difficulty",
+      "station.modules.0.type",
+      "station.modules.0.slots.0",
+      `${campaign}jobs.0.equipment`,
+      `${campaign}board.0.contract.sponsor`,
+      `${campaign}board.0.contract.holds.0.kind`,
+      `${campaign}board.4.contract.breakthrough.bloc`,
+      `${campaign}programmesEnded.0`,
+    ]) {
+      const file = JSON.parse(saved) as Record<string, unknown>;
+      const names = path.split(".");
+      const parent = names.slice(0, -1).reduce((at, k) => at[k] as Record<string, unknown>, file);
+      expect(typeof parent[names.at(-1) as string], path).toBe("string");
+      parent[names.at(-1) as string] = "toString";
+      expect(loadStation(JSON.stringify(file)).ok, path).toBe(false);
+    }
   });
 });

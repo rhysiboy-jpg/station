@@ -75,6 +75,9 @@ export const oneOf =
   (value, field) =>
     values.includes(value as T) ? (value as T) : fail(`Part of the save is broken: ${field} isn't valid.`);
 
+/** Whether a value names an entry of one of the game's tables. Its own entries only: `in` would also take "toString", which every object has. */
+export const names = <K extends string>(table: Readonly<Record<K, unknown>>, value: unknown): value is K => typeof value === "string" && Object.hasOwn(table, value);
+
 /** A list, each item read in turn as `field.i`. */
 export const list =
   <T>(item: Reader<T>): Reader<T[]> =>
