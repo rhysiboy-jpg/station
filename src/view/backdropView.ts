@@ -8,9 +8,9 @@
 // orbit, 51.6 degrees inclined, with the limb near the top of the view; in
 // geostationary orbit Earth is a whole, smaller disc.
 //
-// The cloud is NASA's cloud map (#285), with the world's real patterns,
-// drifting with the prevailing winds. A launch held for weather has a
-// thunderstorm over its site, with lightning (#286).
+// The cloud is a real cloud map (#285), with the world's real patterns,
+// drifting with the prevailing winds, lit and shaded from the sun's side. A
+// launch held for weather has a thunderstorm over its site, with lightning (#286).
 //
 // It must cost a frame next to nothing, on slow machines too: the globe is
 // drawn into a texture, at the screen's pixel density or at half size as the
@@ -45,8 +45,6 @@ export interface BackdropView {
  * stretched, for slower graphics.
  */
 const DENSITY = { high: 2, low: 0.5 } as const;
-/** Fine cloud detail: so many cells a degree, finer than the cloud map's 0.18 degrees a pixel. */
-const CLOUD_DETAIL = 6;
 /** At most this many storms over launch sites at once: one a site. */
 const MAX_SITE_STORMS = 4;
 /** A thunderstorm cluster's reach, in radians of arc: about 2.3 degrees. */
@@ -89,7 +87,6 @@ uniform vec4 uStorms[${MAX_SITE_STORMS}];
 uniform float uStormCount;
 uniform float uFlashes;
 uniform float uSteady;
-uniform float uCloudDetail;
 uniform float uStarlight;
 uniform vec3 uSkyUp;
 uniform vec3 uSkyAlong;
@@ -98,6 +95,8 @@ uniform vec3 uGalacticPole;
 uniform vec3 uGalacticCentre;
 
 const float PI = 3.14159265;
+// How far towards the sun a cloud's shade is looked for, in radii of the Earth: about 25 km.
+const float CLOUD_SHADOW = 0.004;
 const float ALTITUDE = ${ALTITUDE.toFixed(4)};
 const float TAN_HALF = ${TAN_HALF.toFixed(5)};
 const float GEO_LONGITUDE = ${GEO_LONGITUDE.toFixed(5)};
@@ -121,9 +120,7 @@ float windAt(float lat) {
   return ${WIND.trades.toFixed(3)} * exp(-t * t) + ${WIND.westerlies.toFixed(3)} * exp(-m * m) + ${WIND.polar.toFixed(3)} * exp(-p * p);
 }
 
-// Soft value noise, for fine detail the pictures are too coarse to have: cloud
-// edges and the storms' lumpy tops. (Magnified, the cloud photo shows its
-// straight satellite swath edges instead.)
+// Soft value noise, for what the pictures don't have: the storms' lumpy tops and the Milky Way's dust.
 float noise(vec2 p) {
   vec2 i = floor(p);
   vec2 f = fract(p);
@@ -135,31 +132,15 @@ float lumps(vec2 p) {
   return noise(p) * 0.55 + noise(p * 2.3 + 7.1) * 0.3 + noise(p * 5.1 + 3.7) * 0.15;
 }
 
-// The cloud here: NASA's cloud map drawn twice, each copy drifting with the
-// wind while it fades in and out, back home when it shows most.
+// How thick the cloud is here: the cloud map drawn twice, each copy drifting
+// with the wind while it fades in and out, back home when it shows most.
 float cloudAt(vec2 uv) {
   float drift = windAt(90.0 - uv.y * 180.0) * ${DRIFT_ORBITS.toFixed(1)} / 360.0;
   float a = fract(uOrbits / ${DRIFT_ORBITS.toFixed(1)});
   float b = fract(a + 0.5);
   float wa = 1.0 - abs(2.0 * a - 1.0);
   float wb = 1.0 - wa;
-  float c = wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uClouds, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
-  // Thin haze thinned, thick cloud kept: the ground shows through as it does from orbit.
-  c = smoothstep(0.08, 0.85, c);
-  // The map is about 20 km a pixel, soft up close (#288): where it is partly
-  // cloudy, finer detail that drifts with each copy breaks it into patches
-  // with crisp edges. Clear sky and solid cloud stay as they are, so no cloud
-  // appears where the map has none. Only from low Earth orbit: on the small
-  // geostationary disc it would be finer than a pixel, and sparkle.
-  if (uCloudDetail > 0.5 && c > 0.01 && c < 0.99) {
-    vec2 deg = uv * vec2(360.0, 180.0) * ${CLOUD_DETAIL.toFixed(1)};
-    float shift = drift * 360.0 * ${CLOUD_DETAIL.toFixed(1)};
-    float detail = wa * lumps(deg - vec2(shift * (a - 0.5), 0.0)) + wb * lumps(deg - vec2(shift * (b - 0.5), 0.0) + 17.0);
-    // Soft gradients become crisp-edged patches, about as much cloud overall.
-    float crisp = smoothstep(0.3, 0.7, c + (detail - 0.5) * 1.1);
-    c = mix(c, crisp, 0.65);
-  }
-  return c;
+  return wa * texture2D(uClouds, vec2(uv.x - drift * (a - 0.5), uv.y)).r + wb * texture2D(uClouds, vec2(uv.x - drift * (b - 0.5), uv.y)).r;
 }
 
 // Thunderstorms over launch sites (#286): towering cloud in a ragged cluster a
@@ -212,18 +193,23 @@ vec3 milkyWay(vec3 s) {
 // The ground at world point w, with its normal n, the way back to the eye and
 // the way to the sun in the view's frame: day and night pictures, cloud, sun
 // glint on water, haze near the limb, and city lights where it's night.
-vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
+vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, vec3 sunward, float lit) {
   vec2 uv = mapAt(w);
   vec3 day = texture2D(uDay, uv).rgb;
   vec3 night = texture2D(uNight, uv).rgb;
-  float cloud = cloudAt(uv);
+  float thick = cloudAt(uv);
+  // Thin haze thinned, thick cloud kept: the ground shows through as it does from orbit.
+  float cloud = smoothstep(0.06, 0.8, thick) * 0.96;
+  // Cloud a little way towards the sun: it shades the tops behind it, and the ground.
+  float before = cloudAt(mapAt(normalize(w + sunward * CLOUD_SHADOW)));
+  float tops = clamp(0.7 + 0.3 * thick + (thick - before) * 0.9, 0.5, 1.08);
   float storm = 0.0;
   float shade = 1.0;
   float flash = 0.0;
   if (uStormCount > 0.0) storm = siteStorms(w, uv, shade, flash);
   cloud = max(cloud, storm);
   float water = texture2D(uWater, uv).r;
-  vec3 c = mix(day, vec3(0.93, 0.95, 0.97), cloud);
+  vec3 c = mix(day * (1.0 - 0.45 * smoothstep(0.1, 0.8, before)), vec3(0.93, 0.95, 0.97) * tops, cloud);
   c = mix(c, vec3(0.93, 0.95, 0.97) * shade, storm);
   float sunlight = max(dot(n, sun), 0.0);
   vec3 halfway = normalize(sun + eye);
@@ -235,7 +221,7 @@ vec3 ground(vec3 w, vec3 n, vec3 eye, vec3 sun, float lit) {
   // The night picture's cities are grey-white; the land around them is blue, with next to no red.
   float lights = smoothstep(0.1, 0.4, night.r) * (1.0 - cloud * 0.8);
   // By night: the ground and cloud faint and blue under moonlight, and the cities lit.
-  vec3 moonlit = mix(day, vec3(0.8), cloud) * vec3(0.35, 0.45, 0.7) * 0.22;
+  vec3 moonlit = mix(day, vec3(0.8) * tops, cloud) * vec3(0.35, 0.45, 0.7) * 0.22;
   vec3 byNight = moonlit * (1.0 - uDim * 0.5) + uCity * lights;
   // Lightning: bright in the dark, all but lost against sunlit cloud.
   return mix(byNight, byDay, lit) + vec3(0.85, 0.9, 1.0) * flash * mix(2.0, 0.08, lit);
@@ -277,7 +263,7 @@ vec3 fills(vec2 px) {
   if (near <= 0.0 || -b - sqrt(near) <= 0.0) return sky;
   vec3 hit = eyeAt + d * (-b - sqrt(near));
   vec3 w = hit.x * uAlong + hit.y * uCross + hit.z * uUp;
-  vec3 c = ground(w, hit, -d, sun, lit);
+  vec3 c = ground(w, hit, -d, sun, sun.x * uAlong + sun.y * uCross + sun.z * uUp, lit);
   // Warm light where day turns to night.
   float dusk = lit * (1.0 - lit) * 4.0;
   c *= mix(vec3(1.0), vec3(1.15, 0.85, 0.65), dusk * 0.6);
@@ -293,7 +279,7 @@ vec3 disc(vec2 px) {
     vec3 n = vec3(q.x, -q.y, sqrt(1.0 - r2));
     vec3 w = vec3(cos(GEO_LONGITUDE) * n.z - sin(GEO_LONGITUDE) * n.x, sin(GEO_LONGITUDE) * n.z + cos(GEO_LONGITUDE) * n.x, n.y);
     float lit = smoothstep(-0.06, 0.1, dot(n, sun));
-    return ground(w, n, vec3(0.0, 0.0, 1.0), sun, lit);
+    return ground(w, n, vec3(0.0, 0.0, 1.0), sun, vec3(cos(GEO_LONGITUDE) * sun.z - sin(GEO_LONGITUDE) * sun.x, sin(GEO_LONGITUDE) * sun.z + cos(GEO_LONGITUDE) * sun.x, sun.y), lit);
   }
   float rim = sqrt(r2) - 1.0;
   vec2 outward = q / sqrt(r2);
@@ -381,7 +367,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
         uStormCount: { value: 0, type: "f32" },
         uFlashes: { value: 0, type: "f32" },
         uSteady: { value: 0, type: "f32" },
-        uCloudDetail: { value: 1, type: "f32" },
         uStarlight: { value: 0, type: "f32" },
         uSkyUp: { value: new Float32Array(3), type: "vec3<f32>" },
         uSkyAlong: { value: new Float32Array(3), type: "vec3<f32>" },
@@ -401,7 +386,8 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   let ready = false;
   let drawnKey = "";
 
-  void Promise.all([dayUrl, nightUrl, cloudsUrl, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
+  // The cloud map is grey: kept as one channel, a quarter of the graphics memory.
+  void Promise.all([dayUrl, nightUrl, { src: cloudsUrl, data: { format: "r8unorm" } }, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
     for (const t of [day, night, clouds, water]) {
       t!.source.addressMode = "repeat";
       // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
@@ -447,7 +433,6 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       // A new pattern of flashes every other tick.
       u.uFlashes = Math.floor(b.orbits * (TICKS_PER_ORBIT / 2)) % 1000;
       u.uSteady = steady ? 1 : 0;
-      u.uCloudDetail = b.earth.kind === "fills" ? 1 : 0;
       u.uStarlight = b.starlight;
       if (b.earth.kind === "fills") {
         u.uMode = 0;

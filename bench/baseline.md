@@ -234,6 +234,15 @@ No one part is the whole of it: the card has several milliseconds to spare on av
 
 Paused, everything holds 60 fps. Far and middle are no slower than before. Each pressurised module now counts two more display objects, the picture of its light and what holds it, so the station has 166 more at middle and near. On battery, middle at 10× is now the closest to missing frames, and uses the most page script.
 
+**The 8K clouds cost the card the same as the old ones.** The same laptop, on battery ("Balanced", 62 to 58%), 24 December 2026: `npm run bench:fps -- near earth --window` on the old clouds (9b8a2a1) and the new (c406d17), in turn, two runs each and two readings a run. Near at 10×:
+
+| | fps | Card, median of each reading |
+|---|---|---|
+| old clouds | 58, 57 / 58, 59 | 8.2, 7.8 / 7.5, 7.4 ms |
+| new clouds | 37, 39 / 59, 59 | 8.5, 7.8 / 7.3, 7.2 ms |
+
+The first run on the new clouds hit a slow spell of about half a minute: five readings in a row at 35 to 44 fps, two of them with Earth left out, and none outside it. The card took no longer during it, and the processor ran slower (about 50% of its base speed, against 58% at the same point of the run before). In an earlier set of the same four runs, a spell also began in the first new run and carried on through the second old one. So drawing the clouds isn't the cause, but what sets the spells off isn't known.
+
 In the first battery runs, before any of this: paused, every level holds 60 fps, and so do Earth alone and the schematic at every level and speed (59 to 60). Page script takes about twice as long as plugged in, but near uses no more of it than middle, which nearly holds, so script alone doesn't explain near: what's drawn there costs more too, as measured since (above). The simulation kept up with 10× throughout. Something else on the laptop was busy just before the second run, which may have slowed it. These runs can't tell battery power from the lower power mode. Two earlier runs, one on battery and one with the charger going in part way, dropped to 50 fps at near and 10× as well. A full screen, larger than the 1440×900 measured, hasn't been tried.
 
 Where the script time went:

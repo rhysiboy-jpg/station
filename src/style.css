@@ -276,6 +276,7 @@ html, body {
 
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .credit { margin: 0; font-size: 11px; color: var(--muted, #8a97a8); }
+.credit a { color: inherit; }
 .setting select,
 .contract select {
   font: inherit;
