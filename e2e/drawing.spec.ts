@@ -1,9 +1,9 @@
 // The view is drawn only when something on screen changes (#317): paused and
 // left alone, the game asks the graphics card for nothing.
 import type { Page } from "@playwright/test";
-import { createStation } from "../src/sim";
+import { PNG } from "pngjs";
+import { createStation, saveStation } from "../src/sim";
 import { expect, menu, test } from "./helpers";
-import { saveStation } from "../src/sim";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -61,3 +61,58 @@ for (const look of ["schematic", "illustrated"] as const) {
     });
   });
 }
+
+test.describe("Earth's pictures", () => {
+  const PICTURES = /\/assets\/(day|night|clouds|water)(-low)?-[^/]*\.(jpg|png)$/;
+  /** The pictures downloaded so far, by name. */
+  function downloads(page: Page): string[] {
+    const names: string[] = [];
+    page.on("request", (r) => {
+      const m = PICTURES.exec(new URL(r.url()).pathname);
+      if (m) names.push(`${m[1]}${m[2] ?? ""}`);
+    });
+    return names;
+  }
+
+  test("load only once Earth is about to show, and smaller at Low, swapped without Earth disappearing (#319)", async ({ page, context }) => {
+    // Watched from the start of a reload, in the Schematic look.
+    const got = downloads(page);
+    await page.reload();
+    await expect(page.locator("#view canvas")).toBeVisible();
+    await page.locator('[data-speed="0"]').click();
+    await expect.poll(() => over30Frames(page), { timeout: 15_000 }).toBe(0);
+    expect(got).toEqual([]);
+
+    const settings = await menu(page);
+    await settings.locator("#earth-detail").selectOption("low");
+    await settings.locator("#look").selectOption("illustrated");
+    await expect(page.locator("#view")).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
+    expect([...got].sort()).toEqual(["clouds-low", "day-low", "night", "water"]);
+
+    // Up to High: Earth stays where it is until the finer pictures come.
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await context.route(/\/assets\/clouds-[^l][^/]*\.jpg$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    const at = { x: 330, y: 700, width: 60, height: 60 };
+    const plain = await page.screenshot({ clip: at });
+    await settings.locator("#earth-detail").selectOption("high");
+    await expect.poll(() => got.includes("day")).toBe(true);
+    await over30Frames(page);
+    // Drawn sharper already, from the pictures it has: not the bare background.
+    const mean = (png: Buffer) => {
+      const { data } = PNG.sync.read(png);
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) sum += data[i]! + data[i + 1]! + data[i + 2]!;
+      return sum / (data.length / 4);
+    };
+    expect(Math.abs(mean(await page.screenshot({ clip: at })) - mean(plain))).toBeLessThan(15);
+    const before = await drawCalls(page);
+    release();
+    await expect.poll(() => drawCalls(page), { timeout: 20_000 }).toBeGreaterThan(before);
+    await expect.poll(() => over30Frames(page), { timeout: 15_000 }).toBe(0);
+    expect(got).toContain("clouds");
+  });
+});
