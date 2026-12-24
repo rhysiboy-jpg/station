@@ -5,7 +5,7 @@ export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecis
 export type { CampaignRecord, CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
 export { labDisturbance, type Disturbance, type DisturbanceCause } from "./disturbance";
-export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, launchWindowOrbits, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
+export { arrivalTick, cheapestVehicle, launchPrice, launchQuote, vehiclePrice, vehiclePriceReasons, launchWindowOrbits, launchWindowsAfter, manifestMass, vehicleCannotCarry } from "./launches";
 export type { Job, JobKind, JobReport } from "./jobs";
 export { atLimitWords, BONUS_WORDS, wishBonus, contractById, endContract, runningLimit } from "./contracts";
 export { fillBoard } from "./board";

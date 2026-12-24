@@ -13,6 +13,7 @@ import {
   EQUIPMENT_TYPES,
   launchQuote,
   vehiclePrice,
+  vehiclePriceReasons,
   escalationGrounds,
   escalationWords,
   blocsRun,
@@ -317,15 +318,11 @@ export function planView(station: Station, plan: Plan): PlanView {
       const grounded = escalationGrounds(station.campaign, id);
       const cannot = grounded ? { message: escalationWords(station) } : vehicleCannotCarry(id, m);
       const v = LAUNCH_VEHICLES[id];
-      // From chapter 5 (#173), who makes it, and a Favoured bloc's discount.
+      // From chapter 5 (#173), who makes it.
       const maker = blocsRun(station.campaign) ? ` · ${makerName(id)}` : "";
-      const priced = vehiclePrice(id, station.campaign, station);
-      const cost =
-        priced < v.price - 1e-9
-          ? `${money(priced)} (${Math.round((1 - priced / v.price) * 100)}% off, Favoured)`
-          : priced > v.price + 1e-9
-            ? `${money(priced)} (${Math.round((priced / v.price - 1) * 100)}% more, Escalation)`
-            : money(v.price);
+      // What moves its price for now: a Favoured maker, the Escalation or the era (#312).
+      const reasons = vehiclePriceReasons(id, station.campaign).map((r) => `${Math.round(Math.abs(r.change) * 100)}% ${r.change < 0 ? "off" : "more"}, ${r.why}`);
+      const cost = `${money(vehiclePrice(id, station.campaign, station))}${reasons.length > 0 ? ` (${reasons.join("; ")})` : ""}`;
       return { id, label: `${v.name}${maker} · ${v.massLimit} kg · ${cost}`, ...(cannot ? { cannot: cannot.message } : {}), ...(grounded ? { grounded: true } : {}) };
     }),
     window,

@@ -20,7 +20,7 @@ import {
 import { bedsOf, crewOf, escapeSeatsOf, visitorsOf, type Station } from "./station";
 import { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 import { grounded, standDownTicksLeft } from "./standDown";
-import { eraLaunchPrice, strikeHolds, strikeWords } from "./eras";
+import { eraLaunchPrice, eraNow, strikeHolds, strikeWords } from "./eras";
 import { TICKS_PER_ORBIT } from "./time";
 import { vehicleDiscount } from "./blocs";
 import { escalationGrounds, escalationSurcharge, escalationWords } from "./escalation";
@@ -111,6 +111,24 @@ export function vehiclePrice(vehicle: LaunchVehicleId, c?: CampaignState | null,
   return (
     LAUNCH_VEHICLES[vehicle].price * DIFFICULTIES[on.difficulty].launchPrice * ORBITS[on.orbit].launchPrice * eraLaunchPrice(c) * (1 - vehicleDiscount(c, vehicle)) * (1 + escalationSurcharge(c, vehicle))
   );
+}
+
+/** Something that moves a vehicle's price for now, and by how much: 0.25 is 25% more, -0.2 is 20% off. */
+export interface PriceReason {
+  why: string;
+  change: number;
+}
+
+/**
+ * Why a vehicle costs other than usual in this game (#312): its maker Favoured, the Escalation, or the era.
+ * The difficulty and the orbit type aren't reasons: they set what's usual, all game long.
+ */
+export function vehiclePriceReasons(vehicle: LaunchVehicleId, c?: CampaignState | null): PriceReason[] {
+  return [
+    { why: "Favoured", change: -vehicleDiscount(c, vehicle) },
+    { why: "Escalation", change: escalationSurcharge(c, vehicle) },
+    { why: eraNow(c)?.name ?? "", change: eraLaunchPrice(c) - 1 },
+  ].filter((r) => r.change !== 0);
 }
 
 /** What a launch costs: the vehicle and everything on it, in $M. */
