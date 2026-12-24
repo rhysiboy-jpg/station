@@ -251,6 +251,14 @@ describe("a sponsor's launch while launches are held (#314)", () => {
     expect(JSON.stringify(contractCards(s, campaignOf(s) as NonNullable<ReturnType<typeof campaignOf>>))).toContain("arrive in 14.0 orbits, on the sponsor's launch (late: launches were grounded)");
   });
 
+  it("is said on the offer, before it's accepted: how long its guests would take", () => {
+    const words = (s: Station) => JSON.stringify(contractCards(having(s, { board: [{ offerId: 9, contract: visitors }] }), campaignOf(having(s, { board: [{ offerId: 9, contract: visitors }] })) as NonNullable<ReturnType<typeof campaignOf>>));
+    expect(words(createCampaign(1))).toContain("launched free at the next window");
+    const held = words(having(createCampaign(1), { standDown: { at: 0, length: 12 * ORBIT, began: true } }));
+    expect(held).toContain("Launches are grounded: they'd arrive in about 14 orbits, and the contract runs longer by the wait.");
+    expect(held).not.toContain("at the next window");
+  });
+
   it("waits if the stand-down begins before it flies, with news, and says so after a reload", () => {
     const before = accepted(payload, failing(createCampaign(1)));
     expect(run(before).host?.arrives).toBe(4 * ORBIT);

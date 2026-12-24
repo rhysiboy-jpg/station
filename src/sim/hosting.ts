@@ -38,6 +38,17 @@ function holdOn(station: Station, kind: "payload" | "visitors", window: number):
   return kind === "payload" && strikeHolds(c, window) ? "supply-strike" : null;
 }
 
+/** The first window from this one a sponsor's launch can use, and what last held it back, if anything did. */
+function freeWindow(station: Station, kind: "payload" | "visitors", from: number): { at: number; heldBy?: LaunchHold } {
+  let at = from;
+  let heldBy: LaunchHold | undefined;
+  for (let hold = holdOn(station, kind, at); hold; hold = holdOn(station, kind, at)) {
+    heldBy = hold;
+    at += launchWindowOrbits(station) * TICKS_PER_ORBIT;
+  }
+  return heldBy ? { at, heldBy } : { at };
+}
+
 /**
  * A Host contract whose sponsor's launch hasn't flown, put back to the first window it can use (#314). The
  * contract runs longer by the same wait, so its deadline moves too. The same run if nothing holds the launch.
@@ -49,20 +60,23 @@ export function waitForLaunch(station: Station, run: ContractRun): ContractRun {
   const booked = host.arrives - LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
   // Already lifted off: it still arrives.
   if (booked <= station.tick) return run;
-  const gap = launchWindowOrbits(station);
-  let window = booked;
-  let heldBy = host.heldBy;
-  for (let hold = holdOn(station, terms.kind, window); hold; hold = holdOn(station, terms.kind, window)) {
-    heldBy = hold;
-    window += gap * TICKS_PER_ORBIT;
-  }
-  if (window === booked) return run;
-  const wait = window - booked;
+  const { at, heldBy } = freeWindow(station, terms.kind, booked);
+  if (!heldBy) return run;
+  const wait = at - booked;
   return {
     ...run,
     contract: { ...run.contract, orbits: run.contract.orbits + wait / TICKS_PER_ORBIT },
-    host: { ...host, arrives: host.arrives + wait, ...(heldBy ? { heldBy } : {}) },
+    host: { ...host, arrives: host.arrives + wait, heldBy },
   };
+}
+
+/** If launches are held now, why, and how many orbits until an offer's guests would arrive (#314); null if they'd fly at the next window. */
+export function offerHeld(station: Station, contract: Contract): { by: LaunchHold; arrivesInOrbits: number } | null {
+  if (!contract.host) return null;
+  const booked = hostArrival(station.tick, launchWindowOrbits(station));
+  const window = freeWindow(station, contract.host.kind, booked - LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+  if (!window.heldBy) return null;
+  return { by: window.heldBy, arrivesInOrbits: (window.at + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT - station.tick) / TICKS_PER_ORBIT };
 }
 
 /** Sponsors' launches caught on the ground move to a window they can use, with news (#314). */

@@ -590,7 +590,7 @@ Built (#168), and decided while building:
 - **The Reserve row shows how long and what runs out first** ("8 orbits · spare parts"), from chapter 4.
 - **The failing launch is the soonest cargo launch still on the ground**, whatever its window; crew launches and module carriers are never the one lost, only refunded if they fall inside the stand-down. With nothing of the player's booked, the news says a launcher failed with no cargo of theirs aboard.
 - **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
-- **A sponsor's launch for a Host contract waits too (#314)**, if it hasn't flown: it takes the first **Launch window** after launches return, and the contract runs longer by the same wait, so its deadline moves with it. A turn to a new **Attitude** and a supply strike hold it the same way, though a strike lets **Visitors** fly. The contract's card says when they arrive and why they're late.
+- **A sponsor's launch for a Host contract waits too (#314)**, if it hasn't flown: it takes the first **Launch window** after launches return, and the contract runs longer by the same wait, so its deadline moves with it. A turn to a new **Attitude** and a supply strike hold it the same way, though a strike lets **Visitors** fly. The contract's card says when they arrive and why they're late, and an offer says it before it's accepted.
 - **Pace:** the autopilot finished chapter 4 by orbit 209, 41 orbits after chapter 3, with $257M and 76 interest, after 23 services and 2 fires fought (2026-12-04). Its lowest Reserve was 4 orbits of spare parts at the chapter's opening: 30 kg doesn't go far on a grown station, which is the point.
 
 ## Chapter 5 (design session, 2026-12-04)
