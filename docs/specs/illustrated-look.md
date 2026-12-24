@@ -1,6 +1,6 @@
 # Spec: The illustrated look
 
-_Status: built ([issue #266](https://github.com/rhysiboy-jpg/station/issues/266)); what changed while building is in [design.md](../design.md#look). From the look design session (2026-12-19). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built ([issue #266](https://github.com/rhysiboy-jpg/station/issues/266)); what changed while building is in [design.md](../design.md#look). Its drawing style is being replaced by [The station look, take two](station-look-take-two.md). From the look design session (2026-12-19). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 
