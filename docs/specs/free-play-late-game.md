@@ -1,6 +1,6 @@
 # Spec: Free play's late game
 
-_Status: specced. From the Free play design session (2026-12-18): decisions in [design.md](../design.md#free-plays-late-game-design-session-2026-12-18). Follows [chapter 6](chapter-6-self-sufficient.md) and [geostationary and tuning](geostationary-and-tuning.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built (#252 to #258). From the Free play design session (2026-12-18): decisions in [design.md](../design.md#free-plays-late-game-design-session-2026-12-18). Follows [chapter 6](chapter-6-self-sufficient.md) and [geostationary and tuning](geostationary-and-tuning.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 
@@ -33,7 +33,7 @@ The Campaign complete record keeps what was met.
 12. As a player, I want "Firehose": 200 GB sent to Earth within 10 orbits.
 13. As a player, I want "Grand hotel": 8 visitors hosted at once.
 14. As a player, I want "Weathered it": a whole debris season era with no module going offline.
-15. As a player on any difficulty or in either orbit, I want the same eight Ambitions with the same targets, so that a record means the same everywhere.
+15. As a player on any difficulty or in either orbit, I want the same eight Ambitions with the same targets, so that a record means the same everywhere. (Except **Weathered it** on Easy: Easy has no debris season, so it can't be met there, and Mission says so.)
 16. As a player, I want a met Ambition to stay met, even if the station later falls below it.
 
 ### Eras

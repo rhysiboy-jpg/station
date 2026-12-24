@@ -1,6 +1,6 @@
 # Spec: chapter 5, "Breakthroughs"
 
-_Status: specced ([issue #170](https://github.com/rhysiboy-jpg/station/issues/170)). From the chapter 5 design session (2026-12-04): decisions in [design.md](../design.md#chapter-5-design-session-2026-12-04). Follows [chapter 3b](chapter-3b-wear-and-fire.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built ([issue #170](https://github.com/rhysiboy-jpg/station/issues/170)). From the chapter 5 design session (2026-12-04): decisions in [design.md](../design.md#chapter-5-design-session-2026-12-04). Follows [chapter 3b](chapter-3b-wear-and-fire.md). Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 
@@ -30,7 +30,7 @@ Meanwhile the world presses in:
 - a bloc the station has snubbed can run **Disinformation** against it;
 - an **Escalation** grounds one bloc's launch vehicles for a while.
 
-The chapter is complete when the station has delivered a Breakthrough, held public interest at 85 for 5 orbits, reached Favoured Standing with a bloc, and has 2 scientists and 2 engineers aboard.
+The chapter is complete when the station has delivered a Breakthrough, held public interest at 80 for 5 orbits after it (85 before #204), reached Favoured Standing with a bloc, and has 2 scientists and 2 engineers aboard.
 
 ## User Stories
 
@@ -127,7 +127,7 @@ The chapter is complete when the station has delivered a Breakthrough, held publ
 
 ### Milestones and the end
 
-68. As a player, I want the chapter's milestones to be: deliver a Breakthrough; hold public interest at 85 or more for 5 orbits in a row; reach Favoured Standing with a bloc; have 2 scientists and 2 engineers aboard.
+68. As a player, I want the chapter's milestones to be: deliver a Breakthrough; hold public interest at 80 or more for 5 orbits in a row after it (85 before #204); reach Favoured Standing with a bloc; have 2 scientists and 2 engineers aboard.
 69. As a player, I want the interest milestone to show how many of the 5 orbits are done, so that I can see it building.
 70. As a player, I want finishing chapter 5 to raise public interest, make the news, and open what comes next (play carries on, as after the last chapter today).
 
