@@ -34,4 +34,16 @@ describe("equipment outside a module (#333)", () => {
       expect(Math.max(b.maxX - b.minX, b.maxY - b.minY)).toBeGreaterThan(CELL * 0.75);
     }
   });
+
+  it("wear dulls a radiator's metal, never its glow (#338)", () => {
+    for (const id of outside) {
+      const clean = drawHardware({ x: 2, y: 3, side: "north" } as PlacedPort, id);
+      const worn = drawHardware({ x: 2, y: 3, side: "north" } as PlacedPort, id, false, undefined, 1);
+      for (const d of [clean, worn]) d.show({ glow: 1 });
+      expect(worn.g.tint, id).toBe(0xffffff);
+      expect(worn.g.children[0]!.tint, id).not.toBe(clean.g.children[0]!.tint);
+      // Its glow is the only part a state fades in, so it's the one that isn't dulled.
+      if (EQUIPMENT_TYPES[id].name.toLowerCase().includes("radiator")) expect(worn.g.children.some((c, i) => i > 0 && c.tint === 0xffffff), id).toBe(true);
+    }
+  });
 });

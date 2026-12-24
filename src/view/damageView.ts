@@ -6,18 +6,18 @@ import { flashStrength, puffs, type OuterSpot, type Vent } from "./damageLook";
 import { hullBounds, WALL } from "./geometry";
 import { damage } from "./palette";
 
-/** Smoke filling a module, at its thickest: its alpha says how thick it is now. */
+/** Smoke filling a module, at its thickest: its alpha says how thick it is now. Never so thick that crew and equipment can't be made out through it (#338). */
 export function drawHaze(module: Placement): Graphics {
   const { left, top, width, height } = hullBounds(module);
   const [w, h] = [width - WALL * 2, height - WALL * 2];
-  const g = new Graphics().roundRect(left + WALL, top + WALL, w, h, 4).fill({ color: damage.smoke, alpha: 0.5 });
+  const g = new Graphics().roundRect(left + WALL, top + WALL, w, h, 4).fill({ color: damage.smoke, alpha: 0.38 });
   // Billows, inside the walls: many faint ones, so none has an edge.
   const r = Math.min(w, h) * 0.2;
   for (let i = 0; i < 16; i++) {
     const [u, v] = [(i * 0.618) % 1, (i * 0.381 + 0.13) % 1];
     const [x, y] = [left + WALL + r + u * (w - 2 * r), top + WALL + r + v * (h - 2 * r)];
     const colour = i % 3 === 0 ? damage.soot : damage.smoke;
-    for (const t of [1, 0.7]) g.circle(x, y, r * t).fill({ color: colour, alpha: 0.07 });
+    for (const t of [1, 0.7]) g.circle(x, y, r * t).fill({ color: colour, alpha: 0.045 });
   }
   g.label = "Smoke";
   g.alpha = 0;

@@ -3,6 +3,7 @@
 // and a shadow, and each a different shape.
 import { Graphics } from "pixi.js";
 import { EQUIPMENT_TYPES, type EquipmentTypeId, type PlacedPort } from "../sim";
+import { grimeTint, multiply } from "./damageLook";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
 import { edgeFrame, outwardRect } from "./geometry";
 import { nightTint } from "./moduleView";
@@ -27,17 +28,20 @@ const SHADOW = [1.5, 2.5] as const;
 /**
  * A piece outside a module: solar cells on a mast that turns them to the sun,
  * white radiator panels that glow with the heat they dump, a dish or a flat
- * array, or shield tiles. A piece across two hardpoints stands at its own,
+ * array, or shield tiles; `grime` is how worn it looks, 0 to 1. A piece across two hardpoints stands at its own,
  * with a box at its `partner`. From `far` out, fine lines are left off (#273).
  */
-export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort): HardwareDrawing {
+export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort, grime = 0): HardwareDrawing {
   const g = new Graphics();
   g.label = EQUIPMENT_TYPES[equipment].name;
   const look = hardwareLook(equipment);
   // What dims in Eclipse: everything but solar cells and a radiator's glow, which show their own state.
   const base = new Graphics();
   g.addChild(base);
-  const night = (n: number) => void (base.tint = nightTint(n));
+  // Wear dulls the metal, never a glow, which says how hard a radiator is working (#338).
+  const worn = grimeTint(grime);
+  const night = (n: number) => void (base.tint = multiply(nightTint(n), worn));
+  base.tint = worn;
   const still = { g, show: () => {}, night };
   /** A point `out` px off the hull and `along` it. */
   const spot = (at: PlacedPort, out: number, along: number): [number, number] => {
@@ -57,6 +61,7 @@ export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, 
 
   if (look.shape === "panel") {
     const art = new Graphics();
+    art.tint = worn;
     g.addChild(art);
     mount(NEAR + 1);
     let shown = "";
@@ -102,6 +107,7 @@ export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, 
   if (look.shape === "fins") {
     mount(NEAR + 1);
     const lines = new Graphics();
+    lines.tint = worn;
     const glow = new Graphics();
     if (look.style === "roll-out") {
       // Folded out like a screen: leaves on a scissor frame.
