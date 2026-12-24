@@ -588,3 +588,36 @@ test("docking ports' approaches show while building and while choosing a port, a
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
   await expect(view(page)).toHaveAttribute("data-approach", "6:0");
 });
+
+test("the build menu shows each part's picture, name and what it does, with nothing cut off in a small window (#340)", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  const parts = page.locator("#modules .part, #equipment .part");
+  await expect(parts.first().locator("canvas")).toBeAttached();
+  const found = await parts.evaluateAll((buttons) =>
+    buttons.map((b) => {
+      const canvas = b.querySelector("canvas")!;
+      const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      const box = b.getBoundingClientRect();
+      const colours = new Set<number>();
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]! > 200) colours.add((pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!);
+      return {
+        id: (b as HTMLElement).dataset.id,
+        colours: colours.size,
+        does: b.querySelector(".part-does")!.textContent!.length,
+        cut: b.scrollWidth > b.clientWidth || [...b.querySelectorAll("*")].some((e) => e.getBoundingClientRect().right > box.right || e.getBoundingClientRect().bottom > box.bottom + 1),
+      };
+    }),
+  );
+  expect(found.length).toBeGreaterThan(25);
+  for (const part of found) {
+    expect(part.colours, `${part.id}'s picture`).toBeGreaterThan(5);
+    expect(part.does, `what ${part.id} does`).toBeGreaterThan(10);
+    expect(part.cut, `${part.id} cut off`).toBe(false);
+  }
+  // By keyboard, and named in full for a screen reader.
+  const lab = page.getByRole("button", { name: /^Lab Slots for lab racks/ });
+  await lab.focus();
+  await page.keyboard.press("Enter");
+  await expect(lab).toHaveAttribute("aria-pressed", "true");
+  await expect(lab).toBeInViewport();
+});

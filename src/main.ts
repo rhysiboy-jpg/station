@@ -42,7 +42,7 @@ import {
   TICKS_PER_SECOND_AT_1X,
 } from "./sim";
 import { createBanners } from "./ui/banners";
-import { buildPanel } from "./ui/buildPanel";
+import { buildPanel, drawPartPictures } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderStatus } from "./ui/hud";
 import { renderInspector, repairOf, type InspectorActions } from "./ui/inspector";
@@ -1022,6 +1022,7 @@ async function start(): Promise<void> {
   });
 
   const map = createMapView(app, origin);
+  drawPartPictures(app.renderer);
   bindPointer(app, host, origin);
   bindButtons();
   const render = (): void => {
