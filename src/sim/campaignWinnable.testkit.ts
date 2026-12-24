@@ -1206,9 +1206,9 @@ interface DifficultyRun {
  * The same autopilot on Easy or Hard (#244): chapter by chapter while it keeps going, then each chapter's pace
  * and money, for design.md. The Standard playthrough's own checks (shelters, reviews, the Escalation) are left
  * out: Easy has no world events, and Hard may not get that far. `wins` says whether this seed reaches Campaign complete;
- * a won seed then carries on into Free play (#258), and `lastsFreePlay` says whether it lasts through one era change.
+ * a won seed then carries on into Free play (#258), through one era change.
  */
-export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO", lastsFreePlay = wins): void {
+export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO"): void {
   seed = chosen;
   difficulty = level;
   orbitType = orbit;
@@ -1252,11 +1252,8 @@ export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, 
           `${DIFFICULTIES[level].name}${where}, seed ${chosen}, Free play: to orbit ${orbitOf(later).orbit}${later.abandoned ? ` (abandoned: ${JSON.stringify(later.abandonedBecause)}, after: ${report(later).news.slice(-15).map((n) => `[${(n.tick / TICKS_PER_ORBIT).toFixed(1)}] ${n.text}`).join(" | ")}; spares ${later.campaign?.cargo.spares?.toFixed(0)}; money by orbit ${money6.slice(-12).join(" ")})` : ""}; ` +
             `met ${met.map((a) => `${a.id} at orbit ${a.orbit}`).join(", ") || "none"}; the next era began at orbit ${watchFree.changedAt}; ${watchFree.steps.join("; ")}.`,
         );
-        // A won seed whose Free play doesn't last says why in its file's header.
-        if (lastsFreePlay) {
-          expect(later.abandoned).toBe(false);
-          expect(watchFree.changedAt).toBeDefined();
-        }
+        expect(later.abandoned).toBe(false);
+        expect(watchFree.changedAt).toBeDefined();
         reloads(later);
       }
     });

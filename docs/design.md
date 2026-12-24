@@ -222,6 +222,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-17 | orbit 80 | $79.1M | shelter, patches and shielding (#219): sheltering crew come back only through open hatches, a patch closes the leak it was paid for, and visitors don't shape the front. Every seed moves from chapter 3: seed 1 ends chapter 5 by orbit 217 with $101.9M, seed 2 by 206 with $181.9M, seed 3 by 218 with $119.5M (was 230 with $90.4M) |
 | 2026-12-17 | orbit 78 | $59.0M | experiments' own results (#220): each passed experiment sends its own data, ahead of stored data, so research takes longer to deliver and every seed moves from chapter 1. Seed 3's chapter 5 took 116 orbits: after the Breakthrough the board offered almost no research and interest slid from 81 to 46. The autopilot now takes another programme's first step for interest once the Breakthrough is in, as a player chasing the last milestone would, and seed 3 ends chapter 5 by orbit 233 (63 orbits) |
 | 2026-12-17 | orbit 64 | $38.6M | contract pay (#222): rush and controversial offers scale their fee, bonus and complication pay and keep the $5M cap on work already done, and generated sponsors no longer share names with the story's. Every seed moves; seed 1 reaches chapter 3 by orbit 64 and then waited 6 orbits for the crossing with only payload work on the board. The autopilot now hosts a payload that asks only for power and a link before the crossing, and every seed ends chapter 5 sooner: seed 1 by orbit 200 with $95.2M, seed 2 by 208 with $67.6M, seed 3 by 214 with $142.6M |
+| 2026-12-24 | orbit 64 | $38.6M | the code review's fixes (#312 to #315) and the autopilot's new habits (#314, below): sponsors' launches wait out a stand-down. Every seed moves from chapter 4: seed 1 ends chapter 5 by orbit 203 with $112.9M, seed 2 by 222 with $229.1M, seed 3 by 224 with $296.0M |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
@@ -230,8 +231,8 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
 | 2. Science station | 57, 27, wait 4: 33 min | 68, 35, wait 5: 42 min | 71, 34, wait 5: 41 min |
 | 3. Open for business | 49, 29, wait 3: 33 min | 49, 31, wait 3: 35 min | 50, 35, wait 3: 38 min |
-| 4. Keep it running | 42, 29, wait 3: 32 min | 41, 34, wait 1: 35 min | 42, 32, wait 2: 34 min |
-| 5. Breakthroughs | 45, 34, wait 1: 36 min | 43, 33, wait 3: 35 min | 44, 29, wait 5: 32 min |
+| 4. Keep it running | 42, 30, wait 3: 32 min | 41, 33, wait 2: 35 min | 42, 31, wait 2: 33 min |
+| 5. Breakthroughs | 48, 35, wait 2: 38 min | 57, 37, wait 4: 41 min | 54, 37, wait 4: 40 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -239,11 +240,11 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1 | orbit 64, $38.6M | 113, $44.5M | 155, $166.8M | 200, $95.2M |
-| 2 | orbit 75, $91.7M | 124, $223.6M | 165, $168.4M | 208, $67.6M |
-| 3 | orbit 78, $64.9M | 128, $275.1M | 170, $406.4M | 214, $142.6M |
+| 1 | orbit 64, $38.6M | 113, $44.5M | 155, $224.0M | 203, $112.9M |
+| 2 | orbit 75, $91.7M | 124, $223.6M | 165, $226.9M | 222, $229.1M |
+| 3 | orbit 78, $64.9M | 128, $275.1M | 170, $454.4M | 224, $296.0M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of #222.) Seed 2 runs richest from chapter 3 on. Five autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of 2026-12-24.) Seed 3 runs richest from chapter 3 on. Five autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
@@ -795,19 +796,19 @@ Easy keeps the chapters' teaching events, the first leak and the first fire, so 
 
 **The tuning pass.** The autopilot takes a difficulty and plays Easy and Hard on the three seeds as six more slow tests. First runs, with Hard at 0.85 funding, 1.25 launch prices, 200 ticks of grace and 5 to 7 strikes a pass, abandoned every Hard seed, in chapters 3 and 4, for water or air pressure: on Hard a module that goes offline cuts its networks, and the autopilot's habit of sealing a leaking module off behind its hatches let it bleed to red alone. Hard's numbers were eased to those above, and the autopilot learned two things a Hard player would: patch a small leak with the hatches open, the whole station's air buying the time; and, in chapter 6, order the Workshop and its cooling truss in the same window, docking the truss beyond the Workshop. Docked at the end of the chain past life support, the Greenhouse and Workshop make 6.3 kW that can't flow back up through life support's 6 kW connections, so life support overheated and, offline on Hard, could never cool. Standard's autopilot is untouched.
 
-Results (orbit each chapter was done by, money then and public interest):
+Results (orbit each chapter was done by, money then and public interest), as of 2026-12-24:
 
 | | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
 |---|---|---|---|---|---|
-| Easy, seed 1 | 75, $270.6M, 87 | 124, $582.5M | 166, $655.9M | 210, $1300.2M | **254**, $926.3M |
-| Easy, seed 2 | 44, $69.1M, 79 | 93, $337.9M | 134, $472.2M | 177, $990.0M | **220**, $657.7M |
-| Easy, seed 3 | 69, $71.8M, 79 | 118, $198.9M | 161, $233.9M | 224, $837.1M | **269**, $551.7M |
-| Standard, seeds 1, 2, 3 | unchanged from #243 | | | | **244** ($108.0M), **258** ($20.2M), **258** ($8.0M) |
-| Hard, seed 1 | 78, $125.0M, 76 | 127, $343.7M | 169, $292.6M | 212, $734.4M | **257**, $58.1M |
-| Hard, seed 2 | 101, $75.7M, 72 | 150, $55.0M | 191, $18.3M | abandoned at orbit 208 for air pressure, before a Breakthrough | |
-| Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $219.1M | 233, $605.3M | **278**, $62.1M |
+| Easy, seed 1 | 75, $270.6M, 87 | 124, $582.5M | 166, $710.4M | 211, $1333.0M | **254**, $1069.1M |
+| Easy, seed 2 | 44, $69.1M, 79 | 93, $337.9M | 134, $532.5M | 177, $1153.8M | **220**, $851.1M |
+| Easy, seed 3 | 69, $71.8M, 79 | 118, $198.9M | 161, $247.9M | 304, $1195.0M | **348**, $878.4M |
+| Standard, seeds 1, 2, 3 | see above | | | | **246** ($53.0M), **268** ($243.6M), **268** ($150.0M) |
+| Hard, seed 1 | 78, $125.0M, 76 | 127, $343.7M | 169, $332.2M | 211, $707.4M | **254**, $17.3M |
+| Hard, seed 2 | 101, $75.7M, 72 | 150, $55.0M | 191, $33.3M | abandoned at orbit 251 for air pressure, before a Breakthrough | |
+| Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $247.2M | 237, $700.0M | **281**, $38.1M |
 
-Easy is won on all three seeds, from 38 orbits sooner than Standard to 11 later (the autopilot's pace is set by milestones, not money), with $550M to $930M to spare at the end (Standard: $8M to $108M); Hard on two of three, 13 to 20 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) came after, in #248.
+Easy is won on all three seeds, from 48 orbits sooner than Standard to 80 later (the autopilot's pace is set by milestones, not money; on seed 3 its Long run missed its quality bar twice, and the programme starts again each time), with $850M to $1,070M to spare at the end (Standard: $53M to $244M); Hard on two of three, 8 to 13 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) came after, in #248.
 
 Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a campaign has been completed (until then the choice is shown locked and says why); the campaign keeps its orbit, saves it and shows it in the mode label, and Campaign complete keeps a separate personal best for it. Every number an orbit changes is in `ORBITS`, as a multiplier against low Earth orbit, which is all ones and today's values. As tuned: launches cost twice as much (the design said 3 times; at 3 the autopilot's lab, $410M with its carrier, took chapter 2 to 200 to 280 orbits, so launches were softened to 2), windows come every 8 orbits, twice the starting money, no Eclipse ("Always in sunlight"), radiators reject four fifths as much (the design said two thirds; see below), Fatigue comes 1.5 times as fast, half the paced debris and crossing strikes, a Host contract's guests wait for the longer window, and **Relay contracts** (a Telecom sponsor's commercial service, chapter 1 on) pay for a run of orbits with antenna downlink kept spare. The chapter 1 briefing adds a paragraph on the orbit.
 
@@ -815,11 +816,11 @@ Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a c
 
 | Geostationary, Standard | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
 |---|---|---|---|---|---|
-| Seed 1 | 107, $82.0M, 81 | 159, $142.8M | 200, $157.7M, 34 | abandoned at orbit 396 for CO2 | |
-| Seed 2 | 115, $47.9M, 73 | 235, $127.4M | 276, $250.2M | 323, $600.5M | **386**, $51.4M |
-| Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $326.5M | 318, $752.6M | **378**, $22.4M |
+| Seed 1 | 107, $82.0M, 81 | 159, $142.8M | 200, $157.7M, 34 | 265, $570.9M | abandoned at orbit 377 for CO2 |
+| Seed 2 | 115, $47.9M, 73 | 235, $127.4M | 276, $250.2M | 323, $600.5M | **378**, $143.2M |
+| Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $312.7M | 297, $722.9M | **354**, $1.4M |
 
-Geostationary takes 120 to 140 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
+Geostationary takes 86 to 110 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
 
 Built (#248): **Hard's single save**, as part of rule R26 (`singleSave` in `DIFFICULTIES`, Hard only). A Hard campaign's one autosave is overwritten as it plays: it keeps no save from each chapter's start and no backups of recent orbits, and starting one clears an earlier campaign's. Abandoned, it says the campaign is over and offers nothing to go back to; a reload shows the abandoned station. Export is off until Campaign complete, its button saying why, so no copy can be kept to go back to either; Import still loads a file over it once the player confirms. New campaign's Hard choice says so, the mode label adds "one save", and Free play keeps the same save. Easy, Standard and the sandbox keep their chapter saves, backups and Export.
 
@@ -881,27 +882,27 @@ Built (#252 to #257), and decided while building:
 - **The Deep-space dish** (#256, rule R32) goes on a flank face only. In the sandbox, or before an attitude is set, any face will do. A manoeuvre that turns it to the front or rear stops it, as does having no radiator on its module. The Aster Accord halves it. **Firehose** asks for 200 GB within 10 orbits, not 500: a dish alone sends about 300 GB in 10 orbits, and the station's other downlink can't make up the rest.
 - **The Spaceport** (#257, rule R33) has two module ports at opposite corners, north and south, with its four docking ports on its flanks. With one module port, only the one module it joined could hold its visitors' beds, and no module has 8. It sits in line: station, Spaceport, then a module of its own for its visitors. Tourists arrive in one spacecraft, up to 8 aboard.
 
-Built (#258): **Free play proven.** The playthrough carries on past Campaign complete until one era has ended and another begun and an Ambition is met, at most 140 orbits. The Free play autopilot keeps chapter 6's player and develops the Exercise kit. It buys spare parts from Earth only below 60 (a large patch's worth), and services nothing below that, keeping them for leaks. Without that, the self-sufficient station ran its parts down on services, a leak went unpatched, and it was abandoned about 70 orbits in. Easy, Hard and geostationary won seeds carry on through one era change too. Results on 2026-12-19, with Even hand held for 20 orbits:
+Built (#258): **Free play proven.** The playthrough carries on past Campaign complete until one era has ended and another begun and an Ambition is met, at most 140 orbits. The Free play autopilot keeps chapter 6's player and develops the Exercise kit. It buys spare parts from Earth only below 60 (a large patch's worth), and services nothing below that, keeping them for leaks. Without that, the self-sufficient station ran its parts down on services, a leak went unpatched, and it was abandoned about 70 orbits in. Easy, Hard and geostationary won seeds carry on through one era change too. Results as of 2026-12-24, with Even hand held for 20 orbits:
 
 | Run | Campaign complete | Free play to | Ambitions met (orbit) | Next era began |
 |---|---|---|---|---|
-| Standard, seed 1 | 243 | 321 | Even hand (263) | 320 |
-| Standard, seed 2 | 257 | 335 | Even hand (322) | 334 |
-| Standard, seed 3 | 257 | 326 | Even hand (311) | 325 |
-| Easy, seed 1 | 254 | 331 | Well rested (326) | 330 |
-| Easy, seed 2 | 220 | 297 | Even hand (257), Well rested (294) | 296 |
-| Easy, seed 3 | 269 | 337 | Even hand (288) | 336 |
-| Hard, seed 1 | 257 | abandoned at 319 (air pressure) | none | |
-| Hard, seed 3 | 278 | 346 | Even hand (318) | 345 |
-| Geostationary, seed 2 | 386 | 463 | Even hand (405) | 462 |
-| Geostationary, seed 3 | 378 | 446 | Even hand (397) | 445 |
+| Standard, seed 1 | 245 | 323 | Even hand (283) | 322 |
+| Standard, seed 2 | 267 | 345 | Even hand (312) | 344 |
+| Standard, seed 3 | 267 | 345 | Even hand (344) | 335 |
+| Easy, seed 1 | 254 | 331 | Well rested (328) | 330 |
+| Easy, seed 2 | 220 | 297 | Even hand (239), Well rested (294) | 296 |
+| Easy, seed 3 | 348 | 416 | Even hand (367) | 415 |
+| Hard, seed 1 | 254 | 331 | Even hand (318) | 330 |
+| Hard, seed 3 | 281 | 349 | Even hand (307) | 348 |
+| Geostationary, seed 2 | 378 | 455 | Even hand (397) | 454 |
+| Geostationary, seed 3 | 354 | 422 | none | 421 |
 
 What the runs show, for tuning:
 
-- **Even hand came first, on every run, so it's now held for 20 orbits, not 10.** Both blocs already trust the station by chapter 6's end. Held for 10 it was met 9 to 68 orbits into Free play; held for 20 it's met 19 to 65 orbits in, and Easy seed 1 met Well rested first. The table is from the 20-orbit runs.
+- **Even hand came first on every run at first, so it's now held for 20 orbits, not 10.** Both blocs already trust the station by chapter 6's end. Held for 10 it was met 9 to 68 orbits into Free play; held for 20 it's met 19 to 77 orbits in, Easy seed 1 meets Well rested first, and geostationary seed 3 meets none before the next era. The table is from the 20-orbit runs.
 - **Cut the cord takes a quiet station.** Buying spare parts restarts the run, so the autopilot gets 2 to 70 orbits of it, never 100.
-- **The Exercise kit has no home on the chapter 6 station.** Its only free slots are in or joined to the lab, where a kit's shaking would disturb experiments, so the autopilot develops it but fits none. A player would build a module for it; the autopilot doesn't. Well rested was met only on Easy, where fatigue comes later.
-- **Hard, seed 1 wins the campaign but doesn't last in Free play.** A debris season's leaks outrun its spare parts and money (about $20M), and it's abandoned for air pressure about 75 orbits in. Its file's header says so. Nothing was tuned for it: Hard is meant to be able to end like this.
+- **The Exercise kit has no home on the chapter 6 station.** Its only free slots are in or joined to the lab, where a kit's shaking would disturb experiments, so in low Earth orbit the autopilot develops it but fits none. A player would build a module for it; the autopilot doesn't. Well rested was met only on Easy, where fatigue comes later.
+- **Hard, seed 1 now lasts in Free play.** Until 2026-12-24 a debris season's leaks outran its spare parts and money, and it was abandoned for air pressure about 75 orbits in. Nothing was tuned for it: Hard is still meant to be able to end like that.
 - **No capstone was built by the autopilot.** Their prices ($120M to $250M) sit above what the chapter 6 station keeps once it's paying its way, so they're a player's long plan, as intended.
 
 ## Deferred
