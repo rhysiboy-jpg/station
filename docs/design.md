@@ -250,6 +250,8 @@ Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Fig
 - **A payload that needs only power and a link, before the crossing (#222).** Seed 1 met chapter 3's other milestones early and waited 6 orbits for the crossing, with only payload work on the board. A payload asking for power and a link is safe to host through debris; one asking for cooling still waits.
 - **Another programme's first step after the Breakthrough (#220).** With each experiment's results its own to send, seed 3 reached the Breakthrough at lower interest and then found almost no research on the board, so interest faded away from 80 for 75 orbits while another bloc's first step sat there.
 - **Experiments beside the Breakthrough.** The limit of two experiments counted the Breakthrough's steps, so seed 3's lab ran too few interest-paying experiments and interest held at 80 for 4 orbits, one short.
+- **No visitors or payloads while launches are held (#314).** A sponsor's launch now waits out a stand-down, so every such contract taken during one came in the same window, wanting the same docking port, and filled the contract slots until then.
+- **Another programme's next steps too (#314).** After the Breakthrough it took only another programme's first step, and on seed 3 then sat 6 orbits with nothing to decide while the second was on the board. It takes each step up to the Long run.
 
 Seeds 4 and 5 still lose: seed 4 ends chapter 4 at −$3.7M and is abandoned in chapter 5, and seed 5 ends chapter 2 at −$0.2M and is abandoned in chapter 3.
 
