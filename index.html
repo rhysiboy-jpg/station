@@ -19,6 +19,7 @@
         <div class="mission" id="mission"></div>
         <h2>Station</h2>
         <div class="list">
+          <button type="button" id="open-camera" title="Your station in 3D, for taking pictures. The game pauses, and nothing you change there affects it.">Camera mode…</button>
           <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
             Difficulty
             <select id="difficulty">
@@ -306,6 +307,36 @@
         <button type="button" id="patch-cancel">Cancel</button>
       </div>
     </div>
+    <!-- Camera mode (#342): the station in 3D, over everything else. Its canvas is added when it opens. -->
+    <section class="camera-mode" id="camera-mode" role="dialog" aria-modal="true" aria-labelledby="camera-title" hidden>
+      <p class="camera-loading" id="camera-loading" role="status"></p>
+      <div class="panel camera-panel" id="camera-panel">
+        <h2 id="camera-title">Camera mode</h2>
+        <p class="small">Drag to look round. Right-drag, or drag with Shift, to move. Scroll to zoom. On a touch screen: one finger looks round, two move, zoom and tilt.</p>
+        <div class="camera-moves" role="group" aria-label="Camera">
+          <span>Look</span>
+          <button type="button" data-camera="look-left" aria-label="Look from further left" title="Left arrow">←</button>
+          <button type="button" data-camera="look-right" aria-label="Look from further right" title="Right arrow">→</button>
+          <button type="button" data-camera="look-up" aria-label="Look from higher" title="Up arrow">↑</button>
+          <button type="button" data-camera="look-down" aria-label="Look from lower" title="Down arrow">↓</button>
+          <span>Move</span>
+          <button type="button" data-camera="move-left" aria-label="Move left" title="A">←</button>
+          <button type="button" data-camera="move-right" aria-label="Move right" title="D">→</button>
+          <button type="button" data-camera="move-up" aria-label="Move up" title="W">↑</button>
+          <button type="button" data-camera="move-down" aria-label="Move down" title="S">↓</button>
+          <span>Zoom</span>
+          <button type="button" data-camera="zoom-in" aria-label="Zoom in" title="+">+</button>
+          <button type="button" data-camera="zoom-out" aria-label="Zoom out" title="−">−</button>
+          <span class="camera-tilt">Tilt</span>
+          <button type="button" data-camera="tilt-left" aria-label="Tilt left" title="Q">↶</button>
+          <button type="button" data-camera="tilt-right" aria-label="Tilt right" title="E">↷</button>
+        </div>
+        <div class="list">
+          <button type="button" data-camera="reset">Reset the camera <kbd>R</kbd></button>
+          <button type="button" data-camera="close">Back to the game <kbd>Esc</kbd></button>
+        </div>
+      </div>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

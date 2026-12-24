@@ -70,6 +70,7 @@ import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
 import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
+import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
@@ -1043,6 +1044,8 @@ async function start(): Promise<void> {
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
     time.frame(station);
     syncSpeed();
+    // Camera mode covers the game (#342): nothing under it needs drawing.
+    if (cameraMode.isOpen()) return;
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
     const nextDock = time.decisions.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
     if (nextDock && !dockPopup.isOpen() && station.campaign && !popupPlaceTaken("dock")) {
@@ -1262,6 +1265,23 @@ const missionPatch = bindMissionPatch({
   },
   opened: () => time.popupOpened("patch"),
   closed: () => time.popupClosed("patch"),
+});
+const cameraMode = bindCameraMode({
+  current: () => station,
+  earthDetail: () => earthDetail,
+  refusal: () => {
+    const asked = time.waiting() || dockPopup.isOpen() || crewPopup.isOpen() || time.decisions.facing(waitingDecisions(station)).length > 0;
+    return asked ? "something is waiting for your answer. Answer it, or put it off, first." : null;
+  },
+  opened: () => {
+    time.popupOpened("camera");
+    syncSpeed();
+  },
+  closed: () => {
+    time.popupClosed("camera");
+    dirty = true;
+  },
+  say,
 });
 const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });
 

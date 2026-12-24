@@ -1,0 +1,101 @@
+// Where Camera mode looks from (#342): a point it looks at, the way round it and above it, how far off, and how
+// far it is tilted. Pure: each move gives a new viewpoint, kept clear of the station and of Earth.
+import { footprintSpan, type CameraPlan } from "./cameraPlan";
+
+export interface Viewpoint {
+  /** What it looks at, in the plan's units from the station's middle: x across, y up, z down the grid. */
+  target: { x: number; y: number; z: number };
+  /** Which way round, in radians: 0 looks up the grid, and more goes anticlockwise seen from above. */
+  round: number;
+  /** How far above the station it looks from, in radians: below 0, from underneath. */
+  above: number;
+  distance: number;
+  /** How far the camera is tilted, in radians, clockwise. */
+  tilt: number;
+}
+
+/** The camera's angle of view from top to bottom, in degrees. */
+export const FIELD_OF_VIEW = 40;
+const CLOSEST = 1.6;
+/** Never quite straight up or down, where round has no meaning. */
+const STEEPEST = (88 * Math.PI) / 180;
+/** Room kept between the camera and a hull. */
+const CLEAR = 0.35;
+
+/** How far below the station Earth's surface is: further for a bigger station, so it never looks tiny beside it. */
+export const earthBelow = (plan: Pick<CameraPlan, "radius">): number => Math.max(34, plan.radius * 3);
+const furthest = (plan: CameraPlan): number => Math.max(16, plan.radius * 4);
+
+/** The first view of a station, and what Reset goes back to: all of it, from above and to one side. */
+export function firstView(plan: CameraPlan): Viewpoint {
+  const distance = Math.max(5, (plan.radius * 0.72) / Math.tan((FIELD_OF_VIEW * Math.PI) / 360) + 1);
+  return kept({ target: { x: 0, y: 0, z: 0 }, round: 0.62, above: 0.42, distance, tilt: 0 }, plan);
+}
+
+/** Where the camera is, from the station's middle. */
+export function eyeOf({ target, round, above, distance }: Viewpoint): { x: number; y: number; z: number } {
+  return {
+    x: target.x + Math.sin(round) * Math.cos(above) * distance,
+    y: target.y + Math.sin(above) * distance,
+    z: target.z + Math.cos(round) * Math.cos(above) * distance,
+  };
+}
+
+/** Looks round: `across` and `up` in radians. */
+export const lookedRound = (v: Viewpoint, across: number, up: number, plan: CameraPlan): Viewpoint => kept({ ...v, round: v.round + across, above: v.above + up }, plan);
+
+/** Moves sideways and up in the picture, by shares of its height, at any zoom. */
+export function moved(v: Viewpoint, right: number, up: number, plan: CameraPlan): Viewpoint {
+  const size = 2 * v.distance * Math.tan((FIELD_OF_VIEW * Math.PI) / 360);
+  // Right and up as the tilted camera sees them.
+  const [c, s] = [Math.cos(v.tilt), Math.sin(v.tilt)];
+  const [r, u] = [(right * c + up * s) * size, (up * c - right * s) * size];
+  const { round, above, target } = v;
+  return kept(
+    {
+      ...v,
+      target: {
+        x: target.x + r * Math.cos(round) - u * Math.sin(round) * Math.sin(above),
+        y: target.y + u * Math.cos(above),
+        z: target.z - r * Math.sin(round) - u * Math.cos(round) * Math.sin(above),
+      },
+    },
+    plan,
+  );
+}
+
+/** Zooms: a factor over 1 comes closer. */
+export const zoomed = (v: Viewpoint, factor: number, plan: CameraPlan): Viewpoint => kept({ ...v, distance: v.distance / factor }, plan);
+
+/** Tilts the camera, in radians clockwise, all the way round if wanted. */
+export function tilted(v: Viewpoint, by: number, plan: CameraPlan): Viewpoint {
+  const turn = 2 * Math.PI;
+  const tilt = (((v.tilt + by + Math.PI) % turn) + turn) % turn;
+  return kept({ ...v, tilt: tilt - Math.PI }, plan);
+}
+
+const within = (n: number, least: number, most: number): number => Math.min(most, Math.max(least, n));
+
+/** Whether a point is inside a module, or too near it. */
+function inside(at: { x: number; y: number; z: number }, plan: CameraPlan): boolean {
+  const [x, z] = [at.x + plan.centre.x, at.z + plan.centre.z];
+  return plan.modules.some((m) => {
+    const span = footprintSpan(m);
+    return Math.abs(at.y) < m.reach + CLEAR && x > span.x[0] - CLEAR && x < span.x[1] + CLEAR && z > span.z[0] - CLEAR && z < span.z[1] + CLEAR;
+  });
+}
+
+/** Kept in range: near the station, but out of it, and above Earth. */
+function kept(v: Viewpoint, plan: CameraPlan): Viewpoint {
+  const room = plan.radius + 2;
+  const target = { x: within(v.target.x, -room, room), y: within(v.target.y, -room, room), z: within(v.target.z, -room, room) };
+  const most = furthest(plan);
+  let distance = within(v.distance, CLOSEST, most);
+  const safe = (d: number): Viewpoint => {
+    // From underneath, no lower than part of the way down to Earth.
+    const lowest = Math.asin(within((-0.6 * earthBelow(plan) - target.y) / d, -1, 1));
+    return { target, round: v.round, above: within(v.above, Math.max(-STEEPEST, lowest), STEEPEST), distance: d, tilt: v.tilt };
+  };
+  while (distance < most && inside(eyeOf(safe(distance)), plan)) distance = Math.min(most, distance + 0.1);
+  return safe(distance);
+}

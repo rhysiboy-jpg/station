@@ -1,0 +1,135 @@
+// Camera mode (#342): the station in 3D, over the paused game.
+import type { Page } from "@playwright/test";
+import { expect, importSave, load, menu, pressed, test } from "./helpers";
+import { newCrewDocked, sleepStudyRunning } from "./scenarios";
+
+const camera = (page: Page) => page.getByRole("dialog", { name: "Camera mode" });
+async function open(page: Page): Promise<void> {
+  await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+  await expect(camera(page)).toBeVisible();
+  await expect(page.locator("#camera-mode")).toHaveAttribute("data-earth", "ready", { timeout: 30_000 });
+}
+/** The picture as it is now, clear of the panel. */
+async function shot(page: Page): Promise<string> {
+  // Two frames, so that the last move has been drawn.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  return (await page.screenshot({ clip: { x: 0, y: 100, width: 1100, height: 700 } })).toString("base64");
+}
+/** Does something, and says whether the picture is different after it. */
+async function changes(page: Page, act: () => Promise<unknown>): Promise<boolean> {
+  const before = await shot(page);
+  await act();
+  return (await shot(page)) !== before;
+}
+/** The game as it is now, saved the way leaving the page saves it: the autosave alone can be 5 seconds old. */
+const saved = (page: Page) =>
+  page.evaluate(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    return localStorage.getItem("orbitwright.autosave");
+  });
+
+test("it opens over the game, moves by mouse, keyboard and buttons, and leaves the game as it was", async ({ page }) => {
+  await page.locator('[data-speed="0"]').click();
+  await pressed(page, 0);
+  // The last step worked out before the pause has arrived.
+  await page.waitForTimeout(300);
+  const zoom = () => page.evaluate(() => localStorage.getItem("orbitwright.zoom"));
+  const [save, zoomed] = [await saved(page), await zoom()];
+  await open(page);
+  const first = await shot(page);
+
+  await page.mouse.move(500, 450);
+  expect(await changes(page, async () => {
+    await page.mouse.down();
+    await page.mouse.move(620, 420, { steps: 4 });
+    await page.mouse.up();
+  })).toBe(true);
+  expect(await changes(page, async () => {
+    await page.mouse.down({ button: "right" });
+    await page.mouse.move(560, 460, { steps: 4 });
+    await page.mouse.up({ button: "right" });
+  })).toBe(true);
+  expect(await changes(page, () => page.mouse.wheel(0, -300))).toBe(true);
+  for (const key of ["ArrowLeft", "ArrowUp", "d", "w", "-", "e"]) expect(await changes(page, () => page.keyboard.press(key)), key).toBe(true);
+  for (const name of ["Look from further left", "Move up", "Zoom in", "Tilt left"]) expect(await changes(page, () => camera(page).getByRole("button", { name }).click()), name).toBe(true);
+  // Reset goes back to the first picture.
+  await camera(page).getByRole("button", { name: /^Reset the camera/ }).click();
+  expect(await shot(page)).toBe(first);
+
+  // The game's own keys and buttons rest while it's open.
+  await page.keyboard.press("p");
+  await page.keyboard.press("Escape");
+  await expect(camera(page)).toBeHidden();
+  await expect(page.locator('#overlays [aria-pressed="true"]')).toHaveCount(0);
+  await expect(page.locator("#camera-mode canvas")).toHaveCount(0);
+  await pressed(page, 0);
+  expect(await zoom()).toBe(zoomed);
+  expect(await saved(page)).toBe(save);
+});
+
+test("the game pauses while it's open, and the earlier speed comes back", async ({ page }) => {
+  await page.locator('[data-speed="3"]').click();
+  await open(page);
+  await pressed(page, 0);
+  const tick = () => page.locator("#view").getAttribute("data-tick");
+  const at = await tick();
+  await page.waitForTimeout(500);
+  expect(await tick()).toBe(at);
+  await camera(page).getByRole("button", { name: /^Back to the game/ }).click();
+  await pressed(page, 3);
+  await expect.poll(tick).not.toBe(at);
+});
+
+test("the 3D code downloads only when it first opens", async ({ page }) => {
+  const scripts = await page.evaluate(async () => {
+    const urls = performance.getEntriesByType("resource").map((r) => r.name).filter((n) => n.endsWith(".js"));
+    return Promise.all(urls.map(async (u) => [u, (await (await fetch(u)).text()).includes("THREE.WebGLRenderer")] as const));
+  });
+  expect(scripts.length).toBeGreaterThan(0);
+  expect(scripts.filter(([, three]) => three)).toEqual([]);
+  const asked = page.waitForRequest(/cameraView.*\.js/);
+  await open(page);
+  await asked;
+});
+
+test("if its files can't be downloaded, the player is told and the game carries on", async ({ page }) => {
+  await page.route(/cameraView.*\.js/, (route) => route.abort());
+  await page.locator('[data-speed="3"]').click();
+  await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+  await expect(page.locator("#message")).toContainText("Camera mode couldn't start");
+  await expect(camera(page)).toBeHidden();
+  await pressed(page, 3);
+});
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+  test("one finger looks round, and two move and zoom", async ({ page }) => {
+    await open(page);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...at: [number, number][]) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: at.map(([x, y], id) => ({ x, y, id })) });
+    expect(await changes(page, async () => {
+      await touch("touchStart", [400, 400]);
+      await touch("touchMove", [480, 430]);
+      await touch("touchEnd");
+    })).toBe(true);
+    expect(await changes(page, async () => {
+      await touch("touchStart", [400, 400], [600, 400]);
+      await touch("touchMove", [300, 400], [700, 420]);
+      await touch("touchEnd");
+    })).toBe(true);
+  });
+});
+
+test.describe("in a campaign", () => {
+  test.use({ start: "start screen" });
+  test("it opens, but not while something waits for an answer", async ({ page }) => {
+    await load(page, sleepStudyRunning(10), "study.json");
+    await open(page);
+    await page.keyboard.press("Escape");
+    await importSave(page, newCrewDocked(), "docked.json");
+    await expect(page.locator("#crew-popup")).toBeVisible();
+    await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+    await expect(page.locator("#message")).toContainText("Can't open camera mode");
+    await expect(camera(page)).toBeHidden();
+  });
+});

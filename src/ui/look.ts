@@ -1,7 +1,7 @@
 // The Look settings (#267): how the game is drawn, Illustrated or Schematic,
 // whether every module's name always shows (#330), and how much detail Earth is drawn with (#288). Per-browser conveniences like Show hints,
 // so they live in local storage, never in saves.
-import type { EarthDetail } from "../view/backdropView";
+import type { EarthDetail } from "../view/earthPictures";
 import { readStored, writeStored } from "./browserStore";
 
 export type Look = "illustrated" | "schematic";
