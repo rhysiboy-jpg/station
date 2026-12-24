@@ -219,6 +219,9 @@ function canMeet(station: Station, k: Contract): boolean {
   if (station.orbit === "GEO" && k.host?.kind === "visitors") return false;
   // In chapter 6 a docking port is kept free for the Harvester (#242): no visitors or payloads.
   if (k.host && report(station).chapter >= 6) return false;
+  // While launches are held, a sponsor's waits too (#314): its contract would fill a slot for orbits, and every one
+  // taken would arrive in the same window, wanting the same docking port.
+  if (k.host && grounded(station)) return false;
   // Once interest is a milestone (chapter 4 on), work the news would be unkind about isn't worth its pay.
   if (k.controversial && report(station).chapter >= 4) return false;
   if (k.kind === "research") {
@@ -662,11 +665,11 @@ function decide5(station: Station): Station {
     if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
     s = next;
   }
-  // After the Breakthrough, with interest still to hold at 80, any programme's first step is research that pays
-  // interest, as a player chasing the last milestone would take, though it strains Aster's sponsors (#220).
+  // After the Breakthrough, with interest still to hold at 80, another programme's steps, up to its Long run, are
+  // research that pays interest, as a player chasing the last milestone would take, though it strains Aster's sponsors (#220).
   if (s.campaign?.breakthrough?.delivered.length && !report(s).milestones.every((m) => m.met) && !report(s).contracts.some((k) => k.contract.breakthrough)) {
-    const first = report(s).board.find((o) => o.contract.breakthrough?.step === 0 && offerNeeds(s, o.contract).every((n) => n.met));
-    if (first) s = tryRun(s, { type: "accept-contract", offerId: first.offerId });
+    const next = report(s).board.find((o) => o.contract.breakthrough && !o.contract.experiment?.longRun && offerNeeds(s, o.contract).every((n) => n.met));
+    if (next) s = tryRun(s, { type: "accept-contract", offerId: next.offerId });
   }
   // The programme's step goes in a rack first, and the Long run is never paused: it runs through eclipse.
   const step = report(s).contracts.find((k) => k.contract.breakthrough && k.experiment && !k.experiment.rack && k.experiment.stage !== "sending");
