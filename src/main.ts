@@ -514,6 +514,10 @@ async function start(): Promise<void> {
     resolution: window.devicePixelRatio || 1,
   });
   host.appendChild(app.canvas);
+  // Pixi draws the scene every frame by itself. The ticker below draws it only when it has changed (#317).
+  app.ticker.remove(app.render, app);
+  /** Something in the scene has changed since it was last drawn. */
+  let sceneChanged = true;
   app.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
   const scene = new Container();
@@ -583,6 +587,7 @@ async function start(): Promise<void> {
 
   /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
   const animateView = (): void => {
+    sceneChanged = true;
     if (fading && drawn) {
       const t = Math.min(1, (performance.now() - fading.start) / fading.ms);
       fading.from.drawing.layer.alpha = 1 - t;
@@ -608,6 +613,7 @@ async function start(): Promise<void> {
 
   /** The canvas: grid, station and what follows the pointer. */
   const renderView = (): void => {
+    sceneChanged = true;
     // How many times the view has been worked out (#228): tests read it to see a pulse doesn't.
     view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
     const { width, height } = app.screen;
@@ -974,6 +980,12 @@ async function start(): Promise<void> {
     else if (moved) renderView();
     // Free docking ports and red modules pulse: animate the drawing in place (#228).
     else if (spacecraftWaiting() || anyRed(station) || fading || leaving || (time.speed() > 0 && (drawn?.drawing.moving || (drawn?.illustrated && damageShown().strike)))) animateView();
+    if (sceneChanged) app.render();
+    sceneChanged = false;
+  });
+  // The browser gave the graphics card's memory back: what was on screen has gone.
+  app.canvas.addEventListener("webglcontextrestored", () => {
+    dirty = true;
   });
   app.renderer.on("resize", () => {
     dirty = true;
