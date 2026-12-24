@@ -1,8 +1,9 @@
 // What Camera mode's picture is set in: which place on Earth is under the station (#344), where the sun is
-// (#345) and how the stars look (#346). It starts as things really are, and the player can change it for the picture only: it's never saved. Pure: each change gives
+// (#345), how the stars look (#346) and who is outside (#347). It starts as things really are, and the player can change it for the picture only: it's never saved. Pure: each change gives
 // a new scene, and the drawing (cameraView.ts) only reads it.
 import { dayTicks, TICKS_PER_ORBIT, type OrbitType, type Station } from "../sim";
 import { backdropOf, GEO_LONGITUDE, GEO_STARLIGHT, orbitFrame, skyAngle, SWEEP, type Vec3 } from "./backdrop";
+import type { Astronaut } from "./cameraAstronauts";
 import type { Viewpoint } from "./viewpoint";
 
 /**
@@ -24,6 +25,9 @@ export interface CameraScene {
   stars: Stars;
   /** How far Earth has turned against the stars, in radians: the stars are where they'd really be over the place below. */
   sky: number;
+  astronauts: Astronaut[];
+  /** The astronaut the controls are for, marked in the picture. */
+  chosen: number | null;
 }
 
 export interface Stars {
@@ -80,7 +84,7 @@ function here(station: Pick<Station, "orbit" | "tick">): CameraScene["earth"] {
 }
 
 /** The scene camera mode opens on: the station's real place and light. */
-export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station), stars: REAL_STARS, sky: skyAngle(station.orbit, station.tick / TICKS_PER_ORBIT) });
+export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station), stars: REAL_STARS, sky: skyAngle(station.orbit, station.tick / TICKS_PER_ORBIT), astronauts: [], chosen: null });
 
 const DEGREE = Math.PI / 180;
 const between = (from: number, to: number, share: number) => from + (to - from) * share;

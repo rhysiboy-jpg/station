@@ -3,13 +3,16 @@
 // time Camera mode opens (ui/cameraMode.ts), so nothing else may import it.
 import * as THREE from "three";
 import type { OrbitType } from "../sim";
+import type { Astronaut } from "./cameraAstronauts";
 import { buildEarth } from "./cameraEarth";
+import { buildAstronaut } from "./cameraFigures";
 import type { CameraPlan } from "./cameraPlan";
-import type { Glow } from "./cameraKit";
+import { materials, type Glow } from "./cameraKit";
 import { lightAt, sunward, type CameraScene } from "./cameraScene";
 import { buildStation } from "./cameraShapes";
 import { buildSky } from "./cameraSky";
 import type { EarthDetail } from "./earthPictures";
+import { hardware } from "./palette";
 import { earthBelow, eyeOf, FIELD_OF_VIEW, type Viewpoint } from "./viewpoint";
 
 export interface CameraView {
@@ -29,6 +32,11 @@ const LOW = new THREE.Color(0xff8a48);
 /** Light from the sky and from Earth: by day, and by the moon at night, enough to see the station by. */
 const DAY_SHINE = [new THREE.Color(0x2a3a52), new THREE.Color(0x5d86c4)] as const;
 const NIGHT_SHINE = [new THREE.Color(0x5877a8), new THREE.Color(0x35507c)] as const;
+
+/** The line round an astronaut: another colour round the one the controls are for. */
+const INK = new THREE.MeshBasicMaterial({ color: hardware.ink, side: THREE.BackSide });
+const CHOSEN = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, side: THREE.BackSide });
+const lookOf = (a: Astronaut): string => `${a.pose}:${a.striped}`;
 
 /** Throws if the browser can't draw in 3D. */
 export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbit: OrbitType, detail: EarthDetail): CameraView {
@@ -61,10 +69,45 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
   moon.position.set(0.5, 0.6, 0.9);
   const built = buildStation(plan);
   scene.add(sun, moon, shine, built);
-  const glowing: THREE.MeshStandardMaterial[] = [];
-  built.traverse((o) => {
-    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.glow) glowing.push(o.material);
-  });
+  const glowing = new Set<THREE.MeshStandardMaterial>();
+  const glows = (of: THREE.Object3D) =>
+    of.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.glow) glowing.add(o.material);
+    });
+  glows(built);
+
+  const suits = materials();
+  const figures = new Map<number, { look: string; group: THREE.Group }>();
+  let outside: Pick<CameraScene, "astronauts" | "chosen"> | null = null;
+  /** Puts the scene's astronauts outside. */
+  const people = (now: CameraScene): void => {
+    if (outside?.astronauts === now.astronauts && outside.chosen === now.chosen) return;
+    outside = now;
+    for (const [id, { look, group }] of figures) {
+      if (now.astronauts.some((a) => a.id === id && lookOf(a) === look)) continue;
+      // Their suits' materials are everyone's: only the shapes go.
+      group.traverse((o) => o instanceof THREE.Mesh && o.geometry.dispose());
+      scene.remove(group);
+      figures.delete(id);
+    }
+    for (const a of now.astronauts) {
+      let figure = figures.get(a.id);
+      if (!figure) {
+        figure = { look: lookOf(a), group: buildAstronaut(suits, a) };
+        figures.set(a.id, figure);
+        scene.add(figure.group);
+        glows(figure.group);
+        // A lamp made since the sun was last set hasn't been told how dark it is.
+        lit = null;
+      }
+      const { group } = figure;
+      group.position.set(a.at.x, a.at.y, a.at.z);
+      group.rotation.set(-a.lean, a.round, -a.tip, "YXZ");
+      const outline = group.getObjectByName("outlines");
+      if (outline instanceof THREE.Mesh) outline.material = a.id === now.chosen ? CHOSEN : INK;
+    }
+    renderer.shadowMap.needsUpdate = true;
+  };
   /** Sets the sun and everything it lights. */
   let lit: CameraScene["sun"] | null = null;
   const light = (now: CameraScene): void => {
@@ -95,6 +138,7 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
       if (closed) return;
       last = [from, now];
       earth.turn(now);
+      people(now);
       light(now);
       const eye = eyeOf(from);
       camera.position.set(eye.x, eye.y, eye.z);

@@ -139,6 +139,60 @@ test("the stars can be made vivid, tuned, and made real again", async ({ page })
   expect(await shot(page)).toBe(first);
 });
 
+test("astronauts are placed, moved, turned and removed by mouse, touch and keyboard, and never reach the save", async ({ page }) => {
+  await page.locator('[data-speed="0"]').click();
+  await pressed(page, 0);
+  await page.waitForTimeout(300);
+  const save = await saved(page);
+  await open(page);
+  const empty = await shot(page);
+  const button = (name: string) => camera(page).getByRole("button", { name, exact: true });
+  await button("Add").click();
+  // The first is in the middle of the picture, and the pointer has hold of them there.
+  const { width, height } = page.viewportSize()!;
+  const placed = await shot(page);
+  await page.mouse.move(width / 2, height / 2);
+  await page.mouse.down();
+  await page.mouse.move(width / 2 - 200, height / 2 - 150, { steps: 4 });
+  await page.mouse.up();
+  const dragged = await shot(page);
+  expect(dragged).not.toBe(placed);
+  // It was the astronaut that moved, not the camera: without them the picture is as it was.
+  await button("Remove").click();
+  expect(await shot(page)).toBe(empty);
+
+  // By keyboard alone.
+  await page.keyboard.press("n");
+  for (const name of ["Move the astronaut up", "Turn the astronaut left", "Lean the astronaut back", "Tip the astronaut right", "Bring the astronaut nearer"]) {
+    await button(name).focus();
+    expect(await changes(page, () => page.keyboard.press("Enter")), name).toBe(true);
+  }
+  expect(await changes(page, () => camera(page).getByLabel("Pose").selectOption("Waving"))).toBe(true);
+  expect(await changes(page, () => camera(page).getByLabel("Red stripes").click())).toBe(true);
+  // A tick box keeps its own keys, so the picture has to have them first.
+  await button("Move the astronaut up").focus();
+  await page.keyboard.press("Delete");
+  await expect(button("Remove")).toBeDisabled();
+  expect(await shot(page)).toBe(empty);
+
+  // By touch.
+  await button("Add").click();
+  const touch = (type: string, x: number, y: number) =>
+    page.locator("#camera-mode canvas").dispatchEvent(type, { pointerId: 7, pointerType: "touch", button: 0, clientX: x, clientY: y, bubbles: true });
+  await page.evaluate(() => (Element.prototype.setPointerCapture = () => {}));
+  expect(await changes(page, async () => {
+    await touch("pointerdown", width / 2 + 10, height / 2);
+    await touch("pointermove", width / 2 - 100, height / 2 - 100);
+    await touch("pointerup", width / 2 - 100, height / 2 - 100);
+  })).toBe(true);
+  await expect(camera(page).getByLabel("Who")).toHaveValue("1");
+
+  for (let i = 0; i < 5; i++) await button("Add").click();
+  await expect(button("Add")).toBeDisabled();
+  await page.keyboard.press("Escape");
+  expect(await saved(page)).toBe(save);
+});
+
 test.describe("with Earth already behind the station", () => {
   test.use({ look: "illustrated" });
   test("it uses the pictures the game has, at the Earth detail chosen", async ({ page }) => {

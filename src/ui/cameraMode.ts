@@ -2,6 +2,7 @@
 // button that opens it, the panel, and the mouse, touch and keyboard. The game waits, paused, underneath, and
 // nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
 import type { Station } from "../sim";
+import { astronautAdded, astronautAt, astronautMoved, astronautRemoved, astronautSet, astronautTurned, MOST_ASTRONAUTS, POSES, type PoseId } from "../view/cameraAstronauts";
 import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
 import { earthTurned, firstScene, litFor, PLACES, REAL_STARS, starlight, VIVID_STARS, wentTo, type CameraScene, type Mood, type PlaceId } from "../view/cameraScene";
 import type { CameraView } from "../view/cameraView";
@@ -30,6 +31,9 @@ const MOVE_STEP = 0.05;
 const ZOOM_STEP = 1.15;
 const TILT_STEP = Math.PI / 60;
 const EARTH_STEP = 0.08;
+const ASTRONAUT_STEP = 0.02;
+const NEARER_STEP = 0.15;
+const TURN_STEP = Math.PI / 18;
 /** How far a drag across the whole height of the picture looks round. */
 const DRAG_ROUND = Math.PI;
 
@@ -49,7 +53,11 @@ const MOVES: Record<string, Move> = {
   "tilt-left": (v, plan) => tilted(v, -TILT_STEP, plan),
   "tilt-right": (v, plan) => tilted(v, TILT_STEP, plan),
 };
-type Turn = (scene: CameraScene, v: Viewpoint) => CameraScene;
+type Turn = (scene: CameraScene, v: Viewpoint, plan: CameraPlan) => CameraScene;
+/** Changes the chosen astronaut. */
+const shift = (by: Parameters<typeof astronautMoved>[2]): Turn => (s, v, plan) => (s.chosen === null ? s : { ...s, astronauts: astronautMoved(s.astronauts, s.chosen, by, v, plan) });
+const spin = (by: Parameters<typeof astronautTurned>[2]): Turn => (s) => (s.chosen === null ? s : { ...s, astronauts: astronautTurned(s.astronauts, s.chosen, by) });
+const suitUp = (to: Parameters<typeof astronautSet>[2]): Turn => (s) => (s.chosen === null ? s : { ...s, astronauts: astronautSet(s.astronauts, s.chosen, to) });
 /** The same for what's round the station. Earth's surface goes the way the arrow points. */
 const TURNS: Record<string, Turn> = {
   "earth-left": (s, v) => earthTurned(s, -EARTH_STEP, 0, v.round),
@@ -58,6 +66,26 @@ const TURNS: Record<string, Turn> = {
   "earth-down": (s, v) => earthTurned(s, 0, -EARTH_STEP, v.round),
   "stars-real": (s) => ({ ...s, stars: REAL_STARS }),
   "stars-vivid": (s) => ({ ...s, stars: VIVID_STARS }),
+  "astronaut-add": (s, v, plan) => {
+    const added = astronautAdded(s.astronauts, v, plan);
+    return added ? { ...s, astronauts: added.all, chosen: added.id } : s;
+  },
+  "astronaut-remove": (s) => {
+    const left = s.chosen === null ? s.astronauts : astronautRemoved(s.astronauts, s.chosen);
+    return { ...s, astronauts: left, chosen: left[left.length - 1]?.id ?? null };
+  },
+  "astronaut-left": shift({ right: -ASTRONAUT_STEP }),
+  "astronaut-right": shift({ right: ASTRONAUT_STEP }),
+  "astronaut-up": shift({ up: ASTRONAUT_STEP }),
+  "astronaut-down": shift({ up: -ASTRONAUT_STEP }),
+  "astronaut-nearer": shift({ nearer: NEARER_STEP }),
+  "astronaut-further": shift({ nearer: -NEARER_STEP }),
+  "astronaut-turn-left": spin({ round: -TURN_STEP }),
+  "astronaut-turn-right": spin({ round: TURN_STEP }),
+  "astronaut-lean-back": spin({ lean: TURN_STEP }),
+  "astronaut-lean-forward": spin({ lean: -TURN_STEP }),
+  "astronaut-tip-left": spin({ tip: -TURN_STEP }),
+  "astronaut-tip-right": spin({ tip: TURN_STEP }),
 };
 const KEYS: Record<string, string> = {
   arrowleft: "look-left",
@@ -78,6 +106,8 @@ const KEYS: Record<string, string> = {
   l: "earth-right",
   i: "earth-up",
   k: "earth-down",
+  n: "astronaut-add",
+  delete: "astronaut-remove",
   r: "reset",
 };
 
@@ -89,6 +119,11 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const place = document.getElementById("camera-place") as HTMLSelectElement;
   const drags = document.getElementById("camera-drag") as HTMLSelectElement;
   place.append(new Option("Where your station is", "here"), ...Object.entries(PLACES).map(([id, { name }]) => new Option(name, id)), new Option("Somewhere else", ""));
+  const who = document.getElementById("camera-who") as HTMLSelectElement;
+  const pose = document.getElementById("camera-pose") as HTMLSelectElement;
+  const stripes = document.getElementById("camera-stripes") as HTMLInputElement;
+  const chosen = document.getElementById("camera-chosen") as HTMLElement;
+  pose.append(...Object.entries(POSES).map(([id, { name }]) => new Option(name, id)));
   /** Each slider: what it shows of the scene, in whole numbers for the player, and what it changes. */
   const sliders: { id: string; shows(scene: CameraScene): number; sets(scene: CameraScene, n: number): CameraScene }[] = [
     { id: "camera-sun-height", shows: (s) => (s.sun.height * 180) / Math.PI, sets: (s, n) => ({ ...s, sun: { ...s.sun, height: (n * Math.PI) / 180 } }) },
@@ -102,7 +137,8 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   place.options[place.options.length - 1]!.hidden = true;
   let open: { station: Station; plan: CameraPlan; at: Viewpoint; scene: CameraScene; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
   let frame = 0;
-  const pointers = new Map<number, { x: number; y: number; moves: boolean }>();
+  /** Each finger or button down on the picture: whether it moves the camera, not turns it, and the astronaut it has hold of. */
+  const pointers = new Map<number, { x: number; y: number; moves: boolean; holds?: number }>();
 
   /** Draws the picture once in the next frame, however many moves came since the last. */
   const draw = (): void => {
@@ -121,10 +157,18 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const settle = (scene: CameraScene): void => {
     place.value = scene.place ?? "";
     for (const { id, shows } of sliders) slider(id).value = String(Math.round(shows(scene)));
+    const now = scene.astronauts.find((a) => a.id === scene.chosen);
+    chosen.hidden = !now;
+    (panel.querySelector('[data-camera="astronaut-add"]') as HTMLButtonElement).disabled = scene.astronauts.length >= MOST_ASTRONAUTS;
+    (panel.querySelector('[data-camera="astronaut-remove"]') as HTMLButtonElement).disabled = !now;
+    if (!now) return;
+    who.replaceChildren(...scene.astronauts.map((a) => new Option(`Astronaut ${a.id}`, String(a.id), false, a === now)));
+    pose.value = now.pose;
+    stripes.checked = now.striped;
   };
   const turn = (change: Turn): void => {
     if (!open) return;
-    open.scene = change(open.scene, open.at);
+    open.scene = change(open.scene, open.at, open.plan);
     settle(open.scene);
     draw();
   };
@@ -204,6 +248,10 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     if (station && place.value) turn((s, v) => wentTo(s, place.value as PlaceId | "here", station, v));
   });
 
+  who.addEventListener("change", () => turn((s) => ({ ...s, chosen: Number(who.value) })));
+  pose.addEventListener("change", () => turn(suitUp({ pose: pose.value as PoseId })));
+  stripes.addEventListener("change", () => turn(suitUp({ striped: stripes.checked })));
+
   for (const { id, sets } of sliders) slider(id).addEventListener("input", () => turn((s) => sets(s, Number(slider(id).value))));
 
   // The game's own keys rest while it's open: this hears every key first.
@@ -222,12 +270,18 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     true,
   );
 
-  // Drag to look round; with the right or middle button, or Shift, to move. Two fingers move, zoom and tilt.
+  // Drag an astronaut to move them. Drag anywhere else to look round; with the right or middle button, or Shift, to move. Two fingers move, zoom and tilt.
   const onPicture = (e: Event): boolean => e.target === open?.canvas;
   layer.addEventListener("pointerdown", (e) => {
-    if (!onPicture(e)) return;
-    (e.target as Element).setPointerCapture(e.pointerId);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moves: e.button !== 0 || e.shiftKey });
+    if (!onPicture(e) || !open) return;
+    const { canvas, scene, at, plan } = open;
+    canvas.setPointerCapture(e.pointerId);
+    const { left, top, width, height } = canvas.getBoundingClientRect();
+    const moves = e.button !== 0 || e.shiftKey;
+    // A finger is wider than a pointer.
+    const held = moves || pointers.size > 0 ? undefined : astronautAt(scene.astronauts, (e.clientX - left - width / 2) / height, -(e.clientY - top - height / 2) / height, at, plan, (e.pointerType === "touch" ? 24 : 12) / height);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moves, ...(held ? { holds: held.id } : {}) });
+    if (held) turn((s) => ({ ...s, chosen: held.id }));
   });
   layer.addEventListener("pointermove", (e) => {
     const was = pointers.get(e.pointerId);
@@ -247,7 +301,8 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
         // The picture turns with the fingers, so the camera turns the other way.
         return tilted(nearer, -turn, plan);
       });
-    } else if (drags.value === "earth" && !was.moves) turn((s, v) => earthTurned(s, dx / height, -dy / height, v.round));
+    } else if (was.holds !== undefined) turn(shift({ right: dx / height, up: -dy / height }));
+    else if (drags.value === "earth" && !was.moves) turn((s, v) => earthTurned(s, dx / height, -dy / height, v.round));
     else if (was.moves) go((v, plan) => moved(v, -dx / height, dy / height, plan));
     else go((v, plan) => lookedRound(v, (-dx / height) * DRAG_ROUND, (dy / height) * DRAG_ROUND, plan));
   });

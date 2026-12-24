@@ -358,6 +358,34 @@
         <label class="camera-choice">Brightness <input type="range" id="camera-stars" min="0" max="200" step="1"></label>
         <label class="camera-choice">Nebula <input type="range" id="camera-nebula" min="0" max="100" step="1"></label>
         <label class="camera-choice">Its colour <input type="range" id="camera-hue" min="0" max="100" step="1"></label>
+        <h3>Astronauts</h3>
+        <div class="camera-moods" role="group" aria-label="Astronauts">
+          <button type="button" data-camera="astronaut-add" title="N. Up to six, for the picture only. Drag one to move them.">Add</button>
+          <button type="button" data-camera="astronaut-remove" title="Delete">Remove</button>
+        </div>
+        <div id="camera-chosen" hidden>
+          <label class="camera-choice">Who <select id="camera-who"></select></label>
+          <label class="camera-choice">Pose <select id="camera-pose"></select></label>
+          <label class="camera-tick"><input type="checkbox" id="camera-stripes"> Red stripes</label>
+          <div class="camera-moves" role="group" aria-label="Move and turn the astronaut">
+            <span>Move</span>
+            <button type="button" data-camera="astronaut-left" aria-label="Move the astronaut left">←</button>
+            <button type="button" data-camera="astronaut-right" aria-label="Move the astronaut right">→</button>
+            <button type="button" data-camera="astronaut-up" aria-label="Move the astronaut up">↑</button>
+            <button type="button" data-camera="astronaut-down" aria-label="Move the astronaut down">↓</button>
+            <span>Nearer</span>
+            <button type="button" data-camera="astronaut-nearer" aria-label="Bring the astronaut nearer">+</button>
+            <button type="button" data-camera="astronaut-further" aria-label="Send the astronaut further off">−</button>
+            <span>Turn</span>
+            <button type="button" data-camera="astronaut-turn-left" aria-label="Turn the astronaut left">←</button>
+            <button type="button" data-camera="astronaut-turn-right" aria-label="Turn the astronaut right">→</button>
+            <button type="button" data-camera="astronaut-lean-back" aria-label="Lean the astronaut back">↑</button>
+            <button type="button" data-camera="astronaut-lean-forward" aria-label="Lean the astronaut forward">↓</button>
+            <span>Tip</span>
+            <button type="button" data-camera="astronaut-tip-left" aria-label="Tip the astronaut left">↶</button>
+            <button type="button" data-camera="astronaut-tip-right" aria-label="Tip the astronaut right">↷</button>
+          </div>
+        </div>
         <div class="list">
           <button type="button" data-camera="reset">Reset the camera <kbd>R</kbd></button>
           <button type="button" data-camera="close">Back to the game <kbd>Esc</kbd></button>

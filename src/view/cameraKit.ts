@@ -112,6 +112,8 @@ export function materials() {
   return {
     plain: (color: number) => once(`plain:${color}`, () => solid(color)),
     metal: (color: number) => once(`metal:${color}`, () => solid(color, 0.45, 0.35)),
+    /** A helmet's gold visor, shiny enough to catch the sun. */
+    visor: () => once("visor", () => solid(hardware.visor, 0.16, 0.55)),
     light: (color: number, lit: boolean) =>
       once(`light:${color}:${lit}`, () => new THREE.MeshStandardMaterial({ color: lit ? color : hardware.glass, emissive: lit ? color : 0x000000, emissiveIntensity: DAY_GLOW, roughness: 0.3, userData: lit ? { glow: WINDOW } : {} })),
     /** A hull's cloth, `around` by `along` units, with its band and windows: `windows` as shares of each. */
