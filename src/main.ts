@@ -121,6 +121,19 @@ const sim = simThread(station, (ran, failure) => {
   time.ticked(before, station);
   // The clock waits after a stop until it's told the speed again.
   if (ran.held) sentSpeed = null;
+}, (what, error) => {
+  console.error(error);
+  document.body.dataset.clock = sim.where;
+  if (what === "worker") {
+    sayTrouble("The game's background thread stopped working, so the game carries on without it. A big station may run slower.");
+    return;
+  }
+  // The same tick would fail again: stop, and leave it to the player.
+  time.endSkip(null);
+  time.setSpeed(0);
+  sentSpeed = null;
+  dirty = true;
+  sayTrouble("The simulation hit an error, so the game is paused. Export your station from the station menu to keep a copy.");
 });
 document.body.dataset.clock = sim.where;
 /** When the last ticks arrived. */
@@ -214,12 +227,21 @@ const removeButton = document.getElementById("remove") as HTMLButtonElement;
 const overlaysEl = document.getElementById("overlays") as HTMLElement;
 
 let stickyUntil = 0;
+/** Until then, starting or loading a game doesn't clear the message: it's about something that went wrong. */
+let troubleUntil = 0;
 
+/** Says that the game itself went wrong, for long enough to notice and read (#316). */
+function sayTrouble(text: string): void {
+  const forMs = 15_000;
+  say(text, true, forMs);
+  troubleUntil = performance.now() + forMs;
+}
 /** Shows the result of an action for a few seconds. */
-function say(text: string, bad = false): void {
+function say(text: string, bad = false, forMs = 3000): void {
+  if (!text && performance.now() < troubleUntil) return;
   message.textContent = text;
   message.classList.toggle("bad", bad);
-  stickyUntil = text ? performance.now() + 3000 : 0;
+  stickyUntil = text ? performance.now() + forMs : 0;
   placeMessage();
 }
 

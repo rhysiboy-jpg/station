@@ -338,6 +338,27 @@ function stormsInView(b: Backdrop): [number, number, number, number][] {
   return [...bySite.values()].slice(0, MAX_SITE_STORMS);
 }
 
+/** What stands in for a picture that wouldn't load (#316): open ocean for the day's; no lights, cloud or glint for the others. */
+const OCEAN = [12, 34, 66];
+const NOTHING = [0, 0, 0];
+const plain = ([r, g, b]: number[]): Texture => Texture.from({ resource: new Uint8Array([r!, g!, b!, 255]), width: 1, height: 1 });
+
+/** How long after a picture fails to load to try it once more. */
+const RETRY_MS = 1000;
+
+/** One of Earth's pictures, tried twice; null if it won't load, so the rest are still drawn. */
+async function picture(from: string | { src: string; data: object }): Promise<Texture | null> {
+  for (let tries = 0; tries < 2; tries++) {
+    if (tries > 0) await new Promise((again) => setTimeout(again, RETRY_MS));
+    try {
+      return await Assets.load<Texture>(from);
+    } catch (error) {
+      console.warn("One of Earth's pictures didn't load.", error);
+    }
+  }
+  return null;
+}
+
 export function createBackdropView(renderer: Renderer, loaded: () => void): BackdropView {
   const layer = new Container();
   layer.label = "backdrop";
@@ -387,18 +408,25 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   let drawnKey = "";
 
   // The cloud map is grey: kept as one channel, a quarter of the graphics memory.
-  void Promise.all([dayUrl, nightUrl, { src: cloudsUrl, data: { format: "r8unorm" } }, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
-    for (const t of [day, night, clouds, water]) {
-      t!.source.addressMode = "repeat";
-      // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
-      t!.source.autoGenerateMipmaps = true;
-      t!.source.style.mipmapFilter = "linear";
-      t!.source.updateMipmaps();
-    }
-    shader.resources.uDay = day!.source;
-    shader.resources.uNight = night!.source;
-    shader.resources.uClouds = clouds!.source;
-    shader.resources.uWater = water!.source;
+  const maps = [
+    { slot: "uDay", from: dayUrl, without: OCEAN },
+    { slot: "uNight", from: nightUrl, without: NOTHING },
+    { slot: "uClouds", from: { src: cloudsUrl, data: { format: "r8unorm" } }, without: NOTHING },
+    { slot: "uWater", from: waterUrl, without: NOTHING },
+  ];
+  void Promise.all(
+    maps.map(async ({ slot, from, without }) => {
+      const t = await picture(from);
+      if (t) {
+        t.source.addressMode = "repeat";
+        // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
+        t.source.autoGenerateMipmaps = true;
+        t.source.style.mipmapFilter = "linear";
+        t.source.updateMipmaps();
+      }
+      shader.resources[slot] = (t ?? plain(without)).source;
+    }),
+  ).then(() => {
     ready = true;
     loaded();
   });
