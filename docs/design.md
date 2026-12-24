@@ -359,6 +359,7 @@ The Illustrated look was accurate but plain, and hard for a new player to read: 
 - From far out the badge moves to the middle of the roof and grows, so it can be read at the smallest zoom on a 100-module station.
 - The build menu lists Tools first, then modules, equipment for slots and equipment for hardpoints. What comes built into a module isn't listed, as it can't be fitted by itself.
 - Checked in greyscale and as protanopia, deuteranopia and tritanopia show it: a Greenhouse's and a Workshop's floors look alike to some players, and their badges and what's inside still tell them apart.
+- Each badge, person, piece of equipment in a slot and room's fittings is drawn once and shown as a picture wherever it appears. Drawn afresh each time, the new look took up to half as long again a frame as the old one ([measurements](../bench/baseline.md)). It's still all drawn in code, with no image files.
 
 The other panels' style and small text get their own design session next.
 
