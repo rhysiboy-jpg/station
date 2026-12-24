@@ -629,6 +629,7 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
       selected: selectedId ?? undefined,
       pointedOut: pointedOut ?? undefined,
       showFreeHardpoints: external,
+      markPorts: (tool !== null && tool.kind !== "remove") || dockPopup.isOpen(),
       overlay: overlay ? overlayFor(overlay, station) : undefined,
       status: failureOf(station).modules,
       pressure: pressureGauges(station),
@@ -676,6 +677,8 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
     if (fresh) hideLeftOut(drawn.drawing.layer);
     // For tests: the level of detail showing.
     view.dataset.detail = shows ? detail : "";
+    // For tests: whether ports are marked in their colours (#334).
+    view.dataset.marks = String(!shows || options.markPorts === true);
     // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
     if (fresh) view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
     // How many display objects the station drawing holds (#228): a long run mustn't grow it.

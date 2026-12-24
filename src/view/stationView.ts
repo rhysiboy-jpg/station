@@ -28,15 +28,16 @@ import { berthOf, dockingProgress, flightFade, flightOut, spacecraftLook, wayIn,
 import { drawCarrier, drawSpacecraft, NAME_AT } from "./spacecraftView";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import type { Detail } from "./detail";
-import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
+import { blinkOn, equipmentLook, type EquipmentState } from "./equipmentLook";
 import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
-import { bounds, CELL, edgeFrame, hullInset, MODULE_INSET, type Point } from "./geometry";
+import { bounds, CELL, edgeFrame, outwardRect, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { moduleLook } from "./moduleLook";
 import { BADGES } from "./badges";
 import { airlockMarkSpot, BADGE_SIZE, badgeSpot, toGrid } from "./interior";
+import { drawHardware } from "./hardwareView";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
-import { blend, hardware, levelColour, palette } from "./palette";
+import { hardware, levelColour, palette } from "./palette";
 import { damageLook, flicker, grimeTint, hullId, type DamageNow } from "./damageLook";
 import { drawFireGlow, drawFlash, drawHaze, drawScorch, drawVent } from "./damageView";
 
@@ -89,6 +90,8 @@ export interface StationDrawOptions {
   pointedOut?: number;
   /** Highlight free hardpoints (while an external equipment tool is chosen). */
   showFreeHardpoints?: boolean;
+  /** Mark ports and hardpoints in their colours in the Illustrated look (#334): while building, or choosing a docking port. Otherwise they're plain hatches and brackets. The schematic always marks them. */
+  markPorts?: boolean;
   /** A network overlay: a tint and figure per module; modules off the network are drawn dimmed. */
   overlay?: Overlay;
   /** Timed waits on modules (docking, hook-up, unloading, handover): each fills its module from its docking side. */
@@ -163,6 +166,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.selected ?? null,
     options.pointedOut ?? null,
     options.showFreeHardpoints === true,
+    drawsIllustrated(options) && options.markPorts === true,
     options.travel ?? null,
     detail,
     // The Illustrated look's crew (#270): who stands where changes as crew move and jobs start and finish.
@@ -398,13 +402,15 @@ function drawHull(scene: Scene, module: PlacedModule): Hull {
 
 /** Its ports, by what they're joined to, and its airlock's mark. */
 function drawPorts(scene: Scene, hull: Hull): void {
-  const { joints, awaited, pulses, layer, far } = scene;
+  const { options, illustrated, joints, awaited, pulses, layer, far } = scene;
   const { module, drawing, craftOn } = hull;
   for (const port of portsOf(module)) {
     const joint = joints.get(portKey(port));
     // As hardware, a joined port is part of the module: a doorway or a collar. Its rings, bars and shut hatches still show.
     if (drawing && port.kind !== "docking" && (joint === "hatch" || joint === "truss")) continue;
-    craftOn.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
+    // Until they're needed its ports are plain hatches (#334), part of its hull. A closed hatch always shows.
+    if (!illustrated || options.markPorts) craftOn.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
+    else if (joint === "closed-hatch") craftOn.addChild(drawShutHatch(port));
     if (port.kind === "docking" && !joint && !awaited.has(portKey(port))) {
       const g = new Graphics();
       g.visible = false;
@@ -442,6 +448,7 @@ function drawHardpoints(scene: Scene, hull: Hull): void {
     // The second hardpoint of a piece across two holds that piece's other half: not blocked, taken.
     else if (drawing && module.hardpoints.some((e, i) => e !== null && (EQUIPMENT_TYPES[e] as EquipmentType).spans === 2 && spanPartner(module, i) === hardpoint.index)) continue;
     else if (far && !options.showFreeHardpoints) continue;
+    else if (drawing && !options.markPorts && !options.showFreeHardpoints) craftOn.addChild(drawBracket(hardpoint));
     else if (hardpoint.blocked || hardpoint.taken) craftOn.addChild(drawBlocked(hardpoint));
     else craftOn.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
   }
@@ -874,13 +881,6 @@ function drawSlots(station: Station, module: PlacedModule): Graphics {
   return g;
 }
 
-/** A rectangle starting `from` px outward from the edge, `depth` deep and `span` wide. */
-function outwardRect(point: PlacedPort, from: number, depth: number, span: number): number[] {
-  const f = edgeFrame(point);
-  const corner = (o: number, a: number) => [f.x + f.out[0] * o + f.along[0] * a, f.y + f.out[1] * o + f.along[1] * a];
-  return [...corner(from, -span / 2), ...corner(from + depth, -span / 2), ...corner(from + depth, span / 2), ...corner(from, span / 2)];
-}
-
 /**
  * A connection as a bridge across the gap between two modules, filled by how much
  * of its capacity is in use: dim when quiet, yellow when nearly full, red
@@ -966,10 +966,10 @@ function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphi
     if (joint) g.circle(x, y, DOCKING_RING).fill({ color: colour, alpha: 0.35 });
     g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
     // Closed (#225): the same warning bar as a module hatch, across the ring's mouth.
-    if (joint === "closed-hatch") g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+    if (joint === "closed-hatch") g.addChild(drawShutHatch(port));
     return g;
   }
-  if (joint === "closed-hatch") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+  if (joint === "closed-hatch") return drawShutHatch(port);
   if (joint === "hatch") return g.poly(outwardRect(port, 1, 2.5, PORT_LENGTH + 2)).fill({ color: colour });
   if (joint === "truss") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH)).fill({ color: colour });
   return g.poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });
@@ -987,6 +987,14 @@ function drawAirlockMark(placement: Placement, cutaway: boolean): Graphics {
     .moveTo(x, y - 4.5)
     .lineTo(x, y + 4.5)
     .stroke({ width: 1, color: palette.label });
+}
+
+/** A closed hatch: a bar across the way through, in the warning colour. */
+const drawShutHatch = (port: PlacedPort): Graphics => new Graphics().poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+
+/** An empty hardpoint as hardware (#334): a bracket on the hull. */
+function drawBracket(hardpoint: PlacedPort): Graphics {
+  return new Graphics().poly(outwardRect(hardpoint, 0, 3.5, 11)).fill(hardware.grey).stroke({ width: 0.8, color: hardware.ink });
 }
 
 function drawEmptyHardpoint(hardpoint: PlacedPort, highlight: boolean): Graphics {
@@ -1118,154 +1126,6 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
   }
   g.label = EQUIPMENT_TYPES[equipment].name;
   return g;
-}
-
-/** A piece outside a module: `show` sets its state and `night` how dark it is, without drawing the station again. */
-interface HardwareDrawing {
-  g: Graphics;
-  show(state: EquipmentState | undefined): void;
-  night(n: number): void;
-}
-
-/**
- * A piece outside a module as hardware (#269): solar cells on a mast that
- * turns them to the sun, white radiator panels that glow with the heat they
- * dump, a dish or a flat array, or a shield plate. A piece across two
- * hardpoints stands at its own, with a box at its `partner`. From `far` out,
- * the lines between cells and panels are left off (#273).
- */
-function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort): HardwareDrawing {
-  const g = new Graphics();
-  g.label = EQUIPMENT_TYPES[equipment].name;
-  const look = hardwareLook(equipment);
-  const depth = CELL * 0.62;
-  // What dims in Eclipse: everything but solar cells and a radiator's glow, which show their own state.
-  const base = new Graphics();
-  g.addChild(base);
-  const night = (n: number) => void (base.tint = nightTint(n));
-  const still = { g, show: () => {}, night };
-  /** A point `out` px off the hull and `along` it. */
-  const spot = (at: PlacedPort, out: number, along: number): [number, number] => {
-    const f = edgeFrame(at);
-    return [f.x + f.out[0] * out + f.along[0] * along, f.y + f.out[1] * out + f.along[1] * along];
-  };
-  // The bracket and mast it's held by.
-  const mount = (length = 6) => {
-    base.poly(outwardRect(hardpoint, 0, 2.5, 12)).fill(hardware.steel);
-    base.poly(outwardRect(hardpoint, 0, length, 4)).fill(hardware.grey).stroke({ width: 0.6, color: hardware.steel });
-  };
-
-  if (look.shape === "panel") {
-    const art = new Graphics();
-    g.addChild(art);
-    mount(8);
-    const rolled = look.style === "roll-out";
-    let shown = "";
-    const draw = (face: number, lit: number) => {
-      const key = `${Math.round(face * 40)}:${Math.round(lit * 40)}`;
-      if (key === shown) return;
-      shown = key;
-      art.clear();
-      const span = CELL * 0.8 * face;
-      const cells = blend(hardware.solarDark, look.body, lit);
-      if (rolled) {
-        // Two thin blankets unrolled from a drum at the mast, a boom between them.
-        const wide = span * 0.42;
-        for (const side of [-1, 1]) {
-          const mid = side * span * 0.29;
-          art.poly([...spot(hardpoint, 9, mid - wide / 2), ...spot(hardpoint, 7 + depth, mid - wide / 2), ...spot(hardpoint, 7 + depth, mid + wide / 2), ...spot(hardpoint, 9, mid + wide / 2)]).fill(cells);
-          for (let d = 14; d < 7 + depth; d += 4) art.moveTo(...spot(hardpoint, d, mid - wide / 2)).lineTo(...spot(hardpoint, d, mid + wide / 2));
-          art.stroke({ width: 0.6, color: look.trim, alpha: 0.5 });
-        }
-        art.moveTo(...spot(hardpoint, 7, 0)).lineTo(...spot(hardpoint, 7 + depth, 0)).stroke({ width: 1.4, color: look.trim });
-        for (const d of [8, 7 + depth]) art.moveTo(...spot(hardpoint, d, -span / 2)).lineTo(...spot(hardpoint, d, span / 2));
-        art.stroke({ width: 2.5, color: look.trim });
-        return;
-      }
-      art.poly(outwardRect(hardpoint, 6, depth, span)).fill({ color: cells }).stroke({ width: 1, color: look.trim });
-      if (far) return;
-      // The panel's cells, across and along: they close up as it turns edge-on.
-      for (const t of [0.25, 0.5, 0.75]) art.moveTo(...spot(hardpoint, 6 + depth * t, -span / 2)).lineTo(...spot(hardpoint, 6 + depth * t, span / 2));
-      art.moveTo(...spot(hardpoint, 6, 0)).lineTo(...spot(hardpoint, 6 + depth, 0));
-      art.stroke({ width: 1, color: look.trim, alpha: 0.5 });
-    };
-    draw(1, 1);
-    return { g, show: (state) => draw(state?.panel?.face ?? 1, state?.panel?.lit ?? 1), night };
-  }
-  if (look.shape === "fins") {
-    mount();
-    const span = CELL * 0.5;
-    const fins = new Graphics();
-    const glow = new Graphics();
-    if (look.style === "roll-out") {
-      // Folded out like a screen: leaves on a scissor frame.
-      const leaves = 5;
-      const leaf = depth / leaves;
-      for (let i = 0; i < leaves; i++) {
-        const lean = i % 2 === 0 ? 2 : -2;
-        const shape = [...spot(hardpoint, 6 + i * leaf, -span / 2 - lean), ...spot(hardpoint, 6 + (i + 1) * leaf, -span / 2 + lean), ...spot(hardpoint, 6 + (i + 1) * leaf, span / 2 - lean), ...spot(hardpoint, 6 + i * leaf, span / 2 + lean)];
-        base.poly(shape).fill(look.body);
-        glow.poly(shape).fill(look.light ?? look.body);
-        fins.poly(shape).stroke({ width: 0.9, color: look.trim });
-      }
-      for (const side of [-1, 1]) fins.moveTo(...spot(hardpoint, 6, (side * span) / 2)).lineTo(...spot(hardpoint, 6 + depth, (-side * span) / 2));
-      fins.stroke({ width: 0.8, color: look.trim, alpha: 0.6 });
-    } else {
-      const body = outwardRect(hardpoint, 6, depth, span);
-      base.poly(body).fill({ color: look.body }).stroke({ width: 1, color: look.trim });
-      glow.poly(body).fill({ color: look.light ?? look.body });
-      if (!far) for (const a of [-0.15, 0, 0.15]) fins.moveTo(...spot(hardpoint, 8, CELL * a)).lineTo(...spot(hardpoint, 4 + depth, CELL * a));
-      fins.stroke({ width: 1, color: look.trim, alpha: 0.7 });
-    }
-    glow.alpha = 0;
-    g.addChild(glow, fins);
-    return { g, show: (state) => void (glow.alpha = (state?.glow ?? 0) * 0.85), night };
-  }
-  if (look.shape === "plate") {
-    // Stood off the hull on struts, in bolted tiles.
-    for (const a of [-14, 14]) base.moveTo(...spot(hardpoint, 0, a)).lineTo(...spot(hardpoint, 4, a));
-    base.stroke({ width: 2, color: look.trim });
-    base.poly(outwardRect(hardpoint, 3, 5.5, CELL * 0.96)).fill(look.body).stroke({ width: 1, color: look.trim });
-    for (const a of [-11.5, 0, 11.5]) base.moveTo(...spot(hardpoint, 3, a)).lineTo(...spot(hardpoint, 8.5, a));
-    base.stroke({ width: 0.8, color: look.trim });
-    return still;
-  }
-  if (look.style === "array") {
-    // A flat array: a tile of small antennas, square to its mast.
-    mount(12);
-    base.poly(outwardRect(hardpoint, 11, 15, 22)).fill(look.body).stroke({ width: 1.2, color: look.trim });
-    for (const d of [14.75, 18.5, 22.25]) for (const a of [-7.5, -2.5, 2.5, 7.5]) base.circle(...spot(hardpoint, d, a), 1.2);
-    base.fill(look.trim);
-    return still;
-  }
-  // A dish on a mast, its feed held over the middle on three struts.
-  const dish = (at: PlacedPort, out: number, r: number) => {
-    const c = spot(at, out, 0);
-    base.circle(...c, r).fill(look.body).stroke({ width: 1.5, color: look.trim });
-    base.circle(...c, r * 0.62).stroke({ width: 0.8, color: hardware.blanketShade });
-    for (let i = 0; i < 3; i++) {
-      const angle = (i * 2 * Math.PI) / 3 + 0.5;
-      base.moveTo(...c).lineTo(c[0] + Math.cos(angle) * r * 0.9, c[1] + Math.sin(angle) * r * 0.9);
-    }
-    base.stroke({ width: 0.9, color: hardware.grey });
-    base.circle(...c, Math.max(1.6, r * 0.16)).fill(look.trim);
-  };
-  if (look.style === "wide") {
-    mount(8);
-    dish(hardpoint, 21, 16);
-    if (partner) {
-      // Its receiver, on the second hardpoint, with a cable back along the hull.
-      base.poly(outwardRect(partner, 0, 5, 4)).fill(hardware.grey);
-      base.poly(outwardRect(partner, 5, 16, 22)).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
-      for (const d of [9, 13, 17]) base.moveTo(...spot(partner, d, -8)).lineTo(...spot(partner, d, 8));
-      base.stroke({ width: 0.9, color: hardware.grey, alpha: 0.7 });
-      base.moveTo(...spot(hardpoint, -2, 0)).lineTo(...spot(partner, -2, 0)).stroke({ width: 1.2, color: hardware.steel });
-    }
-    return still;
-  }
-  mount(12);
-  dish(hardpoint, 19, 9);
-  return still;
 }
 
 function portKey(port: PlacedPort): string {

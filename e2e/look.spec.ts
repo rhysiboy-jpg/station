@@ -355,8 +355,9 @@ test("damage is drawn over the illustration, with the status rings still showing
   const jet = () => at(vent!.x - 8, vent!.y);
   // How much redder than any other colour the ring's place is. A red ring pulses down to about a third of its
   // strength, so its full colour is there less than half the time, but it's plainly red all through.
+  // Clear of the bracket of the hardpoint in the middle of this side.
   const ringRed = async () => {
-    const [red, green, blue] = await at(room.left - 3, room.top + 60);
+    const [red, green, blue] = await at(room.left - 3, room.top + 95);
     return red - Math.max(green, blue);
   };
 
@@ -502,6 +503,39 @@ test("a launch scrubbed for weather has a storm over its site, and a clear launc
   expect(changed(clear, stormy), "pixels changed by the storm").toBeGreaterThan(clear.length / 4 / 5);
   const again = await overWallops(page, stormSave("easy"), 0);
   expect(changed(clear, again), "pixels changed when the same clear moment is drawn again").toBeLessThan(clear.length / 4 / 100);
+});
+
+test("ports are plain hatches until there's something to build or dock, and always marked in the schematic (#334)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('[data-speed="0"]').click();
+  await importSave(page, createStation());
+  await page.mouse.move(5, 450);
+  // The core node's north port, just out from its hull.
+  const port = () => pixelAt(page, 0, 0, 0, -21);
+  const marked = async (on: boolean) => {
+    await expect(view(page)).toHaveAttribute("data-marks", String(on));
+    await expect.poll(async () => near(await port(), palette.portFree, 40)).toBe(on);
+  };
+  await marked(false);
+  await page.locator('#modules [data-id="lab"]').click();
+  await page.mouse.move(5, 450);
+  await marked(true);
+  await page.keyboard.press("Escape");
+  await marked(false);
+  await (await menu(page)).locator("#look").selectOption("schematic");
+  await page.locator("#station-menu summary").click();
+  await page.mouse.move(5, 450);
+  await marked(true);
+  await (await menu(page)).locator("#look").selectOption("illustrated");
+
+  // Choosing where a spacecraft docks marks them too, until it's put off.
+  const start = createCampaign(1);
+  await importSave(page, { ...start, campaign: { ...start.campaign!, arrivals: [{ id: 1, module: "cargo-ship" as const, cargo: { food: 10, water: 0, equipment: {} } }], nextArrivalId: 2 } });
+  await closeBriefing(page);
+  await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
+  await expect(view(page)).toHaveAttribute("data-marks", "true");
+  await page.getByRole("dialog", { name: "Dock the cargo ship" }).getByRole("button", { name: "Later" }).click();
+  await expect(view(page)).toHaveAttribute("data-marks", "false");
 });
 
 test("docking ports' approaches show while building and while choosing a port, an obstructed cell in red with why (#298)", async ({ page }) => {

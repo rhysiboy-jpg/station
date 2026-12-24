@@ -69,3 +69,10 @@ export function edgeFrame(point: PlacedPort) {
     along: [-out[1], out[0]] as [number, number],
   };
 }
+
+/** A rectangle starting `from` px outward from the edge, `depth` deep and `span` wide. */
+export function outwardRect(point: PlacedPort, from: number, depth: number, span: number): number[] {
+  const f = edgeFrame(point);
+  const corner = (o: number, a: number) => [f.x + f.out[0] * o + f.along[0] * a, f.y + f.out[1] * o + f.along[1] * a];
+  return [...corner(from, -span / 2), ...corner(from + depth, -span / 2), ...corner(from + depth, span / 2), ...corner(from, span / 2)];
+}

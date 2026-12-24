@@ -83,7 +83,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const up = upSide(placement.rotation);
   const shell = new Graphics();
   const lamps: ModuleDrawing["lamps"] = [];
-  const ports = type.ports.map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - gap, doorway: options.doorways[i] }));
+  const ports = type.ports.map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - gap, docking: "kind" in p && p.kind === "docking", doorway: options.doorways[i] }));
   /** A rectangle at a port, from `from` to `to` outward of the hull's edge, `half` either side of its middle. */
   const atPort = (g: Graphics, p: (typeof ports)[number], from: number, to: number, half: number, off = 0): Graphics => {
     const [a, b] = [p.along + off - half, half * 2];
@@ -166,6 +166,8 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
       for (const off of [-DOOR, DOOR]) atPort(deck, p, from, gap, 0.5, off).fill(hardware.ink);
       atPort(ways, p, -WALL, gap, DOOR).fill({ color: hardware.roomLight, alpha: 0.2 });
     } else atPort(shell, p, -WALL + 1, 0, DOOR).fill(hardware.steel).stroke({ width: 0.8, color: hardware.ink });
+    // A docking port has a collar round its hatch (#334), whatever's on it.
+    if (p.docking) atPort(shell, p, 0, gap - 0.5, DOOR + 3).fill(hardware.grey).stroke({ width: 0.9, color: hardware.ink });
   }
 
   const inside = new Graphics();
