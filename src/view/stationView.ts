@@ -24,8 +24,8 @@ import {
   type Side,
   type Station,
 } from "../sim";
-import { berthOf, dockingProgress, flightFade, flightOut, spacecraftLook, wayIn, type Berth } from "./spacecraftLook";
-import { drawCarrier, drawSpacecraft, NAME_AT } from "./spacecraftView";
+import { type Berth, berthOf, dockingProgress, flightFade, flightOut, NAME_AT, spacecraftLook, wayIn } from "./spacecraftLook";
+import { drawCarrier, drawSpacecraft } from "./spacecraftView";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import type { Detail } from "./detail";
 import { blinkOn, equipmentLook, type EquipmentState } from "./equipmentLook";

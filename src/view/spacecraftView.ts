@@ -20,9 +20,6 @@ export interface SpacecraftDrawing {
 /** How long a module carrier is. */
 export const CARRIER_LENGTH = 30;
 
-/** Where along each kind its name goes, clear of its patch, and how wide its body is there. */
-export const NAME_AT: Record<SpacecraftKind, number> = { crew: 66, cargo: 42, liner: 80, payload: 24, "large-payload": 26 };
-
 /** Where its lights are: along it, and to either side. */
 const LIGHTS: Record<SpacecraftKind, [number, number][]> = {
   crew: [[47, 19], [82, 17]],

@@ -1,6 +1,6 @@
 // Where Camera mode looks from (#342): a point it looks at, the way round it and above it, how far off, and how
 // far it is tilted. Pure: each move gives a new viewpoint, kept clear of the station and of Earth.
-import { footprintSpan, type CameraPlan } from "./cameraPlan";
+import { equipmentCells, footprintSpan, type CameraPlan } from "./cameraPlan";
 
 export interface Viewpoint {
   /** What it looks at, in the plan's units from the station's middle: x across, y up, z down the grid. */
@@ -76,9 +76,11 @@ export function tilted(v: Viewpoint, by: number, plan: CameraPlan): Viewpoint {
 
 const within = (n: number, least: number, most: number): number => Math.min(most, Math.max(least, n));
 
-/** Whether a point is inside a module, or too near it. */
+/** Whether a point is inside a module or a piece of equipment, or too near it. */
 function inside(at: { x: number; y: number; z: number }, plan: CameraPlan): boolean {
   const [x, z] = [at.x + plan.centre.x, at.z + plan.centre.z];
+  const reach = 0.5 + CLEAR;
+  if (Math.abs(at.y) < reach && plan.equipment.some((e) => equipmentCells(e).some((c) => Math.abs(x - c.x) < reach && Math.abs(z - c.z) < reach))) return true;
   return plan.modules.some((m) => {
     const span = footprintSpan(m);
     return Math.abs(at.y) < m.reach + CLEAR && x > span.x[0] - CLEAR && x < span.x[1] + CLEAR && z > span.z[0] - CLEAR && z < span.z[1] + CLEAR;

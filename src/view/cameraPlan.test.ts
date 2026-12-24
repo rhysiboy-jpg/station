@@ -1,8 +1,10 @@
 // Camera mode's plan (#342): every module once, in its place and turned the right way.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { createCampaign, createStation, footprintOf, loadStation, MODULE_TYPES, newModule, outward, portsOf, type ModuleTypeId, type Rotation, type Station } from "../sim";
-import { cameraPlan, footprintSpan } from "./cameraPlan";
+import { createCampaign, createStation, EQUIPMENT_TYPES, footprintOf, hardpointsOf, isSpacecraft, loadStation, MODULE_TYPES, newModule, outward, portsOf, spanPartner, type ModuleTypeId, type Rotation, type Station } from "../sim";
+import { cameraPlan, equipmentCells, footprintSpan } from "./cameraPlan";
+import { panelState } from "./equipmentLook";
+import { equipmentStates, mountId } from "./equipmentState";
 import { hardware } from "./palette";
 
 const TYPES = Object.keys(MODULE_TYPES) as ModuleTypeId[];
@@ -73,5 +75,59 @@ describe("camera mode's plan (#342)", () => {
     cameraPlan(station);
     expect(JSON.stringify(station)).toBe(before);
     expect(cameraPlan({ ...station, modules: [] })).toMatchObject({ modules: [], radius: 1 });
+  });
+
+  it.each(["sandbox100", "freeplay", "chapter5"])("has every piece of equipment outside %s once, over the cells it takes up (#343)", (name) => {
+    const station = saved(name);
+    const fitted = station.modules.flatMap((m) => m.hardpoints.flatMap((type, i) => (type ? [{ id: mountId(m.id, "hardpoint", i), type, m, i }] : [])));
+    const plan = cameraPlan(station);
+    expect(fitted.length).toBeGreaterThan(0);
+    expect(plan.equipment.map(({ id, type }) => ({ id, type }))).toEqual(fitted.map(({ id, type }) => ({ id, type })));
+    fitted.forEach(({ type, m, i }, n) => {
+      const spans = "spans" in EQUIPMENT_TYPES[type];
+      const faces = [i, ...(spans ? [spanPartner(m, i)!] : [])].map((at) => hardpointsOf(station, m)[at]!);
+      expect(equipmentCells(plan.equipment[n]!)).toEqual(faces.map(({ x, y, side }) => ({ x: x + 0.5 + outward(side)[0], z: y + 0.5 + outward(side)[1] })));
+    });
+  });
+
+  it("turns solar panels as far as the game does, and glows its radiators as brightly (#343)", () => {
+    const station = saved("freeplay");
+    const states = equipmentStates(station, 0);
+    for (const tick of [0, 130, 300, 700]) {
+      const now = { ...station, tick };
+      const panels = cameraPlan(now).equipment.filter((e) => e.look.shape === "panel");
+      expect(panels.length).toBeGreaterThan(0);
+      for (const p of panels) expect(Math.cos(p.lean)).toBeCloseTo(panelState(tick / 1200, 0).face);
+    }
+    const fins = cameraPlan(station).equipment.filter((e) => e.look.shape === "fins");
+    expect(fins.length).toBeGreaterThan(0);
+    for (const f of fins) expect(f.glow).toBe(states[f.id]?.glow);
+  });
+
+  it("points a docked spacecraft out from its port (#343)", () => {
+    const station = saved("freeplay");
+    const ships = cameraPlan(station).modules.filter((m) => m.craft);
+    expect(ships.length).toBe(station.modules.filter((m) => isSpacecraft(m.type)).length);
+    expect(ships.length).toBeGreaterThan(0);
+    for (const s of ships) {
+      const [ox, oz] = outward(s.craft!.from.side);
+      // From its docking end, all of it lies out that way.
+      expect([s.x, s.z]).toEqual([s.craft!.from.x + (ox * s.width) / 2, s.craft!.from.z + (oz * s.width) / 2]);
+      // And what it's docked to is right behind it.
+      const behind = { x: Math.floor(s.craft!.from.x - ox / 2), y: Math.floor(s.craft!.from.z - oz / 2) };
+      expect(station.modules.some((m) => m.id !== s.id && footprintOf(m).some((c) => c.x === behind.x && c.y === behind.y))).toBe(true);
+    }
+  });
+
+  it("puts the Mission patch on the station's biggest hull and on its own crew spacecraft only (#343)", () => {
+    const station = saved("freeplay");
+    const host = newModule(900, { type: "crew-vehicle", position: { x: 50, y: 50 }, rotation: 0 });
+    const plan = cameraPlan({ ...station, modules: [...station.modules, { ...host, hostFor: 1 }] });
+    const patched = plan.modules.filter((m) => m.patch);
+    const own = patched.filter((m) => !m.craft);
+    expect(own).toHaveLength(1);
+    expect(own[0]!.patch).toEqual(station.mission);
+    expect(own[0]!.width * own[0]!.depth).toBe(Math.max(...plan.modules.filter((m) => m.silhouette === "hull").map((m) => m.width * m.depth)));
+    expect(patched.filter((m) => m.craft).map((m) => m.id)).toEqual(station.modules.filter((m) => m.type === "crew-vehicle").map((m) => m.id));
   });
 });

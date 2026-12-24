@@ -32,6 +32,9 @@ export function spacecraftKind(type: ModuleTypeId): SpacecraftKind {
   return MODULE_TYPES[type].seats > 0 ? "crew" : "cargo";
 }
 
+/** Where along each kind its name goes, clear of its patch, and how wide its body is there. */
+export const NAME_AT: Record<SpacecraftKind, number> = { crew: 66, cargo: 42, liner: 80, payload: 24, "large-payload": 26 };
+
 /** The look of a spacecraft at the station; undefined for a module. */
 export function spacecraftLook(station: Station, module: PlacedModule): SpacecraftLook | undefined {
   if (!isSpacecraft(module.type)) return undefined;
