@@ -2,10 +2,9 @@
 import {
   advance,
   createCampaign,
-  saveStation,
   type Station,
 } from "../src/sim";
-import { closeBriefing, expect, load, menu, test, win } from "./helpers";
+import { closeBriefing, expect, importSave, load, menu, test, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "start screen" });
@@ -58,7 +57,7 @@ test("a Hard campaign keeps one save (#248): no Export, and an abandoned station
   const running = advance(createCampaign(1, "hard"), 200);
   const abandoned: Station = { ...running, abandoned: true, abandonedBecause: "co2" };
   page.once("dialog", (d) => void d.accept());
-  await page.locator("#import-file").setInputFiles({ name: "hard.json", mimeType: "application/json", buffer: Buffer.from(saveStation(abandoned)) });
+  await importSave(page, abandoned, "hard.json");
   const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
   await expect(banner).toBeVisible();
   await expect(banner).toContainText("a Hard campaign keeps one save, so there's no going back");
@@ -193,7 +192,7 @@ test("another station starts clean: no overlay left on, and a crew Decision put 
   await page.keyboard.press("h");
   await expect(page.locator('[data-overlay="heat"]')).toHaveAttribute("aria-pressed", "true");
   // The same save again: a different station value, so nothing of the first carries over.
-  await page.locator("#import-file").setInputFiles({ name: "crew.json", mimeType: "application/json", buffer: Buffer.from(saveStation(newCrewDocked())) });
+  await importSave(page, newCrewDocked(), "crew.json");
   await expect(popup).toBeVisible();
   await expect(page.locator('[data-overlay="heat"]')).toHaveAttribute("aria-pressed", "false");
 });

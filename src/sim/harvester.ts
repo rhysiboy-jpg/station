@@ -5,6 +5,7 @@
 // it leaves with its cargo. It isn't a launch: never a supplies launch from Earth.
 import { HARVESTER } from "./content";
 import { freeDockingPorts } from "./docking";
+import { addTexts } from "./news";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -41,7 +42,7 @@ export function stepHarvester(station: Station): Station {
     );
   }
   if (next === c) return station;
-  return { ...station, campaign: { ...next, news: [...next.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))] } };
+  return { ...station, campaign: { ...next, news: addTexts(next.news, station.tick, ...news) } };
 }
 
 /** The Harvester for the Launches window (#238): when it next comes, and whether it's waiting now and how long it waits. */

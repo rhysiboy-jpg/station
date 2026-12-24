@@ -36,7 +36,7 @@ const WINDOW = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
 const rich = (): Station => ({ ...createCampaign(1), campaign: { ...campaign(createCampaign(1)), money: 1000 } });
 const crewLaunch = (crew: number, window = WINDOW): Command => ({
   type: "order-launch",
-  vehicle: "crew-capsule",
+  vehicle: "crew-carrier",
   window,
   manifest: { equipment: {}, food: 0, water: 0, crew } satisfies Manifest,
 });
@@ -70,7 +70,7 @@ describe("the starting station's escape vehicle", () => {
 });
 
 describe("a crew launch", () => {
-  it("brings crew up in a capsule that docks as their escape vehicle, at a port the player picks", () => {
+  it("brings crew up in a spacecraft that docks as their escape vehicle, at a port the player picks", () => {
     const ordered = run(rich(), crewLaunch(2));
     const here = advance(ordered, WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
 
@@ -86,7 +86,7 @@ describe("a crew launch", () => {
   });
 
   it("is refused when it would bring more crew than beds or seats allow, counting crew already on the way", () => {
-    // 2 aboard, 4 beds; a new capsule adds 4 seats, so beds (4) cap it.
+    // 2 aboard, 4 beds; a new spacecraft adds 4 seats, so beds (4) cap it.
     expect(applyCommand(rich(), crewLaunch(3))).toMatchObject({ ok: false, reason: "no-room-for-crew" });
     const one = run(rich(), crewLaunch(2));
     expect(applyCommand(one, crewLaunch(1, 2 * WINDOW))).toMatchObject({ ok: false, reason: "no-room-for-crew" });
@@ -111,8 +111,8 @@ describe("abandonment in a campaign", () => {
   });
 });
 
-describe("a crew capsule docking beside the old escape vehicle", () => {
-  /** Two new crew whose capsule has just docked at the hub's east docking port. */
+describe("a crew spacecraft docking beside the old escape vehicle", () => {
+  /** Two new crew whose spacecraft has just docked at the hub's east docking port. */
   let cached: Station | undefined;
   const docked = () => {
     if (cached) return cached;
@@ -122,13 +122,13 @@ describe("a crew capsule docking beside the old escape vehicle", () => {
     return cached;
   };
   const decision = (station: Station) => report(station).decisions[0];
-  const capsule = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle" && m.position.x === 1);
+  const spacecraft = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle" && m.position.x === 1);
   const old = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle" && m.position.x === -1);
 
   it("asks whether to keep the old one or send it home, and until then keeps both", () => {
     const station = docked();
 
-    expect(decision(station)).toMatchObject({ capsuleId: capsule(station)?.id, oldVehicles: [old(station)?.id] });
+    expect(decision(station)).toMatchObject({ newVehicleId: spacecraft(station)?.id, oldVehicles: [old(station)?.id] });
     expect(vehicles(advance(station, TICKS_PER_ORBIT))).toHaveLength(2);
     expect(decision(advance(station, TICKS_PER_ORBIT))).toBeDefined();
   });
@@ -145,17 +145,17 @@ describe("a crew capsule docking beside the old escape vehicle", () => {
     const station = docked();
     const sent = run(station, { type: "decide-crew", decisionId: decision(station)?.id ?? 0, sendHome: old(station)?.id ?? 0 });
 
-    expect(vehicles(sent)).toEqual([capsule(station)]);
+    expect(vehicles(sent)).toEqual([spacecraft(station)]);
     expect(report(sent).seats).toBe(4);
     expect(report(sent).news.at(-1)?.text).toMatch(/gone home empty/);
     const waiting = { ...sent, campaign: { ...campaign(sent), arrivals: [{ id: 99, module: "cargo-ship" as const }] } };
     expect(dockingSpots(waiting, 99)).toEqual([expect.objectContaining({ side: "west" })]);
   });
 
-  it("won't send home the new capsule, a vehicle with crew aboard, or one whose seats are needed", () => {
+  it("won't send home the new spacecraft, a vehicle with crew aboard, or one whose seats are needed", () => {
     const station = docked();
     const id = decision(station)?.id ?? 0;
-    expect(applyCommand(station, { type: "decide-crew", decisionId: id, sendHome: capsule(station)?.id ?? 0 })).toMatchObject({ ok: false, reason: "not-an-old-vehicle" });
+    expect(applyCommand(station, { type: "decide-crew", decisionId: id, sendHome: spacecraft(station)?.id ?? 0 })).toMatchObject({ ok: false, reason: "not-an-old-vehicle" });
 
     const crewed = { ...station, modules: station.modules.map((m) => (m.id === old(station)?.id ? { ...m, crew: 1 } : m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m)) };
     expect(applyCommand(crewed, { type: "decide-crew", decisionId: id, sendHome: old(station)?.id ?? 0 })).toMatchObject({ ok: false, reason: "crew-aboard" });
@@ -182,11 +182,11 @@ describe("the crew cap at ordering", () => {
 describe("a crew rotation", () => {
   const rotation = (crew: number, window = WINDOW): Command => ({
     type: "order-launch",
-    vehicle: "crew-capsule",
+    vehicle: "crew-carrier",
     window,
     manifest: { equipment: {}, food: 0, water: 0, crew, rotation: true },
   });
-  /** Two replacement crew whose capsule has just docked at the hub's east port: the handover has begun. */
+  /** Two replacement crew whose spacecraft has just docked at the hub's east port: the handover has begun. */
   let cached: Station | undefined;
   const docked = () => {
     if (cached) return cached;
@@ -197,7 +197,7 @@ describe("a crew rotation", () => {
   };
   const decision = (station: Station) => report(station).decisions[0];
   const old = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle" && m.position.x === -1);
-  const capsule = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle" && m.position.x === 1);
+  const spacecraft = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle" && m.position.x === 1);
 
   it("replaces as many old crew as it brings, so the cap counts it that way; it can't replace more than are aboard", () => {
     // 2 aboard and 4 beds: a rotation of 2 leaves 2 aboard; 3 can't replace 2.
@@ -235,7 +235,7 @@ describe("a crew rotation", () => {
     expect(old(advance(picked, HANDOVER_TICKS - 1))).toBeDefined();
     const done = advance(picked, HANDOVER_TICKS);
     expect(old(done)).toBeUndefined();
-    expect(capsule(done)).toBeDefined();
+    expect(spacecraft(done)).toBeDefined();
     expect(lifeSupportOf(done).crew).toBe(2);
     expect(report(done).decisions).toEqual([]);
     expect(report(done).seats).toBe(4);
@@ -251,12 +251,27 @@ describe("a crew rotation", () => {
     expect(lifeSupportOf(done).crew).toBe(2);
   });
 
-  it("can't keep every vehicle, nor send the new capsule home", () => {
+  it("can't keep every vehicle, nor send the new spacecraft home", () => {
     const station = docked();
     const id = decision(station)?.id ?? 0;
 
     expect(applyCommand(station, { type: "decide-crew", decisionId: id, sendHome: null })).toMatchObject({ ok: false, reason: "not-an-old-vehicle" });
-    expect(applyCommand(station, { type: "decide-crew", decisionId: id, sendHome: capsule(station)?.id ?? 0 })).toMatchObject({ ok: false, reason: "not-an-old-vehicle" });
+    expect(applyCommand(station, { type: "decide-crew", decisionId: id, sendHome: spacecraft(station)?.id ?? 0 })).toMatchObject({ ok: false, reason: "not-an-old-vehicle" });
+  });
+
+  it("loads from a save made before #322, by its old names, and carries on the same: booked, and through the handover", () => {
+    const asBefore = (s: Station) => saveStation(s).replaceAll('"newVehicleId"', '"capsuleId"').replaceAll('"crew-carrier"', '"crew-capsule"');
+    const booked = run(rich(), rotation(2));
+    for (const [s, was] of [[booked, "crew-capsule"], [docked(), "capsuleId"]] as const) {
+      expect(asBefore(s)).toContain(`"${was}"`);
+      const loaded = loadStation(asBefore(s));
+      if (!loaded.ok) throw new Error(loaded.message);
+      const now = loadStation(saveStation(s));
+      if (!now.ok) throw new Error(now.message);
+      expect(loaded.station).toEqual(now.station);
+      expect(advance(loaded.station, WINDOW + HANDOVER_TICKS)).toEqual(advance(now.station, WINDOW + HANDOVER_TICKS));
+      expect(advance(loaded.station, WINDOW + HANDOVER_TICKS)).toEqual(advance(s, WINDOW + HANDOVER_TICKS));
+    }
   });
 
   it("is saved through the handover", () => {

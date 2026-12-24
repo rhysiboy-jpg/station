@@ -1,6 +1,7 @@
 // The Money window's breakdown (#122): an orbit's ledger lines in words, money
 // in first, then money out, with the net. Pure: no DOM, tested directly.
 import { CAMPAIGN_ECONOMY, type LedgerEntry, type MoneyLine, type MoneySource } from "../sim";
+import { money, moneyChange } from "./words";
 
 export interface LedgerRow {
   label: string;
@@ -8,8 +9,7 @@ export interface LedgerRow {
   className: "good" | "bad";
 }
 
-const money = (m: number) => `${m < 0 ? "−" : "+"}$${Math.abs(m).toFixed(1)}M`;
-const plain = (m: number) => `$${Math.abs(m).toFixed(1)}M`;
+const plain = (m: number) => money(Math.abs(m));
 
 const { funding } = CAMPAIGN_ECONOMY;
 
@@ -51,17 +51,17 @@ function label(line: MoneyLine): string {
   }
 }
 
-const row = (text: string, amount: number): LedgerRow => ({ label: text, amount: money(amount), className: amount >= 0 ? "good" : "bad" });
+const row = (text: string, amount: number): LedgerRow => ({ label: text, amount: moneyChange(amount), className: amount >= 0 ? "good" : "bad" });
 
 /** An orbit's lines, money in first, and its net. An older entry has only funding and operating cost. */
 export function ledgerRows(entry: LedgerEntry): { rows: LedgerRow[]; net: { amount: string; className: "good" | "bad" } } {
   const lines = entry.lines;
   if (!lines) {
     const net = entry.funding - entry.operatingCost;
-    return { rows: [row("Funding", entry.funding), row("Operating cost", -entry.operatingCost)], net: { amount: money(net), className: net >= 0 ? "good" : "bad" } };
+    return { rows: [row("Funding", entry.funding), row("Operating cost", -entry.operatingCost)], net: { amount: moneyChange(net), className: net >= 0 ? "good" : "bad" } };
   }
   const rank = (l: MoneyLine) => (l.amount >= 0 ? 0 : 100) + ORDER.indexOf(l.source);
   const rows = [...lines].sort((a, b) => rank(a) - rank(b)).map((l) => row(label(l), l.amount));
   const net = lines.reduce((sum, l) => sum + l.amount, 0);
-  return { rows, net: { amount: money(net), className: net >= 0 ? "good" : "bad" } };
+  return { rows, net: { amount: moneyChange(net), className: net >= 0 ? "good" : "bad" } };
 }

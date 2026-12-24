@@ -1,6 +1,6 @@
 // Decisions (#91): every choice the game waits on the player for, listed in
 // one place for the pause rule. A spacecraft waiting for a docking port, a
-// crew capsule's keep or send home, and a complication's new terms.
+// crew spacecraft's keep or send home, and a complication's new terms.
 import { describe, expect, it } from "vitest";
 import { advance, applyCommand, campaignOf, contractById, createCampaign, TICKS_PER_ORBIT, type CommandResult, type Contract, type Station } from "./index";
 
@@ -22,14 +22,14 @@ describe("decisions waiting", () => {
     expect(waiting(s)).toEqual([{ kind: "dock", id: 4 }]);
   });
 
-  it("a crew capsule's keep or send home, until a rotation's vehicle is picked", () => {
+  it("a crew spacecraft's keep or send home, until a rotation's vehicle is picked", () => {
     const base = createCampaign(1);
-    const capsule = base.modules.find((m) => m.type === "crew-vehicle")?.id ?? 0;
-    const s = { ...base, campaign: { ...campaign(base), decisions: [{ id: 2, capsuleId: capsule }], nextDecisionId: 3 } };
+    const spacecraft = base.modules.find((m) => m.type === "crew-vehicle")?.id ?? 0;
+    const s = { ...base, campaign: { ...campaign(base), decisions: [{ id: 2, newVehicleId: spacecraft }], nextDecisionId: 3 } };
     expect(waiting(s)).toEqual([{ kind: "crew", id: 2 }]);
     const kept = ok(applyCommand(s, { type: "decide-crew", decisionId: 2, sendHome: null }));
     expect(waiting(kept)).toEqual([]);
-    const picked = { ...base, campaign: { ...campaign(base), decisions: [{ id: 3, capsuleId: capsule, rotation: { crew: 2, handoverUntil: 999, leaving: capsule } }] } };
+    const picked = { ...base, campaign: { ...campaign(base), decisions: [{ id: 3, newVehicleId: spacecraft, rotation: { crew: 2, handoverUntil: 999, leaving: spacecraft } }] } };
     expect(waiting(picked)).toEqual([]);
   });
 

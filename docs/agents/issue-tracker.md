@@ -2,7 +2,15 @@
 
 Issues and specs for this repo live as GitHub issues in **rhysiboy-jpg/station**. Use the `gh` CLI for all operations.
 
-> **Claude Code cloud sessions:** the `gh` CLI may be unavailable there for anything but search. Use the GitHub MCP tools instead (`mcp__github__issue_write`, `issue_read`, `list_issues`, `add_issue_comment`, `sub_issue_write`), which map one-to-one onto the operations below.
+> **Claude Code cloud sessions:** only `gh api` REST calls work there. `gh issue`, `gh pr` and the other shorthand commands fail, because they use GraphQL, and the GitHub MCP tools are gone. The same operations, with `R=repos/rhysiboy-jpg/station`:
+>
+> - Create: `gh api -X POST $R/issues -f title="..." -F body=@file -f 'labels[]=ready-for-agent'`
+> - Read: `gh api $R/issues/<n>` and `gh api $R/issues/<n>/comments`
+> - List: `gh api "$R/issues?state=open&per_page=100&page=1"` (pull requests are listed too: they have a `pull_request` field)
+> - Comment: `gh api -X POST $R/issues/<n>/comments -F body=@file`
+> - Labels: `gh api -X POST $R/issues/<n>/labels -f 'labels[]=...'`, and `-X DELETE $R/issues/<n>/labels/<name>`
+> - Close: `gh api -X PATCH $R/issues/<n> -f state=closed -f state_reason=completed`
+> - Sub-issues and blocking: the `gh api` forms below
 
 ## Conventions
 

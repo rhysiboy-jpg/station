@@ -31,7 +31,8 @@ let posted = performance.now();
 
 function post(now: number): void {
   if (!pending) return;
-  const out: FromSim = { type: "ran", ...pending, failure: stationReadings(pending.station).failure };
+  const { failure, power } = stationReadings(pending.station);
+  const out: FromSim = { type: "ran", ...pending, failure, power };
   self.postMessage(out);
   pending = null;
   posted = now;

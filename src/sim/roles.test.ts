@@ -140,7 +140,7 @@ describe("crew roles", () => {
   it("come with new crew: a launch's scientists are some of its crew, and join the station when it docks", () => {
     const station = withRoles(1);
     const manifest = { equipment: {}, food: 0, water: 0, crew: 2, scientists: 3 };
-    expect(applyCommand({ ...station, campaign: { ...campaign(station), money: 500 } }, { type: "order-launch", vehicle: "crew-capsule", window: 1, manifest })).toMatchObject({ ok: false, reason: "bad-manifest" });
+    expect(applyCommand({ ...station, campaign: { ...campaign(station), money: 500 } }, { type: "order-launch", vehicle: "crew-carrier", window: 1, manifest })).toMatchObject({ ok: false, reason: "bad-manifest" });
     const arriving: Station = { ...station, campaign: { ...campaign(station), arrivals: [{ id: 1, module: "crew-vehicle", crew: 2, scientists: 1 }] } };
     const spot = dockingSpots(arriving, 1)[0];
     if (!spot) throw new Error("no spot");
@@ -151,10 +151,10 @@ describe("crew roles", () => {
   });
 
   it("go home on a rotation engineers first; scientists only when they're the ones aboard the old vehicle, or all that's left", () => {
-    const capsule: PlacedModule = { id: 9, type: "crew-vehicle", position: { x: 20, y: 20 }, rotation: 0, slots: [], hardpoints: [], crew: 2 };
+    const spacecraft: PlacedModule = { id: 9, type: "crew-vehicle", position: { x: 20, y: 20 }, rotation: 0, slots: [], hardpoints: [], crew: 2 };
     const rotating = (crew: number) => {
       const s = withRoles(1);
-      return { ...s, modules: [...s.modules, capsule], campaign: { ...campaign(s), decisions: [{ id: 1, capsuleId: 9, rotation: { crew, handoverUntil: 0, leaving: 5 } }] } };
+      return { ...s, modules: [...s.modules, spacecraft], campaign: { ...campaign(s), decisions: [{ id: 1, newVehicleId: 9, rotation: { crew, handoverUntil: 0, leaving: 5 } }] } };
     };
     const one = finishRotations(rotating(1)).station;
     expect(scientistsIn(habitat(one))).toBe(1);

@@ -16,9 +16,9 @@ Every campaign is also in low Earth orbit. The design promises starting orbits t
 - Hard is won by the autopilot on at least one of the three seeds.
 
 **Geostationary orbit:** after a first **Campaign complete**, New campaign offers geostationary orbit. It has the same six chapters, with a different economy:
-- launches cost 3 times as much, and windows come every 8 orbits;
+- launches cost twice as much (3 times before tuning), and windows come every 8 orbits;
 - the campaign starts with twice the money;
-- there is no **Eclipse**: constant sun means few batteries are needed, but radiators lose a third of their capacity to the sun's heat;
+- there is no **Eclipse**: constant sun means few batteries are needed, but radiators lose a fifth of their capacity to the sun's heat (a third before tuning);
 - radiation makes **Fatigue** rise 1.5 times as fast;
 - there are half as many **Debris strikes**;
 - a new contract kind, the **Relay contract**, pays for keeping antenna downlink spare for a run of orbits.
@@ -36,10 +36,10 @@ Every campaign is also in low Earth orbit. The design promises starting orbits t
 
 5. As a player who has completed a campaign, I want New campaign to offer geostationary orbit, so that there's something new to play.
 6. As a player who hasn't completed one, I want geostationary shown as locked, with what opens it, so that I know it exists.
-7. As a player in geostationary, I want launches to cost 3 times as much and windows to come every 8 orbits, so that every launch is a bigger decision.
+7. As a player in geostationary, I want launches to cost twice as much (3 times before tuning) and windows to come every 8 orbits, so that every launch is a bigger decision.
 8. As a player in geostationary, I want twice the starting money, so that chapter 1 is still possible.
 9. As a player in geostationary, I want no Eclipse, so that I need few batteries.
-10. As a player in geostationary, I want radiators to lose a third of their capacity, so that cooling is the new layout puzzle.
+10. As a player in geostationary, I want radiators to lose a fifth of their capacity (a third before tuning), so that cooling is the new layout puzzle.
 11. As a player in geostationary, I want Fatigue to rise 1.5 times as fast, so that rotations matter more.
 12. As a player in geostationary, I want half as many Debris strikes.
 13. As a player in geostationary, I want Relay contracts that pay for keeping antenna downlink spare for a run of orbits, so that antennas earn money in a new way.

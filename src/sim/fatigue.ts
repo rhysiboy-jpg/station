@@ -6,6 +6,7 @@
 import { CENTRIFUGE, EQUIPMENT_TYPES, EXERCISE, FATIGUE, ORBITS, type EquipmentType } from "./content";
 import { workingRings } from "./centrifuge";
 import type { CrewMember } from "./crewRecords";
+import { addTexts } from "./news";
 import type { PowerReport } from "./power";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -93,7 +94,7 @@ export function stepFatigue(before: Station, power: PowerReport): Station {
   if (tired.length === 0) return station;
   const who = tired.length === 1 ? "One of your crew is" : `${tired.length} of your crew are`;
   const text = `${who} fatigued after ${fatigueThreshold(station)} orbits aboard: their jobs take ${FATIGUE.jobSlowdown} times as long. Send them home in a crew rotation; their replacements start fresh.`;
-  return { ...station, campaign: { ...c, fatigueNoticed: true, news: [...c.news, { tick: station.tick, text, change: 0 }] } };
+  return { ...station, campaign: { ...c, fatigueNoticed: true, news: addTexts(c.news, station.tick, text) } };
 }
 
 /** A crew member as the inspector and the rotation pop-up show them (#236). */
@@ -125,13 +126,13 @@ export function crewFatigueIn(station: Station, moduleId: number): CrewFatigue[]
 
 /**
  * The old crew a rotation could send home, most fatigued first (#236): everyone
- * aboard but the new crew in its capsule. None unless Fatigue runs.
+ * aboard but the new crew in its spacecraft. None unless Fatigue runs.
  */
 export function goingHomeChoices(station: Station, decisionId: number): CrewFatigue[] {
   const decision = station.campaign?.decisions.find((d) => d.id === decisionId);
   if (!fatigueRuns(station) || !decision?.rotation) return [];
   return (station.campaign?.members ?? [])
-    .filter((p) => p.moduleId !== decision.capsuleId)
+    .filter((p) => p.moduleId !== decision.newVehicleId)
     .map((p) => fatigueOf(station, p))
     .sort((a, b) => b.orbits - a.orbits || a.id - b.id);
 }

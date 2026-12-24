@@ -4,7 +4,8 @@
 // one costs no Standing. Disinformation follows a bloc's Standing falling to
 // new: interest drains for some orbits, cut short by any research result.
 // Campaign only.
-import { BLOCS, CAMPAIGN_ECONOMY, DIFFICULTIES, EQUIPMENT_TYPES, WORLD, type BlocId, type EquipmentType } from "./content";
+import { BLOCS, DIFFICULTIES, EQUIPMENT_TYPES, WORLD, type BlocId, type EquipmentType } from "./content";
+import { addTexts } from "./news";
 import { powerReport, type PowerReport } from "./power";
 import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
 import type { CampaignState } from "./campaign";
@@ -24,8 +25,7 @@ export interface WorldState {
   scrutinyAt?: number;
   /** The bloc the next Scrutiny falls on, when it's already decided. */
   scrutinyBloc?: BlocId;
-  /** The Scrutiny under way: its bloc, until when, and why. */
-  /** `reviewed` (#201): an Independent review has cleared the station's name, so its contracts cost nothing more. */
+  /** The Scrutiny under way: its bloc, until when, and why. `reviewed` (#201): an Independent review has cleared the station's name, so its contracts cost nothing more. */
   scrutiny?: { bloc: BlocId; until: number; why: string; reviewed?: true };
   /** Disinformation under way, per bloc: until when. */
   disinformation: Partial<Record<BlocId, number>>;
@@ -136,7 +136,7 @@ export function stepWorld(station: Station, power?: PowerReport): Station {
       ...refunded,
       publicInterest,
       world: next,
-      ...(news.length > 0 ? { news: [...c.news, ...news.map((text) => ({ tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } : {}),
+      news: addTexts(c.news, tick, ...news),
     },
   };
 }
@@ -170,7 +170,7 @@ export function afterWorld(station: Station, endings: readonly EndedContract[]):
     campaign: {
       ...c,
       world: { ...w, disinformation: {} },
-      news: [...c.news, { tick: station.tick, text: "The station's results speak for themselves: the campaign of lies against it falls flat.", change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addTexts(c.news, station.tick, "The station's results speak for themselves: the campaign of lies against it falls flat."),
     },
   };
 }

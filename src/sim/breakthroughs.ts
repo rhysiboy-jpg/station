@@ -7,7 +7,9 @@
 import { BLOCS, BREAKTHROUGH, BREAKTHROUGHS, CAMPAIGN_ECONOMY, NOMINAL_TEMPERATURE, STORY_SPONSORS, type BlocId, type Contract } from "./content";
 import { BLOC_IDS, blocSplit, rivalry } from "./blocs";
 import { sponsorName, sponsorsFor } from "./generator";
+import { eraPaid } from "./eras";
 import { moneyMoved } from "./money";
+import { addNews, addTexts, newsItem } from "./news";
 import { firstScrutiny } from "./world";
 import { escalationAfter } from "./escalation";
 import type { CampaignState } from "./campaign";
@@ -88,9 +90,6 @@ export function breakthroughContract(seed: number, bloc: BlocId, step: number): 
   };
 }
 
-const news = (c: CampaignState, tick: number, text: string, change = 0): CampaignState["news"] =>
-  [...c.news, { tick, text, change }].slice(-CAMPAIGN_ECONOMY.newsKept);
-
 /**
  * Keeps each bloc's programme on the board (#174): the step under way for the
  * running one, the first step for the other, unless it's resting, running as
@@ -111,7 +110,7 @@ export function stepBreakthroughs(station: Station): Station {
     if (c.contracts.some((r) => r.contract.breakthrough?.bloc === bloc)) continue;
     if (board.some((o) => o.contract.breakthrough?.bloc === bloc)) continue;
     const step = b.running?.bloc === bloc ? b.running.step : 0;
-    board = [...board, { offerId: nextOfferId, contract: breakthroughContract(c.seed, bloc, step) }];
+    board = [...board, { offerId: nextOfferId, contract: eraPaid(c, breakthroughContract(c.seed, bloc, step)) }];
     nextOfferId += 1;
   }
   if (board.length === c.board.length && board.every((o, i) => o === c.board[i])) return station;
@@ -144,10 +143,12 @@ export function acceptBreakthrough(c: CampaignState, k: Contract, tick: number):
     breakthrough: { ...c.breakthrough, running: { bloc: step.bloc, step: 0 } },
     standing: rival.standing,
     ...(rival.strained.length > 0 || c.strained ? { strained: rival.strained } : {}),
-    news: [
-      ...news(c, tick, `The station has taken on ${BLOCS[step.bloc].name}'s Breakthrough programme, “${p.name}”. ${capital(BLOCS[BLOCS[step.bloc].rival].name)} is watching.`),
-      ...rival.news.map((text) => ({ tick, text, change: 0 })),
-    ].slice(-CAMPAIGN_ECONOMY.newsKept),
+    news: addTexts(
+      c.news,
+      tick,
+      `The station has taken on ${BLOCS[step.bloc].name}'s Breakthrough programme, “${p.name}”. ${capital(BLOCS[BLOCS[step.bloc].rival].name)} is watching.`,
+      ...rival.news,
+    ),
   };
 }
 
@@ -170,13 +171,13 @@ export function afterBreakthroughs(station: Station, endings: readonly EndedCont
       c = {
         ...c,
         breakthrough: { ...rest, rest: { ...b.rest, [step.bloc]: tick + BREAKTHROUGH.restOrbits * TICKS_PER_ORBIT } },
-        news: news(c, tick, `“${p.name}” has failed. ${end.contract.sponsor} will offer it again in ${BREAKTHROUGH.restOrbits} orbits.`),
+        news: addTexts(c.news, tick, `“${p.name}” has failed. ${end.contract.sponsor} will offer it again in ${BREAKTHROUGH.restOrbits} orbits.`),
       };
       continue;
     }
     if (step.step + 1 < BREAKTHROUGH.steps.length) {
       const next = BREAKTHROUGHS[step.bloc].steps[step.step + 1];
-      c = { ...c, breakthrough: { ...b, running: { bloc: step.bloc, step: step.step + 1 } }, news: news(c, tick, `${end.contract.sponsor} offers the next step of “${p.name}”: “${next?.title ?? ""}”.`) };
+      c = { ...c, breakthrough: { ...b, running: { bloc: step.bloc, step: step.step + 1 } }, news: addTexts(c.news, tick, `${end.contract.sponsor} offers the next step of “${p.name}”: “${next?.title ?? ""}”.`) };
       continue;
     }
     // The Long run delivered: a Breakthrough.
@@ -187,7 +188,7 @@ export function afterBreakthroughs(station: Station, endings: readonly EndedCont
       ...paid,
       publicInterest,
       breakthrough: { ...rest, delivered: [...b.delivered, step.bloc] },
-      news: news(paid, tick, `Breakthrough! “${p.name}” for ${BLOCS[step.bloc].name}: ${p.purpose}, proven aboard the station. ${p.earth}`, publicInterest - paid.publicInterest),
+      news: addNews(paid.news, newsItem(tick, `Breakthrough! “${p.name}” for ${BLOCS[step.bloc].name}: ${p.purpose}, proven aboard the station. ${p.earth}`, publicInterest - paid.publicInterest)),
     };
   }
   return { ...station, campaign: c };

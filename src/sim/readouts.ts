@@ -62,7 +62,7 @@ export function moduleWaitsOf(station: Station): ModuleWait[] {
       waits.push({ moduleId: m.id, kind: "spin-up", progress: spinUpProgress(station, m), ticksLeft: Math.max(0, m.spinUntil - station.tick) });
       continue;
     }
-    const rotation = c?.decisions.find((d) => d.capsuleId === m.id && d.rotation)?.rotation;
+    const rotation = c?.decisions.find((d) => d.newVehicleId === m.id && d.rotation)?.rotation;
     if (rotation) {
       const left = Math.max(0, rotation.handoverUntil - station.tick);
       waits.push({ moduleId: m.id, kind: "handover", progress: 1 - left / HANDOVER_TICKS, ticksLeft: left });

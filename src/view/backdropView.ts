@@ -18,8 +18,10 @@
 // that texture is shown. Paused, it costs one sprite.
 import { Assets, Container, Geometry, Mesh, RenderTexture, Shader, Sprite, Texture, type Renderer } from "pixi.js";
 import dayUrl from "../assets/earth/day.jpg";
+import dayLowUrl from "../assets/earth/day-low.jpg";
 import nightUrl from "../assets/earth/night.jpg";
 import cloudsUrl from "../assets/earth/clouds.jpg";
+import cloudsLowUrl from "../assets/earth/clouds-low.jpg";
 import waterUrl from "../assets/earth/water.png";
 import { ALTITUDE, GEO_LONGITUDE, orbitFrame, pitchFor, skyFrame, TAN_HALF, type Backdrop } from "./backdrop";
 import { GALACTIC_CENTRE, GALACTIC_POLE, starsInView } from "./sky";
@@ -27,14 +29,17 @@ import { backdropColours as colours } from "./palette";
 import { TICKS_PER_ORBIT } from "../sim";
 import { DRIFT_ORBITS, WIND } from "./weather";
 
+/** How finely Earth is drawn (#288), and which of its pictures are used (#319). */
+export type EarthDetail = "high" | "low";
+
 export interface BackdropView {
   layer: Container;
-  /** Shows the backdrop for this moment on a screen this size. */
   /**
+   * Shows the backdrop for this moment on a screen this size.
    * `steady`: reduced motion, so lightning glows steadily instead of flashing.
    * `detail`: high draws at the screen's pixel density, low at half size (#288).
    */
-  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: "high" | "low"): void;
+  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: EarthDetail): void;
   /** Earth's pictures have loaded and it has been drawn: until then nothing is drawn behind the station. */
   ready(): boolean;
 }
@@ -314,7 +319,6 @@ function starDot(): Texture {
 
 const rgb = (hex: number): Float32Array => new Float32Array([((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255]);
 
-/** `loaded` is called once Earth's pictures have loaded, so the view can be drawn again. */
 /**
  * The storms over launch sites that can be seen now, as the shader takes
  * them (centre on the unit globe, strength): one a site, the strongest, and
@@ -338,6 +342,48 @@ function stormsInView(b: Backdrop): [number, number, number, number][] {
   return [...bySite.values()].slice(0, MAX_SITE_STORMS);
 }
 
+/** What stands in for a picture that wouldn't load (#316): open ocean for the day's; no lights, cloud or glint for the others. */
+const OCEAN = [12, 34, 66];
+const NOTHING = [0, 0, 0];
+const plain = ([r, g, b]: number[]): Texture => Texture.from({ resource: new Uint8Array([r!, g!, b!, 255]), width: 1, height: 1 });
+
+/** Earth's pictures at this level: Low has the two big ones at half the size, a quarter of the pixels. */
+function mapsAt(detail: EarthDetail) {
+  const low = detail === "low";
+  const day = low ? dayLowUrl : dayUrl;
+  const clouds = low ? cloudsLowUrl : cloudsUrl;
+  return [
+    { slot: "uDay", src: day, from: day, without: OCEAN },
+    { slot: "uNight", src: nightUrl, from: nightUrl, without: NOTHING },
+    // The cloud map is grey: kept as one channel, a quarter of the graphics memory.
+    { slot: "uClouds", src: clouds, from: { src: clouds, data: { format: "r8unorm" } }, without: NOTHING },
+    { slot: "uWater", src: waterUrl, from: waterUrl, without: NOTHING },
+  ];
+}
+
+/** Lets go of these pictures, but not any that this level uses. */
+function letGo(pictures: string[], using: EarthDetail | null): void {
+  const kept = using ? mapsAt(using).map((m) => m.src) : [];
+  for (const src of pictures) if (!kept.includes(src) && Assets.cache.has(src)) void Assets.unload(src);
+}
+
+/** How long after a picture fails to load to try it once more. */
+const RETRY_MS = 1000;
+
+/** One of Earth's pictures, tried twice; null if it won't load, so the rest are still drawn. */
+async function picture(from: string | { src: string; data: object }): Promise<Texture | null> {
+  for (let tries = 0; tries < 2; tries++) {
+    if (tries > 0) await new Promise((again) => setTimeout(again, RETRY_MS));
+    try {
+      return await Assets.load<Texture>(from);
+    } catch (error) {
+      console.warn("One of Earth's pictures didn't load.", error);
+    }
+  }
+  return null;
+}
+
+/** `loaded` is called once Earth's pictures have loaded, so the view can be drawn again. */
 export function createBackdropView(renderer: Renderer, loaded: () => void): BackdropView {
   const layer = new Container();
   layer.label = "backdrop";
@@ -383,38 +429,50 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
   const starLayer = new Container();
   const starSprites: Sprite[] = [];
   let target: RenderTexture | null = null;
-  let ready = false;
+  /** The level of detail whose pictures are asked for, and the one whose pictures are on the globe. */
+  let wanted: EarthDetail | null = null;
+  let showing: EarthDetail | null = null;
   let drawnKey = "";
 
-  // The cloud map is grey: kept as one channel, a quarter of the graphics memory.
-  void Promise.all([dayUrl, nightUrl, { src: cloudsUrl, data: { format: "r8unorm" } }, waterUrl].map((url) => Assets.load<Texture>(url))).then(([day, night, clouds, water]) => {
-    for (const t of [day, night, clouds, water]) {
-      t!.source.addressMode = "repeat";
-      // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
-      t!.source.autoGenerateMipmaps = true;
-      t!.source.style.mipmapFilter = "linear";
-      t!.source.updateMipmaps();
+  /**
+   * Loads this level's pictures and puts them on the globe (#319): only once Earth is about to show. Until they
+   * come, the ones there stay; then those are let go, for the graphics memory.
+   */
+  async function show(detail: EarthDetail): Promise<void> {
+    wanted = detail;
+    const pictures = await Promise.all(mapsAt(detail).map(async (map) => ({ ...map, texture: await picture(map.from) })));
+    const mine = pictures.filter((p) => p.texture).map((p) => p.src);
+    // The player has changed the setting again since.
+    if (wanted !== detail) return letGo(mine, showing);
+    for (const { slot, without, texture } of pictures) {
+      if (texture) {
+        texture.source.addressMode = "repeat";
+        // Mipmaps, so the pictures shrink cleanly onto the small geostationary disc and towards the limb.
+        texture.source.autoGenerateMipmaps = true;
+        texture.source.style.mipmapFilter = "linear";
+        texture.source.updateMipmaps();
+      }
+      shader.resources[slot] = (texture ?? plain(without)).source;
     }
-    shader.resources.uDay = day!.source;
-    shader.resources.uNight = night!.source;
-    shader.resources.uClouds = clouds!.source;
-    shader.resources.uWater = water!.source;
-    ready = true;
+    const before = showing;
+    showing = detail;
+    if (before) letGo(mapsAt(before).map((m) => m.src), detail);
     loaded();
-  });
+  }
 
   return {
     layer,
     ready: () => drawnKey !== "",
     update(b, width, height, steady = false, detail = "high") {
-      if (!ready) return;
+      if (wanted !== detail) void show(detail);
+      if (!showing) return;
       const density = Math.min(renderer.resolution, DENSITY[detail]);
       const w = Math.max(1, Math.round(width * density));
       const h = Math.max(1, Math.round(height * density));
       // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
       const turn = Math.round(b.orbits * 20000);
       const storms = stormsInView(b);
-      const key = `${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}:${Math.round(b.starlight * 100)}`;
+      const key = `${showing}:${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}:${Math.round(b.starlight * 100)}`;
       if (key === drawnKey) return;
       if (!target || target.width !== w || target.height !== h) {
         target?.destroy(true);

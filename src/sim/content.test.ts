@@ -709,7 +709,7 @@ describe("costs and launches (rule L1)", () => {
 
   it.each(Object.keys(EQUIPMENT_TYPES))("equipment %s has a mass and a price, and fits on the smallest cargo vehicle", (id) => {
     const cost = EQUIPMENT_COSTS[id as keyof typeof EQUIPMENT_COSTS];
-    // Cargo vehicles, that is: a crew capsule carries crew and a little besides.
+    // Cargo vehicles, that is: a crew spacecraft carries crew and a little besides.
     const smallest = Math.min(...Object.values(LAUNCH_VEHICLES).filter((v) => v.seats === 0).map((v) => v.massLimit));
     expect(cost.mass).toBeGreaterThan(0);
     expect(cost.price).toBeGreaterThan(0);

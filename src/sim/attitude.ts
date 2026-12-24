@@ -5,11 +5,13 @@
 // whole face it's on. The player picks the attitude when chapter 3 opens;
 // changing it later is a manoeuvre that costs money and an orbit with no
 // launches or dockings.
-import { ATTITUDE, CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, isSpacecraft, type EquipmentType, type Side } from "./content";
+import { ATTITUDE, EQUIPMENT_TYPES, isSpacecraft, type EquipmentType, type Side } from "./content";
 import { hardpointsOf } from "./equipment";
-import { footprintOf, hardpointPositionsOf, heldCells } from "./geometry";
+import { footprintOf, hardpointPositionsOf, heldCells, opposite, outward } from "./geometry";
 import { moneyMoved } from "./money";
+import { addTexts } from "./news";
 import type { ModuleId, PlacedModule, Station } from "./station";
+import { isEscapeVehicle } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 import { rememberedBy } from "./memo";
 
@@ -18,11 +20,8 @@ export type Facing = "front" | "flank" | "rear";
 
 export const ATTITUDES: Attitude[] = ["north", "east", "south", "west"];
 
-const OPPOSITE: Record<Side, Side> = { north: "south", south: "north", east: "west", west: "east" };
-const STEP: Record<Side, [number, number]> = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] };
-
 /** Which way a side of the station faces for an attitude. */
-export const facingOf = (side: Side, attitude: Attitude): Facing => (side === attitude ? "front" : side === OPPOSITE[attitude] ? "rear" : "flank");
+export const facingOf = (side: Side, attitude: Attitude): Facing => (side === attitude ? "front" : side === opposite(attitude) ? "rear" : "flank");
 
 /** One face of a module: which way it faces, whether a strike can reach it, and whether it's shielded. */
 export interface FaceExposure {
@@ -54,16 +53,16 @@ export function facesOf(station: Station, attitude: Attitude): FaceExposure[] {
 const facesKept = rememberedBy<Station, FaceExposure[]>();
 
 function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
-  // Visiting spacecraft (cargo ships, guests' capsules and payloads) come and go, so they never shape the front
-  // (#219); the station's own escape vehicles stay, and do, by their cell at the port: a capsule's length (#298)
+  // Visiting spacecraft (cargo ships, visitors' spacecraft and payloads) come and go, so they never shape the front
+  // (#219); the station's own escape vehicles stay, and do, by their cell at the port: a spacecraft's length (#298)
   // is no cover from debris.
   const exposed = exposedModules(station);
-  const visiting = (m: PlacedModule) => isSpacecraft(m.type) && !(m.type === "crew-vehicle" && m.hostFor === undefined);
+  const visiting = (m: PlacedModule) => isSpacecraft(m.type) && !isEscapeVehicle(m);
   const owner = new Map<string, ModuleId>();
   for (const m of station.modules) if (!visiting(m)) for (const c of heldCells(m)) owner.set(`${c.x},${c.y}`, m.id);
   const cells = [...owner.keys()].map((k) => k.split(",").map(Number) as [number, number]);
   const blockedBeyond = (x: number, y: number, side: Side, self: ModuleId): boolean => {
-    const [dx, dy] = STEP[side];
+    const [dx, dy] = outward(side);
     // Any other module's cell further along that line.
     return cells.some(([cx, cy]) => {
       if (owner.get(`${cx},${cy}`) === self) return false;
@@ -78,7 +77,7 @@ function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
     // A hardpoint blocked by an attached module (#219), or facing into a docking approach (#298), can never take shielding.
     const states = hardpointsOf(station, m);
     return (["north", "east", "south", "west"] as Side[]).map((side): FaceExposure => {
-      const [dx, dy] = STEP[side];
+      const [dx, dy] = outward(side);
       // The cells on this face: those with nothing of the module beyond them on that side.
       const edge = footprint.filter((c) => !mine.has(`${c.x + dx},${c.y + dy}`));
       const onFace = hardpoints.map((h, index) => ({ h, index })).filter(({ h }) => h.side === side);
@@ -140,7 +139,7 @@ export function setAttitude(station: Station, attitude: Attitude): Result {
   if (c.chapter < ATTITUDE.fromChapter) return refuse("too-early", `The station's attitude matters from chapter ${ATTITUDE.fromChapter}, when debris starts to hit.`);
   if (c.attitude === attitude) return refuse("same-attitude", `The ${attitude} side already faces forward.`);
   if (c.attitude === undefined) {
-    return { ok: true, station: { ...station, campaign: { ...c, attitude, news: [...c.news, { tick: station.tick, text: `The station flies with its ${attitude} side forward.`, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept) } } };
+    return { ok: true, station: { ...station, campaign: { ...c, attitude, news: addTexts(c.news, station.tick, `The station flies with its ${attitude} side forward.`) } } };
   }
   if (manoeuvring(station)) return refuse("manoeuvring", "The station is already turning.");
   const until = station.tick + ATTITUDE.manoeuvreOrbits * TICKS_PER_ORBIT;
@@ -157,7 +156,7 @@ export function setAttitude(station: Station, attitude: Attitude): Result {
         ...moneyMoved(c, { source: "manoeuvres", amount: -ATTITUDE.changePrice, title: `${attitude} side forward` }),
         attitude,
         manoeuvreUntil: until,
-        news: [...c.news, { tick: station.tick, text: `The station is turning its ${attitude} side forward. No launches or dockings until it's done, in an orbit.`, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept),
+        news: addTexts(c.news, station.tick, `The station is turning its ${attitude} side forward. No launches or dockings until it's done, in an orbit.`),
       },
     },
   };

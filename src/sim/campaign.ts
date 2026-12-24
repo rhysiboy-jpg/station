@@ -31,6 +31,7 @@ import {
 } from "./contracts";
 import { fillBoard, type Offer } from "./board";
 import { capabilityOf, sponsorByName, sponsorsFor } from "./generator";
+import { addNews, newsItem, withNews } from "./news";
 import { afterSteps, expireOffers, type ProgrammeRun } from "./programmes";
 import { stepDebris, tidyDamage, type DebrisState, type LastStrike } from "./debris";
 import { stepCrossing, type CrossingState } from "./crossing";
@@ -48,8 +49,9 @@ import type { AmbitionId, BlocId, Leaning, ProgrammeId, Side, SponsorTier } from
 import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, type CrewDecision, type Delivery } from "./docking";
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
-import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
-import { sendGuestsHome, sponsorArrivals } from "./hosting";
+import { stepJobs } from "./finishJobs";
+import { jobAssignments, jobReports, type Job, type JobReport } from "./jobs";
+import { holdSponsorLaunches, sendHostedHome, sponsorArrivals } from "./hosting";
 import { stepScrubs } from "./scrubs";
 import { tidyCrew, type CrewMember } from "./crewRecords";
 import { stepFatigue } from "./fatigue";
@@ -64,7 +66,7 @@ import { powerReport, type PowerReport } from "./power";
 import { networksOf } from "./networks";
 import { stepSpinUp } from "./centrifuge";
 import { touristModules } from "./spaceport";
-import { bedsOf, crewOf, peopleOf, visitorsOf, createStation, escapeSeatsOf, isOffline, moduleById, newModule, type ModuleId, type PlacedModule, type Station } from "./station";
+import { bedsOf, createStation, crewOf, dockedEscapeVehicle, escapeSeatsOf, isOffline, moduleById, type ModuleId, newModule, peopleOf, type PlacedModule, type Station, visitorsOf } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** A contract met, by id and kind: chapter milestones count them by kind. */
@@ -160,7 +162,7 @@ export interface CampaignState {
   /** How recent contracts ended, newest last, for their outcome notices. */
   outcomes: ContractOutcome[];
   nextOutcomeId: number;
-  /** Crew capsules docked beside an older escape vehicle, waiting for the player: keep it, or send it home. */
+  /** Crew spacecraft docked beside an older escape vehicle, waiting for the player: keep it, or send it home. */
   decisions: CrewDecision[];
   nextDecisionId: number;
   /** The chapter being played, from 1. Past the last chapter, play carries on. */
@@ -266,7 +268,7 @@ export interface CampaignRecord {
 
 /**
  * A Decision waiting for the player: where a spacecraft docks (by arrival),
- * whether an old crew capsule goes home (by crew decision), or whether to take
+ * whether an old crew spacecraft goes home (by crew decision), or whether to take
  * a complication's new terms (by contract).
  */
 export interface Decision {
@@ -386,8 +388,7 @@ const operatingCostFor = (station: Station) => {
   return costs.crew + costs.modules;
 };
 
-/** Seats in the escape vehicles among these modules. */
-/** Escape seats for crew: a visitors' capsule's seats are theirs (#147, #218). */
+/** Escape seats for crew: a visitors' spacecraft's seats are theirs (#147, #218). */
 export const seatsOf = escapeSeatsOf;
 /** A sponsor met (#145): its tier, leaning and standing. */
 export interface SponsorReport extends Leaning {
@@ -414,13 +415,13 @@ function sponsorReports(c: CampaignState): SponsorReport[] {
 /** In the campaign, crew can never outnumber beds, nor escape seats. */
 export const crewCapOf = (modules: PlacedModule[]) => Math.min(bedsOf(modules) - visitorsOf(modules), seatsOf(modules));
 
-/** What the campaign looks like now, or null in the sandbox. */
 /** Points of public interest lost this orbit at this level (#171, R12): steeper the higher it is. */
 export function interestFade(interest: number, scale = 1): number {
   const { base, pivot, perPointAbove } = CAMPAIGN_ECONOMY.publicInterest.fade;
   return scale * (base + perPointAbove * Math.max(0, interest - pivot));
 }
 
+/** What the campaign looks like now, or null in the sandbox. */
 export function campaignOf(station: Station, power?: PowerReport): CampaignReport | null {
   const c = station.campaign;
   if (!c) return null;
@@ -470,8 +471,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     waiting: waitingDecisions(station),
     decisions: c.decisions.map((d) => ({
       ...d,
-      // A visitors' capsule is theirs, never the station's to send home (#218).
-      oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment && m.hostFor === undefined).map((m) => m.id),
+      // A visitors' spacecraft is theirs, never the station's to send home (#218).
+      oldVehicles: station.modules.filter((m) => dockedEscapeVehicle(m) && m.id !== d.newVehicleId).map((m) => m.id),
     })),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
@@ -629,20 +630,18 @@ type Stage = (station: Station, tick: TickContext) => Station;
 
 const campaignOfStation = (station: Station) => station.campaign as CampaignState;
 const withCampaign = (station: Station, changes: Partial<CampaignState>): Station => ({ ...station, campaign: { ...campaignOfStation(station), ...changes } });
-const withNewsAt = (station: Station, texts: string[]): Station =>
-  texts.length === 0 ? station : withCampaign(station, { news: [...campaignOfStation(station).news, ...texts.map((text) => ({ tick: station.tick, text, change: 0 }))] });
 
 /** Modules that went offline this tick, and crew evacuated from them, cost public interest, with news. */
 const events: Stage = (station, { before, after }) => {
   const c = campaignOfStation(station);
   let publicInterest = c.publicInterest;
-  const news = [...c.news];
+  const news: NewsItem[] = [];
   const happen = (event: PublicInterestEvent, moduleId: ModuleId) => {
     const type = before.modules.find((m) => m.id === moduleId)?.type;
     const { change, text } = PUBLIC_INTEREST_EVENTS[event];
     const moved = clampInterest(publicInterest + change) - publicInterest;
     publicInterest += moved;
-    news.push({ tick: after.tick, text: text.replace("{module}", type ? MODULE_TYPES[type].name.toLowerCase() : "module"), change: moved });
+    news.push(newsItem(after.tick, text.replace("{module}", type ? MODULE_TYPES[type].name.toLowerCase() : "module"), moved));
   };
   for (const id of after.offline) {
     if (before.offline.includes(id)) continue;
@@ -657,20 +656,20 @@ const events: Stage = (station, { before, after }) => {
       if (hit !== undefined) happen("tourists-evacuated", hit);
     }
   }
-  return withCampaign(station, { publicInterest, news });
+  return withCampaign(station, { publicInterest, news: addNews(c.news, ...news) });
 };
 
 /** Contracts: a complication that comes is news; those that ended pay or cost, through one module. */
 const contracts: Stage = (station, { before, after, power }) => {
   const judged = judgeContracts(before, power);
-  const c = campaignOfStation(withNewsAt(station, judged.complicated.map((r) => `${r.contract.sponsor} asks to change “${r.contract.title}”: ${r.contract.complication?.text ?? ""}`)));
+  const c = campaignOfStation(withNews(station, ...judged.complicated.map((r) => `${r.contract.sponsor} asks to change “${r.contract.title}”: ${r.contract.complication?.text ?? ""}`)));
   let ending: CampaignState = { ...c, contracts: judged.running, resting: c.resting.filter((r) => r.until > after.tick) };
   // A retainer's pay for the orbit (#149), as a contract payout.
   for (const p of judged.paid) ending = moneyMoved(ending, { source: "payout", amount: p.money, title: p.title });
   for (const end of judged.ended) ending = endContract(ending, end, after.tick);
-  // Host contracts' guests go home when they end (#147); a programme's step brings the next, or ends it (#149).
+  // Host contracts' visitors and payloads go home when they end (#147); a programme's step brings the next, or ends it (#149).
   const hosts = judged.ended.flatMap((e) => (e.contract.host && e.runId !== undefined ? [e.runId] : []));
-  const ended = sendGuestsHome({ ...station, campaign: ending }, hosts);
+  const ended = sendHostedHome({ ...station, campaign: ending }, hosts);
   const stepped = judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
   // A Breakthrough programme's step brings the next, a Breakthrough, or a rest (#174).
   const programmes = judged.ended.some((e) => e.contract.breakthrough) ? afterBreakthroughs(stepped, judged.ended) : stepped;
@@ -687,12 +686,12 @@ const board: Stage = (before, { after }) => {
 
 /**
  * Launches arriving wait in the dock queue, their cargo aboard: a crew launch
- * as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
+ * as a crew spacecraft, a module on its carrier, and any other cargo as a cargo ship.
  */
 const arrivals: Stage = (before, { after }) => {
-  // Host contracts' guests, on their sponsors' launches (#147).
+  // Host contracts' visitors and payloads, on their sponsors' launches (#147).
   const sponsored = sponsorArrivals(before);
-  const station = withNewsAt(sponsored.station, sponsored.news);
+  const station = withNews(sponsored.station, ...sponsored.news);
   const c = campaignOfStation(station);
   const arriving = arrivingAt(c.launches, after.tick);
   if (arriving.length === 0) return station;
@@ -720,7 +719,7 @@ const arrivals: Stage = (before, { after }) => {
           : `A ${MODULE_TYPES[module].name.toLowerCase()} has arrived. Choose a port for it to dock at.`,
     );
   }
-  return withNewsAt(
+  return withNews(
     withCampaign(station, {
       arrivals: queue,
       nextArrivalId,
@@ -728,7 +727,7 @@ const arrivals: Stage = (before, { after }) => {
       launches: c.launches.filter((l) => !arriving.includes(l)),
       record: { ...c.record, launchesArrived: c.record.launchesArrived + arriving.length },
     }),
-    news,
+    ...news,
   );
 };
 
@@ -739,7 +738,7 @@ const docking: Stage = (station) => {
   const departed = departShips(handedOver.station);
   // Water delivered isn't water used.
   const waterAtOrbitStart = campaignOfStation(station).waterAtOrbitStart + docked.water;
-  return withNewsAt(withCampaign(departed.station, { waterAtOrbitStart }), [...docked.news, ...handedOver.news, ...departed.news]);
+  return withNews(withCampaign(departed.station, { waterAtOrbitStart }), ...docked.news, ...handedOver.news, ...departed.news);
 };
 
 /** Crew eat from the hold, and the hold tops up the tanks. */
@@ -787,11 +786,11 @@ const orbitEnd: Stage = (station, { after }) => {
 /** Unlocks that have finished development. */
 const development: Stage = (station, { after }) => {
   const done = finishDevelopment(after);
-  return withNewsAt(withCampaign(station, { developing: done.developing, developed: done.developed }), done.news);
+  return withNews(withCampaign(station, { developing: done.developing, developed: done.developed }), ...done.news);
 };
 
-/** Crew work through the job queue; news is trimmed to what's kept. */
-const jobs: Stage = (station, { before }) => stepJobs(before, withCampaign(station, { news: campaignOfStation(station).news.slice(-CAMPAIGN_ECONOMY.newsKept) }));
+/** Crew work through the job queue. */
+const jobs: Stage = (station, { before }) => stepJobs(before, station);
 
 /** A chapter whose milestones are all met finishes, and the next begins. */
 const chapters: Stage = (station) => stepChapters(station);
@@ -808,6 +807,12 @@ const fire: Stage = (station) => stepFires(station);
 /** The Launch stand-down (#168): a launch fails, and every launch is grounded for a while. */
 const standDown: Stage = (station) => stepStandDown(station);
 
+/** Sponsors' launches on the ground wait out what holds launches (#314): after the stand-down and the eras. */
+const sponsorHolds: Stage = (station) => {
+  const held = holdSponsorLaunches(station);
+  return withNews(held.station, ...held.news);
+};
+
 /** Crew roles (#172): scientists stay where crew are, however the crew moved. */
 const roles: Stage = (station) => tidyRoles(station);
 /** Crew records follow the counts (#235): last, once everything that moves crew has. */
@@ -823,7 +828,6 @@ const workshops: Stage = (station, { power }) => stepWorkshops(station, power);
 /** A Centrifuge ring that has spun up (#255) is ready: its beds count. */
 const spin: Stage = (station) => stepSpinUp(station);
 
-/** The campaign's tick, stage by stage, always in this order (ADR 0002). */
 /** Each bloc's Breakthrough programme stays on the board (#174). */
 const breakthroughs: Stage = (station) => stepBreakthroughs(station);
 
@@ -842,7 +846,8 @@ const ambitions: Stage = (station, { power }) => stepAmbitions(station, power);
 /** Free play's eras (#253): announced, begun and ended, before the board draws at their pay. */
 const eras: Stage = (station) => stepEras(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
+/** The campaign's tick, stage by stage, always in this order (ADR 0002). */
+const STAGES: Stage[] = [roles, events, contracts, world, eras, board, breakthroughs, standDown, sponsorHolds, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -856,4 +861,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, eras, board, breakthroughs, standDown, sponsorHolds, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;

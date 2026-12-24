@@ -12,7 +12,7 @@ import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { damageLook } from "../src/view/damageLook";
 import { bounds, CELL } from "../src/view/geometry";
 import { hardware, network, palette, patchColours } from "../src/view/palette";
-import { expect, menu, test } from "./helpers";
+import { expect, importSave, menu, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
 test.use({ look: "illustrated" });
@@ -23,7 +23,7 @@ const view = (page: Page) => page.locator("#view");
 async function at(page: Page, tick: number): Promise<void> {
   await page.locator('[data-speed="0"]').click();
   const file = saveStation({ ...createStation(), tick });
-  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
+  await importSave(page, file);
   await expect(page.locator("#orbit-label")).toHaveText("Orbit 1");
   await page.mouse.move(5, 450); // keep the pointer off the station
   // Earth's pictures load once, then it's drawn behind the station.
@@ -155,7 +155,7 @@ async function equipped(page: Page, tick: number): Promise<void> {
     { type: "fit", moduleId: 2, mount: { kind: "hardpoint", index: 3 }, equipment: "radiator" },
   );
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation({ ...station, tick })) });
+  await importSave(page, { ...station, tick });
   await page.mouse.move(5, 450);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await expect(view(page)).toHaveAttribute("data-earth-drawn", new RegExp(`^${tick}:`));
@@ -210,7 +210,7 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   const station = crewed();
   const figures = crewScene(station).figures;
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await importSave(page, station);
   await closeBriefing(page);
   await page.mouse.move(5, 450);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
@@ -253,14 +253,14 @@ test("spacecraft are closed hulls that fly in to dock and off again, and the sta
   });
   const open = async (station: Station, briefing = false) => {
     await page.locator('[data-speed="0"]').click();
-    await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+    await importSave(page, station);
     // The chapter's briefing opens only the first time.
     if (briefing) await closeBriefing(page);
     await expect(page.locator('[data-speed="0"]')).toHaveAttribute("aria-pressed", "true");
     await page.mouse.move(5, 450);
     await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   };
-  // On the ship's hull, off its name, in the second cell out from its port; and on the capsule's patch, off its symbol.
+  // On the ship's hull, off its name, in the second cell out from its port; and on the spacecraft's patch, off its symbol.
   const hull = () => pixelAt(page, 2, 0, -10, 8);
   const patch = () => pixelAt(page, -1, 0, -19, 6);
 
@@ -312,7 +312,7 @@ test("damage is drawn over the illustration, with the status rings still showing
   const at = (x: number, y: number) => pixelAt(page, 0, 0, x - CELL / 2, y - CELL / 2);
   const deck = () => at(room.left + 35, room.top + 20);
   const show = async (station: Station) => {
-    await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+    await importSave(page, station);
     await page.mouse.move(5, 450);
   };
   await page.locator('[data-speed="0"]').click();
@@ -428,7 +428,7 @@ function stormSave(difficulty: "standard" | "easy"): string {
  */
 async function overWallops(page: Page, file: string, storms: number, briefing = false): Promise<Buffer> {
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(file) });
+  await importSave(page, file);
   if (briefing) await closeBriefing(page);
   await page.mouse.move(5, 300);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
@@ -485,7 +485,7 @@ test("docking ports' approaches show while building and while choosing a port, a
   });
   if (!at) throw new Error("no lab lies across the approach");
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await importSave(page, station);
   await page.mouse.move(5, 450);
   await expect(view(page)).toHaveAttribute("data-approach", "0:0");
 
@@ -512,7 +512,7 @@ test("docking ports' approaches show while building and while choosing a port, a
   // Choosing a port for a cargo ship: the docking hub's two show.
   const start = createCampaign(1);
   const waiting = { ...start, campaign: { ...start.campaign!, arrivals: [{ id: 1, module: "cargo-ship" as const, cargo: { food: 10, water: 0, equipment: {} } }], nextArrivalId: 2 } };
-  await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
+  await importSave(page, waiting);
   await closeBriefing(page);
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
   await expect(view(page)).toHaveAttribute("data-approach", "6:0");

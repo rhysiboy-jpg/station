@@ -104,13 +104,13 @@ describe("fatigue (#236)", () => {
   it("offers a rotation's old crew, most fatigued first", () => {
     const s = chapter6(FATIGUE.orbits.standard);
     const c = campaign(s);
-    const capsuleId = 999;
+    const newVehicleId = 999;
     const staged: Station = {
       ...s,
       campaign: {
         ...c,
         members: c.members.map((p, i) => (i === 0 ? { ...p, arrived: 20 * ORBIT } : p)),
-        decisions: [{ id: 5, capsuleId, rotation: { crew: 2, handoverUntil: s.tick + 100 } } as NonNullable<Station["campaign"]>["decisions"][number]],
+        decisions: [{ id: 5, newVehicleId, rotation: { crew: 2, handoverUntil: s.tick + 100 } } as NonNullable<Station["campaign"]>["decisions"][number]],
       },
     };
     const choices = goingHomeChoices(staged, 5);

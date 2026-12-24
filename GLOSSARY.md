@@ -519,11 +519,11 @@ What a crew member specialises in, chosen when they launch: a scientist tending 
 _Avoid_: Class, profession, job (a **Job** is a task)
 
 **Crew rotation**:
-A crew **Launch** whose new crew replace as many of the old: once their capsule has docked and the **Handover** is done, the old crew go home in an old **Escape vehicle** the player picks, freeing its **Docking port**.
+A crew **Launch** whose new crew replace as many of the old: once their **Escape vehicle** has docked and the **Handover** is done, the old crew go home in an old **Escape vehicle** the player picks, freeing its **Docking port**.
 _Avoid_: Crew swap, crew change
 
 **Handover**:
-The quarter orbit after a **Crew rotation**'s capsule docks, while old and new crew are both aboard.
+The quarter orbit after a **Crew rotation**'s new **Escape vehicle** docks, while old and new crew are both aboard.
 _Avoid_: Overlap, transition
 
 **Unload**:

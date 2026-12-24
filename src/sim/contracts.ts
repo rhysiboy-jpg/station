@@ -9,7 +9,6 @@ import { moneyMoved } from "./money";
 import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
   BOARD,
-  CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
   EQUIPMENT_TYPES,
@@ -31,7 +30,8 @@ import { refuse, type ContractResult } from "./contractResult";
 import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
-import { hostArrival, hostedModule, hostWaitOrbits, sendGuestsHome, type HostRun } from "./hosting";
+import { hostArrival, hostedModule, hostWaitOrbits, sendHostedHome, waitForLaunch, type HostRun, type LaunchHold } from "./hosting";
+import { addNews, addTexts, newsItem } from "./news";
 import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
@@ -61,19 +61,21 @@ export interface ContractRun {
   complication?: ComplicationState;
   /** A hold has lapsed at least once, which loses a reliability bonus (#145). */
   lapsed?: true;
-  /** A Host contract's guests: on their way, waiting for a port, or staying (#147). */
+  /** A Host contract's visitors or payload: on their way, waiting for a port, or staying (#147). */
   host?: HostRun;
   /** A Retainer's lapses so far: holds broken past their grace (#149). */
   retainer?: { lapses: number };
 }
 
-/** Where a Host contract's guests are, and how their stay is going (#147). */
+/** Where a Host contract's visitors or payload are, and how their stay is going (#147). */
 export interface HostProgress {
   kind: "payload" | "visitors";
   /** Coming on the sponsor's launch; waiting in the dock queue; docking; docked and staying; or leaving. */
   state: "coming" | "waiting" | "docking" | "staying";
   /** Orbits until they arrive, while they're coming. */
   orbitsToArrival: number;
+  /** What made their launch late, if anything did (#314). */
+  heldBy: LaunchHold | null;
   /** Orbits of their stay done, and its length. */
   stayed: number;
   stay: number;
@@ -95,8 +97,7 @@ export interface ContractProgress {
   orbitsLeft: number;
   /** Share of its length used so far, 0 to 1. */
   elapsed: number;
-  /** Each hold, with how many ticks it has been broken in a row (0 while met). */
-  /** Each hold, with its reading now in words and the module it is about, if any (#120). */
+  /** Each hold, with how many ticks it has been broken in a row (0 while met), its reading now in words, and the module it is about, if any (#120). */
   holds: (HoldProgress & { brokenTicks: number; now: string; moduleId?: ModuleId })[];
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
@@ -138,8 +139,8 @@ export interface ContractOutcome {
   publicInterest: number;
 }
 
-/** Whether a Host contract's guests are docked and joined, so their holds are judged and their stay counts. */
-const guestsAboard = (station: Station, run: ContractRun) => {
+/** Whether a Host contract's visitors or payload are docked and joined, so their holds are judged and their stay counts. */
+const hostedAboard = (station: Station, run: ContractRun) => {
   const m = hostedModule(station, run.id);
   return m !== undefined && !m.attachment;
 };
@@ -153,6 +154,7 @@ function hostProgress(station: Station, run: ContractRun, power: PowerReport): H
     kind: host.kind,
     state,
     orbitsToArrival: Math.max(0, (run.host.arrives - station.tick) / TICKS_PER_ORBIT),
+    heldBy: run.host.heldBy ?? null,
     stayed: run.host.stayed / TICKS_PER_ORBIT,
     stay: host.stay,
     visitors: host.kind === "visitors" ? host.visitors : 0,
@@ -163,8 +165,8 @@ function hostProgress(station: Station, run: ContractRun, power: PowerReport): H
 
 export function contractProgress(station: Station, run: ContractRun, power: PowerReport): ContractProgress {
   const contract = run.contract;
-  // A Host contract's holds wait for its guests: nothing is judged until they've docked.
-  const waiting = contract.host !== undefined && !guestsAboard(station, run);
+  // A Host contract's holds wait for its visitors or payload: nothing is judged until they've docked.
+  const waiting = contract.host !== undefined && !hostedAboard(station, run);
   const host = hostedModule(station, run.id)?.id;
   return {
     id: run.id,
@@ -183,7 +185,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
       : null,
     holds: contract.holds.map((hold, i) => {
       const reading = contractHoldReading(station, run.id, hold, power);
-      // A Build contract's holds are targets, never broken; a Host contract's wait for its guests.
+      // A Build contract's holds are targets, never broken; a Host contract's wait for its visitors or payload.
       const unjudged = reading.met || contract.work === "build" || waiting;
       return {
         kind: hold.kind,
@@ -230,7 +232,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
     return refuse("no-such-reward", "That isn't one of the rewards on offer.");
   }
-  const run: ContractRun = {
+  const accepted: ContractRun = {
     id: c.nextContractId,
     // A Host contract waits longer for its sponsor's launch where windows are rarer (#245).
     contract: offer.contract.host && hostWaitOrbits(station) > 0 ? { ...offer.contract, orbits: offer.contract.orbits + hostWaitOrbits(station) } : offer.contract,
@@ -243,9 +245,11 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     ...(offer.contract.experiment
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, sending: null } }
       : {}),
-    // Its sponsor launches its guests, free, at the next window (#147).
+    // Its sponsor launches its visitors or payload, free, at the next window (#147).
     ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick, launchWindowOrbits(station)), stayed: 0 } } : {}),
   };
+  // Its sponsor's launch waits if launches are held now (#314).
+  const run = waitForLaunch(station, accepted);
   const taken: CampaignState = {
     ...c,
     board: c.board.filter((o) => o !== offer),
@@ -275,10 +279,7 @@ function controversy(c: CampaignState, k: Contract, tick: number): CampaignState
     publicInterest,
     standing,
     cooled: [...new Set([...c.cooled, ...flagships])],
-    news: [
-      ...c.news,
-      { tick, text: `The station has taken on “${k.title}” for ${k.sponsor}. The news has not been kind.${word}`, change: publicInterest - c.publicInterest },
-    ].slice(-CAMPAIGN_ECONOMY.newsKept),
+    news: addNews(c.news, newsItem(tick, `The station has taken on “${k.title}” for ${k.sponsor}. The news has not been kind.${word}`, publicInterest - c.publicInterest)),
   };
 }
 
@@ -297,8 +298,8 @@ export function abandonContract(station: Station, contractId: number): ContractR
   const ending: EndedContract = free
     ? { text: `${run.contract.sponsor}: the retainer “${run.contract.title}” has ended, as agreed.`, money: 0, publicInterest: 0, contract: run.contract, met: true, runId: run.id }
     : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id, ...(underScrutiny(c, run.contract.sponsor) ? { keepStanding: true } : {}) };
-  // Its guests, if it's hosting any, go home; a programme's step ends the programme.
-  const ended = sendGuestsHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
+  // Its visitors or payload, if it's hosting any, go home; a programme's step ends the programme.
+  const ended = sendHostedHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
   const stepped = run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended;
   return { ok: true, station: run.contract.breakthrough ? afterBreakthroughs(stepped, [ending]) : stepped };
 }
@@ -358,12 +359,7 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
     standing: shifted.standing,
     ...(rival && (rival.strained.length > 0 || c.strained) ? { strained: rival.strained } : {}),
-    news: [
-      ...c.news,
-      { tick, text, change: moved, ...(full !== undefined ? { full } : {}) },
-      ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
-      ...(rival?.news ?? []).map((text) => ({ tick, text, change: 0 })),
-    ].slice(-CAMPAIGN_ECONOMY.newsKept),
+    news: addTexts(addNews(c.news, newsItem(tick, text, moved, full)), tick, ...(shifted.news ? [shifted.news] : []), ...(rival?.news ?? [])),
     outcomes: [
       ...c.outcomes,
       { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: paid, publicInterest: moved },
@@ -509,9 +505,9 @@ export function judgeContracts(
       continue;
     }
     if (contract.host && run.host) {
-      // A Host contract (#147): judged only while its guests are docked, until their stay is done.
+      // A Host contract (#147): judged only while its visitors or payload are docked, until their stay is done.
       const who = contract.host.kind === "visitors" ? "the visitors" : "the payload";
-      if (!guestsAboard(before, run)) {
+      if (!hostedAboard(before, run)) {
         if (timeUp) finish(false, `${who} never docked for their stay`);
         else running.push(run);
         continue;
@@ -525,7 +521,7 @@ export function judgeContracts(
       }
       const stayed = run.host.stayed + 1;
       if (stayed >= contract.host.stay * TICKS_PER_ORBIT) finish(true);
-      else if (timeUp) finish(false, `${who}' stay wasn't over in time`);
+      else if (timeUp) finish(false, `${who}${contract.host.kind === "visitors" ? "'" : "'s"} stay wasn't over in time`);
       else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
       continue;
     }

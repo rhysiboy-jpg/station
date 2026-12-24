@@ -298,3 +298,20 @@ On sandbox 100, 11 of the 12 skips reached 500 and one ran at 487. The first ski
 | sandbox 100 | 233 (218 to 271) | 219 to 272 | 39% |
 
 That's about 23× on 100 modules. Skip to next still stops at the same moment, only later: this one took about 2 seconds rather than 1.
+
+## #318: each reading worked out once for each station the page gets
+
+The page's own script time, sandbox 100 at 10×, on a 480×300 page so that software drawing gets in the way less. Before (#317) and after (#318), taking turns, three runs of 5 seconds each, in a quiet container. Every run kept up 100 ticks a second:
+
+| | Before, ms a second | After, ms a second | Frames a second |
+|---|---|---|---|
+| Schematic | 118 (115 to 123) | 75 (72 to 79) | 60 |
+| Illustrated | 135 (128 to 144) | 133 (124 to 139) | 20 to 22 |
+
+The Illustrated look shows no clear change here: at 20 frames a second in software, the time goes to the drawing, and three runs vary by more than there is to save.
+
+Power now comes from the simulation's thread with each station. Copying it across costs about 0.31 ms, against 0.90 ms to work it out again on the page; the station itself takes 0.16 ms.
+
+## #323: shared helpers and shorter functions
+
+Meant to change nothing. Sim, ms/tick, fastest of each run's 5, averaged over 6 runs of each taking turns: chapter 5 0.24 before and 0.22 after, sandbox 100 1.77 and 1.77.

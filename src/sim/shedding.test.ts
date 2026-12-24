@@ -5,7 +5,8 @@
 import { describe, expect, it } from "vitest";
 import { BENCH_STATIONS, generateSandbox, loadFixture } from "../../bench/stations";
 import { advance } from "./simulation";
-import { powerReport, sheddingOneAtATime, stepPower } from "./power";
+import { powerReport, stepPower } from "./power";
+import { solvingAfresh } from "./solving.testkit";
 import { dayTicks, TICKS_PER_ORBIT } from "./time";
 import type { Station } from "./station";
 
@@ -16,7 +17,7 @@ function bothWays(station: Station) {
     tick: powerReport(structuredClone(station), false),
     step: stepPower(structuredClone(station)),
   });
-  return { fast: answers(), slow: sheddingOneAtATime(answers) };
+  return { fast: answers(), slow: solvingAfresh(answers) };
 }
 
 /**

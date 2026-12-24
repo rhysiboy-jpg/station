@@ -11,6 +11,7 @@ import {
   DOCKING_TICKS,
   dockingPortsFreeAt,
   dockingSpots,
+  ERAS,
   failureOf,
   freeDockingPorts,
   HOSTING,
@@ -34,7 +35,7 @@ const ok = (result: CommandResult): Station => {
 };
 const campaign = (station: Station) => station.campaign as NonNullable<Station["campaign"]>;
 
-/** A Host contract: its guests stay `stay` orbits, judged by `holds`. */
+/** A Host contract: its visitors or payload stay `stay` orbits, judged by `holds`. */
 function hosting(host: Contract["host"] & object, holds: Hold[]): Contract {
   return {
     ...contractById("sleep-study"),
@@ -55,7 +56,7 @@ function accepted(contract: Contract, station: Station = createCampaign(1)): Sta
   return ok(applyCommand(offered, { type: "accept-contract", offerId: 9 }));
 }
 
-/** On to the tick its guests arrive, then docked at the first free port and joined. */
+/** On to the tick its visitors or payload arrive, then docked at the first free port and joined. */
 function arrived(station: Station): Station {
   const run = campaign(station).contracts[0];
   return advance(station, (run?.host?.arrives ?? 0) - station.tick);
@@ -134,13 +135,27 @@ describe("a visiting payload", () => {
   });
 });
 
+const OUT_OF_TIME: [string, Contract, string][] = [
+  ["a payload", { ...payload, holds: [] }, "the payload's stay wasn't over in time"],
+  ["visitors", hosting({ kind: "visitors", stay: 2, visitors: 2 }, []), "the visitors' stay wasn't over in time"],
+];
+
+describe("a stay that runs out of time (#321)", () => {
+  it.each(OUT_OF_TIME)("says so for %s", (_, contract, why) => {
+    const s = docked(accepted(contract));
+    const c = campaign(s);
+    const late: Station = { ...s, campaign: { ...c, contracts: c.contracts.map((r) => ({ ...r, contract: { ...r.contract, orbits: 0 } })) } };
+    expect(campaign(advance(late, 1)).outcomes.at(-1)?.reason).toBe(why);
+  });
+});
+
 const visitors = (n: number, wish?: Hold) => hosting({ kind: "visitors", stay: 2, visitors: n, ...(wish ? { wish } : {}) }, [{ kind: "housed" }]);
 
 describe("visitors", () => {
-  it("arrive in their own capsule, which docks as no one's escape vehicle and asks no decision", () => {
+  it("arrive in their own spacecraft, which docks as no one's escape vehicle and asks no decision", () => {
     const s = docked(accepted(visitors(2)));
-    const capsule = s.modules.find((m) => m.hostFor !== undefined);
-    expect(capsule).toMatchObject({ type: "crew-vehicle", crew: 0, visitors: 2 });
+    const spacecraft = s.modules.find((m) => m.hostFor !== undefined);
+    expect(spacecraft).toMatchObject({ type: "crew-vehicle", crew: 0, visitors: 2 });
     expect(campaign(s).decisions).toEqual([]);
   });
 
@@ -155,10 +170,10 @@ describe("visitors", () => {
     const eaten = (station: Station) => campaign(station).cargo.food - campaign(advance(station, 100)).cargo.food;
     const crewOnly = advance(accepted(visitors(2)), s.tick);
     expect(eaten(s)).toBeCloseTo(2 * eaten(crewOnly), 6);
-    // They breathe in their capsule, which the station's fans keep fresh.
+    // They breathe in their spacecraft, which the station's fans keep fresh.
     const later = advance(s, TICKS_PER_ORBIT);
-    const capsule = later.modules.find((m) => m.hostFor !== undefined);
-    expect(failureOf(later).modules[capsule?.id ?? 0]?.level).toBe("ok");
+    const spacecraft = later.modules.find((m) => m.hostFor !== undefined);
+    expect(failureOf(later).modules[spacecraft?.id ?? 0]?.level).toBe("ok");
   });
 
   it("with more visitors than beds, break the bed hold and fail", () => {
@@ -203,7 +218,7 @@ describe("a save mid-visit", () => {
 });
 
 describe("the docking port forecast (#223)", () => {
-  it("counts a Host contract's guests on their way, and frees their port when their stay is done", () => {
+  it("counts a Host contract's visitors or payload on their way, and frees their port when their stay is done", () => {
     const start = createCampaign(1);
     expect(dockingPortsFreeAt(start, hostArrival(0))).toBe(1);
     const s = accepted(payload, start);
@@ -216,5 +231,66 @@ describe("the docking port forecast (#223)", () => {
     const leaves = aboard.tick + 2 * TICKS_PER_ORBIT - stayed;
     expect(dockingPortsFreeAt(aboard, leaves - 1)).toBe(0);
     expect(dockingPortsFreeAt(aboard, leaves)).toBe(1);
+  });
+});
+
+describe("a sponsor's launch while launches are held (#314)", () => {
+  const ORBIT = TICKS_PER_ORBIT;
+  const visitors = hosting({ kind: "visitors", visitors: 1, stay: 2 }, []);
+  const having = (station: Station, some: Partial<NonNullable<Station["campaign"]>>): Station => ({ ...station, campaign: { ...campaign(station), ...some } });
+  /** Launches grounded from orbit 1 (its second) until orbit 13. */
+  const failing = (station: Station) => having(station, { standDown: { at: ORBIT, length: 12 * ORBIT } });
+  const run = (s: Station) => campaign(s).contracts[0] as NonNullable<Station["campaign"]>["contracts"][number];
+
+  it("waits out a stand-down it's accepted in, and the contract runs longer by the same wait", () => {
+    const start = having(createCampaign(1), { standDown: { at: 0, length: 12 * ORBIT, began: true } });
+    const s = accepted(visitors, start);
+    // The window at orbit 2 is lost; the first after launches return is orbit 12.
+    expect(run(s).host).toEqual({ arrives: 14 * ORBIT, stayed: 0, heldBy: "stand-down" });
+    expect(run(s).contract.orbits).toBe(visitors.orbits + 10);
+    expect(JSON.stringify(contractCards(s, campaignOf(s) as NonNullable<ReturnType<typeof campaignOf>>))).toContain("arrive in 14.0 orbits, on the sponsor's launch (late: launches were grounded)");
+  });
+
+  it("is said on the offer, before it's accepted: how long its visitors or payload would take", () => {
+    const words = (s: Station) => JSON.stringify(contractCards(having(s, { board: [{ offerId: 9, contract: visitors }] }), campaignOf(having(s, { board: [{ offerId: 9, contract: visitors }] })) as NonNullable<ReturnType<typeof campaignOf>>));
+    expect(words(createCampaign(1))).toContain("launched free at the next window");
+    const held = words(having(createCampaign(1), { standDown: { at: 0, length: 12 * ORBIT, began: true } }));
+    expect(held).toContain("Launches are grounded: they'd arrive in about 14 orbits, and the contract runs longer by the wait.");
+    expect(held).not.toContain("at the next window");
+  });
+
+  it("waits if the stand-down begins before it flies, with news, and says so after a reload", () => {
+    const before = accepted(payload, failing(createCampaign(1)));
+    expect(run(before).host?.arrives).toBe(4 * ORBIT);
+    const s = advance(before, ORBIT + 1);
+    // Grounded until orbit 13: the first window after is orbit 14.
+    expect(run(s).host).toMatchObject({ arrives: 16 * ORBIT, heldBy: "stand-down" });
+    expect(run(s).contract.orbits).toBe(payload.orbits + 12);
+    expect(campaign(s).news.map((n) => n.text).join(" ")).toContain("launch for “Hosting test” waits for a later window");
+    const loaded = loadStation(saveStation(s));
+    expect(loaded.ok && run(loaded.station)).toEqual(run(s));
+    // Asked again, it doesn't move again.
+    expect(run(advance(s, ORBIT)).host).toEqual(run(s).host);
+  });
+
+  it("still arrives if it was in flight", () => {
+    const s = having(accepted(payload), { standDown: { at: 3 * ORBIT, length: 12 * ORBIT } });
+    const after = advance(s, 3 * ORBIT + 1);
+    expect(campaign(after).standDown?.began).toBe(true);
+    expect(run(after).host).toEqual({ arrives: 4 * ORBIT, stayed: 0 });
+  });
+
+  it("waits out a turn to a new attitude", () => {
+    const s = accepted(payload, having(createCampaign(1), { manoeuvreUntil: 2 * ORBIT + 1 }));
+    expect(run(s).host).toMatchObject({ arrives: 6 * ORBIT, heldBy: "manoeuvre" });
+    expect(run(s).contract.orbits).toBe(payload.orbits + 2);
+  });
+
+  it("waits out a supply strike with a payload, but not with visitors", () => {
+    const strike = ERAS.deck.find((e) => e.cargoStrike)?.cargoStrike as { fromOrbit: number; orbits: number };
+    const at = (3 - strike.fromOrbit) * ORBIT;
+    const start = having(createCampaign(1), { late: { since: 0, met: [], sent: [0], eras: { current: { id: "supply-strike", at, until: at + 50 * ORBIT }, next: { id: "launch-boom", at: at + 60 * ORBIT }, drawn: 2 } } });
+    expect(run(accepted(payload, start)).host).toMatchObject({ arrives: (4 + strike.orbits) * ORBIT, heldBy: "supply-strike" });
+    expect(run(accepted(visitors, start)).host).toEqual({ arrives: 4 * ORBIT, stayed: 0 });
   });
 });

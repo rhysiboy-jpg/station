@@ -5,6 +5,7 @@ import { BOARD, CONTROVERSIAL, controversialShare, PROGRAMMES, RUSH, type Contra
 import { eraPaid } from "./eras";
 import { buildable, capabilityOf, generateContract, needsLab, openersFor, rushContract, sponsorByName, sponsorsFor, starters, storiesFor, templateOf, templatesFor, tierOpen } from "./generator";
 import { programmeStep, programmesOpen, stepTemplate } from "./programmes";
+import { hasOrGetsLab } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 import { randomStream } from "./random";
 import type { ContractTemplate } from "./templates";
@@ -30,13 +31,7 @@ const waiting = (o: Offer) => (o.contract.programme?.step ?? 0) > 0 || o.contrac
  * Everything else can be ordered.
  */
 export function canMeet(station: Station, contract: Contract): boolean {
-  if (!contract.experiment) return true;
-  const c = station.campaign;
-  return (
-    station.modules.some((m) => m.type === "lab") ||
-    (c?.arrivals.some((a) => a.module === "lab") ?? false) ||
-    (c?.launches.some((l) => l.manifest.module === "lab") ?? false)
-  );
+  return !contract.experiment || hasOrGetsLab(station);
 }
 
 /** What a contract still needs before it can be met, in words, for a teaser. */

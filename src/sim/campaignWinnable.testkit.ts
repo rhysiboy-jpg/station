@@ -217,8 +217,11 @@ function canMeet(station: Station, k: Contract): boolean {
   if (k.breakthrough) return false;
   // In geostationary (#245) visitors wait up to 8 orbits for a window, while the crew grows into their beds: none.
   if (station.orbit === "GEO" && k.host?.kind === "visitors") return false;
-  // In chapter 6 a docking port is kept free for the Harvester (#242): no guests.
+  // In chapter 6 a docking port is kept free for the Harvester (#242): no visitors or payloads.
   if (k.host && report(station).chapter >= 6) return false;
+  // While launches are held, a sponsor's waits too (#314): its contract would fill a slot for orbits, and every one
+  // taken would arrive in the same window, wanting the same docking port.
+  if (k.host && grounded(station)) return false;
   // Once interest is a milestone (chapter 4 on), work the news would be unkind about isn't worth its pay.
   if (k.controversial && report(station).chapter >= 4) return false;
   if (k.kind === "research") {
@@ -302,8 +305,8 @@ function decide(station: Station, options = { launches: true }): Station {
     } else if (c.chapter >= 2 && racks === 0 && money > 60) {
       // Lab racks for experiments, an antenna to send results, a radiator for their heat, batteries for the night.
       s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, ...(s.orbit === "GEO" ? {} : { battery: 2 }) }, food: 60, water: 20 });
-    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > priceOf("crew-capsule", s) + 5) {
-      s = order("crew-capsule", { equipment: {}, food: 0, water: 0, crew: 2 });
+    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > priceOf("crew-carrier", s) + 5) {
+      s = order("crew-carrier", { equipment: {}, food: 0, water: 0, crew: 2 });
     } else if (((report(s).foodOrbitsLeft ?? Infinity) < 30 || (s.orbit === "GEO" && (report(s).waterOrbitsLeft ?? Infinity) < 30)) && money > 45) {
       s = order("light-cargo", { equipment: {}, food: 150, water: 50 });
     }
@@ -662,11 +665,11 @@ function decide5(station: Station): Station {
     if (next !== s) watch5.steps.push(`${offer.contract.title} at orbit ${orbitOf(s).orbit}`);
     s = next;
   }
-  // After the Breakthrough, with interest still to hold at 80, any programme's first step is research that pays
-  // interest, as a player chasing the last milestone would take, though it strains Aster's sponsors (#220).
+  // After the Breakthrough, with interest still to hold at 80, another programme's steps, up to its Long run, are
+  // research that pays interest, as a player chasing the last milestone would take, though it strains Aster's sponsors (#220).
   if (s.campaign?.breakthrough?.delivered.length && !report(s).milestones.every((m) => m.met) && !report(s).contracts.some((k) => k.contract.breakthrough)) {
-    const first = report(s).board.find((o) => o.contract.breakthrough?.step === 0 && offerNeeds(s, o.contract).every((n) => n.met));
-    if (first) s = tryRun(s, { type: "accept-contract", offerId: first.offerId });
+    const next = report(s).board.find((o) => o.contract.breakthrough && !o.contract.experiment?.longRun && offerNeeds(s, o.contract).every((n) => n.met));
+    if (next) s = tryRun(s, { type: "accept-contract", offerId: next.offerId });
   }
   // The programme's step goes in a rack first, and the Long run is never paused: it runs through eclipse.
   const step = report(s).contracts.find((k) => k.contract.breakthrough && k.experiment && !k.experiment.rack && k.experiment.stage !== "sending");
@@ -744,7 +747,7 @@ function orderModule(s: Station, module: ModuleTypeId): Station {
  * What a chapter 6 player does on top (#242): develops the Greenhouse, Workshop and Harvester, then docks a
  * Greenhouse at the end of the chain and a Workshop beyond it, and a truss of radiators beside them for their heat,
  * as money allows (the chapter's grant pays for most of it); keeps a docking port free for the Harvester (it hosts
- * no guests); moves an engineer into the Workshop; books no supplies from Earth once the run can start; and rotates
+ * no visitors or payloads); moves an engineer into the Workshop; books no supplies from Earth once the run can start; and rotates
  * its most fatigued crew home.
  */
 function decide6(station: Station): Station {
@@ -806,7 +809,7 @@ function decide6(station: Station): Station {
   const rotating = c().launches.some((l) => l.manifest.rotation) || c().arrivals.some((a) => a.rotation) || c().decisions.some((d) => d.rotation);
   if (!step && tired.length > 0 && !rotating) {
     for (const window of report(s).windows) {
-      const next = tryRun(s, { type: "order-launch", vehicle: "crew-capsule", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, scientists: 1, rotation: true } });
+      const next = tryRun(s, { type: "order-launch", vehicle: "crew-carrier", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, scientists: 1, rotation: true } });
       if (next !== s) {
         watch6.steps.push(`a crew rotation ordered at ${at()}, ${tired.length} fatigued`);
         s = next;
@@ -999,7 +1002,7 @@ export function playthrough(chosen: number): void {
       expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
       reloads(end);
 
-      // Playing on: the new crew's capsule is decided (the old escape vehicle goes home), so a
+      // Playing on: the new crew's spacecraft is decided (the old escape vehicle goes home), so a
       // docking port is free again for the next cargo ship.
       const later = await play(1, () => false, 30, decide, end);
       expect(later.abandoned).toBe(false);
@@ -1203,9 +1206,9 @@ interface DifficultyRun {
  * The same autopilot on Easy or Hard (#244): chapter by chapter while it keeps going, then each chapter's pace
  * and money, for design.md. The Standard playthrough's own checks (shelters, reviews, the Escalation) are left
  * out: Easy has no world events, and Hard may not get that far. `wins` says whether this seed reaches Campaign complete;
- * a won seed then carries on into Free play (#258), and `lastsFreePlay` says whether it lasts through one era change.
+ * a won seed then carries on into Free play (#258), through one era change.
  */
-export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO", lastsFreePlay = wins): void {
+export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, orbit: OrbitType = "LEO"): void {
   seed = chosen;
   difficulty = level;
   orbitType = orbit;
@@ -1249,11 +1252,8 @@ export function playthroughOn(chosen: number, level: Difficulty, wins: boolean, 
           `${DIFFICULTIES[level].name}${where}, seed ${chosen}, Free play: to orbit ${orbitOf(later).orbit}${later.abandoned ? ` (abandoned: ${JSON.stringify(later.abandonedBecause)}, after: ${report(later).news.slice(-15).map((n) => `[${(n.tick / TICKS_PER_ORBIT).toFixed(1)}] ${n.text}`).join(" | ")}; spares ${later.campaign?.cargo.spares?.toFixed(0)}; money by orbit ${money6.slice(-12).join(" ")})` : ""}; ` +
             `met ${met.map((a) => `${a.id} at orbit ${a.orbit}`).join(", ") || "none"}; the next era began at orbit ${watchFree.changedAt}; ${watchFree.steps.join("; ")}.`,
         );
-        // A won seed whose Free play doesn't last says why in its file's header.
-        if (lastsFreePlay) {
-          expect(later.abandoned).toBe(false);
-          expect(watchFree.changedAt).toBeDefined();
-        }
+        expect(later.abandoned).toBe(false);
+        expect(watchFree.changedAt).toBeDefined();
         reloads(later);
       }
     });

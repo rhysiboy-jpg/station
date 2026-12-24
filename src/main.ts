@@ -13,11 +13,11 @@ import {
   isSpacecraft,
   loadStation,
   moduleWaitsOf,
+  DOCKING_TICKS,
   MODULE_TYPES,
   partReadout,
   orbitOf,
   type Command,
-  type FailureReport,
   wearRuns,
   DIFFICULTIES,
   keepsOneSave,
@@ -44,7 +44,8 @@ import {
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
-import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
+import { renderAlerts, renderStatus } from "./ui/hud";
+import { renderInspector, repairOf, type InspectorActions } from "./ui/inspector";
 import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
@@ -95,6 +96,7 @@ import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } f
 import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
 import { esc } from "./ui/html";
+import { orbitsLong } from "./ui/words";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** The map's element: the canvas fills it. */
@@ -105,11 +107,10 @@ let station: Station = createStation();
  * back. Every command is applied here, to the station on screen, and handed
  * to the clock to carry on from.
  */
-const sim = simThread(station, (ran, failure) => {
+const sim = simThread(station, (ran) => {
   const before = station;
   station = ran.station;
   tickedAt = performance.now();
-  if (failure) knownFailure.set(station, failure);
   moved = true;
   // The tick, for the browser benchmark's ticks a second.
   view.dataset.tick = String(station.tick);
@@ -121,6 +122,19 @@ const sim = simThread(station, (ran, failure) => {
   time.ticked(before, station);
   // The clock waits after a stop until it's told the speed again.
   if (ran.held) sentSpeed = null;
+}, (what, error) => {
+  console.error(error);
+  document.body.dataset.clock = sim.where;
+  if (what === "worker") {
+    sayTrouble("The game's background thread stopped working, so the game carries on without it. A big station may run slower.");
+    return;
+  }
+  // The same tick would fail again: stop, and leave it to the player.
+  time.endSkip(null);
+  time.setSpeed(0);
+  sentSpeed = null;
+  dirty = true;
+  sayTrouble("The simulation hit an error, so the game is paused. Export your station from the station menu to keep a copy.");
 });
 document.body.dataset.clock = sim.where;
 /** When the last ticks arrived. */
@@ -129,9 +143,8 @@ let tickedAt = 0;
 let lastShown: Station | null = null;
 /** Whether any spacecraft are still flying off. */
 let leaving = false;
-/** Each station's warnings, when the clock worked them out on its thread: the view reads them every frame. */
-const knownFailure = new WeakMap<Station, FailureReport>();
-const failureOf = (s: Station): FailureReport => knownFailure.get(s) ?? stationReadings(s).failure;
+/** Each station's warnings: the clock sends them with it, and the view reads them every frame. */
+const failureOf = (s: Station) => stationReadings(s).failure;
 /** The speed last sent to the clock; null to send it again. */
 let sentSpeed: string | null = null;
 /** Tells the clock the speed, when it has changed: paused while the page is hidden, as a page's frames stop then. */
@@ -214,12 +227,21 @@ const removeButton = document.getElementById("remove") as HTMLButtonElement;
 const overlaysEl = document.getElementById("overlays") as HTMLElement;
 
 let stickyUntil = 0;
+/** Until then, starting or loading a game doesn't clear the message: it's about something that went wrong. */
+let troubleUntil = 0;
 
+/** Says that the game itself went wrong, for long enough to notice and read (#316). */
+function sayTrouble(text: string): void {
+  const forMs = 15_000;
+  say(text, true, forMs);
+  troubleUntil = performance.now() + forMs;
+}
 /** Shows the result of an action for a few seconds. */
-function say(text: string, bad = false): void {
+function say(text: string, bad = false, forMs = 3000): void {
+  if (!text && performance.now() < troubleUntil) return;
   message.textContent = text;
   message.classList.toggle("bad", bad);
-  stickyUntil = text ? performance.now() + 3000 : 0;
+  stickyUntil = text ? performance.now() + forMs : 0;
   placeMessage();
 }
 
@@ -367,14 +389,12 @@ function moduleAt(cell: GridCell): PlacedModule | undefined {
   return moduleAtCell(station, cell);
 }
 
-
-
-/** Whether a spacecraft waits in orbit for a docking port. */
 /** Modules below nominal air pressure (#155): a gauge each, by share of nominal and level. */
 const pressureGauges = (s: Station) =>
   Object.fromEntries(Object.entries(s.pressure).map(([id, p]) => [id, { share: p / NOMINAL_PRESSURE_KPA, level: pressureLevel(p) }]));
 /** Whether any module is in red and counting down to offline: those pulse. */
 const anyRed = (s: Station) => Object.values(failureOf(s).modules).some((m) => m.ticksToOffline !== null);
+/** Whether a spacecraft waits in orbit for a docking port. */
 const spacecraftWaiting = () => station.campaign?.arrivals.some((a) => isSpacecraft(a.module)) ?? false;
 
 /**
@@ -401,7 +421,6 @@ function renderReadout(): void {
   el.style.left = `${Math.max(8, Math.round(right ? pointer.x - 16 - el.offsetWidth : pointer.x + 16))}px`;
   el.style.top = `${Math.max(8, Math.round(below ? pointer.y - 16 - el.offsetHeight : pointer.y + 16))}px`;
 }
-
 
 function setTool(next: Tool): void {
   // The sim says when a tool is locked: parts aren't placed by hand in the
@@ -479,31 +498,23 @@ function click(): void {
   if (after) say(after.say);
 }
 
-async function start(): Promise<void> {
-  const host = document.getElementById("view");
-  if (!host) throw new Error("#view element missing");
+/** The map: the canvas's layers, drawn again only as far as something in them has changed. */
+interface MapView {
+  /** Draws the grid, the station and what follows the pointer, as they are now. */
+  render(): void;
+  /** Moves what pulses, flies or burns, on the drawing already made. */
+  animate(): void;
+  /** Whether anything on it moves by itself now. */
+  moving(): boolean;
+  /** Puts the scene on the screen, if it has changed since it last was. */
+  paint(): void;
+}
 
-  const app = new Application();
-  await app.init({
-    resizeTo: host,
-    background: palette.background,
-    antialias: !leftOut("smooth edges"),
-    autoDensity: true,
-    resolution: window.devicePixelRatio || 1,
-  });
-  host.appendChild(app.canvas);
-  app.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
-
+function createMapView(app: Application, origin: () => { x: number; y: number }): MapView {
+  /** Something in the scene has changed since it was last drawn. */
+  let sceneChanged = true;
   const scene = new Container();
   app.stage.addChild(scene);
-  app.stage.eventMode = "static";
-  app.stage.hitArea = app.screen;
-
-  const origin = () => ({
-    x: Math.round(app.screen.width / 2 + camera.x),
-    y: Math.round(app.screen.height / 2 + camera.y),
-  });
-
   // The view in layers (#186): the grid, redrawn only when the screen, camera
   // or zoom move; the station, redrawn only when something it shows changes;
   // and on top what follows the pointer, redrawn each time. Pulses animate
@@ -561,6 +572,7 @@ async function start(): Promise<void> {
 
   /** Pulses only (#228): red modules and free docking ports, set on the drawing already made, nothing drawn again. */
   const animateView = (): void => {
+    sceneChanged = true;
     if (fading && drawn) {
       const t = Math.min(1, (performance.now() - fading.start) / fading.ms);
       fading.from.drawing.layer.alpha = 1 - t;
@@ -584,19 +596,8 @@ async function start(): Promise<void> {
     });
   };
 
-  /** The canvas: grid, station and what follows the pointer. */
-  const renderView = (): void => {
-    // How many times the view has been worked out (#228): tests read it to see a pulse doesn't.
-    view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
-    const { width, height } = app.screen;
-    const o = origin();
-    // The Illustrated look (#267): Earth behind the station, and the grid only while
-    // building. Schematic, or an overlay showing, is the plain grid as ever.
-    const illustrated = look === "illustrated" && !overlay;
-    // What has undocked since the last look flies off, in the Illustrated look.
-    if (illustrated && lastShown) departures.watch(lastShown, station, performance.now());
-    else departures.clear();
-    lastShown = station;
+  /** Earth behind the station, and the grid over it. */
+  const showBackdrop = (illustrated: boolean, width: number, height: number, o: { x: number; y: number }): void => {
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
     if (illustrated && !leftOut("earth")) {
@@ -616,19 +617,13 @@ async function start(): Promise<void> {
       gridLayer.addChild(drawGrid(width, height, o.x, o.y, camera.zoom));
       gridKey = nextGridKey;
     }
-    // For tests and tools: where grid (0, 0) is on screen, and the zoom.
-    view.dataset.originX = String(o.x);
-    view.dataset.originY = String(o.y);
-    view.dataset.zoom = String(camera.zoom);
-    view.dataset.pointedOut = pointedOut === null ? "" : String(pointedOut);
+  };
 
-    world.position.set(o.x, o.y);
-    world.scale.set(camera.zoom);
-    departures.layer.position.set(o.x, o.y);
-    departures.layer.scale.set(camera.zoom);
+  /** How the station is drawn now: what's picked out on it, its warnings and its overlay. */
+  const drawOptions = (): StationDrawOptions => {
     const hovered = hover ? moduleAt(hover) : undefined;
     const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
-    const options: StationDrawOptions = {
+    return {
       removing: tool?.kind === "remove" ? hovered?.id : undefined,
       selected: selectedId ?? undefined,
       pointedOut: pointedOut ?? undefined,
@@ -643,52 +638,52 @@ async function start(): Promise<void> {
       detail: detailAt(camera.zoom),
       look,
     };
-    const key = stationDrawKey(station, options);
-    if (drawn?.key !== key) {
-      const shows = drawsIllustrated(options);
-      const detail = detailAt(camera.zoom);
-      const changed = drawn !== null && drawn.illustrated !== shows;
-      const zoomed = drawn !== null && drawn.illustrated && shows && drawn.detail !== detail;
-      const fade = (changed || zoomed) && !reducedMotion() ? CROSSFADE_MS : 0;
-      // Any earlier fade ends now.
-      if (fading) putAway(fading.from);
-      fading = null;
-      // Something it shows changed, not just the zoom: the other levels are out of date too.
-      if (!zoomed) clearShelf();
-      const kept = shelf.get(detail);
-      if (kept?.key === key) shelf.delete(detail);
-      const outgoing = drawn;
-      drawn = shows && kept?.key === key ? kept : { key, drawing: drawStation(station, options), illustrated: shows, detail };
-      const fresh = drawn !== kept;
-      drawn.drawing.layer.alpha = 1;
-      world.removeChild(top);
-      if (outgoing) {
-        // The drawing going out stays while the new one fades in over it.
-        if (fade > 0) {
-          fading = { from: outgoing, start: performance.now(), ms: fade };
-          drawn.drawing.layer.alpha = 0;
-        } else putAway(outgoing);
-      }
-      // For tests: how long the last change of look took to fade, in ms.
-      if (changed) view.dataset.crossfade = String(fade);
-      world.addChild(drawn.drawing.layer, top);
-      if (fresh) hideLeftOut(drawn.drawing.layer);
-      // For tests: the level of detail showing.
-      view.dataset.detail = shows ? detail : "";
-      // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
-      if (fresh) view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
-      // How many display objects the station drawing holds (#228): a long run mustn't grow it.
-      const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
-      view.dataset.objects = String(count(drawn.drawing.layer) + count(top));
-    }
-    const seen = { left: -o.x / camera.zoom, top: -o.y / camera.zoom, right: (width - o.x) / camera.zoom, bottom: (height - o.y) / camera.zoom };
-    // For tests: how many pieces of the station are off the screen, and not drawn.
-    view.dataset.away = String(drawn.drawing.showWithin(seen));
-    fading?.from.drawing.showWithin(seen);
-    drawn.drawing.fadeLabels(camera.labels());
-    drawn.drawing.showWarnings(options.status ?? {});
-    animateView();
+  };
 
+  /** The station's drawing for these options: the one showing if it still stands, one from the shelf, or a new one. */
+  const showStation = (options: StationDrawOptions): StationDrawing => {
+    const key = stationDrawKey(station, options);
+    if (drawn?.key === key) return drawn.drawing;
+    const shows = drawsIllustrated(options);
+    const detail = detailAt(camera.zoom);
+    const changed = drawn !== null && drawn.illustrated !== shows;
+    const zoomed = drawn !== null && drawn.illustrated && shows && drawn.detail !== detail;
+    const fade = (changed || zoomed) && !reducedMotion() ? CROSSFADE_MS : 0;
+    // Any earlier fade ends now.
+    if (fading) putAway(fading.from);
+    fading = null;
+    // Something it shows changed, not just the zoom: the other levels are out of date too.
+    if (!zoomed) clearShelf();
+    const kept = shelf.get(detail);
+    if (kept?.key === key) shelf.delete(detail);
+    const outgoing = drawn;
+    drawn = shows && kept?.key === key ? kept : { key, drawing: drawStation(station, options), illustrated: shows, detail };
+    const fresh = drawn !== kept;
+    drawn.drawing.layer.alpha = 1;
+    world.removeChild(top);
+    if (outgoing) {
+      // The drawing going out stays while the new one fades in over it.
+      if (fade > 0) {
+        fading = { from: outgoing, start: performance.now(), ms: fade };
+        drawn.drawing.layer.alpha = 0;
+      } else putAway(outgoing);
+    }
+    // For tests: how long the last change of look took to fade, in ms.
+    if (changed) view.dataset.crossfade = String(fade);
+    world.addChild(drawn.drawing.layer, top);
+    if (fresh) hideLeftOut(drawn.drawing.layer);
+    // For tests: the level of detail showing.
+    view.dataset.detail = shows ? detail : "";
+    // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
+    if (fresh) view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
+    // How many display objects the station drawing holds (#228): a long run mustn't grow it.
+    const count = (c: Container): number => c.children.reduce((n, child) => n + 1 + count(child), 0);
+    view.dataset.objects = String(count(drawn.drawing.layer) + count(top));
+    return drawn.drawing;
+  };
+
+  /** What follows the pointer: what the tool in hand would do here, and the approaches and envelopes to keep clear. */
+  const showPointed = (illustrated: boolean): void => {
     // What pointing here with the tool in hand would do: its preview and hint.
     clear(top);
     const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
@@ -712,114 +707,161 @@ async function start(): Promise<void> {
     else if (!tool) hint("");
     if (dockPreview) top.addChild(drawGhost(dockPreview, true));
     // Crew outside on spacewalks, in the schematic; the Illustrated look draws its own crew (#270).
-    if (!drawsIllustrated(options)) for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
+    if (!illustrated) for (const cell of spacewalkerCells(station)) top.addChild(drawSpacewalker(cell));
+  };
+
+  /** The canvas: grid, station and what follows the pointer. */
+  const renderView = (): void => {
+    sceneChanged = true;
+    // How many times the view has been worked out (#228): tests read it to see a pulse doesn't.
+    view.dataset.views = String(Number(view.dataset.views ?? 0) + 1);
+    const { width, height } = app.screen;
+    const o = origin();
+    // The Illustrated look (#267): Earth behind the station, and the grid only while
+    // building. Schematic, or an overlay showing, is the plain grid as ever.
+    const illustrated = look === "illustrated" && !overlay;
+    // What has undocked since the last look flies off, in the Illustrated look.
+    if (illustrated && lastShown) departures.watch(lastShown, station, performance.now());
+    else departures.clear();
+    lastShown = station;
+    showBackdrop(illustrated, width, height, o);
+    // For tests and tools: where grid (0, 0) is on screen, and the zoom.
+    view.dataset.originX = String(o.x);
+    view.dataset.originY = String(o.y);
+    view.dataset.zoom = String(camera.zoom);
+    view.dataset.pointedOut = pointedOut === null ? "" : String(pointedOut);
+
+    world.position.set(o.x, o.y);
+    world.scale.set(camera.zoom);
+    departures.layer.position.set(o.x, o.y);
+    departures.layer.scale.set(camera.zoom);
+    const options = drawOptions();
+    const drawing = showStation(options);
+    const seen = { left: -o.x / camera.zoom, top: -o.y / camera.zoom, right: (width - o.x) / camera.zoom, bottom: (height - o.y) / camera.zoom };
+    // For tests: how many pieces of the station are off the screen, and not drawn.
+    view.dataset.away = String(drawing.showWithin(seen));
+    fading?.from.drawing.showWithin(seen);
+    drawing.fadeLabels(camera.labels());
+    drawing.showWarnings(options.status ?? {});
+    animateView();
+
+    showPointed(illustrated);
     renderReadout();
   };
 
-  /** The HUD, panels, pop-ups and banners. */
-  const renderPanels = (): void => {
-    placeMessage();
-    showSaveControls(station);
-    missionPatch.render(station.mission);
-    renderStatus(station);
-    systems.render(station);
-    renderEconomy(station);
-    campaignPanels.render(station);
-    chapterPanel.render(station);
-    toolbar.render(station);
-    notices.render(station);
-    // One pop-up place (#225): the shelter prompt first, then roles, then a Decision's
-    // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
-    shelterPopup.render(station);
-    rolesPopup.render(station);
-    completeScreen.render(station);
-    if (shelterPopup.isOpen() || rolesPopup.isOpen() || completeScreen.isOpen() || time.waiting("briefing")) {
-      if (dockPopup.isOpen()) dockPopup.close();
-      if (crewPopup.isOpen()) crewPopup.close();
-    }
-    dockPopup.render(station);
-    crewPopup.render(station);
-    attitudePopup.render(station);
-    // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
-    const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
-    if (wearButton) wearButton.hidden = !wearRuns(station);
-    renderAlerts(station, {
-      select: (moduleId) => {
-        setTool(null);
-        selectedId = moduleId;
-        dirty = true;
-      },
-    });
-    renderChallenge(station, {
-      start: (id) => {
-        if (run({ type: "challenge", challenge: id })) say("Challenge started. Good luck.");
-      },
-      quit: () => run({ type: "challenge", challenge: null }),
-    });
-    banners.update(station);
-    tour.update({ station, usedOverlay });
-    // Building is locked while a challenge runs: grey out the controls and drop any build tool.
-    const locked = station.challenge?.outcome === "running";
-    if (document.body.classList.contains("challenge-locked") !== locked) {
-      document.body.classList.toggle("challenge-locked", locked);
-      if (locked && tool) setTool(null);
-    }
-    renderInspector(station, moduleById(selectedId), {
-      unfit: (moduleId, mount) => {
-        if (!station.campaign) run({ type: "unfit", moduleId, mount });
-        else if (run({ type: "queue-removal", moduleId, mount, method: mount.kind === "hardpoint" ? externalMethod(station) : undefined })) {
-          say("Queued: it will be taken off and put in the cargo hold.");
-        }
-      },
-      moveCrew: (from, to, role) => run({ type: "move-crew", from, to, ...(role ? { role } : {}) }),
-      repair: (moduleId, mount) => {
-        const command: Command = mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
-        if (run(command)) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
-      },
-      fightFire: (moduleId) => {
-        if (run({ type: "queue-fight-fire", moduleId })) say("Queued: crew will fight the fire.");
-      },
-      refit: (moduleId) => {
-        if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
-      },
-      setMode: (moduleId, mode) => {
-        if (run({ type: "set-mode", moduleId, mode })) say(`Set to ${mode === "normal" ? "Normal" : mode === "boost" ? "Boost" : "Economy"}.`);
-      },
-      makeExtinguisher: (moduleId) => {
-        if (run({ type: "queue-make-extinguisher", moduleId })) say("Queued: crew will make an extinguisher.");
-      },
-      service: (moduleId, mount) => {
-        if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
-      },
-      leakJob: (moduleId, job) => {
-        if (run({ type: job === "patch" ? "queue-patch" : "queue-find-leak", moduleId })) say(job === "patch" ? "Queued: crew will patch the leak." : "Queued: crew will search it for the leak.");
-      },
-      sendHome: (moduleId) => {
-        if (run({ type: "send-home", moduleId })) {
-          selectedId = null;
-          say("The cargo ship is on its way home. Its docking port is free.");
-        }
-      },
-      explain: (near, text) => {
-        if (!showHint(near, text)) say(text, true);
-      },
-      changeCrew: (moduleId, delta) =>
-        run({ type: "crew", moduleId, headcount: (moduleById(moduleId)?.crew ?? 0) + delta }),
-      close: () => {
-        selectedId = null;
-        dirty = true;
-      },
-    });
+  return {
+    render: renderView,
+    animate: animateView,
+    // Free docking ports and red modules pulse, looks crossfade, and spacecraft, flames and strikes move with the clock.
+    moving: () =>
+      spacecraftWaiting() || anyRed(station) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (drawn?.illustrated === true && damageShown().strike !== undefined))),
+    paint: () => {
+      if (sceneChanged) app.render();
+      sceneChanged = false;
+    },
   };
+}
 
-  const render = (): void => {
-    renderView();
-    renderPanels();
-    panelsAt = performance.now();
-    dirty = false;
-    moved = false;
-  };
+/** What the module inspector's buttons do. */
+const inspectorActions: InspectorActions = {
+  unfit: (moduleId, mount) => {
+    if (!station.campaign) run({ type: "unfit", moduleId, mount });
+    else if (run({ type: "queue-removal", moduleId, mount, method: mount.kind === "hardpoint" ? externalMethod(station) : undefined })) {
+      say("Queued: it will be taken off and put in the cargo hold.");
+    }
+  },
+  moveCrew: (from, to, role) => run({ type: "move-crew", from, to, ...(role ? { role } : {}) }),
+  repair: (moduleId, mount) => {
+    if (run(repairOf(moduleId, mount))) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
+  },
+  fightFire: (moduleId) => {
+    if (run({ type: "queue-fight-fire", moduleId })) say("Queued: crew will fight the fire.");
+  },
+  refit: (moduleId) => {
+    if (run({ type: "queue-refit", moduleId })) say("Queued: crew will refit the burnt-out module.");
+  },
+  setMode: (moduleId, mode) => {
+    if (run({ type: "set-mode", moduleId, mode })) say(`Set to ${mode === "normal" ? "Normal" : mode === "boost" ? "Boost" : "Economy"}.`);
+  },
+  makeExtinguisher: (moduleId) => {
+    if (run({ type: "queue-make-extinguisher", moduleId })) say("Queued: crew will make an extinguisher.");
+  },
+  service: (moduleId, mount) => {
+    if (run({ type: "queue-service", moduleId, mount })) say(mount.kind === "slot" ? "Queued: crew will service it." : "Queued: crew will service it on a spacewalk.");
+  },
+  leakJob: (moduleId, job) => {
+    if (run({ type: job === "patch" ? "queue-patch" : "queue-find-leak", moduleId })) say(job === "patch" ? "Queued: crew will patch the leak." : "Queued: crew will search it for the leak.");
+  },
+  sendHome: (moduleId) => {
+    if (run({ type: "send-home", moduleId })) {
+      selectedId = null;
+      say("The cargo ship is on its way home. Its docking port is free.");
+    }
+  },
+  explain: (near, text) => {
+    if (!showHint(near, text)) say(text, true);
+  },
+  changeCrew: (moduleId, delta) =>
+    run({ type: "crew", moduleId, headcount: (moduleById(moduleId)?.crew ?? 0) + delta }),
+  close: () => {
+    selectedId = null;
+    dirty = true;
+  },
+};
 
+/** The HUD, panels, pop-ups and banners. */
+function renderPanels(): void {
+  placeMessage();
+  showSaveControls(station);
+  missionPatch.render(station.mission);
+  renderStatus(station);
+  systems.render(station);
+  renderEconomy(station);
+  campaignPanels.render(station);
+  chapterPanel.render(station);
+  toolbar.render(station);
+  notices.render(station);
+  // One pop-up place (#225): the shelter prompt first, then roles, then a Decision's
+  // pop-up (docking or crew). One that gives way is closed, not put off: it comes back.
+  shelterPopup.render(station);
+  rolesPopup.render(station);
+  completeScreen.render(station);
+  if (shelterPopup.isOpen() || rolesPopup.isOpen() || completeScreen.isOpen() || time.waiting("briefing")) {
+    if (dockPopup.isOpen()) dockPopup.close();
+    if (crewPopup.isOpen()) crewPopup.close();
+  }
+  dockPopup.render(station);
+  crewPopup.render(station);
+  attitudePopup.render(station);
+  // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
+  const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
+  if (wearButton) wearButton.hidden = !wearRuns(station);
+  renderAlerts(station, {
+    select: (moduleId) => {
+      setTool(null);
+      selectedId = moduleId;
+      dirty = true;
+    },
+  });
+  renderChallenge(station, {
+    start: (id) => {
+      if (run({ type: "challenge", challenge: id })) say("Challenge started. Good luck.");
+    },
+    quit: () => run({ type: "challenge", challenge: null }),
+  });
+  banners.update(station);
+  tour.update({ station, usedOverlay });
+  // Building is locked while a challenge runs: grey out the controls and drop any build tool.
+  const locked = station.challenge?.outcome === "running";
+  if (document.body.classList.contains("challenge-locked") !== locked) {
+    document.body.classList.toggle("challenge-locked", locked);
+    if (locked && tool) setTool(null);
+  }
+  renderInspector(station, moduleById(selectedId), inspectorActions);
+}
+
+/** The pointer on the map: pointing, clicking, panning and zooming. */
+function bindPointer(app: Application, host: HTMLElement, origin: () => { x: number; y: number }): void {
   /** Points at a spot in the view (CSS pixels): the cell, and the edge if near one. */
   const pointTo = (x: number, y: number): void => {
     pointed = true;
@@ -904,7 +946,10 @@ async function start(): Promise<void> {
   canvas.addEventListener("pointermove", onPointer("move"));
   canvas.addEventListener("pointerup", onPointer("up"));
   canvas.addEventListener("pointercancel", onPointer("cancel"));
+}
 
+/** The buttons and menus that are always on the page. */
+function bindButtons(): void {
   document.getElementById("rotate")?.addEventListener("click", () => {
     rotation = ROTATIONS[(ROTATIONS.indexOf(rotation) + 1) % 4] as Rotation;
     dirty = true;
@@ -932,6 +977,44 @@ async function start(): Promise<void> {
   document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
   document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
   document.getElementById("start-cancel")?.addEventListener("click", closeStart);
+}
+
+async function start(): Promise<void> {
+  const host = document.getElementById("view");
+  if (!host) throw new Error("#view element missing");
+
+  const app = new Application();
+  await app.init({
+    resizeTo: host,
+    background: palette.background,
+    antialias: !leftOut("smooth edges"),
+    autoDensity: true,
+    resolution: window.devicePixelRatio || 1,
+  });
+  host.appendChild(app.canvas);
+  // Pixi draws the scene every frame by itself. The ticker below draws it only when it has changed (#317).
+  app.ticker.remove(app.render, app);
+  app.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  app.stage.eventMode = "static";
+  app.stage.hitArea = app.screen;
+
+  const origin = () => ({
+    x: Math.round(app.screen.width / 2 + camera.x),
+    y: Math.round(app.screen.height / 2 + camera.y),
+  });
+
+  const map = createMapView(app, origin);
+  bindPointer(app, host, origin);
+  bindButtons();
+  const render = (): void => {
+    map.render();
+    renderPanels();
+    panelsAt = performance.now();
+    dirty = false;
+    moved = false;
+  };
+
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
@@ -949,9 +1032,13 @@ async function start(): Promise<void> {
     // Time moving updates the panels at most a few times a second above 1× (#187);
     // anything the player does updates them at once.
     if (dirty || (moved && performance.now() - panelsAt >= (time.speed() > 1 ? PANEL_INTERVAL_MS : 0))) render();
-    else if (moved) renderView();
-    // Free docking ports and red modules pulse: animate the drawing in place (#228).
-    else if (spacecraftWaiting() || anyRed(station) || fading || leaving || (time.speed() > 0 && (drawn?.drawing.moving || (drawn?.illustrated && damageShown().strike)))) animateView();
+    else if (moved) map.render();
+    else if (map.moving()) map.animate();
+    map.paint();
+  });
+  // The browser gave the graphics card's memory back: what was on screen has gone.
+  app.canvas.addEventListener("webglcontextrestored", () => {
+    dirty = true;
   });
   app.renderer.on("resize", () => {
     dirty = true;
@@ -1026,7 +1113,7 @@ const dockPopup = bindDockPopup({
     const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     if (!run({ type: "dock", arrivalId, position: spot.position, rotation: spot.rotation })) return false;
     dockPreview = null;
-    say(`The ${arrival?.harvester ? "Harvester" : arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
+    say(`The ${arrival?.harvester ? "Harvester" : arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about ${orbitsLong(DOCKING_TICKS)}.`);
     return true;
   },
   preview: (arrivalId, spot) => {

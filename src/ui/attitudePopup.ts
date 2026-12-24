@@ -4,6 +4,7 @@
 // free and must be made; changing it later is a paid manoeuvre, and the
 // pop-up can be put off.
 import { ATTITUDE, ATTITUDES, exposureOf, footprintOf, type Attitude, type Facing, type Station } from "../sim";
+import { plural } from "./words";
 
 export interface AttitudePreview {
   attitude: Attitude;
@@ -15,8 +16,6 @@ export interface AttitudePreview {
   summary: string;
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 /** The plan of the station for an attitude, shaded by exposure. */
 export function attitudePreview(station: Station, attitude: Attitude): AttitudePreview {
   const exposure = exposureOf(station, attitude);
@@ -26,7 +25,7 @@ export function attitudePreview(station: Station, attitude: Attitude): AttitudeP
     const m = station.modules.find((x) => x.id === e.moduleId);
     return m ? footprintOf(m).map((c) => ({ x: c.x, y: c.y, exposure: e.exposure })) : [];
   });
-  const parts = [`${plural(counts.front, "module")} face debris head-on`];
+  const parts = [`${plural(counts.front, "module")} ${counts.front === 1 ? "faces" : "face"} debris head-on`];
   if (counts.flank) parts.push(`${counts.flank} from the side`);
   return { attitude, cells, counts, summary: `${parts.join(", ")}.` };
 }

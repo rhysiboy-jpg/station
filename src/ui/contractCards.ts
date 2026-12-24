@@ -30,6 +30,8 @@ import {
   type Complication,
   type Contract,
   type GuideStep,
+  type LaunchHold,
+  offerHeld,
   type ContractOutcome,
   type ContractProgress,
   type Need,
@@ -41,7 +43,9 @@ import {
   WORLD,
   RIVALRY,
   type BlocId,
+  makesData,
 } from "../sim";
+import { money, moneyChange, orbitAt } from "./words";
 
 /** A button on a card: what it says, and the command it sends (none: shown disabled). */
 export interface CardAction {
@@ -83,7 +87,6 @@ export interface OfferFace {
   verdict: { text: string; ready: boolean };
 }
 
-/** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
 /** A Need in an offer's detail, with its payback in words where a known purchase would meet it (#147). */
 export interface DetailNeed {
   text: string;
@@ -92,12 +95,13 @@ export interface DetailNeed {
   payback?: string;
 }
 
+/** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
 export interface OfferDetail {
   /** A line in its sponsor's voice (#145). */
   pitch?: string;
   brief: string;
   needs: DetailNeed[];
-  /** A Host contract's guests: how they come and how long they stay, and a visitors' wish (#147). */
+  /** A Host contract's visitors or payload: how they come and how long they stay, and a visitors' wish (#147). */
   host?: string[];
   /** Its length, and the fee or public interest at risk. */
   terms: string;
@@ -163,7 +167,6 @@ export function heldBoard(held: readonly ShownOffer[] | null, live: readonly Off
   return [...kept, ...sorted.filter((o) => !shown.has(o.offerId)).map((o): ShownOffer => ({ ...o, held: "fresh" }))];
 }
 
-export const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
 
 /** A reward choice in words: "$6.0M", "+3 interest", "$9.0M off the lab". */
@@ -187,7 +190,7 @@ export function complicationWords(comp: Complication): string {
 
 /** How a contract ended, in words, for its outcome notice. */
 export function outcomeWords(o: ContractOutcome): string {
-  const cash = `${o.money >= 0 ? "+" : "−"}$${Math.abs(o.money).toFixed(1)}M`;
+  const cash = moneyChange(o.money);
   const points = o.publicInterest === 0 ? "" : `, ${o.publicInterest > 0 ? "+" : "−"}${Math.abs(o.publicInterest).toFixed(0)} interest`;
   if (o.met) return `✓ ${o.title} met: ${cash}${points}.`;
   if (o.reason === "abandoned") return `✕ ${o.title} abandoned: ${cash}${points}.`;
@@ -261,8 +264,6 @@ function standingOf(sponsor: string, standing: Record<string, number>): Contract
   return { level, word: STANDING.levels[level] ?? "new", title };
 }
 
-/** The orbit a tick falls in, numbered from 1 as the clock shows it. */
-const orbitOf = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 
 /** A contract's flags beside its kind (#149): a rush offer, a retainer, a programme's step. */
 function shapeTags(k: Contract): ContractCard["tags"] {
@@ -279,7 +280,21 @@ function shapeTags(k: Contract): ContractCard["tags"] {
 const WORK_WORDS: Record<Contract["work"], string> = { service: "Service", build: "Build", host: "Host", experiment: "Experiment" };
 const workTag = (k: Contract) => ({ text: WORK_WORDS[k.work], className: `work work-${k.work}` });
 
-/** Where a Host contract's guests are, their stay so far, and a visitors' wish (#147). */
+/** Why a sponsor's launch is late, in words (#314). */
+const HELD_WORDS: Record<LaunchHold, string> = {
+  "stand-down": "late: launches were grounded",
+  manoeuvre: "late: the station was turning",
+  "supply-strike": "late: cargo launch crews were on strike",
+};
+
+/** What holds an offer's launch now (#314). */
+const OFFER_HELD_WORDS: Record<LaunchHold, string> = {
+  "stand-down": "Launches are grounded",
+  manoeuvre: "The station is turning",
+  "supply-strike": "Cargo launch crews are on strike",
+};
+
+/** Where a Host contract's visitors or payload are, their stay so far, and a visitors' wish (#147). */
 function hostLines(k: ContractProgress): CardLine[] {
   const h = k.host;
   if (!h) return [];
@@ -287,7 +302,7 @@ function hostLines(k: ContractProgress): CardLine[] {
   const at = h.moduleId === undefined ? {} : { moduleId: h.moduleId };
   const state: CardLine =
     h.state === "coming"
-      ? { text: `${who} arrive in ${h.orbitsToArrival.toFixed(1)} orbits, on the sponsor's launch`, tone: "", kind: "info" }
+      ? { text: `${who} ${h.kind === "visitors" ? "arrive" : "arrives"} in ${h.orbitsToArrival.toFixed(1)} orbits, on the sponsor's launch${h.heldBy ? ` (${HELD_WORDS[h.heldBy]})` : ""}`, tone: "", kind: "info" }
       : h.state === "waiting"
         ? { text: `${who} ${h.kind === "visitors" ? "are" : "is"} waiting to dock: choose a docking port. The clock is running.`, tone: "warn", kind: "info" }
         : h.state === "docking"
@@ -330,7 +345,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       // Experiments run in lab racks fitted in a lab (#225): a rack anywhere else can't be picked.
       const racks = station.modules
         .filter((m) => m.type === "lab")
-        .flatMap((m) => m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: mountKey(m.id, { kind: "slot", index: i }), label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
+        .flatMap((m) => m.slots.flatMap((s, i) => (makesData(s) ? [{ value: mountKey(m.id, { kind: "slot", index: i }), label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
       // Quality is measured once it has run at all: then the Long run is under way.
       const started = k.contract.experiment?.longRun === true && e.rack !== null && e.quality !== null;
       rackPicker = {
@@ -388,7 +403,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     ...scrutinyWords(report, k.contract.sponsor, true),
     tags: [workTag(k.contract), ...shapeTags(k.contract)],
     terms: r
-      ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
+      ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitAt(r.freeFrom)}`}`
       : `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
     elapsed: r
       ? { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits}-orbit minimum term done` }
@@ -410,7 +425,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       r
         ? {
             label: "End retainer",
-            title: r.free ? "Free now: its minimum term is done" : `Costs a ${money(k.contract.penalty.money)} fee until orbit ${orbitOf(r.freeFrom)}`,
+            title: r.free ? "Free now: its minimum term is done" : `Costs a ${money(k.contract.penalty.money)} fee until orbit ${orbitAt(r.freeFrom)}`,
             command: { type: "abandon-contract", contractId: k.id },
           }
         : { label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } },
@@ -457,12 +472,14 @@ export function paybackWords(p: NonNullable<Need["payback"]>, k: Contract): stri
   return `${p.purchase}: ${money(p.price)} · pays back in ${p.contracts} ${units}`;
 }
 
-/** A Host offer's guests in words (#147): what comes, how, and for how long; and a visitors' wish. */
-function hostWords(k: Contract): string[] {
+/** A Host offer's visitors or payload in words (#147): what comes, how, and for how long; and a visitors' wish. */
+function hostWords(k: Contract, held: ReturnType<typeof offerHeld>): string[] {
   const h = k.host;
   if (!h) return [];
   const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own spacecraft` : "Their payload";
-  const lines = [`${who}: launched free at the next window, staying ${h.stay} orbits once docked.`];
+  const lines = [`${who}: launched free${held ? "" : " at the next window"}, staying ${h.stay} orbits once docked.`];
+  // Launches held (#314): the offer says how long its visitors or payload would take, as they'd fill a contract slot until then.
+  if (held) lines.push(`${OFFER_HELD_WORDS[held.by]}: ${h.kind === "visitors" ? "they'd arrive" : "it would arrive"} in about ${Math.ceil(held.arrivesInOrbits)} orbits, and the contract runs longer by the wait.`);
   if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(wishBonus(k))} more.`);
   return lines;
 }
@@ -494,7 +511,7 @@ function withdrawWords(offer: Offer, tick: number): string | undefined {
   return offer.contract.rush ? `A rush offer: withdrawn ${when} if it isn't taken.` : `Waits for you: withdrawn ${when}, ending the programme, if it isn't taken.`;
 }
 
-function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tick: number): ContractCard {
+function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tick: number, held: ReturnType<typeof offerHeld>): ContractCard {
   const k = offer.contract;
   const withdraw = withdrawWords(offer, tick);
   const full = offer.held === "withdrawn" ? WITHDRAWN : limitReached(report);
@@ -529,7 +546,7 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
       ...(k.pitch ? { pitch: k.pitch } : {}),
       brief: k.brief,
       needs: needs.map((n) => ({ text: n.text, met: n.met, ...(n.payback ? { payback: paybackWords(n.payback, k) } : {}) })),
-      ...(k.host ? { host: hostWords(k) } : {}),
+      ...(k.host ? { host: hostWords(k, held) } : {}),
       terms: termsWords(k),
       ...(withdraw ? { withdraw } : {}),
       ...(k.bonus ? { bonus: bonusWords(k.bonus) } : {}),
@@ -555,7 +572,7 @@ export function contractCards(
   const offers = heldBoard(held, report.board);
   const needs = offersNeeds(station, offers.map((o) => o.contract));
   const cards = offers.map((o, i) => {
-    const card = offerCard(report, o, needs[i] ?? [], station.tick);
+    const card = offerCard(report, o, needs[i] ?? [], station.tick, offerHeld(station, o.contract));
     return guide && !o.teaser && guidedOffer(o.contract, guide) ? { ...card, guided: true } : card;
   });
   return {

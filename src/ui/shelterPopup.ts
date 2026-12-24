@@ -2,7 +2,8 @@
 // while it's under way, the player chooses: shelter the crew in the escape
 // vehicles (safe from being stranded, but no jobs), or keep them working.
 // "Keep working" puts the prompt away for that pass.
-import { crossingStatus, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, type Station } from "../sim";
+import { crossingStatus, TICKS_PER_ORBIT, TICKS_PER_SECOND_AT_1X, type Station, CROSSING } from "../sim";
+import { orbitsLong } from "./words";
 
 export interface ShelterPrompt {
   pass: number;
@@ -19,7 +20,7 @@ export function shelterPrompt(station: Station): ShelterPrompt | null {
   const when =
     x.phase === "pass"
       ? `Pass ${x.pass} of ${x.passes} is under way: ${seconds}s left at 1×.`
-      : `Pass ${x.pass} of ${x.passes} begins in ${seconds}s at 1× and lasts a quarter orbit (${Math.round((TICKS_PER_ORBIT / 4) / TICKS_PER_SECOND_AT_1X)}s).`;
+      : `Pass ${x.pass} of ${x.passes} begins in ${seconds}s at 1× and lasts ${orbitsLong(CROSSING.passOrbits * TICKS_PER_ORBIT)} (${Math.round((CROSSING.passOrbits * TICKS_PER_ORBIT) / TICKS_PER_SECOND_AT_1X)}s).`;
   return {
     pass: x.pass,
     title: `Debris crossing: pass ${x.pass} of ${x.passes}`,

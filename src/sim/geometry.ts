@@ -32,6 +32,9 @@ const OFFSET: Record<Side, GridCell> = {
   west: { x: -1, y: 0 },
 };
 
+/** The step straight out from a side, as [x, y]: north is up, and y grows downwards. */
+export const outward = (side: Side): [number, number] => [OFFSET[side].x, OFFSET[side].y];
+
 function quarterTurns(rotation: Rotation): number {
   return rotation / 90;
 }

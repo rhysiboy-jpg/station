@@ -1,8 +1,9 @@
 // Complications: a change partway through a contract (an extension, a tighter
 // demand, an urgent add-on), offered as a choice. Campaign only.
-import { CAMPAIGN_ECONOMY, UNLOCKS, type Complication, type Contract, type Goal, type RewardChoice } from "./content";
+import { UNLOCKS, type Complication, type Contract, type Goal, type RewardChoice } from "./content";
 import { refuse, type ContractResult } from "./contractResult";
 import type { ContractRun } from "./contracts";
+import { addTexts } from "./news";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -30,9 +31,7 @@ export function decideComplication(station: Station, contractId: number, take: b
       campaign: {
         ...c,
         contracts: c.contracts.map((r) => (r === run ? next : r)),
-        news: [...c.news, { tick: station.tick, text: `${k.sponsor}: “${k.title}” ${take ? "takes on the new terms" : "carries on as agreed"}.`, change: 0 }].slice(
-          -CAMPAIGN_ECONOMY.newsKept,
-        ),
+        news: addTexts(c.news, station.tick, `${k.sponsor}: “${k.title}” ${take ? "takes on the new terms" : "carries on as agreed"}.`),
       },
     },
   };
@@ -56,7 +55,7 @@ function withComplication(station: Station, run: ContractRun, comp: Complication
     holds: comp.hold ? k.holds.map((h) => (h.kind === comp.hold?.kind ? comp.hold : h)) : k.holds,
     goals,
     ...(k.experiment && comp.rackHours ? { experiment: { ...k.experiment, rackHours: k.experiment.rackHours + comp.rackHours } } : {}),
-    // A longer stay for a Host contract's guests (#147).
+    // A longer stay for a Host contract's visitors or payload (#147).
     ...(k.host && comp.orbits > 0 ? { host: { ...k.host, stay: k.host.stay + comp.orbits } } : {}),
     reward: { money: k.reward.money + extra.money, publicInterest: k.reward.publicInterest + extra.publicInterest },
     // A choice of reward grows with it: more money, more interest, or more off the unlock.

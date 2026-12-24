@@ -2,28 +2,17 @@
 // the clock (#224) and pausing for Decisions (#91) to the station each frame; the clock itself is pure.
 import { orbitOf, waitingDecisions, type Station } from "../sim";
 import { alarmBetween, speedAfter } from "./alarms";
+import { readOn, writeOn } from "./browserStore";
 import { clock } from "./clock";
 import { pauseForDecisions } from "./pause";
 import { cantSkip } from "./skip";
 
 const PAUSE_KEY = "orbitwright.pauseDecisions";
 /** Whether Decisions pause the clock: the setting, on unless turned off. */
-export const pauseSettingOn = (): boolean => {
-  try {
-    return localStorage.getItem(PAUSE_KEY) !== "off";
-  } catch {
-    return true;
-  }
-};
+export const pauseSettingOn = (): boolean => readOn(PAUSE_KEY);
 
 /** Turns the setting on or off. */
-export function setPauseSetting(on: boolean): void {
-  try {
-    localStorage.setItem(PAUSE_KEY, on ? "on" : "off");
-  } catch {
-    // Storage blocked: the setting lasts for this visit only.
-  }
-}
+export const setPauseSetting = (on: boolean): boolean => writeOn(PAUSE_KEY, on);
 
 export interface TimeControls {
   /** Pausing for Decisions: one rule, fed by what's waiting each frame (#91). */

@@ -4,11 +4,12 @@
 // no Pixi. Never more than the player has been told: a small leak crew haven't
 // found yet shows nowhere, since finding it is the puzzle.
 import {
+  outward,
   footprintOf,
   hardpointsOf,
   isDamaged,
   isSpacecraft,
-  lifeSupportOf,
+  stationReadings,
   NOMINAL_PRESSURE_KPA,
   pressureOf,
   SMOKE,
@@ -22,8 +23,7 @@ import { mountId } from "./equipmentState";
 import { CELL, edgeFrame, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { blend } from "./palette";
 
-const OUT: Record<Side, readonly [number, number]> = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] };
-const SIDES = Object.keys(OUT) as Side[];
+const SIDES: readonly Side[] = ["north", "east", "south", "west"];
 
 /** Somewhere on the station's outside, and the way out from it. */
 export interface OuterSpot extends Point {
@@ -64,14 +64,14 @@ export function holeSpot(station: Station, module: PlacedModule, side: Side | un
   const mine = new Set(own.map((c) => key(c.x, c.y)));
   const others = new Set(station.modules.flatMap((m) => (m.id === module.id ? [] : footprintOf(m).map((c) => key(c.x, c.y)))));
   const edges = (side ? [side, ...SIDES.filter((s) => s !== side)] : SIDES).map((s) => {
-    const [dx, dy] = OUT[s];
+    const [dx, dy] = outward(s);
     const edge = own.filter((c) => !mine.has(key(c.x + dx, c.y + dy)));
     return { side: s, edge, open: edge.filter((c) => !others.has(key(c.x + dx, c.y + dy))) };
   });
   const at = edges.find((e) => e.open.length > 0) ?? edges[0]!;
   const cells = at.open.length > 0 ? at.open : at.edge;
   const cell = cells[nth % cells.length]!;
-  const out = OUT[at.side];
+  const out = outward(at.side);
   const off = Math.floor(nth / cells.length) % 2 === 0 ? 15 : -15;
   const reach = CELL / 2 - hullInset(module.type);
   return { x: (cell.x + 0.5) * CELL + out[0] * reach - out[1] * off, y: (cell.y + 0.5) * CELL + out[1] * reach + out[0] * off, out };
@@ -131,7 +131,7 @@ export const hazeOf = (gPerM3: number): number => (gPerM3 <= 0 ? 0 : Math.min(1,
 export function damageNow(station: Station, speed = 1): DamageNow {
   const haze: DamageNow["haze"] = {};
   if (station.fires.length > 0 || Object.values(station.air).some((a) => a.smoke)) {
-    for (const [id, air] of Object.entries(lifeSupportOf(station).modules)) if (air.smoke > 0) haze[Number(id)] = hazeOf(air.smoke);
+    for (const [id, air] of Object.entries(stationReadings(station).lifeSupport.modules)) if (air.smoke > 0) haze[Number(id)] = hazeOf(air.smoke);
   }
   const venting: DamageNow["venting"] = {};
   for (const l of station.leaks) venting[l.moduleId] = Math.min(1, pressureOf(station, l.moduleId) / NOMINAL_PRESSURE_KPA);
@@ -161,7 +161,7 @@ function sideOf(station: Station, side: Side): OuterSpot {
   const cells = station.modules.filter((m) => !isSpacecraft(m.type)).flatMap(footprintOf);
   const [left, right] = [Math.min(...cells.map((c) => c.x)), Math.max(...cells.map((c) => c.x)) + 1];
   const [top, bottom] = [Math.min(...cells.map((c) => c.y)), Math.max(...cells.map((c) => c.y)) + 1];
-  const out = OUT[side];
+  const out = outward(side);
   const [halfW, halfH] = [((right - left) * CELL) / 2 + MODULE_INSET, ((bottom - top) * CELL) / 2 + MODULE_INSET];
   return { x: ((left + right) * CELL) / 2 + out[0] * halfW, y: ((top + bottom) * CELL) / 2 + out[1] * halfH, out };
 }

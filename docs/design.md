@@ -31,6 +31,22 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 
 **Surviving Mars** (Haemimont Games, 2018) is also an inspiration, not a model, for the look: Orbitwright copies none of its art, buildings or style. What it inspired is a strong, consistent art direction that makes a world memorable, and day and night you can see. Its 1960s space-age style suits its Mars; ours suits grounded, near-future engineering (see **Look**). Its players (Gamewise, 100 of its 29,428 Steam reviews, read on 2026-12-19) call its visuals appealing, atmospheric and calming, and its interface heavy on micromanagement; 94 of the 100 were about its paid relaunch, so the sample says little else.
 
+**Space Haven** (Bugbyte, 2020) is an inspiration, not a model, for rooms full of life: Orbitwright copies none of its art, objects or rules. Its ships are cutaways seen at an angle, packed with objects, and each room's colour and light say what it is. What its players say (Gamewise, 100 of its 11,708 Steam reviews, 60% positive, read on 2026-12-24), and what it means for us:
+
+- **Praised: charm.** "Ships and stations feel like miniatures." Ours: a station should be a pleasure to look into, not only to read.
+- **Praised: building where layout matters,** and air, smoke and temperature that spread through it. Ours: the same puzzle, with modules in place of tiles.
+- **Complaint: the view gets in the way.** Tall walls at an angle make things hard to select and place, and some players find ships too dark. Ours: nothing drawn may hide a slot, port or crew member, and rooms stay readable in **Eclipse**.
+- **Complaint: colours.** Its colour-blind mode still leaves the gas colours hard to tell apart. Ours: nothing is told by colour alone.
+- **Complaint: a thin late game and a slow, wordy tutorial.** Ours: Free play's **Ambitions** and eras, and short guide steps.
+
+**The Last Starship** (Introversion Software, 2026) is also an inspiration, not a model, on the same terms. It's the closest to our view: a flat, top-down grid, with thick pale walls that show a little of their face, and large outlined objects standing on a plain floor. It also switches to a plain schematic. What its players say (Gamewise, 100 of its 1,806 Steam reviews, 62% positive, read on 2026-12-24), and what it means for us:
+
+- **Praised: designing.** "I have very happily spent more time designing ships and stations than I have actually playing the game." Power, oxygen and pipes have to work, not only look right. Ours: the layout is the puzzle.
+- **Praised: a simple, cohesive 2D look.** Flat and top-down can have charm without 3D.
+- **Complaint: walls hide things,** and an early review found that drawing walls with a face in a top-down view made some places hard to build in. Ours: depth stays low, and never covers a cell that can be used.
+- **Complaint: missing information.** Players can't find what a part needs. Ours: a part says what it is and needs where it's chosen and where it stands.
+- **Complaint: little to do after 10 to 15 hours.** The same risk as Planetbase's, and the same answer.
+
 ## Player and structure
 
 - **Role:** architect and engineer, with a light tycoon layer. Crew and money are pressures on the layout, not the main event.
@@ -57,7 +73,7 @@ Modules joined by ports form one shared **network** per resource. Each **connect
 | Water | Water recycler, resupply | Crew, oxygen generation | Recycling below 100% |
 | Data | Lab racks | Sent to Earth by antennas | Stored on board until downlinked; in the full game, ground contact is only part of each orbit |
 
-Only **pressurised** modules join the air network. Unlike the other resources, air isn't one shared pool: each pressurised module has its own O2 and CO2, and fans slowly mix it with attached modules, so a crowded habitat far from the scrubber goes bad first ([ADR 0005](adr/0005-per-module-air.md)). Water is pooled per network in tanks built into some modules. Later resources, in rough order: fuel (reboosts in low orbit), food, spare parts, radiation.
+Only **pressurised** modules join the air network. Unlike the other resources, air isn't one shared pool: each pressurised module has its own O2 and CO2, and fans slowly mix it with attached modules, so a crowded habitat far from the scrubber goes bad first ([ADR 0005](adr/0005-per-module-air.md)). Water is pooled per network in tanks built into some modules. Food and **Spare parts** came later. Fuel for reboosts and radiation as resources are deferred: neither is in the game.
 
 ### Data
 
@@ -134,7 +150,7 @@ A small working station that just holds 2 crew through eclipse: a **Docking hub*
 - **Money** is the one currency. **Commercial contracts** pay lump sums on delivery. **Research contracts** pay little but earn **Public interest**.
 - **Public interest** (0 to 100, starting near 30) sets **Funding**, paid every orbit as a base plus an amount per point. It rises with research results (more for higher quality), **Breakthroughs** that help people on Earth (medicine, technology), finished chapters and milestones; it fades slowly on its own and drops sharply with failures (modules offline, evacuations, failed research contracts) and **Controversial contracts**. **News** explains every event that moves it; the slow fade shows in the **Ledger** instead, so it doesn't fill the news every orbit.
 - **Operating cost** each orbit, set by crew and modules, is paid from funding. Debt blocks purchases but never ends the game. It's one setting to switch off if playtests find it adds nothing.
-- **Contracts** come from a board of 3 to 5 offers that refreshes every few orbits (4 to start) and at each chapter, some tied to the chapter. A contract asks for the challenges' own holds and goals, timed from when it's accepted. Several can run at once, each with a deadline; missing one costs a fee (commercial) or public interest (research). **Controversial contracts** are rare, clearly flagged with their money and public-interest cost before accepting, never required, and covered by the news.
+- **Contracts** come from a board of 3 or 4 offers, some tied to the chapter. It gains one new offer each orbit; past 4, the oldest one not taken is withdrawn. Each chapter opens with a fresh board. A contract asks for the challenges' own holds and goals, timed from when it's accepted. Several can run at once, each with a deadline; missing one costs a fee (commercial) or public interest (research). **Controversial contracts** are rare, clearly flagged with their money and public-interest cost before accepting, never required, and covered by the news.
 - **Unlocks** are made available by contracts, chapters and public interest, then developed for money before they can be bought: new modules (airlock, greenhouse, workshop), better equipment tiers, launch vehicles, the robotic arm, shielding. In the first build:
 
   | Unlock | Available | Develop |
@@ -173,7 +189,7 @@ _From chapter 3, with **Wear** and **Debris strikes**. Real precedents: the Mir 
 - **Causes**: **Wear** (worn equipment can catch fire), **Debris strikes** (leaks and damaged equipment), docking mishaps, and rare **Bursts** of a battery or pressure tank, which start a fire or a leak. Causes come from the campaign's seed, so a campaign stays deterministic.
 - **The front matters**: most debris comes from the direction of travel. The player picks the station's **Attitude** (which side faces forward) when chapter 3 opens, so what faces forward and where **Shielding** goes are layout choices.
 - **No one dies.** Crew always leave a damaged module through an open hatch, as in evacuation today. If they can't get out, the station is **Abandoned**.
-- Easy has no damage; Hard has more. A sandbox switch for damage, and a damage challenge, can come later.
+- Easy has no damage but the first **Leak** and the first **Fire**, which teach; Hard has more. A sandbox switch for damage, and a damage challenge, can come later.
 
 ### Story and guidance
 
@@ -181,13 +197,13 @@ Text lives in data, like parts. **Briefings** from mission control open each cha
 
 ### Difficulty
 
-Three levels ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)): Easy has more funding, cheaper and more frequent launches, no wear, debris or damage, longer grace; Standard is as designed; Hard has less funding, pricier and rarer launches, more debris and damage, shorter grace, offline modules that cut their networks, and a single overwritten save (ironman).
+Three levels ([ADR 0006](adr/0006-difficulty-decides-what-offline-modules-cut.md)): Easy has more funding, cheaper launches (as often as Standard's: every 2 orbits is as often as they can come), no **Debris strikes** after the first **Leak**, no failures from **Wear**, a slower fade of public interest and longer grace; Standard is as designed; Hard has less funding, launches 15% dearer and every 3 orbits, more debris and damage, shorter grace, offline modules that cut their networks, and a single overwritten save (ironman).
 
 ### Orbits
 
 All three starting orbits are part of the design, each varying the economy (launch cost and windows, sunlight, cooling, radiation, contracts); only low Earth orbit is in the first builds. The others need new simulation (constant-sunlight heat rules, radiation) and will be detailed later:
 
-- **Low Earth orbit**: cheapest launches and frequent windows (every 2 orbits: low Earth orbit's main advantage over higher orbits, whose rarer windows are a real cost of choosing them), about 40% of each orbit in darkness, drag means regular fuel for reboosts.
+- **Low Earth orbit**: cheapest launches and frequent windows (every 2 orbits: low Earth orbit's main advantage over higher orbits, whose rarer windows are a real cost of choosing them), about 40% of each orbit in darkness, drag would mean regular fuel for reboosts (deferred: the game has no reboosts or fuel).
 - **Dawn-dusk sun-synchronous**: almost constant sunlight (few batteries), but one side always in sun makes cooling harder, and launches cost more.
 - **Geostationary**: very expensive launches and rare windows, near-constant sun, more radiation, but lucrative communications contracts.
 - Lunar orbit and Lagrange points later, as advanced options.
@@ -222,6 +238,7 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 2026-12-17 | orbit 80 | $79.1M | shelter, patches and shielding (#219): sheltering crew come back only through open hatches, a patch closes the leak it was paid for, and visitors don't shape the front. Every seed moves from chapter 3: seed 1 ends chapter 5 by orbit 217 with $101.9M, seed 2 by 206 with $181.9M, seed 3 by 218 with $119.5M (was 230 with $90.4M) |
 | 2026-12-17 | orbit 78 | $59.0M | experiments' own results (#220): each passed experiment sends its own data, ahead of stored data, so research takes longer to deliver and every seed moves from chapter 1. Seed 3's chapter 5 took 116 orbits: after the Breakthrough the board offered almost no research and interest slid from 81 to 46. The autopilot now takes another programme's first step for interest once the Breakthrough is in, as a player chasing the last milestone would, and seed 3 ends chapter 5 by orbit 233 (63 orbits) |
 | 2026-12-17 | orbit 64 | $38.6M | contract pay (#222): rush and controversial offers scale their fee, bonus and complication pay and keep the $5M cap on work already done, and generated sponsors no longer share names with the story's. Every seed moves; seed 1 reaches chapter 3 by orbit 64 and then waited 6 orbits for the crossing with only payload work on the board. The autopilot now hosts a payload that asks only for power and a link before the crossing, and every seed ends chapter 5 sooner: seed 1 by orbit 200 with $95.2M, seed 2 by 208 with $67.6M, seed 3 by 214 with $142.6M |
+| 2026-12-24 | orbit 64 | $38.6M | the code review's fixes (#312 to #315) and the autopilot's new habits (#314, below): sponsors' launches wait out a stand-down. Every seed moves from chapter 4: seed 1 ends chapter 5 by orbit 203 with $112.9M, seed 2 by 222 with $229.1M, seed 3 by 224 with $296.0M |
 
 **Real-play minutes (#204, #207, #210).** Measured from the same runs, counting an orbit with a decision at 2x (1 minute) and one without at 10x (12 seconds). Each cell is orbits, those with a decision, the longest wait, and about how many minutes:
 
@@ -230,8 +247,8 @@ Measured by the campaign winnable test's autopilot (chapters 1 and 2 on Standard
 | 1. Seed | 6, 3, wait 1: 4 min (a tutorial) | wait 1 | wait 1 |
 | 2. Science station | 57, 27, wait 4: 33 min | 68, 35, wait 5: 42 min | 71, 34, wait 5: 41 min |
 | 3. Open for business | 49, 29, wait 3: 33 min | 49, 31, wait 3: 35 min | 50, 35, wait 3: 38 min |
-| 4. Keep it running | 42, 29, wait 3: 32 min | 41, 34, wait 1: 35 min | 42, 32, wait 2: 34 min |
-| 5. Breakthroughs | 45, 34, wait 1: 36 min | 43, 33, wait 3: 35 min | 44, 29, wait 5: 32 min |
+| 4. Keep it running | 42, 30, wait 3: 32 min | 41, 33, wait 2: 35 min | 42, 31, wait 2: 33 min |
+| 5. Breakthroughs | 48, 35, wait 2: 38 min | 57, 37, wait 4: 41 min | 54, 37, wait 4: 40 min |
 
 On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chapter waits more than 5 orbits in a row: the winnable test fails if one does. A player who reads and plans spends longer than the autopilot on each decision.
 
@@ -239,17 +256,19 @@ On every seed chapters 2 to 5 sit inside the 30 to 60 minute target, and no chap
 
 | Seed | Chapters 1 and 2 | Chapter 3 | Chapter 4 | Chapter 5 |
 |---|---|---|---|---|
-| 1 | orbit 64, $38.6M | 113, $44.5M | 155, $166.8M | 200, $95.2M |
-| 2 | orbit 75, $91.7M | 124, $223.6M | 165, $168.4M | 208, $67.6M |
-| 3 | orbit 78, $64.9M | 128, $275.1M | 170, $406.4M | 214, $142.6M |
+| 1 | orbit 64, $38.6M | 113, $44.5M | 155, $224.0M | 203, $112.9M |
+| 2 | orbit 75, $91.7M | 124, $223.6M | 165, $226.9M | 222, $229.1M |
+| 3 | orbit 78, $64.9M | 128, $275.1M | 170, $454.4M | 224, $296.0M |
 
-Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of #222.) Seed 2 runs richest from chapter 3 on. Five autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
+Every seed ends chapter 5 under #203's target of 3 module carriers ($330M). (Figures as of 2026-12-24.) Seed 3 runs richest from chapter 3 on. Five autopilot habits closed the gaps, all things a player would plainly do; the game's numbers are unchanged:
 
 - **Met layout work from chapter 4 on.** It had taken layout-based work only in chapter 2, so seed 3 waited 8 orbits in chapter 4 with contract slots free and met offers on the board.
 - **Work for what's already fitted, in chapter 3 too.** Seed 2 waited 7 orbits early in chapter 3 while relay and signals work for its fitted antenna sat on the board. Other layout work still waits for the crossing to be through: taken on before it, leaks and debris broke the holds, and the penalties bankrupted seeds 1 and 3.
 - **A payload that needs only power and a link, before the crossing (#222).** Seed 1 met chapter 3's other milestones early and waited 6 orbits for the crossing, with only payload work on the board. A payload asking for power and a link is safe to host through debris; one asking for cooling still waits.
 - **Another programme's first step after the Breakthrough (#220).** With each experiment's results its own to send, seed 3 reached the Breakthrough at lower interest and then found almost no research on the board, so interest faded away from 80 for 75 orbits while another bloc's first step sat there.
 - **Experiments beside the Breakthrough.** The limit of two experiments counted the Breakthrough's steps, so seed 3's lab ran too few interest-paying experiments and interest held at 80 for 4 orbits, one short.
+- **No visitors or payloads while launches are held (#314).** A sponsor's launch now waits out a stand-down, so every such contract taken during one came in the same window, wanting the same docking port, and filled the contract slots until then.
+- **Another programme's next steps too (#314).** After the Breakthrough it took only another programme's first step, and on seed 3 then sat 6 orbits with nothing to decide while the second was on the board. It takes each step up to the Long run.
 
 Seeds 4 and 5 still lose: seed 4 ends chapter 4 at −$3.7M and is abandoned in chapter 5, and seed 5 ends chapter 2 at −$0.2M and is abandoned in chapter 3.
 
@@ -300,7 +319,7 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 8. **Hardware colours.** Off-white thermal blankets for hulls, as on the ISS; cool greys for truss and fittings; dark steel for hatches and collars. No gold foil (too close to the warning yellow, as R4 found). Colour on the station comes from equipment: blue solar panels, glowing radiators. Built (#269): outside a module, solar cells in deep navy on a mast, white radiator panels, a dish or a shield plate; inside, a dark rack or box face with a lamp. Each says what it is (#270): a Prototype panel is two unrolled blankets and a Prototype radiator folds out like a screen; the open-data antenna is a flat array; the Deep-space dish is a big dish with its receiver on the second hardpoint; inside, battery cells, air vents, a water drum, a lab rack's drawers, storage blades or a treadmill. What they show follows the readings: solar panels turn to the sun through the orbit, swinging between face-on and edge-on from above, and go dark in Eclipse; a radiator glows a soft warm peach with the share of its heat network's capacity in use; a lab rack's lamp blinks while it works (powered and tended), stays lit when untended, and is dark when off, steady when motion is reduced. The schematic keeps each piece's network colour.
 9. **Earth from above.** In low Earth orbit, Earth fills the background: oceans, land and cloud drifting slowly past, the line between day and night sweeping across at eclipse, city lights on the night side. In geostationary orbit, Earth is a whole, smaller disc that never moves, so the two orbits look different. All of it dimmed under the station. Built as the real Earth: NASA's Blue Marble by day and Black Marble's city lights by night, on a globe seen from orbit with its blue limb, cloud, haze and sun glint. The ground follows a 51.6 degree orbit, like the station's, with Earth turning about 23 degrees under it each orbit, so each orbit crosses new ground. The cloud is NASA's own cloud map, so it has the world's real patterns: a cloudy band at the equator, clear skies over the deserts, the storm belts of the forties and fifties and the low decks off the west coasts. It drifts with the prevailing winds (westward in the trades, eastward in the westerlies). It's only scenery and changes no rule. Beyond the limb is the real night sky (#290): no stars by day, when sunlit Earth and the station outshine them, as in ISS photos; at night the Yale Bright Star Catalogue's stars at their true places, brightness and colours, coming out over the first minutes of Eclipse and setting into the air at the limb, dimmer and redder; a thin green line of airglow over the night limb; and a faint Milky Way. The stars are fixed to the sky, which turns past the view once an orbit. The station looks across its orbit towards the orbit's pole, so the strip of sky over the limb holds only the northern winter stars round Capella, Aldebaran and the Plough, a few at a time, never the far southern sky. In geostationary orbit, always in sunlight, only a handful of the brightest stars show, faintly.
 10. **The overlay switch.** About a 150 ms crossfade from illustration to schematic; instant when the player's system asks for reduced motion.
-11. **A Look setting.** Settings offers Illustrated or Schematic: some players prefer the blueprint, and it suits slow machines. The schematic drawing is kept, not replaced. An **Earth detail** setting (#288) draws Earth at the screen's full sharpness (High, the default) or at half size for slower graphics (Low). Earth's day map is NASA's 8192 × 4096 Blue Marble; the cloud map is as fine, from Solar System Scope, with its tops lit and shaded from the sun's side and soft shadows on the ground. (The first cloud map was only 2048 × 1024, and the crisp edges added to hide that made clouds look like flat cut-outs.)
+11. **A Look setting.** Settings offers Illustrated or Schematic: some players prefer the blueprint, and it suits slow machines. The schematic drawing is kept, not replaced. An **Earth detail** setting (#288) draws Earth at the screen's full sharpness (High, the default) or at half size for slower graphics (Low), with pictures of a quarter of the pixels: 3.4 MB to download instead of 11 (#319). They load the first time Earth is about to show, so the Schematic look downloads none. Earth's day map is NASA's 8192 × 4096 Blue Marble; the cloud map is as fine, from Solar System Scope, with its tops lit and shaded from the sun's side and soft shadows on the ground. (The first cloud map was only 2048 × 1024, and the crisp edges added to hide that made clouds look like flat cut-outs.)
 12. **Tests.** A pure test checks every hull and decoration colour against the reserved ones, as the equipment look test does now; the pixel browser test checks that an overlay brings back the schematic; the performance benchmark checks a large illustrated station draws within its frame budget.
 13. **Crew.** Small top-down figures, one per crew member, each with a shoulder patch in their role's colour (scientist, engineer, general; none of them a reserved colour). A crew member working a job stands at the part being worked on; on a spacewalk the figure goes out along the hull, as now. Visitors and tourists wear civilian colours. A module with more crew than fit shows a number instead. Built (#270): the crew wear pale blue, which shows on the deck, with a white patch before roles run, then teal for scientists and rust for engineers; visitors wear khaki and no patch; a spacewalk is two figures in white suits, tethered to the hull beside the hardpoint. A figure keeps clear of the furniture and the module's name, and a module's warnings and name are drawn over its crew. The number counts everyone in the module, crew and visitors, with those on a job there. The schematic shows no crew inside, and its spacewalker as before.
 14. **Spacecraft.** Each kind has its own silhouette: a cone for a crew capsule, a cylinder with solar wings for a cargo ship, the module itself on a module carrier, a sleeker capsule for tourists. They fly in from off screen to the docking port while docking, filling as now, and fly off when they leave. Built (#271): spacecraft are closed hulls at every zoom, because there is nothing to manage inside one: no slots, beds, hardpoints or systems of its own. Each is drawn at a size that suits it, one cell wide so that they fit side by side at a Spaceport: 2 cells long for a crew capsule, a cargo ship and a visiting payload, and 3 for the tourists' ship. A capsule is a blunt cone on a trunk, and the station's own carry the **Mission patch**; a cargo ship is a cylinder with its solar wings folded along it; a payload rides strapped to a module carrier; the tourists' ship is long and sleek, with a row of windows. What matters shows outside: a small number for the people aboard, and a crew member at the hatch while they unload it. In step with the docking, each flies in along the line of its docking port, fast from far off and slowing to a stop, while its place at the port fills to show the time left. A module flies in the same way, pushed by a carrier that goes once it has docked; the robotic arm carries what it re-berths, so that stays at its port. A spacecraft's lights are lit as it comes in and blink when it is about to undock: a cargo ship once unloaded, or an escape vehicle chosen to take the old crew home. Then it flies off over a few seconds of real time, so it's seen at any speed. With reduced motion, arrivals and departures fade in place and the lights stay steady. The schematic draws them as before. The cells it covers are the size it's drawn (#298), in the schematic too, and the **Approach** keeps them clear.
@@ -314,7 +333,7 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
 - **Stable Orbit** (2017): the closest game to ours, a realistic station above Earth. Its look was its strength: animated radiators, turning solar panels, a station "floating convincingly above Earth". Players left after 1 to 3 hours for want of content. Earth below and working hardware make a station feel real; our depth is what it lacked.
-- **Space Haven** (2020): top-down pixel art, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
+- **Space Haven** (2020; see **Inspirations**): pixel art seen at an angle, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
 - **Starmancer** (2021): 3D shapes with pixel art, praised for a charming look and a clean, readable interface. The two go together.
 
 ## Decided after the prototype was built
@@ -590,6 +609,7 @@ Built (#168), and decided while building:
 - **The Reserve row shows how long and what runs out first** ("8 orbits · spare parts"), from chapter 4.
 - **The failing launch is the soonest cargo launch still on the ground**, whatever its window; crew launches and module carriers are never the one lost, only refunded if they fall inside the stand-down. With nothing of the player's booked, the news says a launcher failed with no cargo of theirs aboard.
 - **Ordering is refused for the whole stand-down**, with the orbits left in the reason, and the HUD counts down to the return to flight.
+- **A sponsor's launch for a Host contract waits too (#314)**, if it hasn't flown: it takes the first **Launch window** after launches return, and the contract runs longer by the same wait, so its deadline moves with it. A turn to a new **Attitude** and a supply strike hold it the same way, though a strike lets **Visitors** fly. The contract's card says when they arrive and why they're late, and an offer says it before it's accepted.
 - **Pace:** the autopilot finished chapter 4 by orbit 209, 41 orbits after chapter 3, with $257M and 76 interest, after 23 services and 2 fires fought (2026-12-04). Its lowest Reserve was 4 orbits of spare parts at the chapter's opening: 30 kg doesn't go far on a grown station, which is the point.
 
 ## Chapter 5 (design session, 2026-12-04)
@@ -664,7 +684,7 @@ Built (#176), and decided while building:
 
 - **The Escalation is scheduled when the Long run is taken on**, 2–8 orbits later, seeded, on the rival of the programme's bloc, for 4–8 orbits. It comes once a campaign.
 - **Grounded vehicles are greyed out in the launch planner**, saying why, and ordering one is refused; commercial vehicles show their 25% premium. Booked launches on the grounded vehicles that haven't flown are refunded in full, launch credit included.
-- **Interest held is counted continuously**, not orbit by orbit: from the tick interest reaches 85 until it drops below. The milestone shows how many of the 5 orbits are done, or the interest now.
+- **Interest held is counted continuously**, not orbit by orbit: from the tick interest reaches 80 (85 before #204) until it drops below. The milestone shows how many of the 5 orbits are done, or the interest now.
 - **Pace:** the autopilot finishes chapter 5 by orbit 251, 42 orbits after chapter 4, about 28 minutes at 3×. It assigns half the crew as scientists and moves them into the lab, runs the Aster Accord's programme step by step (the Long run through every eclipse), keeps a reserve, and comes through the Escalation. Interest held at 85 is met soon after the Breakthrough's +25. A player who leaves engineers tending the lab finds racks untended whenever upkeep calls them away: in the first try the chapter took 154 orbits.
 
 Built (#200), from the design critique's finding that nothing in chapter 5 needed a layout change:
@@ -692,7 +712,7 @@ Built (#203): late pressure, on interest and on money.
 
 - **Diminishing gains.** Each rise in public interest lands in full up to 70, then shrinks in a straight line to half its size at 100. Losses never shrink, and the Breakthrough's +25 is exempt: news everyone hears. The news shows a shrunk rise with what it would have been, such as "+5 interest (+8, less at high interest)".
 - **Why 70 and half, not 50 and a quarter.** The ticket's first numbers (full at 50, a quarter at 100) also shrank chapter 4's climb to 70: the autopilot's interest fell below the National tier, its offers dried up, and chapter 4 took 179 orbits instead of 41. A quarter at 100 also meant nothing held 85 after a Breakthrough: steady research at a 4-crew station adds about 1 point an orbit there, against a fade of 2. Starting at 70 leaves chapters 1–4 as they were.
-- **The hold at 85 counts only after a Breakthrough.** Chapter 4's closing bonus and a couple of results carried chapter 5's opening above 85 for 6 orbits, which would have met the milestone before any Breakthrough. It now says "After a Breakthrough, …" and its progress line says the count waits.
+- **The hold (at 85 then, 80 since #204) counts only after a Breakthrough.** Chapter 4's closing bonus and a couple of results carried chapter 5's opening above 85 for 6 orbits, which would have met the milestone before any Breakthrough. It now says "After a Breakthrough, …" and its progress line says the count waits.
 - **Specialists cost $0.5M an orbit**, twice a generalist: from chapter 5, every seat goes to one. Module upkeep stays at $0.1M: at $0.15M, chapter 2 took 20 orbits longer and the chapter 5 station ran out of money.
 - **Pace and money.** The autopilot finishes chapter 5 by orbit 257, 48 orbits after chapter 4, with $260M (it was $514M before #200–#203): less than three module carriers. A player at chapter 5 now picks work for interest or for money: the autopilot keeps one contract slot for other work and the rest for research, and buys one truss of solar panels and radiators as the programme starts, so the hot steps and the Long run's eclipses are covered.
 
@@ -732,7 +752,7 @@ Round 2 (numbers are starting points for the tuning pass):
 - **Fatigue is per crew member**: each counts their orbits aboard; from 40 they are fatigued and their Jobs take 1.5 times as long. A **Crew rotation** sends home the crew the player picks. The Crew panel shows each person's orbits aboard. Crowding doesn't speed it, for now.
 - **Control centre**: the setting is per module, in the inspector, and applies to every piece of Equipment with an output (life support, recyclers, Greenhouses, the Workshop) on its data network; never experiment racks or antennas. Boost: output, draw and wear +25%. Economy: output −25%, draw −40%, wear halved. Needs power, not crew.
 - **Scrubbed launches**: 0% of launches on Easy, 10% on Standard, 20% on Hard; never twice in a row for one launch; never during a **Launch stand-down**. The news gives the reason. Contract deadlines are not extended.
-- **Geostationary**: the same six chapters. Launches cost 3 times as much, windows every 8 orbits; no **Eclipse**; radiators lose a third of their capacity to the sun; **Fatigue** rises 1.5 times as fast (radiation); half the **Debris strikes**; a new contract kind, **Relay contracts**, pays for keeping antenna downlink spare for a run of orbits.
+- **Geostationary**: the same six chapters. Launches cost twice as much (3 times before tuning, #245), windows every 8 orbits; no **Eclipse**; radiators lose a fifth of their capacity to the sun (a third before tuning); **Fatigue** rises 1.5 times as fast (radiation); half the **Debris strikes**; a new contract kind, **Relay contracts**, pays for keeping antenna downlink spare for a run of orbits.
 - **Partner unlocks**: the Aster Accord gives the Greenhouse at half its development cost and an exclusive Closed-loop recycler (98% water recovery); the Talon Compact gives the Workshop at half cost and an exclusive Hardened life support (half the wear).
 - **Campaign complete** shows orbits taken, difficulty, seed, money at the end, peak public interest, contracts completed, Breakthroughs and the Favoured bloc, kept as a personal best per difficulty, and says geostationary is now open at New campaign. **Free play** keeps the board, wear and damage, with no milestones.
 - **Chapter 6's unlocks** (Greenhouse, Harvester, Workshop, Control centre) are all offered when it opens, developed for **Money**; prices come from the tuning pass, and Partner discounts apply if already Favoured.
@@ -792,19 +812,19 @@ Easy keeps the chapters' teaching events, the first leak and the first fire, so 
 
 **The tuning pass.** The autopilot takes a difficulty and plays Easy and Hard on the three seeds as six more slow tests. First runs, with Hard at 0.85 funding, 1.25 launch prices, 200 ticks of grace and 5 to 7 strikes a pass, abandoned every Hard seed, in chapters 3 and 4, for water or air pressure: on Hard a module that goes offline cuts its networks, and the autopilot's habit of sealing a leaking module off behind its hatches let it bleed to red alone. Hard's numbers were eased to those above, and the autopilot learned two things a Hard player would: patch a small leak with the hatches open, the whole station's air buying the time; and, in chapter 6, order the Workshop and its cooling truss in the same window, docking the truss beyond the Workshop. Docked at the end of the chain past life support, the Greenhouse and Workshop make 6.3 kW that can't flow back up through life support's 6 kW connections, so life support overheated and, offline on Hard, could never cool. Standard's autopilot is untouched.
 
-Results (orbit each chapter was done by, money then and public interest):
+Results (orbit each chapter was done by, money then and public interest), as of 2026-12-24:
 
 | | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
 |---|---|---|---|---|---|
-| Easy, seed 1 | 75, $270.6M, 87 | 124, $582.5M | 166, $655.9M | 210, $1300.2M | **254**, $926.3M |
-| Easy, seed 2 | 44, $69.1M, 79 | 93, $337.9M | 134, $472.2M | 177, $990.0M | **220**, $657.7M |
-| Easy, seed 3 | 69, $71.8M, 79 | 118, $198.9M | 161, $233.9M | 224, $837.1M | **269**, $551.7M |
-| Standard, seeds 1, 2, 3 | unchanged from #243 | | | | **244** ($108.0M), **258** ($20.2M), **258** ($8.0M) |
-| Hard, seed 1 | 78, $125.0M, 76 | 127, $343.7M | 169, $292.6M | 212, $734.4M | **257**, $58.1M |
-| Hard, seed 2 | 101, $75.7M, 72 | 150, $55.0M | 191, $18.3M | abandoned at orbit 208 for air pressure, before a Breakthrough | |
-| Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $219.1M | 233, $605.3M | **278**, $62.1M |
+| Easy, seed 1 | 75, $270.6M, 87 | 124, $582.5M | 166, $710.4M | 211, $1333.0M | **254**, $1069.1M |
+| Easy, seed 2 | 44, $69.1M, 79 | 93, $337.9M | 134, $532.5M | 177, $1153.8M | **220**, $851.1M |
+| Easy, seed 3 | 69, $71.8M, 79 | 118, $198.9M | 161, $247.9M | 304, $1195.0M | **348**, $878.4M |
+| Standard, seeds 1, 2, 3 | see above | | | | **246** ($53.0M), **268** ($243.6M), **268** ($150.0M) |
+| Hard, seed 1 | 78, $125.0M, 76 | 127, $343.7M | 169, $332.2M | 211, $707.4M | **254**, $17.3M |
+| Hard, seed 2 | 101, $75.7M, 72 | 150, $55.0M | 191, $33.3M | abandoned at orbit 251 for air pressure, before a Breakthrough | |
+| Hard, seed 3 | 100, $58.5M, 79 | 149, $170.3M | 192, $247.2M | 237, $700.0M | **281**, $38.1M |
 
-Easy is won on all three seeds, from 38 orbits sooner than Standard to 11 later (the autopilot's pace is set by milestones, not money), with $550M to $930M to spare at the end (Standard: $8M to $108M); Hard on two of three, 13 to 20 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) is still to be built.
+Easy is won on all three seeds, from 48 orbits sooner than Standard to 80 later (the autopilot's pace is set by milestones, not money; on seed 3 its Long run missed its quality bar twice, and the programme starts again each time), with $850M to $1,070M to spare at the end (Standard: $53M to $244M); Hard on two of three, 8 to 13 orbits later than Standard, with chapters 1 and 2 done by orbit 78 to 101 against Standard's 70 to 80. Paces stay within the 5-orbit gap on Easy and on Hard's won seeds (Hard seed 2's chapter 2 had a gap of 8). Hard's single overwritten save (ironman) came after, in #248.
 
 Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a campaign has been completed (until then the choice is shown locked and says why); the campaign keeps its orbit, saves it and shows it in the mode label, and Campaign complete keeps a separate personal best for it. Every number an orbit changes is in `ORBITS`, as a multiplier against low Earth orbit, which is all ones and today's values. As tuned: launches cost twice as much (the design said 3 times; at 3 the autopilot's lab, $410M with its carrier, took chapter 2 to 200 to 280 orbits, so launches were softened to 2), windows come every 8 orbits, twice the starting money, no Eclipse ("Always in sunlight"), radiators reject four fifths as much (the design said two thirds; see below), Fatigue comes 1.5 times as fast, half the paced debris and crossing strikes, a Host contract's guests wait for the longer window, and **Relay contracts** (a Telecom sponsor's commercial service, chapter 1 on) pay for a run of orbits with antenna downlink kept spare. The chapter 1 briefing adds a paragraph on the orbit.
 
@@ -812,11 +832,11 @@ Built (#245): **Geostationary orbit**, rule R27. New campaign offers it once a c
 
 | Geostationary, Standard | Chapters 1–2 | 3 | 4 | 5 | 6: Campaign complete |
 |---|---|---|---|---|---|
-| Seed 1 | 107, $82.0M, 81 | 159, $142.8M | 200, $157.7M, 34 | abandoned at orbit 396 for CO2 | |
-| Seed 2 | 115, $47.9M, 73 | 235, $127.4M | 276, $250.2M | 323, $600.5M | **386**, $51.4M |
-| Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $326.5M | 318, $752.6M | **378**, $22.4M |
+| Seed 1 | 107, $82.0M, 81 | 159, $142.8M | 200, $157.7M, 34 | 265, $570.9M | abandoned at orbit 377 for CO2 |
+| Seed 2 | 115, $47.9M, 73 | 235, $127.4M | 276, $250.2M | 323, $600.5M | **378**, $143.2M |
+| Seed 3 | 147, $68.0M, 72 | 220, $115.2M | 263, $312.7M | 297, $722.9M | **354**, $1.4M |
 
-Geostationary takes 120 to 140 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
+Geostationary takes 86 to 110 orbits longer than low Earth orbit on Standard, most of it in chapters 2 and 3, waiting for 8-orbit windows and saving for dearer launches.
 
 Built (#248): **Hard's single save**, as part of rule R26 (`singleSave` in `DIFFICULTIES`, Hard only). A Hard campaign's one autosave is overwritten as it plays: it keeps no save from each chapter's start and no backups of recent orbits, and starting one clears an earlier campaign's. Abandoned, it says the campaign is over and offers nothing to go back to; a reload shows the abandoned station. Export is off until Campaign complete, its button saying why, so no copy can be kept to go back to either; Import still loads a file over it once the player confirms. New campaign's Hard choice says so, the mode label adds "one save", and Free play keeps the same save. Easy, Standard and the sandbox keep their chapter saves, backups and Export.
 
@@ -878,27 +898,27 @@ Built (#252 to #257), and decided while building:
 - **The Deep-space dish** (#256, rule R32) goes on a flank face only. In the sandbox, or before an attitude is set, any face will do. A manoeuvre that turns it to the front or rear stops it, as does having no radiator on its module. The Aster Accord halves it. **Firehose** asks for 200 GB within 10 orbits, not 500: a dish alone sends about 300 GB in 10 orbits, and the station's other downlink can't make up the rest.
 - **The Spaceport** (#257, rule R33) has two module ports at opposite corners, north and south, with its four docking ports on its flanks. With one module port, only the one module it joined could hold its visitors' beds, and no module has 8. It sits in line: station, Spaceport, then a module of its own for its visitors. Tourists arrive in one spacecraft, up to 8 aboard.
 
-Built (#258): **Free play proven.** The playthrough carries on past Campaign complete until one era has ended and another begun and an Ambition is met, at most 140 orbits. The Free play autopilot keeps chapter 6's player and develops the Exercise kit. It buys spare parts from Earth only below 60 (a large patch's worth), and services nothing below that, keeping them for leaks. Without that, the self-sufficient station ran its parts down on services, a leak went unpatched, and it was abandoned about 70 orbits in. Easy, Hard and geostationary won seeds carry on through one era change too. Results on 2026-12-19, with Even hand held for 20 orbits:
+Built (#258): **Free play proven.** The playthrough carries on past Campaign complete until one era has ended and another begun and an Ambition is met, at most 140 orbits. The Free play autopilot keeps chapter 6's player and develops the Exercise kit. It buys spare parts from Earth only below 60 (a large patch's worth), and services nothing below that, keeping them for leaks. Without that, the self-sufficient station ran its parts down on services, a leak went unpatched, and it was abandoned about 70 orbits in. Easy, Hard and geostationary won seeds carry on through one era change too. Results as of 2026-12-24, with Even hand held for 20 orbits:
 
 | Run | Campaign complete | Free play to | Ambitions met (orbit) | Next era began |
 |---|---|---|---|---|
-| Standard, seed 1 | 243 | 321 | Even hand (263) | 320 |
-| Standard, seed 2 | 257 | 335 | Even hand (322) | 334 |
-| Standard, seed 3 | 257 | 326 | Even hand (311) | 325 |
-| Easy, seed 1 | 254 | 331 | Well rested (326) | 330 |
-| Easy, seed 2 | 220 | 297 | Even hand (257), Well rested (294) | 296 |
-| Easy, seed 3 | 269 | 337 | Even hand (288) | 336 |
-| Hard, seed 1 | 257 | abandoned at 319 (air pressure) | none | |
-| Hard, seed 3 | 278 | 346 | Even hand (318) | 345 |
-| Geostationary, seed 2 | 386 | 463 | Even hand (405) | 462 |
-| Geostationary, seed 3 | 378 | 446 | Even hand (397) | 445 |
+| Standard, seed 1 | 245 | 323 | Even hand (283) | 322 |
+| Standard, seed 2 | 267 | 345 | Even hand (312) | 344 |
+| Standard, seed 3 | 267 | 345 | Even hand (344) | 335 |
+| Easy, seed 1 | 254 | 331 | Well rested (328) | 330 |
+| Easy, seed 2 | 220 | 297 | Even hand (239), Well rested (294) | 296 |
+| Easy, seed 3 | 348 | 416 | Even hand (367) | 415 |
+| Hard, seed 1 | 254 | 331 | Even hand (318) | 330 |
+| Hard, seed 3 | 281 | 349 | Even hand (307) | 348 |
+| Geostationary, seed 2 | 378 | 455 | Even hand (397) | 454 |
+| Geostationary, seed 3 | 354 | 422 | none | 421 |
 
 What the runs show, for tuning:
 
-- **Even hand came first, on every run, so it's now held for 20 orbits, not 10.** Both blocs already trust the station by chapter 6's end. Held for 10 it was met 9 to 68 orbits into Free play; held for 20 it's met 19 to 65 orbits in, and Easy seed 1 met Well rested first. The table is from the 20-orbit runs.
+- **Even hand came first on every run at first, so it's now held for 20 orbits, not 10.** Both blocs already trust the station by chapter 6's end. Held for 10 it was met 9 to 68 orbits into Free play; held for 20 it's met 19 to 77 orbits in, Easy seed 1 meets Well rested first, and geostationary seed 3 meets none before the next era. The table is from the 20-orbit runs.
 - **Cut the cord takes a quiet station.** Buying spare parts restarts the run, so the autopilot gets 2 to 70 orbits of it, never 100.
-- **The Exercise kit has no home on the chapter 6 station.** Its only free slots are in or joined to the lab, where a kit's shaking would disturb experiments, so the autopilot develops it but fits none. A player would build a module for it; the autopilot doesn't. Well rested was met only on Easy, where fatigue comes later.
-- **Hard, seed 1 wins the campaign but doesn't last in Free play.** A debris season's leaks outrun its spare parts and money (about $20M), and it's abandoned for air pressure about 75 orbits in. Its file's header says so. Nothing was tuned for it: Hard is meant to be able to end like this.
+- **The Exercise kit has no home on the chapter 6 station.** Its only free slots are in or joined to the lab, where a kit's shaking would disturb experiments, so in low Earth orbit the autopilot develops it but fits none. A player would build a module for it; the autopilot doesn't. Well rested was met only on Easy, where fatigue comes later.
+- **Hard, seed 1 now lasts in Free play.** Until 2026-12-24 a debris season's leaks outran its spare parts and money, and it was abandoned for air pressure about 75 orbits in. Nothing was tuned for it: Hard is still meant to be able to end like that.
 - **No capstone was built by the autopilot.** Their prices ($120M to $250M) sit above what the chapter 6 station keeps once it's paying its way, so they're a player's long plan, as intended.
 
 ## Deferred

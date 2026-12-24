@@ -85,8 +85,7 @@ function tankOf(station: Station, module: PlacedModule): number {
   return Math.min(station.water[module.id] ?? capacity, capacity);
 }
 
-/** Running equipment in a module, by power's verdict. */
-/** What a running piece makes, scaled by its module's Control centre setting (#240). */
+/** What each piece running in a module makes, by power's verdict, scaled by its module's Control centre setting (#240). */
 function runningOutputs(station: Station, module: PlacedModule, power: PowerReport): { e: EquipmentType; k: number }[] {
   const running = power.modules[module.id]?.running.slots ?? [];
   return module.slots.flatMap((e, i) => (e && running[i] ? [{ e: EQUIPMENT_TYPES[e] as EquipmentType, k: modeFactor(station, module, e, "output") }] : []));
@@ -133,7 +132,6 @@ function lifeSupportReport(station: Station): LifeSupportReport {
   };
 }
 
-/** One tick of breathing, drinking, life support equipment and air mixing. */
 /**
  * Shares what a water network holds across its tanks by size. On Standard an offline module stays on the network,
  * so its crew-mates can still drink from its tank, but the tank is never refilled while offline (#215): it keeps at
@@ -163,6 +161,7 @@ function shareWater(station: Station, members: PlacedModule[], stored: number, c
   }
 }
 
+/** One tick of breathing, drinking, life support equipment and air mixing. */
 export function stepLifeSupport(station: Station, power: PowerReport): Pick<Station, "air" | "water"> {
   const air: Record<ModuleId, Air> = {};
   const pressurised = station.modules.filter((m) => MODULE_TYPES[m.type].pressurised && volumeOf(m) > 0);

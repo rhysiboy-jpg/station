@@ -1,6 +1,6 @@
 // The launch plan (#125, #126), worked out without a browser.
 import { describe, expect, it } from "vitest";
-import { applyCommand, createCampaign, EQUIPMENT_TYPES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Station } from "../sim";
+import { applyCommand, blocFavoured, blocOf, createCampaign, DIFFICULTIES, ERAS, sponsorName, sponsorsFor, EQUIPMENT_TYPES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Difficulty, type EraId, type OrbitType, type Station } from "../sim";
 import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, setRotation, stepItem, type Plan } from "./launchPlan";
 
 const station = createCampaign(1);
@@ -82,9 +82,9 @@ describe("the vehicle a plan flies on", () => {
     expect(view.module.current).toBe("core-node");
   });
 
-  it("crew fly in the crew capsule; crew and a module can't fly together, saying why", () => {
+  it("crew fly in the crew spacecraft; crew and a module can't fly together, saying why", () => {
     const crew = stepItem(emptyPlan(), "crew", 1);
-    expect(planView(station, crew).vehicle).toBe("crew-capsule");
+    expect(planView(station, crew).vehicle).toBe("crew-carrier");
     const both = planView(station, setModule(crew, "core-node"));
     expect(both.vehicle).toBeNull();
     expect(both.command).toBeNull();
@@ -93,9 +93,9 @@ describe("the vehicle a plan flies on", () => {
 
   it("shows every vehicle, those that can't carry the plan unavailable with why", () => {
     const vehicles = planView(station, withBattery()).vehicles;
-    expect(vehicles.map((v) => v.id)).toEqual(["light-cargo", "medium-cargo", "module-carrier", "crew-capsule"]);
+    expect(vehicles.map((v) => v.id)).toEqual(["light-cargo", "medium-cargo", "module-carrier", "crew-carrier"]);
     expect(vehicles.find((v) => v.id === "medium-cargo")?.cannot).toBeUndefined();
-    expect(vehicles.find((v) => v.id === "crew-capsule")?.cannot).toBe("A crew vehicle flies with crew aboard.");
+    expect(vehicles.find((v) => v.id === "crew-carrier")?.cannot).toBe("A crew vehicle flies with crew aboard.");
   });
 
   it("lets the player choose another that can carry it, and go back to the cheapest", () => {
@@ -105,7 +105,7 @@ describe("the vehicle a plan flies on", () => {
     expect(view.command).toMatchObject({ vehicle: "medium-cargo" });
     expect(planView(station, chooseVehicle(chosen, null)).vehicle).toBe("light-cargo");
     // One that can't carry it isn't taken.
-    expect(chooseVehicle(withBattery(), "crew-capsule")).toEqual(withBattery());
+    expect(chooseVehicle(withBattery(), "crew-carrier")).toEqual(withBattery());
   });
 
   it("goes back to the cheapest that fits, saying so, when the chosen one can't carry a change", () => {
@@ -189,5 +189,43 @@ describe("a crew rotation in the plan (#236)", () => {
     expect(planView(station, crewed).command).toMatchObject({ type: "order-launch", manifest: { crew: 2, rotation: true } });
     expect(setRotation(crewed, false).manifest.rotation).toBeUndefined();
     expect(stepItem(stepItem(crewed, "crew", -1), "crew", -1).manifest.rotation).toBeUndefined();
+  });
+});
+
+describe("why a vehicle costs what it does (#312)", () => {
+  type Campaign = NonNullable<Station["campaign"]>;
+  const labels = (s: Station) => Object.fromEntries(planView(s, emptyPlan()).vehicles.map((v) => [v.id, v.label]));
+  const having = (s: Station, some: Partial<Campaign>): Station => ({ ...s, campaign: { ...campaign(s), ...some } });
+  const games = (Object.keys(DIFFICULTIES) as Difficulty[]).flatMap((d) => (["LEO", "GEO"] as OrbitType[]).map((o) => createCampaign(1, d, o)));
+  const inEra = (s: Station, id: EraId): Station => {
+    const late = { since: 0, met: [], sent: [0] };
+    return having(s, { late: { ...late, eras: { current: { id, at: 0, until: ERAS.orbits * TICKS_PER_ORBIT }, next: { id: "science-rush", at: 60 * TICKS_PER_ORBIT }, drawn: 2 } } });
+  };
+  /** The Aster Accord at Favoured: its own government sponsor at the top standing. */
+  const favoured = (s: Station): Station => {
+    const ours = sponsorsFor(campaign(s).seed).map((x) => sponsorName(x)).filter((name) => blocOf({ ...campaign(s), chapter: 5 }, name) === "aster").slice(0, 1);
+    return having(s, { chapter: 5, standing: Object.fromEntries(ours.map((name) => [name, 2])) });
+  };
+  const escalating = { escalation: { bloc: "talon" as const, at: 0, length: 10_000, began: true } };
+
+  it("is only the price when nothing special moves it, on every difficulty and orbit type", () => {
+    for (const s of games) for (const label of Object.values(labels(s))) expect(label).not.toMatch(/Favoured|Escalation|%/);
+  });
+
+  it("says a Favoured bloc's 20% off and the Escalation's 25% more, on every difficulty and orbit type", () => {
+    for (const s of games) {
+      const f = favoured(s);
+      expect(blocFavoured(campaign(f), "aster")).toBe(true);
+      expect(labels(f)["medium-cargo"]).toMatch(/\(20% off, Favoured\)$/);
+      expect(labels(f)["light-cargo"]).not.toMatch(/%/);
+      expect(labels(having(s, escalating))["light-cargo"]).toMatch(/\(25% more, Escalation\)$/);
+    }
+  });
+
+  it("names a launch boom or slump, beside a discount or surcharge if there is one", () => {
+    expect(labels(inEra(station, "launch-boom"))["light-cargo"]).toMatch(/\(30% off, Launch boom\)$/);
+    expect(labels(inEra(station, "launch-slump"))["light-cargo"]).toMatch(/\(40% more, Launch slump\)$/);
+    expect(labels(inEra(favoured(station), "launch-slump"))["medium-cargo"]).toMatch(/\(20% off, Favoured; 40% more, Launch slump\)$/);
+    expect(labels(inEra(station, "science-rush"))["light-cargo"]).not.toMatch(/%/);
   });
 });

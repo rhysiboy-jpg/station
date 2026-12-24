@@ -19,6 +19,7 @@ import {
   ROBOTIC_ARM,
   SECONDS_PER_TICK,
   sizeOf,
+  opposite,
   spacewalkTicks,
   TICKS_PER_ORBIT,
   type Command,
@@ -29,8 +30,11 @@ import {
   type PlacedModule,
   type Placement,
   type Rotation,
+  type Side,
   type Station,
+  DOCKING_TICKS,
 } from "../sim";
+import { orbitsLong } from "./words";
 
 export type Tool =
   | { kind: "place"; module: ModuleTypeId }
@@ -69,7 +73,6 @@ export function placementAt(module: ModuleTypeId, cell: GridCell, rotation: Rota
   return { type: module, rotation, position: { x: cell.x - Math.floor((width - 1) / 2), y: cell.y - Math.floor((height - 1) / 2) } };
 }
 
-const OPPOSITE_SIDE = { north: "south", south: "north", east: "west", west: "east" } as const;
 
 /**
  * A free hardpoint facing a cell, for external equipment. Where two face the
@@ -88,7 +91,7 @@ export function freeHardpointFacing(
       if (f.x === cell.x && f.y === cell.y && hardpointFree(hardpoint)) free.push({ module, hardpoint });
     }
   }
-  const wanted = side && side in OPPOSITE_SIDE ? OPPOSITE_SIDE[side as keyof typeof OPPOSITE_SIDE] : undefined;
+  const wanted = side ? opposite(side as Side) : undefined;
   return free.find((t) => t.hardpoint.side === wanted) ?? free[0] ?? null;
 }
 
@@ -155,7 +158,7 @@ export function intentAt(station: Station, tool: Tool, cell: GridCell | null, ro
       hint,
       click: {
         command,
-        ...(tool.kind === "dock" ? { after: { say: `The ${lower(MODULE_TYPES[tool.module].name)} is docking. It will take about a quarter orbit.`, endTool: true } } : {}),
+        ...(tool.kind === "dock" ? { after: { say: `The ${lower(MODULE_TYPES[tool.module].name)} is docking. It will take about ${orbitsLong(DOCKING_TICKS)}.`, endTool: true } } : {}),
       },
     };
   }

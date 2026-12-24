@@ -70,12 +70,12 @@ describe("module waits", () => {
 
   it("reports a rotation's handover", () => {
     const s = createCampaign(1);
-    const capsule = { id: 9, type: "crew-vehicle" as const, position: { x: 1, y: 0 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 2 };
+    const spacecraft = { id: 9, type: "crew-vehicle" as const, position: { x: 1, y: 0 }, rotation: 180 as const, slots: [], hardpoints: [], crew: 2 };
     const station: Station = {
       ...s,
-      modules: [...s.modules, capsule],
+      modules: [...s.modules, spacecraft],
       nextModuleId: 10,
-      campaign: { ...campaign(s), decisions: [{ id: 1, capsuleId: 9, rotation: { crew: 2, handoverUntil: s.tick + HANDOVER_TICKS / 4, leaving: null } }], nextDecisionId: 2 },
+      campaign: { ...campaign(s), decisions: [{ id: 1, newVehicleId: 9, rotation: { crew: 2, handoverUntil: s.tick + HANDOVER_TICKS / 4, leaving: null } }], nextDecisionId: 2 },
     };
 
     expect(moduleWaitsOf(station)).toEqual([{ moduleId: 9, kind: "handover", progress: 0.75, ticksLeft: HANDOVER_TICKS / 4 }]);

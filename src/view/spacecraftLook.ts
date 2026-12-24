@@ -2,7 +2,7 @@
 // kind, its size, whose patch it carries, who is aboard, and its way in to its
 // docking port and off again. Spacecraft are closed hulls: there's nothing to
 // manage inside one, so what matters shows outside. Pure: no Pixi.
-import { footprintOf, isPayload, isSpacecraft, MODULE_TYPES, opposite, portsOf, type MissionPatch, type ModuleId, type ModuleTypeId, type PlacedModule, type Placement, type Side, type Station } from "../sim";
+import { footprintOf, isPayload, isSpacecraft, type MissionPatch, MODULE_TYPES, type ModuleId, type ModuleTypeId, opposite, outward, type PlacedModule, type Placement, portsOf, type Side, type Station } from "../sim";
 import { CELL, edgeFrame, MODULE_INSET, type Point } from "./geometry";
 
 export type SpacecraftKind =
@@ -19,7 +19,7 @@ export type SpacecraftKind =
 
 export interface SpacecraftLook {
   kind: SpacecraftKind;
-  /** The mission's patch, on the station's own capsules. */
+  /** The mission's patch, on the station's own spacecraft. */
   patch?: MissionPatch;
   /** It's about to undock: its lights blink. */
   leaving: boolean;
@@ -92,7 +92,7 @@ export const flightFade = (progress: number): number => Math.min(1, Math.max(0, 
 export const dockingProgress = (attachment: { until: number }, ticks: number, moment: number): number => Math.min(1, Math.max(0, 1 - (attachment.until - moment) / ticks));
 
 /** The way in to a module that is docking: straight out from the port it joins by. */
-export const wayIn = (joinedBy: Side): [number, number] => ({ north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] })[opposite(joinedBy)] as [number, number];
+export const wayIn = (joinedBy: Side): [number, number] => outward(opposite(joinedBy));
 
 /** How long a departure takes to fly off, in ms of real time, so it's seen at any speed. */
 export const DEPARTURE_MS = 6000;

@@ -8,6 +8,7 @@
 import { BLOCS, ERAS, type BlocId, type Contract, type Era, type EraId } from "./content";
 import { BLOC_IDS, blocOf } from "./blocs";
 import { launchWindowOrbits } from "./launches";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
 import type { CampaignState } from "./campaign";
 import type { Station } from "./station";
@@ -89,7 +90,10 @@ export const eraLaunchPrice = (c: Pick<CampaignState, "late"> | null | undefined
 /** What an era does to the pace of paced Debris strikes now (1 with none). */
 export const eraDebris = (c: Pick<CampaignState, "late"> | null | undefined): number => eraNow(c)?.debris ?? 1;
 
-/** An offer's pay in the era running now: set when it's drawn, so a contract keeps the pay it was accepted at. */
+/**
+ * An offer's pay in the era running now: every sum of money the contract can pay (#313), but not its fee, nor
+ * rewards in kind or money off. Set when it's drawn, so a contract keeps the pay it was accepted at.
+ */
 export function eraPaid(c: CampaignState, contract: Contract): Contract {
   const era = eraNow(c);
   if (!era) return contract;
@@ -99,15 +103,29 @@ export function eraPaid(c: CampaignState, contract: Contract): Contract {
     (contract.experiment ? (era.experimentPay ?? 1) : (era.otherPay ?? 1));
   if (scale === 1) return contract;
   const round = (x: number) => Math.round(x * scale * 10) / 10;
-  return { ...contract, reward: { ...contract.reward, money: round(contract.reward.money) }, ...(contract.bonus ? { bonus: { ...contract.bonus, money: round(contract.bonus.money) } } : {}) };
+  const paid = <T extends { money: number }>(terms: T): T => ({ ...terms, money: round(terms.money) });
+  const { reward, bonus, retainer, complication, rewardChoices } = contract;
+  return {
+    ...contract,
+    reward: paid(reward),
+    ...(bonus ? { bonus: paid(bonus) } : {}),
+    ...(retainer ? { retainer: { perOrbit: round(retainer.perOrbit) } } : {}),
+    ...(complication ? { complication: { ...complication, reward: paid(complication.reward) } } : {}),
+    // Kept equipment and modules pay money instead after a stay that wasn't clean; a discount's money is off an unlock.
+    ...(rewardChoices ? { rewardChoices: rewardChoices.map((r) => (r.kind === "money" || r.kind === "prototype" || r.kind === "module" ? paid(r) : r)) } : {}),
+  };
 }
 
 /** The ticks a supply strike holds cargo launches, from the era running or the next one announced. */
 export function strikeTicks(c: Pick<CampaignState, "late"> | null | undefined): { from: number; until: number } | null {
   const eras = c?.late?.eras;
+  // An era's 21st orbit begins once 20 are done (#315).
   for (const e of [eras?.current, eras?.next.announced ? eras.next : undefined]) {
     const strike = e && eraOf(e.id).cargoStrike;
-    if (e && strike) return { from: e.at + strike.fromOrbit * ORBIT, until: e.at + (strike.fromOrbit + strike.orbits) * ORBIT };
+    if (e && strike) {
+      const from = e.at + (strike.fromOrbit - 1) * ORBIT;
+      return { from, until: from + strike.orbits * ORBIT };
+    }
   }
   return null;
 }
@@ -118,15 +136,15 @@ export function strikeHolds(c: Pick<CampaignState, "late"> | null | undefined, w
   return s !== null && window >= s.from && window < s.until;
 }
 
+/** Why a cargo launch can't be booked in a strike, its first and last orbit numbered from 1 as everywhere in the game. */
 export const strikeWords = (c: Pick<CampaignState, "late">): string => {
   const s = strikeTicks(c);
-  return `Cargo launch crews are on strike${s ? ` from orbit ${s.from / ORBIT} to orbit ${s.until / ORBIT}` : ""}: no launch without crew flies then. Pick a later window.`;
+  return `Cargo launch crews are on strike${s ? ` from orbit ${s.from / ORBIT + 1} to orbit ${s.until / ORBIT}` : ""}: no launch without crew flies then. Pick a later window.`;
 };
 
 /** An era's words with its bloc's name. */
 export const eraWords = (text: string, bloc: BlocId | undefined): string => text.replace("{bloc}", bloc ? BLOCS[bloc].short : "a bloc");
 
-const news = (tick: number, text: string) => ({ tick, text, change: 0 });
 
 /** One tick of the eras: announce, begin, run and end, and hold cargo launches through a supply strike. */
 export function stepEras(station: Station): Station {
@@ -134,7 +152,7 @@ export function stepEras(station: Station): Station {
   const eras = c?.late?.eras;
   if (!c?.late || !eras) return station;
   const tick = station.tick;
-  const said: { tick: number; text: string; change: number }[] = [];
+  const said: string[] = [];
   let next = eras.next;
   let current = eras.current;
   let drawn = eras.drawn;
@@ -145,19 +163,19 @@ export function stepEras(station: Station): Station {
     const era = eraOf(current.id);
     const kept = current.id === "debris-season" && !current.spoiled;
     if (kept) weathered = (weathered ?? 0) + 1;
-    said.push(news(tick, `The ${era.name.toLowerCase()} is over.${kept ? " Not one module went offline through it." : ""}`));
+    said.push(`The ${era.name.toLowerCase()} is over.${kept ? " Not one module went offline through it." : ""}`);
     current = undefined;
   }
   // The next is announced, `warningOrbits` ahead.
   if (!next.announced && tick >= next.at - ERAS.warningOrbits * ORBIT) {
-    said.push(news(tick, `Mission control: in ${Math.max(0, Math.round((next.at - tick) / ORBIT))} orbits, a ${eraOf(next.id).name.toLowerCase()}. ${eraWords(eraOf(next.id).says, next.bloc)}`));
+    said.push(`Mission control: in ${Math.max(0, Math.round((next.at - tick) / ORBIT))} orbits, a ${eraOf(next.id).name.toLowerCase()}. ${eraWords(eraOf(next.id).says, next.bloc)}`);
     next = { ...next, announced: true };
   }
   // ...and begins, with the one after it drawn.
   if (!current && tick >= next.at) {
     const { announced: _a, ...draw } = next;
     current = { ...draw, until: next.at + ERAS.orbits * ORBIT };
-    said.push(news(tick, eraWords(eraOf(next.id).news, next.bloc)));
+    said.push(eraWords(eraOf(next.id).news, next.bloc));
     next = drawAt(station, drawn, current.until + draws(c.seed, drawn).gap * ORBIT);
     drawn += 1;
   }
@@ -173,11 +191,11 @@ export function stepEras(station: Station): Station {
     const gap = launchWindowOrbits(station) * ORBIT;
     const after = Math.ceil(s.until / gap) * gap;
     launches = c.launches.map((l) => (held.includes(l) ? { ...l, window: after } : l));
-    said.push(news(tick, `The supply strike holds ${held.length === 1 ? "a cargo launch" : `${held.length} cargo launches`} on the ground until orbit ${after / ORBIT}.`));
+    said.push(`The supply strike holds ${held.length === 1 ? "a cargo launch" : `${held.length} cargo launches`} on the ground until orbit ${after / ORBIT + 1}.`);
   }
   const same = said.length === 0 && current === eras.current && next === eras.next && launches === c.launches;
   if (same) return station;
-  return { ...station, campaign: { ...c, launches, late, news: said.length > 0 ? [...c.news, ...said] : c.news } };
+  return { ...station, campaign: { ...c, launches, late, news: addTexts(c.news, tick, ...said) } };
 }
 
 export interface EraReport {

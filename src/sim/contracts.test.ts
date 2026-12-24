@@ -213,7 +213,7 @@ describe("contracts as data", () => {
 describe("contract rewards", () => {
   it("are small for contracts the starting station already meets: they're a first step, not a living", () => {
     for (const c of CONTRACTS) {
-      // A Host contract is never met already: its guests still have to come and stay.
+      // A Host contract is never met already: its visitors or payload still have to come and stay.
       if (c.kind !== "commercial" || c.goals.length > 0 || "host" in c) continue;
       const progress = report(accept(offering(c.id))).contracts[0];
       if (progress?.holds.every((h) => h.met)) expect(c.reward.money).toBeLessThanOrEqual(5);

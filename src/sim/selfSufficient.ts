@@ -4,6 +4,7 @@
 // to zero when it lifts off. Crew, modules and equipment alone leave it alone.
 import { chapterOf } from "./chapters";
 import type { Manifest } from "./launches";
+import { addTexts } from "./news";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 import { isWorkshop } from "./workshop";
@@ -62,7 +63,7 @@ export function stepRun(station: Station): Station {
     campaign: {
       ...c,
       ...(since === undefined ? {} : { runSince: since }),
-      news: news.length > 0 ? [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))] : c.news,
+      news: addTexts(c.news, station.tick, ...news),
     },
   };
 }

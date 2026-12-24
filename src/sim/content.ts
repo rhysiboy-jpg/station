@@ -13,9 +13,9 @@ export interface PortDefinition {
 /**
  * A module port joins modules; a docking port is kept for spacecraft (campaign).
  * New parts join only at ports of their own kind. Ports are module ports
- * unless they say otherwise.
+ * unless they say otherwise. A Spin port (#255, R31) joins a Spin hub to its
+ * Centrifuge ring, and nothing else.
  */
-/** A Spin port (#255, R31) joins a Spin hub to its Centrifuge ring, and nothing else. */
 export type PortKind = "module" | "docking" | "spin";
 
 export interface Port extends PortDefinition {
@@ -800,8 +800,10 @@ export function carries(type: ModuleType, resource: Resource): boolean {
   return resource === "air" || resource === "water" ? type.pressurised : true;
 }
 
-/** Per person per day (design doc reference figures). Crew heat is metabolic, about 100 W. */
-/** Food is the ISS figure including packaging, kept in the cargo hold (campaign only). */
+/**
+ * Per person per day (design doc reference figures). Crew heat is metabolic, about 100 W.
+ * Food is the ISS figure including packaging, kept in the cargo hold (campaign only).
+ */
 export const CREW = { oxygenPerDay: 0.84, co2PerDay: 1, waterPerDay: 3, foodPerDay: 1.8, heatKw: 0.1 };
 
 /** Food for fewer orbits than this, at the current rate, is a yellow warning; none is red. */
@@ -847,7 +849,7 @@ export const DEBRIS = {
  * ahead, then `passes` passes `gapOrbits` apart, each `passOrbits` long with
  * a seeded `strikes.min` to `strikes.max` strikes. Mission control's news grows
  * more urgent at `newsAtOrbits` left; each pass is warned `warningOrbits`
- * ahead, offering Shelter. The ISS sheltered in its capsules for the 2021
+ * ahead, offering Shelter. The ISS sheltered in its spacecraft for the 2021
  * debris cloud, for a few passes about 1½ hours apart.
  */
 export const CROSSING = {
@@ -1004,10 +1006,6 @@ export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number 
  */
 export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 2, oxygenPerDay: 0.4, co2PerDay: 0.5 } as const;
 
-/**
- * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
- * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
- */
 /** The Control centre (#240, R23): what Boost and Economy multiply, for equipment with an output. */
 export const CONTROL_CENTRE = {
   boost: { output: 1.25, draw: 1.25, wear: 1.25 },
@@ -1017,6 +1015,10 @@ export const CONTROL_CENTRE = {
 /** The Workshop (#239, R22): Spare parts a "Make an extinguisher" job takes, in kg. Its rate is the fabricator's `sparesPerOrbit`. */
 export const WORKSHOP = { extinguisherSpares: 10 } as const;
 
+/**
+ * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
+ * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
+ */
 export const HARVESTER = { everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 } as const;
 
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
@@ -1717,7 +1719,7 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
 // exist, rounded: launch prices are what a cargo service charges per flight;
 // part prices are the hardware, not the ride.
 
-export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier" | "crew-capsule";
+export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier" | "crew-carrier";
 
 export interface LaunchVehicle {
   name: string;
@@ -1741,7 +1743,7 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   /** A heavy rocket that delivers one module, which then docks itself. */
   "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true, maker: "talon" },
   /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
-  "crew-capsule": { name: "Crew vehicle", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
+  "crew-carrier": { name: "Crew vehicle", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
 };
 
 export interface LaunchSite {
@@ -1760,26 +1762,26 @@ export const LAUNCH_SITES: Record<LaunchVehicleId, LaunchSite> = {
   /** Baikonur, Kazakhstan. */
   "module-carrier": { name: "Baikonur", latitude: 45.96, longitude: 63.31 },
   /** Like Crew Dragon: Cape Canaveral, Florida. */
-  "crew-capsule": { name: "Cape Canaveral", latitude: 28.56, longitude: -80.58 },
+  "crew-carrier": { name: "Cape Canaveral", latitude: 28.56, longitude: -80.58 },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */
 export const DOCKING_TICKS = 300;
+
+/** A crew rotation's handover: about a quarter orbit before the old crew leave. */
+export const HANDOVER_TICKS = 300;
 
 /**
  * A docked cargo ship: crew unload its equipment at this many ticks per kg
  * (6 t takes about half an orbit), but never quicker than the minimum. Once
  * it's unloaded it leaves after a short delay, freeing its docking port.
  */
-/** A crew rotation's handover: about a quarter orbit before the old crew leave. */
-export const HANDOVER_TICKS = 300;
-
 export const CARGO_SHIP = { unloadTicksPerKg: 0.1, minUnloadTicks: 60, leaveTicks: 60 } as const;
 
-/** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
 /** A sponsor's Visiting payload, of either size (#223). */
 export const isPayload = (type: ModuleTypeId): boolean => type === "payload" || type === "large-payload";
 
+/** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
 export function isSpacecraft(type: ModuleTypeId): boolean {
   return MODULE_TYPES[type].ports.every((p: Port) => p.kind === "docking");
 }
@@ -1882,7 +1884,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400, "make-extinguisher": 240 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400, "make-extinguisher": 600 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;
@@ -2052,7 +2054,7 @@ export interface Contract {
   fromChapter?: number;
   /** Offered once, on the fresh board that opens this chapter, and never drawn otherwise (#204). */
   opens?: number;
-  /** A Host contract's guests: a payload or visitors, and how long they stay (#147). */
+  /** What a Host contract brings: a payload or visitors, and how long they stay (#147). */
   host?: HostTerms;
   /**
    * A Retainer (#149): no end date, paying `perOrbit` each orbit while its
@@ -2072,7 +2074,7 @@ export interface Contract {
 
 /**
  * What a Host contract brings aboard, launched free by its sponsor: a
- * Visiting payload, or Visitors in their own capsule (with a wish, worth a
+ * Visiting payload, or Visitors in their own spacecraft (with a wish, worth a
  * bonus if it's met at the end of their stay). They stay `stay` orbits once
  * docked; the contract's length adds `HOSTING.slackOrbits` to that.
  */

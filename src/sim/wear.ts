@@ -4,9 +4,10 @@
 // so contracts and debris don't shift them. Never in the sandbox or challenges,
 // and never before chapter 4: wear only runs once the campaign has a failure state.
 import { modeFactor } from "./controlCentre";
-import { BURST, CAMPAIGN_ECONOMY, DIFFICULTIES, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
+import { BURST, DIFFICULTIES, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
+import { addTexts } from "./news";
 import type { PowerReport } from "./power";
 import { nextRandom } from "./random";
 import { cutOffFromAirOf } from "./networks";
@@ -67,6 +68,20 @@ export function wornPieces(station: Station): WornPiece[] {
 
 /** Whether wear is running in this campaign: from chapter 4 (#164). */
 export const wearRuns = (station: Station): boolean => station.campaign?.failures !== undefined;
+
+export interface PieceWear {
+  /** 0 to 1. */
+  wear: number;
+  /** Worn enough that it may fail: due for service. */
+  due: boolean;
+}
+
+/** How worn a fitted piece is, or null before chapter 4 and for a piece that never wears. */
+export function pieceWear(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId): PieceWear | null {
+  if (!wearRuns(station) || (EQUIPMENT_TYPES[equipment] as EquipmentType).shields !== undefined) return null;
+  const wear = wearOf(station, moduleId, mount);
+  return { wear, due: wear >= WEAR.safeBelow };
+}
 
 /** What's due for service: past half worn and not already damaged, most worn first. */
 export function dueForService(station: Station): WornPiece[] {
@@ -130,7 +145,7 @@ function stepFirstFire(station: Station): Station {
   if (!c || !f) return station;
   const say = (s: Station, text: string, failures: FailureState): Station => {
     const sc = s.campaign as NonNullable<Station["campaign"]>;
-    return { ...s, campaign: { ...sc, failures, news: [...sc.news, { tick: station.tick, text, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept) } };
+    return { ...s, campaign: { ...sc, failures, news: addTexts(sc.news, station.tick, text) } };
   };
   if (f.firstFireAt !== undefined && station.tick >= f.firstFireAt) {
     const { firstFireAt: _due, ...rest } = f;
@@ -245,7 +260,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
     campaign: {
       ...c,
       failures: { ...c.failures, random },
-      news: news.length === 0 ? c.news : [...c.news, ...news.map((text) => ({ tick: tidied.tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addTexts(c.news, tidied.tick, ...news),
     },
   };
 }

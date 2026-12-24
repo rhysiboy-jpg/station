@@ -17,20 +17,20 @@ const withCampaign = (station: Station, change: Partial<Campaign>): Station => (
 const crewTotal = (station: Station) => station.modules.reduce((sum, m) => sum + m.crew, 0);
 const escapeVehicle = (station: Station) => station.modules.find((m) => m.type === "crew-vehicle")?.id as number;
 
-/** The starting station with its escape vehicle turned into a visitors' capsule with `visitors` aboard. */
+/** The starting station with its escape vehicle turned into a visitors' spacecraft with `visitors` aboard. */
 function visitorsOnly(visitors: number): Station {
   const start = createCampaign(1);
   const id = escapeVehicle(start);
   return { ...start, modules: start.modules.map((m) => (m.id === id ? { ...m, crew: 0, hostFor: 99, visitors } : m)) };
 }
 
-describe("a visitors' capsule (#218)", () => {
+describe("a visitors' spacecraft (#218)", () => {
   it("gives the crew no escape seats", () => {
     expect(campaignOf(visitorsOnly(1))?.seats).toBe(0);
   });
 
   it("is never offered to send home", () => {
-    const station = withCampaign(visitorsOnly(1), { decisions: [{ id: 1, capsuleId: 999 }] });
+    const station = withCampaign(visitorsOnly(1), { decisions: [{ id: 1, newVehicleId: 999 }] });
     expect(campaignOf(station)?.decisions[0]?.oldVehicles).toEqual([]);
   });
 
@@ -56,8 +56,8 @@ describe("a crew rotation (#218)", () => {
     const old = escapeVehicle(start);
     const from = start.modules.find((m) => m.crew > 0 && m.id !== old) as Station["modules"][number];
     const modules = start.modules.map((m) => (m.id === old ? { ...m, crew: inVehicle } : m.id === from.id ? { ...m, crew: m.crew + 4 - inVehicle } : m));
-    // A newcomers' capsule that isn't one of the old vehicles.
-    const decisions = [{ id: 1, capsuleId: 999, rotation: { crew: rotating, handoverUntil: start.tick, leaving: old } }];
+    // A newcomers' spacecraft that isn't one of the old vehicles.
+    const decisions = [{ id: 1, newVehicleId: 999, rotation: { crew: rotating, handoverUntil: start.tick, leaving: old } }];
     return withCampaign({ ...start, modules }, { decisions });
   }
 

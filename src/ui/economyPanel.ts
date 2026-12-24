@@ -1,20 +1,20 @@
 // The campaign's money, public interest and supplies: the figures in the status
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
-import { EQUIPMENT_TYPES, heldPieces, SERVICE_SPARES, TICKS_PER_ORBIT, type CampaignReport, type EquipmentTypeId, type Station, stationReadings } from "../sim";
+import { EQUIPMENT_TYPES, heldPieces, SERVICE_SPARES, type CampaignReport, type EquipmentTypeId, type Station, stationReadings, supplyOpen } from "../sim";
 import { patch } from "./patch";
 import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
 import { interestExplained, ledgerRows } from "./moneyBreakdown";
 import { esc } from "./html";
 import { shown } from "./shown";
+import { money, orbitAt } from "./words";
 
-const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const signed = (n: number, digits = 1) => `${n > 0 ? "+" : n < 0 ? "−" : "±"}${Math.abs(n).toFixed(digits)}`;
 
 /** The news history (#227): every story the campaign keeps, newest first, as design.md promises. */
 export function newsHistory(news: readonly { tick: number; text: string; change: number; full?: number }[]): string[] {
   return [...news].reverse().map((n) => {
-    const orbit = Math.floor(n.tick / TICKS_PER_ORBIT) + 1;
+    const orbit = orbitAt(n.tick);
     const change = n.change === 0 ? "" : ` <span class="${n.change < 0 ? "bad" : "good"}">${newsInterest(n)}</span>`;
     return `<li><span class="muted">Orbit ${orbit}</span>${change}<br />${esc(n.text)}</li>`;
   });
@@ -112,11 +112,11 @@ function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
   }
   cargo.push(`<h2>Supplies</h2><dl class="totals cargo">`);
   cargo.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
-  if (c.chapter >= 3 || (c.cargo.spares ?? 0) > 0) cargo.push(`<dt>Spare parts</dt><dd>${(c.cargo.spares ?? 0).toFixed(0)} kg</dd>`);
+  if (supplyOpen(c.chapter, "spares") || (c.cargo.spares ?? 0) > 0) cargo.push(`<dt>Spare parts</dt><dd>${(c.cargo.spares ?? 0).toFixed(0)} kg</dd>`);
   // Extinguishers (#165) from chapter 4.
-  if (c.chapter >= 4 || (c.cargo.extinguishers ?? 0) > 0) cargo.push(`<dt>Extinguishers</dt><dd>${c.cargo.extinguishers ?? 0}</dd>`);
+  if (supplyOpen(c.chapter, "extinguishers") || (c.cargo.extinguishers ?? 0) > 0) cargo.push(`<dt>Extinguishers</dt><dd>${c.cargo.extinguishers ?? 0}</dd>`);
   // Ore (#238), from the Harvester, for the Workshop.
-  if ((c.cargo.ore ?? 0) > 0 || c.chapter >= 6) cargo.push(`<dt>Ore</dt><dd data-ore>${Math.floor(c.cargo.ore ?? 0)} kg</dd>`);
+  if ((c.cargo.ore ?? 0) > 0 || supplyOpen(c.chapter, "ore")) cargo.push(`<dt>Ore</dt><dd data-ore>${Math.floor(c.cargo.ore ?? 0)} kg</dd>`);
   cargo.push(`</dl>`);
   const next = document.createElement("div");
   next.innerHTML = cargo.join("");

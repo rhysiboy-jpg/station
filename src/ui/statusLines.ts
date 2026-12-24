@@ -28,6 +28,7 @@ import {
   type Level,
   type Priority,
   type Station,
+  NOMINAL_O2_KPA,
 } from "../sim";
 
 /** A headline row: its text, and its colour class ("" for none; undefined leaves the row's class alone). */
@@ -65,10 +66,10 @@ export function interestLine(interest: number, scale = 1): StatusLine {
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
 
-/** Every headline row for this station, by the id of the element that shows it. */
 /** How soon a coming shed shows in the HUD: within half an orbit (#194). */
 export const SHED_SOON_TICKS = TICKS_PER_ORBIT / 2;
 
+/** Every headline row for this station, by the id of the element that shows it. */
 export function statusLines(station: Station): Record<string, StatusLine> {
   const known = kept.get(station);
   if (known) return known;
@@ -100,7 +101,7 @@ export function statusLines(station: Station): Record<string, StatusLine> {
 
   const life = r.lifeSupport;
   lines["crew-total"] = { text: `${life.crew} / ${life.beds} beds`, className: life.beds === 0 ? "muted" : "" };
-  const airs = Object.values(life.modules).filter((a) => a.crew > 0 || a.co2 > 0 || a.o2 < 20.9 || a.pressure < NOMINAL_PRESSURE_KPA || a.smoke > 0);
+  const airs = Object.values(life.modules).filter((a) => a.crew > 0 || a.co2 > 0 || a.o2 < NOMINAL_O2_KPA - 0.1 || a.pressure < NOMINAL_PRESSURE_KPA || a.smoke > 0);
   if (airs.length === 0) lines["air-worst"] = { text: "fresh", className: "good" };
   else {
     const o2 = Math.min(...airs.map((a) => a.o2));

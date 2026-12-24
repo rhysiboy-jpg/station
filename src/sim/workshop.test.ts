@@ -93,6 +93,8 @@ describe("the Workshop (#239)", () => {
     const cancelled = applyCommand(queued.station, { type: "cancel-job", jobId: job?.id ?? 0 });
     if (!cancelled.ok) throw new Error(cancelled.message);
     expect(campaign(cancelled.station).cargo.spares).toBe(15);
+    // Half an orbit of crew time (#315).
+    expect(job?.duration).toBe(TICKS_PER_ORBIT / 2);
     const before = campaign(queued.station).cargo.extinguishers ?? 0;
     const done = advance(queued.station, JOB_TICKS["make-extinguisher"] * 2);
     expect(campaign(done).cargo.extinguishers).toBe(before + 1);

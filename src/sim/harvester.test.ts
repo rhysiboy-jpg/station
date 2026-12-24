@@ -7,6 +7,7 @@ import {
   CARGO_SHIP,
   createCampaign,
   DOCKING_TICKS,
+  dockingPortsFreeAt,
   dockingSpots,
   HARVESTER,
   harvesterReading,
@@ -43,6 +44,13 @@ describe("the Harvester (#238)", () => {
     expect(harvesterReading(s)).toMatchObject({ delivered: 0, portsFree: 1 });
     expect(harvesterReading(s)?.waitingOrbits).toBeGreaterThan(0.9);
     expect(harvesterReading(s)?.nextInOrbits).toBeCloseTo(HARVESTER.everyOrbits, 0);
+  });
+
+  it("takes a port in the docking port forecast from when it's due (#315)", () => {
+    const s = advance(developed(), 1);
+    const due = campaign(s).harvester?.nextAt as number;
+    expect(dockingPortsFreeAt(s, due - 1)).toBe(1);
+    expect(dockingPortsFreeAt(s, due)).toBe(0);
   });
 
   it("docked, puts its water and ore in the hold, counts a delivery, meets the milestone, and leaves", () => {

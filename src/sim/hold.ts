@@ -36,9 +36,3 @@ export function takePiece<C extends Held>(cargo: C, id: EquipmentTypeId, which: 
 export function putPiece<C extends Held>(cargo: C, id: EquipmentTypeId, wear = 0): C {
   return withPieces(cargo, id, [...heldPieces(cargo, id), wear]);
 }
-
-/** The hold without its list of worn pieces, for replacing it with another. */
-export function withoutWorn<C extends Held>(cargo: C): Omit<C, "worn"> {
-  const { worn: _worn, ...rest } = cargo;
-  return rest;
-}

@@ -17,6 +17,7 @@ import {
   stationReadings,
   moduleWear,
   WEAR,
+  NOMINAL_O2_KPA,
 } from "../sim";
 import { levelColour, palette } from "./palette";
 
@@ -101,7 +102,7 @@ export function overlayFor(kind: OverlayKind, station: Station): Overlay {
       for (const [id, a] of Object.entries(stationReadings(station).lifeSupport.modules)) {
         const level = airLevel(a);
         // Show whichever gas is closer to its limit.
-        const co2Closer = a.co2 / AIR_LIMITS.co2.yellow > (21 - a.o2) / (21 - AIR_LIMITS.o2.yellow);
+        const co2Closer = a.co2 / AIR_LIMITS.co2.yellow > (NOMINAL_O2_KPA - a.o2) / (NOMINAL_O2_KPA - AIR_LIMITS.o2.yellow);
         overlay[Number(id)] = {
           tint: levelColour(level, palette.air),
           // Low pressure (#155) shows first: a leak is the emergency.

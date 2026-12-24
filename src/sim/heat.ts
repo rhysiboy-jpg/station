@@ -16,6 +16,7 @@ import { rememberedBy } from "./memo";
 import { connectionLimitsOf, networksOf } from "./networks";
 import { connectionsFor } from "./placement";
 import { powerOf, type ConnectionFlow, type PowerReport } from "./power";
+import { solving } from "./solving";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
 
@@ -203,7 +204,7 @@ export function heatFlows(station: Station, power: PowerReport, detail = true, e
           let behindCut: Set<number> | undefined;
           const fits = tryAmounts(at(share), atFloor);
           // Solved from no flow and it fits: the graph holds just what solving these amounts afresh would give (#278).
-          const fresh = fits && atFloor === undefined && solvingTwice === 0;
+          const fresh = fits && atFloor === undefined && solving.reuse;
           if (!fits) {
             const found = shareBehindCut(share);
             share = found.share;
@@ -308,23 +309,6 @@ export function heatHeldBack(report: HeatReport, moduleId: ModuleId): { short: b
   // The full connection nearest the module: one it sits on, if any. None: the radiators can't keep up.
   const at = cut.find((c) => c.a === moduleId || c.b === moduleId) ?? cut[0] ?? null;
   return { short, at };
-}
-
-/** Above 0, the fair share search solves a share that fits again before reading who is held, as before #278. */
-let solvingTwice = 0;
-
-/**
- * Runs `work` with the fair share search as it was before #278, solving a
- * share that fits a second time from no flow: for the test that the two
- * agree. Work it out on stations nothing has been remembered for (a copy).
- */
-export function fairShareSolvingTwice<T>(work: () => T): T {
-  solvingTwice++;
-  try {
-    return work();
-  } finally {
-    solvingTwice--;
-  }
 }
 
 /** Current temperatures and heat flows for the station. */

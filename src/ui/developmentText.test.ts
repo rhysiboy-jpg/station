@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { UNLOCKS, type UnlockReport } from "../sim";
-import { money } from "./contractCards";
 import { costText, listed, lockedText } from "./developmentText";
+import { money } from "./words";
 
 const report = (id: keyof typeof UNLOCKS, extra: Partial<UnlockReport>): UnlockReport => ({
   ...UNLOCKS[id],

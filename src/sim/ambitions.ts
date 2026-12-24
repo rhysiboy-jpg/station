@@ -10,9 +10,11 @@ import { moveInterest } from "./interest";
 import { eraDeck, newEras, type EraState } from "./eras";
 import { isFatigued } from "./fatigue";
 import { crewTending } from "./jobs";
+import { addNews, newsItem } from "./news";
 import type { PowerReport } from "./power";
 import { crewOf, visitorsOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
+import { makesData } from "./equipmentRoles";
 
 /** Free play's late game (#252): when it started, the Ambitions met, and since when each held one has held. */
 export interface LateGameState {
@@ -35,9 +37,6 @@ export interface AmbitionProgress {
   progress: string | null;
 }
 
-/** Whether the late game runs: Free play has begun. */
-export const lateGameRuns = (station: Station): boolean => station.campaign?.late !== undefined;
-
 /** The late game from now: on carrying on in Free play, or on loading a station already in it. */
 export function startLateGame(station: Station): Station {
   const c = station.campaign;
@@ -51,7 +50,7 @@ export function startLateGame(station: Station): Station {
 function labsWorking(station: Station, power: PowerReport): number {
   return station.modules.filter((m) => {
     const running = power.modules[m.id]?.running.slots ?? [];
-    return m.slots.some((s, i) => s === "lab-rack" && running[i] === true) && crewTending(station, m) > 0;
+    return m.slots.some((s, i) => makesData(s) && running[i] === true) && crewTending(station, m) > 0;
   }).length;
 }
 
@@ -166,7 +165,7 @@ export function stepAmbitions(station: Station, power: PowerReport): Station {
     const moved = moveInterest(interest, a.publicInterest);
     const change = moved.interest - interest;
     interest = moved.interest;
-    return { tick: station.tick, text: a.news, change, ...(moved.full !== undefined ? { full: moved.full } : {}) };
+    return newsItem(station.tick, a.news, change, moved.full);
   });
   const met = [...late.met, ...metNow.map((a) => ({ id: a.id, tick: station.tick }))];
   const orbit = Math.floor(station.tick / TICKS_PER_ORBIT);
@@ -177,7 +176,7 @@ export function stepAmbitions(station: Station, power: PowerReport): Station {
       ...c,
       publicInterest: interest,
       peakInterest: Math.max(c.peakInterest ?? 0, interest),
-      news: news.length > 0 ? [...c.news, ...news] : c.news,
+      news: addNews(c.news, ...news),
       late: { ...rest, met, ...(Object.keys(heldSince).length > 0 ? { heldSince } : {}), ...(sent ? { sent } : {}) },
       complete: { ...c.complete, ambitions: [...(c.complete.ambitions ?? []), ...metNow.map((a) => ({ id: a.id, orbit }))], freePlayOrbits },
     },

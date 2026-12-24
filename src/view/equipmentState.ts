@@ -2,7 +2,7 @@
 // Illustrated look: solar panels turning to the sun and dark in Eclipse,
 // radiators glowing with the heat they dump, lab racks blinking while they
 // work. Read from the station's reports; nothing here touches the simulation.
-import { dataOf, EQUIPMENT_TYPES, heatOf, orbitOf, powerOf, primaryRole, type ModuleId, type Station } from "../sim";
+import { EQUIPMENT_TYPES, orbitOf, primaryRole, stationReadings, type ModuleId, type Station } from "../sim";
 import { panelState, radiatorGlow, type EquipmentState } from "./equipmentLook";
 
 /** Where a piece is mounted: a module's hardpoint or slot, by index. */
@@ -10,9 +10,8 @@ export const mountId = (moduleId: ModuleId, where: "hardpoint" | "slot", index: 
 
 /** Each mounted piece's state, by mountId, with this much of the view in night. */
 export function equipmentStates(station: Station, night: number): Record<string, EquipmentState> {
-  const power = powerOf(station);
-  const heat = heatOf(station);
-  const data = dataOf(station);
+  // The panels' own readings, so each is worked out once for a station (#318).
+  const { power, heat, data } = stationReadings(station);
   const progress = orbitOf(station).progress;
   const panel = panelState(progress, night);
   const states: Record<string, EquipmentState> = {};
@@ -25,18 +24,15 @@ export function equipmentStates(station: Station, night: number): Record<string,
       if (role === "makes-power") states[mountId(m.id, "hardpoint", i)] = { panel };
       else if (role === "rejects-heat") states[mountId(m.id, "hardpoint", i)] = { glow: radiatorGlow(network?.load ?? 0, network?.capacity ?? 0, running.hardpoints[i] === true) };
     });
-    // The module's working racks blink, then its untended ones are lit, in slot order.
+    // The module's working racks blink, in slot order; its untended ones are just lit.
     let working = data.modules[m.id]?.racksWorking ?? 0;
-    let untended = data.modules[m.id]?.racksUntended ?? 0;
     m.slots.forEach((id, i) => {
       if (!id || EQUIPMENT_TYPES[id].mount !== "internal") return;
       const on = running.slots[i] === true;
       let light: EquipmentState["light"] = on ? "on" : "off";
-      if (on && primaryRole(id) === "makes-data") {
-        if (working > 0) {
-          light = "blinking";
-          working--;
-        } else if (untended > 0) untended--;
+      if (on && working > 0 && primaryRole(id) === "makes-data") {
+        light = "blinking";
+        working--;
       }
       states[mountId(m.id, "slot", i)] = { light };
     });

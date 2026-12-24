@@ -1,6 +1,6 @@
 // Where things sit on a drawn module, in grid space (pixels at zoom 1). Shared
 // by what draws the station and what works out where crew stand. No Pixi.
-import { footprintOf, MODULE_TYPES, type ModuleTypeId, type Placement, type PlacedPort } from "../sim";
+import { footprintOf, MODULE_TYPES, type ModuleTypeId, outward, type PlacedPort, type Placement } from "../sim";
 
 /** Size of one grid cell in screen pixels. */
 export const CELL = 48;
@@ -58,7 +58,7 @@ export function edgeFrame(point: PlacedPort) {
   const cx = point.x * CELL + CELL / 2;
   const cy = point.y * CELL + CELL / 2;
   const edge = CELL / 2 - MODULE_INSET;
-  const out = { north: [0, -1], south: [0, 1], east: [1, 0], west: [-1, 0] }[point.side] as [number, number];
+  const out = outward(point.side);
   return {
     x: cx + out[0] * edge,
     y: cy + out[1] * edge,

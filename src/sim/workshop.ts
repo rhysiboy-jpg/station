@@ -4,6 +4,7 @@
 // Campaign only: in the sandbox the fabricator just draws power.
 import { EQUIPMENT_TYPES, type EquipmentType } from "./content";
 import { modeFactor } from "./controlCentre";
+import { addTexts } from "./news";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -43,17 +44,14 @@ export function stepWorkshops(station: Station, power: PowerReport): Station {
   }
   if (made <= 0) return station;
   const before = c.partsMade ?? 0;
-  const news =
-    before === 0
-      ? [{ tick: station.tick, text: "The Workshop has made its first spare parts from the Harvester's ore. It goes on while someone works in it, with power and ore.", change: 0 }]
-      : [];
+  const news = before === 0 ? ["The Workshop has made its first spare parts from the Harvester's ore. It goes on while someone works in it, with power and ore."] : [];
   return {
     ...station,
     campaign: {
       ...c,
       partsMade: before + made,
       cargo: { ...c.cargo, ore, spares: (c.cargo.spares ?? 0) + made },
-      news: news.length > 0 ? [...c.news, ...news] : c.news,
+      news: addTexts(c.news, station.tick, ...news),
     },
   };
 }

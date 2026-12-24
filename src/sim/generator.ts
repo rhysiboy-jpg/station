@@ -45,7 +45,7 @@ import { tightenHold, warmestOf } from "./challenge";
 import { does } from "./equipmentRoles";
 import { freeDockingPorts } from "./docking";
 import { hardpointFree, hardpointsOf } from "./equipment";
-import { bedsOf, crewOf, peopleOf, type Station } from "./station";
+import { bedsOf, crewOf, hasOrGetsLab, peopleOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 import { CAST_TIERS, CONTRACTOR_VOICE, KIND_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
 
@@ -100,10 +100,7 @@ export function capabilityOf(station: Station): Capability {
     racks:
       fitted.filter((e) => e && does(e, "makes-data")).length +
       Object.entries(c?.cargo.equipment ?? {}).reduce((n, [e, count]) => n + (does(e as EquipmentTypeId, "makes-data") ? (count ?? 0) : 0), 0),
-    lab:
-      station.modules.some((m) => m.type === "lab") ||
-      (c?.arrivals.some((a) => a.module === "lab") ?? false) ||
-      (c?.launches.some((l) => l.manifest.module === "lab") ?? false),
+    lab: hasOrGetsLab(station),
     downlinkPerOrbit: Math.max(oneAntenna, sent) * HOURS_PER_ORBIT,
     hottest: Math.max(NOMINAL_TEMPERATURE, ...station.modules.map((m) => station.temperature[m.id] ?? NOMINAL_TEMPERATURE)),
     unlocks: (Object.keys(UNLOCKS) as UnlockId[]).filter(
@@ -256,7 +253,7 @@ interface Sized {
   hold?: Hold;
   /** More holds, for a demand that brings several (a payload's). */
   holds?: Hold[];
-  /** A Host contract's guests; the stay is filled in from its length. */
+  /** A Host contract's visitors or payload; the stay is filled in from its length. */
   host?: DistributiveOmit<HostTerms, "stay">;
   goal?: Goal;
   experiment?: Contract["experiment"];
@@ -357,7 +354,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
     };
   },
   visitors: (demand, { cap, step, draw }) => {
-    // As many as spare beds allow, or a step more; at least 1, at most a capsule's 4 seats.
+    // As many as spare beds allow, or a step more; at least 1, at most a spacecraft's 4 seats.
     // Tourists (#257, R33): 4 to 8, in a ship that docks at a Spaceport.
     const spare = cap.spareBeds ?? 0;
     const n = demand.tourists ? Math.min(TOURISM.most, Math.max(TOURISM.fewest, spare + step)) : Math.min(4, Math.max(1, spare + step));
@@ -385,10 +382,6 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
 };
 
 /**
- * Fills a template in for the station. `draw` gives numbers in [0, 1) from the
- * campaign's seeded generator; `serial` makes the contract's id unique.
- */
-/**
  * A contract's money scaled by `factor`, every amount with it (#222): its reward, its penalty, its leaning bonus
  * and its complication's pay. Work the station already meets keeps the $5M cap.
  */
@@ -406,6 +399,10 @@ function scaledPay(contract: Contract, factor: number, alreadyMet: boolean, pena
   };
 }
 
+/**
+ * Fills a template in for the station. `draw` gives numbers in [0, 1) from the
+ * campaign's seeded generator; `serial` makes the contract's id unique.
+ */
 export function generateContract(template: ContractTemplate, cap: Capability, cast: readonly Sponsor[], draw: () => number, serial: number, pay = 1): Contract {
   const between = ([lo, hi]: [number, number]) => lo + Math.floor(draw() * (hi - lo + 1));
   const orbits = between(template.orbits);
@@ -506,7 +503,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     sponsor,
     title,
     brief,
-    // A Host contract's length is its guests' stay, plus time for the sponsor's launch and docking (#147).
+    // A Host contract's length is its visitors' or payload's stay, plus time for the sponsor's launch and docking (#147).
     orbits: host ? orbits + HOSTING.slackOrbits : orbits,
     holds,
     goals,
@@ -608,8 +605,7 @@ function oneOf(modules: ModuleTypeId[], cap: Capability, draw: () => number): Mo
   return from[Math.floor(draw() * from.length)] as ModuleTypeId;
 }
 
-/** Templates a board may draw from in this chapter. */
-/** The templates offered in a chapter, in an orbit type: a Relay contract only in geostationary (#245). */
+/** The templates a board may draw from in a chapter, in an orbit type: a Relay contract only in geostationary (#245). */
 export const templatesFor = (chapter: number, orbit: OrbitType = "LEO") => CONTRACT_TEMPLATES.filter((t) => t.fromChapter <= chapter && (t.orbit === undefined || t.orbit === orbit));
 
 /** The hand-written starters that open the first board. */

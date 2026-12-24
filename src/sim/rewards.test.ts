@@ -131,7 +131,7 @@ describe("a crew member as a reward", () => {
     const s = finished(paying({ kind: "crew" }), 1);
     expect(campaign(s).crewJoining).toBe(1);
     const at = launchWindowsAfter(s.tick, 1)[0] ?? 0;
-    const booked = ok(applyCommand(s, { type: "order-launch", vehicle: "crew-capsule", window: at, manifest: { food: 0, water: 0, equipment: {}, crew: 1 } }));
+    const booked = ok(applyCommand(s, { type: "order-launch", vehicle: "crew-carrier", window: at, manifest: { food: 0, water: 0, equipment: {}, crew: 1 } }));
     const there = advance(booked, at + 2 * TICKS_PER_ORBIT + 1 - booked.tick);
     expect(campaign(there).crewJoining).toBe(0);
     expect(campaign(there).arrivals.at(-1)).toMatchObject({ module: "crew-vehicle", crew: 2 });
@@ -142,7 +142,7 @@ describe("a crew member as a reward", () => {
     // 4 beds, 2 crew and 1 joining: only 1 more fits.
     const s = finished(paying({ kind: "crew" }), 1);
     const at = launchWindowsAfter(s.tick, 1)[0] ?? 0;
-    const two = applyCommand(s, { type: "order-launch", vehicle: "crew-capsule", window: at, manifest: { food: 0, water: 0, equipment: {}, crew: 2 } });
+    const two = applyCommand(s, { type: "order-launch", vehicle: "crew-carrier", window: at, manifest: { food: 0, water: 0, equipment: {}, crew: 2 } });
     expect(two.ok).toBe(false);
   });
 });

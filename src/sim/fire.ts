@@ -2,8 +2,9 @@
 // grows large; by size it burns oxygen, makes heat and makes Smoke (the air
 // model and the heat model read those from here); a large fire spreads to its
 // neighbours through open hatches. Crew put it out with extinguishers.
-import { CAMPAIGN_ECONOMY, EQUIPMENT_TYPES, FIRE, MODULE_TYPES } from "./content";
+import { EQUIPMENT_TYPES, FIRE, MODULE_TYPES } from "./content";
 import { mountKey } from "./equipment";
+import { addTexts } from "./news";
 import { connectionsFor } from "./placement";
 import type { Fire, ModuleId, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -101,6 +102,6 @@ export function stepFires(station: Station): Station {
     burntOut,
     offline,
     damaged,
-    ...(c && news.length > 0 ? { campaign: { ...c, news: [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } } : {}),
+    ...(c && news.length > 0 ? { campaign: { ...c, news: addTexts(c.news, station.tick, ...news) } } : {}),
   };
 }
