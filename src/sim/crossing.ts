@@ -5,15 +5,16 @@
 // shut behind them, safe from being stranded but doing no jobs, and come back
 // when the pass ends. Coming through without being Abandoned is the chapter's
 // last milestone.
-import { CAMPAIGN_ECONOMY, CROSSING, DIFFICULTIES, isSpacecraft, MODULE_TYPES, ORBITS } from "./content";
+import { CROSSING, DIFFICULTIES, isSpacecraft, MODULE_TYPES, ORBITS } from "./content";
 import { debrisStrike, newDebris } from "./debris";
 import { hatchesOf } from "./hatches";
 import { failureOf } from "./failure";
 import { fireIn } from "./fire";
 import { networksOf } from "./networks";
 import { leakAlerts, pressureLevel, pressureOf } from "./leaks";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
-import { crewRoomOf, isOffline, type ModuleId, type Station } from "./station";
+import { crewRoomOf, dockedEscapeVehicle, isOffline, type ModuleId, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 export interface CrossingState {
@@ -52,9 +53,6 @@ export const newCrossing = (tick: number): CrossingState => ({
   sheltered: [],
   shelterHatches: [],
 });
-
-/** The tick the last pass ends. */
-export const crossingEnd = (x: CrossingState): number => passStart(x, CROSSING.passes - 1) + PASS_TICKS;
 
 /** Where the crossing stands, for the HUD, the shelter prompt and tests. */
 export interface CrossingStatus {
@@ -103,7 +101,7 @@ export function shelterCrew(station: Station): Result {
   // The crew's own escape vehicles: a visitors' spacecraft is theirs (#218).
   // ...and only those not burning or in red (#219).
   const unfit = unfitForCrew(station);
-  const vehicles = station.modules.filter((m) => m.type === "crew-vehicle" && !m.attachment && m.hostFor === undefined && !unfit.has(m.id));
+  const vehicles = station.modules.filter((m) => dockedEscapeVehicle(m) && !unfit.has(m.id));
   const room = new Map(vehicles.map((v) => [v.id, crewRoomOf(v)]));
   const outside = crewOutside(station);
   if (outside.reduce((sum, m) => sum + m.crew, 0) > [...room.values()].reduce((a, b) => a + Math.max(0, b), 0)) {
@@ -142,7 +140,7 @@ export function shelterCrew(station: Station): Result {
       campaign: {
         ...c,
         crossing: { ...x, sheltered, shelterHatches: shut },
-        news: [...c.news, { tick: station.tick, text: "The crew are sheltering in the escape vehicles, hatches shut, until the pass is over.", change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept),
+        news: addTexts(c.news, station.tick, "The crew are sheltering in the escape vehicles, hatches shut, until the pass is over."),
       },
     },
   };
@@ -308,7 +306,7 @@ export function stepCrossing(station: Station): Station {
       ...sc,
       crossing: x,
       debris,
-      news: [...sc.news, ...said.map((text) => ({ tick: t, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addTexts(sc.news, t, ...said),
     },
   };
 }

@@ -2,6 +2,7 @@
 // it waits for an event before it shows. The steps' words are in content (CHAPTERS); showing them is the UI's.
 import { CHAPTERS } from "./content";
 import type { Station } from "./station";
+import { hasOrGetsLab } from "./station";
 
 /** When each guided step counts as done, by chapter and step. */
 const GUIDE_DONE: ((s: Station) => boolean)[][] = [
@@ -11,10 +12,7 @@ const GUIDE_DONE: ((s: Station) => boolean)[][] = [
     (s) => (s.campaign?.record.installs ?? 0) > 0 || (s.campaign?.jobs.some((j) => j.kind === "install") ?? false),
   ],
   [
-    (s) =>
-      (s.campaign?.launches.some((l) => l.manifest.module === "lab") ?? false) ||
-      (s.campaign?.arrivals.some((a) => a.module === "lab") ?? false) ||
-      s.modules.some((m) => m.type === "lab"),
+    hasOrGetsLab,
     (s) => s.modules.some((m) => m.type === "lab"),
     // An experiment counts once it's in a rack, and stays counted once it's delivered and out of it (#227).
     (s) => (s.campaign?.contracts.some((k) => k.experiment?.rack) ?? false) || (s.campaign?.completed.some((c) => c.kind === "research") ?? false),

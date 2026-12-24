@@ -15,14 +15,12 @@ import {
   runMilestone,
   runOrbits,
   stationReadings,
-  TICKS_PER_ORBIT,
   type CampaignReport,
   type Command,
   type LaunchVehicleId,
   type ModuleTypeId,
   type Station,
 } from "../sim";
-import { money } from "./contractCards";
 import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { runWarningFor } from "./runText";
 import { esc } from "./html";
@@ -30,9 +28,8 @@ import { harvesterLine } from "./harvesterText";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
 import type { CampaignActions } from "./campaignPanels";
-import { orbitsLong } from "./words";
+import { money, orbitAt, orbitsLong } from "./words";
 
-const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 
 /**
  * When a launch happens, drawn as a line from now: waiting for its window, then
@@ -44,7 +41,7 @@ function timeline(now: number, liftoff: number, arrival: number): string {
   return (
     `<div class="timeline" aria-label="Launch timeline">` +
     `<div class="timeline-bar"><span class="wait" style="width:${at(liftoff)}"></span><span class="transit" style="left:${at(liftoff)};width:calc(100% - ${at(liftoff)})"></span></div>` +
-    `<div class="timeline-labels"><span>Now · orbit ${orbitOfTick(now)}</span><span style="left:${at(liftoff)}">Lifts off · ${orbitOfTick(liftoff)}</span><span>Arrives · ${orbitOfTick(arrival)}</span></div>` +
+    `<div class="timeline-labels"><span>Now · orbit ${orbitAt(now)}</span><span style="left:${at(liftoff)}">Lifts off · ${orbitAt(liftoff)}</span><span>Arrives · ${orbitAt(arrival)}</span></div>` +
     `</div>`
   );
 }
@@ -145,14 +142,14 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
           `<p class="small" id="planner-vehicle">${view.vehicleWhy}</p>` +
           (view.note ? `<p class="hint" role="status">${view.note}</p>` : "") +
           `<label class="setting">Window <select data-field="window">` +
-          (stationReadings(station).campaign?.windows ?? []).map((w) => `<option value="${w}"${w === view.window ? " selected" : ""}>Orbit ${orbitOfTick(w)}</option>`).join("") +
+          (stationReadings(station).campaign?.windows ?? []).map((w) => `<option value="${w}"${w === view.window ? " selected" : ""}>Orbit ${orbitAt(w)}</option>`).join("") +
           `</select></label>`,
       ),
       `<dl class="totals">`,
       `<dt>Mass</dt><dd class="${view.massLimit !== null && view.mass > view.massLimit ? "bad" : ""}">${Math.round(view.mass)}${view.massLimit === null ? "" : ` / ${view.massLimit}`} kg</dd>`,
       `<dt>Price</dt><dd>${money(view.price)}${view.credit > 0 ? ` <small>(${money(view.credit)} launch credit off)</small>` : ""}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
       `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
-      `<dt>Arrives</dt><dd>orbit ${orbitOfTick(arrivalTick(view.window))}</dd>`,
+      `<dt>Arrives</dt><dd>orbit ${orbitAt(arrivalTick(view.window))}</dd>`,
       // Scrubs (#234): said up front, so a margin before a deadline is the player's choice.
       ...(scrubsPossible(station) ? [`<dt></dt><dd class="small muted" id="planner-scrubs">Weather or a fault can hold a launch to the next window.</dd>`] : []),
       // The self-sufficient run (#242): supplies from Earth set it back to zero when they lift off.
@@ -183,7 +180,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
   function renderLaunches(station: Station, c: CampaignReport): void {
     const launches: string[] = [];
     for (const l of c.launches) {
-      const when = (l.status === "ordered" ? `lifts off orbit ${orbitOfTick(l.window)}` : `in flight, arrives orbit ${orbitOfTick(l.arrives)}`) + (l.scrubbed ? " · scrubbed once" : "");
+      const when = (l.status === "ordered" ? `lifts off orbit ${orbitAt(l.window)}` : `in flight, arrives orbit ${orbitAt(l.arrives)}`) + (l.scrubbed ? " · scrubbed once" : "");
       launches.push(
         `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
           (l.status === "ordered"
@@ -209,12 +206,12 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     for (const d of c.decisions) {
       launches.push(
         `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
-          d.rotation ? `handover until orbit ${orbitOfTick(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
+          d.rotation ? `handover until orbit ${orbitAt(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
         }</small></span>` +
           `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
       );
     }
-    if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive ${orbitsLong(arrivalTick(0))} later.</p>`);
+    if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitAt(c.windows[0] ?? 0)}. Launches arrive ${orbitsLong(arrivalTick(0))} later.</p>`);
     render(listEl, launches.join(""));
   }
 }

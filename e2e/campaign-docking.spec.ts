@@ -8,11 +8,10 @@ import {
   dockingSpots,
   LAUNCH_TRANSIT_ORBITS,
   LAUNCH_WINDOW_ORBITS,
-  saveStation,
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { clickCell, closeBriefing, expect, load, menu, test, win } from "./helpers";
+import { clickCell, closeBriefing, expect, importSave, load, menu, test, win } from "./helpers";
 import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play, scrubbedIn } from "./scenarios";
 
 test.use({ start: "start screen" });
@@ -22,11 +21,7 @@ test("in a campaign, docks a module that has arrived at the port the player pick
   const base = createCampaign(7);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const waiting = { ...base, campaign: { ...campaign, arrivals: [{ id: 1, module: "lab" as const }], nextArrivalId: 2 } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "waiting.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
-  await closeBriefing(page);
+  await load(page, waiting, "waiting.json");
   await expect((await win(page, "launches"))).toContainText("waiting for a port");
 
   // Dock it below the life support module, at its south port.
@@ -47,11 +42,7 @@ test("in a campaign, a cargo ship arrives, docks where the pop-up says, is unloa
   });
   if (!ordered.ok) throw new Error(ordered.message);
   const soon = advance(ordered.station, arrives - 30);
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "soon.json", mimeType: "application/json", buffer: Buffer.from(saveStation(soon)) });
-  await closeBriefing(page);
+  await load(page, soon, "soon.json");
 
   // It arrives: the pop-up asks where to dock it. Later leaves it waiting; Dock… in Launches brings the pop-up back.
   await page.locator('[data-speed="1"]').click();
@@ -86,11 +77,7 @@ test("in a campaign, a crew spacecraft's pop-up offers only the free docking por
   const base = createCampaign(7);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const waiting = { ...base, campaign: { ...campaign, arrivals: [{ id: 1, module: "crew-vehicle" as const, crew: 1 }], nextArrivalId: 2 } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "arrival.json", mimeType: "application/json", buffer: Buffer.from(saveStation(waiting)) });
-  await closeBriefing(page);
+  await load(page, waiting, "arrival.json");
 
   // Dock… in Launches opens the pop-up: the one free docking port, and no module ports.
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
@@ -176,7 +163,7 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   const base = createCampaign(7);
   const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
   const ordered = play(base, { type: "order-launch", vehicle: "crew-carrier", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, rotation: true } });
-  await page.locator("#import-file").setInputFiles({ name: "rotation.json", mimeType: "application/json", buffer: Buffer.from(saveStation(advance(ordered, window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT - 20))) });
+  await importSave(page, advance(ordered, window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT - 20), "rotation.json");
   await closeBriefing(page);
   await page.locator('[data-speed="1"]').click();
   const dock = page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" });

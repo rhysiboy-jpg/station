@@ -2,6 +2,7 @@
 // reload. Zooming keeps the point under the pointer still; Fit frames the whole station.
 import { CELL } from "../view/stationView";
 import type { GridCell } from "../sim";
+import { readStored, writeStored } from "./browserStore";
 
 /** Zoom limits, the step per key, and where labels fade out (they're gone by ZOOM_LABELS_GONE). */
 export const ZOOM_MIN = 0.25;
@@ -14,21 +15,11 @@ const ZOOM_KEY = "orbitwright.zoom";
 const PAN_STEP = CELL * 2;
 
 function savedZoom(): number {
-  try {
-    const saved = Number(localStorage.getItem(ZOOM_KEY));
-    return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
-  } catch {
-    return 1;
-  }
+  const saved = Number(readStored(ZOOM_KEY));
+  return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
 }
 
-function saveZoom(zoom: number): void {
-  try {
-    localStorage.setItem(ZOOM_KEY, String(zoom));
-  } catch {
-    // Storage blocked: the zoom lasts for this visit only.
-  }
-}
+const saveZoom = (zoom: number) => writeStored(ZOOM_KEY, String(zoom));
 
 export interface Camera {
   /** Screen offset of grid cell (0, 0)'s corner from the centre of the view. */

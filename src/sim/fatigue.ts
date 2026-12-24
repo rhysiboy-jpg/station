@@ -6,6 +6,7 @@
 import { CENTRIFUGE, EQUIPMENT_TYPES, EXERCISE, FATIGUE, ORBITS, type EquipmentType } from "./content";
 import { workingRings } from "./centrifuge";
 import type { CrewMember } from "./crewRecords";
+import { addTexts } from "./news";
 import type { PowerReport } from "./power";
 import { crewOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -93,7 +94,7 @@ export function stepFatigue(before: Station, power: PowerReport): Station {
   if (tired.length === 0) return station;
   const who = tired.length === 1 ? "One of your crew is" : `${tired.length} of your crew are`;
   const text = `${who} fatigued after ${fatigueThreshold(station)} orbits aboard: their jobs take ${FATIGUE.jobSlowdown} times as long. Send them home in a crew rotation; their replacements start fresh.`;
-  return { ...station, campaign: { ...c, fatigueNoticed: true, news: [...c.news, { tick: station.tick, text, change: 0 }] } };
+  return { ...station, campaign: { ...c, fatigueNoticed: true, news: addTexts(c.news, station.tick, text) } };
 }
 
 /** A crew member as the inspector and the rotation pop-up show them (#236). */

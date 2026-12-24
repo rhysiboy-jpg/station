@@ -45,6 +45,7 @@ import {
   type BlocId,
   makesData,
 } from "../sim";
+import { money, moneyChange, orbitAt } from "./words";
 
 /** A button on a card: what it says, and the command it sends (none: shown disabled). */
 export interface CardAction {
@@ -86,7 +87,6 @@ export interface OfferFace {
   verdict: { text: string; ready: boolean };
 }
 
-/** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
 /** A Need in an offer's detail, with its payback in words where a known purchase would meet it (#147). */
 export interface DetailNeed {
   text: string;
@@ -95,6 +95,7 @@ export interface DetailNeed {
   payback?: string;
 }
 
+/** An offer's detail (#144), one step away: the brief, every Need, its length and what's at risk. Its actions are the card's. */
 export interface OfferDetail {
   /** A line in its sponsor's voice (#145). */
   pitch?: string;
@@ -166,7 +167,6 @@ export function heldBoard(held: readonly ShownOffer[] | null, live: readonly Off
   return [...kept, ...sorted.filter((o) => !shown.has(o.offerId)).map((o): ShownOffer => ({ ...o, held: "fresh" }))];
 }
 
-export const money = (m: number) => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
 
 /** A reward choice in words: "$6.0M", "+3 interest", "$9.0M off the lab". */
@@ -190,7 +190,7 @@ export function complicationWords(comp: Complication): string {
 
 /** How a contract ended, in words, for its outcome notice. */
 export function outcomeWords(o: ContractOutcome): string {
-  const cash = `${o.money >= 0 ? "+" : "−"}$${Math.abs(o.money).toFixed(1)}M`;
+  const cash = moneyChange(o.money);
   const points = o.publicInterest === 0 ? "" : `, ${o.publicInterest > 0 ? "+" : "−"}${Math.abs(o.publicInterest).toFixed(0)} interest`;
   if (o.met) return `✓ ${o.title} met: ${cash}${points}.`;
   if (o.reason === "abandoned") return `✕ ${o.title} abandoned: ${cash}${points}.`;
@@ -264,8 +264,6 @@ function standingOf(sponsor: string, standing: Record<string, number>): Contract
   return { level, word: STANDING.levels[level] ?? "new", title };
 }
 
-/** The orbit a tick falls in, numbered from 1 as the clock shows it. */
-const orbitOf = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 
 /** A contract's flags beside its kind (#149): a rush offer, a retainer, a programme's step. */
 function shapeTags(k: Contract): ContractCard["tags"] {
@@ -405,7 +403,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
     ...scrutinyWords(report, k.contract.sponsor, true),
     tags: [workTag(k.contract), ...shapeTags(k.contract)],
     terms: r
-      ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitOf(r.freeFrom)}`}`
+      ? `${money(r.perOrbit)} each orbit its holds are met · ${r.free ? "free to end now" : `Free to end from orbit ${orbitAt(r.freeFrom)}`}`
       : `${left} orbit${left === 1 ? "" : "s"} left · ${pays}`,
     elapsed: r
       ? { share: k.elapsed, title: `${Math.round(k.elapsed * 100)}% of its ${k.contract.orbits}-orbit minimum term done` }
@@ -427,7 +425,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       r
         ? {
             label: "End retainer",
-            title: r.free ? "Free now: its minimum term is done" : `Costs a ${money(k.contract.penalty.money)} fee until orbit ${orbitOf(r.freeFrom)}`,
+            title: r.free ? "Free now: its minimum term is done" : `Costs a ${money(k.contract.penalty.money)} fee until orbit ${orbitAt(r.freeFrom)}`,
             command: { type: "abandon-contract", contractId: k.id },
           }
         : { label: "Abandon", title: "Costs the same as missing it", command: { type: "abandon-contract", contractId: k.id } },

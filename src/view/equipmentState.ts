@@ -24,18 +24,15 @@ export function equipmentStates(station: Station, night: number): Record<string,
       if (role === "makes-power") states[mountId(m.id, "hardpoint", i)] = { panel };
       else if (role === "rejects-heat") states[mountId(m.id, "hardpoint", i)] = { glow: radiatorGlow(network?.load ?? 0, network?.capacity ?? 0, running.hardpoints[i] === true) };
     });
-    // The module's working racks blink, then its untended ones are lit, in slot order.
+    // The module's working racks blink, in slot order; its untended ones are just lit.
     let working = data.modules[m.id]?.racksWorking ?? 0;
-    let untended = data.modules[m.id]?.racksUntended ?? 0;
     m.slots.forEach((id, i) => {
       if (!id || EQUIPMENT_TYPES[id].mount !== "internal") return;
       const on = running.slots[i] === true;
       let light: EquipmentState["light"] = on ? "on" : "off";
-      if (on && primaryRole(id) === "makes-data") {
-        if (working > 0) {
-          light = "blinking";
-          working--;
-        } else if (untended > 0) untended--;
+      if (on && working > 0 && primaryRole(id) === "makes-data") {
+        light = "blinking";
+        working--;
       }
       states[mountId(m.id, "slot", i)] = { light };
     });

@@ -331,10 +331,6 @@ const unlockId: Reader<UnlockId> = (v, f) => unlockIdOf(v, f);
 const moduleType: Reader<ModuleTypeId> = (v, f) => moduleTypeOf(v, f);
 type Campaign = CampaignState;
 
-/**
- * The campaign's saved state, field by field (#110). Each field an older save
- * may lack says what it gets instead, and why.
- */
 /** One line of an orbit's money (#122). */
 const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
   source: oneOf("funding", "payout", "fee", "crew", "modules", "launches", "development", "manoeuvres", "reviews", "grant"),
@@ -345,6 +341,10 @@ const readMoneyLine: Reader<MoneyLine> = shape<MoneyLine>({
   interest: optional(finite),
 });
 
+/**
+ * The campaign's saved state, field by field (#110). Each field an older save
+ * may lack says what it gets instead, and why.
+ */
 const CAMPAIGN: Fields<Campaign> = {
   seed: uint32,
   random: uint32,
@@ -650,10 +650,6 @@ function contractIdOf(value: unknown, field: string): ContractId {
 }
 
 /**
- * A contract as saved: in full, or (in saves from before contracts were
- * carried in full) the id of a hand-written one.
- */
-/**
  * A contract's experiment, field by field, so a field added to `Experiment` and not read here is a type error
  * (#212: the hot steps' `heatKw` was once dropped on load).
  */
@@ -670,6 +666,10 @@ const readExperiment: Reader<Experiment> = shape<Experiment>({
   heatKw: optional(amount),
 });
 
+/**
+ * A contract as saved: in full, or (in saves from before contracts were
+ * carried in full) the id of a hand-written one.
+ */
 function readContract(value: unknown, field: string): Contract {
   if (typeof value === "string") return contractById(contractIdOf(value, field));
   const k = object(value, field);

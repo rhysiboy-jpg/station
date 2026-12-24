@@ -2,6 +2,7 @@
 // Storage can be missing or blocked (private windows, cleared site data), so
 // every access is wrapped and the game carries on without it.
 import { canExport, keepsOneSave, loadStation, orbitOf, saveStation, type LoadResult, type Station } from "../sim";
+import { forgetStored, readList, readStored, writeStored } from "./browserStore";
 import { exportName } from "./missionPatch";
 
 const AUTOSAVE_KEY = "orbitwright.autosave";
@@ -11,21 +12,12 @@ export type Restored = { station: Station; message: string } | { station: undefi
 
 /** The autosaved station, if there is one that loads. An unreadable one is set aside, not deleted. */
 export function readAutosave(): Restored {
-  let text: string | null = null;
-  try {
-    text = localStorage.getItem(AUTOSAVE_KEY);
-  } catch {
-    return { station: undefined, message: "" };
-  }
+  const text = readStored(AUTOSAVE_KEY);
   if (text === null) return { station: undefined, message: "" };
   const result = loadStation(text);
   if (result.ok) return { station: result.station, message: "Welcome back: your station was restored from autosave." };
-  try {
-    localStorage.setItem(BROKEN_KEY, text);
-    localStorage.removeItem(AUTOSAVE_KEY);
-  } catch {
-    // Nothing more we can do; start fresh.
-  }
+  // Only forgotten once it's kept elsewhere.
+  if (writeStored(BROKEN_KEY, text)) forgetStored(AUTOSAVE_KEY);
   return { station: undefined, message: `Your autosave couldn't be loaded (${result.message}) Starting a new station.` };
 }
 
@@ -42,14 +34,7 @@ export interface Backup {
 
 /** This campaign's backups, oldest first: one per orbit, from before anything went wrong for good. */
 export function readBackups(seed: number): Backup[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(BACKUPS_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed)
-      ? (parsed as Backup[]).filter((b) => b?.seed === seed && typeof b.orbit === "number" && typeof b.save === "string")
-      : [];
-  } catch {
-    return [];
-  }
+  return (readList(BACKUPS_KEY) as Backup[]).filter((b) => b?.seed === seed && typeof b.orbit === "number" && typeof b.save === "string");
 }
 
 const CHAPTER_SAVES_KEY = "orbitwright.campaign.chapters";
@@ -62,12 +47,7 @@ export interface ChapterSave {
 
 /** Saves from the start of each chapter of the current campaign, earliest first. */
 export function readChapterSaves(seed: number): ChapterSave[] {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(CHAPTER_SAVES_KEY) ?? "[]") as unknown;
-    return Array.isArray(parsed) ? (parsed as ChapterSave[]).filter((s) => s?.seed === seed && typeof s.save === "string") : [];
-  } catch {
-    return [];
-  }
+  return (readList(CHAPTER_SAVES_KEY) as ChapterSave[]).filter((s) => s?.seed === seed && typeof s.save === "string");
 }
 
 /** Keeps a save from the first moment of each chapter of this campaign; a new campaign replaces them. */
@@ -76,23 +56,15 @@ function writeChapterSave(station: Station): void {
   if (!c || station.abandoned) return;
   const saves = readChapterSaves(c.seed);
   if (saves.some((s) => s.chapter === c.chapter)) return;
-  try {
-    localStorage.setItem(CHAPTER_SAVES_KEY, JSON.stringify([...saves, { seed: c.seed, chapter: c.chapter, save: saveStation(station) }]));
-  } catch {
-    // Storage full or blocked.
-  }
+  writeStored(CHAPTER_SAVES_KEY, JSON.stringify([...saves, { seed: c.seed, chapter: c.chapter, save: saveStation(station) }]));
 }
 
 /** Keeps a backup of a running campaign once per orbit; a new campaign clears them. A single-save campaign (#248) keeps none. */
 function writeBackup(station: Station): void {
   if (keepsOneSave(station)) {
     // Its one save is the autosave: an earlier campaign's chapter saves and backups go too.
-    try {
-      localStorage.removeItem(CHAPTER_SAVES_KEY);
-      localStorage.removeItem(BACKUPS_KEY);
-    } catch {
-      // Storage blocked: there's nothing kept to clear.
-    }
+    forgetStored(CHAPTER_SAVES_KEY);
+    forgetStored(BACKUPS_KEY);
     return;
   }
   writeChapterSave(station);
@@ -103,22 +75,14 @@ function writeBackup(station: Station): void {
   if (backups.at(-1)?.orbit === orbit) return;
   // Gone back to an earlier orbit (#225): the backups after it are of a past that didn't happen.
   const before = backups.filter((b) => b.orbit < orbit);
-  try {
-    localStorage.setItem(BACKUPS_KEY, JSON.stringify([...before, { seed, orbit, save: saveStation(station) }].slice(-BACKUPS_KEPT)));
-  } catch {
-    // Storage full or blocked: no backups, as with autosave.
-  }
+  // Storage full or blocked: no backups, as with autosave.
+  writeStored(BACKUPS_KEY, JSON.stringify([...before, { seed, orbit, save: saveStation(station) }].slice(-BACKUPS_KEPT)));
 }
 
 /** Returns false if storage is unavailable or full. */
 export function writeAutosave(station: Station): boolean {
   writeBackup(station);
-  try {
-    localStorage.setItem(AUTOSAVE_KEY, saveStation(station));
-    return true;
-  } catch {
-    return false;
-  }
+  return writeStored(AUTOSAVE_KEY, saveStation(station));
 }
 
 /** Downloads the station as a file. */

@@ -7,6 +7,7 @@ import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORI
 import { addLimits, FlowGraph, FLOW_EPSILON, limitFlows, type ArcHandle, type Checkpoint } from "./flow";
 import { connectionLimitsOf, networksOf, type ConnectionLimit, type Network } from "./networks";
 import { wideIdleReason, type MountRef } from "./equipment";
+import { solving } from "./solving";
 import { isOffline, moduleById, type ModuleId, type PlacedModule, type Station } from "./station";
 import { orbitOf, SECONDS_PER_TICK } from "./time";
 
@@ -312,7 +313,7 @@ function serveNetwork(station: Station, network: Network, sunlit: boolean): Serv
    */
   const serve = (group: { plan: ModulePlan; count: number }[], tier: Priority, batteries: boolean) => {
     const want = group.map((g) => ({ ...g }));
-    const slow = oneAtATime > 0;
+    const slow = !solving.reuse;
     let trimmed = slow;
     // Every try starts from the graph as it is now.
     let before: Checkpoint | undefined;
@@ -570,23 +571,6 @@ export function powerReport(station: Station, findBottlenecks: boolean): PowerRe
     modules,
     connections,
   };
-}
-
-/** Above 0, power sheds one item a try, as it did before #264: for the test that the two agree. */
-let oneAtATime = 0;
-
-/**
- * Runs `work` with power shed one item a try, re-solving after each, as before
- * #264: for the test that the fast loop gives the same answers. Work it out on
- * stations nothing has been remembered for (a copy), or it reads the fast answers.
- */
-export function sheddingOneAtATime<T>(work: () => T): T {
-  oneAtATime++;
-  try {
-    return work();
-  } finally {
-    oneAtATime--;
-  }
 }
 
 /** One tick of power flow on every network: shed equipment draws nothing, batteries take the difference. */

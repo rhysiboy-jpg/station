@@ -13,11 +13,12 @@ import { RING, spinUpTicks } from "./centrifuge";
 import { claimedCells } from "./equipment";
 import { facingCell, heldCells, opposite, portsOf, type GridCell, type Placement, type Rotation } from "./geometry";
 import { dropJobsOn, withHookUp, withUnload } from "./jobs";
+import { withNews } from "./news";
 import { checkPlacement, connectionsOf, type PlacementCheck } from "./placement";
 import { withoutLeftovers } from "./leftovers";
 import { scientistsIn } from "./roles";
 import { spaceportOf, touristsFor } from "./spaceport";
-import { crewRoomOf, escapeSeatsOf, newModule, type ModuleId, type Station } from "./station";
+import { crewRoomOf, dockedEscapeVehicle, escapeSeatsOf, type ModuleId, newModule, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
 /** Supplies and equipment travelling on a launch. Supplies are in kg. */
@@ -195,10 +196,10 @@ export function dockingSpots(station: Station, arrivalId: number): DockingSpot[]
   return spots.filter((spot) => station.modules.find((m) => m.id === spot.moduleId)?.type === "spaceport");
 }
 
-/** Where a spacecraft of this type could dock now. */
 /** Docking ports free right now for a visiting vehicle. */
 export const freeDockingPorts = (station: Station): number => spotsFor(station, "cargo-ship").length;
 
+/** Where a spacecraft of this type could dock now. */
 function spotsFor(station: Station, type: ModuleTypeId): DockingSpot[] {
   if (!isSpacecraft(type)) return [];
   const own = MODULE_TYPES[type].ports[0];
@@ -310,7 +311,7 @@ export function finishDocking(station: Station): { station: Station; news: strin
       news.push(m.visitors ? `The ${who}' spacecraft has docked: ${m.visitors} ${m.visitors === 1 ? "visitor is" : "visitors are"} aboard.` : `The ${type.name.toLowerCase()} has docked and is connected.`);
       continue;
     }
-    if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.type === "crew-vehicle" && x.id !== m.id && !x.attachment && x.hostFor === undefined)) {
+    if (c && m.type === "crew-vehicle" && next.modules.some((x) => x.id !== m.id && dockedEscapeVehicle(x))) {
       const rotation = delivery?.rotation ? { crew: m.crew, handoverUntil: station.tick + HANDOVER_TICKS, leaving: null } : undefined;
       next = {
         ...next,
@@ -378,11 +379,6 @@ export type SendHomeRejection = "sandbox" | "no-such-module" | "not-a-cargo-ship
 type SendHomeResult = { ok: true; station: Station } | { ok: false; reason: SendHomeRejection; message: string };
 const refuseHome = (reason: SendHomeRejection, message: string): SendHomeResult => ({ ok: false, reason, message });
 
-const withNews = (station: Station, text: string): Station => {
-  const c = station.campaign;
-  return c ? { ...station, campaign: { ...c, news: [...c.news, { tick: station.tick, text, change: 0 }] } } : station;
-};
-
 /** Sends a docked cargo ship home early, freeing its docking port. Equipment not yet unloaded goes with it, lost. */
 export function sendShipHome(station: Station, moduleId: ModuleId): SendHomeResult {
   const c = station.campaign;
@@ -416,7 +412,7 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
   if (!decision) return refuseHome("no-such-decision", "That has already been decided.");
   const settled = { ...station, campaign: { ...c, decisions: c.decisions.filter((d) => d !== decision) } };
   const vehicle = sendHome === null ? undefined : station.modules.find((m) => m.id === sendHome);
-  const old = vehicle && vehicle.type === "crew-vehicle" && vehicle.id !== decision.newVehicleId && !vehicle.attachment && vehicle.hostFor === undefined;
+  const old = vehicle && dockedEscapeVehicle(vehicle) && vehicle.id !== decision.newVehicleId;
   if (decision.rotation) {
     // A rotation: pick the vehicle the old crew go home in, when the handover is done.
     if (!vehicle || !old) return refuseHome("not-an-old-vehicle", "In a rotation the old crew go home: pick one of the escape vehicles that were already docked.");
@@ -518,7 +514,7 @@ export function finishRotations(station: Station): { station: Station; news: str
   let next = station;
   for (const d of c.decisions) {
     if (!d.rotation || d.rotation.handoverUntil > station.tick) continue;
-    const olds = next.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.newVehicleId && !m.attachment && m.hostFor === undefined);
+    const olds = next.modules.filter((m) => dockedEscapeVehicle(m) && m.id !== d.newVehicleId);
     const vehicle = olds.find((m) => m.id === d.rotation?.leaving) ?? olds[0];
     const campaign = next.campaign as NonNullable<Station["campaign"]>;
     next = { ...next, campaign: { ...campaign, decisions: campaign.decisions.filter((x) => x.id !== d.id) } };

@@ -14,8 +14,7 @@ export const MET_CARD_MS = 8000;
 
 export interface NoticeActions {
   dock(arrivalId: number, module: ModuleTypeId): void;
-  /** A spacecraft has arrived: it gets the docking pop-up rather than a notice. */
-  /** A spacecraft arrived: false if its pop-up has to wait (something is being placed), to be asked again next time. */
+  /** A spacecraft has arrived: it gets the docking pop-up rather than a notice. False if its pop-up has to wait (something is being placed), to be asked again next time. */
   spacecraftArrived(arrivalId: number): boolean;
   openMoney(): void;
   openContracts(): void;

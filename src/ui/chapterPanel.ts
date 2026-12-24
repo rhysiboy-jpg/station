@@ -4,6 +4,7 @@
 // Show hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
 import { CHAPTERS, guideProgress, type AmbitionProgress, type EraReport, type GuideStep, type Station, stationReadings } from "../sim";
+import { readRecord, writeStored } from "./browserStore";
 import { recordRows } from "./campaignComplete";
 import { hintsEnabled } from "./hints";
 import { showMission } from "./missionPatch";
@@ -12,20 +13,8 @@ import { patch } from "./patch";
 const SEEN_KEY = "orbitwright.briefings";
 const GUIDE_KEY = "orbitwright.guide";
 
-function read(key: string): Record<string, number | string> {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? "{}") as Record<string, number | string>;
-  } catch {
-    return {};
-  }
-}
-function write(key: string, value: Record<string, number | string>): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // Storage blocked: the briefing may show again, and the guide restart.
-  }
-}
+const read = (key: string) => readRecord(key) as Record<string, number | string>;
+const write = (key: string, value: Record<string, number | string>) => writeStored(key, JSON.stringify(value));
 
 const guideKey = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
 
@@ -35,7 +24,6 @@ function guideAt(station: Station): { steps: readonly GuideStep[]; step: number;
   return { steps, ...guideProgress(station) };
 }
 
-/** The guided step showing now (#191): none with hints off, the guide skipped, its steps done, or waiting for its event. */
 /** What the Mission page says in Free play (#243). */
 export const freePlayText = (orbits: number) =>
   `The campaign is complete, in ${orbits} orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.`;
@@ -73,6 +61,7 @@ function freePlayHtml(station: Station, ambitions: AmbitionProgress[], eras: Era
   );
 }
 
+/** The guided step showing now (#191): none with hints off, the guide skipped, its steps done, or waiting for its event. */
 export function currentGuideStep(station: Station): GuideStep | null {
   if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
   const { steps, step, waiting } = guideAt(station);

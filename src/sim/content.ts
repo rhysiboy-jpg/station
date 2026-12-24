@@ -13,9 +13,9 @@ export interface PortDefinition {
 /**
  * A module port joins modules; a docking port is kept for spacecraft (campaign).
  * New parts join only at ports of their own kind. Ports are module ports
- * unless they say otherwise.
+ * unless they say otherwise. A Spin port (#255, R31) joins a Spin hub to its
+ * Centrifuge ring, and nothing else.
  */
-/** A Spin port (#255, R31) joins a Spin hub to its Centrifuge ring, and nothing else. */
 export type PortKind = "module" | "docking" | "spin";
 
 export interface Port extends PortDefinition {
@@ -800,8 +800,10 @@ export function carries(type: ModuleType, resource: Resource): boolean {
   return resource === "air" || resource === "water" ? type.pressurised : true;
 }
 
-/** Per person per day (design doc reference figures). Crew heat is metabolic, about 100 W. */
-/** Food is the ISS figure including packaging, kept in the cargo hold (campaign only). */
+/**
+ * Per person per day (design doc reference figures). Crew heat is metabolic, about 100 W.
+ * Food is the ISS figure including packaging, kept in the cargo hold (campaign only).
+ */
 export const CREW = { oxygenPerDay: 0.84, co2PerDay: 1, waterPerDay: 3, foodPerDay: 1.8, heatKw: 0.1 };
 
 /** Food for fewer orbits than this, at the current rate, is a yellow warning; none is red. */
@@ -1004,10 +1006,6 @@ export const FATIGUE: { orbits: Record<Difficulty, number>; jobSlowdown: number 
  */
 export const GREENHOUSE = { firstCropOrbits: 4, dieAfterOrbits: 1, waterPerDay: 2, oxygenPerDay: 0.4, co2PerDay: 0.5 } as const;
 
-/**
- * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
- * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
- */
 /** The Control centre (#240, R23): what Boost and Economy multiply, for equipment with an output. */
 export const CONTROL_CENTRE = {
   boost: { output: 1.25, draw: 1.25, wear: 1.25 },
@@ -1017,6 +1015,10 @@ export const CONTROL_CENTRE = {
 /** The Workshop (#239, R22): Spare parts a "Make an extinguisher" job takes, in kg. Its rate is the fabricator's `sparesPerOrbit`. */
 export const WORKSHOP = { extinguisherSpares: 10 } as const;
 
+/**
+ * The Harvester (#238, rule R21): from its development, an uncrewed craft from a nearby body every few orbits,
+ * docked like any spacecraft, with water (as ice) and Ore for the hold. It waits this long for a port, then leaves.
+ */
 export const HARVESTER = { everyOrbits: 6, water: 60, ore: 40, waitOrbits: 1 } as const;
 
 /** The Reserve (#168, R11): orbits the station could last with no launches. Yellow below `yellow`, red below `red`. */
@@ -1766,20 +1768,20 @@ export const LAUNCH_SITES: Record<LaunchVehicleId, LaunchSite> = {
 /** A module flies itself in and docks over about a quarter orbit. */
 export const DOCKING_TICKS = 300;
 
+/** A crew rotation's handover: about a quarter orbit before the old crew leave. */
+export const HANDOVER_TICKS = 300;
+
 /**
  * A docked cargo ship: crew unload its equipment at this many ticks per kg
  * (6 t takes about half an orbit), but never quicker than the minimum. Once
  * it's unloaded it leaves after a short delay, freeing its docking port.
  */
-/** A crew rotation's handover: about a quarter orbit before the old crew leave. */
-export const HANDOVER_TICKS = 300;
-
 export const CARGO_SHIP = { unloadTicksPerKg: 0.1, minUnloadTicks: 60, leaveTicks: 60 } as const;
 
-/** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
 /** A sponsor's Visiting payload, of either size (#223). */
 export const isPayload = (type: ModuleTypeId): boolean => type === "payload" || type === "large-payload";
 
+/** A spacecraft (escape vehicle, cargo ship) has only docking ports. */
 export function isSpacecraft(type: ModuleTypeId): boolean {
   return MODULE_TYPES[type].ports.every((p: Port) => p.kind === "docking");
 }

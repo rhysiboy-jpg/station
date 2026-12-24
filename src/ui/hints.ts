@@ -3,25 +3,14 @@
 // "Show hints" setting turns them off (the message bar still says why).
 // The setting is a per-browser convenience, so it lives in local storage.
 import { MODULE_TYPES } from "../sim";
+import { readOn, writeOn } from "./browserStore";
 
 const SETTING_KEY = "orbitwright.hints";
 const SHOW_MS = 6000;
 
-export function hintsEnabled(): boolean {
-  try {
-    return localStorage.getItem(SETTING_KEY) !== "off";
-  } catch {
-    return true;
-  }
-}
+export const hintsEnabled = (): boolean => readOn(SETTING_KEY);
 
-export function setHintsEnabled(on: boolean): void {
-  try {
-    localStorage.setItem(SETTING_KEY, on ? "on" : "off");
-  } catch {
-    // Storage blocked: the setting lasts for this visit only.
-  }
-}
+export const setHintsEnabled = (on: boolean): boolean => writeOn(SETTING_KEY, on);
 
 let popup: HTMLElement | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;

@@ -73,11 +73,18 @@ export async function menu(page: Page) {
   return details;
 }
 
-export async function load(page: Page, station: Station, name: string): Promise<void> {
+/** Imports a saved station, as the station menu does, over whatever is being played. */
+export async function importSave(page: Page, station: Station | string, name = "station.json"): Promise<void> {
+  const save = typeof station === "string" ? station : saveStation(station);
+  await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(save) });
+}
+
+/** Starts a campaign from the start screen, then opens this one over it, paused with its briefing read. */
+export async function load(page: Page, station: Station | string, name: string): Promise<void> {
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+  await importSave(page, station, name);
   await closeBriefing(page);
 }
 

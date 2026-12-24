@@ -8,6 +8,7 @@
 import { BLOCS, ERAS, type BlocId, type Contract, type Era, type EraId } from "./content";
 import { BLOC_IDS, blocOf } from "./blocs";
 import { launchWindowOrbits } from "./launches";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
 import type { CampaignState } from "./campaign";
 import type { Station } from "./station";
@@ -144,7 +145,6 @@ export const strikeWords = (c: Pick<CampaignState, "late">): string => {
 /** An era's words with its bloc's name. */
 export const eraWords = (text: string, bloc: BlocId | undefined): string => text.replace("{bloc}", bloc ? BLOCS[bloc].short : "a bloc");
 
-const news = (tick: number, text: string) => ({ tick, text, change: 0 });
 
 /** One tick of the eras: announce, begin, run and end, and hold cargo launches through a supply strike. */
 export function stepEras(station: Station): Station {
@@ -152,7 +152,7 @@ export function stepEras(station: Station): Station {
   const eras = c?.late?.eras;
   if (!c?.late || !eras) return station;
   const tick = station.tick;
-  const said: { tick: number; text: string; change: number }[] = [];
+  const said: string[] = [];
   let next = eras.next;
   let current = eras.current;
   let drawn = eras.drawn;
@@ -163,19 +163,19 @@ export function stepEras(station: Station): Station {
     const era = eraOf(current.id);
     const kept = current.id === "debris-season" && !current.spoiled;
     if (kept) weathered = (weathered ?? 0) + 1;
-    said.push(news(tick, `The ${era.name.toLowerCase()} is over.${kept ? " Not one module went offline through it." : ""}`));
+    said.push(`The ${era.name.toLowerCase()} is over.${kept ? " Not one module went offline through it." : ""}`);
     current = undefined;
   }
   // The next is announced, `warningOrbits` ahead.
   if (!next.announced && tick >= next.at - ERAS.warningOrbits * ORBIT) {
-    said.push(news(tick, `Mission control: in ${Math.max(0, Math.round((next.at - tick) / ORBIT))} orbits, a ${eraOf(next.id).name.toLowerCase()}. ${eraWords(eraOf(next.id).says, next.bloc)}`));
+    said.push(`Mission control: in ${Math.max(0, Math.round((next.at - tick) / ORBIT))} orbits, a ${eraOf(next.id).name.toLowerCase()}. ${eraWords(eraOf(next.id).says, next.bloc)}`);
     next = { ...next, announced: true };
   }
   // ...and begins, with the one after it drawn.
   if (!current && tick >= next.at) {
     const { announced: _a, ...draw } = next;
     current = { ...draw, until: next.at + ERAS.orbits * ORBIT };
-    said.push(news(tick, eraWords(eraOf(next.id).news, next.bloc)));
+    said.push(eraWords(eraOf(next.id).news, next.bloc));
     next = drawAt(station, drawn, current.until + draws(c.seed, drawn).gap * ORBIT);
     drawn += 1;
   }
@@ -191,11 +191,11 @@ export function stepEras(station: Station): Station {
     const gap = launchWindowOrbits(station) * ORBIT;
     const after = Math.ceil(s.until / gap) * gap;
     launches = c.launches.map((l) => (held.includes(l) ? { ...l, window: after } : l));
-    said.push(news(tick, `The supply strike holds ${held.length === 1 ? "a cargo launch" : `${held.length} cargo launches`} on the ground until orbit ${after / ORBIT + 1}.`));
+    said.push(`The supply strike holds ${held.length === 1 ? "a cargo launch" : `${held.length} cargo launches`} on the ground until orbit ${after / ORBIT + 1}.`);
   }
   const same = said.length === 0 && current === eras.current && next === eras.next && launches === c.launches;
   if (same) return station;
-  return { ...station, campaign: { ...c, launches, late, news: said.length > 0 ? [...c.news, ...said] : c.news } };
+  return { ...station, campaign: { ...c, launches, late, news: addTexts(c.news, tick, ...said) } };
 }
 
 export interface EraReport {

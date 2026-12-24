@@ -1,7 +1,7 @@
 // An unlock in the Development window, in words (#241): its cost with any money
 // off, and what it waits for while locked.
 import { BLOCS, type UnlockReport } from "../sim";
-import { money } from "./contractCards";
+import { money } from "./words";
 
 /** Whether the window lists it: anything open, the next chapter's as a preview, and Partner exclusives once their chapter comes. */
 export function listed(u: UnlockReport, chapter: number): boolean {

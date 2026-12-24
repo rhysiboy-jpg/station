@@ -34,8 +34,8 @@ export type EarthDetail = "high" | "low";
 
 export interface BackdropView {
   layer: Container;
-  /** Shows the backdrop for this moment on a screen this size. */
   /**
+   * Shows the backdrop for this moment on a screen this size.
    * `steady`: reduced motion, so lightning glows steadily instead of flashing.
    * `detail`: high draws at the screen's pixel density, low at half size (#288).
    */
@@ -319,7 +319,6 @@ function starDot(): Texture {
 
 const rgb = (hex: number): Float32Array => new Float32Array([((hex >> 16) & 0xff) / 255, ((hex >> 8) & 0xff) / 255, (hex & 0xff) / 255]);
 
-/** `loaded` is called once Earth's pictures have loaded, so the view can be drawn again. */
 /**
  * The storms over launch sites that can be seen now, as the shader takes
  * them (centre on the unit globe, strength): one a site, the strongest, and
@@ -384,6 +383,7 @@ async function picture(from: string | { src: string; data: object }): Promise<Te
   return null;
 }
 
+/** `loaded` is called once Earth's pictures have loaded, so the view can be drawn again. */
 export function createBackdropView(renderer: Renderer, loaded: () => void): BackdropView {
   const layer = new Container();
   layer.label = "backdrop";

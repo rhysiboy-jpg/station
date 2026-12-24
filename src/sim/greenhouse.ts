@@ -7,6 +7,7 @@
 import { CREW, EQUIPMENT_TYPES, GREENHOUSE, MODULE_TYPES, type EquipmentType } from "./content";
 import { modeFactor } from "./controlCentre";
 import { networksOf } from "./networks";
+import { addTexts } from "./news";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
 import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
@@ -106,15 +107,15 @@ export function stepGreenhouses(station: Station, power: PowerReport): Station {
       crops,
       ...(harvests > 0 ? { harvests } : {}),
       cargo: food > 0 ? { ...c.cargo, food: c.cargo.food + food } : c.cargo,
-      news: news.length > 0 ? [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))] : c.news,
+      news: addTexts(c.news, station.tick, ...news),
     },
   };
 }
 
-/** A Greenhouse as the inspector shows it (#237). */
 /** How many crew this much food an orbit feeds. */
 export const crewFed = (kgPerOrbit: number): number => (kgPerOrbit * ORBITS_PER_DAY) / CREW.foodPerDay;
 
+/** A Greenhouse as the inspector shows it (#237). */
 export interface CropReading {
   /** Growing its first crop, giving food every orbit, or stopped (and why). */
   state: "growing" | "harvesting" | "stopped";

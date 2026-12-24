@@ -4,8 +4,9 @@
 // its cargo is lost and insurance pays back half its price. Other launches
 // booked inside the stand-down are cancelled and refunded; launches already in
 // flight still arrive; nothing can be ordered until launches return.
-import { CAMPAIGN_ECONOMY, LAUNCH_VEHICLES, STAND_DOWN } from "./content";
+import { LAUNCH_VEHICLES, STAND_DOWN } from "./content";
 import { moneyMoved } from "./money";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -79,5 +80,5 @@ export function stepStandDown(station: Station): Station {
     news.push("Mission control: the investigation is done, and launches are cleared to fly again. Order what the station needs.");
     c = { ...c, standDown: { ...s, through: true } };
   }
-  return { ...station, campaign: { ...c, news: [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } };
+  return { ...station, campaign: { ...c, news: addTexts(c.news, station.tick, ...news) } };
 }

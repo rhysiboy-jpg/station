@@ -38,7 +38,7 @@ import {
   EXTINGUISHER,
   supplyOpen,
 } from "../sim";
-import { money } from "./contractCards";
+import { money } from "./words";
 
 export interface Plan {
   /** An ordered launch being changed, or null for a new one. */

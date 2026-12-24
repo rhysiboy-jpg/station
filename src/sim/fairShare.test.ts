@@ -4,9 +4,10 @@
 // connection flows and bottlenecks, and the same temperatures ticks later.
 import { describe, expect, it } from "vitest";
 import { BENCH_STATIONS, generateSandbox, loadFixture } from "../../bench/stations";
-import { fairShareSolvingTwice, heatFlows } from "./heat";
+import { heatFlows } from "./heat";
 import { powerOf } from "./power";
 import { advance } from "./simulation";
+import { solvingAfresh } from "./solving.testkit";
 import type { Station } from "./station";
 
 /** Both ways' answers for this station, each worked out on its own copy so nothing remembered is shared. */
@@ -15,7 +16,7 @@ function bothWays(station: Station) {
     const s = structuredClone(station);
     return { report: heatFlows(s, powerOf(s)), later: advance(structuredClone(station), 5).temperature };
   };
-  return { fast: answers(), slow: fairShareSolvingTwice(answers) };
+  return { fast: answers(), slow: solvingAfresh(answers) };
 }
 
 /** The station as it is, and hotter everywhere, so the loop can't keep up and modules are held at shares. */

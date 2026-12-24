@@ -1,17 +1,11 @@
 // Personal best scores per challenge. A per-player convenience, so it lives
 // in this browser's local storage and quietly does nothing if that's blocked.
 import { SCORE, type ChallengeId, type ChallengeScore } from "../sim";
+import { readRecord, writeStored } from "./browserStore";
 
 const KEY = "orbitwright.bests";
 
-function read(): Partial<Record<ChallengeId, number>> {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
-    return typeof parsed === "object" && parsed !== null ? (parsed as Partial<Record<ChallengeId, number>>) : {};
-  } catch {
-    return {};
-  }
-}
+const read = () => readRecord(KEY) as Partial<Record<ChallengeId, number>>;
 
 export function bestFor(id: ChallengeId): number | undefined {
   const best = read()[id];
@@ -24,11 +18,8 @@ export function recordScore(id: ChallengeId, score: ChallengeScore): boolean {
   const previous = bests[id];
   if (previous !== undefined && previous >= score.points) return false;
   bests[id] = score.points;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(bests));
-  } catch {
-    // Storage blocked: still a best for this visit.
-  }
+  // Storage blocked: still a best for this visit.
+  writeStored(KEY, JSON.stringify(bests));
   return true;
 }
 

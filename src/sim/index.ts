@@ -17,7 +17,7 @@ export { equipmentUnlocked, moduleUnlocked } from "./unlocks";
 export type { MilestoneProgress } from "./chapters";
 export { campaignRecord, supplyOpen } from "./chapters";
 export { eraReport, type EraReport, type EraState } from "./eras";
-export { ambitionProgress, lateGameRuns, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
+export { ambitionProgress, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
 export { hostArrival, hostedModule, offerHeld, type HostRun, type LaunchHold } from "./hosting";
@@ -57,7 +57,7 @@ export { applyCommand, crewButtons, type CrewButtons, crewSourceFor, lockedFor, 
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { approachPreview, checkPlacement, connectionsFor, connectionsOf, cutOffFromAir } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
-export { facingCell, footprintOf, opposite, portsOf, sizeOf, sizeText } from "./geometry";
+export { facingCell, footprintOf, opposite, outward, portsOf, sizeOf, sizeText } from "./geometry";
 export { touristsFor } from "./spaceport";
 export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
 export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, BATTERY_FLOORS,
@@ -234,5 +234,5 @@ export { crewFatigueIn, exerciseNow, fatigueRate, fatigueRuns, fatigueThreshold,
 export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRole, type RolesState } from "./roles";
 export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";
-export { envelopePreview, hubOf, inSpinEnvelope, ringWorking, spinEnvelope, spinningUp, spinUpProgress, workingRings } from "./centrifuge";
+export { envelopePreview, hubOf, ringWorking, spinEnvelope, spinningUp, spinUpProgress, workingRings } from "./centrifuge";
 export { onFlank, spanPartner, wideIdleReason, wideMountProblem } from "./equipment";

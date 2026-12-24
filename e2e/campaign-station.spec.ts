@@ -17,7 +17,7 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
-import { clickCell, closeBriefing, expect, load, pointAt, test, win } from "./helpers";
+import { clickCell, closeBriefing, expect, importSave, load, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
 
 test.use({ start: "start screen" });
@@ -86,11 +86,7 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   const base = createCampaign(7);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const stocked = { ...base, campaign: { ...campaign, cargo: { ...campaign.cargo, equipment: { antenna: 1 } } } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "stocked.json", mimeType: "application/json", buffer: Buffer.from(saveStation(stocked)) });
-  await closeBriefing(page);
+  await load(page, stocked, "stocked.json");
   
   // The starter contract is on the board: take it.
   await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
@@ -145,11 +141,7 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
 test("in a campaign, the launch plan stays while Contracts is open or the window is closed, until it's ordered or cleared (#125, #126)", async ({ page }) => {
   const base = createCampaign(3);
   const rich = { ...base, campaign: { ...(base.campaign as NonNullable<typeof base.campaign>), money: 300 } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "rich.json", mimeType: "application/json", buffer: Buffer.from(saveStation(rich)) });
-  await closeBriefing(page);
+  await load(page, rich, "rich.json");
   await page.locator('[data-speed="0"]').click();
 
   const planner = (await win(page, "launches")).locator("#planner");
@@ -212,11 +204,7 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
   const base = advance(createCampaign(3), 7150);
   const campaign = base.campaign as NonNullable<typeof base.campaign>;
   const ready = { ...base, campaign: { ...campaign, money: 300 } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "ready.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
-  await closeBriefing(page);
+  await load(page, ready, "ready.json");
   await page.locator('[data-speed="0"]').click();
 
   // Take the starter contract, then order a corridor on a module carrier for the coming window.
@@ -302,7 +290,7 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
   // Low: yellow below the first floor (50%), red below the last (15%).
   const reload = async (station: Station, name: string) => {
     // The same campaign again: its briefing has been read, so none shows.
-    await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(saveStation(station)) });
+    await importSave(page, station, name);
     await page.locator('[data-speed="0"]').click();
   };
   await reload({ ...base, batteries: { "1:0": 1.5 } }, "low.json");
@@ -385,7 +373,7 @@ test("a damaged slot's equipment is marked on the station, as a damaged hardpoin
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450);
   expect(await marked()).toBe(false);
-  await page.locator("#import-file").setInputFiles({ name: "damaged.json", mimeType: "application/json", buffer: Buffer.from(saveStation({ ...fitted, damaged: [`${habitat.id}:s0`] })) });
+  await importSave(page, { ...fitted, damaged: [`${habitat.id}:s0`] }, "damaged.json");
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450);
   await expect.poll(marked).toBe(true);
@@ -438,7 +426,7 @@ test("chapter 3 opens with its briefing, then asks which side faces forward, pre
   const chapter3: Station = { ...start, campaign: { ...(start.campaign as NonNullable<Station["campaign"]>), chapter: 3 } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
-  await page.locator("#import-file").setInputFiles({ name: "chapter3.json", mimeType: "application/json", buffer: Buffer.from(saveStation(chapter3)) });
+  await importSave(page, chapter3, "chapter3.json");
 
   // The chapter's briefing comes first (#159), warning of the crossing; the attitude pop-up waits for it.
   const briefing = page.getByRole("dialog", { name: "Chapter 3: Open for business" });
@@ -499,7 +487,7 @@ test("the debris crossing counts down, and before a pass asks whether to shelter
   const near: Station = { ...turned.station, campaign: { ...(turned.station.campaign as NonNullable<Station["campaign"]>), crossing: { ...x, at: turned.station.tick + 0.3 * TICKS_PER_ORBIT } } };
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
-  await page.locator("#import-file").setInputFiles({ name: "crossing.json", mimeType: "application/json", buffer: Buffer.from(saveStation(near)) });
+  await importSave(page, near, "crossing.json");
   // A save from chapter 3 shows its briefing first; the prompt waits for it.
   await closeBriefing(page);
   await expect(page.locator("#crossing")).toHaveText("in 0.3 orbits");
@@ -567,11 +555,7 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
     campaign: { ...(opened.campaign as NonNullable<Station["campaign"]>), attitude: "east" },
     wear: { ...opened.wear, [mountKey(4, { kind: "slot", index: 0 })]: 0.8 },
   };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "worn.json", mimeType: "application/json", buffer: Buffer.from(saveStation(worn)) });
-  await closeBriefing(page);
+  await load(page, worn, "worn.json");
 
   // Jobs lists it as due for service.
   const jobs = await win(page, "jobs");
@@ -599,7 +583,7 @@ test("a fire pauses the game; the inspector fights it with extinguishers (#165)"
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
   await expect(page.locator('#overlays [data-overlay="wear"]')).toBeHidden();
-  await page.locator("#import-file").setInputFiles({ name: "fire.json", mimeType: "application/json", buffer: Buffer.from(saveStation(burning)) });
+  await importSave(page, burning, "fire.json");
   await closeBriefing(page);
   await expect(page.locator("#alerts")).toContainText("Fire: large");
   // In chapter 1 there was no Wear overlay button; there is now.
@@ -632,11 +616,7 @@ test("a burnt-out module shows in the inspector, and Refit queues the crew work 
     damaged: [...opened.damaged, "4:s0", "4:s1"],
     campaign: { ...oc, cargo: { ...oc.cargo, spares: 50 } },
   };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "burnt.json", mimeType: "application/json", buffer: Buffer.from(saveStation(burnt)) });
-  await closeBriefing(page);
+  await load(page, burnt, "burnt.json");
 
   await clickCell(page, 1, 4);
   const inspector = page.locator("#inspector");
@@ -654,7 +634,7 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   const due = advance(opened, 3 * TICKS_PER_ORBIT - 60);
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
-  await page.locator("#import-file").setInputFiles({ name: "ch4.json", mimeType: "application/json", buffer: Buffer.from(saveStation(due)) });
+  await importSave(page, due, "ch4.json");
   const briefing = page.getByRole("dialog", { name: /^Chapter 4/ });
   await expect(briefing).toContainText("launchers fail");
   await closeBriefing(page);
@@ -686,7 +666,7 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   }
   expect(failing.damaged).toEqual([radiator]);
   const before = advance(worn, Math.max(0, failing.tick - worn.tick - 40));
-  await page.locator("#import-file").setInputFiles({ name: "worn.json", mimeType: "application/json", buffer: Buffer.from(saveStation(before)) });
+  await importSave(page, before, "worn.json");
   await page.locator('[data-speed="10"]').click();
   await expect(page.locator('[data-speed="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
   await clickCell(page, 1, 4);
@@ -712,7 +692,7 @@ test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a
   await closeBriefing(page);
   await expect(page.locator("#reserve")).toBeHidden();
   await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "standdown.json", mimeType: "application/json", buffer: Buffer.from(saveStation(soon)) });
+  await importSave(page, soon, "standdown.json");
   await closeBriefing(page);
   await expect(page.locator("#reserve-label")).toBeVisible();
   await expect(page.locator("#reserve")).toHaveText(/orbits?( (food|water|spare parts|extinguishers))?$/);
@@ -730,7 +710,7 @@ test("chapter 5 opens with its briefing, then the roles pop-up; the inspector sh
   const opened = stepChapters({ ...start, campaign: { ...c, chapter: 4, milestonesMet: CHAPTERS[3]?.milestones.map((_, i) => i) ?? [] } });
   await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
   await closeBriefing(page);
-  await page.locator("#import-file").setInputFiles({ name: "ch5.json", mimeType: "application/json", buffer: Buffer.from(saveStation(opened)) });
+  await importSave(page, opened, "ch5.json");
   const briefing = page.getByRole("dialog", { name: /^Chapter 5/ });
   await expect(briefing).toContainText("Aster Accord");
   // The pop-up waits for the briefing.
@@ -797,7 +777,7 @@ test("a save with markup in it is refused, and nothing in it reaches the page (#
   await closeBriefing(page);
   const file = JSON.parse(saveStation(createCampaign(7))) as { station: { campaign: Record<string, unknown> } };
   file.station.campaign.news = [{ tick: 0, text: '<img id="injected" src="x">Hello', change: 0 }];
-  await page.locator("#import-file").setInputFiles({ name: "marked.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(file)) });
+  await importSave(page, JSON.stringify(file), "marked.json");
   await expect(page.locator("#message")).toContainText("Couldn't import marked.json");
   await expect(page.locator("#message")).toContainText("holds markup");
   await expect(page.locator("#injected")).toHaveCount(0);
@@ -844,11 +824,7 @@ test("at 1440×900 the module inspector fits the window and scrolls to its last 
 test("on the chapter 5 save no system tile cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const save = readFileSync("bench/fixtures/chapter5.json", "utf8");
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "chapter5.json", mimeType: "application/json", buffer: Buffer.from(save) });
-  await closeBriefing(page);
+  await load(page, save, "chapter5.json");
   await expect(page.locator('[data-system="food"] .chip-value')).toHaveText(/orbits?$/);
   // Every tile's value fits whole.
   const cut = await page.locator("#systems .chip-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
@@ -878,7 +854,7 @@ test("in eclipse with a shortage the HUD says what sheds next and when, and the 
   // Later, in sunlight, nothing is about to be shed and the warning is gone.
   let later = loaded.station;
   while (statusLines(later)["shed-soon"]) later = advance(later, 100);
-  await page.locator("#import-file").setInputFiles({ name: "sunlit.json", mimeType: "application/json", buffer: Buffer.from(saveStation(later)) });
+  await importSave(page, later, "sunlit.json");
   await expect(page.locator("#message")).toHaveText("Imported sunlit.json.");
   await expect(warning).toBeHidden();
 });

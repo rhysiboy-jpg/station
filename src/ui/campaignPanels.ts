@@ -6,7 +6,6 @@ import {
   mountKey,
   parseMountKey,
   MODULE_TYPES,
-  TICKS_PER_ORBIT,
   dueForService,
   equipmentName,
   type CampaignReport,
@@ -19,32 +18,24 @@ import {
   stationReadings,
   SPACEWALK,
 } from "../sim";
+import { readStored, writeStored } from "./browserStore";
 import { costText, listed, lockedText } from "./developmentText";
 import { bindContractsWindow } from "./contractsWindow";
 import { bindLaunchesWindow } from "./launchesWindow";
 import { esc } from "./html";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
+import { orbitAt } from "./words";
 
 const METHOD_KEY = "orbitwright.externalMethod";
 
 /** How external work is done, once the robotic arm is developed: a per-browser choice. */
 export function externalMethod(station: Station): "arm" | undefined {
   if (!station.campaign?.developed.includes("robotic-arm")) return undefined;
-  try {
-    return localStorage.getItem(METHOD_KEY) === "arm" ? "arm" : undefined;
-  } catch {
-    return undefined;
-  }
+  return readStored(METHOD_KEY) === "arm" ? "arm" : undefined;
 }
 
-function setExternalMethod(method: "arm" | "spacewalk"): void {
-  try {
-    localStorage.setItem(METHOD_KEY, method);
-  } catch {
-    // Storage blocked: the choice just won't be remembered.
-  }
-}
+const setExternalMethod = (method: "arm" | "spacewalk") => writeStored(METHOD_KEY, method);
 
 export interface CampaignActions {
   /** Runs a command; returns whether it was accepted. */
@@ -57,7 +48,6 @@ export interface CampaignActions {
   decide(decisionId: number): void;
 }
 
-const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 
 /** A job in player terms: "Install antenna", "Hook up lab". */
 export function describeJob(job: JobReport, moduleName: string): string {
@@ -199,7 +189,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
           u.status === "developed"
             ? `<span class="good">Ready</span>`
             : u.status === "developing"
-              ? `<small>ready at orbit ${orbitOfTick(u.readyAt ?? 0)}</small>`
+              ? `<small>ready at orbit ${orbitAt(u.readyAt ?? 0)}</small>`
               : u.status === "locked"
                 ? `<small${u.bloc ? " data-exclusive" : ""}>${lockedText(u, c.chapter)}</small>`
                 : `<button type="button" data-develop="${u.id}">Develop</button>`;

@@ -9,11 +9,10 @@ import {
   generateContract,
   sponsorsFor,
   createCampaign,
-  saveStation,
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { closeBriefing, expect, load, pressed, test, win } from "./helpers";
+import { closeBriefing, expect, importSave, load, pressed, test, win } from "./helpers";
 import { atContractLimit, complicationSoon, sleepStudyRunning, twoComplicationsSoon, warmHabitatContract } from "./scenarios";
 
 test.use({ start: "start screen" });
@@ -33,11 +32,7 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   };
   const modules = [...base.modules.map((m) => (m.type === "habitat" ? { ...m, crew: 0 } : m)), lab];
   const ready = { ...base, modules, nextModuleId: lab.id + 1, campaign: { ...campaign, chapter: 2, board: [{ offerId: 50, contract: contractById("cool-flames") }] } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "ready.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
-  await closeBriefing(page);
+  await load(page, ready, "ready.json");
 
   const contracts = (await win(page, "contracts"));
   await contracts.locator(".offer", { hasText: "Cool flames" }).getByRole("button", { name: "Accept" }).click();
@@ -84,11 +79,7 @@ test("in a campaign, picks a reward when accepting a contract that offers a choi
     ],
   };
   const offered = { ...base, campaign: { ...campaign, board: [{ offerId: 60, contract: choosing }] } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "offered.json", mimeType: "application/json", buffer: Buffer.from(saveStation(offered)) });
-  await closeBriefing(page);
+  await load(page, offered, "offered.json");
 
   // One button per reward on offer; take the money off the airlock module.
   const contracts = await win(page, "contracts");
@@ -261,7 +252,7 @@ test("in a campaign, the Contracts button fills for the contract closest to fini
 
   // Everyone out: the hold breaks, and the badge and fill turn red.
   await page.mouse.move(5, 450);
-  await page.locator("#import-file").setInputFiles({ name: "broken.json", mimeType: "application/json", buffer: Buffer.from(saveStation(sleepStudyRunning(3 * TICKS_PER_ORBIT, true))) });
+  await importSave(page, sleepStudyRunning(3 * TICKS_PER_ORBIT, true), "broken.json");
   await page.locator('[data-speed="0"]').click();
   await expect(button.locator(".tool-badge")).toHaveClass(/alert/);
   await expect(fill).toHaveClass(/alert/);
@@ -269,14 +260,15 @@ test("in a campaign, the Contracts button fills for the contract closest to fini
 
 test("in a campaign, a met contract's card fades after about 8 seconds, pausing while hovered (#120, #136)", async ({ page }) => {
   await load(page, sleepStudyRunning(6 * TICKS_PER_ORBIT - 300), "sleep.json");
+  await page.clock.install();
   await page.locator('[data-speed="10"]').click();
   const notice = page.locator(".notice.outcome.met");
   await expect(notice).toBeVisible({ timeout: 15_000 });
   await expect(notice).toHaveAttribute("data-fades", "8000");
   // Five of its eight seconds go by, then hovered, it stays past its time.
-  await page.waitForTimeout(5_000);
+  await page.clock.runFor(5_000);
   await notice.hover();
-  await page.waitForTimeout(9_000);
+  await page.clock.runFor(9_000);
   await expect(notice).toBeVisible();
   // Left alone, it goes with the time it had left, not a fresh 8 seconds.
   await page.mouse.move(5, 450);
@@ -309,6 +301,7 @@ test("in a campaign, abandoning a contract shows its outcome notice", async ({ p
 test("in a campaign, a broken hold shows red, and a failed contract's notice says why and stays", async ({ page }) => {
   // Everyone out of the station: Sleep study's crew hold breaks.
   await load(page, sleepStudyRunning(TICKS_PER_ORBIT, true), "broken.json");
+  await page.clock.install();
   await page.locator('[data-speed="10"]').click();
   const contracts = await win(page, "contracts");
   await expect(contracts.locator(".hold .light.bad")).toHaveCount(1, { timeout: 10_000 });
@@ -318,7 +311,7 @@ test("in a campaign, a broken hold shows red, and a failed contract's notice say
   await expect(notice).toContainText("Sleep study failed", { timeout: 20_000 });
   await expect(notice).toContainText("broke for too long");
   // It stays until dismissed, past the time ordinary notices fade.
-  await page.waitForTimeout(8_000);
+  await page.clock.runFor(8_000);
   await expect(notice).toBeVisible();
   await notice.getByRole("button", { name: "Dismiss" }).click();
   await expect(notice).toBeHidden();
@@ -521,11 +514,7 @@ test("from chapter 5 an offer card shows its sponsor's bloc and what meeting it 
   const c = base.campaign as NonNullable<typeof base.campaign>;
   // In chapter 5, roles already chosen, with a National story sponsor's offer on the board.
   const ready = { ...base, campaign: { ...c, chapter: 5, roles: { scientists: 0, chosen: true }, board: [{ offerId: 60, contract: contractById("bone-cells") }] } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
-  await closeBriefing(page);
-  await page.locator('[data-speed="0"]').click();
-  await page.locator("#import-file").setInputFiles({ name: "blocs.json", mimeType: "application/json", buffer: Buffer.from(saveStation(ready)) });
-  await closeBriefing(page);
+  await load(page, ready, "blocs.json");
   const contracts = await win(page, "contracts");
   const offer = contracts.locator(".offer").first();
   await expect(offer.locator(".bloc")).toHaveText(/^(Aster Accord|Talon Compact)$/);

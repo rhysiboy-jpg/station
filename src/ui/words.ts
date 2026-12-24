@@ -1,8 +1,20 @@
-// Wording shared by the panels: counts, and lengths of time in orbits.
+// Wording shared by the panels: counts, money, orbits, and lengths of time in orbits.
 import { TICKS_PER_ORBIT } from "../sim";
 
 /** "1 module", "3 modules". */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** Money in $M: "$12.0M", "−$3.5M" for a debt. */
+export const money = (m: number): string => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
+
+/** Money gained or lost: "+$12.0M", "−$3.5M". */
+export const moneyChange = (m: number): string => `${m < 0 ? "" : "+"}${money(m)}`;
+
+/** The orbit a tick is in, as the player counts them: from 1. */
+export const orbitAt = (tick: number): number => Math.floor(tick / TICKS_PER_ORBIT) + 1;
+
+/** Orbits still to wait, to a tenth: "2.5 orbits". Never none, as it's still to come. */
+export const orbitsLeft = (orbits: number): string => plural(Math.max(0.1, Math.round(orbits * 10) / 10), "orbit");
 
 const SHARES: [number, string][] = [
   [0.1, "a tenth of an orbit"],

@@ -3,9 +3,10 @@
 // the chapter is finished: public interest rises, the news says so, and the
 // next chapter opens with a fresh contract board. Play carries on after the last.
 import { startLateGame } from "./ambitions";
+import { addNews, newsItem } from "./news";
 import { runWaitsFor } from "./selfSufficient";
 import { moveInterest } from "./interest";
-import { CAMPAIGN_ECONOMY, CHAPTERS, UNLOCKS, type Chapter, type Milestone } from "./content";
+import { CHAPTERS, UNLOCKS, type Chapter, type Milestone } from "./content";
 import { fillBoard } from "./board";
 import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
@@ -184,7 +185,6 @@ function holdInterest(station: Station): Station {
   return { ...station, campaign: since === undefined ? rest : { ...rest, interestHeldSince: since } };
 }
 
-/** One tick of chapter progress, on the station after everything else has settled. */
 /** The highest public interest so far, kept for the record (#243). */
 function peakKept(station: Station): Station {
   const c = station.campaign;
@@ -216,6 +216,7 @@ export function carryOn(station: Station): { ok: true; station: Station } | { ok
   return { ok: true, station: startLateGame({ ...station, campaign: { ...c, complete: { ...c.complete, freePlay: true } } }) };
 }
 
+/** One tick of chapter progress, on the station after everything else has settled. */
 export function stepChapters(before: Station): Station {
   const station = peakKept(holdInterest(before));
   const c = station.campaign;
@@ -234,7 +235,7 @@ export function stepChapters(before: Station): Station {
   const next = chapterOf(c.chapter + 1);
   const text = `Chapter ${c.chapter}, “${chapter.title}”, is complete. ${next ? `Next: “${next.title}”.` : "The campaign is complete: the station is yours to carry on in Free play."}`;
   if (!next) {
-    const news = [...c.news, { tick: station.tick, text, change: publicInterest - c.publicInterest, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept);
+    const news = addNews(c.news, newsItem(station.tick, text, publicInterest - c.publicInterest, full));
     const done = { ...c, milestonesMet, publicInterest, peakInterest: Math.max(c.peakInterest ?? 0, publicInterest), news };
     return { ...station, campaign: { ...done, complete: campaignRecord({ ...station, campaign: done }) } };
   }
@@ -248,7 +249,7 @@ export function stepChapters(before: Station): Station {
       chapterStartTick: station.tick,
       milestonesMet: [],
       publicInterest,
-      news: [...c.news, { tick: station.tick, text, change: publicInterest - c.publicInterest, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addNews(c.news, newsItem(station.tick, text, publicInterest - c.publicInterest, full)),
     },
   };
   const opened = openChapter(advanced, c.chapter + 1);

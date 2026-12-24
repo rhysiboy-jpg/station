@@ -3,7 +3,8 @@
 // its end, the next launch to arrive), and hovering it lists them all. The
 // Contracts button alerts while any running contract is failing, so a failure
 // elsewhere isn't hidden behind the one that's filling. Pure: no DOM, tested directly.
-import { LAUNCH_VEHICLES, TICKS_PER_ORBIT, type CampaignReport } from "../sim";
+import { LAUNCH_VEHICLES, type CampaignReport } from "../sim";
+import { orbitAt } from "./words";
 
 export interface ProgressItem {
   title: string;
@@ -48,7 +49,7 @@ export function launchesProgress(launches: CampaignReport["launches"]): ButtonPr
     (l): ProgressItem => ({
       title: LAUNCH_VEHICLES[l.vehicle].name,
       share: l.progress,
-      detail: `arrives orbit ${Math.floor(l.arrives / TICKS_PER_ORBIT) + 1}`,
+      detail: `arrives orbit ${orbitAt(l.arrives)}`,
     }),
   );
   return { fill: soonest[0]?.progress ?? null, alert: false, list };

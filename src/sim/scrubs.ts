@@ -7,6 +7,7 @@
 import { LAUNCH_SITES, LAUNCH_VEHICLES, SCRUBS, type LaunchSite, type ScrubReason } from "./content";
 import { escalating } from "./escalation";
 import { launchWindowOrbits, type LaunchOrder } from "./launches";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
 import { grounded } from "./standDown";
 import type { Station } from "./station";
@@ -52,7 +53,7 @@ export function stepScrubs(station: Station): Station {
     campaign: {
       ...c,
       launches: c.launches.map((l) => held.get(l.id) ?? l),
-      news: [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))],
+      news: addTexts(c.news, station.tick, ...news),
     },
   };
 }

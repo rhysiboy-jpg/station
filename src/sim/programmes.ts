@@ -6,10 +6,11 @@
 // level. Also here: the board's offers that run out (a rush offer, a
 // programme's next step). Campaign only.
 import { moveInterest } from "./interest";
-import { PROGRAMME, PROGRAMMES, STORY_SPONSORS, CAMPAIGN_ECONOMY, type Contract, type ProgrammeId } from "./content";
+import { PROGRAMME, PROGRAMMES, STORY_SPONSORS, type Contract, type ProgrammeId } from "./content";
 import { generateContract, type Capability, type Sponsor } from "./generator";
 import { eraPaid } from "./eras";
 import { moneyMoved } from "./money";
+import { addNews, addTexts, newsItem } from "./news";
 import { randomStream } from "./random";
 import { shiftStanding } from "./standing";
 import { CONTRACT_TEMPLATES, type ContractTemplate } from "./templates";
@@ -52,16 +53,13 @@ export function programmeWords(k: Contract): string | null {
   return `${p.name}, step ${k.programme.step + 1} of ${p.steps.length}`;
 }
 
-const news = (c: CampaignState, tick: number, text: string, change = 0, full?: number): CampaignState["news"] =>
-  [...c.news, { tick, text, change, ...(full !== undefined ? { full } : {}) }].slice(-CAMPAIGN_ECONOMY.newsKept);
-
 /** The programme ends without finishing, with news. */
 function ended(c: CampaignState, id: ProgrammeId, tick: number, why: string): CampaignState {
   return {
     ...c,
     programmes: c.programmes.filter((r) => r.id !== id),
     programmesEnded: [...c.programmesEnded, id],
-    news: news(c, tick, `${PROGRAMMES[id].sponsor}'s programme “${PROGRAMMES[id].name}” has ended: ${why}.`),
+    news: addTexts(c.news, tick, `${PROGRAMMES[id].sponsor}'s programme “${PROGRAMMES[id].name}” has ended: ${why}.`),
   };
 }
 
@@ -90,7 +88,7 @@ export function afterSteps(station: Station, endings: readonly EndedContract[], 
         board: [...c.board, { offerId: c.nextOfferId, contract, withdrawAt: tick + PROGRAMME.waitOrbits * TICKS_PER_ORBIT }],
         nextOfferId: c.nextOfferId + 1,
         programmes: [...c.programmes.filter((r) => r.id !== step.id), { id: step.id, step: next }],
-        news: news(c, tick, `${p.sponsor} offers the next step of “${p.name}”: “${contract.title}”. It waits ${PROGRAMME.waitOrbits} orbits.`),
+        news: addTexts(c.news, tick, `${p.sponsor} offers the next step of “${p.name}”: “${contract.title}”. It waits ${PROGRAMME.waitOrbits} orbits.`),
       };
       continue;
     }
@@ -104,10 +102,11 @@ export function afterSteps(station: Station, endings: readonly EndedContract[], 
       standing: shifted.standing,
       programmes: paid.programmes.filter((r) => r.id !== step.id),
       programmesEnded: [...paid.programmesEnded, step.id],
-      news: [
-        ...news(paid, tick, `${p.sponsor}'s programme “${p.name}” is complete: $${p.bonus.money.toFixed(1)}M and +${p.bonus.publicInterest} interest more.`, publicInterest - paid.publicInterest, full),
-        ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
-      ].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addTexts(
+        addNews(paid.news, newsItem(tick, `${p.sponsor}'s programme “${p.name}” is complete: $${p.bonus.money.toFixed(1)}M and +${p.bonus.publicInterest} interest more.`, publicInterest - paid.publicInterest, full)),
+        tick,
+        ...(shifted.news ? [shifted.news] : []),
+      ),
     };
   }
   return { ...station, campaign: c };

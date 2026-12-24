@@ -66,10 +66,10 @@ export function interestLine(interest: number, scale = 1): StatusLine {
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();
 
-/** Every headline row for this station, by the id of the element that shows it. */
 /** How soon a coming shed shows in the HUD: within half an orbit (#194). */
 export const SHED_SOON_TICKS = TICKS_PER_ORBIT / 2;
 
+/** Every headline row for this station, by the id of the element that shows it. */
 export function statusLines(station: Station): Record<string, StatusLine> {
   const known = kept.get(station);
   if (known) return known;

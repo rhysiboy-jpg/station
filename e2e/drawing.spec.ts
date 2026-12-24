@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { createStation, saveStation } from "../src/sim";
-import { expect, menu, test } from "./helpers";
+import { expect, importSave, menu, test } from "./helpers";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -36,8 +36,8 @@ for (const look of ["schematic", "illustrated"] as const) {
     test.use({ look });
     test("paused and left alone, nothing is drawn; anything that changes the view is", async ({ page }) => {
       await page.locator('[data-speed="0"]').click();
-      const file = Buffer.from(saveStation({ ...createStation(), tick: 100 }));
-      await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer: file });
+      const file = saveStation({ ...createStation(), tick: 100 });
+      await importSave(page, file);
       await expect(page.locator("#orbit-label")).toHaveText("Orbit 1");
       await page.mouse.move(700, 200);
       // Earth's pictures finish loading while paused, and it's drawn without a touch.

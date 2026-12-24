@@ -1,10 +1,6 @@
 // A Greenhouse's crop in words (#237), for the inspector.
 import { type CropReading, crewFed } from "../sim";
-
-const orbits = (n: number) => {
-  const r = Math.max(0.1, Math.round(n * 10) / 10);
-  return `${r} orbit${r === 1 ? "" : "s"}`;
-};
+import { orbitsLeft } from "./words";
 
 /** The crop's state, its food, and why it's stopped if it is. */
 export function cropLines(r: CropReading): { state: string; food: string; warn?: string } {
@@ -13,9 +9,9 @@ export function cropLines(r: CropReading): { state: string; food: string; warn?:
     return {
       state: `Not growing: ${r.why}`,
       food,
-      ...(r.orbitsToDie !== undefined ? { warn: `The crop dies in ${orbits(r.orbitsToDie)} unless it gets power and water.` } : {}),
+      ...(r.orbitsToDie !== undefined ? { warn: `The crop dies in ${orbitsLeft(r.orbitsToDie)} unless it gets power and water.` } : {}),
     };
   }
-  if (r.state === "growing") return { state: `Growing: ${Math.floor(r.progress * 100)}%, first food in ${orbits(r.orbitsToFood)}`, food };
-  return { state: `Grown: next food in ${orbits(r.orbitsToFood)}`, food };
+  if (r.state === "growing") return { state: `Growing: ${Math.floor(r.progress * 100)}%, first food in ${orbitsLeft(r.orbitsToFood)}`, food };
+  return { state: `Grown: next food in ${orbitsLeft(r.orbitsToFood)}`, food };
 }

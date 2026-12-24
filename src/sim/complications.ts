@@ -1,8 +1,9 @@
 // Complications: a change partway through a contract (an extension, a tighter
 // demand, an urgent add-on), offered as a choice. Campaign only.
-import { CAMPAIGN_ECONOMY, UNLOCKS, type Complication, type Contract, type Goal, type RewardChoice } from "./content";
+import { UNLOCKS, type Complication, type Contract, type Goal, type RewardChoice } from "./content";
 import { refuse, type ContractResult } from "./contractResult";
 import type { ContractRun } from "./contracts";
+import { addTexts } from "./news";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -30,9 +31,7 @@ export function decideComplication(station: Station, contractId: number, take: b
       campaign: {
         ...c,
         contracts: c.contracts.map((r) => (r === run ? next : r)),
-        news: [...c.news, { tick: station.tick, text: `${k.sponsor}: “${k.title}” ${take ? "takes on the new terms" : "carries on as agreed"}.`, change: 0 }].slice(
-          -CAMPAIGN_ECONOMY.newsKept,
-        ),
+        news: addTexts(c.news, station.tick, `${k.sponsor}: “${k.title}” ${take ? "takes on the new terms" : "carries on as agreed"}.`),
       },
     },
   };

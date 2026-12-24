@@ -4,9 +4,10 @@
 // that haven't flown are cancelled and refunded; ordering them is refused;
 // commercial vehicles cost more meanwhile; launches in flight still arrive.
 // Campaign only.
-import { BLOCS, CAMPAIGN_ECONOMY, ESCALATION, LAUNCH_VEHICLES, type BlocId, type LaunchVehicleId } from "./content";
+import { BLOCS, ESCALATION, LAUNCH_VEHICLES, type BlocId, type LaunchVehicleId } from "./content";
 import type { CampaignState } from "./campaign";
 import { moneyMoved } from "./money";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
 import type { Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -91,5 +92,5 @@ export function stepEscalation(station: Station): Station {
     news.push(`Tensions ease: ${name}'s launch vehicles fly again, and commercial prices fall back.`);
     c = { ...c, escalation: { ...e, through: true } };
   }
-  return { ...station, campaign: { ...c, news: [...c.news, ...news.map((text) => ({ tick: station.tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept) } };
+  return { ...station, campaign: { ...c, news: addTexts(c.news, station.tick, ...news) } };
 }

@@ -5,13 +5,14 @@
 // nothing until a Repair spacewalk. A seeded threat budget paces them: one
 // every few orbits, from chapter 3, unless held off. Strikes have a generator
 // of their own, so contracts and the board don't shift them.
-import { ATTITUDE, CAMPAIGN_ECONOMY, CROSSING, DEBRIS, DIFFICULTIES, EQUIPMENT_TYPES, MODULE_TYPES, ORBITS, type EquipmentType, type Side } from "./content";
+import { ATTITUDE, CROSSING, DEBRIS, DIFFICULTIES, EQUIPMENT_TYPES, MODULE_TYPES, ORBITS, type EquipmentType, type Side } from "./content";
 import { eraDebris } from "./eras";
 import { exposedModules, facesOf, facingOf, type FaceExposure, type Facing } from "./attitude";
 import { fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
 import { hatchesOf, toggleHatch } from "./hatches";
 import { hardpointPositionsOf } from "./geometry";
 import { withLeak } from "./leaks";
+import { addTexts } from "./news";
 import { nextRandom } from "./random";
 import type { ModuleId, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
@@ -159,7 +160,7 @@ export function stepDebris(station: Station): Station {
   };
   const news = (s: Station, text: string, d: DebrisState): Station => {
     const sc = s.campaign as NonNullable<Station["campaign"]>;
-    return { ...s, campaign: { ...sc, debris: { ...d, random: state }, news: [...sc.news, { tick: station.tick, text, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept) } };
+    return { ...s, campaign: { ...sc, debris: { ...d, random: state }, news: addTexts(sc.news, station.tick, text) } };
   };
   // The chapter's first leak (#159), with guided steps; paced strikes wait until it's patched.
   if (debris.firstLeakAt !== undefined && station.tick >= debris.firstLeakAt) {
@@ -199,7 +200,7 @@ export function stepDebris(station: Station): Station {
     campaign: {
       ...sc,
       debris: { ...debris, nextAt, random: state },
-      news: [...sc.news, { tick: station.tick, text: strike.text, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addTexts(sc.news, station.tick, strike.text),
     },
   };
 }

@@ -9,7 +9,6 @@ import { moneyMoved } from "./money";
 import { contractHoldReading, holdLabel, holdNow, holdReading, isPayloadHold, goalReading, type GoalProgress, type HoldProgress } from "./challenge";
 import {
   BOARD,
-  CAMPAIGN_ECONOMY,
   CHALLENGE_LAPSE_TICKS,
   CONTRACTS,
   EQUIPMENT_TYPES,
@@ -32,6 +31,7 @@ import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
 import { hostArrival, hostedModule, hostWaitOrbits, sendHostedHome, waitForLaunch, type HostRun, type LaunchHold } from "./hosting";
+import { addNews, addTexts, newsItem } from "./news";
 import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
@@ -97,8 +97,7 @@ export interface ContractProgress {
   orbitsLeft: number;
   /** Share of its length used so far, 0 to 1. */
   elapsed: number;
-  /** Each hold, with how many ticks it has been broken in a row (0 while met). */
-  /** Each hold, with its reading now in words and the module it is about, if any (#120). */
+  /** Each hold, with how many ticks it has been broken in a row (0 while met), its reading now in words, and the module it is about, if any (#120). */
   holds: (HoldProgress & { brokenTicks: number; now: string; moduleId?: ModuleId })[];
   goals: GoalProgress[];
   experiment: ExperimentProgress | null;
@@ -280,10 +279,7 @@ function controversy(c: CampaignState, k: Contract, tick: number): CampaignState
     publicInterest,
     standing,
     cooled: [...new Set([...c.cooled, ...flagships])],
-    news: [
-      ...c.news,
-      { tick, text: `The station has taken on “${k.title}” for ${k.sponsor}. The news has not been kind.${word}`, change: publicInterest - c.publicInterest },
-    ].slice(-CAMPAIGN_ECONOMY.newsKept),
+    news: addNews(c.news, newsItem(tick, `The station has taken on “${k.title}” for ${k.sponsor}. The news has not been kind.${word}`, publicInterest - c.publicInterest)),
   };
 }
 
@@ -363,12 +359,7 @@ export function endContract(c: CampaignState, end: EndedContract, tick: number):
     discounts: off && !offAlready ? [...c.discounts, off] : c.discounts,
     standing: shifted.standing,
     ...(rival && (rival.strained.length > 0 || c.strained) ? { strained: rival.strained } : {}),
-    news: [
-      ...c.news,
-      { tick, text, change: moved, ...(full !== undefined ? { full } : {}) },
-      ...(shifted.news ? [{ tick, text: shifted.news, change: 0 }] : []),
-      ...(rival?.news ?? []).map((text) => ({ tick, text, change: 0 })),
-    ].slice(-CAMPAIGN_ECONOMY.newsKept),
+    news: addTexts(addNews(c.news, newsItem(tick, text, moved, full)), tick, ...(shifted.news ? [shifted.news] : []), ...(rival?.news ?? [])),
     outcomes: [
       ...c.outcomes,
       { id: c.nextOutcomeId, tick, title: k.title, sponsor: k.sponsor, met: end.met, reason: end.met ? null : (end.reason ?? null), money: paid, publicInterest: moved },

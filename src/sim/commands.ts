@@ -154,7 +154,6 @@ export type CommandResult =
     }
   | { ok: false; reason: RejectionReason; message: string };
 
-/** Applies a player command. Returns the new station, or why the command was rejected. Never mutates. */
 /** Commands that change the design, locked while a challenge runs. Crew and the challenge itself stay free. */
 const BUILD_COMMANDS: ReadonlySet<Command["type"]> = new Set(["place", "remove", "fit", "unfit", "undo", "difficulty"]);
 
@@ -196,6 +195,7 @@ export function refusalOf(station: Station, command: Command): string | null {
   return result.ok ? null : result.message;
 }
 
+/** Applies a player command. Returns the new station, or why the command was rejected. Never mutates. */
 export function applyCommand(station: Station, command: Command): CommandResult {
   const result = applyOne(station, command);
   // Whatever moved crew, each module's scientists stay among its crew (#218).

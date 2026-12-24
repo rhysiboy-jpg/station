@@ -10,9 +10,9 @@ export type ModuleId = number;
 
 /**
  * A module still joining the station (campaign): docking, it joins nothing;
- * docked but waiting for its hook-up spacewalk, only air passes its hatch.
+ * docked but waiting for its hook-up spacewalk, only air passes its hatch. It docks until a tick; `ticks` is its full length when
+ * it isn't DOCKING_TICKS, as a slower re-berth (#223).
  */
-/** Docking until a tick; `ticks` is its full length when it isn't DOCKING_TICKS, as a slower re-berth (#223). */
 export type Attachment = { stage: "docking"; until: number; ticks?: number } | { stage: "hook-up" };
 
 export interface PlacedModule extends Placement {
@@ -208,6 +208,16 @@ export const occupied = (m: PlacedModule) => m.crew + (m.visitors ?? 0) > 0;
  * The one count the crew cap, the send-home choice and the launch planner use.
  */
 export const escapeSeatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.hostFor === undefined ? MODULE_TYPES[m.type].seats : 0), 0);
+/** Whether a module is one of the crew's own Escape vehicles: not a visitors' spacecraft, which leaves with them (#218). */
+export const isEscapeVehicle = (m: PlacedModule): boolean => m.type === "crew-vehicle" && m.hostFor === undefined;
+/** ...and has docked. */
+export const dockedEscapeVehicle = (m: PlacedModule): boolean => isEscapeVehicle(m) && !m.attachment;
+/** Whether the station has a lab, or one is on its way: docking, waiting to dock, or on a launch. */
+export const hasOrGetsLab = (station: Station): boolean =>
+  station.modules.some((m) => m.type === "lab") ||
+  (station.campaign?.arrivals.some((a) => a.module === "lab") ?? false) ||
+  (station.campaign?.launches.some((l) => l.manifest.module === "lab") ?? false);
+
 /** How many more crew a module has room for (#218): none in a visitors' spacecraft or a payload, and visitors take room. */
 export const crewRoomOf = (m: PlacedModule, crew = m.crew) => (m.hostFor === undefined && m.spinUntil === undefined ? Math.max(0, MODULE_TYPES[m.type].maxCrew - crew - (m.visitors ?? 0)) : 0);
 

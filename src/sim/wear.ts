@@ -4,9 +4,10 @@
 // so contracts and debris don't shift them. Never in the sandbox or challenges,
 // and never before chapter 4: wear only runs once the campaign has a failure state.
 import { modeFactor } from "./controlCentre";
-import { BURST, CAMPAIGN_ECONOMY, DIFFICULTIES, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
+import { BURST, DIFFICULTIES, EQUIPMENT_TYPES, FIRE, MODULE_TYPES, NOMINAL_TEMPERATURE, WEAR, type EquipmentType, type EquipmentTypeId } from "./content";
 import { isDamaged } from "./debris";
 import { equipmentName, fittedOn, mountKey, parseMountKey, type MountRef } from "./equipment";
+import { addTexts } from "./news";
 import type { PowerReport } from "./power";
 import { nextRandom } from "./random";
 import { cutOffFromAirOf } from "./networks";
@@ -144,7 +145,7 @@ function stepFirstFire(station: Station): Station {
   if (!c || !f) return station;
   const say = (s: Station, text: string, failures: FailureState): Station => {
     const sc = s.campaign as NonNullable<Station["campaign"]>;
-    return { ...s, campaign: { ...sc, failures, news: [...sc.news, { tick: station.tick, text, change: 0 }].slice(-CAMPAIGN_ECONOMY.newsKept) } };
+    return { ...s, campaign: { ...sc, failures, news: addTexts(sc.news, station.tick, text) } };
   };
   if (f.firstFireAt !== undefined && station.tick >= f.firstFireAt) {
     const { firstFireAt: _due, ...rest } = f;
@@ -259,7 +260,7 @@ export function stepWear(station: Station, power: PowerReport): Station {
     campaign: {
       ...c,
       failures: { ...c.failures, random },
-      news: news.length === 0 ? c.news : [...c.news, ...news.map((text) => ({ tick: tidied.tick, text, change: 0 }))].slice(-CAMPAIGN_ECONOMY.newsKept),
+      news: addTexts(c.news, tidied.tick, ...news),
     },
   };
 }

@@ -4,6 +4,7 @@
 // Progress is a per-browser convenience, kept in local storage.
 import { OVERLAYS } from "../view/overlays";
 import { orbitOf, type Station, MODULE_TYPES, ORBITS } from "../sim";
+import { readStored, writeStored } from "./browserStore";
 import { moduleKey } from "./buildPanel";
 
 const STORAGE_KEY = "orbitwright.tour";
@@ -77,23 +78,13 @@ const STEPS: Step[] = [
 ];
 
 function load(): number | "done" {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved === "done") return "done";
-    const n = Number(saved);
-    return Number.isInteger(n) && n >= 0 && n < STEPS.length ? n : 0;
-  } catch {
-    return 0;
-  }
+  const saved = readStored(STORAGE_KEY);
+  if (saved === "done") return "done";
+  const n = Number(saved);
+  return Number.isInteger(n) && n >= 0 && n < STEPS.length ? n : 0;
 }
 
-function save(value: number | "done"): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(value));
-  } catch {
-    // Storage blocked: the tour just won't remember where it was.
-  }
-}
+const save = (value: number | "done") => writeStored(STORAGE_KEY, String(value));
 
 export interface Tour {
   /** Advance past any steps the station now satisfies, and redraw. */

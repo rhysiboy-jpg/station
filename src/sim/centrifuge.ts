@@ -6,6 +6,7 @@ import { CENTRIFUGE, MODULE_TYPES, type ModuleTypeId } from "./content";
 import { facingCell, footprintOf, portsAlign, portsOf, type GridCell, type Placement } from "./geometry";
 import { layoutKeyOf } from "./layoutKey";
 import { rememberedByKey } from "./memo";
+import { addTexts } from "./news";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -13,12 +14,6 @@ export const SPIN_HUB: ModuleTypeId = "spin-hub";
 export const RING: ModuleTypeId = "centrifuge-ring";
 
 const key = (c: GridCell): string => `${c.x},${c.y}`;
-
-/** The cell a Spin hub's Spin port faces: where its ring's middle goes. */
-export function ringMiddle(hub: Placement): GridCell | undefined {
-  const port = portsOf(hub).find((p) => p.kind === "spin");
-  return port ? facingCell(port) : undefined;
-}
 
 /** A Spin hub's Spin envelope (R31), as cell keys: around where its ring goes, the hub's own cells apart. */
 export function spinEnvelope(hub: Placement): Set<string> {
@@ -46,9 +41,6 @@ export const envelopeCells = rememberedByKey(layoutKeyOf, (modules: PlacedModule
   }
   return cells;
 });
-
-/** Whether a cell is in a Spin hub's envelope: nothing but its ring may be built there. */
-export const inSpinEnvelope = (station: Station, cell: GridCell): boolean => envelopeCells(station.modules).has(key(cell));
 
 /** The Spin hub a ring is joined to, if any: the one whose Spin port lines up with the ring's. */
 export function hubOf(station: Station, ring: PlacedModule): PlacedModule | undefined {
@@ -97,7 +89,7 @@ export function stepSpinUp(station: Station): Station {
   });
   const c = station.campaign;
   const text = `The Centrifuge ring has spun up: its ${MODULE_TYPES[RING].beds} beds are ready, in partial gravity. Crew sleeping there tire at half the rate.`;
-  return { ...station, modules, ...(c ? { campaign: { ...c, news: [...c.news, { tick: station.tick, text, change: 0 }] } } : {}) };
+  return { ...station, modules, ...(c ? { campaign: { ...c, news: addTexts(c.news, station.tick, text) } } : {}) };
 }
 
 /** The cells a placement preview marks as spin envelope (R31): every hub's on the station, and the previewed hub's. */
