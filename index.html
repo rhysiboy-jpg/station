@@ -350,6 +350,14 @@
         </div>
         <label class="camera-choice">Height <input type="range" id="camera-sun-height" min="-90" max="90" step="1"></label>
         <label class="camera-choice">Direction <input type="range" id="camera-sun-round" min="0" max="360" step="1"></label>
+        <h3>Stars</h3>
+        <div class="camera-moods" role="group" aria-label="Stars">
+          <button type="button" data-camera="stars-real" title="The real sky, as bright as it would be">Real</button>
+          <button type="button" data-camera="stars-vivid" title="Brighter stars, and a nebula">Vivid</button>
+        </div>
+        <label class="camera-choice">Brightness <input type="range" id="camera-stars" min="0" max="200" step="1"></label>
+        <label class="camera-choice">Nebula <input type="range" id="camera-nebula" min="0" max="100" step="1"></label>
+        <label class="camera-choice">Its colour <input type="range" id="camera-hue" min="0" max="100" step="1"></label>
         <div class="list">
           <button type="button" data-camera="reset">Reset the camera <kbd>R</kbd></button>
           <button type="button" data-camera="close">Back to the game <kbd>Esc</kbd></button>

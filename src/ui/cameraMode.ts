@@ -3,7 +3,7 @@
 // nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
 import type { Station } from "../sim";
 import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
-import { earthTurned, firstScene, litFor, PLACES, wentTo, type CameraScene, type Mood, type PlaceId } from "../view/cameraScene";
+import { earthTurned, firstScene, litFor, PLACES, REAL_STARS, starlight, VIVID_STARS, wentTo, type CameraScene, type Mood, type PlaceId } from "../view/cameraScene";
 import type { CameraView } from "../view/cameraView";
 import type { EarthDetail } from "../view/earthPictures";
 import { firstView, lookedRound, moved, tilted, zoomed, type Viewpoint } from "../view/viewpoint";
@@ -56,6 +56,8 @@ const TURNS: Record<string, Turn> = {
   "earth-right": (s, v) => earthTurned(s, EARTH_STEP, 0, v.round),
   "earth-up": (s, v) => earthTurned(s, 0, EARTH_STEP, v.round),
   "earth-down": (s, v) => earthTurned(s, 0, -EARTH_STEP, v.round),
+  "stars-real": (s) => ({ ...s, stars: REAL_STARS }),
+  "stars-vivid": (s) => ({ ...s, stars: VIVID_STARS }),
 };
 const KEYS: Record<string, string> = {
   arrowleft: "look-left",
@@ -87,8 +89,15 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const place = document.getElementById("camera-place") as HTMLSelectElement;
   const drags = document.getElementById("camera-drag") as HTMLSelectElement;
   place.append(new Option("Where your station is", "here"), ...Object.entries(PLACES).map(([id, { name }]) => new Option(name, id)), new Option("Somewhere else", ""));
-  /** What a slider shows and sets: degrees, for the player. */
-  const sliders = { height: document.getElementById("camera-sun-height") as HTMLInputElement, round: document.getElementById("camera-sun-round") as HTMLInputElement };
+  /** Each slider: what it shows of the scene, in whole numbers for the player, and what it changes. */
+  const sliders: { id: string; shows(scene: CameraScene): number; sets(scene: CameraScene, n: number): CameraScene }[] = [
+    { id: "camera-sun-height", shows: (s) => (s.sun.height * 180) / Math.PI, sets: (s, n) => ({ ...s, sun: { ...s.sun, height: (n * Math.PI) / 180 } }) },
+    { id: "camera-sun-round", shows: (s) => (s.sun.round * 180) / Math.PI, sets: (s, n) => ({ ...s, sun: { ...s.sun, round: (n * Math.PI) / 180 } }) },
+    { id: "camera-stars", shows: (s) => starlight(s) * 100, sets: (s, n) => ({ ...s, stars: { ...s.stars, brightness: n / 100 } }) },
+    { id: "camera-nebula", shows: (s) => s.stars.nebula * 100, sets: (s, n) => ({ ...s, stars: { ...s.stars, nebula: n / 100 } }) },
+    { id: "camera-hue", shows: (s) => s.stars.hue * 100, sets: (s, n) => ({ ...s, stars: { ...s.stars, hue: n / 100 } }) },
+  ];
+  const slider = (id: string) => document.getElementById(id) as HTMLInputElement;
   // Chosen by turning Earth, never from the list.
   place.options[place.options.length - 1]!.hidden = true;
   let open: { station: Station; plan: CameraPlan; at: Viewpoint; scene: CameraScene; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
@@ -109,9 +118,9 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     draw();
   };
   /** Shows the scene's settings in the panel. */
-  const settle = ({ place: named, sun }: CameraScene): void => {
-    place.value = named ?? "";
-    for (const key of ["height", "round"] as const) sliders[key].value = String(Math.round((sun[key] * 180) / Math.PI));
+  const settle = (scene: CameraScene): void => {
+    place.value = scene.place ?? "";
+    for (const { id, shows } of sliders) slider(id).value = String(Math.round(shows(scene)));
   };
   const turn = (change: Turn): void => {
     if (!open) return;
@@ -195,7 +204,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     if (station && place.value) turn((s, v) => wentTo(s, place.value as PlaceId | "here", station, v));
   });
 
-  for (const key of ["height", "round"] as const) sliders[key].addEventListener("input", () => turn((s) => ({ ...s, sun: { ...s.sun, [key]: (Number(sliders[key].value) * Math.PI) / 180 } })));
+  for (const { id, sets } of sliders) slider(id).addEventListener("input", () => turn((s) => sets(s, Number(slider(id).value))));
 
   // The game's own keys rest while it's open: this hears every key first.
   window.addEventListener(

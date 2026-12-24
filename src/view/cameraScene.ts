@@ -1,8 +1,8 @@
-// What Camera mode's picture is set in: which place on Earth is under the station (#344) and where the sun is
-// (#345). It starts as things really are, and the player can change it for the picture only: it's never saved. Pure: each change gives
+// What Camera mode's picture is set in: which place on Earth is under the station (#344), where the sun is
+// (#345) and how the stars look (#346). It starts as things really are, and the player can change it for the picture only: it's never saved. Pure: each change gives
 // a new scene, and the drawing (cameraView.ts) only reads it.
 import { dayTicks, TICKS_PER_ORBIT, type OrbitType, type Station } from "../sim";
-import { backdropOf, GEO_LONGITUDE, orbitFrame, SWEEP, type Vec3 } from "./backdrop";
+import { backdropOf, GEO_LONGITUDE, GEO_STARLIGHT, orbitFrame, skyAngle, SWEEP, type Vec3 } from "./backdrop";
 import type { Viewpoint } from "./viewpoint";
 
 /**
@@ -21,7 +21,23 @@ export interface CameraScene {
   /** A named place, "here" for the station's real one, or null for anywhere else it's been turned to. */
   place: PlaceId | "here" | null;
   sun: Sun;
+  stars: Stars;
+  /** How far Earth has turned against the stars, in radians: the stars are where they'd really be over the place below. */
+  sky: number;
 }
+
+export interface Stars {
+  /** How bright, 0 to 2, or null for as bright as they'd really be in this light. */
+  brightness: number | null;
+  /** How strong the nebula is, 0 to 1: there's none in the real sky. */
+  nebula: number;
+  /** The nebula's colour, 0 to 1 round the colours. */
+  hue: number;
+}
+/** The stars as they really are. */
+export const REAL_STARS: Stars = { brightness: null, nebula: 0, hue: 0.62 };
+/** And far more of them than there really is. */
+export const VIVID_STARS: Stars = { brightness: 1.5, nebula: 0.75, hue: 0.62 };
 
 export interface Sun {
   /** How high it is over the station's horizon, in radians: below 0, it's low enough to set behind Earth. */
@@ -64,7 +80,7 @@ function here(station: Pick<Station, "orbit" | "tick">): CameraScene["earth"] {
 }
 
 /** The scene camera mode opens on: the station's real place and light. */
-export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station) });
+export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station), stars: REAL_STARS, sky: skyAngle(station.orbit, station.tick / TICKS_PER_ORBIT) });
 
 const DEGREE = Math.PI / 180;
 const between = (from: number, to: number, share: number) => from + (to - from) * share;
@@ -168,3 +184,10 @@ export const placeBelow = ({ earth: { up } }: Pick<CameraScene, "earth">): { lat
   latitude: (Math.asin(Math.max(-1, Math.min(1, up[2]))) * 180) / Math.PI,
   longitude: (Math.atan2(up[1], up[0]) * 180) / Math.PI,
 });
+
+/** How brightly the stars show, 0 to 2: as the player set them, or by day hardly at all, when the sunlit station outshines them. */
+export function starlight(scene: Pick<CameraScene, "orbit" | "sun" | "stars">): number {
+  if (scene.stars.brightness !== null) return Math.min(2, Math.max(0, scene.stars.brightness));
+  const least = scene.orbit === "GEO" ? GEO_STARLIGHT : 0;
+  return least + (1 - least) * (1 - lightAt(scene).sunlight);
+}

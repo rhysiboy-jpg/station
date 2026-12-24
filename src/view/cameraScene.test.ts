@@ -1,8 +1,8 @@
 // Camera mode's scene (#344): it opens as things really are, and each control does what it says.
 import { describe, expect, it } from "vitest";
 import { dayTicks, TICKS_PER_ORBIT } from "../sim";
-import { backdropOf, GEO_LONGITUDE, orbitFrame, type Vec3 } from "./backdrop";
-import { aheadOf, crossOf, dipOf, earthTurned, firstScene, lightAt, litFor, placeBelow, PLACES, sunNow, sunward, wentTo, type PlaceId } from "./cameraScene";
+import { backdropOf, GEO_LONGITUDE, GEO_STARLIGHT, orbitFrame, type Vec3 } from "./backdrop";
+import { aheadOf, crossOf, dipOf, earthTurned, firstScene, lightAt, litFor, placeBelow, PLACES, REAL_STARS, starlight, VIVID_STARS, sunNow, sunward, wentTo, type PlaceId } from "./cameraScene";
 
 const low = { orbit: "LEO", tick: 4321 } as const;
 const geo = { orbit: "GEO", tick: 4321 } as const;
@@ -107,5 +107,22 @@ describe("the sun (#345)", () => {
     expect(mood("now").sun).toEqual(sunNow(station));
     // The sun is behind Earth exactly when it's lower than Earth's edge.
     expect(mood("night").sun.height).toBeLessThan(-dipOf(orbit));
+  });
+});
+
+describe("the stars (#346)", () => {
+  const lit = (orbit: "LEO" | "GEO", mood: Parameters<typeof litFor>[0], stars = REAL_STARS) => starlight({ orbit, stars, sun: litFor(mood, { orbit, tick: 100 }, 0) });
+
+  it("opens on the real ones: out at night, and outshone by day", () => {
+    expect(firstScene(low).stars).toEqual(REAL_STARS);
+    expect([lit("LEO", "midday"), lit("LEO", "night")]).toEqual([0, 1]);
+    // From geostationary orbit the brightest always show, faintly.
+    expect([lit("GEO", "midday"), lit("GEO", "night")]).toEqual([GEO_STARLIGHT, 1]);
+  });
+
+  it("shows them as bright as they're set, by day too, within what the slider allows", () => {
+    expect(lit("LEO", "midday", VIVID_STARS)).toBe(VIVID_STARS.brightness);
+    expect(lit("LEO", "midday", { ...REAL_STARS, brightness: 9 })).toBe(2);
+    expect(lit("LEO", "midday", { ...REAL_STARS, brightness: -1 })).toBe(0);
   });
 });

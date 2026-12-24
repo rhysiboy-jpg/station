@@ -45,7 +45,7 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
   const earth = buildEarth(earthBelow(plan), towards, orbit, detail);
   scene.add(earth.group);
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, earth.reach * 1.5);
-  const sky = buildSky(earth.reach * 1.3);
+  const sky = buildSky(earth.reach * 1.3, earth, renderer.getPixelRatio());
   scene.add(sky.group);
 
   const sun = new THREE.DirectionalLight(WHITE, 4);
@@ -101,7 +101,7 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
       camera.up.set(0, 1, 0);
       camera.lookAt(from.target.x, from.target.y, from.target.z);
       camera.rotateZ(-from.tilt);
-      sky.around(camera, towards);
+      sky.around(camera, towards, now);
       renderer.render(scene, camera);
     },
     resize() {

@@ -149,6 +149,9 @@ export function pitchFor(limb: number): number {
   return dip - Math.atan((2 * limb - 1) * TAN_HALF);
 }
 
+/** How far Earth has turned against the stars, in radians, after this many orbits. In geostationary orbit an orbit is a day. */
+export const skyAngle = (orbit: OrbitType, orbits: number): number => SKY_START + (orbit === "GEO" ? 2 * Math.PI : EARTH_TURN) * orbits;
+
 /** Turns a direction on the turning Earth into the same direction against the stars, after this many orbits. */
 function againstStars(v: Vec3, angle: number): Vec3 {
   return [v[0] * Math.cos(angle) - v[1] * Math.sin(angle), v[0] * Math.sin(angle) + v[1] * Math.cos(angle), v[2]];
@@ -162,7 +165,7 @@ function againstStars(v: Vec3, angle: number): Vec3 {
  */
 export function skyFrame(orbits: number): { up: Vec3; along: Vec3; cross: Vec3 } {
   const f = orbitFrame(orbits);
-  const angle = SKY_START + EARTH_TURN * orbits;
+  const angle = skyAngle("LEO", orbits);
   return { up: againstStars(f.up, angle), along: againstStars(f.along, angle), cross: againstStars(f.cross, angle) };
 }
 
@@ -172,7 +175,7 @@ export function skyFrame(orbits: number): { up: Vec3; along: Vec3; cross: Vec3 }
  * Earth, once an orbit, which there is a day.
  */
 export function geoSkyFrame(orbits: number): { look: Vec3; east: Vec3; north: Vec3 } {
-  const angle = SKY_START + GEO_LONGITUDE + 2 * Math.PI * orbits;
+  const angle = skyAngle("GEO", orbits) + GEO_LONGITUDE;
   return { look: [-Math.cos(angle), -Math.sin(angle), 0], east: [-Math.sin(angle), Math.cos(angle), 0], north: [0, 0, 1] };
 }
 

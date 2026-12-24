@@ -76,8 +76,8 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/** How the globe is turned so that the station is over the scene's place, facing the scene's way. */
-function over({ earth: { up, along } }: CameraScene): THREE.Matrix4 {
+/** How the globe, and the sky with it, is turned so that the station is over the scene's place, facing the scene's way. */
+export function globeTurn({ earth: { up, along } }: CameraScene): THREE.Matrix4 {
   // The game's Earth has its pole along z; Three.js's sphere has it along y.
   const local = ([x, y, z]: Vec3) => new THREE.Vector3(x, z, -y);
   return new THREE.Matrix4().makeBasis(local(along), local(up), local(crossOf(up, along)).negate()).transpose();
@@ -87,6 +87,8 @@ export interface CameraEarth {
   group: THREE.Group;
   /** Turns it to the scene's place. */
   turn(scene: CameraScene): void;
+  middle: THREE.Vector3;
+  radius: number;
   /** How far off its far side is: how far the camera must see. */
   reach: number;
   /** Resolves once its pictures have come, or something plain stands in for them. */
@@ -143,5 +145,5 @@ export function buildEarth(below: number, sun: THREE.Vector3, orbit: OrbitType, 
     blank.dispose();
     globe.visible = true;
   });
-  return { group, loaded, turn: (scene) => void globe.quaternion.setFromRotationMatrix(over(scene)), reach: radius - middle.y };
+  return { group, loaded, turn: (scene) => void globe.quaternion.setFromRotationMatrix(globeTurn(scene)), reach: radius - middle.y, middle, radius };
 }

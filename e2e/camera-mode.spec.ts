@@ -126,6 +126,19 @@ test("the sun can be set, by a mood or by hand, and put back", async ({ page }) 
   expect(await shot(page)).toBe(first);
 });
 
+test("the stars can be made vivid, tuned, and made real again", async ({ page }) => {
+  await open(page);
+  const first = await shot(page);
+  const real = await camera(page).getByLabel("Brightness").inputValue();
+  expect(await changes(page, () => camera(page).getByRole("button", { name: "Vivid" }).click())).toBe(true);
+  for (const [name, value] of [["Brightness", "60"], ["Nebula", "40"], ["Its colour", "10"]] as const) {
+    expect(await changes(page, () => camera(page).getByLabel(name).fill(value)), name).toBe(true);
+  }
+  await camera(page).getByRole("button", { name: "Real" }).click();
+  await expect(camera(page).getByLabel("Brightness")).toHaveValue(real);
+  expect(await shot(page)).toBe(first);
+});
+
 test.describe("with Earth already behind the station", () => {
   test.use({ look: "illustrated" });
   test("it uses the pictures the game has, at the Earth detail chosen", async ({ page }) => {
