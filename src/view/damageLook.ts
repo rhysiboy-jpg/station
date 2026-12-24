@@ -8,7 +8,7 @@ import {
   hardpointsOf,
   isDamaged,
   isSpacecraft,
-  lifeSupportOf,
+  stationReadings,
   NOMINAL_PRESSURE_KPA,
   pressureOf,
   SMOKE,
@@ -131,7 +131,7 @@ export const hazeOf = (gPerM3: number): number => (gPerM3 <= 0 ? 0 : Math.min(1,
 export function damageNow(station: Station, speed = 1): DamageNow {
   const haze: DamageNow["haze"] = {};
   if (station.fires.length > 0 || Object.values(station.air).some((a) => a.smoke)) {
-    for (const [id, air] of Object.entries(lifeSupportOf(station).modules)) if (air.smoke > 0) haze[Number(id)] = hazeOf(air.smoke);
+    for (const [id, air] of Object.entries(stationReadings(station).lifeSupport.modules)) if (air.smoke > 0) haze[Number(id)] = hazeOf(air.smoke);
   }
   const venting: DamageNow["venting"] = {};
   for (const l of station.leaks) venting[l.moduleId] = Math.min(1, pressureOf(station, l.moduleId) / NOMINAL_PRESSURE_KPA);

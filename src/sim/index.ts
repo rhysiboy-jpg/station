@@ -203,7 +203,7 @@ export { CAST_TIERS, CONTRACTOR_VOICE, CONTRACT_TEMPLATES, KIND_TIERS, SPONSOR_V
 export type { ContractTemplate, Demand, SponsorKind } from "./templates";
 export { capabilityOf, generateContract, rushContract, sponsorByName, sponsorName, sponsorsFor, tierOpen, type Sponsor } from "./generator";
 export type { Capability } from "./generator";
-export { stationReadings, type Readings } from "./readings";
+export { knowReadings, stationReadings, type KnownReadings, type Readings } from "./readings";
 export { does, primaryRole, rolesOf, type EquipmentRole } from "./equipmentRoles";
 export { afterSteps, expireOffers, programmeStep, programmeWords, type ProgrammeRun } from "./programmes";
 export { retainerFree } from "./contracts";

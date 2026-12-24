@@ -12,7 +12,7 @@ function fakeWorker() {
     worker,
     sent,
     ended: () => ended,
-    ran: (station: Station, generation: number) => worker.onmessage?.call({} as Worker, { data: { type: "ran", station, generation, ran: 1, stopped: null, held: false, failure: {} } } as MessageEvent),
+    ran: (station: Station, generation: number) => worker.onmessage?.call({} as Worker, { data: { type: "ran", station, generation, ran: 1, stopped: null, held: false, failure: {}, power: {} } } as MessageEvent),
     fail: () => worker.onerror?.call({} as Worker, { preventDefault() {}, message: "broken" } as ErrorEvent),
   };
 }

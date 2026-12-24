@@ -2,7 +2,7 @@
 // In a shortage, equipment is shed by priority (ADR 0004).
 import { modeFactor } from "./controlCentre";
 import { isDamaged } from "./debris";
-import { remembered, rememberedBy } from "./memo";
+import { remembered, rememberedBy, type Remembered } from "./memo";
 import { BATTERY_FLOORS, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, MODULE_TYPES, type Priority } from "./content";
 import { addLimits, FlowGraph, FLOW_EPSILON, limitFlows, type ArcHandle, type Checkpoint } from "./flow";
 import { connectionLimitsOf, networksOf, type ConnectionLimit, type Network } from "./networks";
@@ -524,7 +524,7 @@ function modulePower(station: Station, module: PlacedModule, sunlit: boolean, pl
 }
 
 /** Current power figures for the station, each network, module and connection: what runs this coming tick. Worked out once per station value. */
-export const powerOf: (station: Station) => PowerReport = remembered((station: Station) => powerReport(station, true));
+export const powerOf: Remembered<Station, PowerReport> = remembered((station: Station) => powerReport(station, true));
 
 /**
  * The power report, optionally without working out which connections are

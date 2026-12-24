@@ -17,7 +17,6 @@ import {
   partReadout,
   orbitOf,
   type Command,
-  type FailureReport,
   wearRuns,
   DIFFICULTIES,
   keepsOneSave,
@@ -105,11 +104,10 @@ let station: Station = createStation();
  * back. Every command is applied here, to the station on screen, and handed
  * to the clock to carry on from.
  */
-const sim = simThread(station, (ran, failure) => {
+const sim = simThread(station, (ran) => {
   const before = station;
   station = ran.station;
   tickedAt = performance.now();
-  if (failure) knownFailure.set(station, failure);
   moved = true;
   // The tick, for the browser benchmark's ticks a second.
   view.dataset.tick = String(station.tick);
@@ -142,9 +140,8 @@ let tickedAt = 0;
 let lastShown: Station | null = null;
 /** Whether any spacecraft are still flying off. */
 let leaving = false;
-/** Each station's warnings, when the clock worked them out on its thread: the view reads them every frame. */
-const knownFailure = new WeakMap<Station, FailureReport>();
-const failureOf = (s: Station): FailureReport => knownFailure.get(s) ?? stationReadings(s).failure;
+/** Each station's warnings: the clock sends them with it, and the view reads them every frame. */
+const failureOf = (s: Station) => stationReadings(s).failure;
 /** The speed last sent to the clock; null to send it again. */
 let sentSpeed: string | null = null;
 /** Tells the clock the speed, when it has changed: paused while the page is hidden, as a page's frames stop then. */

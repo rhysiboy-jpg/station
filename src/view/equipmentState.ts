@@ -2,7 +2,7 @@
 // Illustrated look: solar panels turning to the sun and dark in Eclipse,
 // radiators glowing with the heat they dump, lab racks blinking while they
 // work. Read from the station's reports; nothing here touches the simulation.
-import { dataOf, EQUIPMENT_TYPES, heatOf, orbitOf, powerOf, primaryRole, type ModuleId, type Station } from "../sim";
+import { EQUIPMENT_TYPES, orbitOf, primaryRole, stationReadings, type ModuleId, type Station } from "../sim";
 import { panelState, radiatorGlow, type EquipmentState } from "./equipmentLook";
 
 /** Where a piece is mounted: a module's hardpoint or slot, by index. */
@@ -10,9 +10,8 @@ export const mountId = (moduleId: ModuleId, where: "hardpoint" | "slot", index: 
 
 /** Each mounted piece's state, by mountId, with this much of the view in night. */
 export function equipmentStates(station: Station, night: number): Record<string, EquipmentState> {
-  const power = powerOf(station);
-  const heat = heatOf(station);
-  const data = dataOf(station);
+  // The panels' own readings, so each is worked out once for a station (#318).
+  const { power, heat, data } = stationReadings(station);
   const progress = orbitOf(station).progress;
   const panel = panelState(progress, night);
   const states: Record<string, EquipmentState> = {};

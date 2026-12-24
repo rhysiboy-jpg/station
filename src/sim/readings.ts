@@ -28,9 +28,15 @@ export interface Readings {
   readonly challenge: ChallengeProgress | null;
 }
 
+/** Readings worked out already on the simulation's thread, sent with the station (#318). */
+export type KnownReadings = Pick<Readings, "power" | "failure">;
+
 class LazyReadings implements Readings {
   private kept = new Map<string, unknown>();
   constructor(readonly station: Station) {}
+  know(name: string, value: unknown): void {
+    this.kept.set(name, value);
+  }
   private once<T>(name: string, compute: () => T): T {
     if (!this.kept.has(name)) this.kept.set(name, compute());
     return this.kept.get(name) as T;
@@ -50,13 +56,21 @@ class LazyReadings implements Readings {
   get failure() {
     return this.once("failure", () => failureOf(this.station, this.power));
   }
+  // Without a campaign or a challenge there's nothing to work out, power included (#318).
   get campaign() {
-    return this.once("campaign", () => campaignOf(this.station, this.power));
+    return this.once("campaign", () => (this.station.campaign ? campaignOf(this.station, this.power) : null));
   }
   get challenge() {
-    return this.once("challenge", () => challengeOf(this.station, this.power));
+    return this.once("challenge", () => (this.station.challenge ? challengeOf(this.station, this.power) : null));
   }
 }
 
 /** The station's readings: one set per station value, each part worked out when first asked for. */
-export const stationReadings: (station: Station) => Readings = remembered((station: Station) => new LazyReadings(station));
+export const stationReadings = (station: Station): Readings => readingsFor(station);
+const readingsFor = remembered((station: Station) => new LazyReadings(station));
+
+/** Hands over what another thread has worked out about this very station, so it isn't worked out again here. */
+export function knowReadings(station: Station, known: KnownReadings): void {
+  powerOf.know(station, known.power);
+  readingsFor(station).know("failure", known.failure);
+}

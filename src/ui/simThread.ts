@@ -3,17 +3,17 @@
 // each frame's time budget (#188), when it doesn't or when the worker fails
 // (#316). Either way the page sees
 // the same thing: stations handed back as ticks run.
-import type { FailureReport, Station } from "../sim";
+import { knowReadings, type KnownReadings, type Station } from "../sim";
 import { FRAME_BUDGET_MS } from "./frameBudget";
 import { simCore, type Ran, type SimCore } from "./simCore";
 
 export type ToSim = { type: "adopt"; station: Station; generation: number } | { type: "speed"; speed: number; skipping: boolean };
 /**
- * A run of ticks, with the station's warnings worked out on the worker (the
- * next tick needs them anyway), so the page can draw the station without
- * working out its readings every frame.
+ * A run of ticks, with the station's warnings and its power as the worker works
+ * them out, so the page doesn't have to for every station it draws. Sending the
+ * power costs about a third of working it out again (#318, bench/baseline.md).
  */
-export type FromSim = { type: "ran"; failure: FailureReport } & Ran;
+export type FromSim = { type: "ran" } & Ran & KnownReadings;
 
 export interface SimThread {
   /** Where the clock runs now: it moves to the page if its worker fails. */
@@ -45,12 +45,11 @@ function browserWorker(): WorkerLike | undefined {
 }
 
 /**
- * `ran` gets every run of ticks that follows on from the station last adopted, in order, with its warnings when
- * worked out already. `trouble` hears of a failure once each time it happens, never every frame.
+ * `ran` gets every run of ticks that follows on from the station last adopted, in order. `trouble` hears of a failure once each time it happens, never every frame.
  */
 export function simThread(
   start: Station,
-  ran: (r: Ran, failure?: FailureReport) => void,
+  ran: (r: Ran) => void,
   trouble: (what: ClockTrouble, error: unknown) => void = () => {},
   makeWorker: () => WorkerLike | undefined = browserWorker,
 ): SimThread {
@@ -79,7 +78,8 @@ export function simThread(
     worker.onmessage = (e: MessageEvent<FromSim>) => {
       if (e.data.generation !== generation) return;
       shown = e.data.station;
-      ran(e.data, e.data.failure);
+      knowReadings(shown, e.data);
+      ran(e.data);
     };
     worker.onerror = (e) => {
       // Handled here: it isn't an error of the page's as well.

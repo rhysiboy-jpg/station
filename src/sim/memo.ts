@@ -3,15 +3,19 @@
 // worked out from one station value stays true for it: it can be kept and
 // handed out again, until the station it came from is forgotten.
 
+/** A remembered answer, and a way to hand it one worked out elsewhere, on another thread (#318). */
+export type Remembered<K extends object, V> = ((key: K) => V) & { know: (key: K, value: V) => void };
+
 /** Keeps `compute`'s answer for each object it's asked about, for as long as that object lives. */
-export function remembered<K extends object, V>(compute: (key: K) => V): (key: K) => V {
+export function remembered<K extends object, V>(compute: (key: K) => V): Remembered<K, V> {
   const kept = new WeakMap<K, V>();
-  return (key) => {
+  const get = (key: K): V => {
     if (kept.has(key)) return kept.get(key) as V;
     const value = compute(key);
     kept.set(key, value);
     return value;
   };
+  return Object.assign(get, { know: (key: K, value: V) => void kept.set(key, value) });
 }
 
 /** Keeps answers per object and per name, for work that takes a further argument (a resource, a network). */
