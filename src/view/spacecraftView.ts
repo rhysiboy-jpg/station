@@ -5,7 +5,7 @@ import { Container, Graphics } from "pixi.js";
 import type { MissionPatch, Station } from "../sim";
 import { type Point } from "./geometry";
 import { nightTint } from "./moduleView";
-import { hardware } from "./palette";
+import { blend, hardware } from "./palette";
 import { patchParts } from "./patchArt";
 import { berthOf, departing, DEPARTURE_FADE_MS, DEPARTURE_MS, spacecraftLook, undocked, type Berth, type SpacecraftKind, type SpacecraftLook } from "./spacecraftLook";
 
@@ -16,6 +16,9 @@ export interface SpacecraftDrawing {
   /** Turns its lights on or off. */
   lights(on: boolean): void;
 }
+
+/** How long a module carrier is. */
+export const CARRIER_LENGTH = 30;
 
 /** Where along each kind its name goes, clear of its patch, and how wide its body is there. */
 export const NAME_AT: Record<SpacecraftKind, number> = { crew: 66, cargo: 42, liner: 80, payload: 24, "large-payload": 26 };
@@ -28,14 +31,34 @@ const LIGHTS: Record<SpacecraftKind, [number, number][]> = {
   payload: [[52, 13], [70, 13]],
   "large-payload": [[56, 13], [74, 13]],
 };
-/** A round body seen from above, darker towards its sides. Its outline runs down one side from the docking end, as [along, half its width]. */
+/**
+ * Each kind's outline, down one side from its docking end, as [along, half its
+ * width]: what tells it from the others (#335), and the shape of its shadow
+ * and of the edge that shows under it.
+ */
+export const OUTLINE: Record<SpacecraftKind, [number, number][]> = {
+  crew: [[0, 9], [5, 10], [12, 11.5], [44, 20], [50, 20], [50, 18], [84, 18]],
+  cargo: [[0, 9], [5, 9], [13, 13], [20, 13], [20, 20.5], [66, 20.5], [66, 13], [70, 13], [70, 11], [78, 11], [78, 4], [84, 7]],
+  liner: [[0, 9], [5, 9], [14, 12.5], [26, 15.5], [42, 17.5], [92, 17.5], [98, 16.8], [126, 19.5], [130, 19.5], [126, 9], [132, 9]],
+  payload: crateOutline(45, 16),
+  "large-payload": crateOutline(49, 19),
+};
+function crateOutline(to: number, half: number): [number, number][] {
+  return [[0, 9], [5, 9], [5, half], [to, half], [to, 9], [to + 5, 9], [to + 5, 15], [to + 27, 15], [to + 27, 8], [to + 5 + CARRIER_LENGTH, 10]];
+}
+/** Both sides of an outline, as one shape. */
+const mirrored = (sides: [number, number][], k = 1): number[] => [...sides.map(([x, y]) => [x, y * k]), ...[...sides].reverse().map(([x, y]) => [x, -y * k])].flat();
+
+/** The dark line round a hull, and round its parts. */
+const EDGE = { width: 1.4, color: hardware.ink, join: "round" } as const;
+const FINE = { width: 0.8, color: hardware.ink, join: "round" } as const;
+
+/** A round body seen from above, darker towards its sides. */
 function body(g: Graphics, sides: [number, number][], colour: number, edge: number): void {
-  const outline = (k: number) => [...sides.map(([x, y]) => [x, y * k]), ...[...sides].reverse().map(([x, y]) => [x, -y * k])].flat();
-  g.poly(outline(1)).fill(colour);
-  // Shaded a step at a time: the whole in the edge colour, then lighter towards the middle.
-  g.poly(outline(1)).fill({ color: edge, alpha: 0.75 });
-  for (const k of [0.86, 0.7, 0.5, 0.28]) g.poly(outline(k)).fill({ color: colour, alpha: 0.42 });
-  g.poly(outline(1)).stroke({ width: 1, color: hardware.steel, join: "round" });
+  g.poly(mirrored(sides)).fill(edge);
+  g.poly(mirrored(sides, 0.8)).fill(blend(edge, colour, 0.6));
+  g.poly(mirrored(sides, 0.6)).fill(colour);
+  g.poly(mirrored(sides)).stroke(EDGE);
 }
 
 /** A block across the hull, `half` either side of the middle. */
@@ -44,24 +67,23 @@ const block = (g: Graphics, from: number, to: number, half: number): Graphics =>
 const pair = (g: Graphics, from: number, to: number, near: number, far: number): Graphics => g.rect(from, near, to - from, far - near).rect(from, -far, to - from, far - near);
 
 /** The collar that docks. */
-const collar = (g: Graphics, half: number) => block(g, 0, 5, half).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
+const collar = (g: Graphics, half: number) => block(g, 0, 5, half).fill(hardware.steel).stroke(FINE);
 
 /** Solar cells lying along the hull. */
 function cells(g: Graphics, from: number, to: number, near: number, far: number): void {
-  pair(g, from, to, near, far).fill(hardware.solarCell).stroke({ width: 0.8, color: hardware.grey });
+  pair(g, from, to, near, far).fill(hardware.solarCell).stroke(FINE);
   for (let x = from + 7; x < to - 2; x += 7) for (const s of [-1, 1]) g.moveTo(x, s * near).lineTo(x, s * far);
   g.stroke({ width: 0.7, color: hardware.grey, alpha: 0.6 });
 }
 
 /** A module carrier: the bus that flies a module or a payload to the station, `from` its front. */
-export const CARRIER_LENGTH = 30;
 function carrier(g: Graphics, from: number): void {
-  block(g, from - 4, from, 9).fill(hardware.steel);
-  block(g, from, from + 22, 15).fill(hardware.grey).stroke({ width: 1, color: hardware.steel });
+  block(g, from - 4, from, 9).fill(hardware.steel).stroke(FINE);
+  block(g, from, from + 22, 15).fill(hardware.grey).stroke(EDGE);
   cells(g, from + 2, from + 20, 9, 14);
-  g.circle(from + 11, 0, 6.5).fill(hardware.blanket).stroke({ width: 1, color: hardware.steel });
+  g.circle(from + 11, 0, 6.5).fill(hardware.blanket).stroke(FINE);
   g.circle(from + 11, 0, 2).fill(hardware.blanketShade);
-  for (const y of [-6, 6]) g.poly([from + 22, y - 2, from + CARRIER_LENGTH, y - 4, from + CARRIER_LENGTH, y + 4, from + 22, y + 2]).fill(hardware.steel);
+  for (const y of [-6, 6]) g.poly([from + 22, y - 2, from + CARRIER_LENGTH, y - 4, from + CARRIER_LENGTH, y + 4, from + 22, y + 2]).fill(hardware.steel).stroke(FINE);
 }
 
 const HULLS: Record<SpacecraftKind, (g: Graphics) => void> = {
@@ -72,34 +94,34 @@ const HULLS: Record<SpacecraftKind, (g: Graphics) => void> = {
     collar(g, 9);
     // The cone, and the heat shield behind it.
     body(g, [[5, 10], [12, 11.5], [44, 20], [47, 20]], hardware.blanket, hardware.blanketShade);
-    block(g, 46, 50, 20).fill(hardware.steel);
+    block(g, 46, 50, 20).fill(hardware.steel).stroke(FINE);
     // Windows, and thruster pods by the shield.
-    for (const s of [-1, 1]) g.poly([11, s * 4, 17, s * 5, 17, s * 10, 11, s * 8]).fill(hardware.glass).stroke({ width: 0.8, color: hardware.grey });
-    pair(g, 38, 43, 14.5, 16.8).fill(hardware.steel);
+    for (const s of [-1, 1]) g.poly([11, s * 4, 17, s * 5, 17, s * 10, 11, s * 8]).fill(hardware.glass).stroke(FINE);
+    pair(g, 38, 43, 14.5, 16.8).fill(hardware.steel).stroke(FINE);
   },
   cargo(g) {
     collar(g, 9);
     body(g, [[5, 9], [13, 13], [70, 13]], hardware.blanket, hardware.blanketShade);
     for (const x of [16, 66]) g.moveTo(x, -13).lineTo(x, 13);
-    g.stroke({ width: 1, color: hardware.blanketShade });
+    g.stroke(FINE);
     // Its wings, folded back along it on two hinges.
     for (const x of [24, 58]) block(g, x, x + 3, 16).fill(hardware.steel);
     block(g, 23, 62, 13).fill({ color: hardware.blanket, alpha: 0.9 });
     cells(g, 20, 66, 14.5, 20.5);
     // The service section and its engine.
-    block(g, 70, 78, 11).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
-    g.poly([78, -4, 84, -7, 84, 7, 78, 4]).fill(hardware.grey).stroke({ width: 0.8, color: hardware.steel });
+    block(g, 70, 78, 11).fill(hardware.steel).stroke(FINE);
+    g.poly([78, -4, 84, -7, 84, 7, 78, 4]).fill(hardware.grey).stroke(FINE);
   },
   liner(g) {
     collar(g, 9);
     // Fins under a long smooth hull.
-    for (const s of [-1, 1]) g.poly([98, s * 14, 126, s * 19.5, 130, s * 19.5, 124, s * 11]).fill(hardware.steel);
+    for (const s of [-1, 1]) g.poly([98, s * 14, 126, s * 19.5, 130, s * 19.5, 124, s * 11]).fill(hardware.steel).stroke(EDGE);
     body(g, [[5, 9], [14, 12.5], [26, 15.5], [42, 17.5], [92, 17.5], [112, 14.5], [126, 11]], hardware.radiatorPanel, hardware.blanketShade);
     // A dark band down each side with a window for every seat in it.
-    pair(g, 28, 100, 10.5, 15).fill(hardware.steel);
+    pair(g, 28, 100, 10.5, 15).fill(hardware.steel).stroke(FINE);
     for (let x = 34; x < 98; x += 16) pair(g, x, x + 9, 11.4, 14.1).fill(hardware.windowLight);
-    for (const s of [-1, 1]) g.poly([13, s * 2, 20, s * 2, 20, s * 9, 13, s * 7]).fill(hardware.glass);
-    for (const y of [-5, 5]) g.poly([126, y - 2.5, 132, y - 4, 132, y + 4, 126, y + 2.5]).fill(hardware.grey).stroke({ width: 0.8, color: hardware.steel });
+    for (const s of [-1, 1]) g.poly([13, s * 2, 20, s * 2, 20, s * 9, 13, s * 7]).fill(hardware.glass).stroke(FINE);
+    for (const y of [-5, 5]) g.poly([126, y - 2.5, 132, y - 4, 132, y + 4, 126, y + 2.5]).fill(hardware.grey).stroke(FINE);
   },
   payload: (g) => crate(g, 45, 16),
   "large-payload": (g) => crate(g, 49, 19),
@@ -109,8 +131,8 @@ const HULLS: Record<SpacecraftKind, (g: Graphics) => void> = {
 function crate(g: Graphics, to: number, half: number): void {
   carrier(g, to + 5);
   collar(g, 9);
-  block(g, 5, to, half).fill(hardware.steel).stroke({ width: 1.2, color: hardware.blanketShade });
-  g.roundRect(9, -half + 4, to - 13, half * 2 - 8, 3).fill(hardware.blanket).stroke({ width: 1, color: hardware.blanketShade });
+  block(g, 5, to, half).fill(hardware.steel).stroke(EDGE);
+  g.roundRect(9, -half + 4, to - 13, half * 2 - 8, 3).fill(hardware.blanket).stroke(FINE);
   for (const x of [15, to - 10]) g.moveTo(x, -half).lineTo(x, half);
   g.stroke({ width: 1.6, color: hardware.grey });
 }
@@ -134,11 +156,17 @@ export function drawSpacecraft(look: SpacecraftLook, berth: Berth): SpacecraftDr
   const angle = Math.atan2(berth.out[1], berth.out[0]);
   g.position.set(berth.at.x, berth.at.y);
   g.rotation = angle;
+  // Its shadow, and the edge of its hull that shows below it: down the screen, whichever way it lies.
+  const down = ([x, y]: readonly [number, number]): [number, number] => [x * Math.cos(angle) + y * Math.sin(angle), y * Math.cos(angle) - x * Math.sin(angle)];
+  const under = (at: readonly [number, number]) => new Graphics().poly(mirrored(OUTLINE[look.kind]).map((v, i) => v + down(at)[i % 2]!));
+  const shadow = under([3, 6]).fill({ color: hardware.ink, alpha: 0.3 });
+  const edge = under([0, 2.4]).fill(hardware.blanketShade).stroke(EDGE);
+  g.addChild(shadow, edge);
   const hull = new Graphics();
   HULLS[look.kind](hull);
-  for (const [x, y] of LIGHTS[look.kind]) for (const s of [-1, 1]) hull.circle(x, s * y, 1.6).fill(hardware.glass);
+  for (const [x, y] of LIGHTS[look.kind]) for (const s of [-1, 1]) hull.circle(x, s * y, 1.8).fill(hardware.glass).stroke(FINE);
   g.addChild(hull);
-  const tinted: Graphics[] = [hull];
+  const tinted: Graphics[] = [hull, edge];
   if (look.patch) {
     // Upright on screen, whichever way the spacecraft lies.
     const patch = drawPatch(look.patch, 25);
