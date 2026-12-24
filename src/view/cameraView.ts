@@ -5,8 +5,10 @@ import * as THREE from "three";
 import type { OrbitType } from "../sim";
 import { buildEarth } from "./cameraEarth";
 import type { CameraPlan } from "./cameraPlan";
-import type { CameraScene } from "./cameraScene";
+import type { Glow } from "./cameraKit";
+import { lightAt, sunward, type CameraScene } from "./cameraScene";
 import { buildStation } from "./cameraShapes";
+import { buildSky } from "./cameraSky";
 import type { EarthDetail } from "./earthPictures";
 import { earthBelow, eyeOf, FIELD_OF_VIEW, type Viewpoint } from "./viewpoint";
 
@@ -21,8 +23,12 @@ export interface CameraView {
   close(): void;
 }
 
-/** Where the sun is until the player can move it (#345): over the camera's first shoulder, with long enough shadows to show shape. */
-const SUN = new THREE.Vector3(0.62, 0.62, 0.48).normalize();
+/** Sunlight high in the sky, and through as much of Earth's air as it can come. */
+const WHITE = new THREE.Color(0xffffff);
+const LOW = new THREE.Color(0xff8a48);
+/** Light from the sky and from Earth: by day, and by the moon at night, enough to see the station by. */
+const DAY_SHINE = [new THREE.Color(0x2a3a52), new THREE.Color(0x5d86c4)] as const;
+const NIGHT_SHINE = [new THREE.Color(0x5877a8), new THREE.Color(0x35507c)] as const;
 
 /** Throws if the browser can't draw in 3D. */
 export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbit: OrbitType, detail: EarthDetail): CameraView {
@@ -34,38 +40,68 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x000000);
-  const earth = buildEarth(earthBelow(plan), SUN, orbit, detail);
+  /** The way to the sun: what lights the station, Earth and its air all read this one. */
+  const towards = new THREE.Vector3(0, 1, 0);
+  const earth = buildEarth(earthBelow(plan), towards, orbit, detail);
   scene.add(earth.group);
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, earth.reach * 1.5);
+  const sky = buildSky(earth.reach * 1.3);
+  scene.add(sky.group);
 
-  const sun = new THREE.DirectionalLight(0xffffff, 4);
+  const sun = new THREE.DirectionalLight(WHITE, 4);
   const reach = plan.radius + 2;
-  sun.position.copy(SUN).multiplyScalar(reach * 3);
   sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096);
   Object.assign(sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: reach, far: reach * 5 });
   sun.shadow.bias = -0.0005;
   sun.shadow.normalBias = 0.02;
   // Earth lights the station from underneath, and a little light finds the shade.
-  scene.add(sun, new THREE.HemisphereLight(0x2a3a52, 0x5d86c4, 1.3));
-
-  scene.add(buildStation(plan));
+  const shine = new THREE.HemisphereLight(DAY_SHINE[0], DAY_SHINE[1], 1.3);
+  const moon = new THREE.DirectionalLight(0x9dbcf0, 0);
+  moon.position.set(0.5, 0.6, 0.9);
+  const built = buildStation(plan);
+  scene.add(sun, moon, shine, built);
+  const glowing: THREE.MeshStandardMaterial[] = [];
+  built.traverse((o) => {
+    if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial && o.material.userData.glow) glowing.push(o.material);
+  });
+  /** Sets the sun and everything it lights. */
+  let lit: CameraScene["sun"] | null = null;
+  const light = (now: CameraScene): void => {
+    if (now.sun === lit) return;
+    lit = now.sun;
+    towards.set(...sunward(now.sun));
+    const { sunlight, warmth, dark } = lightAt(now);
+    sun.position.copy(towards).multiplyScalar(reach * 3);
+    sun.intensity = 4 * sunlight;
+    sun.color.lerpColors(WHITE, LOW, warmth * 0.9);
+    const faint = dark * (1 - 0.7 * sunlight);
+    shine.color.lerpColors(DAY_SHINE[0], NIGHT_SHINE[0], faint);
+    shine.groundColor.lerpColors(DAY_SHINE[1], NIGHT_SHINE[1], dark);
+    moon.intensity = 0.7 * faint;
+    for (const m of glowing) {
+      const { day, night } = m.userData.glow as Glow;
+      m.emissiveIntensity = day + (night - day) * dark;
+    }
+    // Nothing in the picture moves but the sun, so shadows are worked out only when it does.
+    renderer.shadowMap.needsUpdate = true;
+  };
 
   let closed = false;
   let last: [Viewpoint, CameraScene] | null = null;
-  // Nothing in the picture moves, so its shadows are worked out once.
   renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
   const view: CameraView = {
     show(from, now) {
       if (closed) return;
       last = [from, now];
       earth.turn(now);
+      light(now);
       const eye = eyeOf(from);
       camera.position.set(eye.x, eye.y, eye.z);
       camera.up.set(0, 1, 0);
       camera.lookAt(from.target.x, from.target.y, from.target.z);
       camera.rotateZ(-from.tilt);
+      sky.around(camera, towards);
       renderer.render(scene, camera);
     },
     resize() {

@@ -1,8 +1,8 @@
-// What Camera mode's picture is set in (#344): which place on Earth is under the station. It starts as the
-// station's real one, and the player can change it for the picture only: it's never saved. Pure: each change gives
+// What Camera mode's picture is set in: which place on Earth is under the station (#344) and where the sun is
+// (#345). It starts as things really are, and the player can change it for the picture only: it's never saved. Pure: each change gives
 // a new scene, and the drawing (cameraView.ts) only reads it.
-import { TICKS_PER_ORBIT, type OrbitType, type Station } from "../sim";
-import { GEO_LONGITUDE, orbitFrame, type Vec3 } from "./backdrop";
+import { dayTicks, TICKS_PER_ORBIT, type OrbitType, type Station } from "../sim";
+import { backdropOf, GEO_LONGITUDE, orbitFrame, SWEEP, type Vec3 } from "./backdrop";
 import type { Viewpoint } from "./viewpoint";
 
 /**
@@ -20,6 +20,14 @@ export interface CameraScene {
   earth: { up: Vec3; along: Vec3 };
   /** A named place, "here" for the station's real one, or null for anywhere else it's been turned to. */
   place: PlaceId | "here" | null;
+  sun: Sun;
+}
+
+export interface Sun {
+  /** How high it is over the station's horizon, in radians: below 0, it's low enough to set behind Earth. */
+  height: number;
+  /** Which way round it is, in radians, as the camera's is measured: 0 is down the grid, and a quarter turn is to its right. */
+  round: number;
 }
 
 export type PlaceId = keyof typeof PLACES;
@@ -55,8 +63,56 @@ function here(station: Pick<Station, "orbit" | "tick">): CameraScene["earth"] {
   return { up, along };
 }
 
-/** The scene camera mode opens on: the station's real place. */
-export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here" });
+/** The scene camera mode opens on: the station's real place and light. */
+export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station) });
+
+const DEGREE = Math.PI / 180;
+const between = (from: number, to: number, share: number) => from + (to - from) * share;
+/** 0 below `from`, 1 above `to`, and smoothly between. */
+const rising = (from: number, to: number, n: number): number => {
+  const t = Math.min(1, Math.max(0, (n - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+/** Over the camera's first shoulder, so that shadows show the station's shape. */
+const SHOULDER = 0.91;
+
+/** The sun as the game's own view has it now: high at the middle of the day, and set all through Eclipse. */
+export function sunNow({ orbit, tick }: Pick<Station, "orbit" | "tick">): Sun {
+  const { earth, night } = backdropOf(orbit, tick);
+  // In geostationary orbit it goes round Earth's disc once a day, lighting half of it.
+  if (earth.kind === "disc") return { height: Math.asin(0.12), round: wholeTurn(Math.atan2(cos(earth.sunAngle), sin(earth.sunAngle))) };
+  const progress = (tick % TICKS_PER_ORBIT) / TICKS_PER_ORBIT;
+  const day = dayTicks({ orbit }) / TICKS_PER_ORBIT;
+  // By the time the view is all night, it's well behind Earth.
+  const [low, set] = [8 * DEGREE, -36 * DEGREE];
+  if (progress < day) return { height: low + 52 * DEGREE * sin((Math.PI * progress) / day), round: SHOULDER };
+  if (night < 1) return { height: between(low, set, night), round: SHOULDER };
+  return { height: set - 20 * DEGREE * sin((Math.PI * (progress - day - SWEEP)) / (1 - day - 2 * SWEEP)), round: SHOULDER };
+}
+
+/** How far below level Earth's edge is, seen from the station: where the sun sets. */
+export const dipOf = (orbit: OrbitType): number => Math.acos(EARTH[orbit].radius / (EARTH[orbit].radius + EARTH[orbit].down));
+
+export type Mood = "now" | "midday" | "sunrise" | "night";
+/** The sun for a mood, for a camera looking from `round`. */
+export function litFor(mood: Mood, station: Pick<Station, "orbit" | "tick">, round: number): Sun {
+  if (mood === "now") return sunNow(station);
+  if (mood === "midday") return { height: 55 * DEGREE, round: SHOULDER };
+  const far = station.orbit === "GEO";
+  // Coming up from behind Earth: to the left, so that it lights the station from the side.
+  if (mood === "sunrise") return { height: far ? 5 * DEGREE - dipOf("GEO") : -12 * DEGREE, round: wholeTurn(round + Math.PI + (far ? -0.5 : 1.2)) };
+  return { height: far ? -Math.PI / 2 : -52 * DEGREE, round: SHOULDER };
+}
+const wholeTurn = (angle: number): number => ((angle % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+
+/** The way to the sun: x across the grid, y up, z down it. */
+export const sunward = ({ height, round }: Sun): Vec3 => [cos(height) * sin(round), sin(height), cos(height) * cos(round)];
+
+/** The light at the station: how much of the sun gets past Earth, how warm its air makes it, and how dark the ground below is; each 0 to 1. */
+export function lightAt({ orbit, sun }: Pick<CameraScene, "orbit" | "sun">): { sunlight: number; warmth: number; dark: number } {
+  const clear = sun.height + dipOf(orbit);
+  return { sunlight: rising(-1 * DEGREE, 6 * DEGREE, clear), warmth: 1 - rising(0, 50 * DEGREE, clear), dark: 1 - rising(-5 * DEGREE, 25 * DEGREE, orbit === "GEO" ? clear : sun.height) };
+}
 
 /** How far down the picture a named place comes, from its middle, in radians: under the station, not behind it. */
 const UNDER = 0.2;

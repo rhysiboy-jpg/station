@@ -3,7 +3,7 @@
 // nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
 import type { Station } from "../sim";
 import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
-import { earthTurned, firstScene, PLACES, wentTo, type CameraScene, type PlaceId } from "../view/cameraScene";
+import { earthTurned, firstScene, litFor, PLACES, wentTo, type CameraScene, type Mood, type PlaceId } from "../view/cameraScene";
 import type { CameraView } from "../view/cameraView";
 import type { EarthDetail } from "../view/earthPictures";
 import { firstView, lookedRound, moved, tilted, zoomed, type Viewpoint } from "../view/viewpoint";
@@ -87,6 +87,8 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const place = document.getElementById("camera-place") as HTMLSelectElement;
   const drags = document.getElementById("camera-drag") as HTMLSelectElement;
   place.append(new Option("Where your station is", "here"), ...Object.entries(PLACES).map(([id, { name }]) => new Option(name, id)), new Option("Somewhere else", ""));
+  /** What a slider shows and sets: degrees, for the player. */
+  const sliders = { height: document.getElementById("camera-sun-height") as HTMLInputElement, round: document.getElementById("camera-sun-round") as HTMLInputElement };
   // Chosen by turning Earth, never from the list.
   place.options[place.options.length - 1]!.hidden = true;
   let open: { station: Station; plan: CameraPlan; at: Viewpoint; scene: CameraScene; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
@@ -106,10 +108,15 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     open.at = move(open.at, open.plan);
     draw();
   };
+  /** Shows the scene's settings in the panel. */
+  const settle = ({ place: named, sun }: CameraScene): void => {
+    place.value = named ?? "";
+    for (const key of ["height", "round"] as const) sliders[key].value = String(Math.round((sun[key] * 180) / Math.PI));
+  };
   const turn = (change: Turn): void => {
     if (!open) return;
     open.scene = change(open.scene, open.at);
-    place.value = open.scene.place ?? "";
+    settle(open.scene);
     draw();
   };
   /** Does what a button or key is for; false if it's for nothing. */
@@ -135,7 +142,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     layer.prepend(canvas);
     const mine = { station, plan, at: firstView(plan, station.orbit), scene: firstScene(station), view: null as CameraView | null, canvas };
     open = mine;
-    place.value = "here";
+    settle(mine.scene);
     drags.value = "camera";
     loading.textContent = "Loading camera mode…";
     loading.hidden = false;
@@ -179,12 +186,16 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     const id = (e.target as Element).closest<HTMLButtonElement>("[data-camera]")?.dataset.camera;
     if (id === "close") close();
     else act(id);
+    const mood = (e.target as Element).closest<HTMLButtonElement>("[data-light]")?.dataset.light as Mood | undefined;
+    if (mood && open) turn((s, v) => ({ ...s, sun: litFor(mood, open!.station, v.round) }));
   });
 
   place.addEventListener("change", () => {
     const { station } = open ?? {};
     if (station && place.value) turn((s, v) => wentTo(s, place.value as PlaceId | "here", station, v));
   });
+
+  for (const key of ["height", "round"] as const) sliders[key].addEventListener("input", () => turn((s) => ({ ...s, sun: { ...s.sun, [key]: (Number(sliders[key].value) * Math.PI) / 180 } })));
 
   // The game's own keys rest while it's open: this hears every key first.
   window.addEventListener(

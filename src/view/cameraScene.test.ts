@@ -1,8 +1,8 @@
 // Camera mode's scene (#344): it opens as things really are, and each control does what it says.
 import { describe, expect, it } from "vitest";
-import { TICKS_PER_ORBIT } from "../sim";
-import { GEO_LONGITUDE, orbitFrame, type Vec3 } from "./backdrop";
-import { aheadOf, crossOf, earthTurned, firstScene, placeBelow, PLACES, wentTo, type PlaceId } from "./cameraScene";
+import { dayTicks, TICKS_PER_ORBIT } from "../sim";
+import { backdropOf, GEO_LONGITUDE, orbitFrame, type Vec3 } from "./backdrop";
+import { aheadOf, crossOf, dipOf, earthTurned, firstScene, lightAt, litFor, placeBelow, PLACES, sunNow, sunward, wentTo, type PlaceId } from "./cameraScene";
 
 const low = { orbit: "LEO", tick: 4321 } as const;
 const geo = { orbit: "GEO", tick: 4321 } as const;
@@ -69,5 +69,43 @@ describe("which place is below (#344)", () => {
   it("turns a far-off Earth further for the same drag", () => {
     const moved = (s: typeof low | typeof geo) => Math.acos(dot(firstScene(s).earth.up, earthTurned(firstScene(s), 0.1, 0, 0).earth.up));
     expect(moved(geo)).toBeGreaterThan(moved(low) * 5);
+  });
+});
+
+describe("the sun (#345)", () => {
+  const at = (tick: number) => ({ orbit: "LEO", tick }) as const;
+  const light = (tick: number) => lightAt(firstScene(at(tick)));
+
+  it("opens in the station's real light: sunlit all day, and dark once the view is all night", () => {
+    for (let tick = 0; tick < TICKS_PER_ORBIT; tick += 10) {
+      const { sunlight, dark } = light(tick);
+      if (tick < dayTicks({ orbit: "LEO" })) expect(sunlight, `tick ${tick}`).toBe(1);
+      if (backdropOf("LEO", tick).night === 1) {
+        expect(sunlight, `tick ${tick}`).toBe(0);
+        expect(dark, `tick ${tick}`).toBe(1);
+      }
+    }
+  });
+
+  it("moves smoothly through the orbit, and round to its start again", () => {
+    for (let tick = 0; tick < TICKS_PER_ORBIT; tick++) expect(Math.abs(sunNow(at(tick + 1)).height - sunNow(at(tick)).height), `tick ${tick}`).toBeLessThan(0.04);
+  });
+
+  it("goes round once a day in geostationary orbit, and never sets", () => {
+    for (let tick = 0; tick < TICKS_PER_ORBIT; tick += 50) expect(lightAt(firstScene({ orbit: "GEO", tick })).sunlight).toBe(1);
+    const [morning, evening] = [0, TICKS_PER_ORBIT / 2].map((tick) => sunward(sunNow({ orbit: "GEO", tick })));
+    expect(dot(morning!, evening!)).toBeLessThan(-0.9);
+  });
+
+  it.each(["LEO", "GEO"] as const)("each mood in %s is what it says", (orbit) => {
+    const station = { orbit, tick: 100 };
+    const mood = (m: Parameters<typeof litFor>[0]) => ({ orbit, sun: litFor(m, station, 1) });
+    expect(lightAt(mood("midday"))).toMatchObject({ sunlight: 1, dark: 0 });
+    expect(lightAt(mood("sunrise")).sunlight).toBeGreaterThan(0.5);
+    expect(lightAt(mood("sunrise")).warmth).toBeGreaterThan(0.3);
+    expect(lightAt(mood("night"))).toEqual({ sunlight: 0, warmth: 1, dark: 1 });
+    expect(mood("now").sun).toEqual(sunNow(station));
+    // The sun is behind Earth exactly when it's lower than Earth's edge.
+    expect(mood("night").sun.height).toBeLessThan(-dipOf(orbit));
   });
 });

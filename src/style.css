@@ -878,3 +878,5 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .camera-panel h3 { margin: 12px 0 6px; font-size: 12px; }
 .camera-choice { display: grid; grid-template-columns: 68px 1fr; gap: 4px; align-items: center; margin: 4px 0; font-size: 12px; }
 .camera-choice select, .camera-choice input { min-width: 0; width: 100%; }
+.camera-moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; }
+.camera-moods button { display: block; text-align: center; padding: 4px 0; font-size: 11px; }

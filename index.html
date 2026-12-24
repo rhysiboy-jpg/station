@@ -341,6 +341,15 @@
           <button type="button" data-camera="earth-down" aria-label="Turn Earth nearer" title="K">↓</button>
         </div>
         <label class="camera-choice">Dragging <select id="camera-drag"><option value="camera">Looks round</option><option value="earth">Turns Earth</option></select></label>
+        <h3>Sun</h3>
+        <div class="camera-moods" role="group" aria-label="Light">
+          <button type="button" data-light="now" title="As it is at your station">Now</button>
+          <button type="button" data-light="midday">Midday</button>
+          <button type="button" data-light="sunrise">Sunrise</button>
+          <button type="button" data-light="night">Night</button>
+        </div>
+        <label class="camera-choice">Height <input type="range" id="camera-sun-height" min="-90" max="90" step="1"></label>
+        <label class="camera-choice">Direction <input type="range" id="camera-sun-round" min="0" max="360" step="1"></label>
         <div class="list">
           <button type="button" data-camera="reset">Reset the camera <kbd>R</kbd></button>
           <button type="button" data-camera="close">Back to the game <kbd>Esc</kbd></button>

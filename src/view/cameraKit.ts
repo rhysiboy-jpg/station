@@ -16,8 +16,13 @@ const INK = 0.018;
 /** Pixels a unit in the hulls' pictures, and the most across one: the ring's is very long. */
 const SKIN = 340;
 const SKIN_MOST = 4096;
-/** How much light a lit window gives by day. */
-const GLOW = 0.55;
+/** How brightly something glows by day and by night: cameraView.ts sets it as the sun moves. */
+export interface Glow {
+  day: number;
+  night: number;
+}
+const DAY_GLOW = 0.55;
+const WINDOW: Glow = { day: DAY_GLOW, night: 1.5 };
 
 /** Lays a shape built along y along the module's depth. */
 export const ALONG_Z = new THREE.Matrix4().makeRotationX(PI / 2);
@@ -108,7 +113,7 @@ export function materials() {
     plain: (color: number) => once(`plain:${color}`, () => solid(color)),
     metal: (color: number) => once(`metal:${color}`, () => solid(color, 0.45, 0.35)),
     light: (color: number, lit: boolean) =>
-      once(`light:${color}:${lit}`, () => new THREE.MeshStandardMaterial({ color: lit ? color : hardware.glass, emissive: lit ? color : 0x000000, emissiveIntensity: GLOW, roughness: 0.3 })),
+      once(`light:${color}:${lit}`, () => new THREE.MeshStandardMaterial({ color: lit ? color : hardware.glass, emissive: lit ? color : 0x000000, emissiveIntensity: DAY_GLOW, roughness: 0.3, userData: lit ? { glow: WINDOW } : {} })),
     /** A hull's cloth, `around` by `along` units, with its band and windows: `windows` as shares of each. */
     skin: (m: ModulePart, around: number, along: number, band: [number, number] | null, windows: [number, number][], size: number) =>
       once(`skin:${m.type}:${m.lit}`, () => {
@@ -158,7 +163,7 @@ export function materials() {
           ring(r, css(m.lit ? m.colours.light : hardware.glass));
           if (m.lit) ring(r, css(m.colours.light), glow);
         }
-        return new THREE.MeshStandardMaterial({ map: picture(c), emissiveMap: picture(e), emissive: 0xffffff, emissiveIntensity: GLOW, roughness: 0.7 });
+        return new THREE.MeshStandardMaterial({ map: picture(c), emissiveMap: picture(e), emissive: 0xffffff, emissiveIntensity: DAY_GLOW, roughness: 0.7, userData: m.lit ? { glow: WINDOW } : {} });
       }),
     /** Solar cells, `across` by `along` of them, in fine silver lines. */
     cells: (across: number, along: number) =>
@@ -179,7 +184,7 @@ export function materials() {
     /** A radiator's white face, glowing with the heat it dumps, 0 to 1. */
     warm: (color: number, glow: number) => {
       const step = Math.round(glow * 8) / 8;
-      return once(`warm:${color}:${step}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: hardware.radiatorGlow, emissiveIntensity: step * 0.5 }));
+      return once(`warm:${color}:${step}`, () => new THREE.MeshStandardMaterial({ color, roughness: 0.5, emissive: hardware.radiatorGlow, emissiveIntensity: step * 0.5, userData: { glow: { day: step * 0.5, night: step * 0.12 } satisfies Glow } }));
     },
     /** A module's badge, turned this many quarters clockwise. */
     badge: (type: ModuleTypeId, quarters: number) =>

@@ -112,6 +112,20 @@ test("Earth can be sent to a place, dragged, and brought back", async ({ page })
   expect(await shot(page)).toBe(first);
 });
 
+test("the sun can be set, by a mood or by hand, and put back", async ({ page }) => {
+  await open(page);
+  const first = await shot(page);
+  const height = camera(page).getByLabel("Height");
+  const real = await height.inputValue();
+  for (const mood of ["Midday", "Sunrise", "Night"]) expect(await changes(page, () => camera(page).getByRole("button", { name: mood }).click()), mood).toBe(true);
+  expect(Number(await height.inputValue())).toBeLessThan(-30);
+  expect(await changes(page, () => height.fill("30"))).toBe(true);
+  expect(await changes(page, () => camera(page).getByLabel("Direction").fill("200"))).toBe(true);
+  await camera(page).getByRole("button", { name: "Now", exact: true }).click();
+  await expect(height).toHaveValue(real);
+  expect(await shot(page)).toBe(first);
+});
+
 test.describe("with Earth already behind the station", () => {
   test.use({ look: "illustrated" });
   test("it uses the pictures the game has, at the Earth detail chosen", async ({ page }) => {
