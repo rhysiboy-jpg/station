@@ -260,7 +260,7 @@ test("spacecraft are closed hulls that fly in to dock and off again, and the sta
     await page.mouse.move(5, 450);
     await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   };
-  // On the ship's hull, off its name, in the second cell out from its port; and on the capsule's patch, off its symbol.
+  // On the ship's hull, off its name, in the second cell out from its port; and on the spacecraft's patch, off its symbol.
   const hull = () => pixelAt(page, 2, 0, -10, 8);
   const patch = () => pixelAt(page, -1, 0, -19, 6);
 

@@ -31,7 +31,7 @@ import { refuse, type ContractResult } from "./contractResult";
 import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
-import { hostArrival, hostedModule, hostWaitOrbits, sendGuestsHome, waitForLaunch, type HostRun, type LaunchHold } from "./hosting";
+import { hostArrival, hostedModule, hostWaitOrbits, sendHostedHome, waitForLaunch, type HostRun, type LaunchHold } from "./hosting";
 import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
@@ -61,13 +61,13 @@ export interface ContractRun {
   complication?: ComplicationState;
   /** A hold has lapsed at least once, which loses a reliability bonus (#145). */
   lapsed?: true;
-  /** A Host contract's guests: on their way, waiting for a port, or staying (#147). */
+  /** A Host contract's visitors or payload: on their way, waiting for a port, or staying (#147). */
   host?: HostRun;
   /** A Retainer's lapses so far: holds broken past their grace (#149). */
   retainer?: { lapses: number };
 }
 
-/** Where a Host contract's guests are, and how their stay is going (#147). */
+/** Where a Host contract's visitors or payload are, and how their stay is going (#147). */
 export interface HostProgress {
   kind: "payload" | "visitors";
   /** Coming on the sponsor's launch; waiting in the dock queue; docking; docked and staying; or leaving. */
@@ -140,8 +140,8 @@ export interface ContractOutcome {
   publicInterest: number;
 }
 
-/** Whether a Host contract's guests are docked and joined, so their holds are judged and their stay counts. */
-const guestsAboard = (station: Station, run: ContractRun) => {
+/** Whether a Host contract's visitors or payload are docked and joined, so their holds are judged and their stay counts. */
+const hostedAboard = (station: Station, run: ContractRun) => {
   const m = hostedModule(station, run.id);
   return m !== undefined && !m.attachment;
 };
@@ -166,8 +166,8 @@ function hostProgress(station: Station, run: ContractRun, power: PowerReport): H
 
 export function contractProgress(station: Station, run: ContractRun, power: PowerReport): ContractProgress {
   const contract = run.contract;
-  // A Host contract's holds wait for its guests: nothing is judged until they've docked.
-  const waiting = contract.host !== undefined && !guestsAboard(station, run);
+  // A Host contract's holds wait for its visitors or payload: nothing is judged until they've docked.
+  const waiting = contract.host !== undefined && !hostedAboard(station, run);
   const host = hostedModule(station, run.id)?.id;
   return {
     id: run.id,
@@ -186,7 +186,7 @@ export function contractProgress(station: Station, run: ContractRun, power: Powe
       : null,
     holds: contract.holds.map((hold, i) => {
       const reading = contractHoldReading(station, run.id, hold, power);
-      // A Build contract's holds are targets, never broken; a Host contract's wait for its guests.
+      // A Build contract's holds are targets, never broken; a Host contract's wait for its visitors or payload.
       const unjudged = reading.met || contract.work === "build" || waiting;
       return {
         kind: hold.kind,
@@ -246,7 +246,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     ...(offer.contract.experiment
       ? { experiment: { rack: null, runTicks: 0, goodTicks: 0, progressTicks: 0, sending: null } }
       : {}),
-    // Its sponsor launches its guests, free, at the next window (#147).
+    // Its sponsor launches its visitors or payload, free, at the next window (#147).
     ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick, launchWindowOrbits(station)), stayed: 0 } } : {}),
   };
   // Its sponsor's launch waits if launches are held now (#314).
@@ -302,8 +302,8 @@ export function abandonContract(station: Station, contractId: number): ContractR
   const ending: EndedContract = free
     ? { text: `${run.contract.sponsor}: the retainer “${run.contract.title}” has ended, as agreed.`, money: 0, publicInterest: 0, contract: run.contract, met: true, runId: run.id }
     : { ...missed(run.contract, "abandoned"), contract: run.contract, met: false, runId: run.id, ...(underScrutiny(c, run.contract.sponsor) ? { keepStanding: true } : {}) };
-  // Its guests, if it's hosting any, go home; a programme's step ends the programme.
-  const ended = sendGuestsHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
+  // Its visitors or payload, if it's hosting any, go home; a programme's step ends the programme.
+  const ended = sendHostedHome({ ...station, campaign: endContract(left, ending, station.tick) }, [run.id]);
   const stepped = run.contract.programme ? afterSteps(ended, [ending], capabilityOf(ended)) : ended;
   return { ok: true, station: run.contract.breakthrough ? afterBreakthroughs(stepped, [ending]) : stepped };
 }
@@ -514,9 +514,9 @@ export function judgeContracts(
       continue;
     }
     if (contract.host && run.host) {
-      // A Host contract (#147): judged only while its guests are docked, until their stay is done.
+      // A Host contract (#147): judged only while its visitors or payload are docked, until their stay is done.
       const who = contract.host.kind === "visitors" ? "the visitors" : "the payload";
-      if (!guestsAboard(before, run)) {
+      if (!hostedAboard(before, run)) {
         if (timeUp) finish(false, `${who} never docked for their stay`);
         else running.push(run);
         continue;

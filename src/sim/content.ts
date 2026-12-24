@@ -847,7 +847,7 @@ export const DEBRIS = {
  * ahead, then `passes` passes `gapOrbits` apart, each `passOrbits` long with
  * a seeded `strikes.min` to `strikes.max` strikes. Mission control's news grows
  * more urgent at `newsAtOrbits` left; each pass is warned `warningOrbits`
- * ahead, offering Shelter. The ISS sheltered in its capsules for the 2021
+ * ahead, offering Shelter. The ISS sheltered in its spacecraft for the 2021
  * debris cloud, for a few passes about 1½ hours apart.
  */
 export const CROSSING = {
@@ -1717,7 +1717,7 @@ export const PUBLIC_INTEREST_EVENTS: Record<PublicInterestEvent, { change: numbe
 // exist, rounded: launch prices are what a cargo service charges per flight;
 // part prices are the hardware, not the ride.
 
-export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier" | "crew-capsule";
+export type LaunchVehicleId = "light-cargo" | "medium-cargo" | "module-carrier" | "crew-carrier";
 
 export interface LaunchVehicle {
   name: string;
@@ -1741,7 +1741,7 @@ export const LAUNCH_VEHICLES: Record<LaunchVehicleId, LaunchVehicle> = {
   /** A heavy rocket that delivers one module, which then docks itself. */
   "module-carrier": { name: "Module carrier", massLimit: 16000, price: 110, seats: 0, carriesModule: true, maker: "talon" },
   /** Like Crew Dragon: up to 4 crew and a little cargo. It stays docked as their escape vehicle. */
-  "crew-capsule": { name: "Crew vehicle", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
+  "crew-carrier": { name: "Crew vehicle", massLimit: 300, price: 70, seats: 4, carriesModule: false, maker: "neutral" },
 };
 
 export interface LaunchSite {
@@ -1760,7 +1760,7 @@ export const LAUNCH_SITES: Record<LaunchVehicleId, LaunchSite> = {
   /** Baikonur, Kazakhstan. */
   "module-carrier": { name: "Baikonur", latitude: 45.96, longitude: 63.31 },
   /** Like Crew Dragon: Cape Canaveral, Florida. */
-  "crew-capsule": { name: "Cape Canaveral", latitude: 28.56, longitude: -80.58 },
+  "crew-carrier": { name: "Cape Canaveral", latitude: 28.56, longitude: -80.58 },
 };
 
 /** A module flies itself in and docks over about a quarter orbit. */
@@ -2052,7 +2052,7 @@ export interface Contract {
   fromChapter?: number;
   /** Offered once, on the fresh board that opens this chapter, and never drawn otherwise (#204). */
   opens?: number;
-  /** A Host contract's guests: a payload or visitors, and how long they stay (#147). */
+  /** What a Host contract brings: a payload or visitors, and how long they stay (#147). */
   host?: HostTerms;
   /**
    * A Retainer (#149): no end date, paying `perOrbit` each orbit while its
@@ -2072,7 +2072,7 @@ export interface Contract {
 
 /**
  * What a Host contract brings aboard, launched free by its sponsor: a
- * Visiting payload, or Visitors in their own capsule (with a wish, worth a
+ * Visiting payload, or Visitors in their own spacecraft (with a wish, worth a
  * bonus if it's met at the end of their stay). They stay `stay` orbits once
  * docked; the contract's length adds `HOSTING.slackOrbits` to that.
  */

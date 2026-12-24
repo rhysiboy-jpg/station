@@ -125,6 +125,22 @@ export function loadStation(text: string): LoadResult {
   }
 }
 
+/**
+ * What two things were called in saves before #322, and their names now: a crew decision's new vehicle, and the crew's
+ * launch vehicle.
+ */
+const FORMER_NEW_VEHICLE = "capsuleId";
+const FORMER_CREW_CARRIER = "crew-capsule";
+
+/** Reads a saved crew decision, whichever name its new vehicle was saved under. */
+function withNewVehicle(fields: Parameters<typeof shape<Campaign["decisions"][number]>>[0]): Reader<Campaign["decisions"][number]> {
+  const read = shape<Campaign["decisions"][number]>(fields);
+  return (value, field) => {
+    const { [FORMER_NEW_VEHICLE]: former, ...d } = object(value, field);
+    return read(former === undefined ? d : { ...d, newVehicleId: former }, field);
+  };
+}
+
 function readFile(file: unknown): Station {
   const top = object(file, "file");
   if (top.game !== GAME) fail("That isn't a station file from this game.");
@@ -227,7 +243,7 @@ function readModule(value: unknown, index: number): PlacedModule {
     hardpoints: mounts("hardpoints", moduleType.hardpoints.length, "external"),
     crew: wholeNumber(m.crew, `modules.${index}.crew`),
     ...(m.attachment === undefined ? {} : { attachment: readAttachment(m.attachment, `modules.${index}.attachment`) }),
-    // A Host contract's payload or visitors' capsule (#147); older saves have none.
+    // A Host contract's payload or visitors' spacecraft (#147); older saves have none.
     ...(m.hostFor === undefined ? {} : { hostFor: wholeNumber(m.hostFor, `modules.${index}.hostFor`) }),
     ...(m.visitors === undefined ? {} : { visitors: wholeNumber(m.visitors, `modules.${index}.visitors`) }),
     // Crew roles (#172); older saves and the sandbox have none.
@@ -247,7 +263,7 @@ function readAttachment(value: unknown, field: string): Attachment {
 }
 
 /**
- * Crew a crew rotation will send home (#212): while its capsule docks and the handover runs, old and new
+ * Crew a crew rotation will send home (#212): while its spacecraft docks and the handover runs, old and new
  * crew are both aboard, so for that time there can be more crew than beds.
  */
 function rotatingOut(station: Station): number {
@@ -365,7 +381,7 @@ const CAMPAIGN: Fields<Campaign> = {
         scientists: optional(wholeNumber),
         cargo: optional(readCargoAt),
         rotation: flag,
-        // Host contracts' guests (#147); older saves have none.
+        // Host contracts' visitors and payloads (#147); older saves have none.
         hostFor: optional(wholeNumber),
         visitors: optional(wholeNumber),
         // A kept module to re-berth (#148).
@@ -398,9 +414,9 @@ const CAMPAIGN: Fields<Campaign> = {
   // Campaigns saved before crew decisions have none waiting.
   decisions: absentAs(
     list(
-      shape<Campaign["decisions"][number]>({
+      withNewVehicle({
         id: wholeNumber,
-        capsuleId: wholeNumber,
+        newVehicleId: wholeNumber,
         rotation: optional(shape<NonNullable<Campaign["decisions"][number]["rotation"]>>({ crew: wholeNumber, handoverUntil: wholeNumber, leaving: nullable(wholeNumber), goingHome: optional(list(wholeNumber)) })),
       }),
     ),
@@ -776,7 +792,7 @@ function readProgrammeStep(value: unknown, field: string): { id: ProgrammeId; st
   return { id, step };
 }
 
-/** A Host contract's guests: a payload, or visitors with a wish (#147). */
+/** What a Host contract brings: a payload, or visitors with a wish (#147). */
 function readHost(value: unknown, field: string): HostTerms {
   const h = object(value, field);
   const stay = wholeNumber(h.stay, `${field}.stay`);
@@ -891,7 +907,7 @@ function readContractRun(value: unknown, field: string): ContractRun {
   };
 }
 
-/** A Host contract's guests on their way, waiting or staying (#147). */
+/** A Host contract's visitors or payload on their way, waiting or staying (#147). */
 function readHostRun(value: unknown, field: string): HostRun {
   const h = object(value, field);
   return {
@@ -989,11 +1005,12 @@ function moduleTypeOf(value: unknown, field: string): ModuleTypeId {
 
 function readLaunch(value: unknown, field: string): LaunchOrder {
   const l = object(value, field);
-  if (!names(LAUNCH_VEHICLES, l.vehicle)) fail(`Part of the save is broken: ${field}.vehicle isn't a launch vehicle.`);
+  const vehicle = l.vehicle === FORMER_CREW_CARRIER ? "crew-carrier" : l.vehicle;
+  if (!names(LAUNCH_VEHICLES, vehicle)) fail(`Part of the save is broken: ${field}.vehicle isn't a launch vehicle.`);
   const m = object(l.manifest, `${field}.manifest`);
   return {
     id: wholeNumber(l.id, `${field}.id`),
-    vehicle: l.vehicle as LaunchVehicleId,
+    vehicle: vehicle as LaunchVehicleId,
     window: wholeNumber(l.window, `${field}.window`),
     manifest: {
       equipment: readEquipmentCounts(m.equipment, `${field}.manifest.equipment`),

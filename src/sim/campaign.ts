@@ -49,7 +49,7 @@ import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, 
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
-import { holdSponsorLaunches, sendGuestsHome, sponsorArrivals } from "./hosting";
+import { holdSponsorLaunches, sendHostedHome, sponsorArrivals } from "./hosting";
 import { stepScrubs } from "./scrubs";
 import { tidyCrew, type CrewMember } from "./crewRecords";
 import { stepFatigue } from "./fatigue";
@@ -160,7 +160,7 @@ export interface CampaignState {
   /** How recent contracts ended, newest last, for their outcome notices. */
   outcomes: ContractOutcome[];
   nextOutcomeId: number;
-  /** Crew capsules docked beside an older escape vehicle, waiting for the player: keep it, or send it home. */
+  /** Crew spacecraft docked beside an older escape vehicle, waiting for the player: keep it, or send it home. */
   decisions: CrewDecision[];
   nextDecisionId: number;
   /** The chapter being played, from 1. Past the last chapter, play carries on. */
@@ -266,7 +266,7 @@ export interface CampaignRecord {
 
 /**
  * A Decision waiting for the player: where a spacecraft docks (by arrival),
- * whether an old crew capsule goes home (by crew decision), or whether to take
+ * whether an old crew spacecraft goes home (by crew decision), or whether to take
  * a complication's new terms (by contract).
  */
 export interface Decision {
@@ -387,7 +387,7 @@ const operatingCostFor = (station: Station) => {
 };
 
 /** Seats in the escape vehicles among these modules. */
-/** Escape seats for crew: a visitors' capsule's seats are theirs (#147, #218). */
+/** Escape seats for crew: a visitors' spacecraft's seats are theirs (#147, #218). */
 export const seatsOf = escapeSeatsOf;
 /** A sponsor met (#145): its tier, leaning and standing. */
 export interface SponsorReport extends Leaning {
@@ -470,8 +470,8 @@ export function campaignOf(station: Station, power?: PowerReport): CampaignRepor
     waiting: waitingDecisions(station),
     decisions: c.decisions.map((d) => ({
       ...d,
-      // A visitors' capsule is theirs, never the station's to send home (#218).
-      oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment && m.hostFor === undefined).map((m) => m.id),
+      // A visitors' spacecraft is theirs, never the station's to send home (#218).
+      oldVehicles: station.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.newVehicleId && !m.attachment && m.hostFor === undefined).map((m) => m.id),
     })),
     chapter: c.chapter,
     chapterTitle: chapterOf(c.chapter)?.title ?? null,
@@ -668,9 +668,9 @@ const contracts: Stage = (station, { before, after, power }) => {
   // A retainer's pay for the orbit (#149), as a contract payout.
   for (const p of judged.paid) ending = moneyMoved(ending, { source: "payout", amount: p.money, title: p.title });
   for (const end of judged.ended) ending = endContract(ending, end, after.tick);
-  // Host contracts' guests go home when they end (#147); a programme's step brings the next, or ends it (#149).
+  // Host contracts' visitors and payloads go home when they end (#147); a programme's step brings the next, or ends it (#149).
   const hosts = judged.ended.flatMap((e) => (e.contract.host && e.runId !== undefined ? [e.runId] : []));
-  const ended = sendGuestsHome({ ...station, campaign: ending }, hosts);
+  const ended = sendHostedHome({ ...station, campaign: ending }, hosts);
   const stepped = judged.ended.some((e) => e.contract.programme) ? afterSteps(ended, judged.ended, capabilityOf(ended)) : ended;
   // A Breakthrough programme's step brings the next, a Breakthrough, or a rest (#174).
   const programmes = judged.ended.some((e) => e.contract.breakthrough) ? afterBreakthroughs(stepped, judged.ended) : stepped;
@@ -687,10 +687,10 @@ const board: Stage = (before, { after }) => {
 
 /**
  * Launches arriving wait in the dock queue, their cargo aboard: a crew launch
- * as a crew capsule, a module on its carrier, and any other cargo as a cargo ship.
+ * as a crew spacecraft, a module on its carrier, and any other cargo as a cargo ship.
  */
 const arrivals: Stage = (before, { after }) => {
-  // Host contracts' guests, on their sponsors' launches (#147).
+  // Host contracts' visitors and payloads, on their sponsors' launches (#147).
   const sponsored = sponsorArrivals(before);
   const station = withNewsAt(sponsored.station, sponsored.news);
   const c = campaignOfStation(station);

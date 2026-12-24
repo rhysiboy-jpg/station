@@ -10,9 +10,9 @@ describe("the cheapest vehicle that fits", () => {
     expect(cheapestVehicle(manifest({ food: 4000 }))).toEqual({ ok: true, vehicle: "medium-cargo" });
   });
 
-  it("crew: the crew capsule", () => {
-    expect(cheapestVehicle(manifest({ crew: 2 }))).toEqual({ ok: true, vehicle: "crew-capsule" });
-    expect(cheapestVehicle(manifest({ crew: 2, food: 100 }))).toEqual({ ok: true, vehicle: "crew-capsule" });
+  it("crew: the crew spacecraft", () => {
+    expect(cheapestVehicle(manifest({ crew: 2 }))).toEqual({ ok: true, vehicle: "crew-carrier" });
+    expect(cheapestVehicle(manifest({ crew: 2, food: 100 }))).toEqual({ ok: true, vehicle: "crew-carrier" });
   });
 
   it("a module: the module carrier, with equipment too if it fits", () => {
@@ -44,8 +44,8 @@ describe("the cheapest vehicle that fits", () => {
   it("says why each vehicle can't carry a manifest", () => {
     const lab = manifest({ module: "lab" });
     expect(vehicleCannotCarry("light-cargo", lab)?.reason).toBe("no-module-room");
-    expect(vehicleCannotCarry("crew-capsule", manifest({ crew: 5 }))?.message).toBe("A crew vehicle seats 4.");
-    expect(vehicleCannotCarry("crew-capsule", manifest({ food: 10 }))?.message).toBe("A crew vehicle flies with crew aboard.");
+    expect(vehicleCannotCarry("crew-carrier", manifest({ crew: 5 }))?.message).toBe("A crew vehicle seats 4.");
+    expect(vehicleCannotCarry("crew-carrier", manifest({ food: 10 }))?.message).toBe("A crew vehicle flies with crew aboard.");
     expect(vehicleCannotCarry("light-cargo", manifest({ food: 3500 }))?.reason).toBe("too-heavy");
     expect(vehicleCannotCarry("module-carrier", lab)).toBeNull();
   });

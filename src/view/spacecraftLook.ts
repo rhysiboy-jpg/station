@@ -19,7 +19,7 @@ export type SpacecraftKind =
 
 export interface SpacecraftLook {
   kind: SpacecraftKind;
-  /** The mission's patch, on the station's own capsules. */
+  /** The mission's patch, on the station's own spacecraft. */
   patch?: MissionPatch;
   /** It's about to undock: its lights blink. */
   leaving: boolean;

@@ -207,15 +207,15 @@ describe("ports of two kinds", () => {
   });
 
   it("docks spacecraft only at docking ports", () => {
-    const capsule = arrived("crew-vehicle");
+    const spacecraft = arrived("crew-vehicle");
     // Facing up at the life support module's south port: a module port.
-    expect(applyCommand(capsule, { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 270 })).toMatchObject({
+    expect(applyCommand(spacecraft, { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 270 })).toMatchObject({
       ok: false,
       reason: "wrong-port",
       message: expect.stringMatching(/only at docking ports/),
     });
     // Facing west at the hub's east docking port.
-    expect(applyCommand(capsule, { type: "dock", arrivalId: 1, position: { x: 1, y: 0 }, rotation: 180 })).toMatchObject({ ok: true });
+    expect(applyCommand(spacecraft, { type: "dock", arrivalId: 1, position: { x: 1, y: 0 }, rotation: 180 })).toMatchObject({ ok: true });
   });
 
   it("joins modules only at module ports", () => {
@@ -367,7 +367,7 @@ describe("a cargo ship", () => {
   });
 });
 
-describe("a crew capsule's cargo", () => {
+describe("a crew spacecraft's cargo", () => {
   it("goes to the hold, equipment and all, when it has docked", () => {
     const base = createCampaign(1);
     const station: Station = {
@@ -467,7 +467,7 @@ describe("when docking ports run out", () => {
     expect(dockingPortsFreeAt(createCampaign(1), 0)).toBe(1);
     // A rotation's old escape vehicle goes home once the handover is done, freeing its port (#223).
     const start = createCampaign(1);
-    const handover = { ...start, campaign: { ...campaign(start), decisions: [{ id: 1, capsuleId: 99, rotation: { crew: 2, handoverUntil: 500, leaving: null } }] } };
+    const handover = { ...start, campaign: { ...campaign(start), decisions: [{ id: 1, newVehicleId: 99, rotation: { crew: 2, handoverUntil: 500, leaving: null } }] } };
     expect(dockingPortsFreeAt(handover, 499)).toBe(1);
     expect(dockingPortsFreeAt(handover, 500)).toBe(2);
   });

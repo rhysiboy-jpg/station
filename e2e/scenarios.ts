@@ -27,13 +27,13 @@ export function play(station: Station, ...commands: Command[]): Station {
 /** Built once, then shared: it takes a few orbits of ticks. */
 let crewDocked: Station | undefined;
 
-/** A campaign whose 2 new crew have just docked their capsule beside the old escape vehicle, the decision waiting. */
+/** A campaign whose 2 new crew have just docked their spacecraft beside the old escape vehicle, the decision waiting. */
 export function newCrewDocked(): Station {
   if (crewDocked) return crewDocked;
   const base = createCampaign(7);
   const rich = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), money: 1000 } };
   const window = LAUNCH_WINDOW_ORBITS * TICKS_PER_ORBIT;
-  const here = advance(play(rich, { type: "order-launch", vehicle: "crew-capsule", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2 } }), window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
+  const here = advance(play(rich, { type: "order-launch", vehicle: "crew-carrier", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2 } }), window + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
   const arrival = here.campaign?.arrivals[0]?.id ?? 0;
   crewDocked = advance(play(here, { type: "dock", arrivalId: arrival, position: { x: 1, y: 0 }, rotation: 180 }), DOCKING_TICKS);
   return crewDocked;

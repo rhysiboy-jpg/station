@@ -256,7 +256,7 @@ interface Sized {
   hold?: Hold;
   /** More holds, for a demand that brings several (a payload's). */
   holds?: Hold[];
-  /** A Host contract's guests; the stay is filled in from its length. */
+  /** A Host contract's visitors or payload; the stay is filled in from its length. */
   host?: DistributiveOmit<HostTerms, "stay">;
   goal?: Goal;
   experiment?: Contract["experiment"];
@@ -357,7 +357,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
     };
   },
   visitors: (demand, { cap, step, draw }) => {
-    // As many as spare beds allow, or a step more; at least 1, at most a capsule's 4 seats.
+    // As many as spare beds allow, or a step more; at least 1, at most a spacecraft's 4 seats.
     // Tourists (#257, R33): 4 to 8, in a ship that docks at a Spaceport.
     const spare = cap.spareBeds ?? 0;
     const n = demand.tourists ? Math.min(TOURISM.most, Math.max(TOURISM.fewest, spare + step)) : Math.min(4, Math.max(1, spare + step));
@@ -506,7 +506,7 @@ export function generateContract(template: ContractTemplate, cap: Capability, ca
     sponsor,
     title,
     brief,
-    // A Host contract's length is its guests' stay, plus time for the sponsor's launch and docking (#147).
+    // A Host contract's length is its visitors' or payload's stay, plus time for the sponsor's launch and docking (#147).
     orbits: host ? orbits + HOSTING.slackOrbits : orbits,
     holds,
     goals,

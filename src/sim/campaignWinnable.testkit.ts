@@ -217,7 +217,7 @@ function canMeet(station: Station, k: Contract): boolean {
   if (k.breakthrough) return false;
   // In geostationary (#245) visitors wait up to 8 orbits for a window, while the crew grows into their beds: none.
   if (station.orbit === "GEO" && k.host?.kind === "visitors") return false;
-  // In chapter 6 a docking port is kept free for the Harvester (#242): no guests.
+  // In chapter 6 a docking port is kept free for the Harvester (#242): no visitors or payloads.
   if (k.host && report(station).chapter >= 6) return false;
   // Once interest is a milestone (chapter 4 on), work the news would be unkind about isn't worth its pay.
   if (k.controversial && report(station).chapter >= 4) return false;
@@ -302,8 +302,8 @@ function decide(station: Station, options = { launches: true }): Station {
     } else if (c.chapter >= 2 && racks === 0 && money > 60) {
       // Lab racks for experiments, an antenna to send results, a radiator for their heat, batteries for the night.
       s = order("medium-cargo", { equipment: { "lab-rack": 2, antenna: 1, radiator: 1, ...(s.orbit === "GEO" ? {} : { battery: 2 }) }, food: 60, water: 20 });
-    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > priceOf("crew-capsule", s) + 5) {
-      s = order("crew-capsule", { equipment: {}, food: 0, water: 0, crew: 2 });
+    } else if (c.chapter >= 2 && lab && crewAboard(s) + coming < 4 && money > priceOf("crew-carrier", s) + 5) {
+      s = order("crew-carrier", { equipment: {}, food: 0, water: 0, crew: 2 });
     } else if (((report(s).foodOrbitsLeft ?? Infinity) < 30 || (s.orbit === "GEO" && (report(s).waterOrbitsLeft ?? Infinity) < 30)) && money > 45) {
       s = order("light-cargo", { equipment: {}, food: 150, water: 50 });
     }
@@ -744,7 +744,7 @@ function orderModule(s: Station, module: ModuleTypeId): Station {
  * What a chapter 6 player does on top (#242): develops the Greenhouse, Workshop and Harvester, then docks a
  * Greenhouse at the end of the chain and a Workshop beyond it, and a truss of radiators beside them for their heat,
  * as money allows (the chapter's grant pays for most of it); keeps a docking port free for the Harvester (it hosts
- * no guests); moves an engineer into the Workshop; books no supplies from Earth once the run can start; and rotates
+ * no visitors or payloads); moves an engineer into the Workshop; books no supplies from Earth once the run can start; and rotates
  * its most fatigued crew home.
  */
 function decide6(station: Station): Station {
@@ -806,7 +806,7 @@ function decide6(station: Station): Station {
   const rotating = c().launches.some((l) => l.manifest.rotation) || c().arrivals.some((a) => a.rotation) || c().decisions.some((d) => d.rotation);
   if (!step && tired.length > 0 && !rotating) {
     for (const window of report(s).windows) {
-      const next = tryRun(s, { type: "order-launch", vehicle: "crew-capsule", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, scientists: 1, rotation: true } });
+      const next = tryRun(s, { type: "order-launch", vehicle: "crew-carrier", window, manifest: { equipment: {}, food: 0, water: 0, crew: 2, scientists: 1, rotation: true } });
       if (next !== s) {
         watch6.steps.push(`a crew rotation ordered at ${at()}, ${tired.length} fatigued`);
         s = next;
@@ -999,7 +999,7 @@ export function playthrough(chosen: number): void {
       expect(tally.cargoShipsDocked).toBeGreaterThanOrEqual(1);
       reloads(end);
 
-      // Playing on: the new crew's capsule is decided (the old escape vehicle goes home), so a
+      // Playing on: the new crew's spacecraft is decided (the old escape vehicle goes home), so a
       // docking port is free again for the next cargo ship.
       const later = await play(1, () => false, 30, decide, end);
       expect(later.abandoned).toBe(false);

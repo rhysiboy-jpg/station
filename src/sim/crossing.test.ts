@@ -177,10 +177,10 @@ describe("shelter", () => {
     expect(applyCommand({ ...warned, fires: [{ moduleId: v, size: "small", since: warned.tick }] }, { type: "shelter" })).toMatchObject({ ok: false });
   });
 
-  it("never puts crew in a visitors' capsule (#218)", () => {
+  it("never puts crew in a visitors' spacecraft (#218)", () => {
     const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
     const own = warned.modules.find((m) => m.type === "crew-vehicle")?.id;
-    // The only escape vehicle is a visitors' capsule: there's nowhere for the crew to shelter.
+    // The only escape vehicle is a visitors' spacecraft: there's nowhere for the crew to shelter.
     const visiting = { ...warned, modules: warned.modules.map((m) => (m.id === own ? { ...m, crew: 0, hostFor: 99, visitors: 1 } : m)) };
     expect(applyCommand(visiting, { type: "shelter" })).toMatchObject({ ok: false, reason: "no-seats" });
   });

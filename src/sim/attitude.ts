@@ -54,8 +54,8 @@ export function facesOf(station: Station, attitude: Attitude): FaceExposure[] {
 const facesKept = rememberedBy<Station, FaceExposure[]>();
 
 function facesFor(station: Station, attitude: Attitude): FaceExposure[] {
-  // Visiting spacecraft (cargo ships, guests' capsules and payloads) come and go, so they never shape the front
-  // (#219); the station's own escape vehicles stay, and do, by their cell at the port: a capsule's length (#298)
+  // Visiting spacecraft (cargo ships, visitors' spacecraft and payloads) come and go, so they never shape the front
+  // (#219); the station's own escape vehicles stay, and do, by their cell at the port: a spacecraft's length (#298)
   // is no cover from debris.
   const exposed = exposedModules(station);
   const visiting = (m: PlacedModule) => isSpacecraft(m.type) && !(m.type === "crew-vehicle" && m.hostFor === undefined);

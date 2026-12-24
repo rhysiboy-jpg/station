@@ -23,7 +23,7 @@ describe("spacecraft looks (#271)", () => {
     for (const m of start.modules) expect(spacecraftLook(start, m) !== undefined, m.type).toBe(isSpacecraft(m.type));
   });
 
-  it("put the Mission patch on the station's own capsules only", () => {
+  it("put the Mission patch on the station's own spacecraft only", () => {
     expect(look(start).patch).toEqual(start.mission);
     expect(look(change(start, { hostFor: 9 })).patch).toBeUndefined();
     expect(look(change(start, { type: "cargo-ship" })).patch).toBeUndefined();
@@ -57,7 +57,7 @@ describe("spacecraft looks (#271)", () => {
     const rotation = { crew: 2, handoverUntil: 300, leaving: VEHICLE };
     expect(look(unloading).leaving).toBe(false);
     expect(look(unloaded).leaving).toBe(true);
-    expect(look({ ...start, campaign: { ...campaign, decisions: [{ id: 1, capsuleId: 9, rotation }] } }).leaving).toBe(true);
+    expect(look({ ...start, campaign: { ...campaign, decisions: [{ id: 1, newVehicleId: 9, rotation }] } }).leaving).toBe(true);
   });
 });
 

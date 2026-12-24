@@ -74,7 +74,7 @@ export function offerNeeds(station: Station, contract: Contract, power: PowerRep
   }
   const host = contract.host;
   if (host?.kind === "visitors") {
-    // Visitors need a port for their capsule and a bed each, beside the crew's (#147).
+    // Visitors need a port for their spacecraft and a bed each, beside the crew's (#147).
     const ports = freeDockingPorts(station) >= 1;
     const spare = bedsOf(station.modules) - peopleOf(station.modules);
     needs.push(

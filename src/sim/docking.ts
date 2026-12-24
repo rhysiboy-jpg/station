@@ -1,11 +1,11 @@
 // Docking (campaign): what arrives on a launch waits in the dock queue until
 // the player picks a free port: a module at a module port, a spacecraft (cargo
-// ship, crew capsule) at a docking port. It then flies itself in over about a
+// ship, crew spacecraft) at a docking port. It then flies itself in over about a
 // quarter orbit, joining nothing until it's done. A module with equipment
 // slots then needs a hook-up spacewalk before anything but air passes.
 //
 // Cargo travels with what docks. When it has docked, its food and water go to
-// the hold; so does a module's or crew capsule's equipment. A cargo ship's
+// the hold; so does a module's or crew spacecraft's equipment. A cargo ship's
 // equipment waits for crew to unload it (a job), and then the ship leaves,
 // freeing its docking port.
 import { CARGO_SHIP, CENTRIFUGE, DOCKING_TICKS, ROBOTIC_ARM, HANDOVER_TICKS, LAUNCH_TRANSIT_ORBITS, EQUIPMENT_COSTS, MODULE_TYPES, isPayload, isSpacecraft, type EquipmentTypeId, type ModuleTypeId, type Side } from "./content";
@@ -37,7 +37,7 @@ export interface Cargo {
 export interface Arrival {
   id: number;
   module: ModuleTypeId;
-  /** Crew aboard, for a crew capsule: they come aboard with it. */
+  /** Crew aboard, for a crew spacecraft: they come aboard with it. */
   crew?: number;
   /** How many of them are scientists (#172). */
   scientists?: number;
@@ -45,9 +45,9 @@ export interface Arrival {
   rotation?: boolean;
   /** What it carries. */
   cargo?: Cargo;
-  /** The running Host contract it's for: its payload, or its visitors' capsule (#147). */
+  /** The running Host contract it's for: its payload, or its visitors' spacecraft (#147). */
   hostFor?: number;
-  /** Visitors aboard a Host contract's capsule. */
+  /** Visitors aboard a Host contract's spacecraft. */
   visitors?: number;
   /** A kept payload module (BEAM, #148): the robotic arm re-berths it at a module port, slowly. */
   reberth?: true;
@@ -58,14 +58,14 @@ export interface Arrival {
 }
 
 /**
- * A crew capsule has docked beside an escape vehicle already there: keep the
+ * A crew spacecraft has docked beside an escape vehicle already there: keep the
  * old one (more seats, its docking port stays taken) or send it home empty
  * (port freed). Until the player chooses, both stay.
  */
 export interface CrewDecision {
   id: number;
-  /** The capsule that has just docked. */
-  capsuleId: ModuleId;
+  /** The spacecraft that has just docked. */
+  newVehicleId: ModuleId;
   /**
    * A crew rotation instead: after the handover, this many old crew go home
    * in the old escape vehicle the player picks (the oldest, if they don't),
@@ -86,7 +86,7 @@ export interface Delivery {
   cargo: Cargo;
   /** The tick an unloaded cargo ship leaves. */
   leavesAt?: number;
-  /** A crew rotation's capsule, until it has docked. */
+  /** A crew rotation's spacecraft, until it has docked. */
   rotation?: boolean;
   /** The Harvester (#238). */
   harvester?: true;
@@ -314,7 +314,7 @@ export function finishDocking(station: Station): { station: Station; news: strin
       const rotation = delivery?.rotation ? { crew: m.crew, handoverUntil: station.tick + HANDOVER_TICKS, leaving: null } : undefined;
       next = {
         ...next,
-        campaign: { ...c, decisions: [...c.decisions, { id: c.nextDecisionId, capsuleId: m.id, ...(rotation ? { rotation } : {}) }], nextDecisionId: c.nextDecisionId + 1 },
+        campaign: { ...c, decisions: [...c.decisions, { id: c.nextDecisionId, newVehicleId: m.id, ...(rotation ? { rotation } : {}) }], nextDecisionId: c.nextDecisionId + 1 },
       };
     }
     const handover = delivery?.rotation
@@ -416,7 +416,7 @@ export function decideCrew(station: Station, decisionId: number, sendHome: Modul
   if (!decision) return refuseHome("no-such-decision", "That has already been decided.");
   const settled = { ...station, campaign: { ...c, decisions: c.decisions.filter((d) => d !== decision) } };
   const vehicle = sendHome === null ? undefined : station.modules.find((m) => m.id === sendHome);
-  const old = vehicle && vehicle.type === "crew-vehicle" && vehicle.id !== decision.capsuleId && !vehicle.attachment && vehicle.hostFor === undefined;
+  const old = vehicle && vehicle.type === "crew-vehicle" && vehicle.id !== decision.newVehicleId && !vehicle.attachment && vehicle.hostFor === undefined;
   if (decision.rotation) {
     // A rotation: pick the vehicle the old crew go home in, when the handover is done.
     if (!vehicle || !old) return refuseHome("not-an-old-vehicle", "In a rotation the old crew go home: pick one of the escape vehicles that were already docked.");
@@ -448,7 +448,7 @@ export function chooseGoingHome(station: Station, decisionId: number, members: n
   if (ids.length > decision.rotation.crew) return refuseHome("bad-crew", `This rotation sends ${decision.rotation.crew} home.`);
   const known = new Map(c.members.map((p) => [p.id, p]));
   if (ids.some((id) => !known.has(id))) return refuseHome("bad-crew", "Choose from the crew aboard.");
-  if (ids.some((id) => known.get(id)?.moduleId === decision.capsuleId)) return refuseHome("bad-crew", "The new crew have only just arrived: choose from the old crew.");
+  if (ids.some((id) => known.get(id)?.moduleId === decision.newVehicleId)) return refuseHome("bad-crew", "The new crew have only just arrived: choose from the old crew.");
   const rotation = { ...decision.rotation, goingHome: ids };
   return { ok: true, station: { ...station, campaign: { ...c, decisions: c.decisions.map((d) => (d === decision ? { ...d, rotation } : d)) } } };
 }
@@ -472,8 +472,8 @@ const TRANSIT_TICKS = LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
 /** Whether a launch with this manifest arrives as a spacecraft, needing a docking port. */
 export const needsDockingPort = (manifest: { module?: ModuleTypeId; crew?: number }) => Boolean(manifest.crew) || !manifest.module;
 
-/** When a Host contract's guests at a port leave: once their stay is done, or when the contract's time is up (#223). */
-function guestsLeave(station: Station, moduleId: ModuleId): number | null {
+/** When a Host contract's visitors or payload at a port leave: once their stay is done, or when the contract's time is up (#223). */
+function hostedLeaves(station: Station, moduleId: ModuleId): number | null {
   const m = station.modules.find((x) => x.id === moduleId);
   const run = m?.hostFor === undefined ? undefined : station.campaign?.contracts.find((r) => r.id === m.hostFor);
   if (!m || !run?.host || !run.contract.host) return null;
@@ -484,9 +484,9 @@ function guestsLeave(station: Station, moduleId: ModuleId): number | null {
 
 /**
  * Docking ports free at a tick, as best the station can tell now: those free
- * now, plus those that cargo ships, Host contracts' guests and old escape
+ * now, plus those that cargo ships, Host contracts' visitors and payloads and old escape
  * vehicles going home after a rotation will have freed by then, less what's
- * already waiting in orbit, Host contracts' guests on their way, a Harvester
+ * already waiting in orbit, Host contracts' visitors and payloads on their way, a Harvester
  * due by then (#315), and the spacecraft on launches arriving before it (#223).
  */
 export function dockingPortsFreeAt(station: Station, tick: number, exceptLaunch?: number): number {
@@ -494,15 +494,15 @@ export function dockingPortsFreeAt(station: Station, tick: number, exceptLaunch?
   if (!c) return 0;
   const now = spotsFor(station, "cargo-ship").length;
   const shipsLeaving = station.modules.filter((m) => m.type === "cargo-ship" && (expectedDeparture(station, m.id) ?? Infinity) <= tick).length;
-  const guestsLeaving = station.modules.filter((m) => m.hostFor !== undefined && (guestsLeave(station, m.id) ?? Infinity) <= tick).length;
+  const hostedLeaving = station.modules.filter((m) => m.hostFor !== undefined && (hostedLeaves(station, m.id) ?? Infinity) <= tick).length;
   // A rotation's old escape vehicle goes home once the handover is done: for crew docked now, and crew on their way.
   const handedOver = c.decisions.filter((d) => d.rotation && d.rotation.handoverUntil <= tick).length;
   const rotationsDone = c.launches.filter((l) => l.id !== exceptLaunch && l.manifest.rotation && l.window + TRANSIT_TICKS + DOCKING_TICKS + HANDOVER_TICKS <= tick).length;
   const waiting = c.arrivals.filter((a) => isSpacecraft(a.module)).length;
-  const guestsComing = c.contracts.filter((r) => r.contract.host && r.host && !r.host.arrived && r.host.arrives <= tick).length;
+  const hostedComing = c.contracts.filter((r) => r.contract.host && r.host && !r.host.arrived && r.host.arrives <= tick).length;
   const harvester = (c.harvester?.nextAt ?? Infinity) <= tick ? 1 : 0;
   const earlier = c.launches.filter((l) => l.id !== exceptLaunch && l.window + TRANSIT_TICKS <= tick && needsDockingPort(l.manifest)).length;
-  return Math.max(0, now + shipsLeaving + guestsLeaving + handedOver + rotationsDone - waiting - guestsComing - harvester - earlier);
+  return Math.max(0, now + shipsLeaving + hostedLeaving + handedOver + rotationsDone - waiting - hostedComing - harvester - earlier);
 }
 
 /**
@@ -518,14 +518,14 @@ export function finishRotations(station: Station): { station: Station; news: str
   let next = station;
   for (const d of c.decisions) {
     if (!d.rotation || d.rotation.handoverUntil > station.tick) continue;
-    const olds = next.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.capsuleId && !m.attachment && m.hostFor === undefined);
+    const olds = next.modules.filter((m) => m.type === "crew-vehicle" && m.id !== d.newVehicleId && !m.attachment && m.hostFor === undefined);
     const vehicle = olds.find((m) => m.id === d.rotation?.leaving) ?? olds[0];
     const campaign = next.campaign as NonNullable<Station["campaign"]>;
     next = { ...next, campaign: { ...campaign, decisions: campaign.decisions.filter((x) => x.id !== d.id) } };
     if (!vehicle) continue;
-    // Take the old crew: from the vehicle first, then module by module, never the newcomers' capsule.
+    // Take the old crew: from the vehicle first, then module by module, never the newcomers' spacecraft.
     let toGo = d.rotation.crew;
-    const order = [vehicle, ...next.modules.filter((m) => m.id !== vehicle.id && m.id !== d.capsuleId)];
+    const order = [vehicle, ...next.modules.filter((m) => m.id !== vehicle.id && m.id !== d.newVehicleId)];
     const taken = new Map<ModuleId, number>();
     // Crew roles (#172): engineers go first from each module; move scientists into the old vehicle to send them home.
     const scientistsTaken = new Map<ModuleId, number>();
@@ -539,7 +539,7 @@ export function finishRotations(station: Station): { station: Station; news: str
     const scientistsLeft = (m: (typeof order)[number]) => scientistsIn(m) - (scientistsTaken.get(m.id) ?? 0);
     // Those the player chose (#235), wherever they are, unless they've since left.
     const members = (next.campaign as NonNullable<Station["campaign"]>).members;
-    const chosen = members.filter((p) => d.rotation?.goingHome?.includes(p.id) && p.moduleId !== d.capsuleId);
+    const chosen = members.filter((p) => d.rotation?.goingHome?.includes(p.id) && p.moduleId !== d.newVehicleId);
     const goneHome = new Set<number>();
     for (const p of chosen) {
       const m = order.find((x) => x.id === p.moduleId);

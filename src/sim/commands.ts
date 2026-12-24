@@ -64,7 +64,7 @@ export type Command =
   | { type: "dock"; arrivalId: number; position: GridCell; rotation: Rotation }
   /** Campaign: sends a docked cargo ship home early; what isn't unloaded goes with it. */
   | { type: "send-home"; moduleId: ModuleId }
-  /** Campaign: after a crew capsule docks, keep the old escape vehicles (null) or send one home empty. */
+  /** Campaign: after a crew spacecraft docks, keep the old escape vehicles (null) or send one home empty. */
   | { type: "decide-crew"; decisionId: number; sendHome: ModuleId | null }
   /** Who goes home in a crew rotation (#235), by crew record. */
   | { type: "choose-going-home"; decisionId: number; members: number[] }

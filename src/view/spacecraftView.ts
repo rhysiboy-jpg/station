@@ -140,7 +140,7 @@ export function drawSpacecraft(look: SpacecraftLook, berth: Berth): SpacecraftDr
   g.addChild(hull);
   const tinted: Graphics[] = [hull];
   if (look.patch) {
-    // Upright on screen, whichever way the capsule lies.
+    // Upright on screen, whichever way the spacecraft lies.
     const patch = drawPatch(look.patch, 25);
     patch.position.set(31, 0);
     patch.rotation = -angle;

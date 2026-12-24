@@ -25,7 +25,7 @@ export interface PlacedModule extends Placement {
   crew: number;
   /** Absent once fully joined. */
   attachment?: Attachment;
-  /** The running contract it's here for, if it's a Host contract's payload or visitors' capsule (#147). */
+  /** The running contract it's here for, if it's a Host contract's payload or visitors' spacecraft (#147). */
   hostFor?: number;
   /** Visitors aboard: people who aren't crew. They need beds, air, food and water, but do no jobs (#147). */
   visitors?: number;
@@ -204,11 +204,11 @@ export const peopleOf = (modules: PlacedModule[]) => crewOf(modules) + visitorsO
 /** Whether anyone is aboard a module, crew or visitors (#218). */
 export const occupied = (m: PlacedModule) => m.crew + (m.visitors ?? 0) > 0;
 /**
- * The crew's escape seats (#218): every escape vehicle's seats but a visitors' capsule's, which leaves with them.
+ * The crew's escape seats (#218): every escape vehicle's seats but a visitors' spacecraft's, which leaves with them.
  * The one count the crew cap, the send-home choice and the launch planner use.
  */
 export const escapeSeatsOf = (modules: PlacedModule[]) => modules.reduce((sum, m) => sum + (m.hostFor === undefined ? MODULE_TYPES[m.type].seats : 0), 0);
-/** How many more crew a module has room for (#218): none in a visitors' capsule or a payload, and visitors take room. */
+/** How many more crew a module has room for (#218): none in a visitors' spacecraft or a payload, and visitors take room. */
 export const crewRoomOf = (m: PlacedModule, crew = m.crew) => (m.hostFor === undefined && m.spinUntil === undefined ? Math.max(0, MODULE_TYPES[m.type].maxCrew - crew - (m.visitors ?? 0)) : 0);
 
 /** A freshly built module with all its mounts empty. */

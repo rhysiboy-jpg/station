@@ -1,5 +1,5 @@
 // The docking pop-up (campaign): when a spacecraft arrives (a cargo ship or a
-// crew capsule), it lists the free docking ports. Pointing at one previews
+// crew spacecraft), it lists the free docking ports. Pointing at one previews
 // where the spacecraft would sit; picking one docks it there. "Later" leaves it
 // waiting in orbit, and Dock… in Launches brings the pop-up back.
 import { cargoSupplies, dockingSpots, TICKS_PER_ORBIT, inWords, equipmentCount, isPayload, MODULE_TYPES, type DockingSpot, type Station, stationReadings } from "../sim";

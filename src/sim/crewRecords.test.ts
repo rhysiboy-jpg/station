@@ -111,19 +111,19 @@ describe("crew records (#235)", () => {
 });
 
 describe("a crew rotation, by record (#235)", () => {
-  const rotation: Command = { type: "order-launch", vehicle: "crew-capsule", window: WINDOW, manifest: { equipment: {}, food: 0, water: 0, crew: 2, rotation: true } };
+  const rotation: Command = { type: "order-launch", vehicle: "crew-carrier", window: WINDOW, manifest: { equipment: {}, food: 0, water: 0, crew: 2, rotation: true } };
   let cached: Station | undefined;
   /** 2 crew grown to 4, then a rotation of 2 docked and handing over. */
   const docked = (): Station => {
     if (cached) return cached;
-    const grow: Command = { type: "order-launch", vehicle: "crew-capsule", window: WINDOW, manifest: { equipment: {}, food: 0, water: 0, crew: 2 } };
+    const grow: Command = { type: "order-launch", vehicle: "crew-carrier", window: WINDOW, manifest: { equipment: {}, food: 0, water: 0, crew: 2 } };
     let s = advance(run(rich(), grow), WINDOW + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT);
     s = advance(run(s, { type: "dock", arrivalId: campaign(s).arrivals[0]?.id ?? 0, position: { x: 1, y: 0 }, rotation: 180 }), DOCKING_TICKS);
     // Send the old vehicle home empty, freeing its port; the newcomers move into the habitat.
     const oldVehicle = s.modules.find((m) => m.type === "crew-vehicle" && m.position.x === -1);
     s = run(s, { type: "decide-crew", decisionId: campaign(s).decisions[0]?.id ?? 0, sendHome: oldVehicle?.id ?? 0 });
-    const capsule = s.modules.find((m) => m.type === "crew-vehicle" && m.crew > 0);
-    s = run(s, { type: "move-crew", from: capsule?.id ?? 0, to: habitat(s)?.id ?? 0 }, { type: "move-crew", from: capsule?.id ?? 0, to: habitat(s)?.id ?? 0 });
+    const spacecraft = s.modules.find((m) => m.type === "crew-vehicle" && m.crew > 0);
+    s = run(s, { type: "move-crew", from: spacecraft?.id ?? 0, to: habitat(s)?.id ?? 0 }, { type: "move-crew", from: spacecraft?.id ?? 0, to: habitat(s)?.id ?? 0 });
     // Bring the rotation in at the window after next, docking at the free port south of the hub.
     const window = Math.ceil((s.tick + 1) / WINDOW) * WINDOW;
     s = run(s, { ...rotation, window } as Command);

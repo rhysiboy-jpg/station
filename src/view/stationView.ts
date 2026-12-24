@@ -553,7 +553,7 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
   const stroke = tint ?? palette.moduleOutline;
 
   if (isSpacecraft(placement.type)) {
-    // A spacecraft: a capsule, broad at its docking port and tapering away from it.
+    // A crew spacecraft: a cone, broad at its docking port and tapering away from it.
     const fill = outlineOnly || tint === undefined ? palette.moduleFill : tint;
     const side = portsOf(placement)[0]?.side ?? "east";
     const narrow = 0.22;

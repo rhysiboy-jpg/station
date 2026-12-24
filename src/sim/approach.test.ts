@@ -85,7 +85,7 @@ describe("a spacecraft's size (#298)", () => {
 
 describe("an escape vehicle's length (#298)", () => {
   it("is no cover from debris: only its cell at the port shelters what's behind it", () => {
-    // The free port's capsule reaches from (1,0) to (2,0); a node well below each cell faces up at it.
+    // The free port's spacecraft reaches from (1,0) to (2,0); a node well below each cell faces up at it.
     const s = having(start, { type: "crew-vehicle", position: { x: 1, y: 0 }, rotation: 180 }, { type: "core-node", position: { x: 1, y: 30 }, rotation: 0 }, { type: "core-node", position: { x: 2, y: 30 }, rotation: 0 });
     const without = { ...s, modules: s.modules.filter((m) => m.position.y === 30 || (m.type === "crew-vehicle" && m.position.x === 1)) };
     const open = without.modules.filter((m) => m.type === "core-node").map((m) => facesOf(without, "north").find((f) => f.moduleId === m.id && f.side === "north")?.open);

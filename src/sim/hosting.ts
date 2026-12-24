@@ -1,5 +1,5 @@
-// Hosting (#147): a Host contract's guests. Its sponsor launches a Visiting
-// payload, or Visitors in their own capsule, free at the first launch window
+// Hosting (#147): a Host contract's visitors or payload. Its sponsor launches a Visiting
+// payload, or Visitors in their own spacecraft, free at the first launch window
 // after it's accepted. They wait in the dock queue for a port the player
 // picks, stay their stay, and leave when the contract ends, freeing the port.
 // Judging them is the contracts module's; this one moves them. Campaign only.
@@ -12,7 +12,7 @@ import { grounded, standDownEnd } from "./standDown";
 import type { PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
-/** A Host contract's guests on their way, waiting, or aboard. */
+/** A Host contract's visitors or payload on their way, waiting, or aboard. */
 export interface HostRun {
   /** The tick the sponsor's launch reaches the station. */
   arrives: number;
@@ -70,7 +70,7 @@ export function waitForLaunch(station: Station, run: ContractRun): ContractRun {
   };
 }
 
-/** If launches are held now, why, and how many orbits until an offer's guests would arrive (#314); null if they'd fly at the next window. */
+/** If launches are held now, why, and how many orbits until an offer's visitors or payload would arrive (#314); null if they'd fly at the next window. */
 export function offerHeld(station: Station, contract: Contract): { by: LaunchHold; arrivesInOrbits: number } | null {
   if (!contract.host) return null;
   const booked = hostArrival(station.tick, launchWindowOrbits(station));
@@ -90,7 +90,7 @@ export function holdSponsorLaunches(station: Station): { station: Station; news:
   return { station: { ...station, campaign: { ...c, contracts } }, news };
 }
 
-/** When a Host contract accepted now brings its guests: the first launch window after, plus the transit. */
+/** When a Host contract accepted now brings its visitors or payload: the first launch window after, plus the transit. */
 export const hostArrival = (tick: number, windowOrbits?: number): number => (launchWindowsAfter(tick, 1, windowOrbits)[0] ?? tick) + LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
 
 /**
@@ -100,13 +100,13 @@ export const hostArrival = (tick: number, windowOrbits?: number): number => (lau
 export const hostWaitOrbits = (station: Pick<Station, "difficulty" | "orbit">): number =>
   launchWindowOrbits(station) - launchWindowOrbits({ difficulty: station.difficulty, orbit: "LEO" });
 
-/** A running contract's payload or visitors' capsule, docking or docked; undefined if it isn't at a port. */
+/** A running contract's payload or visitors' spacecraft, docking or docked; undefined if it isn't at a port. */
 export const hostedModule = (station: Station, runId: number): PlacedModule | undefined => station.modules.find((m) => m.hostFor === runId);
 
-/** What a Host contract's guests arrive in. */
+/** What a Host contract's visitors or payload arrive in. */
 const vehicleOf = (k: Contract) => (k.host?.kind === "visitors" ? (k.host.tourism ? ("tourist-ship" as const) : ("crew-vehicle" as const)) : (k.host?.module ?? ("payload" as const)));
 
-/** Guests whose launch has reached the station join the dock queue, with news. */
+/** Visitors or a payload whose launch has reached the station join the dock queue, with news. */
 export function sponsorArrivals(station: Station): { station: Station; news: string[] } {
   const c = station.campaign;
   if (!c) return { station, news: [] };
@@ -142,11 +142,11 @@ export function sponsorArrivals(station: Station): { station: Station; news: str
 }
 
 /**
- * Ended Host contracts' guests go home: one still waiting in the dock queue
+ * Ended Host contracts' visitors and payloads go home: one still waiting in the dock queue
  * leaves it, and one at a port undocks this tick, freeing it (once any crew
  * who went aboard are out).
  */
-export function sendGuestsHome(station: Station, runIds: readonly number[]): Station {
+export function sendHostedHome(station: Station, runIds: readonly number[]): Station {
   const c = station.campaign;
   if (!c || runIds.length === 0) return station;
   const ids = new Set(runIds);

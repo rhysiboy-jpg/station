@@ -35,7 +35,7 @@ const ok = (result: CommandResult): Station => {
 };
 const campaign = (station: Station) => station.campaign as NonNullable<Station["campaign"]>;
 
-/** A Host contract: its guests stay `stay` orbits, judged by `holds`. */
+/** A Host contract: its visitors or payload stay `stay` orbits, judged by `holds`. */
 function hosting(host: Contract["host"] & object, holds: Hold[]): Contract {
   return {
     ...contractById("sleep-study"),
@@ -56,7 +56,7 @@ function accepted(contract: Contract, station: Station = createCampaign(1)): Sta
   return ok(applyCommand(offered, { type: "accept-contract", offerId: 9 }));
 }
 
-/** On to the tick its guests arrive, then docked at the first free port and joined. */
+/** On to the tick its visitors or payload arrive, then docked at the first free port and joined. */
 function arrived(station: Station): Station {
   const run = campaign(station).contracts[0];
   return advance(station, (run?.host?.arrives ?? 0) - station.tick);
@@ -152,10 +152,10 @@ describe("a stay that runs out of time (#321)", () => {
 const visitors = (n: number, wish?: Hold) => hosting({ kind: "visitors", stay: 2, visitors: n, ...(wish ? { wish } : {}) }, [{ kind: "housed" }]);
 
 describe("visitors", () => {
-  it("arrive in their own capsule, which docks as no one's escape vehicle and asks no decision", () => {
+  it("arrive in their own spacecraft, which docks as no one's escape vehicle and asks no decision", () => {
     const s = docked(accepted(visitors(2)));
-    const capsule = s.modules.find((m) => m.hostFor !== undefined);
-    expect(capsule).toMatchObject({ type: "crew-vehicle", crew: 0, visitors: 2 });
+    const spacecraft = s.modules.find((m) => m.hostFor !== undefined);
+    expect(spacecraft).toMatchObject({ type: "crew-vehicle", crew: 0, visitors: 2 });
     expect(campaign(s).decisions).toEqual([]);
   });
 
@@ -170,10 +170,10 @@ describe("visitors", () => {
     const eaten = (station: Station) => campaign(station).cargo.food - campaign(advance(station, 100)).cargo.food;
     const crewOnly = advance(accepted(visitors(2)), s.tick);
     expect(eaten(s)).toBeCloseTo(2 * eaten(crewOnly), 6);
-    // They breathe in their capsule, which the station's fans keep fresh.
+    // They breathe in their spacecraft, which the station's fans keep fresh.
     const later = advance(s, TICKS_PER_ORBIT);
-    const capsule = later.modules.find((m) => m.hostFor !== undefined);
-    expect(failureOf(later).modules[capsule?.id ?? 0]?.level).toBe("ok");
+    const spacecraft = later.modules.find((m) => m.hostFor !== undefined);
+    expect(failureOf(later).modules[spacecraft?.id ?? 0]?.level).toBe("ok");
   });
 
   it("with more visitors than beds, break the bed hold and fail", () => {
@@ -218,7 +218,7 @@ describe("a save mid-visit", () => {
 });
 
 describe("the docking port forecast (#223)", () => {
-  it("counts a Host contract's guests on their way, and frees their port when their stay is done", () => {
+  it("counts a Host contract's visitors or payload on their way, and frees their port when their stay is done", () => {
     const start = createCampaign(1);
     expect(dockingPortsFreeAt(start, hostArrival(0))).toBe(1);
     const s = accepted(payload, start);
@@ -251,7 +251,7 @@ describe("a sponsor's launch while launches are held (#314)", () => {
     expect(JSON.stringify(contractCards(s, campaignOf(s) as NonNullable<ReturnType<typeof campaignOf>>))).toContain("arrive in 14.0 orbits, on the sponsor's launch (late: launches were grounded)");
   });
 
-  it("is said on the offer, before it's accepted: how long its guests would take", () => {
+  it("is said on the offer, before it's accepted: how long its visitors or payload would take", () => {
     const words = (s: Station) => JSON.stringify(contractCards(having(s, { board: [{ offerId: 9, contract: visitors }] }), campaignOf(having(s, { board: [{ offerId: 9, contract: visitors }] })) as NonNullable<ReturnType<typeof campaignOf>>));
     expect(words(createCampaign(1))).toContain("launched free at the next window");
     const held = words(having(createCampaign(1), { standDown: { at: 0, length: 12 * ORBIT, began: true } }));

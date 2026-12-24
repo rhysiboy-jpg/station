@@ -131,7 +131,7 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
 
   const planner = (await win(page, "launches")).locator("#planner");
-  // Crew first in the planner; the crew capsule is picked for them.
+  // Crew first in the planner; the crew spacecraft is picked for them.
   await expect(planner.locator("h4").first()).toHaveText("Crew");
   await planner.getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("button", { name: "More: Crew" }).click();
@@ -892,12 +892,12 @@ test("every figure in the status panel shows in full, however long its line (#30
   const c = saved.station.campaign as NonNullable<Station["campaign"]>;
   const later = tick + 12 * TICKS_PER_ORBIT;
   const lab = saved.station.modules.find((m) => m.crew > 0)!;
-  const capsule = saved.station.modules.find((m) => m.type === "crew-vehicle")!;
+  const spacecraft = saved.station.modules.find((m) => m.type === "crew-vehicle")!;
   await load(page, {
     ...saved.station,
     campaign: {
       ...c,
-      crossing: { ...c.crossing!, at: tick + 0.1 * TICKS_PER_ORBIT, passesDone: 0, through: false, sheltered: [{ from: lab.id, to: capsule.id, crew: lab.crew }] },
+      crossing: { ...c.crossing!, at: tick + 0.1 * TICKS_PER_ORBIT, passesDone: 0, through: false, sheltered: [{ from: lab.id, to: spacecraft.id, crew: lab.crew }] },
       standDown: { at: tick, length: 12 * TICKS_PER_ORBIT, began: true },
       escalation: { bloc: "talon", at: tick, length: 12 * TICKS_PER_ORBIT, began: true },
       world: { ...c.world!, scrutiny: { bloc: "talon", until: later, why: "a weapons test in orbit" }, disinformation: { aster: later, talon: later } },

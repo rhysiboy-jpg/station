@@ -100,7 +100,7 @@ export function shelterCrew(station: Station): Result {
   if (!x || !status || status.phase === "through") return refuse("no-crossing", "There's no debris crossing to shelter from.");
   if (status.sheltered > 0) return refuse("sheltering", "The crew are already sheltering.");
   if (!status.canShelter) return refuse("not-now", "Crew shelter when a pass is warned of or under way.");
-  // The crew's own escape vehicles: a visitors' capsule is theirs (#218).
+  // The crew's own escape vehicles: a visitors' spacecraft is theirs (#218).
   // ...and only those not burning or in red (#219).
   const unfit = unfitForCrew(station);
   const vehicles = station.modules.filter((m) => m.type === "crew-vehicle" && !m.attachment && m.hostFor === undefined && !unfit.has(m.id));

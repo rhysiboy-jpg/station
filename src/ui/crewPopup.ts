@@ -1,4 +1,4 @@
-// The crew pop-up (campaign): once a crew capsule has docked beside an older
+// The crew pop-up (campaign): once a crew spacecraft has docked beside an older
 // escape vehicle, keep the old one (more seats, its docking port stays taken)
 // or send it home empty (its docking port is freed). Both stay until the
 // player chooses; "Later" leaves the choice in Launches. For a crew rotation,

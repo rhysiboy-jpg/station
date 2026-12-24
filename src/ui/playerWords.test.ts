@@ -1,6 +1,6 @@
 // #227: player text uses the glossary's words. Each word here is on an _Avoid_ line in
 // GLOSSARY.md for the thing the game means; the code, comments aside, mustn't say it.
-// Ids with a hyphen ("crew-capsule") are code, not player text, and are left alone.
+// Ids with a hyphen ("crew-carrier") are code, not player text, and are left alone.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";

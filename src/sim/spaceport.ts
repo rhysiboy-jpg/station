@@ -20,7 +20,7 @@ export function spaceportOf(modules: PlacedModule[], id: ModuleId): PlacedModule
   return modules.find((m) => m.type === "spaceport" && near.has(m.id));
 }
 
-/** Whether a running contract's guests are tourists (#257). */
+/** Whether a running contract's visitors are tourists (#257). */
 export function touristsFor(station: Station, runId: number | undefined): boolean {
   if (runId === undefined) return false;
   const host = station.campaign?.contracts.find((r) => r.id === runId)?.contract.host;

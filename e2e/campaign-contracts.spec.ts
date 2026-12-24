@@ -494,7 +494,7 @@ test("in a campaign, a Host offer for visitors shows their stay, and the payback
   const c = base.campaign as NonNullable<typeof base.campaign>;
   const contract = {
     ...contractById("sleep-study"),
-    id: "guests",
+    id: "hosting",
     title: "Visiting scientists",
     work: "host" as const,
     holds: [{ kind: "housed" as const }],
@@ -502,7 +502,7 @@ test("in a campaign, a Host offer for visitors shows their stay, and the payback
     orbits: 9,
     reward: { money: 10, publicInterest: 0 },
   };
-  await load(page, { ...base, campaign: { ...c, board: [{ offerId: 91, contract }] } }, "guests.json");
+  await load(page, { ...base, campaign: { ...c, board: [{ offerId: 91, contract }] } }, "hosting.json");
   const contracts = await win(page, "contracts");
   const offer = contracts.locator(".offer", { hasText: "Visiting scientists" });
   await expect(offer.locator(".work")).toHaveText("Host");

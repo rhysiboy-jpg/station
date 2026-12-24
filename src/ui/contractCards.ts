@@ -100,7 +100,7 @@ export interface OfferDetail {
   pitch?: string;
   brief: string;
   needs: DetailNeed[];
-  /** A Host contract's guests: how they come and how long they stay, and a visitors' wish (#147). */
+  /** A Host contract's visitors or payload: how they come and how long they stay, and a visitors' wish (#147). */
   host?: string[];
   /** Its length, and the fee or public interest at risk. */
   terms: string;
@@ -296,7 +296,7 @@ const OFFER_HELD_WORDS: Record<LaunchHold, string> = {
   "supply-strike": "Cargo launch crews are on strike",
 };
 
-/** Where a Host contract's guests are, their stay so far, and a visitors' wish (#147). */
+/** Where a Host contract's visitors or payload are, their stay so far, and a visitors' wish (#147). */
 function hostLines(k: ContractProgress): CardLine[] {
   const h = k.host;
   if (!h) return [];
@@ -474,13 +474,13 @@ export function paybackWords(p: NonNullable<Need["payback"]>, k: Contract): stri
   return `${p.purchase}: ${money(p.price)} · pays back in ${p.contracts} ${units}`;
 }
 
-/** A Host offer's guests in words (#147): what comes, how, and for how long; and a visitors' wish. */
+/** A Host offer's visitors or payload in words (#147): what comes, how, and for how long; and a visitors' wish. */
 function hostWords(k: Contract, held: ReturnType<typeof offerHeld>): string[] {
   const h = k.host;
   if (!h) return [];
   const who = h.kind === "visitors" ? `${h.visitors} ${h.visitors === 1 ? "visitor" : "visitors"}, in their own spacecraft` : "Their payload";
   const lines = [`${who}: launched free${held ? "" : " at the next window"}, staying ${h.stay} orbits once docked.`];
-  // Launches held (#314): the offer says how long its guests would take, as they'd fill a contract slot until then.
+  // Launches held (#314): the offer says how long its visitors or payload would take, as they'd fill a contract slot until then.
   if (held) lines.push(`${OFFER_HELD_WORDS[held.by]}: ${h.kind === "visitors" ? "they'd arrive" : "it would arrive"} in about ${Math.ceil(held.arrivesInOrbits)} orbits, and the contract runs longer by the wait.`);
   if (h.kind === "visitors" && h.wish) lines.push(`Their wish: ${holdLabel(h.wish).toLowerCase()}, for ${money(wishBonus(k))} more.`);
   return lines;

@@ -125,13 +125,13 @@ export function crewFatigueIn(station: Station, moduleId: number): CrewFatigue[]
 
 /**
  * The old crew a rotation could send home, most fatigued first (#236): everyone
- * aboard but the new crew in its capsule. None unless Fatigue runs.
+ * aboard but the new crew in its spacecraft. None unless Fatigue runs.
  */
 export function goingHomeChoices(station: Station, decisionId: number): CrewFatigue[] {
   const decision = station.campaign?.decisions.find((d) => d.id === decisionId);
   if (!fatigueRuns(station) || !decision?.rotation) return [];
   return (station.campaign?.members ?? [])
-    .filter((p) => p.moduleId !== decision.capsuleId)
+    .filter((p) => p.moduleId !== decision.newVehicleId)
     .map((p) => fatigueOf(station, p))
     .sort((a, b) => b.orbits - a.orbits || a.id - b.id);
 }
