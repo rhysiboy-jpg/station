@@ -1,12 +1,10 @@
 // Earth under the station in Camera mode (#342): a globe with the game's own pictures (earthPictures.ts), its
 // cloud, sea glint and city lights, and the thin air round it.
 import * as THREE from "three";
-import { GEO_LONGITUDE, orbitFrame, type Vec3 } from "./backdrop";
 import type { OrbitType } from "../sim";
+import type { Vec3 } from "./backdrop";
+import { crossOf, EARTH, type CameraScene } from "./cameraScene";
 import { earthPictures, type EarthDetail, type EarthPicture } from "./earthPictures";
-
-/** The globe's size against how far below it is: big enough that the horizon curves gently. */
-const SIZE = 9;
 
 const globeVertex = `
 varying vec2 at;
@@ -40,7 +38,7 @@ void main() {
   vec3 warm = mix(vec3(1.0, 0.5, 0.26), vec3(1.0), smoothstep(0.0, 0.4, height));
   vec3 c = texture2D(day, at).rgb * 1.25 * (1.0 - 0.5 * shade) * warm * lit * max(0.18, height * 1.2);
   float glint = pow(max(dot(reflect(-sun, n), eye), 0.0), 60.0) * texture2D(water, at).r;
-  c += warm * glint * 0.5 * (1.0 - cloud) * lit;
+  c += warm * glint * 0.35 * (1.0 - cloud) * lit;
   c = mix(c, warm * max(0.12, height * 1.15) * lit, cloud * 0.92);
   float city = smoothstep(0.1, 0.45, texture2D(night, at).r);
   c += city * vec3(1.0, 0.66, 0.32) * 1.7 * (1.0 - lit) * (1.0 - cloud * 0.75);
@@ -78,40 +76,32 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-/**
- * How the globe is turned so that the station is over its real place, facing its real way: along the orbit to
- * the right of the grid, as in the game's view.
- */
-export function overPlace(orbit: OrbitType, orbits: number): THREE.Matrix4 {
-  const { up, along, cross } =
-    orbit === "GEO"
-      ? {
-          up: [Math.cos(GEO_LONGITUDE), Math.sin(GEO_LONGITUDE), 0] as Vec3,
-          along: [-Math.sin(GEO_LONGITUDE), Math.cos(GEO_LONGITUDE), 0] as Vec3,
-          cross: [0, 0, 1] as Vec3,
-        }
-      : orbitFrame(orbits);
+/** How the globe is turned so that the station is over the scene's place, facing the scene's way. */
+function over({ earth: { up, along } }: CameraScene): THREE.Matrix4 {
   // The game's Earth has its pole along z; Three.js's sphere has it along y.
   const local = ([x, y, z]: Vec3) => new THREE.Vector3(x, z, -y);
-  return new THREE.Matrix4().makeBasis(local(along), local(up), local(cross).negate()).transpose();
+  return new THREE.Matrix4().makeBasis(local(along), local(up), local(crossOf(up, along)).negate()).transpose();
 }
 
 export interface CameraEarth {
   group: THREE.Group;
+  /** Turns it to the scene's place. */
+  turn(scene: CameraScene): void;
+  /** How far off its far side is: how far the camera must see. */
+  reach: number;
   /** Resolves once its pictures have come, or something plain stands in for them. */
   loaded: Promise<void>;
 }
 
-/** Earth, its surface `below` the station. `sun` is shared: change it and the globe's light follows. */
-export function buildEarth(below: number, sun: THREE.Vector3, turned: THREE.Matrix4, detail: EarthDetail): CameraEarth {
-  const radius = below * SIZE;
-  const middle = new THREE.Vector3(0, -radius - below, 0);
+/** Earth, its surface at least `below` the station. `sun` is shared: change it and the globe's light follows. */
+export function buildEarth(below: number, sun: THREE.Vector3, orbit: OrbitType, detail: EarthDetail): CameraEarth {
+  const radius = below * EARTH[orbit].radius;
+  const middle = new THREE.Vector3(0, -radius - below * EARTH[orbit].down, 0);
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   blank.needsUpdate = true;
   const uniforms = { day: { value: blank as THREE.Texture }, night: { value: blank as THREE.Texture }, clouds: { value: blank as THREE.Texture }, water: { value: blank as THREE.Texture }, sun: { value: sun } };
   const globe = new THREE.Mesh(new THREE.SphereGeometry(radius, 256, 160), new THREE.ShaderMaterial({ uniforms, vertexShader: globeVertex, fragmentShader: globeFragment }));
   globe.position.copy(middle);
-  globe.quaternion.setFromRotationMatrix(turned);
   globe.visible = false;
   const air = new THREE.Mesh(
     new THREE.SphereGeometry(radius * 1.022, 192, 128),
@@ -153,5 +143,5 @@ export function buildEarth(below: number, sun: THREE.Vector3, turned: THREE.Matr
     blank.dispose();
     globe.visible = true;
   });
-  return { group, loaded };
+  return { group, loaded, turn: (scene) => void globe.quaternion.setFromRotationMatrix(over(scene)), reach: radius - middle.y };
 }

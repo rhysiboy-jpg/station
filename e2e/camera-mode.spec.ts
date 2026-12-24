@@ -1,4 +1,5 @@
 // Camera mode (#342): the station in 3D, over the paused game.
+import { createHash } from "node:crypto";
 import type { Page } from "@playwright/test";
 import { expect, importSave, load, menu, pressed, test } from "./helpers";
 import { newCrewDocked, sleepStudyRunning } from "./scenarios";
@@ -9,11 +10,11 @@ async function open(page: Page): Promise<void> {
   await expect(camera(page)).toBeVisible();
   await expect(page.locator("#camera-mode")).toHaveAttribute("data-earth", "ready", { timeout: 30_000 });
 }
-/** The picture as it is now, clear of the panel. */
+/** The picture as it is now, clear of the panel, as a short code that changes with any of it. */
 async function shot(page: Page): Promise<string> {
   // Two frames, so that the last move has been drawn.
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-  return (await page.screenshot({ clip: { x: 0, y: 100, width: 1100, height: 700 } })).toString("base64");
+  return createHash("sha1").update(await page.screenshot({ clip: { x: 0, y: 100, width: 1100, height: 700 } })).digest("hex");
 }
 /** Does something, and says whether the picture is different after it. */
 async function changes(page: Page, act: () => Promise<unknown>): Promise<boolean> {
@@ -90,6 +91,40 @@ test("the 3D code downloads only when it first opens", async ({ page }) => {
   const asked = page.waitForRequest(/cameraView.*\.js/);
   await open(page);
   await asked;
+});
+
+test("Earth can be sent to a place, dragged, and brought back", async ({ page }) => {
+  await open(page);
+  const first = await shot(page);
+  const place = camera(page).getByLabel("Place");
+  await expect(place).toHaveValue("here");
+  expect(await changes(page, () => place.selectOption("Italy"))).toBe(true);
+  await camera(page).getByLabel("Dragging").selectOption("Turns Earth");
+  expect(await changes(page, async () => {
+    await page.mouse.move(300, 600);
+    await page.mouse.down();
+    await page.mouse.move(420, 640, { steps: 4 });
+    await page.mouse.up();
+  })).toBe(true);
+  // Turned by hand, it's no longer the place named.
+  await expect(place).toHaveValue("");
+  await place.selectOption("Where your station is");
+  expect(await shot(page)).toBe(first);
+});
+
+test.describe("with Earth already behind the station", () => {
+  test.use({ look: "illustrated" });
+  test("it uses the pictures the game has, at the Earth detail chosen", async ({ page }) => {
+    // Asked of the whole browser: the game's come through a worker.
+    const asked = new Set<string>();
+    page.context().on("request", (r) => /\.(jpg|png)$/.test(new URL(r.url()).pathname) && asked.add(new URL(r.url()).pathname));
+    await page.reload();
+    const pictures = () => [...asked].sort();
+    await expect.poll(() => pictures().length).toBeGreaterThanOrEqual(4);
+    const before = pictures();
+    await open(page);
+    expect(pictures()).toEqual(before);
+  });
 });
 
 test("if its files can't be downloaded, the player is told and the game carries on", async ({ page }) => {

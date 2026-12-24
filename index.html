@@ -331,6 +331,16 @@
           <button type="button" data-camera="tilt-left" aria-label="Tilt left" title="Q">↶</button>
           <button type="button" data-camera="tilt-right" aria-label="Tilt right" title="E">↷</button>
         </div>
+        <h3>Earth</h3>
+        <label class="camera-choice">Place <select id="camera-place"></select></label>
+        <div class="camera-moves" role="group" aria-label="Turn Earth">
+          <span>Turn</span>
+          <button type="button" data-camera="earth-left" aria-label="Turn Earth left" title="J">←</button>
+          <button type="button" data-camera="earth-right" aria-label="Turn Earth right" title="L">→</button>
+          <button type="button" data-camera="earth-up" aria-label="Turn Earth away" title="I">↑</button>
+          <button type="button" data-camera="earth-down" aria-label="Turn Earth nearer" title="K">↓</button>
+        </div>
+        <label class="camera-choice">Dragging <select id="camera-drag"><option value="camera">Looks round</option><option value="earth">Turns Earth</option></select></label>
         <div class="list">
           <button type="button" data-camera="reset">Reset the camera <kbd>R</kbd></button>
           <button type="button" data-camera="close">Back to the game <kbd>Esc</kbd></button>

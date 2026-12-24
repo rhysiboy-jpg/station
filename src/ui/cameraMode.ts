@@ -1,8 +1,9 @@
 // Camera mode (#342): the player's station in 3D, to look round and take pictures of. This is its page: the
 // button that opens it, the panel, and the mouse, touch and keyboard. The game waits, paused, underneath, and
 // nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
-import { TICKS_PER_ORBIT, type Station } from "../sim";
+import type { Station } from "../sim";
 import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
+import { earthTurned, firstScene, PLACES, wentTo, type CameraScene, type PlaceId } from "../view/cameraScene";
 import type { CameraView } from "../view/cameraView";
 import type { EarthDetail } from "../view/earthPictures";
 import { firstView, lookedRound, moved, tilted, zoomed, type Viewpoint } from "../view/viewpoint";
@@ -28,6 +29,7 @@ const LOOK_STEP = Math.PI / 36;
 const MOVE_STEP = 0.05;
 const ZOOM_STEP = 1.15;
 const TILT_STEP = Math.PI / 60;
+const EARTH_STEP = 0.08;
 /** How far a drag across the whole height of the picture looks round. */
 const DRAG_ROUND = Math.PI;
 
@@ -46,7 +48,14 @@ const MOVES: Record<string, Move> = {
   "zoom-out": (v, plan) => zoomed(v, 1 / ZOOM_STEP, plan),
   "tilt-left": (v, plan) => tilted(v, -TILT_STEP, plan),
   "tilt-right": (v, plan) => tilted(v, TILT_STEP, plan),
-  reset: (_, plan) => firstView(plan),
+};
+type Turn = (scene: CameraScene, v: Viewpoint) => CameraScene;
+/** The same for what's round the station. Earth's surface goes the way the arrow points. */
+const TURNS: Record<string, Turn> = {
+  "earth-left": (s, v) => earthTurned(s, -EARTH_STEP, 0, v.round),
+  "earth-right": (s, v) => earthTurned(s, EARTH_STEP, 0, v.round),
+  "earth-up": (s, v) => earthTurned(s, 0, EARTH_STEP, v.round),
+  "earth-down": (s, v) => earthTurned(s, 0, -EARTH_STEP, v.round),
 };
 const KEYS: Record<string, string> = {
   arrowleft: "look-left",
@@ -63,6 +72,10 @@ const KEYS: Record<string, string> = {
   _: "zoom-out",
   q: "tilt-left",
   e: "tilt-right",
+  j: "earth-left",
+  l: "earth-right",
+  i: "earth-up",
+  k: "earth-down",
   r: "reset",
 };
 
@@ -71,7 +84,12 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const panel = document.getElementById("camera-panel") as HTMLElement;
   const loading = document.getElementById("camera-loading") as HTMLElement;
   const opener = document.getElementById("open-camera") as HTMLButtonElement;
-  let open: { plan: CameraPlan; at: Viewpoint; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
+  const place = document.getElementById("camera-place") as HTMLSelectElement;
+  const drags = document.getElementById("camera-drag") as HTMLSelectElement;
+  place.append(new Option("Where your station is", "here"), ...Object.entries(PLACES).map(([id, { name }]) => new Option(name, id)), new Option("Somewhere else", ""));
+  // Chosen by turning Earth, never from the list.
+  place.options[place.options.length - 1]!.hidden = true;
+  let open: { station: Station; plan: CameraPlan; at: Viewpoint; scene: CameraScene; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
   let frame = 0;
   const pointers = new Map<number, { x: number; y: number; moves: boolean }>();
 
@@ -80,13 +98,27 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      open?.view?.show(open.at);
+      open?.view?.show(open.at, open.scene);
     });
   };
   const go = (move: Move): void => {
     if (!open) return;
     open.at = move(open.at, open.plan);
     draw();
+  };
+  const turn = (change: Turn): void => {
+    if (!open) return;
+    open.scene = change(open.scene, open.at);
+    place.value = open.scene.place ?? "";
+    draw();
+  };
+  /** Does what a button or key is for; false if it's for nothing. */
+  const act = (id: string | undefined): boolean => {
+    if (id === "reset") go((_, plan) => firstView(plan, open?.station.orbit));
+    else if (id && MOVES[id]) go(MOVES[id]);
+    else if (id && TURNS[id]) turn(TURNS[id]);
+    else return false;
+    return true;
   };
 
   async function start(): Promise<void> {
@@ -101,8 +133,10 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", "Your station in 3D, above Earth");
     layer.prepend(canvas);
-    const mine = { plan, at: firstView(plan), view: null as CameraView | null, canvas };
+    const mine = { station, plan, at: firstView(plan, station.orbit), scene: firstScene(station), view: null as CameraView | null, canvas };
     open = mine;
+    place.value = "here";
+    drags.value = "camera";
     loading.textContent = "Loading camera mode…";
     loading.hidden = false;
     layer.hidden = false;
@@ -113,7 +147,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     try {
       const { openCameraView } = await import("../view/cameraView");
       if (open !== mine) return;
-      mine.view = openCameraView(canvas, plan, { orbit: station.orbit, orbits: station.tick / TICKS_PER_ORBIT }, actions.earthDetail());
+      mine.view = openCameraView(canvas, plan, station.orbit, actions.earthDetail());
       draw();
       loading.textContent = "Loading Earth…";
       await mine.view.earth;
@@ -144,7 +178,12 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   panel.addEventListener("click", (e) => {
     const id = (e.target as Element).closest<HTMLButtonElement>("[data-camera]")?.dataset.camera;
     if (id === "close") close();
-    else if (id && MOVES[id]) go(MOVES[id]);
+    else act(id);
+  });
+
+  place.addEventListener("change", () => {
+    const { station } = open ?? {};
+    if (station && place.value) turn((s, v) => wentTo(s, place.value as PlaceId | "here", station, v));
   });
 
   // The game's own keys rest while it's open: this hears every key first.
@@ -156,10 +195,9 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const key = e.key.toLowerCase();
       if (key === "escape") return close();
-      const move = MOVES[KEYS[key] ?? ""];
-      if (!move) return;
-      e.preventDefault();
-      go(move);
+      // A list or a slider keeps its own keys.
+      if (e.target instanceof HTMLSelectElement || e.target instanceof HTMLInputElement) return;
+      if (act(KEYS[key])) e.preventDefault();
     },
     true,
   );
@@ -189,7 +227,8 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
         // The picture turns with the fingers, so the camera turns the other way.
         return tilted(nearer, -turn, plan);
       });
-    } else if (was.moves) go((v, plan) => moved(v, -dx / height, dy / height, plan));
+    } else if (drags.value === "earth" && !was.moves) turn((s, v) => earthTurned(s, dx / height, -dy / height, v.round));
+    else if (was.moves) go((v, plan) => moved(v, -dx / height, dy / height, plan));
     else go((v, plan) => lookedRound(v, (-dx / height) * DRAG_ROUND, (dy / height) * DRAG_ROUND, plan));
   });
   for (const over of ["pointerup", "pointercancel"] as const) layer.addEventListener(over, (e) => void pointers.delete(e.pointerId));

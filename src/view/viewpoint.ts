@@ -1,5 +1,6 @@
 // Where Camera mode looks from (#342): a point it looks at, the way round it and above it, how far off, and how
 // far it is tilted. Pure: each move gives a new viewpoint, kept clear of the station and of Earth.
+import type { OrbitType } from "../sim";
 import { equipmentCells, footprintSpan, type CameraPlan } from "./cameraPlan";
 
 export interface Viewpoint {
@@ -26,10 +27,12 @@ const CLEAR = 0.35;
 export const earthBelow = (plan: Pick<CameraPlan, "radius">): number => Math.max(34, plan.radius * 3);
 const furthest = (plan: CameraPlan): number => Math.max(16, plan.radius * 4);
 
-/** The first view of a station, and what Reset goes back to: all of it, from above and to one side. */
-export function firstView(plan: CameraPlan): Viewpoint {
-  const distance = Math.max(5, (plan.radius * 0.72) / Math.tan((FIELD_OF_VIEW * Math.PI) / 360) + 1);
-  return kept({ target: { x: 0, y: 0, z: 0 }, round: 0.62, above: 0.42, distance, tilt: 0 }, plan);
+/** The first view of a station, and what Reset goes back to: all of it, from above and to one side. In geostationary orbit, from high enough to see Earth, far below. */
+export function firstView(plan: CameraPlan, orbit: OrbitType = "LEO"): Viewpoint {
+  // Seen from above, all its length shows.
+  const share = orbit === "GEO" ? 1.05 : 0.72;
+  const distance = Math.max(5, (plan.radius * share) / Math.tan((FIELD_OF_VIEW * Math.PI) / 360) + 1);
+  return kept({ target: { x: 0, y: 0, z: 0 }, round: 0.62, above: orbit === "GEO" ? 1.34 : 0.42, distance, tilt: 0 }, plan);
 }
 
 /** Where the camera is, from the station's middle. */
