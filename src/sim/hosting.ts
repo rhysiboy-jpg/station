@@ -4,8 +4,11 @@
 // picks, stay their stay, and leave when the contract ends, freeing the port.
 // Judging them is the contracts module's; this one moves them. Campaign only.
 import { LAUNCH_TRANSIT_ORBITS, type Contract } from "./content";
+import type { ContractRun } from "./contracts";
 import type { Arrival } from "./docking";
+import { strikeHolds } from "./eras";
 import { launchWindowOrbits, launchWindowsAfter } from "./launches";
+import { grounded, standDownEnd } from "./standDown";
 import type { PlacedModule, Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
 
@@ -17,6 +20,60 @@ export interface HostRun {
   arrived?: true;
   /** Ticks they've been docked, of their stay. */
   stayed: number;
+  /** What last held the sponsor's launch back to a later window (#314). */
+  heldBy?: LaunchHold;
+}
+
+/** What keeps a sponsor's launch on the ground, as it does the player's own (#314). */
+export const LAUNCH_HOLDS = ["stand-down", "manoeuvre", "supply-strike"] as const;
+export type LaunchHold = (typeof LAUNCH_HOLDS)[number];
+
+/** Why a launch of this kind can't fly in this window, as far as is known now; null if it can. */
+function holdOn(station: Station, kind: "payload" | "visitors", window: number): LaunchHold | null {
+  const c = station.campaign;
+  if (!c) return null;
+  if (c.standDown && grounded(station) && window < standDownEnd(c.standDown)) return "stand-down";
+  if (window < (c.manoeuvreUntil ?? -1)) return "manoeuvre";
+  // A strike holds launches with nobody aboard: visitors still fly.
+  return kind === "payload" && strikeHolds(c, window) ? "supply-strike" : null;
+}
+
+/**
+ * A Host contract whose sponsor's launch hasn't flown, put back to the first window it can use (#314). The
+ * contract runs longer by the same wait, so its deadline moves too. The same run if nothing holds the launch.
+ */
+export function waitForLaunch(station: Station, run: ContractRun): ContractRun {
+  const { host } = run;
+  const terms = run.contract.host;
+  if (!host || !terms || host.arrived) return run;
+  const booked = host.arrives - LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
+  // Already lifted off: it still arrives.
+  if (booked <= station.tick) return run;
+  const gap = launchWindowOrbits(station);
+  let window = booked;
+  let heldBy = host.heldBy;
+  for (let hold = holdOn(station, terms.kind, window); hold; hold = holdOn(station, terms.kind, window)) {
+    heldBy = hold;
+    window += gap * TICKS_PER_ORBIT;
+  }
+  if (window === booked) return run;
+  const wait = window - booked;
+  return {
+    ...run,
+    contract: { ...run.contract, orbits: run.contract.orbits + wait / TICKS_PER_ORBIT },
+    host: { ...host, arrives: host.arrives + wait, ...(heldBy ? { heldBy } : {}) },
+  };
+}
+
+/** Sponsors' launches caught on the ground move to a window they can use, with news (#314). */
+export function holdSponsorLaunches(station: Station): { station: Station; news: string[] } {
+  const c = station.campaign;
+  if (!c) return { station, news: [] };
+  const contracts = c.contracts.map((run) => waitForLaunch(station, run));
+  const moved = contracts.filter((run, i) => run !== c.contracts[i]);
+  if (moved.length === 0) return { station, news: [] };
+  const news = moved.map((run) => `${run.contract.sponsor}'s launch for “${run.contract.title}” waits for a later window. The contract runs longer by the same wait.`);
+  return { station: { ...station, campaign: { ...c, contracts } }, news };
 }
 
 /** When a Host contract accepted now brings its guests: the first launch window after, plus the transit. */

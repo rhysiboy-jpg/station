@@ -31,7 +31,7 @@ import { refuse, type ContractResult } from "./contractResult";
 import { resultsSending } from "./data";
 import { delivered, experimentProgress, failedQuality, stepExperiment, type ExperimentProgress, type ExperimentRun } from "./experiments";
 import { capabilityOf, sponsorByName, sponsorsFor, templateOf } from "./generator";
-import { hostArrival, hostedModule, hostWaitOrbits, sendGuestsHome, type HostRun } from "./hosting";
+import { hostArrival, hostedModule, hostWaitOrbits, sendGuestsHome, waitForLaunch, type HostRun, type LaunchHold } from "./hosting";
 import { afterSteps } from "./programmes";
 import { CONTRACTOR_VOICE, SPONSOR_VOICES } from "./templates";
 import type { PowerReport } from "./power";
@@ -74,6 +74,8 @@ export interface HostProgress {
   state: "coming" | "waiting" | "docking" | "staying";
   /** Orbits until they arrive, while they're coming. */
   orbitsToArrival: number;
+  /** What made their launch late, if anything did (#314). */
+  heldBy: LaunchHold | null;
   /** Orbits of their stay done, and its length. */
   stayed: number;
   stay: number;
@@ -153,6 +155,7 @@ function hostProgress(station: Station, run: ContractRun, power: PowerReport): H
     kind: host.kind,
     state,
     orbitsToArrival: Math.max(0, (run.host.arrives - station.tick) / TICKS_PER_ORBIT),
+    heldBy: run.host.heldBy ?? null,
     stayed: run.host.stayed / TICKS_PER_ORBIT,
     stay: host.stay,
     visitors: host.kind === "visitors" ? host.visitors : 0,
@@ -230,7 +233,7 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
   if (choices && reward !== undefined && (!Number.isInteger(reward) || reward < 0 || reward >= choices.length)) {
     return refuse("no-such-reward", "That isn't one of the rewards on offer.");
   }
-  const run: ContractRun = {
+  const accepted: ContractRun = {
     id: c.nextContractId,
     // A Host contract waits longer for its sponsor's launch where windows are rarer (#245).
     contract: offer.contract.host && hostWaitOrbits(station) > 0 ? { ...offer.contract, orbits: offer.contract.orbits + hostWaitOrbits(station) } : offer.contract,
@@ -246,6 +249,8 @@ export function acceptContract(station: Station, offerId: number, reward?: numbe
     // Its sponsor launches its guests, free, at the next window (#147).
     ...(offer.contract.host ? { host: { arrives: hostArrival(station.tick, launchWindowOrbits(station)), stayed: 0 } } : {}),
   };
+  // Its sponsor's launch waits if launches are held now (#314).
+  const run = waitForLaunch(station, accepted);
   const taken: CampaignState = {
     ...c,
     board: c.board.filter((o) => o !== offer),

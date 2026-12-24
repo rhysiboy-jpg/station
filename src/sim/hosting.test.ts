@@ -11,6 +11,7 @@ import {
   DOCKING_TICKS,
   dockingPortsFreeAt,
   dockingSpots,
+  ERAS,
   failureOf,
   freeDockingPorts,
   HOSTING,
@@ -216,5 +217,58 @@ describe("the docking port forecast (#223)", () => {
     const leaves = aboard.tick + 2 * TICKS_PER_ORBIT - stayed;
     expect(dockingPortsFreeAt(aboard, leaves - 1)).toBe(0);
     expect(dockingPortsFreeAt(aboard, leaves)).toBe(1);
+  });
+});
+
+describe("a sponsor's launch while launches are held (#314)", () => {
+  const ORBIT = TICKS_PER_ORBIT;
+  const visitors = hosting({ kind: "visitors", visitors: 1, stay: 2 }, []);
+  const having = (station: Station, some: Partial<NonNullable<Station["campaign"]>>): Station => ({ ...station, campaign: { ...campaign(station), ...some } });
+  /** Launches grounded from orbit 1 (its second) until orbit 13. */
+  const failing = (station: Station) => having(station, { standDown: { at: ORBIT, length: 12 * ORBIT } });
+  const run = (s: Station) => campaign(s).contracts[0] as NonNullable<Station["campaign"]>["contracts"][number];
+
+  it("waits out a stand-down it's accepted in, and the contract runs longer by the same wait", () => {
+    const start = having(createCampaign(1), { standDown: { at: 0, length: 12 * ORBIT, began: true } });
+    const s = accepted(visitors, start);
+    // The window at orbit 2 is lost; the first after launches return is orbit 12.
+    expect(run(s).host).toEqual({ arrives: 14 * ORBIT, stayed: 0, heldBy: "stand-down" });
+    expect(run(s).contract.orbits).toBe(visitors.orbits + 10);
+    expect(JSON.stringify(contractCards(s, campaignOf(s) as NonNullable<ReturnType<typeof campaignOf>>))).toContain("arrive in 14.0 orbits, on the sponsor's launch (late: launches were grounded)");
+  });
+
+  it("waits if the stand-down begins before it flies, with news, and says so after a reload", () => {
+    const before = accepted(payload, failing(createCampaign(1)));
+    expect(run(before).host?.arrives).toBe(4 * ORBIT);
+    const s = advance(before, ORBIT + 1);
+    // Grounded until orbit 13: the first window after is orbit 14.
+    expect(run(s).host).toMatchObject({ arrives: 16 * ORBIT, heldBy: "stand-down" });
+    expect(run(s).contract.orbits).toBe(payload.orbits + 12);
+    expect(campaign(s).news.map((n) => n.text).join(" ")).toContain("launch for “Hosting test” waits for a later window");
+    const loaded = loadStation(saveStation(s));
+    expect(loaded.ok && run(loaded.station)).toEqual(run(s));
+    // Asked again, it doesn't move again.
+    expect(run(advance(s, ORBIT)).host).toEqual(run(s).host);
+  });
+
+  it("still arrives if it was in flight", () => {
+    const s = having(accepted(payload), { standDown: { at: 3 * ORBIT, length: 12 * ORBIT } });
+    const after = advance(s, 3 * ORBIT + 1);
+    expect(campaign(after).standDown?.began).toBe(true);
+    expect(run(after).host).toEqual({ arrives: 4 * ORBIT, stayed: 0 });
+  });
+
+  it("waits out a turn to a new attitude", () => {
+    const s = accepted(payload, having(createCampaign(1), { manoeuvreUntil: 2 * ORBIT + 1 }));
+    expect(run(s).host).toMatchObject({ arrives: 6 * ORBIT, heldBy: "manoeuvre" });
+    expect(run(s).contract.orbits).toBe(payload.orbits + 2);
+  });
+
+  it("waits out a supply strike with a payload, but not with visitors", () => {
+    const strike = ERAS.deck.find((e) => e.cargoStrike)?.cargoStrike as { fromOrbit: number; orbits: number };
+    const at = (2 - strike.fromOrbit) * ORBIT;
+    const start = having(createCampaign(1), { late: { since: 0, met: [], sent: [0], eras: { current: { id: "supply-strike", at, until: at + 50 * ORBIT }, next: { id: "launch-boom", at: at + 60 * ORBIT }, drawn: 2 } } });
+    expect(run(accepted(payload, start)).host).toMatchObject({ arrives: (4 + strike.orbits) * ORBIT, heldBy: "supply-strike" });
+    expect(run(accepted(visitors, start)).host).toEqual({ arrives: 4 * ORBIT, stayed: 0 });
   });
 });

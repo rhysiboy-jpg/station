@@ -49,7 +49,7 @@ import { departShips, finishDocking, finishRotations, type Arrival, type Cargo, 
 import { chapterOf, milestoneProgress, stepChapters, type MilestoneProgress } from "./chapters";
 import { finishDevelopment, unlockReports, type Development, type UnlockReport } from "./unlocks";
 import { jobAssignments, jobReports, stepJobs, type Job, type JobReport } from "./jobs";
-import { sendGuestsHome, sponsorArrivals } from "./hosting";
+import { holdSponsorLaunches, sendGuestsHome, sponsorArrivals } from "./hosting";
 import { stepScrubs } from "./scrubs";
 import { tidyCrew, type CrewMember } from "./crewRecords";
 import { stepFatigue } from "./fatigue";
@@ -808,6 +808,12 @@ const fire: Stage = (station) => stepFires(station);
 /** The Launch stand-down (#168): a launch fails, and every launch is grounded for a while. */
 const standDown: Stage = (station) => stepStandDown(station);
 
+/** Sponsors' launches on the ground wait out what holds launches (#314): after the stand-down and the eras. */
+const sponsorHolds: Stage = (station) => {
+  const held = holdSponsorLaunches(station);
+  return withNewsAt(held.station, held.news);
+};
+
 /** Crew roles (#172): scientists stay where crew are, however the crew moved. */
 const roles: Stage = (station) => tidyRoles(station);
 /** Crew records follow the counts (#235): last, once everything that moves crew has. */
@@ -842,7 +848,7 @@ const ambitions: Stage = (station, { power }) => stepAmbitions(station, power);
 /** Free play's eras (#253): announced, begun and ended, before the board draws at their pay. */
 const eras: Stage = (station) => stepEras(station);
 
-const STAGES: Stage[] = [roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
+const STAGES: Stage[] = [roles, events, contracts, world, eras, board, breakthroughs, standDown, sponsorHolds, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, roles, crew, fatigue];
 
 /**
  * The campaign's part of a tick, run after the station's systems so it can see
@@ -856,4 +862,4 @@ export function settleCampaign(before: Station, after: Station, power: PowerRepo
 }
 
 /** One stage of the campaign's tick on its own, for tests. */
-export const CAMPAIGN_STAGES = { roles, events, contracts, world, eras, board, breakthroughs, standDown, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;
+export const CAMPAIGN_STAGES = { roles, events, contracts, world, eras, board, breakthroughs, standDown, sponsorHolds, escalation, scrubs, run, arrivals, docking, spin, supplies, greenhouses, orbitEnd, development, harvester, workshops, jobs, wear, fire, debris, chapters, ambitions, crew, fatigue } as const;

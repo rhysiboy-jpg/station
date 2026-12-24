@@ -20,7 +20,7 @@ export { eraReport, type EraReport, type EraState } from "./eras";
 export { ambitionProgress, lateGameRuns, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
-export { hostArrival, hostedModule, type HostRun } from "./hosting";
+export { hostArrival, hostedModule, type HostRun, type LaunchHold } from "./hosting";
 export type { BoardFill, Offer } from "./board";
 export type { ExperimentProgress, ExperimentRun, RackRef } from "./experiments";
 export type { LaunchOrder, LaunchRejection, LaunchReport, Manifest, VehiclePick } from "./launches";

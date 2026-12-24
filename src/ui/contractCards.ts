@@ -30,6 +30,7 @@ import {
   type Complication,
   type Contract,
   type GuideStep,
+  type LaunchHold,
   type ContractOutcome,
   type ContractProgress,
   type Need,
@@ -279,6 +280,13 @@ function shapeTags(k: Contract): ContractCard["tags"] {
 const WORK_WORDS: Record<Contract["work"], string> = { service: "Service", build: "Build", host: "Host", experiment: "Experiment" };
 const workTag = (k: Contract) => ({ text: WORK_WORDS[k.work], className: `work work-${k.work}` });
 
+/** Why a sponsor's launch is late, in words (#314). */
+const HELD_WORDS: Record<LaunchHold, string> = {
+  "stand-down": "late: launches were grounded",
+  manoeuvre: "late: the station was turning",
+  "supply-strike": "late: cargo launch crews were on strike",
+};
+
 /** Where a Host contract's guests are, their stay so far, and a visitors' wish (#147). */
 function hostLines(k: ContractProgress): CardLine[] {
   const h = k.host;
@@ -287,7 +295,7 @@ function hostLines(k: ContractProgress): CardLine[] {
   const at = h.moduleId === undefined ? {} : { moduleId: h.moduleId };
   const state: CardLine =
     h.state === "coming"
-      ? { text: `${who} arrive in ${h.orbitsToArrival.toFixed(1)} orbits, on the sponsor's launch`, tone: "", kind: "info" }
+      ? { text: `${who} ${h.kind === "visitors" ? "arrive" : "arrives"} in ${h.orbitsToArrival.toFixed(1)} orbits, on the sponsor's launch${h.heldBy ? ` (${HELD_WORDS[h.heldBy]})` : ""}`, tone: "", kind: "info" }
       : h.state === "waiting"
         ? { text: `${who} ${h.kind === "visitors" ? "are" : "is"} waiting to dock: choose a docking port. The clock is running.`, tone: "warn", kind: "info" }
         : h.state === "docking"

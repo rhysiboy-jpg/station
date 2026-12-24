@@ -75,7 +75,7 @@ import { FORMER_SPONSOR_WORDS } from "./templates";
 import { contractById, type ContractRun } from "./contracts";
 import type { Offer } from "./board";
 import type { ExperimentRun } from "./experiments";
-import type { HostRun } from "./hosting";
+import { LAUNCH_HOLDS, type HostRun } from "./hosting";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { holdFields, isHoldKind } from "./challenge";
@@ -898,6 +898,7 @@ function readHostRun(value: unknown, field: string): HostRun {
     arrives: wholeNumber(h.arrives, `${field}.arrives`),
     stayed: wholeNumber(h.stayed, `${field}.stayed`),
     ...(flag(h.arrived, `${field}.arrived`) ? { arrived: true as const } : {}),
+    ...(h.heldBy === undefined ? {} : { heldBy: oneOf(...LAUNCH_HOLDS)(h.heldBy, `${field}.heldBy`) }),
   };
 }
 
