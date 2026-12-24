@@ -29,7 +29,8 @@ import { drawCarrier, drawSpacecraft, NAME_AT } from "./spacecraftView";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import type { Detail } from "./detail";
 import { blinkOn, equipmentLook, type EquipmentState } from "./equipmentLook";
-import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
+import { drawCrew } from "./crewView";
+import { crewKey, crewScene, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
 import { bounds, CELL, edgeFrame, outwardRect, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { moduleLook } from "./moduleLook";
@@ -211,6 +212,8 @@ interface Scene {
   blinkers: ((on: boolean) => void)[];
   /** What dims in Eclipse (#270). */
   nights: ((n: number) => void)[];
+  /** Crew, who drift a little (#337). */
+  drifters: ((clock: number, still: boolean) => void)[];
   /** Hardware that shows its state (#269): set each frame from the readings, not drawn again. */
   live: { id: string; show(state: EquipmentState | undefined, blink: boolean): void }[];
   /** Crew as figures (#270): under each module's label and warnings, which must stay readable. */
@@ -296,6 +299,7 @@ function newScene(station: Station, options: StationDrawOptions): Scene {
     flights: [],
     blinkers: [],
     nights: [],
+    drifters: [],
     live: [],
     crew: illustrated && !far ? crewScene(station) : undefined,
     look,
@@ -385,8 +389,9 @@ function drawHull(scene: Scene, module: PlacedModule): Hull {
   const inside = crew?.figures.filter((f) => f.moduleId === module.id && !f.outside) ?? [];
   if (inside.length > 0) {
     // At a spacecraft's hatch they stand over its docking ring.
-    if (ship) last.push(() => craftOn.addChild(drawCrew(inside)));
-    else craftOn.addChild(drawCrew(inside));
+    const people = crewOf(scene, inside);
+    if (ship) last.push(() => craftOn.addChild(people));
+    else craftOn.addChild(people);
   }
   const pressure = options.pressure?.[module.id];
   if (pressure) on.addChild(drawPressureGauge(box, pressure.share, levelColour(pressure.level, palette.portJoined)));
@@ -546,7 +551,7 @@ function drawOver(scene: Scene): void {
   for (const v of vents) layer.addChild(v.drawing.g);
   // Crew out on spacewalks, over the hull and what's mounted on it.
   const outside = crew?.figures.filter((f) => f.outside) ?? [];
-  if (outside.length > 0) layer.addChild(drawCrew(outside));
+  if (outside.length > 0) layer.addChild(crewOf(scene, outside));
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   layer.addChild(flash);
 }
@@ -588,9 +593,10 @@ function showWithin(scene: Scene, { left, top, right, bottom }: { left: number; 
 
 /** Sets what moves every frame, on what's already drawn. */
 function animateScene(scene: Scene, { redPulse, pulse, equipment }: Animation): void {
-  const { nights, live, blinkers, flights, hazes, flames, vents, flash, redRings, pulses } = scene;
+  const { nights, drifters, live, blinkers, flights, hazes, flames, vents, flash, redRings, pulses } = scene;
   if (equipment) {
     for (const n of nights) n(equipment.night);
+    for (const drift of drifters) drift(equipment.clock, equipment.steady);
     const blink = equipment.steady || blinkOn(equipment.tick);
     for (const { id, show } of live) show(equipment.states[id], blink);
     for (const lights of blinkers) lights(blink);
@@ -1132,48 +1138,17 @@ function portKey(port: PlacedPort): string {
   return `${port.x},${port.y},${port.side}`;
 }
 
-/** What each figure wears: its clothes and its shoulder patch. Visitors have no patch. */
-const CREW_WEAR: Record<CrewFigure["wears"], { clothes: number; patch?: number }> = {
-  general: { clothes: hardware.crewClothes, patch: hardware.patchGeneral },
-  scientist: { clothes: hardware.crewClothes, patch: hardware.patchScientist },
-  engineer: { clothes: hardware.crewClothes, patch: hardware.patchEngineer },
-  civilian: { clothes: hardware.civilian },
-};
-
-/**
- * Crew as small figures from above (#270): shoulders, head, and arms reaching
- * the way they face, with a patch in their role's colour. Outside, a white
- * suit with a dark visor, on a tether.
- */
-function drawCrew(figures: CrewFigure[]): Graphics {
-  const g = new Graphics();
-  for (const f of figures) {
-    const { clothes, patch } = CREW_WEAR[f.wears];
-    const cos = Math.cos(f.facing);
-    const sin = Math.sin(f.facing);
-    // Ahead of the figure and to its right, in grid space.
-    const at = (ahead: number, right: number): [number, number] => [f.x + cos * ahead - sin * right, f.y + sin * ahead + cos * right];
-    const box = (ahead: number, right: number, depth: number, width: number): number[] =>
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, r]) => at(ahead + (a! * depth) / 2, right + (r! * width) / 2));
-    const body = f.outside ? hardware.spacesuit : clothes;
-    const edge = { width: 0.8, color: hardware.steel, join: "round" as const };
-    if (f.outside) g.moveTo(...at(-4, 0)).lineTo(...at(SPACEWALK_REACH + 1, 0)).stroke({ width: 0.8, color: hardware.grey });
-    for (const side of [-1, 1]) g.poly(box(2.6, side * 4.2, 5, 2.2)).fill(body).stroke(edge);
-    g.poly(box(0, 0, 4.6, 11)).fill(body).stroke(edge);
-    // A life-support pack behind.
-    if (f.outside) g.poly(box(-3.2, 0, 3, 7)).fill(hardware.grey).stroke(edge);
-    if (patch !== undefined) g.poly(box(0, 3.9, 3.6, 2.8)).fill(patch);
-    g.circle(...at(0.4, 0), 2.7).fill(f.outside ? hardware.spacesuit : hardware.hair).stroke(edge);
-    if (f.outside) g.circle(...at(1.5, 0), 1.6).fill(hardware.glass);
-  }
-  g.label = "Crew";
+/** These people, drifting with the rest of the scene. */
+function crewOf(scene: Scene, figures: CrewFigure[]): Container {
+  const { g, drift } = drawCrew(figures);
+  scene.drifters.push(drift);
   return g;
 }
 
-/** How many people are in a module too full for figures (#270), in its corner, or in a spacecraft (#271), centred `at` a spot on its hull: beside a head and shoulders. */
+/** How many people are in a module with no room to show them all (#270), at its foot so that it covers nobody, or in a spacecraft (#271), centred `at` a spot on its hull: beside a head and shoulders. */
 function drawCrowd(people: number, at: Point | undefined, { left, top, width, height }: Box): Container {
   const group = new Container();
-  const count = new Text({ text: String(people), style: { fontFamily: FONT, fontSize: 9, fill: hardware.plateText } });
+  const count = new Text({ text: String(people), resolution: 4, style: { fontFamily: FONT, fontSize: 9, fontWeight: "bold", fill: hardware.badge } });
   const w = count.width + 14;
   const h = 11;
   const plate = new Graphics()
@@ -1186,7 +1161,7 @@ function drawCrowd(people: number, at: Point | undefined, { left, top, width, he
   count.position.set(11, h / 2);
   group.addChild(plate, count);
   if (at) group.position.set(at.x - w / 2, at.y - h / 2);
-  else group.position.set(left + width - w - 2, top + height - h - 1);
+  else group.position.set(left + width - w - 2, top + height - 4);
   group.label = "Crew count";
   return group;
 }

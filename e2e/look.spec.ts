@@ -250,14 +250,15 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await page.waitForTimeout(300);
 
-  // Each figure's shoulders, just off its head to its left, clear of the patch on its right.
-  const clothes = (f: CrewFigure) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.sin(f.facing) * 4, f.y - CELL / 2 - Math.cos(f.facing) * 4);
+  // On each figure's chest, near its middle, clear of its patch and belt, or the box on a suit: they may have drifted a little (#337).
+  const clothes = (f: CrewFigure) =>
+    Promise.all([-1, 0, 1, 2].flatMap((up) => [-1.5, 0, 1.5].map((side) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.cos(f.heading) * up - Math.sin(f.heading) * side, f.y - CELL / 2 + Math.sin(f.heading) * up + Math.cos(f.heading) * side))));
+  const wearing = async (f: CrewFigure, colour: number) => (await clothes(f)).some((p) => near(p, colour, 40));
   const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
   const seen = { crew: 0, civilian: 0, suit: 0 };
   for (const f of figures) {
     const kind = f.outside ? "suit" : f.wears === "civilian" ? "civilian" : "crew";
-    const pixel = await clothes(f);
-    expect(near(pixel, worn[kind], 40), `${kind} at ${f.x},${f.y}: ${hex(pixel)}`).toBe(true);
+    expect(await wearing(f, worn[kind]), `${kind} at ${f.x},${f.y}`).toBe(true);
     seen[kind]++;
   }
   expect(seen).toEqual({ crew: 2, civilian: 2, suit: 2 });
@@ -266,7 +267,7 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await (await menu(page)).locator("#look").selectOption("schematic");
   await page.mouse.move(5, 450);
   const inside = figures.find((f) => !f.outside)!;
-  await expect.poll(async () => near(await clothes(inside), hardware.crewClothes, 40)).toBe(false);
+  await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
 });
 
 test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {

@@ -93,17 +93,22 @@ export const hardware = {
   rackFace: 0x2c333c,
   /** The light on a running rack or box: a pale mint, far from the air network's green. */
   rackLight: 0xc8ecdc,
-  /** Crew (#270): their clothes, a pale blue that shows on the deck, and hair. */
-  crewClothes: 0xa9bdd2,
-  hair: 0x3a2c25,
+  /** Crew (#270, #336): their tops, a blue-grey that shows on every room's floor, and trousers; and people's skin and hair. */
+  crewClothes: 0x9ab0c8,
+  crewTrousers: 0x3b4756,
+  skins: [0xf0c8a4, 0xd9a57f, 0xc48e62, 0x8d5a3c, 0x5c3a28],
+  hairs: [0x2a211d, 0x5a3a28, 0x8a4326, 0xb8893a, 0x8b8f96],
   /** Crew shoulder patches by role: white before roles run, then teal for scientists and rust for engineers. */
   patchGeneral: 0xf4f6f8,
   patchScientist: 0x0f8f8c,
   patchEngineer: 0xb8611f,
   /** Visitors and tourists: khaki, not the crew's blue. */
-  civilian: 0xb39c68,
-  /** A spacesuit. */
+  civilian: 0xd6c27c,
+  civilianTrousers: 0x6a5c42,
+  /** A spacesuit, its gold visor, and the stripes on one of each pair: a brick red, clear of the warnings' (#337). */
   spacesuit: 0xf2f3f1,
+  visor: 0xa7682c,
+  suitStripe: 0xb5483c,
   /** Inside a module cut open (#270): its deck and panel lines, the warm light in its rooms, bunks, and the Greenhouse's leaves. */
   deck: 0x39434f,
   deckLine: 0x4a5663,

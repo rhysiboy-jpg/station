@@ -3,10 +3,10 @@
 // number when a module is too full.
 import { describe, expect, it } from "vitest";
 import { applyCommand, createCampaign, createStation, crewMembers, facingCell, hardpointsOf, isSpacecraft, MODULE_TYPES, type Command, type EquipmentTypeId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
-import { crewScene, standingSpots, type CrewFigure } from "./crewLook";
-import { bounds, CELL } from "./geometry";
+import { bodyOf, bodyWide, crewPlaces, crewScene, DRIFT, driftAt, keptClear, LOOKS, personLook, type CrewFigure } from "./crewLook";
+import { bounds, CELL, hullInset, MODULE_INSET, WALL, type Point, type Rect } from "./geometry";
 import { rackCentre } from "./interior";
-import { colourDistance, hardware, LOOK_DISTANCE, reservedColours } from "./palette";
+import { colourDistance, hardware, LOOK_DISTANCE, palette, reservedColours } from "./palette";
 import { stationDrawKey } from "./stationView";
 
 const run = (station: Station, ...commands: Command[]): Station =>
@@ -57,7 +57,7 @@ describe("crew figures (#270)", () => {
     expect(crewScene(change(sandbox, 1, { crew: 2 })).figures).toHaveLength(2);
   });
 
-  it("stand at the rack they're fitting, facing it", () => {
+  it("float at the rack they're fitting, heads to it", () => {
     const s = run(stocked({ "data-storage": 1 }), { type: "queue-install", moduleId: HABITAT, mount: { kind: "slot", index: 2 }, equipment: "data-storage" });
     const { figures } = crewScene(s);
     expect(figures).toHaveLength(crewMembers(s).length);
@@ -65,9 +65,9 @@ describe("crew figures (#270)", () => {
     expect(working).toHaveLength(1);
     const rack = rackCentre(module(s, HABITAT), 2);
     expect(working[0]!.moduleId).toBe(HABITAT);
-    expect(Math.hypot(working[0]!.x - rack.x, working[0]!.y - rack.y)).toBeLessThan(CELL / 2);
-    // Towards the rack.
-    expect(Math.cos(working[0]!.facing - Math.atan2(rack.y - working[0]!.y, rack.x - working[0]!.x))).toBeGreaterThan(0.7);
+    expect(Math.hypot(working[0]!.x - rack.x, working[0]!.y - rack.y)).toBeLessThan(CELL * 0.75);
+    // Heads towards the rack.
+    expect(Math.cos(working[0]!.heading - Math.atan2(rack.y - working[0]!.y, rack.x - working[0]!.x))).toBeGreaterThan(0.5);
   });
 
   it("go to the job's module when it isn't the one they live in", () => {
@@ -129,7 +129,7 @@ describe("crew figures (#270)", () => {
       expect(working).toHaveLength(1);
       // Where the ship meets the hub, at the cells' edge.
       expect(working[0]).toMatchObject({ moduleId: id, outside: false, x: rotation === 0 ? 0 : CELL, y: CELL / 2 });
-      expect(Math.cos(working[0]!.facing)).toBeCloseTo(rotation === 0 ? -1 : 1);
+      expect(Math.cos(working[0]!.heading)).toBeCloseTo(rotation === 0 ? -1 : 1);
       expect(scene.crowded).toEqual([]);
     }
   });
@@ -146,26 +146,77 @@ describe("crew figures (#270)", () => {
     expect(stationDrawKey(moved)).toBe(stationDrawKey(s));
   });
 
-  it("become a number when a module is too full", () => {
+  /** Whether a body, drifting as far as it may, is clear of a rectangle. */
+  const clearOf = (f: Parameters<typeof bodyOf>[0], r: Rect): boolean => bodyOf(f).every((p: Point) => Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h)) >= bodyWide(f.size) - 1e-6);
+
+  it("show those who fit, and a number for everyone, when a module is too full (#336)", () => {
     const start = createCampaign(1);
-    const spots = standingSpots(module(start, 1)).length;
-    const full = crewScene(change(start, 1, { crew: spots }));
-    expect(full.crowded).toEqual([]);
-    expect(byModule(full.figures)[1]).toBe(spots);
+    const spots = crewPlaces(module(start, 1), Array.from({ length: 40 }, () => ({}))).length;
+    expect(spots).toBeGreaterThanOrEqual(2);
+    const few = crewScene(change(start, 1, { crew: 2 }));
+    expect(few.crowded).toEqual([]);
+    expect(byModule(few.figures)[1]).toBe(2);
     const over = crewScene(change(start, 1, { crew: spots + 1 }));
     expect(over.crowded).toEqual([{ moduleId: 1, people: spots + 1 }]);
-    expect(byModule(over.figures)[1]).toBeUndefined();
+    expect(byModule(over.figures)[1]).toBe(spots);
   });
 
-  it("fit in every module up to the crew it's made for, whichever way it's turned, and never on each other", () => {
+  it("fit in every module up to the crew it's made for, whichever way it's turned: over no slot, fitting, badge or wall, nor each other, however they drift (#336, #337)", () => {
     for (const type of (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((t) => !isSpacecraft(t))) {
       for (const rotation of [0, 90, 180, 270] as const) {
-        const m = { ...createStation().modules[0]!, type, rotation, slots: Array.from({ length: MODULE_TYPES[type].slots }, () => null) };
-        const spots = standingSpots(m);
-        expect(spots.length, `${type} at ${rotation}`).toBeGreaterThanOrEqual(MODULE_TYPES[type].maxCrew);
-        for (const [i, a] of spots.entries()) for (const b of spots.slice(i + 1)) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(11 - 1e-6);
+        const m = { ...createStation().modules[0]!, type, rotation, position: { x: 3, y: -2 }, slots: Array.from({ length: MODULE_TYPES[type].slots }, () => null) };
+        const places = crewPlaces(m, Array.from({ length: MODULE_TYPES[type].maxCrew }, () => ({})));
+        expect(places.length, `${type} at ${rotation}`).toBe(MODULE_TYPES[type].maxCrew);
+        const b = bounds(m);
+        const wall = WALL + hullInset(type) - MODULE_INSET;
+        // In the ring they rest in their beds, so only the rest is kept clear.
+        const clear = type === "centrifuge-ring" ? keptClear(m).slice(-1) : keptClear(m);
+        for (const place of places) {
+          for (const clock of [0, 13, 40, 77]) {
+            const by = driftAt(place, clock, false);
+            const now = { ...place, x: place.x + by.x, y: place.y + by.y, heading: place.heading + by.turn };
+            for (const r of clear) expect(clearOf(now, r), `${type} at ${rotation}`).toBe(true);
+            for (const p of bodyOf(now)) {
+              const r = bodyWide(now.size) - 1e-6;
+              expect(p.x - r >= b.left + wall && p.x + r <= b.left + b.width - wall && p.y - r >= b.top + wall && p.y + r <= b.top + b.height - wall, `${type} at ${rotation}`).toBe(true);
+            }
+          }
+          for (const other of places) if (other !== place) for (const p of bodyOf(place)) for (const q of bodyOf(other)) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThanOrEqual(bodyWide(place.size) + bodyWide(other.size) + place.drift + other.drift - 1e-6);
+        }
       }
     }
+  });
+
+  it("drift slightly, in real time, and hold still when paused or motion is reduced (#337)", () => {
+    const f = { x: 10, y: 20, drift: DRIFT };
+    const far = Array.from({ length: 400 }, (_, clock) => driftAt(f, clock, false));
+    expect(Math.max(...far.map((d) => Math.hypot(d.x, d.y)))).toBeLessThanOrEqual(DRIFT);
+    expect(Math.max(...far.map((d) => Math.abs(d.x)))).toBeGreaterThan(0.3);
+    // The clock stops while paused.
+    expect(driftAt(f, 50, false)).toEqual(driftAt(f, 50, false));
+    expect(driftAt(f, 50, true)).toEqual({ x: 0, y: 0, turn: 0 });
+  });
+
+  it("keep their own look for as long as they're aboard, from the campaign's seed and their record (#336)", () => {
+    const s = createCampaign(7);
+    const looks = (x: Station) => crewScene(x).figures.map((f) => JSON.stringify(f.look)).sort();
+    const expected = crewMembers(s).map((p) => JSON.stringify(personLook(7, p.id))).sort();
+    expect(looks(s)).toEqual(expected);
+    // Wherever they go, whatever the time, and after a save.
+    const before = JSON.stringify(s);
+    expect(looks(run(s, { type: "move-crew", from: HABITAT, to: 1 }))).toEqual(expected);
+    expect(looks(JSON.parse(before) as Station)).toEqual(expected);
+    expect(JSON.stringify(s)).toBe(before);
+    // People differ, and so do campaigns.
+    expect(new Set(Array.from({ length: 60 }, (_, id) => JSON.stringify(personLook(7, id)))).size).toBeGreaterThan(30);
+    expect(personLook(7, 1)).not.toEqual(personLook(8, 1));
+    for (let id = 0; id < 60; id++) {
+      const p = personLook(7, id);
+      expect(p.skin < LOOKS.skin && p.hair < LOOKS.hair && p.style < LOOKS.style && p.pose < LOOKS.pose).toBe(true);
+    }
+    // The sandbox keeps no records: a look comes from the module and the place in it.
+    const sandbox = change(createStation(), 1, { crew: 2 });
+    expect(crewScene(sandbox).figures.map((f) => f.look)).toEqual([personLook(1, 0), personLook(1, 1)]);
   });
 
   it("wear colours clear of the reserved ones, and told apart from each other", () => {
@@ -173,6 +224,13 @@ describe("crew figures (#270)", () => {
     const clothes = [hardware.crewClothes, hardware.civilian, hardware.spacesuit];
     for (const c of [...patches, ...clothes]) expect(reservedColours.filter((r) => colourDistance(c, r) < LOOK_DISTANCE), c.toString(16)).toEqual([]);
     for (const set of [patches, clothes]) for (const [i, a] of set.entries()) for (const b of set.slice(i + 1)) expect(colourDistance(a, b)).toBeGreaterThan(LOOK_DISTANCE);
+    const floors = Object.entries(hardware).flatMap(([name, c]) => (/^room(?!Light)/.test(name) ? [c as number] : []));
+    expect(floors.length).toBeGreaterThan(5);
+    // They stand out on every room's floor, the plain Corridor's included (#336).
+    for (const c of clothes) for (const floor of floors) expect(colourDistance(c, floor), `${c.toString(16)} on ${floor.toString(16)}`).toBeGreaterThan(40);
+    expect([hardware.skins.length, hardware.hairs.length]).toEqual([LOOKS.skin, LOOKS.hair]);
+    // Red stripes are nowhere near the warning red (#337).
+    expect(colourDistance(hardware.suitStripe, palette.danger)).toBeGreaterThan(LOOK_DISTANCE);
     // Each patch shows on the clothes it's sewn to.
     for (const p of patches) expect(colourDistance(p, hardware.crewClothes)).toBeGreaterThan(LOOK_DISTANCE);
   });

@@ -11,7 +11,7 @@ describe("the reserved colours (#267)", () => {
   });
 
   it("no hardware colour comes near one (#268)", () => {
-    const near = Object.entries(hardware).flatMap(([name, colour]) =>
+    const near = Object.entries(hardware).flatMap(([name, c]) => [c].flat().map((one) => [name, one] as const)).flatMap(([name, colour]) =>
       reservedColours.filter((r) => colourDistance(colour, r) < MIN_DISTANCE).map((r) => `${name} ${colour.toString(16)} near ${r.toString(16)}`),
     );
     expect(near).toEqual([]);

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, type ModuleTypeId, type PlacedModule, type Placement, type Station } from "../sim";
 import { BADGES } from "./badges";
-import { standingSpots } from "./crewLook";
+import { bodyOf, bodyWide, crewPlaces } from "./crewLook";
 import { bounds, edgeFrame, type Rect } from "./geometry";
 import { airlockMarkSpot, badgeSpot, fittingsOf, toGrid } from "./interior";
 
@@ -44,7 +44,10 @@ describe("module badges (#330, M15)", () => {
         const { x, y } = toGrid(placement, airlockMarkSpot(id));
         clear({ x: x - 4.5, y: y - 4.5, w: 9, h: 9 }, "airlock mark");
       }
-      for (const { x, y } of standingSpots(module)) clear({ x: x - 5, y: y - 4, w: 10, h: 8 }, "crew");
+      for (const place of crewPlaces(module, Array.from({ length: type.maxCrew }, () => ({})))) {
+        const r = bodyWide(place.size);
+        for (const { x, y } of bodyOf(place)) clear({ x: x - r * 0.7, y: y - r * 0.7, w: r * 1.4, h: r * 1.4 }, "crew");
+      }
       // On the hull, or just over its edge.
       const { left, top, width, height } = bounds(placement);
       expect(overlap(badge, { x: left, y: top, w: width, h: height })).toBe(true);
