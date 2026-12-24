@@ -521,13 +521,17 @@ export function queueFindLeak(station: Station, moduleId: ModuleId): Result {
 /** The size of leak a patch job was paid for, from the spare parts it took. */
 const patchedSize = (job: Pick<Job, "spares">): "small" | "large" => ((job.spares ?? 0) >= PATCH_SPARES.large ? "large" : "small");
 
+/** The largest found leak in a module: a patch is paid for its size (#219). */
+export function foundLeakIn(station: Station, moduleId: ModuleId) {
+  const found = station.leaks.filter((l) => l.moduleId === moduleId && l.found);
+  return found.find((l) => l.size === "large") ?? found[0];
+}
+
 /** Queues patching a found leak (#156), taking its Spare parts from the hold now. */
 export function queuePatch(station: Station, moduleId: ModuleId): Result {
   const c = station.campaign;
   if (!c) return refuse("sandbox", "Jobs are part of the campaign.");
-  // The largest found leak there: a patch is paid for its size (#219).
-  const found = station.leaks.filter((l) => l.moduleId === moduleId && l.found);
-  const leak = found.find((l) => l.size === "large") ?? found[0];
+  const leak = foundLeakIn(station, moduleId);
   if (!leak) return refuse("no-leak", station.leaks.some((l) => l.moduleId === moduleId) ? "Find the leak first." : "There's no leak found there.");
   if (c.jobs.some((j) => j.moduleId === moduleId && j.kind === "patch")) return refuse("slot-taken", "A patch is already queued there.");
   const needed = PATCH_SPARES[leak.size];

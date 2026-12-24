@@ -17,6 +17,7 @@ import { crewTending, scientistsTending } from "./jobs";
 import type { PowerReport } from "./power";
 import type { ModuleId, Station } from "./station";
 import { SECONDS_PER_TICK } from "./time";
+import { makesData } from "./equipmentRoles";
 
 const TICKS_PER_HOUR = 3600 / SECONDS_PER_TICK;
 
@@ -64,11 +65,11 @@ export function rackConditions(station: Station, power: PowerReport, rack: RackR
   const value = module ? (station.temperature[module.id] ?? NOMINAL_TEMPERATURE) : NOMINAL_TEMPERATURE;
   const temperature = { value, min: e.minC, max: e.maxC, met: value >= e.minC && value <= e.maxC };
   const disturbed = module ? labDisturbance(station, module.id) : null;
-  if (!module || !rack || module.slots[rack.slot] !== "lab-rack") return { powered: false, tended: false, scientist: false, temperature, disturbed };
+  if (!module || !rack || !makesData(module.slots[rack.slot])) return { powered: false, tended: false, scientist: false, temperature, disturbed };
   const running = power.modules[module.id]?.running.slots ?? [];
   const powered = running[rack.slot] === true;
   // Crew tend a module's working racks in slot order (as data does).
-  const before = module.slots.filter((s, i) => i < rack.slot && s === "lab-rack" && running[i]).length;
+  const before = module.slots.filter((s, i) => i < rack.slot && makesData(s) && running[i]).length;
   const tended = powered && before < crewTending(station, module) * RACKS_PER_CREW;
   // Scientists tend the first racks (#172), and run them a quarter faster.
   const scientist = tended && before < scientistsTending(station, module) * RACKS_PER_CREW;
@@ -100,7 +101,7 @@ export function assignExperiment(station: Station, contractId: number, rack: Rac
   if (!run.experiment || run.experiment.sending !== null) return refuse("no-experiment", "That contract has no experiment left to run.");
   if (rack) {
     const module = station.modules.find((m) => m.id === rack.moduleId);
-    if (!module || module.slots[rack.slot] !== "lab-rack") return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
+    if (!module || !makesData(module.slots[rack.slot])) return refuse("not-a-rack", `An experiment runs in a ${EQUIPMENT_TYPES["lab-rack"].name.toLowerCase()}.`);
     if (module.type !== "lab") return refuse("not-in-lab", "Experiments run in lab racks fitted in a lab.");
     const busy = c.contracts.some((r) => r !== run && r.experiment?.rack?.moduleId === rack.moduleId && r.experiment.rack.slot === rack.slot);
     if (busy) return refuse("rack-busy", "That rack is already running another experiment.");

@@ -1,5 +1,5 @@
 // A Greenhouse's crop in words (#237), for the inspector.
-import type { CropReading } from "../sim";
+import { type CropReading, crewFed } from "../sim";
 
 const orbits = (n: number) => {
   const r = Math.max(0.1, Math.round(n * 10) / 10);
@@ -8,7 +8,7 @@ const orbits = (n: number) => {
 
 /** The crop's state, its food, and why it's stopped if it is. */
 export function cropLines(r: CropReading): { state: string; food: string; warn?: string } {
-  const food = `${r.foodPerOrbit} kg of food an orbit, enough for about 2 crew`;
+  const food = `${r.foodPerOrbit} kg of food an orbit, enough for about ${Math.round(crewFed(r.foodPerOrbit))} crew`;
   if (r.state === "stopped") {
     return {
       state: `Not growing: ${r.why}`,

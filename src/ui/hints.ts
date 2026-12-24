@@ -2,6 +2,7 @@
 // can't be done and what to do instead. On by default for first plays; the
 // "Show hints" setting turns them off (the message bar still says why).
 // The setting is a per-browser convenience, so it lives in local storage.
+import { MODULE_TYPES } from "../sim";
 
 const SETTING_KEY = "orbitwright.hints";
 const SHOW_MS = 6000;
@@ -80,8 +81,8 @@ export const NEXT_STEP: Partial<Record<string, string>> = {
   "approach-blocked": "Turn it with R, or put it where the pink cells out from its docking ports are clear.",
   "in-approach": "Use a hardpoint that doesn't face the pink cells out from a docking port.",
   "crew-aboard": "Use − in the inspector to move its crew out first.",
-  "no-beds": "Each habitat sleeps 4: build another to add crew, or move crew between modules instead.",
-  "no-room": "Try a bigger module: a habitat holds 6 and a lab 4.",
+  "no-beds": `Each habitat sleeps ${MODULE_TYPES.habitat.beds}: build another to add crew, or move crew between modules instead.`,
+  "no-room": `Try a bigger module: a habitat holds ${MODULE_TYPES.habitat.maxCrew} and a lab ${MODULE_TYPES.lab.maxCrew}.`,
   unpressurised: "Crew can't work in truss: pick a pressurised module.",
   offline: "Fix what took it offline (look at its warnings), and it recovers on its own.",
   "challenge-running": "Give up the challenge from the Challenge panel to build again. You can still move crew.",

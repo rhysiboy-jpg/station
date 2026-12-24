@@ -30,6 +30,7 @@ import { harvesterLine } from "./harvesterText";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
 import type { CampaignActions } from "./campaignPanels";
+import { orbitsLong } from "./words";
 
 const orbitOfTick = (tick: number) => Math.floor(tick / TICKS_PER_ORBIT) + 1;
 
@@ -213,7 +214,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
           `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
       );
     }
-    if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive 2 orbits later.</p>`);
+    if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitOfTick(c.windows[0] ?? 0)}. Launches arrive ${orbitsLong(arrivalTick(0))} later.</p>`);
     render(listEl, launches.join(""));
   }
 }

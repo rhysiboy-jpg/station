@@ -168,7 +168,7 @@ const NOT_IN_CAMPAIGN: Partial<Record<Command["type"], string>> = {
   fit: "In the campaign, equipment arrives by launch and crew install it.",
   unfit: "In the campaign, crew take equipment off as a job.",
   undo: "There's no undo in the campaign: money and time, once spent, are spent.",
-  crew: "In the campaign, new crew arrive by launch. You can move crew between modules with +.",
+  crew: "In the campaign, crew arrive and leave by launch. Use + on another module to move someone there.",
   difficulty: "A campaign keeps the difficulty it was started on.",
   challenge: "Challenges are for the sandbox.",
 };
@@ -188,6 +188,12 @@ export function lockedFor(station: Station, type: Command["type"]): { reason: Re
     return { reason: "challenge-running", message: "Building is locked while a challenge runs. You can still move crew, or give up the challenge to build." };
   }
   return null;
+}
+
+/** Why this command would be refused now, or null if it would go through: what a greyed-out button says (#321). */
+export function refusalOf(station: Station, command: Command): string | null {
+  const result = applyOne(station, command);
+  return result.ok ? null : result.message;
 }
 
 export function applyCommand(station: Station, command: Command): CommandResult {
@@ -375,6 +381,8 @@ function changeEquipment(
   return { ok: true, station: withBuildChange(station, modules, station.nextModuleId), displaced: [] };
 }
 
+const noRoom = (type: ModuleTypeId) => `No room: a ${MODULE_TYPES[type].name.toLowerCase()} holds ${MODULE_TYPES[type].maxCrew} crew. Use another module, or move someone out first.`;
+
 function assignCrew(station: Station, command: Extract<Command, { type: "crew" }>): CommandResult {
   const module = station.modules.find((m) => m.id === command.moduleId);
   if (!module) {
@@ -394,7 +402,7 @@ function assignCrew(station: Station, command: Extract<Command, { type: "crew" }
   }
   const room = MODULE_TYPES[module.type].maxCrew;
   if (command.headcount > room) {
-    return { ok: false, reason: "no-room", message: `A ${MODULE_TYPES[module.type].name.toLowerCase()} has room for ${room} crew.` };
+    return { ok: false, reason: "no-room", message: noRoom(module.type) };
   }
   const modules = station.modules.map((m) => (m.id === module.id ? { ...m, crew: command.headcount } : m));
   if (crewOf(modules) > bedsOf(modules)) {
@@ -402,7 +410,7 @@ function assignCrew(station: Station, command: Extract<Command, { type: "crew" }
     return {
       ok: false,
       reason: "no-beds",
-      message: beds === 0 ? "Build a habitat first: crew need somewhere to sleep." : `The station's habitats sleep ${beds}.`,
+      message: beds === 0 ? `Crew need somewhere to sleep: build a habitat first. Each habitat sleeps ${MODULE_TYPES.habitat.beds}.` : "All beds are taken. Build another habitat to add crew.",
     };
   }
   // With an escape vehicle placed, crew can't outnumber its seats, as in the campaign.
@@ -447,7 +455,7 @@ function moveCrew(station: Station, command: Extract<Command, { type: "move-crew
     return { ok: false, reason: "no-room", message: "The Centrifuge ring is still spinning up. Crew can move in once it's done." };
   }
   if (crewRoomOf(to) < 1) {
-    return { ok: false, reason: "no-room", message: `A ${type.name.toLowerCase()} has room for ${type.maxCrew} crew.` };
+    return { ok: false, reason: "no-room", message: noRoom(to.type) };
   }
   // Crew roles (#172): an engineer moves unless a scientist is asked for, or there's no engineer here.
   const roles = rolesRun(station);
@@ -476,6 +484,27 @@ export function crewSourceFor(station: Station, to: ModuleId): ModuleId | undefi
     if (m.id !== to && m.crew > 0 && (!best || m.crew > best.crew)) best = m;
   }
   return best?.id;
+}
+
+/** What + and − do for a module's crew now, or why they can't (#321). */
+export interface CrewButtons {
+  plus: { does: "add"; bedsFree: number } | { does: "move"; from: ModuleId } | { does: "nothing"; why: string };
+  minus: { does: "remove" } | { does: "nothing"; why: string };
+}
+
+/** + adds someone new if it can (the sandbox), or else moves someone in from the fullest other module. */
+export function crewButtons(station: Station, module: PlacedModule): CrewButtons {
+  const change = (by: number) => refusalOf(station, { type: "crew", moduleId: module.id, headcount: module.crew + by });
+  const plus = (): CrewButtons["plus"] => {
+    const why = change(1);
+    if (why === null) return { does: "add", bedsFree: bedsOf(station.modules) - crewOf(station.modules) };
+    const from = crewSourceFor(station, module.id);
+    if (from === undefined) return { does: "nothing", why: station.campaign ? "Everyone aboard is here already. In the campaign, new crew arrive by launch." : why };
+    const refused = refusalOf(station, { type: "move-crew", from, to: module.id });
+    return refused === null ? { does: "move", from } : { does: "nothing", why: refused };
+  };
+  const minus = module.crew === 0 ? "There's no one here to remove." : change(-1);
+  return { plus: plus(), minus: minus === null ? { does: "remove" } : { does: "nothing", why: minus } };
 }
 
 function withBuildChange(station: Station, modules: PlacedModule[], nextModuleId: ModuleId): Station {

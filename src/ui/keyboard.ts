@@ -1,6 +1,7 @@
 // Keyboard shortcuts, as one table from key to action.
-import { MODULE_TYPES, type ModuleTypeId } from "../sim";
+import type { ModuleTypeId } from "../sim";
 import { OVERLAYS, type OverlayKind } from "../view/overlays";
+import { BUILDABLE_MODULES, moduleKey } from "./buildPanel";
 
 export interface KeyboardActions {
   undo(): void;
@@ -23,7 +24,6 @@ export interface KeyboardActions {
 
 export function bindKeyboard(actions: KeyboardActions): void {
   // The number keys pick modules in the build palette's order.
-  const modules = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].buildable);
   const keys: Record<string, () => void> = {
     " ": actions.togglePause,
     n: actions.skipToNext,
@@ -46,9 +46,10 @@ export function bindKeyboard(actions: KeyboardActions): void {
     f: actions.fit,
   };
   for (const { kind, key } of OVERLAYS) keys[key] = () => actions.toggleOverlay(kind);
-  modules.forEach((id, i) => {
-    if (i < 9) keys[String(i + 1)] = () => actions.pickModule(id);
-  });
+  for (const id of BUILDABLE_MODULES) {
+    const key = moduleKey(id);
+    if (key) keys[key] = () => actions.pickModule(id);
+  }
 
   window.addEventListener("keydown", (e) => {
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;

@@ -2,8 +2,8 @@
 // player makes each of the crew aboard a scientist or an engineer. It must be
 // answered, once; new crew bring their roles with them after that.
 import { CREW_ROLES, crewByRole, type Station } from "../sim";
+import { plural } from "./words";
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const percent = (x: number) => `${Math.round(x * 100)}%`;
 
 /** What each role is good at, in a line each. */

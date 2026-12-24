@@ -36,6 +36,7 @@ import {
   type Station,
   SUPPLY_COSTS,
   EXTINGUISHER,
+  supplyOpen,
 } from "../sim";
 import { money } from "./contractCards";
 
@@ -306,9 +307,9 @@ export function planView(station: Station, plan: Plan): PlanView {
       row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`),
       row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`),
       // Spare parts (#156) from chapter 3, when leaks begin.
-      ...((c?.chapter ?? 0) >= 3 || (m.spares ?? 0) > 0 ? [row("spares", "Spare parts", `${m.spares ?? 0} kg`, `±${SUPPLY_STEP} kg · ${money(SUPPLY_STEP * SUPPLY_COSTS.spares.pricePerKg)}`)] : []),
+      ...(supplyOpen(c?.chapter ?? 0, "spares") || (m.spares ?? 0) > 0 ? [row("spares", "Spare parts", `${m.spares ?? 0} kg`, `±${SUPPLY_STEP} kg · ${money(SUPPLY_STEP * SUPPLY_COSTS.spares.pricePerKg)}`)] : []),
       // Extinguishers (#165) from chapter 4, when fires begin.
-      ...((c?.chapter ?? 0) >= 4 || (m.extinguishers ?? 0) > 0 ? [row("extinguishers", "Extinguishers", String(m.extinguishers ?? 0), `${EXTINGUISHER.mass} kg · ${money(EXTINGUISHER.price)}`)] : []),
+      ...(supplyOpen(c?.chapter ?? 0, "extinguishers") || (m.extinguishers ?? 0) > 0 ? [row("extinguishers", "Extinguishers", String(m.extinguishers ?? 0), `${EXTINGUISHER.mass} kg · ${money(EXTINGUISHER.price)}`)] : []),
     ],
     vehicle,
     vehicleWhy,

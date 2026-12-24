@@ -4,12 +4,12 @@
 // crop takes a few orbits; after that food lands in the cargo hold every orbit.
 // A full orbit without power or water kills the crop, which starts again.
 // Campaign only: in the sandbox the grow lights just draw power.
-import { EQUIPMENT_TYPES, GREENHOUSE, MODULE_TYPES, type EquipmentType } from "./content";
+import { CREW, EQUIPMENT_TYPES, GREENHOUSE, MODULE_TYPES, type EquipmentType } from "./content";
 import { modeFactor } from "./controlCentre";
 import { networksOf } from "./networks";
 import { powerOf, type PowerReport } from "./power";
 import { isOffline, type ModuleId, type PlacedModule, type Station } from "./station";
-import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
+import { ORBITS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 
 /** A Greenhouse's crop: ticks it has grown since it was planted, and ticks it has gone without. */
 export interface Crop {
@@ -112,6 +112,9 @@ export function stepGreenhouses(station: Station, power: PowerReport): Station {
 }
 
 /** A Greenhouse as the inspector shows it (#237). */
+/** How many crew this much food an orbit feeds. */
+export const crewFed = (kgPerOrbit: number): number => (kgPerOrbit * ORBITS_PER_DAY) / CREW.foodPerDay;
+
 export interface CropReading {
   /** Growing its first crop, giving food every orbit, or stopped (and why). */
   state: "growing" | "harvesting" | "stopped";

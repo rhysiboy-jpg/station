@@ -4,7 +4,7 @@
 // player chooses; "Later" leaves the choice in Launches. For a crew rotation,
 // it says who leaves, when, and which port frees, and asks which vehicle the
 // old crew go home in.
-import { connectionsOf, goingHomeChoices, MODULE_TYPES, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
+import { connectionsOf, goingHomeChoices, MODULE_TYPES, refusalOf, TICKS_PER_SECOND_AT_1X, type Station, stationReadings } from "../sim";
 import { crewLine } from "./fatigueText";
 import { esc } from "./html";
 
@@ -150,9 +150,8 @@ export function bindCrewPopup(actions: CrewPopupActions): CrewPopup {
       `<button type="button" data-choice="keep">Keep it · ${c.seats} seats</button>` +
       decision.oldVehicles
         .map((id) => {
-          const vehicle = station.modules.find((m) => m.id === id);
           const left = c.seats - seats;
-          const why = vehicle && vehicle.crew > 0 ? "Crew are aboard it: move them out first." : crew > left ? `Its seats are needed: ${left} seats would be left for ${crew} crew.` : "";
+          const why = refusalOf(station, { type: "decide-crew", decisionId: decision.id, sendHome: id });
           return `<button type="button" data-choice="${id}"${why ? ` disabled title="${esc(why)}"` : ""}>Send it home empty · ${left} seats${whereIs(station, id) ? `, frees the port${whereIs(station, id).replace(" at the", " on the")}` : ""}</button>`;
         })
         .join("");

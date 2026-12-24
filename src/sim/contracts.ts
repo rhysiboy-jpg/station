@@ -530,7 +530,7 @@ export function judgeContracts(
       }
       const stayed = run.host.stayed + 1;
       if (stayed >= contract.host.stay * TICKS_PER_ORBIT) finish(true);
-      else if (timeUp) finish(false, `${who}' stay wasn't over in time`);
+      else if (timeUp) finish(false, `${who}${contract.host.kind === "visitors" ? "'" : "'s"} stay wasn't over in time`);
       else running.push({ ...run, lapses, host: { ...run.host, stayed }, ...(run.lapsed || lapses.some((l) => l > 0) ? { lapsed: true as const } : {}) });
       continue;
     }

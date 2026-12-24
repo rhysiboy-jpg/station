@@ -12,6 +12,12 @@ export interface BuildPanelActions {
 /** Modules the player can build in the sandbox: not the campaign's escape vehicle, which arrives with its crew. */
 export const BUILDABLE_MODULES = (Object.keys(MODULE_TYPES) as ModuleTypeId[]).filter((id) => MODULE_TYPES[id].buildable);
 
+/** The number key that picks a module, for the first nine in the palette's order. */
+export const moduleKey = (id: ModuleTypeId): string | undefined => {
+  const index = BUILDABLE_MODULES.indexOf(id);
+  return index >= 0 && index < 9 ? String(index + 1) : undefined;
+};
+
 export function buildPanel(actions: BuildPanelActions): void {
   const modules = document.getElementById("modules") as HTMLElement;
   const equipment = document.getElementById("equipment") as HTMLElement;
@@ -28,12 +34,12 @@ export function buildPanel(actions: BuildPanelActions): void {
     button.addEventListener("click", () => actions.toggleOverlay(kind));
     overlays.appendChild(button);
   }
-  BUILDABLE_MODULES.forEach((id, index) => {
+  BUILDABLE_MODULES.forEach((id) => {
     const type = MODULE_TYPES[id];
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.id = id;
-    button.innerHTML = `<span>${type.name}</span><small>${sizeText(id)} ${index < 9 ? ` <kbd>${index + 1}</kbd>` : ""}</small>`;
+    button.innerHTML = `<span>${type.name}</span><small>${sizeText(id)} ${moduleKey(id) ? ` <kbd>${moduleKey(id)}</kbd>` : ""}</small>`;
     button.addEventListener("click", () => actions.pickModule(id));
     modules.appendChild(button);
   });

@@ -13,6 +13,7 @@ import { crewTending } from "./jobs";
 import type { PowerReport } from "./power";
 import { crewOf, visitorsOf, type Station } from "./station";
 import { TICKS_PER_ORBIT } from "./time";
+import { makesData } from "./equipmentRoles";
 
 /** Free play's late game (#252): when it started, the Ambitions met, and since when each held one has held. */
 export interface LateGameState {
@@ -51,7 +52,7 @@ export function startLateGame(station: Station): Station {
 function labsWorking(station: Station, power: PowerReport): number {
   return station.modules.filter((m) => {
     const running = power.modules[m.id]?.running.slots ?? [];
-    return m.slots.some((s, i) => s === "lab-rack" && running[i] === true) && crewTending(station, m) > 0;
+    return m.slots.some((s, i) => makesData(s) && running[i] === true) && crewTending(station, m) > 0;
   }).length;
 }
 

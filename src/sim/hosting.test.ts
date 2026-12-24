@@ -135,6 +135,20 @@ describe("a visiting payload", () => {
   });
 });
 
+const OUT_OF_TIME: [string, Contract, string][] = [
+  ["a payload", { ...payload, holds: [] }, "the payload's stay wasn't over in time"],
+  ["visitors", hosting({ kind: "visitors", stay: 2, visitors: 2 }, []), "the visitors' stay wasn't over in time"],
+];
+
+describe("a stay that runs out of time (#321)", () => {
+  it.each(OUT_OF_TIME)("says so for %s", (_, contract, why) => {
+    const s = docked(accepted(contract));
+    const c = campaign(s);
+    const late: Station = { ...s, campaign: { ...c, contracts: c.contracts.map((r) => ({ ...r, contract: { ...r.contract, orbits: 0 } })) } };
+    expect(campaign(advance(late, 1)).outcomes.at(-1)?.reason).toBe(why);
+  });
+});
+
 const visitors = (n: number, wish?: Hold) => hosting({ kind: "visitors", stay: 2, visitors: n, ...(wish ? { wish } : {}) }, [{ kind: "housed" }]);
 
 describe("visitors", () => {

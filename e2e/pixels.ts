@@ -27,6 +27,8 @@ export async function pixelAt(page: Page, gx: number, gy: number, dx = 0, dy = 0
  * (gx, gy) is, at the view's current camera and zoom.
  */
 export async function screenPoint(page: Page, gx: number, gy: number, dx = 0, dy = 0): Promise<{ x: number; y: number }> {
+  // The view publishes its camera when it draws: after a pan or a zoom, wait for that frame.
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const box = await page.locator("#view").boundingBox();
   if (!box) throw new Error("no view");
   const data = await page.locator("#view").evaluate((el) => ({ ...(el as HTMLElement).dataset }));

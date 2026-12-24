@@ -30,7 +30,9 @@ import {
   type Placement,
   type Rotation,
   type Station,
+  DOCKING_TICKS,
 } from "../sim";
+import { orbitsLong } from "./words";
 
 export type Tool =
   | { kind: "place"; module: ModuleTypeId }
@@ -155,7 +157,7 @@ export function intentAt(station: Station, tool: Tool, cell: GridCell | null, ro
       hint,
       click: {
         command,
-        ...(tool.kind === "dock" ? { after: { say: `The ${lower(MODULE_TYPES[tool.module].name)} is docking. It will take about a quarter orbit.`, endTool: true } } : {}),
+        ...(tool.kind === "dock" ? { after: { say: `The ${lower(MODULE_TYPES[tool.module].name)} is docking. It will take about ${orbitsLong(DOCKING_TICKS)}.`, endTool: true } } : {}),
       },
     };
   }

@@ -45,5 +45,8 @@ export function rolesOf(type: EquipmentType): EquipmentRole[] {
 /** What a piece of equipment mainly does: it decides how it's drawn. */
 export const primaryRole = (id: EquipmentTypeId): EquipmentRole | undefined => rolesOf(EQUIPMENT_TYPES[id]).at(0);
 
+/** Whether what's in a slot is a rack that makes data, which is where an experiment runs. */
+export const makesData = (id: EquipmentTypeId | null | undefined): boolean => !!id && does(id, "makes-data");
+
 /** Whether a piece of equipment does this. */
 export const does = (id: EquipmentTypeId, role: EquipmentRole): boolean => rolesOf(EQUIPMENT_TYPES[id]).includes(role);

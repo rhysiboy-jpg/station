@@ -3,7 +3,8 @@
 // shows the player has done it, so the tour never blocks play.
 // Progress is a per-browser convenience, kept in local storage.
 import { OVERLAYS } from "../view/overlays";
-import { orbitOf, type Station } from "../sim";
+import { orbitOf, type Station, MODULE_TYPES, ORBITS } from "../sim";
+import { moduleKey } from "./buildPanel";
 
 const STORAGE_KEY = "orbitwright.tour";
 
@@ -30,17 +31,17 @@ const STEPS: Step[] = [
   },
   {
     title: "Power first",
-    text: "Pick Truss segment (or press 6) and place it against a side of the core node; R rotates it. Then pick Solar panel and point at the empty cell beside the truss.",
+    text: `Pick Truss segment (or press ${moduleKey("truss")}) and place it against a side of the core node; R rotates it. Then pick Solar panel and point at the empty cell beside the truss.`,
     done: (c) => has(c.station, "solar-panel"),
   },
   {
     title: "Last the night",
-    text: "40% of every orbit is eclipse, with no sunlight. Pick Battery and click the core node to fit it in its slot.",
+    text: `${Math.round((1 - ORBITS.LEO.dayFraction) * 100)}% of every orbit is eclipse, with no sunlight. Pick Battery and click the core node to fit it in its slot.`,
     done: (c) => has(c.station, "battery"),
   },
   {
     title: "Somewhere to sleep",
-    text: "Crew need beds. Place a Habitat (3) against a free port. Each one sleeps 4.",
+    text: `Crew need beds. Place a Habitat (${moduleKey("habitat")}) against a free port. Each one sleeps ${MODULE_TYPES.habitat.beds}.`,
     done: (c) => c.station.modules.some((m) => m.type === "habitat"),
   },
   {
@@ -50,7 +51,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Air to breathe",
-    text: "Crew breathe out CO₂. Place a Life support module (4) and fit an O2 / CO2 unit in it.",
+    text: `Crew breathe out CO₂. Place a Life support module (${moduleKey("life-support")}) and fit an O2 / CO2 unit in it.`,
     done: (c) => has(c.station, "oxygen-generator"),
   },
   {

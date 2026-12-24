@@ -8,6 +8,7 @@ import { LAUNCH_VEHICLES, MODULE_COSTS, MODULE_TYPES, NOMINAL_TEMPERATURE, type 
 import { freeDockingPorts } from "./docking";
 import { powerReport, type PowerReport } from "./power";
 import { bedsOf, peopleOf, type Station } from "./station";
+import { makesData } from "./equipmentRoles";
 
 /** One thing an offer asks of the station, and whether the station meets it now. */
 export interface Need {
@@ -62,7 +63,7 @@ export function offerNeeds(station: Station, contract: Contract, power: PowerRep
       const t = station.temperature[id] ?? NOMINAL_TEMPERATURE;
       return t >= experiment.minC && t <= experiment.maxC;
     };
-    const racked = labs.filter((m) => m.slots.includes("lab-rack"));
+    const racked = labs.filter((m) => m.slots.some(makesData));
     needs.push(
       { text: "a lab", met: labs.length > 0 },
       { text: "a lab rack in it", met: racked.length > 0 },

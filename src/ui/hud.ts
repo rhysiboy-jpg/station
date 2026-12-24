@@ -29,7 +29,12 @@ import {
   RACKS_PER_CREW,
   hardpointsOf,
   MODULE_TYPES,
-  crewSourceFor,
+  crewButtons,
+  foundLeakIn,
+  refusalOf,
+  pieceWear,
+  JOB_TICKS,
+  type Command,
   orbitOf,
   TICKS_PER_SECOND_AT_1X,
   type EquipmentType,
@@ -51,10 +56,7 @@ import {
   PATCH_SPARES,
   REPAIR_SPARES,
   SERVICE_SPARES,
-  WEAR,
   isDamaged,
-  wearOf,
-  wearRuns,
   equipmentName,
   fireIn,
   FIRE,
@@ -73,6 +75,7 @@ import {
   type CrewRole,
 } from "../sim";
 import { esc } from "./html";
+import { orbitsLong, plural } from "./words";
 
 
 const kw = (n: number) => `${n.toFixed(1)} kW`;
@@ -289,13 +292,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   const shop = workshopReading(station, module.id);
   if (shop) {
     const lines = workshopLines(shop);
-    const held = station.campaign?.cargo.spares ?? 0;
-    const need = WORKSHOP.extinguisherSpares;
     html.push(
       `<h3>Workshop</h3><dl class="totals"><dt>Making</dt><dd data-workshop class="${shop.making ? "" : "bad"}">${esc(lines.state)}</dd>` +
         `<dt>Ore</dt><dd>${esc(lines.ore)}</dd></dl>` +
-        `<button type="button" data-make-extinguisher ${held < need ? attrs({ why: `An extinguisher takes ${need} kg of spare parts, and the hold has ${Math.floor(held)} kg.` }) : ""}>Make an extinguisher</button>` +
-        `<p class="small muted">Takes ${need} kg of spare parts and half an orbit of crew work.</p>`,
+        `<button type="button" data-make-extinguisher ${ifRefused(station, { type: "queue-make-extinguisher", moduleId: module.id })}>Make an extinguisher</button>` +
+        `<p class="small muted">Takes ${WORKSHOP.extinguisherSpares} kg of spare parts and ${orbitsLong(JOB_TICKS["make-extinguisher"])} of crew work.</p>`,
     );
   }
   // The Control centre setting (#240).
@@ -330,7 +331,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   // Leaks (#156): a found leak can be patched; while any leak is still hidden, any module can be searched.
   const campaign = station.campaign;
   if (campaign && MODULE_TYPES[module.type].pressurised && station.leaks.length > 0) {
-    const found = station.leaks.find((l) => l.moduleId === module.id && l.found);
+    const found = foundLeakIn(station, module.id);
     const queued = (kind: string) => campaign.jobs.some((j) => j.moduleId === module.id && j.kind === kind);
     html.push(`<h3>Leak</h3>`);
     if (found) {
@@ -340,11 +341,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       html.push(
         queued("patch")
           ? `<p class="small">Crew are queued to patch it.</p>`
-          : `<button type="button" data-leak-job="patch" ${held < needed ? attrs({ why: `It takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Patch</button>`,
+          : `<button type="button" data-leak-job="patch" ${ifRefused(station, { type: "queue-patch", moduleId: module.id })}>Patch</button>`,
       );
     } else if (station.leaks.some((l) => !l.found)) {
-      html.push(`<p class="small">Air is being lost somewhere. Crew can search this module: about a tenth of an orbit.</p>`);
-      html.push(queued("find-leak") ? `<p class="small">Crew are queued to search it.</p>` : `<button type="button" data-leak-job="find-leak">Find leak</button>`);
+      html.push(`<p class="small">Air is being lost somewhere. Crew can search this module: about ${orbitsLong(JOB_TICKS["find-leak"])}.</p>`);
+      html.push(queued("find-leak") ? `<p class="small">Crew are queued to search it.</p>` : `<button type="button" data-leak-job="find-leak" ${ifRefused(station, { type: "queue-find-leak", moduleId: module.id })}>Find leak</button>`);
     } else html.pop();
   }
   // A fire (#165): fight it with extinguishers, or seal it off.
@@ -358,7 +359,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     html.push(
       queued
         ? `<p class="small">Crew are queued to fight it.</p>`
-        : `<button type="button" data-fight-fire ${held < needed ? attrs({ why: `It takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"}, and the hold has ${held}. Seal it off, or order more on a launch.` }) : ""}>Fight fire</button>`,
+        : `<button type="button" data-fight-fire ${ifRefused(station, { type: "queue-fight-fire", moduleId: module.id })}>Fight fire</button>`,
     );
   }
   // Burnt out (#166): offline, everything inside damaged, until crew refit it.
@@ -366,11 +367,11 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
     const held = campaign.cargo.spares ?? 0;
     const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "refit");
     html.push(`<h3 class="bad">Burnt out</h3>`);
-    html.push(`<p class="bad small" data-burnt-out>A fire burnt itself out here. The module is offline and everything inside is damaged. A refit takes ${REFIT_SPARES} kg of spare parts (${Math.floor(held)} kg in the hold) and half an orbit of crew work.</p>`);
+    html.push(`<p class="bad small" data-burnt-out>A fire burnt itself out here. The module is offline and everything inside is damaged. A refit takes ${REFIT_SPARES} kg of spare parts (${Math.floor(held)} kg in the hold) and ${orbitsLong(JOB_TICKS.refit)} of crew work.</p>`);
     html.push(
       queued
         ? `<p class="small">Crew are queued to refit it.</p>`
-        : `<button type="button" data-refit ${held < REFIT_SPARES ? attrs({ why: `It takes ${REFIT_SPARES} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` }) : ""}>Refit</button>`,
+        : `<button type="button" data-refit ${ifRefused(station, { type: "queue-refit", moduleId: module.id })}>Refit</button>`,
     );
   }
   const ship = stationReadings(station).campaign?.cargoShips.find((x) => x.moduleId === module.id);
@@ -414,36 +415,20 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   const life = stationReadings(station).lifeSupport;
   const air = life.modules[module.id];
   if (air) {
-    // Visitors take beds and room too (#147).
-    const bedsFree = life.beds - life.crew - life.visitors;
     const roomFree = type.maxCrew - module.crew - (module.visitors ?? 0);
-    const name = type.name.toLowerCase();
     const nameOf = (id: number) => {
       const m = station.modules.find((x) => x.id === id);
       return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
     };
     // What + does here: add a new crew member, move one in from elsewhere, or explain why not.
-    const source = crewSourceFor(station, module.id);
-    let plus: string;
-    if (roomFree <= 0) {
-      plus = attrs({ why: `No room: a ${name} holds ${type.maxCrew} crew. Use another module, or move someone out first.` });
-    } else if (life.beds === 0) {
-      plus = attrs({ why: "Crew need somewhere to sleep: build a habitat first. Each habitat sleeps 4." });
-    } else if (bedsFree > 0 && station.campaign === null) {
-      plus = attrs({ crew: "1", title: `${bedsFree} bed${bedsFree === 1 ? "" : "s"} free on the station` });
-    } else if (source !== undefined) {
-      plus = attrs({ moveFrom: String(source), title: `All beds are taken: + moves one crew member here from the ${nameOf(source)}.` });
-    } else if (station.campaign !== null) {
-      plus = attrs({ why: "Everyone aboard is here already. In the campaign, new crew arrive by launch." });
-    } else {
-      plus = attrs({ why: "All beds are taken. Build another habitat to add crew." });
-    }
-    const minus =
-      module.crew === 0
-        ? attrs({ why: "There's no one here to remove." })
-        : station.campaign !== null
-          ? attrs({ why: "Crew can't leave the station in the campaign. Use + on another module to move someone there." })
-          : attrs({ crew: "-1" });
+    const buttons = crewButtons(station, module);
+    const plus =
+      buttons.plus.does === "add"
+        ? attrs({ crew: "1", title: `${plural(buttons.plus.bedsFree, "bed")} free on the station` })
+        : buttons.plus.does === "move"
+          ? attrs({ moveFrom: String(buttons.plus.from), title: `${station.campaign ? "" : "All beds are taken: "}+ moves one crew member here from the ${nameOf(buttons.plus.from)}.` })
+          : attrs({ why: buttons.plus.why });
+    const minus = buttons.minus.does === "remove" ? attrs({ crew: "-1" }) : attrs({ why: buttons.minus.why });
     html.push(`<h3 class="net air">Crew and air</h3><dl class="totals">`);
     html.push(
       `<dt>Crew</dt><dd><span class="crew-control">` +
@@ -682,6 +667,10 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
   if (d.unfit !== undefined) return actions.unfit(moduleId, mountIn(d.unfit) as { kind: "slot" | "hardpoint"; index: number });
 }
 
+/** The command that queues repairing a piece, in a slot or on a hardpoint. */
+export const repairOf = (moduleId: ModuleId, mount: MountRef): Command =>
+  mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
+
 /**
  * One fitted piece in the inspector: its name and notes, then what can be done.
  * Damaged (#158, #164): Repair, with spare parts, or take it off (scrapped).
@@ -690,15 +679,13 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
 function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId, notes: string, where: string): string {
   const name = EQUIPMENT_TYPES[equipment].name;
   const key = mountKey(moduleId, mount);
-  const held = station.campaign?.cargo.spares ?? 0;
   const queued = (kind: string) => station.campaign?.jobs.some((j) => j.kind === kind && j.moduleId === moduleId && j.mount?.kind === mount.kind && j.mount.index === mount.index);
   const how = mount.kind === "hardpoint" ? "a spacewalk" : "inside work";
-  const short = (needed: number, doing: string) => attrs({ why: `${doing} takes ${needed} kg of spare parts, and the hold has ${Math.floor(held)} kg. Order more on a launch.` });
   if (isDamaged(station, moduleId, mount.index, mount.kind)) {
     const needed = REPAIR_SPARES[equipment] ?? 0;
     return (
       `<li class="bad"><span>${name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, ${how})</small>${where}</span>` +
-      (queued("repair") ? `<small>Repair queued</small>` : `<button type="button" data-repair="${key}" ${held < needed ? short(needed, "Repairing it") : ""}>Repair</button>`) +
+      (queued("repair") ? `<small>Repair queued</small>` : `<button type="button" data-repair="${key}" ${ifRefused(station, repairOf(moduleId, mount))}>Repair</button>`) +
       `</li>`
     );
   }
@@ -706,14 +693,13 @@ function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipme
   const remove = (EQUIPMENT_TYPES[equipment] as EquipmentType).builtIn
     ? `<button type="button" ${attrs({ why: `The ${name.toLowerCase()} are built in: they come with the module and can't be taken out.` })}>Remove</button>`
     : `<button type="button" data-unfit="${key}">Remove</button>`;
-  const wear = wearRuns(station) && (EQUIPMENT_TYPES[equipment] as EquipmentType).shields === undefined ? wearOf(station, moduleId, mount) : null;
-  if (wear === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
-  const level = wear >= WEAR.safeBelow ? "warn" : "muted";
-  const wearNote = `<br><small class="${level}" data-wear="${key}">Wear ${Math.round(wear * 100)}%${wear >= WEAR.safeBelow ? ": due for service" : ""}</small>`;
+  const worn = pieceWear(station, moduleId, mount, equipment);
+  if (worn === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
+  const wearNote = `<br><small class="${worn.due ? "warn" : "muted"}" data-wear="${key}">Wear ${Math.round(worn.wear * 100)}%${worn.due ? ": due for service" : ""}</small>`;
   const service = queued("service")
     ? `<small>Service queued</small>`
-    : wear > 0
-      ? `<button type="button" data-service="${key}" ${held < SERVICE_SPARES ? short(SERVICE_SPARES, "Servicing it") : ""} title="${esc(`Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.`)}">Service</button>`
+    : worn.wear > 0
+      ? `<button type="button" data-service="${key}" ${ifRefused(station, { type: "queue-service", moduleId, mount }) || attrs({ title: `Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.` })}>Service</button>`
       : "";
   return `<li><span>${name}${notes}${wearNote}${where}</span>${service}${remove}</li>`;
 }
@@ -742,6 +728,12 @@ function shedText(reason: ShedReason | undefined): string {
     default:
       return "no power";
   }
+}
+
+/** Greys a button out with the game's own reason, if its command would be refused now (#321). */
+function ifRefused(station: Station, command: Command): string {
+  const why = refusalOf(station, command);
+  return why === null ? "" : attrs({ why });
 }
 
 /** Data attributes for a button: what it does, or why it can't (shown greyed, still clickable). */

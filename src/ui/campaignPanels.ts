@@ -17,6 +17,7 @@ import {
   type ModuleTypeId,
   type Station,
   stationReadings,
+  SPACEWALK,
 } from "../sim";
 import { costText, listed, lockedText } from "./developmentText";
 import { bindContractsWindow } from "./contractsWindow";
@@ -183,7 +184,7 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       const arm = externalMethod(station) === "arm";
       jobs.push(
         `<label class="setting">External work <select data-method>` +
-          `<option value="spacewalk"${arm ? "" : " selected"}>Spacewalk (2 crew)</option>` +
+          `<option value="spacewalk"${arm ? "" : " selected"}>Spacewalk (${SPACEWALK.crew} crew)</option>` +
           `<option value="arm"${arm ? " selected" : ""}>Robotic arm (no crew, slower)</option></select></label>`,
       );
     }

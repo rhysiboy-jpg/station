@@ -28,6 +28,11 @@ describe("the attitude preview", () => {
     expect(p.summary).toBe("2 modules face debris head-on, 1 from the side.");
   });
 
+  it("reads right for one module (#321)", () => {
+    const one = attitudePreview({ ...built(), modules: built().modules.slice(0, 1) }, "south");
+    expect(one.summary).toBe("1 module faces debris head-on.");
+  });
+
   it("changes with the side chosen", () => {
     // North forward: only the core node's north face is head-on... and the habitat's beside it.
     const north = attitudePreview(built(), "north");

@@ -5,7 +5,7 @@
 import { startLateGame } from "./ambitions";
 import { runWaitsFor } from "./selfSufficient";
 import { moveInterest } from "./interest";
-import { CAMPAIGN_ECONOMY, CHAPTERS, type Chapter, type Milestone } from "./content";
+import { CAMPAIGN_ECONOMY, CHAPTERS, UNLOCKS, type Chapter, type Milestone } from "./content";
 import { fillBoard } from "./board";
 import { frontShielding } from "./attitude";
 import { newDebris } from "./debris";
@@ -29,6 +29,16 @@ export interface MilestoneProgress {
 }
 
 export const chapterOf = (number: number): Chapter | undefined => CHAPTERS[number - 1];
+
+/** The chapter each later supply comes in with: the first to bring some, and the Harvester's for its ore. */
+const SUPPLY_FROM = {
+  spares: CHAPTERS.findIndex((c) => (c.opening?.spares ?? 0) > 0) + 1,
+  extinguishers: CHAPTERS.findIndex((c) => (c.opening?.extinguishers ?? 0) > 0) + 1,
+  ore: UNLOCKS.harvester.chapter,
+};
+
+/** Whether a supply is part of the game by this chapter. */
+export const supplyOpen = (chapter: number, supply: keyof typeof SUPPLY_FROM): boolean => chapter >= SUPPLY_FROM[supply];
 
 /** Whether a milestone is met now (before latching). */
 function meets(station: Station, m: Milestone): boolean {

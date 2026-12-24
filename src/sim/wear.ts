@@ -68,6 +68,20 @@ export function wornPieces(station: Station): WornPiece[] {
 /** Whether wear is running in this campaign: from chapter 4 (#164). */
 export const wearRuns = (station: Station): boolean => station.campaign?.failures !== undefined;
 
+export interface PieceWear {
+  /** 0 to 1. */
+  wear: number;
+  /** Worn enough that it may fail: due for service. */
+  due: boolean;
+}
+
+/** How worn a fitted piece is, or null before chapter 4 and for a piece that never wears. */
+export function pieceWear(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId): PieceWear | null {
+  if (!wearRuns(station) || (EQUIPMENT_TYPES[equipment] as EquipmentType).shields !== undefined) return null;
+  const wear = wearOf(station, moduleId, mount);
+  return { wear, due: wear >= WEAR.safeBelow };
+}
+
 /** What's due for service: past half worn and not already damaged, most worn first. */
 export function dueForService(station: Station): WornPiece[] {
   if (!wearRuns(station)) return [];

@@ -42,6 +42,7 @@ import {
   WORLD,
   RIVALRY,
   type BlocId,
+  makesData,
 } from "../sim";
 
 /** A button on a card: what it says, and the command it sends (none: shown disabled). */
@@ -338,7 +339,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       // Experiments run in lab racks fitted in a lab (#225): a rack anywhere else can't be picked.
       const racks = station.modules
         .filter((m) => m.type === "lab")
-        .flatMap((m) => m.slots.flatMap((s, i) => (s === "lab-rack" ? [{ value: mountKey(m.id, { kind: "slot", index: i }), label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
+        .flatMap((m) => m.slots.flatMap((s, i) => (makesData(s) ? [{ value: mountKey(m.id, { kind: "slot", index: i }), label: `${MODULE_TYPES[m.type].name} · rack in slot ${i + 1}` }] : [])));
       // Quality is measured once it has run at all: then the Long run is under way.
       const started = k.contract.experiment?.longRun === true && e.rack !== null && e.quality !== null;
       rackPicker = {

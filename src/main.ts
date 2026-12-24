@@ -13,6 +13,7 @@ import {
   isSpacecraft,
   loadStation,
   moduleWaitsOf,
+  DOCKING_TICKS,
   MODULE_TYPES,
   partReadout,
   orbitOf,
@@ -43,7 +44,7 @@ import {
 import { createBanners } from "./ui/banners";
 import { buildPanel } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
-import { renderAlerts, renderInspector, renderStatus } from "./ui/hud";
+import { renderAlerts, renderInspector, renderStatus, repairOf } from "./ui/hud";
 import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
@@ -94,6 +95,7 @@ import { intentAt, moduleAt as moduleAtCell, toolHint, toolLocked, type Tool } f
 import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
 import { esc } from "./ui/html";
+import { orbitsLong } from "./ui/words";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** The map's element: the canvas fills it. */
@@ -798,8 +800,7 @@ async function start(): Promise<void> {
       },
       moveCrew: (from, to, role) => run({ type: "move-crew", from, to, ...(role ? { role } : {}) }),
       repair: (moduleId, mount) => {
-        const command: Command = mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
-        if (run(command)) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
+        if (run(repairOf(moduleId, mount))) say(mount.kind === "slot" ? "Queued: crew will repair it." : "Queued: crew will repair it on a spacewalk.");
       },
       fightFire: (moduleId) => {
         if (run({ type: "queue-fight-fire", moduleId })) say("Queued: crew will fight the fire.");
@@ -1057,7 +1058,7 @@ const dockPopup = bindDockPopup({
     const arrival = stationReadings(station).campaign?.arrivals.find((a) => a.id === arrivalId);
     if (!run({ type: "dock", arrivalId, position: spot.position, rotation: spot.rotation })) return false;
     dockPreview = null;
-    say(`The ${arrival?.harvester ? "Harvester" : arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about a quarter orbit.`);
+    say(`The ${arrival?.harvester ? "Harvester" : arrival ? MODULE_TYPES[arrival.module].name.toLowerCase() : "spacecraft"} is docking. It will take about ${orbitsLong(DOCKING_TICKS)}.`);
     return true;
   },
   preview: (arrivalId, spot) => {
