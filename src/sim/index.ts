@@ -1,5 +1,5 @@
 // Public interface of the simulation core. The view only imports from here.
-export { createStation } from "./station";
+export { createStation, newModule } from "./station";
 export { advance } from "./simulation";
 export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecisions } from "./campaign";
 export type { CampaignRecord, CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";

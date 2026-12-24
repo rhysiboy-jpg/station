@@ -34,7 +34,7 @@ describe("equipment roles", () => {
   });
 
   it("come from the figures alone: new equipment with sunlight power makes power, and the first role is primary", () => {
-    const hybrid: EquipmentType = { name: "Sun dish", short: "SD", mount: "external", draw: 0, priority: 1, solar: 1, downlinkPerHour: 1 };
+    const hybrid: EquipmentType = { name: "Sun dish", short: "SD", does: "Tests.", mount: "external", draw: 0, priority: 1, solar: 1, downlinkPerHour: 1 };
     expect(rolesOf(hybrid)).toEqual(["makes-power", "sends-data"]);
     expect(primaryRole("radiator")).toBe("rejects-heat");
   });

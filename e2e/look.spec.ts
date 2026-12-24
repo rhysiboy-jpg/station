@@ -1,6 +1,6 @@
 // The Look (#267, #268): Earth behind the station and modules drawn as hardware
 // in the Illustrated look, the grid only while building, an overlay crossfading
-// to the schematic, the Look and Show labels settings, and a storm over a
+// to the schematic, the Look and Always show names settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
 // equipment as hardware (#269), crew as figures (#270), spacecraft (#271), the
 // approaches docking ports need clear (#298), damage (#272),
@@ -44,12 +44,13 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   const room = await deck(page);
   expect(near(day, palette.background, 3), `behind the station ${hex(day)}`).toBe(false);
 
-  // In Eclipse the backdrop and the hull darken, and the rooms light up (#270).
+  // In Eclipse the backdrop and the hull darken, and the rooms keep their own light (#270, #329).
   await at(page, 1000);
   const night = await empty(page);
   expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day));
-  expect(brightness(await station(page))).toBeLessThan(brightness(core) * 0.75);
-  expect(brightness(await deck(page))).toBeGreaterThan(brightness(room) * 1.1);
+  const hull = brightness(await station(page)) / brightness(core);
+  expect(hull).toBeLessThan(0.75);
+  expect(brightness(await deck(page)) / brightness(room), "the room against the hull").toBeGreaterThan(hull * 1.2);
 
   // The station is hardware: the core node's hull is thermal blanket.
   expect(near(core, hardware.blanket, 30), `core node hull ${hex(core)}`).toBe(true);
@@ -111,18 +112,51 @@ test("the grid shows only while building, and always under an overlay", async ({
   await expect(view(page)).toHaveAttribute("data-look", "illustrated");
 });
 
-test("Look, Earth detail and Show labels are kept in this browser across a reload", async ({ page }) => {
+test("Look, Earth detail and Always show names are kept in this browser across a reload", async ({ page }) => {
   const settings = await menu(page);
   await settings.locator("#earth-detail").selectOption("low");
   await settings.locator("#look").selectOption("schematic");
-  await settings.getByLabel("Show labels").uncheck();
+  await expect(settings.getByLabel("Always show names")).not.toBeChecked();
+  await settings.getByLabel("Always show names").check();
   await page.reload();
   await expect(page.locator("#view canvas")).toBeVisible();
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const again = await menu(page);
   await expect(again.locator("#look")).toHaveValue("schematic");
   await expect(again.locator("#earth-detail")).toHaveValue("low");
-  await expect(again.getByLabel("Show labels")).not.toBeChecked();
+  await expect(again.getByLabel("Always show names")).toBeChecked();
+});
+
+test("a module's name shows when it's pointed at or selected, by mouse, keyboard or touch, or always (#330)", async ({ page, browser }) => {
+  await at(page, 100);
+  // Nothing pointed at, no name.
+  await expect(view(page)).toHaveAttribute("data-names", "");
+  const spot = await screenPoint(page, 0, 0);
+  await page.mouse.move(spot.x, spot.y);
+  await expect(view(page)).toHaveAttribute("data-names", "1");
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-names", "");
+  // From the keyboard, and Esc lets go.
+  await page.keyboard.press("]");
+  await expect(view(page)).toHaveAttribute("data-names", "1");
+  await page.keyboard.press("Escape");
+  await expect(view(page)).toHaveAttribute("data-names", "");
+  // Always.
+  const settings = await menu(page);
+  await settings.getByLabel("Always show names").check();
+  await expect(view(page)).toHaveAttribute("data-names", "1");
+
+  // By touch: a tap selects.
+  const phone = await browser.newContext({ hasTouch: true });
+  const tapped = await phone.newPage();
+  await tapped.addInitScript(() => localStorage.setItem("orbitwright.tour", "done"));
+  await tapped.goto(page.url());
+  await tapped.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await expect(view(tapped)).toHaveAttribute("data-names", "");
+  const finger = await screenPoint(tapped, 0, 0);
+  await tapped.touchscreen.tap(finger.x, finger.y);
+  await expect(view(tapped)).toHaveAttribute("data-names", "1");
+  await phone.close();
 });
 
 test("at low Earth detail, Earth is still drawn behind the station (#288)", async ({ page }) => {
@@ -190,7 +224,7 @@ async function closeBriefing(page: Page): Promise<void> {
 function crewed(): Station {
   const start = createCampaign(1);
   const modules = start.modules.map((m) =>
-    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "docking-hub" ? { ...m, visitors: 3 } : m,
+    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "docking-hub" ? { ...m, visitors: 2 } : m,
   );
   const campaign = { ...start.campaign!, roles: { scientists: 2, chosen: true }, cargo: { ...start.campaign!.cargo, equipment: { "data-storage": 1, antenna: 1 } } };
   const habitat = modules.find((m) => m.type === "habitat")!.id;
@@ -216,23 +250,24 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await page.waitForTimeout(300);
 
-  // Each figure's shoulders, just off its head to its left, clear of the patch on its right.
-  const clothes = (f: CrewFigure) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.sin(f.facing) * 4, f.y - CELL / 2 - Math.cos(f.facing) * 4);
+  // On each figure's chest, near its middle, clear of its patch and belt, or the box on a suit: they may have drifted a little (#337).
+  const clothes = (f: CrewFigure) =>
+    Promise.all([-1, 0, 1, 2].flatMap((up) => [-1.5, 0, 1.5].map((side) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.cos(f.heading) * up - Math.sin(f.heading) * side, f.y - CELL / 2 + Math.sin(f.heading) * up + Math.cos(f.heading) * side))));
+  const wearing = async (f: CrewFigure, colour: number) => (await clothes(f)).some((p) => near(p, colour, 40));
   const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
   const seen = { crew: 0, civilian: 0, suit: 0 };
   for (const f of figures) {
     const kind = f.outside ? "suit" : f.wears === "civilian" ? "civilian" : "crew";
-    const pixel = await clothes(f);
-    expect(near(pixel, worn[kind], 40), `${kind} at ${f.x},${f.y}: ${hex(pixel)}`).toBe(true);
+    expect(await wearing(f, worn[kind]), `${kind} at ${f.x},${f.y}`).toBe(true);
     seen[kind]++;
   }
-  expect(seen).toEqual({ crew: 2, civilian: 3, suit: 2 });
+  expect(seen).toEqual({ crew: 2, civilian: 2, suit: 2 });
 
   // The schematic draws no figures in its modules.
   await (await menu(page)).locator("#look").selectOption("schematic");
   await page.mouse.move(5, 450);
   const inside = figures.find((f) => !f.outside)!;
-  await expect.poll(async () => near(await clothes(inside), hardware.crewClothes, 40)).toBe(false);
+  await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
 });
 
 test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {
@@ -321,8 +356,9 @@ test("damage is drawn over the illustration, with the status rings still showing
   const jet = () => at(vent!.x - 8, vent!.y);
   // How much redder than any other colour the ring's place is. A red ring pulses down to about a third of its
   // strength, so its full colour is there less than half the time, but it's plainly red all through.
+  // Clear of the bracket of the hardpoint in the middle of this side.
   const ringRed = async () => {
-    const [red, green, blue] = await at(room.left - 3, room.top + 60);
+    const [red, green, blue] = await at(room.left - 3, room.top + 95);
     return red - Math.max(green, blue);
   };
 
@@ -343,7 +379,9 @@ test("damage is drawn over the illustration, with the status rings still showing
   const burning = withFire(start, habitat.id);
   await show({ ...burning, fires: [{ ...burning.fires[0]!, size: "large" }], air: { ...burning.air, [habitat.id]: { o2: 20, co2: 0.1, smoke: 0.12 } } });
   await expect.poll(async () => near(await at(room.left + 19, room.top + room.height - 12), palette.warning, 40), "flame").toBe(true);
-  expect(brightness(await deck()), "smoke over the deck").toBeGreaterThan(brightness(clean) + 15);
+  // Smoke greys the floor's own colour (#329).
+  const smoky = await deck();
+  expect(Math.hypot(...smoky.map((v, i) => v - clean[i]!)), `smoke over the deck: ${hex(clean)} to ${hex(smoky)}`).toBeGreaterThan(20);
   await expect.poll(ringRed, "red ring").toBeGreaterThan(30);
 
   // Burnt out: charred.
@@ -468,6 +506,39 @@ test("a launch scrubbed for weather has a storm over its site, and a clear launc
   expect(changed(clear, again), "pixels changed when the same clear moment is drawn again").toBeLessThan(clear.length / 4 / 100);
 });
 
+test("ports are plain hatches until there's something to build or dock, and always marked in the schematic (#334)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.locator('[data-speed="0"]').click();
+  await importSave(page, createStation());
+  await page.mouse.move(5, 450);
+  // The core node's north port, just out from its hull.
+  const port = () => pixelAt(page, 0, 0, 0, -21);
+  const marked = async (on: boolean) => {
+    await expect(view(page)).toHaveAttribute("data-marks", String(on));
+    await expect.poll(async () => near(await port(), palette.portFree, 40)).toBe(on);
+  };
+  await marked(false);
+  await page.locator('#modules [data-id="lab"]').click();
+  await page.mouse.move(5, 450);
+  await marked(true);
+  await page.keyboard.press("Escape");
+  await marked(false);
+  await (await menu(page)).locator("#look").selectOption("schematic");
+  await page.locator("#station-menu summary").click();
+  await page.mouse.move(5, 450);
+  await marked(true);
+  await (await menu(page)).locator("#look").selectOption("illustrated");
+
+  // Choosing where a spacecraft docks marks them too, until it's put off.
+  const start = createCampaign(1);
+  await importSave(page, { ...start, campaign: { ...start.campaign!, arrivals: [{ id: 1, module: "cargo-ship" as const, cargo: { food: 10, water: 0, equipment: {} } }], nextArrivalId: 2 } });
+  await closeBriefing(page);
+  await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
+  await expect(view(page)).toHaveAttribute("data-marks", "true");
+  await page.getByRole("dialog", { name: "Dock the cargo ship" }).getByRole("button", { name: "Later" }).click();
+  await expect(view(page)).toHaveAttribute("data-marks", "false");
+});
+
 test("docking ports' approaches show while building and while choosing a port, an obstructed cell in red with why (#298)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const place = (s: Station, command: Omit<Extract<Command, { type: "place" }>, "type">): Station => {
@@ -516,4 +587,41 @@ test("docking ports' approaches show while building and while choosing a port, a
   await closeBriefing(page);
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible();
   await expect(view(page)).toHaveAttribute("data-approach", "6:0");
+});
+
+test("the build menu shows each part's picture, name and what it does, with nothing cut off in a small window (#340)", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 600 });
+  const parts = page.locator("#modules .part, #equipment .part");
+  await expect(parts.first().locator("img")).toBeAttached();
+  const found = await parts.evaluateAll((buttons) =>
+    buttons.map((b) => {
+      const picture = b.querySelector("img")!;
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [picture.naturalWidth, picture.naturalHeight];
+      const c = canvas.getContext("2d")!;
+      c.drawImage(picture, 0, 0);
+      const pixels = c.getImageData(0, 0, canvas.width, canvas.height).data;
+      const box = b.getBoundingClientRect();
+      const colours = new Set<number>();
+      for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]! > 200) colours.add((pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!);
+      return {
+        id: (b as HTMLElement).dataset.id,
+        colours: colours.size,
+        does: b.querySelector(".part-does")!.textContent!.length,
+        cut: b.scrollWidth > b.clientWidth || [...b.querySelectorAll("*")].some((e) => e.getBoundingClientRect().right > box.right || e.getBoundingClientRect().bottom > box.bottom + 1),
+      };
+    }),
+  );
+  expect(found.length).toBeGreaterThan(25);
+  for (const part of found) {
+    expect(part.colours, `${part.id}'s picture`).toBeGreaterThan(5);
+    expect(part.does, `what ${part.id} does`).toBeGreaterThan(10);
+    expect(part.cut, `${part.id} cut off`).toBe(false);
+  }
+  // By keyboard, and named in full for a screen reader.
+  const lab = page.getByRole("button", { name: /^Lab Slots for lab racks/ });
+  await lab.focus();
+  await page.keyboard.press("Enter");
+  await expect(lab).toHaveAttribute("aria-pressed", "true");
+  await expect(lab).toBeInViewport();
 });

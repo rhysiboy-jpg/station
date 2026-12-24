@@ -101,9 +101,9 @@ html, body {
 }
 
 .panel h2:first-child { margin-top: 0; }
+#equipment h2:first-child { margin-top: 14px; }
 
 .list { display: grid; gap: 4px; }
-.list.two { grid-template-columns: 1fr 1fr; }
 
 .panel button,
 .toolbar button,
@@ -134,8 +134,13 @@ html, body {
 
 .panel small, kbd { font-size: 10px; color: var(--muted); font-family: inherit; }
 
-.swatch { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; flex: none; }
-.name { display: flex; align-items: center; min-width: 0; }
+/* A part in the build menu (#340): its picture, and what it does beside it. */
+.panel button.part { justify-content: flex-start; align-items: center; gap: 8px; padding: 2px 6px 2px 3px; }
+.part-picture { flex: none; width: 44px; height: 44px; }
+.part-picture img { display: block; width: 44px; height: 44px; }
+.part-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
+.part-does { font-size: 11px; color: var(--muted); }
+.part kbd { align-self: flex-start; }
 
 .help { margin: 12px 0 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
 

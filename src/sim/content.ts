@@ -26,6 +26,8 @@ export interface ModuleType {
   name: string;
   /** Short label drawn on the module. */
   short: string;
+  /** What it does, in a few words, for the build menu (#340). */
+  does: string;
   /** Size in grid cells before rotation. For a spacecraft, its cell at the docking port: see `length`. */
   width: number;
   height: number;
@@ -85,6 +87,7 @@ export const MODULE_TYPES = {
   "core-node": {
     name: "Core node",
     short: "NODE",
+    does: "A four-way junction and basic airlock.",
     width: 1,
     height: 1,
     pressurised: true,
@@ -114,6 +117,7 @@ export const MODULE_TYPES = {
   "docking-hub": {
     name: "Docking hub",
     short: "HUB",
+    does: "The first module: docking ports east and west.",
     width: 1,
     height: 1,
     pressurised: true,
@@ -140,6 +144,7 @@ export const MODULE_TYPES = {
   corridor: {
     name: "Corridor",
     short: "CORR",
+    does: "A long way through, to spread modules out.",
     width: 1,
     height: 3,
     pressurised: true,
@@ -167,6 +172,7 @@ export const MODULE_TYPES = {
   habitat: {
     name: "Habitat",
     short: "HAB",
+    does: "Sleeping bags and food for the crew.",
     width: 2,
     height: 3,
     pressurised: true,
@@ -194,6 +200,7 @@ export const MODULE_TYPES = {
   "life-support": {
     name: "Life support module",
     short: "LSS",
+    does: "Holds air and water equipment.",
     width: 1,
     height: 2,
     pressurised: true,
@@ -221,6 +228,7 @@ export const MODULE_TYPES = {
   lab: {
     name: "Lab",
     short: "LAB",
+    does: "Slots for lab racks, to run experiments.",
     width: 2,
     height: 2,
     pressurised: true,
@@ -250,6 +258,7 @@ export const MODULE_TYPES = {
   greenhouse: {
     name: "Greenhouse",
     short: "GRN",
+    does: "Grows some of the crew's food.",
     width: 2,
     height: 2,
     pressurised: true,
@@ -276,6 +285,7 @@ export const MODULE_TYPES = {
   workshop: {
     name: "Workshop",
     short: "WKS",
+    does: "Turns ore into spare parts.",
     width: 2,
     height: 2,
     pressurised: true,
@@ -303,6 +313,7 @@ export const MODULE_TYPES = {
   "control-centre": {
     name: "Control centre",
     short: "CTRL",
+    does: "Sets systems to Boost or Economy.",
     width: 1,
     height: 2,
     pressurised: false,
@@ -327,6 +338,7 @@ export const MODULE_TYPES = {
   truss: {
     name: "Truss segment",
     short: "TRUSS",
+    does: "Holds equipment outside. No crew.",
     width: 1,
     height: 3,
     pressurised: false,
@@ -360,6 +372,7 @@ export const MODULE_TYPES = {
   "docking-node": {
     name: "Docking node",
     short: "DOCK",
+    does: "Two more docking ports for spacecraft.",
     width: 1,
     height: 1,
     pressurised: true,
@@ -388,6 +401,7 @@ export const MODULE_TYPES = {
   airlock: {
     name: "Airlock module",
     short: "AIR",
+    does: "Spacewalks start here.",
     width: 1,
     height: 1,
     pressurised: true,
@@ -414,6 +428,7 @@ export const MODULE_TYPES = {
   "spin-hub": {
     name: "Spin hub",
     short: "SPIN",
+    does: "Joins a Centrifuge ring to the station.",
     width: 1,
     height: 2,
     pressurised: true,
@@ -440,6 +455,7 @@ export const MODULE_TYPES = {
   "centrifuge-ring": {
     name: "Centrifuge ring",
     short: "RING",
+    does: "Beds in partial gravity, for less fatigue.",
     width: 7,
     height: 1,
     pressurised: true,
@@ -463,6 +479,7 @@ export const MODULE_TYPES = {
   spaceport: {
     name: "Spaceport",
     short: "PORT",
+    does: "Four docking ports, for many visitors.",
     width: 2,
     height: 2,
     pressurised: true,
@@ -496,6 +513,7 @@ export const MODULE_TYPES = {
   "cargo-ship": {
     name: "Cargo ship",
     short: "SHIP",
+    does: "Brings cargo, and leaves once unloaded.",
     width: 1,
     height: 1,
     length: 2,
@@ -521,6 +539,7 @@ export const MODULE_TYPES = {
   "large-payload": {
     name: "Large payload",
     short: "LPAY",
+    does: "A sponsor's large payload, here for a contract.",
     width: 1,
     height: 1,
     length: 2,
@@ -546,6 +565,7 @@ export const MODULE_TYPES = {
   expandable: {
     name: "Expandable module",
     short: "EXP",
+    does: "A small module for storage.",
     width: 1,
     height: 1,
     pressurised: true,
@@ -569,6 +589,7 @@ export const MODULE_TYPES = {
   payload: {
     name: "Visiting payload",
     short: "PAY",
+    does: "A sponsor's payload, here for a contract.",
     width: 1,
     height: 1,
     length: 2,
@@ -591,6 +612,7 @@ export const MODULE_TYPES = {
   "crew-vehicle": {
     name: "Escape vehicle",
     short: "EV",
+    does: "Seats home for the crew. Docks at a docking port.",
     width: 1,
     height: 1,
     length: 2,
@@ -614,6 +636,7 @@ export const MODULE_TYPES = {
   "tourist-ship": {
     name: "Tourists' ship",
     short: "TOUR",
+    does: "Brings visitors, and takes them home.",
     width: 1,
     height: 1,
     length: 3,
@@ -653,9 +676,9 @@ export const BATTERY_FLOORS: Record<Priority, number> = { 1: 0, 2: 0.15, 3: 0.3,
 
 export interface EquipmentType {
   name: string;
-  /** A shorter name for tight spaces, like the build panel's buttons. */
-  shortName?: string;
   short: string;
+  /** What it does, in a few words, for the build menu (#340). */
+  does: string;
   /** Internal equipment goes in slots; external equipment goes on hardpoints. */
   mount: Mount;
   /** Power drawn while running, in kW. */
@@ -713,26 +736,27 @@ export interface EquipmentType {
 // water, then cooling, and drop science and comms first.
 export const EQUIPMENT_TYPES = {
   // 20 m² of panel x 1,361 W/m² sunlight x 20% efficiency = 5.4 kW.
-  "solar-panel": { name: "Solar panel", short: "SOL", mount: "external", draw: 0, priority: 1, solar: 5.4 },
+  "solar-panel": { name: "Solar panel", short: "SOL", does: "Makes power in sunlight.", mount: "external", draw: 0, priority: 1, solar: 5.4 },
   // Coolant pumps.
   // Far smaller than an ISS radiator wing (about 14 kW), to suit the prototype's scale.
-  radiator: { name: "Radiator", short: "RAD", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
+  radiator: { name: "Radiator", short: "RAD", does: "Sheds the station's heat into space.", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
   // Data rates are stylised round numbers (see balance changes): one antenna keeps up with three racks.
-  antenna: { name: "Antenna", short: "ANT", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
+  antenna: { name: "Antenna", short: "ANT", does: "Sends data to Earth.", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
   // An Open-data antenna (#202), from chapter 5 once developed: it streams the station's results to the
   // public, so Disinformation drains nothing while it works. It sends no data of the station's own.
-  "open-data-antenna": { name: "Open-data antenna", shortName: "Open data", short: "OPEN", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
+  "open-data-antenna": { name: "Open-data antenna", short: "OPEN", does: "Publishes results, to answer disinformation.", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
   // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
   // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
-  "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
-  "deployable-radiator": { name: "Deployable radiator", short: "DRAD", mount: "external", draw: 0.2, priority: 3, rejects: 4.5, prototype: true },
+  "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", does: "Makes more power than a solar panel.", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
+  "deployable-radiator": { name: "Deployable radiator", short: "DRAD", does: "Sheds more heat than a radiator.", mount: "external", draw: 0.2, priority: 3, rejects: 4.5, prototype: true },
   // A lithium-ion battery pack, roughly the size of one ISS battery unit.
-  battery: { name: "Battery", short: "BAT", mount: "internal", draw: 0, priority: 1, storage: 5 },
+  battery: { name: "Battery", short: "BAT", does: "Stores power for the Eclipse.", mount: "internal", draw: 0, priority: 1, storage: 5 },
   // Enough for 4 crew: 4 x 0.84 kg O2 and 4 x 1 kg CO2 a day, with some headroom.
   "oxygen-generator": {
     name: "Oxygen generator / CO2 scrubber",
-    shortName: "O2 / CO2",
+   
     short: "O2",
+    does: "Makes oxygen and removes CO2.",
     mount: "internal",
     draw: 1.5,
     priority: 1,
@@ -743,6 +767,7 @@ export const EQUIPMENT_TYPES = {
   "water-recycler": {
     name: "Water recycler",
     short: "H2O",
+    does: "Cleans used water to drink again.",
     mount: "internal",
     draw: 0.8,
     priority: 2,
@@ -753,8 +778,9 @@ export const EQUIPMENT_TYPES = {
   // reaches the top of ISS-class recovery; hardened life support is built to last.
   "closed-loop-recycler": {
     name: "Closed-loop recycler",
-    shortName: "Closed loop",
+   
     short: "LOOP",
+    does: "Recovers almost all the water used.",
     mount: "internal",
     draw: 0.9,
     priority: 2,
@@ -763,8 +789,9 @@ export const EQUIPMENT_TYPES = {
   },
   "hardened-life-support": {
     name: "Hardened life support",
-    shortName: "Hardened O2",
+   
     short: "HO2",
+    does: "Makes oxygen, removes CO2 and wears slowly.",
     mount: "internal",
     draw: 1.5,
     priority: 1,
@@ -772,22 +799,22 @@ export const EQUIPMENT_TYPES = {
     co2PerDay: 4.4,
     wearRate: 0.5,
   },
-  "lab-rack": { name: "Lab rack", short: "LAB", mount: "internal", draw: 1, priority: 4, dataPerHour: 1 },
-  "data-storage": { name: "Data storage", short: "DATA", mount: "internal", draw: 0.05, priority: 4, dataStorage: 20 },
+  "lab-rack": { name: "Lab rack", short: "LAB", does: "Runs experiments and makes data.", mount: "internal", draw: 1, priority: 4, dataPerHour: 1 },
+  "data-storage": { name: "Data storage", short: "DATA", does: "Keeps data until it can be sent.", mount: "internal", draw: 0.05, priority: 4, dataStorage: 20 },
   // A whipple panel set (#157): layered sheets that break up debris before it
   // reaches the hull. Passive, so it draws nothing and never sheds (E4, E11).
-  shielding: { name: "Shielding", short: "SHLD", mount: "external", draw: 0, priority: 1, shields: 0.75, chapter: 3 },
+  shielding: { name: "Shielding", short: "SHLD", does: "Guards one side from debris strikes.", mount: "external", draw: 0, priority: 1, shields: 0.75, chapter: 3 },
   // A Greenhouse's grow lights (#237), built in: LED arrays over the crop, as on the ISS's Veggie but rack-sized.
   // The heaviest draw aboard. Their crop feeds 2 crew: 2 x 1.8 kg a day is 0.23 kg an orbit.
-  "grow-lights": { name: "Grow lights", short: "GROW", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
+  "grow-lights": { name: "Grow lights", short: "GROW", does: "Light the Greenhouse's crop.", mount: "internal", draw: 3.5, priority: 2, foodPerOrbit: 0.23, builtIn: true },
   // Built into the Workshop (#239): a 3D printer, mill and recycler for metal parts.
-  fabricator: { name: "Fabricator", short: "FAB", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
+  fabricator: { name: "Fabricator", short: "FAB", does: "Makes spare parts from ore.", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
   // An Exercise kit (#254), from Free play once developed: a treadmill, a cycle and a resistance rig, like the
   // ISS's T2, CEVIS and ARED in one rack. Each keeps 3 crew fit; it shakes the module, so it upsets labs nearby.
-  "exercise-kit": { name: "Exercise kit", shortName: "Exercise", short: "GYM", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
+  "exercise-kit": { name: "Exercise kit", short: "GYM", does: "Keeps crew fit. Disturbs labs nearby.", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
   // The Deep-space dish (#256, R32), Free play's: a big high-gain antenna across two hardpoints of a flank face,
   // its 3 kW of heat shed by a radiator on its own module.
-  "deep-space-dish": { name: "Deep-space dish", shortName: "Dish", short: "DISH", mount: "external", draw: 3, priority: 4, downlinkPerHour: 20, spans: 2, flankOnly: true },
+  "deep-space-dish": { name: "Deep-space dish", short: "DISH", does: "Sends far more data. Needs a flank face.", mount: "external", draw: 3, priority: 4, downlinkPerHour: 20, spans: 2, flankOnly: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;

@@ -1,4 +1,5 @@
 // What damage and wear show in the Illustrated look (#272), without a renderer.
+import { badgeSpot } from "./interior";
 import { describe, expect, it } from "vitest";
 import { createCampaign, createStation, debrisStrike, footprintOf, loadStation, saveStation, SMOKE, withLeak, type Station } from "../sim";
 import { damageLook, damageNow, FLASH_TICKS, flashStrength, flicker, grimeOf, grimeTint, hazeOf, holeSpot, hullId, puffs } from "./damageLook";
@@ -21,6 +22,19 @@ describe("damage in the Illustrated look (#272)", () => {
     expect(damageLook(start)).toEqual({ vents: [], scorches: [], burnt: [], grime: {} });
     expect(damageNow(start)).toEqual({ haze: {}, venting: {}, strike: undefined });
     expect(JSON.stringify(start)).toBe(before);
+  });
+
+  it("a hole never lands on its module's badge, whichever side is struck and however it's turned (#338)", () => {
+    for (const type of ["lab", "habitat", "airlock", "docking-hub"] as const)
+      for (const rotation of [0, 90, 180, 270] as const) {
+        const m = { ...start.modules[0]!, type, rotation, position: { x: 40, y: 40 } } as (typeof start.modules)[number];
+        const badge = badgeSpot(m);
+        for (const side of ["north", "east", "south", "west"] as const)
+          for (const nth of [0, 1]) {
+            const { x, y } = holeSpot(start, m, side, nth);
+            expect(x > badge.x && x < badge.x + badge.w && y > badge.y && y < badge.y + badge.h, `${type} ${rotation} ${side} ${nth}`).toBe(false);
+          }
+      }
   });
 
   it("a hole vents from the side it was struck on, out into space, until it's patched", () => {

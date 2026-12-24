@@ -42,7 +42,7 @@ import {
   TICKS_PER_SECOND_AT_1X,
 } from "./sim";
 import { createBanners } from "./ui/banners";
-import { buildPanel } from "./ui/buildPanel";
+import { buildPanel, drawPartPictures } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderStatus } from "./ui/hud";
 import { renderInspector, repairOf, type InspectorActions } from "./ui/inspector";
@@ -61,13 +61,14 @@ import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
-import { earthDetailSetting, labelsSetting, lookSetting, setEarthDetailSetting, setLabelsSetting, setLookSetting, type EarthDetail, type Look } from "./ui/look";
+import { earthDetailSetting, lookSetting, namesSetting, setEarthDetailSetting, setLookSetting, setNamesSetting, type EarthDetail, type Look } from "./ui/look";
 import { backdropOf } from "./view/backdrop";
 import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
+import { makePicturesWith } from "./view/pictures";
 import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
@@ -81,6 +82,7 @@ import {
   drawSpinEnvelope,
   drawGrid,
   drawModuleOutline,
+  drawPointedName,
   drawSpacewalker,
   drawStation,
   drawsIllustrated,
@@ -201,9 +203,9 @@ document.addEventListener("pointerover", (e) => {
   }
 });
 let overlay: OverlayKind | null = null;
-/** The Look settings (#267): how the game is drawn, and whether labels show. */
+/** The Look settings (#267): how the game is drawn, and whether names always show (#330). */
 let look: Look = lookSetting();
-let showLabels = labelsSetting();
+let showNames = namesSetting();
 let earthDetail: EarthDetail = earthDetailSetting();
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
@@ -628,13 +630,15 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
       selected: selectedId ?? undefined,
       pointedOut: pointedOut ?? undefined,
       showFreeHardpoints: external,
+      markPorts: (tool !== null && tool.kind !== "remove") || dockPopup.isOpen(),
       overlay: overlay ? overlayFor(overlay, station) : undefined,
       status: failureOf(station).modules,
       pressure: pressureGauges(station),
       // The direction of travel (#157): east until the player picks an attitude in chapter 3.
       travel: station.campaign ? (station.campaign.attitude ?? "east") : undefined,
       waits: station.campaign ? moduleWaitsOf(station) : undefined,
-      labels: showLabels && camera.labels() > 0,
+      labels: camera.labels() > 0,
+      names: showNames,
       detail: detailAt(camera.zoom),
       look,
     };
@@ -674,6 +678,8 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
     if (fresh) hideLeftOut(drawn.drawing.layer);
     // For tests: the level of detail showing.
     view.dataset.detail = shows ? detail : "";
+    // For tests: whether ports are marked in their colours (#334).
+    view.dataset.marks = String(!shows || options.markPorts === true);
     // How many times the station has been drawn from scratch (#228): tests and the benchmark read it.
     if (fresh) view.dataset.draws = String(Number(view.dataset.draws ?? 0) + 1);
     // How many display objects the station drawing holds (#228): a long run mustn't grow it.
@@ -682,10 +688,22 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
     return drawn.drawing;
   };
 
+  /** The names of the modules pointed at, on the map or from a panel, and selected (#330). Not while building: the hint says what's there. */
+  const showPointedNames = (): void => {
+    const always = showNames && camera.labels() > 0.5;
+    const ids = [!tool && hover ? moduleAt(hover)?.id : undefined, pointedOut, selectedId];
+    const named = always ? [] : station.modules.filter((m) => ids.includes(m.id));
+    for (const m of named) top.addChild(drawPointedName(m, camera.zoom));
+    // For tests: whose names show.
+    view.dataset.names = (always ? station.modules : named).map((m) => m.id).join(",");
+  };
+
   /** What follows the pointer: what the tool in hand would do here, and the approaches and envelopes to keep clear. */
   const showPointed = (illustrated: boolean): void => {
     // What pointing here with the tool in hand would do: its preview and hint.
     clear(top);
+    if (illustrated) showPointedNames();
+    else view.dataset.names = "";
     const intent = intentAt(station, tool, hover, rotation, externalMethod(station), tool ? hoverEdge : hoverSide);
     const ghost = intent.ghost;
     // The Centrifuge's spin envelope (#255): shown while placing a module, where it matters.
@@ -1004,7 +1022,9 @@ async function start(): Promise<void> {
     y: Math.round(app.screen.height / 2 + camera.y),
   });
 
+  makePicturesWith(app.renderer);
   const map = createMapView(app, origin);
+  drawPartPictures(app.renderer);
   bindPointer(app, host, origin);
   bindButtons();
   const render = (): void => {
@@ -1264,6 +1284,13 @@ bindKeyboard({
     setTool(null);
     selectedId = null;
   },
+  selectModule: (step) => {
+    const order = [...station.modules].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
+    if (order.length === 0) return;
+    setTool(null);
+    const at = order.findIndex((m) => m.id === selectedId);
+    selectedId = order[at < 0 ? (step > 0 ? 0 : order.length - 1) : (at + step + order.length) % order.length]!.id;
+  },
   pickModule: (id) => setTool({ kind: "place", module: id }),
   pan: (dx, dy) => camera.pan(dx, dy),
   zoom: (step) => camera.zoomStep(step),
@@ -1297,11 +1324,11 @@ earthDetailChoice.addEventListener("change", () => {
   dirty = true;
 });
 
-const labelsChoice = document.getElementById("show-labels") as HTMLInputElement;
-labelsChoice.checked = showLabels;
-labelsChoice.addEventListener("change", () => {
-  showLabels = labelsChoice.checked;
-  setLabelsSetting(showLabels);
+const namesChoice = document.getElementById("show-names") as HTMLInputElement;
+namesChoice.checked = showNames;
+namesChoice.addEventListener("change", () => {
+  showNames = namesChoice.checked;
+  setNamesSetting(showNames);
   dirty = true;
 });
 

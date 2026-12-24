@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createCampaign, footprintOf, MODULE_TYPES, isSpacecraft, portsOf, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { CELL, edgeFrame, MODULE_INSET } from "./geometry";
 import { berthOf, departing, dockingProgress, FLIGHT, flightFade, flightOut, spacecraftKind, spacecraftLook, undocked, wayIn } from "./spacecraftLook";
+import { OUTLINE } from "./spacecraftView";
 import { stationDrawKey } from "./stationView";
 
 const VEHICLE = 5;
@@ -21,6 +22,21 @@ describe("spacecraft looks (#271)", () => {
     expect(spacecraftKind("payload")).toBe("payload");
     expect(spacecraftKind("large-payload")).toBe("large-payload");
     for (const m of start.modules) expect(spacecraftLook(start, m) !== undefined, m.type).toBe(isSpacecraft(m.type));
+  });
+
+  it("have an outline of their own each, no wider than their cell (#335)", () => {
+    // How wide each is, every few px along it.
+    const widths = Object.values(OUTLINE).map((sides) =>
+      Array.from({ length: 30 }, (_, i) => {
+        const at = i * 4.5 + 0.1;
+        const j = sides.findIndex(([x], k) => k > 0 && x >= at);
+        if (j < 0) return 0;
+        const [[x0, y0], [x1, y1]] = [sides[j - 1]!, sides[j]!];
+        return x1 === x0 ? y1 : y0 + ((y1 - y0) * (at - x0)) / (x1 - x0);
+      }),
+    );
+    for (const w of widths) expect(Math.max(...w)).toBeLessThanOrEqual(CELL / 2 - 3);
+    for (const [i, a] of widths.entries()) for (const b of widths.slice(i + 1)) expect(a.reduce((n, v, k) => n + Math.abs(v - b[k]!), 0) / a.length).toBeGreaterThan(1.5);
   });
 
   it("put the Mission patch on the station's own spacecraft only", () => {

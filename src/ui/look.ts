@@ -1,5 +1,5 @@
 // The Look settings (#267): how the game is drawn, Illustrated or Schematic,
-// whether module labels show, and how much detail Earth is drawn with (#288). Per-browser conveniences like Show hints,
+// whether every module's name always shows (#330), and how much detail Earth is drawn with (#288). Per-browser conveniences like Show hints,
 // so they live in local storage, never in saves.
 import type { EarthDetail } from "../view/backdropView";
 import { readStored, writeStored } from "./browserStore";
@@ -7,7 +7,7 @@ import { readStored, writeStored } from "./browserStore";
 export type Look = "illustrated" | "schematic";
 
 const LOOK_KEY = "orbitwright.look";
-const LABELS_KEY = "orbitwright.labels";
+const NAMES_KEY = "orbitwright.names";
 const EARTH_KEY = "orbitwright.earthDetail";
 
 /** High: Earth at the screen's full pixel density. Low: at half size, for slower graphics. */
@@ -22,13 +22,13 @@ export function setLookSetting(look: Look): void {
   writeStored(LOOK_KEY, look);
 }
 
-/** Whether module labels show (when the zoom allows them): on unless turned off. */
-export function labelsSetting(): boolean {
-  return readStored(LABELS_KEY) !== "off";
+/** Whether every module's name always shows (when the zoom allows it), rather than only when it's pointed at or selected: off unless turned on. */
+export function namesSetting(): boolean {
+  return readStored(NAMES_KEY) === "on";
 }
 
-export function setLabelsSetting(on: boolean): void {
-  writeStored(LABELS_KEY, on ? "on" : "off");
+export function setNamesSetting(on: boolean): void {
+  writeStored(NAMES_KEY, on ? "on" : "off");
 }
 
 /** How much detail Earth is drawn with: High unless Low was picked. */

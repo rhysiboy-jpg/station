@@ -3,6 +3,7 @@
 // the grime of wear. Pure: read from the station's state and the clock, with
 // no Pixi. Never more than the player has been told: a small leak crew haven't
 // found yet shows nowhere, since finding it is the puzzle.
+import { badgeSpot } from "./interior";
 import {
   outward,
   footprintOf,
@@ -56,7 +57,7 @@ export const grimeOf = (wear: number): number => Math.round(Math.min(1, Math.max
 /**
  * Where on a module's hull a hole goes: on the side it was struck, on an edge
  * with nothing joined to it, clear of the middle of the cell, where ports and
- * hardpoints are. Its `nth` hole goes somewhere else.
+ * hardpoints are, and of the module's badge (#338). Its `nth` hole goes somewhere else.
  */
 export function holeSpot(station: Station, module: PlacedModule, side: Side | undefined, nth = 0): OuterSpot {
   const key = (x: number, y: number) => `${x},${y}`;
@@ -70,11 +71,13 @@ export function holeSpot(station: Station, module: PlacedModule, side: Side | un
   });
   const at = edges.find((e) => e.open.length > 0) ?? edges[0]!;
   const cells = at.open.length > 0 ? at.open : at.edge;
-  const cell = cells[nth % cells.length]!;
   const out = outward(at.side);
-  const off = Math.floor(nth / cells.length) % 2 === 0 ? 15 : -15;
   const reach = CELL / 2 - hullInset(module.type);
-  return { x: (cell.x + 0.5) * CELL + out[0] * reach - out[1] * off, y: (cell.y + 0.5) * CELL + out[1] * reach + out[0] * off, out };
+  const spots = [15, -15].flatMap((off) => cells.map((cell): OuterSpot => ({ x: (cell.x + 0.5) * CELL + out[0] * reach - out[1] * off, y: (cell.y + 0.5) * CELL + out[1] * reach + out[0] * off, out })));
+  const badge = badgeSpot(module);
+  const clear = spots.filter((s) => s.x < badge.x || s.x > badge.x + badge.w || s.y < badge.y || s.y > badge.y + badge.h);
+  const from = clear.length > 0 ? clear : spots;
+  return from[nth % from.length]!;
 }
 
 /** The damage and wear drawn on the station: what changes only when something happens to it. */

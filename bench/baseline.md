@@ -315,3 +315,19 @@ Power now comes from the simulation's thread with each station. Copying it acros
 ## #323: shared helpers and shorter functions
 
 Meant to change nothing. Sim, ms/tick, fastest of each run's 5, averaged over 6 runs of each taking turns: chapter 5 0.24 before and 0.22 after, sandbox 100 1.77 and 1.77.
+
+## #341: the station look, take two, against the look it replaces
+
+The new look first cost 35 to 50% more a frame than the old one, with almost four times the triangles: rounded joins on thousands of thin outlines, and every person, badge and fitting drawn again wherever it appeared. Now small shapes have fewer corners, and each badge, person, rack and room's fittings is drawn once and shown as a picture from then on (`src/view/pictures.ts`). The build menu's pictures are plain images, as a page of canvases took the browser some time every frame.
+
+The 100-module station at 10×, 1440×900, drawn in software in the container (`npm run bench:fps -- looks` and `-- near`), so only the rows' order means anything. Old and first are two runs each, now is one:
+
+| | Old look | New look at first | New look now |
+|---|---|---|---|
+| Zoomed out, median ms a frame | 217 to 233 | 233 to 250 | 200 |
+| Middle | 283 | 383 | 250 |
+| Zoomed in | 250 to 283 | 383 to 433 | 267 |
+| Middle, triangles and draw calls | 85,000 and 182 | 317,000 and 607 | 67,000 and 251 |
+| Zoomed in, triangles and draw calls | 65,000 and 154 | 244,000 and 473 | 54,000 and 193 |
+
+On a laptop: still to be measured.

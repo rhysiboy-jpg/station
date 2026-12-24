@@ -1,5 +1,5 @@
 // Draws simulation state with PixiJS. Reads state only; never changes it.
-import { Bounds, Container, Graphics, Text } from "pixi.js";
+import { Bounds, Container, Graphics, GraphicsContext, GraphicsPath, Text } from "pixi.js";
 import {
   outward,
   type ApproachCell,
@@ -17,7 +17,7 @@ import {
   type EquipmentType,
   type EquipmentTypeId,
   type ModuleWait,
-  type PlacedModule,
+  type ModuleTypeId, type PlacedModule,
   type PlacedModulePort,
   type PlacedPort,
   type Placement,
@@ -28,15 +28,19 @@ import { berthOf, dockingProgress, flightFade, flightOut, spacecraftLook, wayIn,
 import { drawCarrier, drawSpacecraft, NAME_AT } from "./spacecraftView";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import type { Detail } from "./detail";
-import { blinkOn, equipmentLook, hardwareLook, type EquipmentState } from "./equipmentLook";
-import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } from "./crewLook";
+import { blinkOn, equipmentLook, type EquipmentState } from "./equipmentLook";
+import { drawCrew } from "./crewView";
+import { crewKey, crewScene, type CrewFigure, type CrewScene } from "./crewLook";
 import { mountId } from "./equipmentState";
-import { bounds, CELL, edgeFrame, hullInset, MODULE_INSET, type Point } from "./geometry";
+import { bounds, CELL, edgeFrame, outwardRect, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { moduleLook } from "./moduleLook";
-import { airlockMarkSpot, nameRunsUp, toGrid } from "./interior";
+import { BADGES } from "./badges";
+import { airlockMarkSpot, BADGE_SIZE, badgeSpot, roofBadge, toGrid } from "./interior";
+import { drawHardware } from "./hardwareView";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
-import { blend, hardware, levelColour, palette } from "./palette";
-import { damageLook, flicker, grimeTint, hullId, type DamageNow } from "./damageLook";
+import { picture } from "./pictures";
+import { hardware, levelColour, palette } from "./palette";
+import { damageLook, flicker, hullId, type DamageNow } from "./damageLook";
 import { drawFireGlow, drawFlash, drawHaze, drawScorch, drawVent } from "./damageView";
 
 export { CELL };
@@ -88,12 +92,16 @@ export interface StationDrawOptions {
   pointedOut?: number;
   /** Highlight free hardpoints (while an external equipment tool is chosen). */
   showFreeHardpoints?: boolean;
+  /** Mark ports and hardpoints in their colours in the Illustrated look (#334): while building, or choosing a docking port. Otherwise they're plain hatches and brackets. The schematic always marks them. */
+  markPorts?: boolean;
   /** A network overlay: a tint and figure per module; modules off the network are drawn dimmed. */
   overlay?: Overlay;
   /** Timed waits on modules (docking, hook-up, unloading, handover): each fills its module from its docking side. */
   waits?: ModuleWait[];
   /** Whether labels and figures are drawn at all: not when zoomed right out. How visible they are is set with `fadeLabels`. */
   labels?: boolean;
+  /** Every module's full name on show in the Illustrated look (#330), rather than only what's pointed at or selected. The schematic always has its codes. */
+  names?: boolean;
   /** How much the Illustrated look draws, by zoom (#273). The schematic is the same at any zoom. */
   detail?: Detail;
   /** Warning level and offline state per module, drawn as a ring whatever the overlay. Only going Offline or coming back needs a redraw: a warning's ring is set with `showWarnings`. */
@@ -160,6 +168,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.selected ?? null,
     options.pointedOut ?? null,
     options.showFreeHardpoints === true,
+    drawsIllustrated(options) && options.markPorts === true,
     options.travel ?? null,
     detail,
     // The Illustrated look's crew (#270): who stands where changes as crew move and jobs start and finish.
@@ -169,6 +178,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     // Its damage and wear (#272).
     drawsIllustrated(options) ? damageLook(station) : null,
     options.labels !== false,
+    drawsIllustrated(options) && options.names === true,
     // Only which modules are Offline: a warning's readings move every tick (#228), and its ring is set on the drawing already made (#273).
     Object.entries(options.status ?? {}).flatMap(([id, st]) => (st.offline ? [id] : [])),
     Object.entries(options.pressure ?? {}).map(([id, p]) => [id, round(p.share), p.level]),
@@ -203,6 +213,8 @@ interface Scene {
   blinkers: ((on: boolean) => void)[];
   /** What dims in Eclipse (#270). */
   nights: ((n: number) => void)[];
+  /** Crew, who drift a little (#337). */
+  drifters: ((clock: number, still: boolean) => void)[];
   /** Hardware that shows its state (#269): set each frame from the readings, not drawn again. */
   live: { id: string; show(state: EquipmentState | undefined, blink: boolean): void }[];
   /** Crew as figures (#270): under each module's label and warnings, which must stay readable. */
@@ -288,6 +300,7 @@ function newScene(station: Station, options: StationDrawOptions): Scene {
     flights: [],
     blinkers: [],
     nights: [],
+    drifters: [],
     live: [],
     crew: illustrated && !far ? crewScene(station) : undefined,
     look,
@@ -323,7 +336,7 @@ function jointsOf(station: Station, illustrated: boolean): { joints: Map<string,
 
 /** A module's body, its crew and what rings it. */
 function drawHull(scene: Scene, module: PlacedModule): Hull {
-  const { station, options, illustrated, detail, layer, spacecraft, last, joints, look, crew, rings, live, nights, blinkers } = scene;
+  const { station, options, illustrated, detail, far, layer, spacecraft, last, joints, look, crew, rings, live, nights, blinkers } = scene;
   let tint: number | undefined;
   if (options.removing === module.id) tint = palette.invalid;
   else if (options.overlay) tint = options.overlay.modules[module.id]?.tint;
@@ -377,8 +390,9 @@ function drawHull(scene: Scene, module: PlacedModule): Hull {
   const inside = crew?.figures.filter((f) => f.moduleId === module.id && !f.outside) ?? [];
   if (inside.length > 0) {
     // At a spacecraft's hatch they stand over its docking ring.
-    if (ship) last.push(() => craftOn.addChild(drawCrew(inside)));
-    else craftOn.addChild(drawCrew(inside));
+    const people = crewOf(scene, inside);
+    if (ship) last.push(() => craftOn.addChild(people));
+    else craftOn.addChild(people);
   }
   const pressure = options.pressure?.[module.id];
   if (pressure) on.addChild(drawPressureGauge(box, pressure.share, levelColour(pressure.level, palette.portJoined)));
@@ -387,20 +401,22 @@ function drawHull(scene: Scene, module: PlacedModule): Hull {
   // The place it's coming to, filling as it comes.
   if (flies) on.addChild(drawBerth(box));
   if (wait) on.addChild(drawFill(box, wait.progress, from ?? "west"));
-  if (options.selected === module.id) on.addChild(drawStatusRing(box, palette.selected, 7 + grow));
-  if (options.pointedOut === module.id) on.addChild(drawStatusRing(box, palette.warning, 11 + grow));
+  if (options.selected === module.id) on.addChild(drawStatusRing(box, palette.selected, far, 7 + grow));
+  if (options.pointedOut === module.id) on.addChild(drawStatusRing(box, palette.warning, far, 11 + grow));
   return { module, status, box, on, craftOn, drawing, ship, craft, berth, docking, flies, wait, from, dims };
 }
 
 /** Its ports, by what they're joined to, and its airlock's mark. */
 function drawPorts(scene: Scene, hull: Hull): void {
-  const { joints, awaited, pulses, layer, far } = scene;
+  const { options, illustrated, joints, awaited, pulses, layer, far } = scene;
   const { module, drawing, craftOn } = hull;
   for (const port of portsOf(module)) {
     const joint = joints.get(portKey(port));
     // As hardware, a joined port is part of the module: a doorway or a collar. Its rings, bars and shut hatches still show.
     if (drawing && port.kind !== "docking" && (joint === "hatch" || joint === "truss")) continue;
-    craftOn.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
+    // Until they're needed its ports are plain hatches (#334), part of its hull. A closed hatch always shows.
+    if (!illustrated || options.markPorts) craftOn.addChild(drawPort(port, port.kind === "docking" ? palette.dockingPort : joint ? palette.portJoined : palette.portFree, joint));
+    else if (joint === "closed-hatch") craftOn.addChild(drawShutHatch(port));
     if (port.kind === "docking" && !joint && !awaited.has(portKey(port))) {
       const g = new Graphics();
       g.visible = false;
@@ -421,11 +437,9 @@ function drawHardpoints(scene: Scene, hull: Hull): void {
       if (illustrated) {
         const type: EquipmentType = EQUIPMENT_TYPES[hardpoint.equipment];
         const other = type.spans === 2 ? spanPartner(module, hardpoint.index) : undefined;
-        const hw = drawHardware(hardpoint, hardpoint.equipment, far, other === undefined ? undefined : hardpointsOf(station, module)[other]);
+        const hw = drawHardware(hardpoint, hardpoint.equipment, far, other === undefined ? undefined : hardpointsOf(station, module)[other], look?.grime[mountId(module.id, "hardpoint", hardpoint.index)]);
         piece = hw.g;
         dims(hw.night);
-        const grime = look?.grime[mountId(module.id, "hardpoint", hardpoint.index)];
-        if (grime) piece.tint = grimeTint(grime);
         live.push({ id: mountId(module.id, "hardpoint", hardpoint.index), show: hw.show });
       } else piece = drawExternal(hardpoint, hardpoint.equipment);
       craftOn.addChild(piece);
@@ -438,6 +452,7 @@ function drawHardpoints(scene: Scene, hull: Hull): void {
     // The second hardpoint of a piece across two holds that piece's other half: not blocked, taken.
     else if (drawing && module.hardpoints.some((e, i) => e !== null && (EQUIPMENT_TYPES[e] as EquipmentType).spans === 2 && spanPartner(module, i) === hardpoint.index)) continue;
     else if (far && !options.showFreeHardpoints) continue;
+    else if (drawing && !options.markPorts && !options.showFreeHardpoints) craftOn.addChild(drawBracket(hardpoint));
     else if (hardpoint.blocked || hardpoint.taken) craftOn.addChild(drawBlocked(hardpoint));
     else craftOn.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
   }
@@ -463,22 +478,41 @@ function drawBurning(scene: Scene, hull: Hull): void {
   }
 }
 
-/** Its name and figure, and how many are inside when there's no room for them all. */
+/** Its badge or its code, its figure, and how many are inside when there's no room for them all. */
 function drawName(scene: Scene, hull: Hull): void {
   const { station, options, illustrated, crew, layer, labels, last } = scene;
-  const { module, status, box, on, craftOn, drawing, craft, berth, flies, wait } = hull;
+  const { module, status, box, on, craftOn, craft, berth, flies, wait } = hull;
   const joining =
     (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
     (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
+  // The Illustrated look has a badge instead of a code (#330). It goes with what's flying in.
+  if (illustrated) {
+    const spot = badgeSpot(module);
+    const roof = roofBadge(module);
+    const at = craft && berth ? along(berth, NAME_AT[craft.kind]) : scene.far ? roof : { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
+    const badge = drawBadge(module.type);
+    // Bigger on a roof from far out, where there's nothing for it to cover (#339).
+    if (scene.far) badge.scale.set((craft ? 24 : roof.size) / BADGE_SIZE);
+    badge.position.set(at.x, at.y);
+    if (flies) craftOn.addChild(badge);
+    else on.addChild(badge);
+  }
   // Zoomed right out, no labels: none made, rather than made and dropped (#228).
   if (options.labels !== false) {
     const figure = moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]);
-    const label = drawLabel(module, figure, illustrated, !!drawing && MODULE_TYPES[module.type].pressurised, craft && berth && { berth, name: along(berth, NAME_AT[craft.kind]) });
-    label.label = "Name";
-    labels.push(label);
-    // What's flying in passes under its berth's label.
-    if (flies) last.push(() => layer.addChild(label));
-    else on.addChild(label);
+    const label = !illustrated || figure ? drawLabel(module, figure, illustrated, craft && berth) : undefined;
+    if (label) {
+      label.label = "Name";
+      labels.push(label);
+      // What's flying in passes under its berth's label.
+      if (flies) last.push(() => layer.addChild(label));
+      else on.addChild(label);
+    }
+    if (illustrated && options.names) {
+      const name = drawFullName(module.type, box);
+      labels.push(name);
+      last.push(() => layer.addChild(name));
+    }
   }
   const people = crew?.crowded.find((c) => c.moduleId === module.id)?.people;
   if (people !== undefined) last.push(() => craftOn.addChild(drawCrowd(people, craft && berth ? countSpot(berth, NAME_AT[craft.kind]) : undefined, box)));
@@ -519,7 +553,7 @@ function drawOver(scene: Scene): void {
   for (const v of vents) layer.addChild(v.drawing.g);
   // Crew out on spacewalks, over the hull and what's mounted on it.
   const outside = crew?.figures.filter((f) => f.outside) ?? [];
-  if (outside.length > 0) layer.addChild(drawCrew(outside));
+  if (outside.length > 0) layer.addChild(crewOf(scene, outside));
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   layer.addChild(flash);
 }
@@ -537,7 +571,7 @@ function showWarnings(scene: Scene, status: ModuleStatus): void {
     ring.shown = colour;
     ring.g.visible = colour !== undefined;
     ring.g.clear();
-    if (colour !== undefined) drawStatusRing(ring.box, colour, ring.pad, ring.g);
+    if (colour !== undefined) drawStatusRing(ring.box, colour, scene.far, ring.pad, ring.g);
   }
 }
 
@@ -561,9 +595,10 @@ function showWithin(scene: Scene, { left, top, right, bottom }: { left: number; 
 
 /** Sets what moves every frame, on what's already drawn. */
 function animateScene(scene: Scene, { redPulse, pulse, equipment }: Animation): void {
-  const { nights, live, blinkers, flights, hazes, flames, vents, flash, redRings, pulses } = scene;
+  const { nights, drifters, live, blinkers, flights, hazes, flames, vents, flash, redRings, pulses } = scene;
   if (equipment) {
     for (const n of nights) n(equipment.night);
+    for (const drift of drifters) drift(equipment.clock, equipment.steady);
     const blink = equipment.steady || blinkOn(equipment.tick);
     for (const { id, show } of live) show(equipment.states[id], blink);
     for (const lights of blinkers) lights(blink);
@@ -612,11 +647,11 @@ const countSpot = (berth: Berth, nameAt: number): Point => {
 const drawBerth = ({ left, top, width, height }: Box): Graphics =>
   new Graphics().roundRect(left, top, width, height, 4).fill({ color: palette.background, alpha: 0.35 }).stroke({ width: 1, color: palette.progressFill, alpha: 0.9 });
 
-/** A ring just outside a module: yellow or red for warnings, grey when offline, white (further out) when selected. */
-function drawStatusRing({ left, top, width, height }: Box, colour: number, pad = 3, g = new Graphics()): Graphics {
+/** A ring just outside a module: yellow or red for warnings, grey when offline, white (further out) when selected. Thicker from far out, so it's as plain at every zoom (#338). */
+function drawStatusRing({ left, top, width, height }: Box, colour: number, far: boolean, pad = 3, g = new Graphics()): Graphics {
   return g
     .roundRect(left - pad, top - pad, width + pad * 2, height + pad * 2, 8)
-    .stroke({ width: 2, color: colour, alpha: 0.9 });
+    .stroke({ width: far ? 6 : 2, color: colour, alpha: far ? 1 : 0.9 });
 }
 
 /** A translucent preview of a module that is about to be placed. */
@@ -718,32 +753,83 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
   return g;
 }
 
-function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }, plated = false, onDeck = false, ship?: { berth: Berth; name: Point }): Container {
-  const { left, top, width, height } = ship?.berth ?? bounds(placement);
-  // A spacecraft's name sits across its hull, clear of its patch; a figure takes its whole length.
-  const nameOnly = ship !== undefined && !overlay?.figure;
-  const vertical = nameOnly ? false : onDeck ? nameRunsUp(placement) : height > width;
+/** Each kind's badge, drawn once and shared by every module of it. */
+const badgeContexts = new Map<ModuleTypeId, GraphicsContext>();
+
+/** A Module badge (#330): its picture on a pale plate, always upright, centred on (0, 0). */
+export function drawBadge(id: ModuleTypeId): Container {
+  let context = badgeContexts.get(id);
+  if (!context) {
+    const half = BADGE_SIZE / 2;
+    context = new GraphicsContext()
+      .roundRect(-half + 0.8, -half + 1.6, BADGE_SIZE, BADGE_SIZE, 3)
+      .fill({ color: hardware.ink, alpha: 0.45 })
+      .roundRect(-half, -half, BADGE_SIZE, BADGE_SIZE, 3)
+      .fill(hardware.badge)
+      .stroke({ width: 0.8, color: hardware.ink });
+    // Scaling moves a path's points, not how wide its lines are.
+    const scale = BADGE_SIZE / 27;
+    context.scale(scale);
+    for (const { d, line, light } of BADGES[id]) {
+      const color = light ? hardware.badge : hardware.ink;
+      context.beginPath().path(new GraphicsPath(d));
+      if (line) context.stroke({ width: line * scale, color, cap: "round", join: "round" });
+      else context.fill(color);
+    }
+    badgeContexts.set(id, context);
+  }
+  const drawn = context;
+  const g = picture(`badge:${id}`, 4, () => new Graphics(drawn));
+  g.label = "Badge";
+  return g;
+}
+
+/** A module's full name on a plate, a word or two to a line so it's no wider than it needs to be, over the foot of its hull (#330). */
+function drawFullName(id: ModuleTypeId, box: Box): Container {
+  const group = namePlate(MODULE_TYPES[id].name, 8, Math.max(box.width - 6, 40));
+  group.position.set(box.left + box.width / 2, box.top + box.height + 5 - group.height / 2);
+  return group;
+}
+
+/** The name of a module that's pointed at or selected (#330), above it and the same size at any zoom. */
+export function drawPointedName(placement: Placement, zoom: number): Container {
+  const { left, top, width } = bounds(placement);
+  const group = namePlate(MODULE_TYPES[placement.type].name, 12);
+  group.scale.set(1 / zoom);
+  group.position.set(left + width / 2, top - 8 - group.height / 2);
+  return group;
+}
+
+/** Words on a dark plate, centred on (0, 0), wrapped to a width if one is given. */
+function namePlate(text: string, fontSize: number, wrap?: number): Container {
+  const words = new Text({
+    text,
+    style: { fontFamily: FONT, fontSize, fill: hardware.plateText, align: "center", ...(wrap ? { wordWrap: true, wordWrapWidth: wrap } : {}) },
+  });
+  words.anchor.set(0.5);
+  const [w, h] = [words.width + 8, words.height + 4];
   const group = new Container();
-  if (nameOnly) group.position.set(ship.name.x, ship.name.y);
-  else group.position.set(left + width / 2, top + height / 2);
+  group.label = "Name";
+  group.addChild(new Graphics().roundRect(-w / 2, -h / 2, w, h, 3).fill({ color: hardware.plate, alpha: 0.9 }), words);
+  return group;
+}
+
+/** A module's code and its figure: in the Illustrated look the figure alone, since its badge says what it is (#330). */
+function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }, illustrated = false, berth?: Berth): Container {
+  const { left, top, width, height } = berth ?? bounds(placement);
+  // In an illustrated room a figure lies along the foot of its hull, where it covers nobody (#338).
+  const foot = illustrated && !berth;
+  const vertical = height > width && !foot;
+  const group = new Container();
+  group.position.set(left + width / 2, foot ? top + height + 1 : top + height / 2);
   if (vertical) group.rotation = -Math.PI / 2;
 
-  const label = new Text({
-    text: MODULE_TYPES[placement.type].short,
-    style: { fontFamily: FONT, fontSize: 10, fill: palette.label, letterSpacing: 1 },
-  });
-  label.anchor.set(0.5);
-  label.alpha = 0.8;
-  // In the Illustrated look (#268), the name sits on a small plate, so it reads over the hardware.
-  // In a module cut open (#270) it's painted on the deck instead, with nothing behind it to hide the room.
-  const namePlate = plated && !onDeck ? new Graphics() : undefined;
-  if (onDeck) label.style.fill = hardware.plateText;
-  if (namePlate) {
-    label.style.fill = hardware.plateText;
-    label.alpha = 1;
-    group.addChild(namePlate);
+  const code = illustrated ? undefined : new Text({ text: MODULE_TYPES[placement.type].short, style: { fontFamily: FONT, fontSize: 10, fill: palette.label, letterSpacing: 1 } });
+  if (code) {
+    code.anchor.set(0.5);
+    code.alpha = 0.8;
+    group.addChild(code);
   }
-  group.addChild(label);
 
   if (overlay?.figure) {
     const figure = new Text({
@@ -751,15 +837,15 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
       style: { fontFamily: FONT, fontSize: 9, fill: overlay.figureColour ?? palette.label },
     });
     // Room inside the outline, along the text and across it (#195).
-    const along = (vertical ? height : width) - FIGURE_INSET * 2;
+    const along = foot ? width + 4 : (vertical ? height : width) - FIGURE_INSET * 2;
     const across = (vertical ? width : height) - FIGURE_INSET * 2;
-    // A module too small for its name and figure both (a hub, a spacecraft) shows the figure alone, shrunk to fit.
-    const alone = ship !== undefined || figure.width > along || across < label.height + figure.height - 2;
+    // A module too small for its code and figure both (a hub) shows the figure alone, shrunk to fit.
+    const alone = !code || figure.width > along || across < code.height + figure.height - 2;
     figure.scale.set(Math.min(1, along / figure.width));
     figure.anchor.set(0.5, alone ? 0.5 : 0);
     figure.position.set(0, alone ? 0 : 7);
-    if (alone) label.visible = false;
-    else label.position.set(0, -4);
+    if (code && alone) code.visible = false;
+    else code?.position.set(0, -4);
     // On a plate, so it reads over whatever the module draws beneath it.
     const w = figure.width + 4;
     const h = figure.height + 2;
@@ -767,11 +853,6 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
       .roundRect(-w / 2, figure.y - figure.anchor.y * figure.height - 1, w, h, 2)
       .fill({ color: palette.background, alpha: 0.85 });
     group.addChild(plate, figure);
-  }
-  if (namePlate && label.visible) {
-    const w = label.width + 6;
-    const h = label.height + 2;
-    namePlate.roundRect(label.x - w / 2, label.y - h / 2, w, h, 2).fill({ color: hardware.plate, alpha: 0.85 });
   }
   return group;
 }
@@ -809,13 +890,6 @@ function drawSlots(station: Station, module: PlacedModule): Graphics {
     else g.rect(x + 0.5, y + 0.5, 5, 5).stroke({ width: 1, color: palette.hardpointFree });
   });
   return g;
-}
-
-/** A rectangle starting `from` px outward from the edge, `depth` deep and `span` wide. */
-function outwardRect(point: PlacedPort, from: number, depth: number, span: number): number[] {
-  const f = edgeFrame(point);
-  const corner = (o: number, a: number) => [f.x + f.out[0] * o + f.along[0] * a, f.y + f.out[1] * o + f.along[1] * a];
-  return [...corner(from, -span / 2), ...corner(from + depth, -span / 2), ...corner(from + depth, span / 2), ...corner(from, span / 2)];
 }
 
 /**
@@ -903,10 +977,10 @@ function drawPort(port: PlacedModulePort, colour: number, joint?: Joint): Graphi
     if (joint) g.circle(x, y, DOCKING_RING).fill({ color: colour, alpha: 0.35 });
     g.circle(x, y, DOCKING_RING).stroke({ width: 3, color: colour });
     // Closed (#225): the same warning bar as a module hatch, across the ring's mouth.
-    if (joint === "closed-hatch") g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+    if (joint === "closed-hatch") g.addChild(drawShutHatch(port));
     return g;
   }
-  if (joint === "closed-hatch") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+  if (joint === "closed-hatch") return drawShutHatch(port);
   if (joint === "hatch") return g.poly(outwardRect(port, 1, 2.5, PORT_LENGTH + 2)).fill({ color: colour });
   if (joint === "truss") return g.poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH)).fill({ color: colour });
   return g.poly(outwardRect(port, 0, PORT_DEPTH, PORT_LENGTH)).fill({ color: colour });
@@ -926,6 +1000,14 @@ function drawAirlockMark(placement: Placement, cutaway: boolean): Graphics {
     .stroke({ width: 1, color: palette.label });
 }
 
+/** A closed hatch: a bar across the way through, in the warning colour. */
+const drawShutHatch = (port: PlacedPort): Graphics => new Graphics().poly(outwardRect(port, 0, MODULE_INSET, PORT_LENGTH + 4)).fill({ color: palette.warning });
+
+/** An empty hardpoint as hardware (#334): a bracket on the hull. */
+function drawBracket(hardpoint: PlacedPort): Graphics {
+  return new Graphics().poly(outwardRect(hardpoint, 0, 3.5, 11)).fill(hardware.grey).stroke({ width: 0.8, color: hardware.ink });
+}
+
 function drawEmptyHardpoint(hardpoint: PlacedPort, highlight: boolean): Graphics {
   const g = new Graphics().poly(outwardRect(hardpoint, 0, 3, 10));
   return highlight ? g.fill({ color: palette.valid }) : g.fill({ color: palette.hardpointFree });
@@ -937,22 +1019,27 @@ function drawFire(module: Placement, size: "small" | "large"): Graphics {
   const left = Math.min(...cells.map((c) => c.x)) * CELL + MODULE_INSET + 6;
   const bottom = (Math.max(...cells.map((c) => c.y)) + 1) * CELL - MODULE_INSET - 6;
   const g = new Graphics();
-  const flame = (x: number, h: number) => {
+  // Smaller in a room one cell wide, so they don't fill it (#338).
+  const small = Math.min(MODULE_TYPES[module.type].width, MODULE_TYPES[module.type].height) === 1 ? 0.7 : 1;
+  const flame = (dx: number, tall: number) => {
+    const [x, h] = [left + dx * small, tall * small];
     const w = h * 0.55;
     g.moveTo(x, bottom)
       .quadraticCurveTo(x - w, bottom - h * 0.45, x, bottom - h)
       .quadraticCurveTo(x + w, bottom - h * 0.45, x, bottom)
       .fill({ color: palette.danger })
+      // A dark edge, so they stand out from a red or brown room (#338).
+      .stroke({ width: 1.2, color: hardware.ink, join: "round" })
       .moveTo(x, bottom)
       .quadraticCurveTo(x - w * 0.5, bottom - h * 0.3, x, bottom - h * 0.6)
       .quadraticCurveTo(x + w * 0.5, bottom - h * 0.3, x, bottom)
       .fill({ color: palette.warning });
   };
   if (size === "large") {
-    flame(left + 4, 16);
-    flame(left + 14, 22);
-    flame(left + 24, 16);
-  } else flame(left + 6, 14);
+    flame(4, 18);
+    flame(24, 18);
+    flame(14, 25);
+  } else flame(6, 17);
   g.label = size === "large" ? "Large fire" : "Small fire";
   // They flicker from the foot of the flames.
   g.pivot.y = bottom;
@@ -1057,200 +1144,21 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
   return g;
 }
 
-/** A piece outside a module: `show` sets its state and `night` how dark it is, without drawing the station again. */
-interface HardwareDrawing {
-  g: Graphics;
-  show(state: EquipmentState | undefined): void;
-  night(n: number): void;
-}
-
-/**
- * A piece outside a module as hardware (#269): solar cells on a mast that
- * turns them to the sun, white radiator panels that glow with the heat they
- * dump, a dish or a flat array, or a shield plate. A piece across two
- * hardpoints stands at its own, with a box at its `partner`. From `far` out,
- * the lines between cells and panels are left off (#273).
- */
-function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort): HardwareDrawing {
-  const g = new Graphics();
-  g.label = EQUIPMENT_TYPES[equipment].name;
-  const look = hardwareLook(equipment);
-  const depth = CELL * 0.62;
-  // What dims in Eclipse: everything but solar cells and a radiator's glow, which show their own state.
-  const base = new Graphics();
-  g.addChild(base);
-  const night = (n: number) => void (base.tint = nightTint(n));
-  const still = { g, show: () => {}, night };
-  /** A point `out` px off the hull and `along` it. */
-  const spot = (at: PlacedPort, out: number, along: number): [number, number] => {
-    const f = edgeFrame(at);
-    return [f.x + f.out[0] * out + f.along[0] * along, f.y + f.out[1] * out + f.along[1] * along];
-  };
-  // The bracket and mast it's held by.
-  const mount = (length = 6) => {
-    base.poly(outwardRect(hardpoint, 0, 2.5, 12)).fill(hardware.steel);
-    base.poly(outwardRect(hardpoint, 0, length, 4)).fill(hardware.grey).stroke({ width: 0.6, color: hardware.steel });
-  };
-
-  if (look.shape === "panel") {
-    const art = new Graphics();
-    g.addChild(art);
-    mount(8);
-    const rolled = look.style === "roll-out";
-    let shown = "";
-    const draw = (face: number, lit: number) => {
-      const key = `${Math.round(face * 40)}:${Math.round(lit * 40)}`;
-      if (key === shown) return;
-      shown = key;
-      art.clear();
-      const span = CELL * 0.8 * face;
-      const cells = blend(hardware.solarDark, look.body, lit);
-      if (rolled) {
-        // Two thin blankets unrolled from a drum at the mast, a boom between them.
-        const wide = span * 0.42;
-        for (const side of [-1, 1]) {
-          const mid = side * span * 0.29;
-          art.poly([...spot(hardpoint, 9, mid - wide / 2), ...spot(hardpoint, 7 + depth, mid - wide / 2), ...spot(hardpoint, 7 + depth, mid + wide / 2), ...spot(hardpoint, 9, mid + wide / 2)]).fill(cells);
-          for (let d = 14; d < 7 + depth; d += 4) art.moveTo(...spot(hardpoint, d, mid - wide / 2)).lineTo(...spot(hardpoint, d, mid + wide / 2));
-          art.stroke({ width: 0.6, color: look.trim, alpha: 0.5 });
-        }
-        art.moveTo(...spot(hardpoint, 7, 0)).lineTo(...spot(hardpoint, 7 + depth, 0)).stroke({ width: 1.4, color: look.trim });
-        for (const d of [8, 7 + depth]) art.moveTo(...spot(hardpoint, d, -span / 2)).lineTo(...spot(hardpoint, d, span / 2));
-        art.stroke({ width: 2.5, color: look.trim });
-        return;
-      }
-      art.poly(outwardRect(hardpoint, 6, depth, span)).fill({ color: cells }).stroke({ width: 1, color: look.trim });
-      if (far) return;
-      // The panel's cells, across and along: they close up as it turns edge-on.
-      for (const t of [0.25, 0.5, 0.75]) art.moveTo(...spot(hardpoint, 6 + depth * t, -span / 2)).lineTo(...spot(hardpoint, 6 + depth * t, span / 2));
-      art.moveTo(...spot(hardpoint, 6, 0)).lineTo(...spot(hardpoint, 6 + depth, 0));
-      art.stroke({ width: 1, color: look.trim, alpha: 0.5 });
-    };
-    draw(1, 1);
-    return { g, show: (state) => draw(state?.panel?.face ?? 1, state?.panel?.lit ?? 1), night };
-  }
-  if (look.shape === "fins") {
-    mount();
-    const span = CELL * 0.5;
-    const fins = new Graphics();
-    const glow = new Graphics();
-    if (look.style === "roll-out") {
-      // Folded out like a screen: leaves on a scissor frame.
-      const leaves = 5;
-      const leaf = depth / leaves;
-      for (let i = 0; i < leaves; i++) {
-        const lean = i % 2 === 0 ? 2 : -2;
-        const shape = [...spot(hardpoint, 6 + i * leaf, -span / 2 - lean), ...spot(hardpoint, 6 + (i + 1) * leaf, -span / 2 + lean), ...spot(hardpoint, 6 + (i + 1) * leaf, span / 2 - lean), ...spot(hardpoint, 6 + i * leaf, span / 2 + lean)];
-        base.poly(shape).fill(look.body);
-        glow.poly(shape).fill(look.light ?? look.body);
-        fins.poly(shape).stroke({ width: 0.9, color: look.trim });
-      }
-      for (const side of [-1, 1]) fins.moveTo(...spot(hardpoint, 6, (side * span) / 2)).lineTo(...spot(hardpoint, 6 + depth, (-side * span) / 2));
-      fins.stroke({ width: 0.8, color: look.trim, alpha: 0.6 });
-    } else {
-      const body = outwardRect(hardpoint, 6, depth, span);
-      base.poly(body).fill({ color: look.body }).stroke({ width: 1, color: look.trim });
-      glow.poly(body).fill({ color: look.light ?? look.body });
-      if (!far) for (const a of [-0.15, 0, 0.15]) fins.moveTo(...spot(hardpoint, 8, CELL * a)).lineTo(...spot(hardpoint, 4 + depth, CELL * a));
-      fins.stroke({ width: 1, color: look.trim, alpha: 0.7 });
-    }
-    glow.alpha = 0;
-    g.addChild(glow, fins);
-    return { g, show: (state) => void (glow.alpha = (state?.glow ?? 0) * 0.85), night };
-  }
-  if (look.shape === "plate") {
-    // Stood off the hull on struts, in bolted tiles.
-    for (const a of [-14, 14]) base.moveTo(...spot(hardpoint, 0, a)).lineTo(...spot(hardpoint, 4, a));
-    base.stroke({ width: 2, color: look.trim });
-    base.poly(outwardRect(hardpoint, 3, 5.5, CELL * 0.96)).fill(look.body).stroke({ width: 1, color: look.trim });
-    for (const a of [-11.5, 0, 11.5]) base.moveTo(...spot(hardpoint, 3, a)).lineTo(...spot(hardpoint, 8.5, a));
-    base.stroke({ width: 0.8, color: look.trim });
-    return still;
-  }
-  if (look.style === "array") {
-    // A flat array: a tile of small antennas, square to its mast.
-    mount(12);
-    base.poly(outwardRect(hardpoint, 11, 15, 22)).fill(look.body).stroke({ width: 1.2, color: look.trim });
-    for (const d of [14.75, 18.5, 22.25]) for (const a of [-7.5, -2.5, 2.5, 7.5]) base.circle(...spot(hardpoint, d, a), 1.2);
-    base.fill(look.trim);
-    return still;
-  }
-  // A dish on a mast, its feed held over the middle on three struts.
-  const dish = (at: PlacedPort, out: number, r: number) => {
-    const c = spot(at, out, 0);
-    base.circle(...c, r).fill(look.body).stroke({ width: 1.5, color: look.trim });
-    base.circle(...c, r * 0.62).stroke({ width: 0.8, color: hardware.blanketShade });
-    for (let i = 0; i < 3; i++) {
-      const angle = (i * 2 * Math.PI) / 3 + 0.5;
-      base.moveTo(...c).lineTo(c[0] + Math.cos(angle) * r * 0.9, c[1] + Math.sin(angle) * r * 0.9);
-    }
-    base.stroke({ width: 0.9, color: hardware.grey });
-    base.circle(...c, Math.max(1.6, r * 0.16)).fill(look.trim);
-  };
-  if (look.style === "wide") {
-    mount(8);
-    dish(hardpoint, 21, 16);
-    if (partner) {
-      // Its receiver, on the second hardpoint, with a cable back along the hull.
-      base.poly(outwardRect(partner, 0, 5, 4)).fill(hardware.grey);
-      base.poly(outwardRect(partner, 5, 16, 22)).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
-      for (const d of [9, 13, 17]) base.moveTo(...spot(partner, d, -8)).lineTo(...spot(partner, d, 8));
-      base.stroke({ width: 0.9, color: hardware.grey, alpha: 0.7 });
-      base.moveTo(...spot(hardpoint, -2, 0)).lineTo(...spot(partner, -2, 0)).stroke({ width: 1.2, color: hardware.steel });
-    }
-    return still;
-  }
-  mount(12);
-  dish(hardpoint, 19, 9);
-  return still;
-}
-
 function portKey(port: PlacedPort): string {
   return `${port.x},${port.y},${port.side}`;
 }
 
-/** What each figure wears: its clothes and its shoulder patch. Visitors have no patch. */
-const CREW_WEAR: Record<CrewFigure["wears"], { clothes: number; patch?: number }> = {
-  general: { clothes: hardware.crewClothes, patch: hardware.patchGeneral },
-  scientist: { clothes: hardware.crewClothes, patch: hardware.patchScientist },
-  engineer: { clothes: hardware.crewClothes, patch: hardware.patchEngineer },
-  civilian: { clothes: hardware.civilian },
-};
-
-/**
- * Crew as small figures from above (#270): shoulders, head, and arms reaching
- * the way they face, with a patch in their role's colour. Outside, a white
- * suit with a dark visor, on a tether.
- */
-function drawCrew(figures: CrewFigure[]): Graphics {
-  const g = new Graphics();
-  for (const f of figures) {
-    const { clothes, patch } = CREW_WEAR[f.wears];
-    const cos = Math.cos(f.facing);
-    const sin = Math.sin(f.facing);
-    // Ahead of the figure and to its right, in grid space.
-    const at = (ahead: number, right: number): [number, number] => [f.x + cos * ahead - sin * right, f.y + sin * ahead + cos * right];
-    const box = (ahead: number, right: number, depth: number, width: number): number[] =>
-      [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([a, r]) => at(ahead + (a! * depth) / 2, right + (r! * width) / 2));
-    const body = f.outside ? hardware.spacesuit : clothes;
-    const edge = { width: 0.8, color: hardware.steel, join: "round" as const };
-    if (f.outside) g.moveTo(...at(-4, 0)).lineTo(...at(SPACEWALK_REACH + 1, 0)).stroke({ width: 0.8, color: hardware.grey });
-    for (const side of [-1, 1]) g.poly(box(2.6, side * 4.2, 5, 2.2)).fill(body).stroke(edge);
-    g.poly(box(0, 0, 4.6, 11)).fill(body).stroke(edge);
-    // A life-support pack behind.
-    if (f.outside) g.poly(box(-3.2, 0, 3, 7)).fill(hardware.grey).stroke(edge);
-    if (patch !== undefined) g.poly(box(0, 3.9, 3.6, 2.8)).fill(patch);
-    g.circle(...at(0.4, 0), 2.7).fill(f.outside ? hardware.spacesuit : hardware.hair).stroke(edge);
-    if (f.outside) g.circle(...at(1.5, 0), 1.6).fill(hardware.glass);
-  }
-  g.label = "Crew";
+/** These people, drifting with the rest of the scene. */
+function crewOf(scene: Scene, figures: CrewFigure[]): Container {
+  const { g, drift } = drawCrew(figures);
+  scene.drifters.push(drift);
   return g;
 }
 
-/** How many people are in a module too full for figures (#270), in its corner, or in a spacecraft (#271), centred `at` a spot on its hull: beside a head and shoulders. */
-function drawCrowd(people: number, at: Point | undefined, { left, top, width, height }: Box): Container {
+/** How many people are in a module with no room to show them all (#270), over its top wall so that it covers nobody, or in a spacecraft (#271), centred `at` a spot on its hull: beside a head and shoulders. */
+function drawCrowd(people: number, at: Point | undefined, { left, top, width }: Box): Container {
   const group = new Container();
-  const count = new Text({ text: String(people), style: { fontFamily: FONT, fontSize: 9, fill: hardware.plateText } });
+  const count = new Text({ text: String(people), resolution: 4, style: { fontFamily: FONT, fontSize: 9, fontWeight: "bold", fill: hardware.badge } });
   const w = count.width + 14;
   const h = 11;
   const plate = new Graphics()
@@ -1263,7 +1171,7 @@ function drawCrowd(people: number, at: Point | undefined, { left, top, width, he
   count.position.set(11, h / 2);
   group.addChild(plate, count);
   if (at) group.position.set(at.x - w / 2, at.y - h / 2);
-  else group.position.set(left + width - w - 2, top + height - h - 1);
+  else group.position.set(left + width - w - 2, top - 7);
   group.label = "Crew count";
   return group;
 }

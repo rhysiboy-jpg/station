@@ -50,6 +50,14 @@ _Avoid_: Tooltip (fine in code), hover card
 How the **Station** is drawn, chosen in Settings: **Illustrated** (real hardware, with Earth below) or **Schematic** (the blueprint: flat shapes, one colour per **Network**). An overlay always shows the schematic.
 _Avoid_: Skin, theme, graphics mode
 
+**Module badge**:
+The small picture on a **Module**'s hull that says what kind it is, such as a moon for a Habitat, so that nobody has to learn codes. Not to be confused with the **Mission patch**, which is the player's own emblem.
+_Avoid_: Logo, module icon
+
+**Camera mode**:
+A paused view of the player's own **Station** in 3D, for taking pictures. The camera, Earth, the sun and the stars can all be changed, and none of it affects the game.
+_Avoid_: Photo mode, 3D mode
+
 **Truss joint**:
 A **Connection** involving an unpressurised **Module** (**Truss**): it carries power, heat and data, but no crew or air. Drawn as one solid bar.
 _Avoid_: Strut, mount

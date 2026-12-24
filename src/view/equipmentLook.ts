@@ -59,10 +59,18 @@ export interface HardwareLook {
   trim: number;
   /** The light it shows when working: a radiator's glow, a rack's lamp. */
   light?: number;
+  /** A better version of a piece that does the same job: framed, so the two can be told apart (#333). */
+  improved?: boolean;
 }
 
-/** Battery cells, air vents, a water drum, experiment drawers, storage blades, a treadmill, or a plain box. */
-export type RackFace = "cells" | "vents" | "drum" | "drawers" | "blades" | "treadmill" | "box";
+/** Whether an earlier piece inside a module does this one's job: this is the better version of it. */
+function improves(id: EquipmentTypeId): boolean {
+  const inside = (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((e) => EQUIPMENT_TYPES[e].mount === "internal");
+  return inside.find((e) => primaryRole(e) === primaryRole(id)) !== id;
+}
+
+/** Battery cells, an air fan, a water drum, experiment drawers, storage blades, a treadmill, a print bed, grow lights, or a plain box. */
+export type RackFace = "cells" | "vents" | "drum" | "drawers" | "blades" | "treadmill" | "fabricator" | "lamps" | "box";
 
 const FACE: Partial<Record<EquipmentRole, RackFace>> = {
   "stores-power": "cells",
@@ -71,12 +79,14 @@ const FACE: Partial<Record<EquipmentRole, RackFace>> = {
   "makes-data": "drawers",
   "stores-data": "blades",
   "keeps-fit": "treadmill",
+  "makes-spares": "fabricator",
+  "grows-food": "lamps",
 };
 
 export function hardwareLook(id: EquipmentTypeId): HardwareLook {
   const type = EQUIPMENT_TYPES[id] as EquipmentType;
   const role = primaryRole(id);
-  if (type.mount === "internal") return { shape: "rack", style: (role && FACE[role]) ?? "box", body: hardware.rackFace, trim: hardware.grey, light: hardware.rackLight };
+  if (type.mount === "internal") return { shape: "rack", style: (role && FACE[role]) ?? "box", body: role === "makes-spares" ? hardware.panel : hardware.rackFace, trim: hardware.grey, light: hardware.rackLight, ...(improves(id) ? { improved: true } : {}) };
   const { shape } = equipmentLook(id);
   const rolled = type.prototype ? { style: "roll-out" as const } : {};
   if (shape === "panel") return { shape, ...rolled, body: hardware.solarCell, trim: hardware.grey };
