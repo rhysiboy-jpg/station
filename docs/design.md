@@ -31,6 +31,22 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 
 **Surviving Mars** (Haemimont Games, 2018) is also an inspiration, not a model, for the look: Orbitwright copies none of its art, buildings or style. What it inspired is a strong, consistent art direction that makes a world memorable, and day and night you can see. Its 1960s space-age style suits its Mars; ours suits grounded, near-future engineering (see **Look**). Its players (Gamewise, 100 of its 29,428 Steam reviews, read on 2026-12-19) call its visuals appealing, atmospheric and calming, and its interface heavy on micromanagement; 94 of the 100 were about its paid relaunch, so the sample says little else.
 
+**Space Haven** (Bugbyte, 2020) is an inspiration, not a model, for rooms full of life: Orbitwright copies none of its art, objects or rules. Its ships are cutaways seen at an angle, packed with objects, and each room's colour and light say what it is. What its players say (Gamewise, 100 of its 11,708 Steam reviews, 60% positive, read on 2026-12-24), and what it means for us:
+
+- **Praised: charm.** "Ships and stations feel like miniatures." Ours: a station should be a pleasure to look into, not only to read.
+- **Praised: building where layout matters,** and air, smoke and temperature that spread through it. Ours: the same puzzle, with modules in place of tiles.
+- **Complaint: the view gets in the way.** Tall walls at an angle make things hard to select and place, and some players find ships too dark. Ours: nothing drawn may hide a slot, port or crew member, and rooms stay readable in **Eclipse**.
+- **Complaint: colours.** Its colour-blind mode still leaves the gas colours hard to tell apart. Ours: nothing is told by colour alone.
+- **Complaint: a thin late game and a slow, wordy tutorial.** Ours: Free play's **Ambitions** and eras, and short guide steps.
+
+**The Last Starship** (Introversion Software, 2026) is also an inspiration, not a model, on the same terms. It's the closest to our view: a flat, top-down grid, with thick pale walls that show a little of their face, and large outlined objects standing on a plain floor. It also switches to a plain schematic. What its players say (Gamewise, 100 of its 1,806 Steam reviews, 62% positive, read on 2026-12-24), and what it means for us:
+
+- **Praised: designing.** "I have very happily spent more time designing ships and stations than I have actually playing the game." Power, oxygen and pipes have to work, not only look right. Ours: the layout is the puzzle.
+- **Praised: a simple, cohesive 2D look.** Flat and top-down can have charm without 3D.
+- **Complaint: walls hide things,** and an early review found that drawing walls with a face in a top-down view made some places hard to build in. Ours: depth stays low, and never covers a cell that can be used.
+- **Complaint: missing information.** Players can't find what a part needs. Ours: a part says what it is and needs where it's chosen and where it stands.
+- **Complaint: little to do after 10 to 15 hours.** The same risk as Planetbase's, and the same answer.
+
 ## Player and structure
 
 - **Role:** architect and engineer, with a light tycoon layer. Crew and money are pressures on the layout, not the main event.
@@ -317,7 +333,7 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
 - **Stable Orbit** (2017): the closest game to ours, a realistic station above Earth. Its look was its strength: animated radiators, turning solar panels, a station "floating convincingly above Earth". Players left after 1 to 3 hours for want of content. Earth below and working hardware make a station feel real; our depth is what it lacked.
-- **Space Haven** (2020): top-down pixel art, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
+- **Space Haven** (2020; see **Inspirations**): pixel art seen at an angle, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
 - **Starmancer** (2021): 3D shapes with pixel art, praised for a charming look and a clean, readable interface. The two go together.
 
 ## Decided after the prototype was built
