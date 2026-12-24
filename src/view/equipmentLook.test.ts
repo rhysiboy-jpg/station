@@ -48,12 +48,16 @@ describe("equipment looks", () => {
 describe("equipment as hardware", () => {
   it("each piece can be told from the others that do another job, or do it another way (#270)", () => {
     const look = (id: EquipmentTypeId) => `${hardwareLook(id).shape} ${hardwareLook(id).style ?? ""}`;
+    const framed = (id: EquipmentTypeId) => hardwareLook(id).improved === true;
     const outside: EquipmentTypeId[] = ["solar-panel", "roll-out-solar", "radiator", "deployable-radiator", "antenna", "open-data-antenna", "deep-space-dish", "shielding"];
     expect(new Set(outside.map(look)).size).toBe(outside.length);
-    const inside: EquipmentTypeId[] = ["battery", "oxygen-generator", "water-recycler", "lab-rack", "data-storage", "exercise-kit"];
+    const inside: EquipmentTypeId[] = ["battery", "oxygen-generator", "water-recycler", "lab-rack", "data-storage", "exercise-kit", "fabricator", "grow-lights"];
     expect(new Set(inside.map(look)).size).toBe(inside.length);
-    // Better versions of one job share its face.
-    expect(look("closed-loop-recycler")).toBe(look("water-recycler"));
+    // Better versions of one job share its face, framed (#333).
+    for (const [better, first] of [["closed-loop-recycler", "water-recycler"], ["hardened-life-support", "oxygen-generator"]] as const) {
+      expect(look(better)).toBe(look(first));
+      expect([framed(better), framed(first)]).toEqual([true, false]);
+    }
   });
 });
 

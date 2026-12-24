@@ -22,10 +22,10 @@ export type Silhouette =
 export type ModuleDetail =
   /** Window ports in the hull. */
   | "windows"
-  /** Sleep stations, one a bed. */
+  /** Somewhere to sleep, one a bed: sleeping bags on the wall, or ordinary beds in the ring. */
   | "bunks"
-  /** A galley counter and a table. */
-  | "galley"
+  /** A food station on the wall (#331). */
+  | "food-station"
   /** Racks of computers with screens (the Control centre). */
   | "rack-bay"
   /** A glovebox bench for experiments (the Lab). */
@@ -34,12 +34,14 @@ export type ModuleDetail =
   | "pipes"
   /** Beds of plants under grow lights. */
   | "planters"
-  /** A bench and a fabricator. */
+  /** A fabricator, and tools on a panel. */
   | "workbench"
-  /** A ring on the deck and benches to wait on (the Spaceport). */
-  | "lounge"
+  /** Arrivals screens, foot loops to wait at and luggage (the Spaceport, #332). */
+  | "arrivals"
   | "docking-adapters"
   | "bearing"
+  /** Cargo strapped to the wall, where there's nothing else (#332). */
+  | "bags"
   /** A hatch to space, and suits by it. */
   | "outer-hatch"
   | "handrails";
@@ -76,7 +78,7 @@ export function moduleLook(id: ModuleTypeId): ModuleLook {
   if (type.beds > 0) {
     details.push("windows");
     details.push("bunks");
-    if (silhouette !== "rim") details.push("galley");
+    if (silhouette !== "rim") details.push("food-station");
     glow = hardware.windowLight;
   }
   if (roles.includes("grows-food")) {
@@ -85,12 +87,13 @@ export function moduleLook(id: ModuleTypeId): ModuleLook {
   } else if (roles.includes("makes-spares")) details.push("workbench");
   else if (type.waterTank > 0 && type.beds === 0) details.push("tanks", "pipes");
   else if (type.slots >= 2 && type.beds === 0 && silhouette === "hull") details.push("glovebox");
-  if (docking >= 3) details.push("lounge");
+  if (docking >= 3) details.push("arrivals");
   else if (docking > 0) details.push("docking-adapters");
   if (spin && silhouette !== "rim") details.push("bearing");
   if (type.airlock && type.ports.length <= 2) details.push("outer-hatch");
   // A way through and nothing else: handrails along its length.
-  if (details.length === 0 && type.slots === 0 && length >= 3) details.push("handrails");
+  if (details.length === 0 && type.slots === 0 && length >= 3) details.push("handrails", "bags");
+  if (docking > 0 && docking < 3 && type.slots === 0) details.push("bags");
   return { silhouette, details, colours: { hull: hardware.blanket, trim: hardware.blanketShade, room: roomColour(silhouette, details), ...(glow ? { glow } : {}) } };
 }
 
@@ -105,7 +108,7 @@ function roomColour(silhouette: Silhouette, details: ModuleDetail[]): number {
     ["planters", hardware.roomGrowing],
     ["workbench", hardware.roomMaking],
     ["tanks", hardware.roomPlumbing],
-    ["lounge", hardware.roomArrivals],
+    ["arrivals", hardware.roomArrivals],
     ["outer-hatch", hardware.roomAirlock],
   ];
   return kinds.find(([detail]) => details.includes(detail))?.[1] ?? (silhouette === "expandable" ? hardware.roomFabric : hardware.roomPlain);

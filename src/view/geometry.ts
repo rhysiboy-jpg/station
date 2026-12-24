@@ -1,6 +1,6 @@
 // Where things sit on a drawn module, in grid space (pixels at zoom 1). Shared
 // by what draws the station and what works out where crew stand. No Pixi.
-import { footprintOf, MODULE_TYPES, type ModuleTypeId, outward, type PlacedPort, type Placement } from "../sim";
+import { footprintOf, isSpacecraft, MODULE_TYPES, type ModuleTypeId, outward, type PlacedPort, type Placement } from "../sim";
 
 /** Size of one grid cell in screen pixels. */
 export const CELL = 48;
@@ -30,12 +30,12 @@ export function bounds(placement: Placement): { left: number; top: number; width
 
 /**
  * How far a module's hull sits inside its cells in the Illustrated look. A
- * one-cell room is built out nearly to the edge of its cell, so its crew, its
- * fittings and its name all fit (#270); its ports stay where they are.
+ * room one cell wide is built out nearly to the edge of its cells, so its crew
+ * and its fittings all fit (#270, #331); its ports stay where they are.
  */
 export function hullInset(id: ModuleTypeId): number {
   const type = MODULE_TYPES[id];
-  return type.pressurised && type.width === 1 && type.height === 1 ? 3 : MODULE_INSET;
+  return type.pressurised && Math.min(type.width, type.height) === 1 && !isSpacecraft(id) ? 3 : MODULE_INSET;
 }
 
 /** A module's hull as the Illustrated look draws it. */

@@ -8,13 +8,13 @@ const modules = Object.keys(MODULE_TYPES) as ModuleTypeId[];
 
 describe("module looks (#268)", () => {
   it("each kind has its own details", () => {
-    expect(moduleLook("habitat").details).toEqual(expect.arrayContaining(["windows", "bunks", "galley"]));
+    expect(moduleLook("habitat").details).toEqual(expect.arrayContaining(["windows", "bunks", "food-station"]));
     expect(moduleLook("lab").details).toContain("glovebox");
     expect(moduleLook("control-centre").details).toContain("rack-bay");
     expect(moduleLook("life-support").details).toEqual(expect.arrayContaining(["tanks", "pipes"]));
     expect(moduleLook("greenhouse").details).toContain("planters");
     expect(moduleLook("workshop").details).toContain("workbench");
-    expect(moduleLook("spaceport").details).toContain("lounge");
+    expect(moduleLook("spaceport").details).toContain("arrivals");
     expect(moduleLook("airlock").details).toContain("outer-hatch");
     expect(moduleLook("corridor").details).toContain("handrails");
     expect(moduleLook("spin-hub").details).toContain("bearing");

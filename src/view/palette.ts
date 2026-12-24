@@ -111,6 +111,20 @@ export const hardware = {
   bunk: 0x6b7f96,
   pillow: 0xd8dee6,
   leaf: 0x3f6b45,
+  /** What the rooms are fitted out with (#331, #332): pale panels, cloth and straps, pouches and tools, and glass with a light behind it. */
+  panel: 0xd9dcde,
+  cloth: 0xd8cfbd,
+  strap: 0x4a5663,
+  rail: 0x4f7296,
+  brick: 0x9c5046,
+  ochre: 0xc2a878,
+  moss: 0x6f8a5a,
+  mauve: 0x8a6a9a,
+  leafBright: 0x7f9a58,
+  water: 0x8ea0b8,
+  fan: 0xb9d6c9,
+  screen: 0x1d242d,
+  screenText: 0xa9d9cc,
   /** Grime and scuffs on worn hulls and equipment (#272). */
   grime: 0x5e564a,
   /** The dark line round hulls, walls, objects and crew (#326). */

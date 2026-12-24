@@ -39,8 +39,8 @@ export const SPACEWALK_REACH = 9;
 const SPACEWALK_APART = 9;
 
 /**
- * The places in a module where a figure can stand: a grid inside the hull,
- * clear of its fittings, its airlock's mark and its badge.
+ * The places in a module where a figure can be: every one with room inside the
+ * hull, clear of its fittings, its airlock's mark, its badge and the others.
  */
 export function standingSpots(module: PlacedModule): Point[] {
   const type = MODULE_TYPES[module.type];
@@ -50,25 +50,20 @@ export function standingSpots(module: PlacedModule): Point[] {
   // A figure is widest left to right on screen, whichever way the module is turned.
   const [pitchX, pitchY] = turned ? [PITCH_Y, PITCH_X] : [PITCH_X, PITCH_Y];
   const [halfX, halfY] = turned ? [HALF_DEPTH, HALF_WIDTH] : [HALF_WIDTH, HALF_DEPTH];
-  const across = w - EDGE * 2;
-  const down = h - EDGE * 2;
-  const columns = Math.floor(across / pitchX) + 1;
-  const rows = Math.floor(down / pitchY) + 1;
-  // Spread to fill the module, so the first and last stand by its walls.
-  const at = (i: number, n: number, from: number, length: number) => from + (n > 1 ? (length * i) / (n - 1) : length / 2);
   const badge = badgeSpot(module);
   const fittings = fittingsOf(module.type);
 
   const mark = airlockMarkSpot(module.type);
   const spots: Point[] = [];
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < columns; c++) {
-      const x = at(c, columns, EDGE, across);
-      const y = at(r, rows, EDGE, down);
+  const own: Point[] = [];
+  for (let y = EDGE; y <= h - EDGE; y++) {
+    for (let x = EDGE; x <= w - EDGE; x++) {
+      if (own.some((o) => Math.abs(o.x - x) < pitchX && Math.abs(o.y - y) < pitchY)) continue;
       if (fittings.some((f) => x + halfX - 1 > f.x && x - halfX + 1 < f.x + f.w && y + halfY - 1 > f.y && y - halfY + 1 < f.y + f.h)) continue;
+      if (type.airlock && x + halfX - 1 > mark.x - 5 && y - halfY + 1 < mark.y + 5) continue;
       const spot = toGrid(module, { x, y });
-      if (type.airlock && x + halfX > mark.x - 5 && y - halfY < mark.y + 5) continue;
       if (spot.x + HALF_WIDTH > badge.x && spot.x - HALF_WIDTH < badge.x + badge.w && spot.y + HALF_DEPTH > badge.y && spot.y - HALF_DEPTH < badge.y + badge.h) continue;
+      own.push({ x, y });
       spots.push(spot);
     }
   }

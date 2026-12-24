@@ -8,9 +8,10 @@ import { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId, type Placement, type Side } from "../sim";
 import { grimeTint, multiply } from "./damageLook";
 import type { Detail } from "./detail";
-import { hardwareLook, type EquipmentState } from "./equipmentLook";
+import type { EquipmentState } from "./equipmentLook";
 import { CELL, hullBounds, hullInset, WALL, WALL_FACE } from "./geometry";
-import { fittingsOf, hullSize, type Fitting } from "./interior";
+import { drawEmptySlot, drawFitting, drawRack, rail } from "./fittingsView";
+import { fittingsOf, hullSize } from "./interior";
 import type { ModuleLook } from "./moduleLook";
 import { leftOut } from "./leaveOut";
 import { blend, damage, hardware, palette } from "./palette";
@@ -172,17 +173,16 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   drawDetails(inside, look, ports, w, h, windows);
   for (const f of fittingsOf(placement.type)) {
     if (f.kind !== "rack") {
-      drawFitting(inside, f);
+      drawFitting(inside, f, placement.rotation);
       continue;
     }
     const slot = f.slot ?? 0;
     const equipment = options.slots[slot] ?? null;
     if (!equipment) {
-      // An empty rack space: its outline on the deck.
-      inside.rect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1).stroke({ width: 1, color: hardware.ink, alpha: 0.45 });
+      drawEmptySlot(inside, f);
       continue;
     }
-    const lamp = drawRack(inside, f, equipment);
+    const lamp = drawRack(inside, f, equipment, placement.rotation);
     if (options.burnt) inside.rect(f.x, f.y, f.w, f.h).fill({ color: damage.soot, alpha: 0.8 });
     else if (options.slotGrime(slot) > 0) inside.rect(f.x, f.y, f.w, f.h).fill({ color: hardware.grime, alpha: 0.45 * options.slotGrime(slot) });
     if (options.damagedSlot(slot)) {
@@ -387,16 +387,14 @@ function drawFrame(g: Graphics, lit: Graphics, look: ModuleLook, w: number, h: n
     return;
   }
   g.roundRect(0, 0, w, h, 3).fill(hull).stroke(OUTLINE);
-  // Two rows of computers either side of a cable run, each with a lit screen.
-  g.rect(w / 2 - 2, 5, 4, h - 10).fill({ color: trim, alpha: 0.5 });
-  const rows = Math.floor((h - 8) / 13);
-  for (let row = 0; row < rows; row++) {
-    const y = 6 + (row * (h - 8)) / rows;
-    for (const x of [4, w - 15]) {
-      g.rect(x, y, 11, 10).fill(hardware.rackFace).stroke({ width: 0.8, color: trim });
-      lit.rect(x + 2, y + 2, 7, 3).fill({ color: glow ?? hardware.windowLight, alpha: 0.75 });
-      g.moveTo(x + 2, y + 7.5).lineTo(x + 9, y + 7.5).stroke({ width: 0.8, color: trim, alpha: 0.7 });
-    }
+  // A closed cabinet: computers in a row, raised off it, each with a column of lit screens.
+  g.roundRect(3, 3, w - 6, h - 6, 2).stroke({ width: 0.8, color: trim, alpha: 0.5 });
+  const units = Math.max(1, Math.floor((h - 10) / 18));
+  const pitch = (h - 10) / units;
+  for (let i = 0; i < units; i++) {
+    const y = 5 + i * pitch + 1;
+    g.roundRect(6, y, w - 12, pitch - 2, 2).fill(hardware.rackFace).stroke({ width: 1, color: hardware.ink });
+    for (let k = 0; k < 4; k++) lit.roundRect(9 + k * ((w - 16) / 4), y + 3, (w - 16) / 4 - 2, pitch - 8, 0.8).fill(k % 2 === i % 2 ? (glow ?? hardware.windowLight) : hardware.rackLight);
   }
 }
 
@@ -421,31 +419,24 @@ function drawDetails(g: Graphics, look: ModuleLook, ports: Port[], w: number, h:
           for (const [side, y] of [["north", 5.5 - bow], ["south", h - 8.5 + bow]] as const) clear(side, d, 5) && pane(d - 4.5, y, 9, WALL - 1);
         }
       }
-      g.fill(hardware.glass);
+      g.fill(hardware.glass).stroke({ width: 0.8, color: hardware.ink });
       if (lit) for (const [x, y, ww, wh] of panes) {
         // The light spills a little way out into space.
         for (const spill of [3.5, 2]) lit.roundRect(x - spill, y - spill, ww + spill * 2, wh + spill * 2, spill).fill({ color: hardware.windowLight, alpha: 0.12 });
         lit.rect(x, y, ww, wh).fill(hardware.windowLight);
       }
     } else if (detail === "pipes") {
-      for (const x of [w - WALL - 7.5, w - WALL - 3.5]) g.moveTo(x, 7).lineTo(x, h - 7);
-      g.stroke({ width: 1.2, color: hardware.grey, alpha: 0.7 });
+      // Along the tanks' wall.
+      for (const width of [3.4, 1.8]) g.moveTo(WALL + 5.5, 12).lineTo(WALL + 5.5, h - 9).stroke({ width, color: width > 2 ? hardware.ink : hardware.grey, cap: "round" });
     } else if (detail === "handrails") {
-      for (const x of [WALL + 3, w - WALL - 3]) {
-        g.moveTo(x, 9).lineTo(x, h - 9).stroke({ width: 1.5, color: hardware.grey });
-        for (let y = 12; y < h - 9; y += 18) g.rect(x - 1.5, y - 1, 3, 2);
-      }
-      g.fill(hardware.grey);
+      for (const x of [WALL + 3, w - WALL - 3]) rail(g, x, 11, x, h - 9);
     } else if (detail === "docking-adapters") {
       // An inner ring at each docking port, where a spacecraft's hatch opens.
       for (const p of MARKED_SIDES) if (ports.some((q) => q.side === p.side)) g.arc(p.x * w, p.y * h, 7, p.from, p.from + Math.PI).stroke({ width: 1.5, color: hardware.grey, alpha: 0.8 });
-    } else if (detail === "lounge") {
-      g.circle(w / 2, h / 2, w * 0.31).stroke({ width: 2.5, color: hardware.steel });
-      g.circle(w / 2, h / 2, w * 0.31 + 2.5).stroke({ width: 0.8, color: hardware.grey, alpha: 0.7 });
     } else if (detail === "outer-hatch") {
       // The way out to space, in the wall with no doorway.
-      g.rect(w - WALL - 1, h / 2 - 10, WALL + 2, 20).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
-      g.rect(w - WALL + 1, h / 2 - 5, WALL - 2, 10).fill(hardware.glass);
+      g.roundRect(w - WALL - 1.5, h / 2 - 9, WALL + 3, 18, 1.5).fill(hardware.grey).stroke({ width: 1, color: hardware.ink });
+      g.roundRect(w - WALL + 0.5, h / 2 - 5.5, WALL - 1.5, 11, 1).fill(hardware.glass);
     }
   }
 }
@@ -455,139 +446,3 @@ const MARKED_SIDES = [
   { side: "west", x: 0, y: 0.5, from: -Math.PI / 2 },
   { side: "east", x: 1, y: 0.5, from: Math.PI / 2 },
 ];
-
-function drawFitting(g: Graphics, f: Fitting): void {
-  const { x, y, w, h } = f;
-  const box = (colour: number, radius = 1.5) => g.roundRect(x, y, w, h, radius).fill(colour).stroke({ width: 0.8, color: hardware.grey });
-  switch (f.kind) {
-    case "bunk": {
-      box(hardware.steel, 2);
-      g.roundRect(x + 1.5, y + 1.5, w - 3, h - 3, 2).fill(hardware.bunk);
-      if (h > w) g.roundRect(x + 2.5, y + 2.5, w - 5, 4, 1.5).fill(hardware.pillow);
-      else g.roundRect(x + 2.5, y + 2.5, 4, h - 5, 1.5).fill(hardware.pillow);
-      break;
-    }
-    case "galley": {
-      box(hardware.steel);
-      // A hob, a sink and lockers.
-      for (const dy of [5, 9.5]) g.circle(x + w / 2, y + dy, 1.8);
-      g.stroke({ width: 0.9, color: hardware.blanketShade });
-      g.roundRect(x + 2, y + 14, w - 4, 6, 1).fill(hardware.glass).stroke({ width: 0.8, color: hardware.grey });
-      for (const dy of [23, 28.5]) g.rect(x + 2, y + dy, w - 4, 4).fill(hardware.grey);
-      break;
-    }
-    case "table": {
-      const [cx, cy] = [x + w / 2, y + h / 2];
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) g.circle(cx + dx * 7.5, cy + dy * 7.5, 1.9);
-      g.fill(hardware.bunk);
-      g.circle(cx, cy, 5.5).fill(hardware.blanketShade).stroke({ width: 0.8, color: hardware.grey });
-      break;
-    }
-    case "tank": {
-      const r = w / 2;
-      g.circle(x + r, y + r, r).fill(hardware.grey).stroke({ width: 1, color: hardware.steel });
-      g.circle(x + r - 1.4, y + r - 1.4, 1.5).fill({ color: hardware.blanket, alpha: 0.85 });
-      break;
-    }
-    case "planter": {
-      box(hardware.steel, 2);
-      g.rect(x + 1.5, y + 1.5, w - 3, h - 3).fill({ color: hardware.growGlow, alpha: 0.75 });
-      for (let dy = 5; dy < h - 2; dy += 6.5) for (const dx of [w * 0.3, w * 0.7]) g.circle(x + dx, y + dy + (dx > w / 2 ? 1.5 : 0), 2.5);
-      g.fill(hardware.leaf);
-      break;
-    }
-    case "workbench": {
-      box(hardware.grey);
-      // A vice, tools laid out, and a screen.
-      g.rect(x + 3, y + 4, 6, 5).fill(hardware.steel);
-      for (const dy of [14, 18, 22]) g.moveTo(x + 2.5, y + dy).lineTo(x + w - 2.5, y + dy);
-      g.stroke({ width: 1.4, color: hardware.steel });
-      g.roundRect(x + 2.5, y + 28, w - 5, 11, 1).fill(hardware.glass).stroke({ width: 0.8, color: hardware.steel });
-      break;
-    }
-    case "fabricator": {
-      box(hardware.steel, 2);
-      // Its print bed behind glass, with a part half made.
-      g.rect(x + 3, y + 3, w - 6, h - 11).fill(hardware.glass).stroke({ width: 0.8, color: hardware.grey });
-      g.moveTo(x + 3, y + 7).lineTo(x + w - 3, y + 7).stroke({ width: 1, color: hardware.grey });
-      g.rect(x + 6, y + 10, w - 12, 5).fill(hardware.blanketShade);
-      for (const dx of [5, 9, 13]) g.circle(x + dx, y + h - 4, 1);
-      g.fill(hardware.rackLight);
-      break;
-    }
-    case "glovebox": {
-      box(hardware.grey);
-      g.roundRect(x + 2.5, y + 3, w - 5, 20, 1).fill(hardware.glass).stroke({ width: 0.8, color: hardware.steel });
-      // The gloves, reaching in from the room.
-      for (const dy of [9, 16]) g.circle(x + 2.5, y + dy, 1.8);
-      g.fill(hardware.blanket);
-      g.circle(x + w / 2, y + 29, 2.2).stroke({ width: 1.2, color: hardware.steel });
-      g.rect(x + 2.5, y + 34, w - 5, 5).fill(hardware.steel);
-      break;
-    }
-    case "suits": {
-      // A spacesuit on its stand, visor to the room.
-      g.roundRect(x, y + 1.5, w, h - 3, 2).fill(hardware.spacesuit).stroke({ width: 0.8, color: hardware.steel });
-      g.circle(x + w / 2, y + h / 2, 2).fill(hardware.glass);
-      break;
-    }
-    case "bearing": {
-      // The joint the ring spins on.
-      const [cx, cy] = [x + w / 2, y + h / 2];
-      g.circle(cx, cy, 11).fill(hardware.steel).stroke({ width: 1.5, color: hardware.grey });
-      g.circle(cx, cy, 6.5).fill(hardware.deck).stroke({ width: 1, color: hardware.grey });
-      for (let i = 0; i < 8; i++) g.circle(cx + Math.cos((i * Math.PI) / 4) * 8.8, cy + Math.sin((i * Math.PI) / 4) * 8.8, 0.9);
-      g.fill(hardware.grey);
-      break;
-    }
-    case "bench": {
-      box(hardware.steel, 2);
-      for (let dx = 2; dx + 6 < w; dx += 6.7) g.roundRect(x + dx, y + 2, 5.6, h - 4, 1.5);
-      g.fill(hardware.bunk);
-      break;
-    }
-  }
-}
-
-/** A slot's equipment as a rack against the wall, its face saying what it is. Returns its lamp, to add over it. */
-function drawRack(g: Graphics, f: Fitting, equipment: EquipmentTypeId): Graphics {
-  const look = hardwareLook(equipment);
-  const { x, y, w, h } = f;
-  g.roundRect(x, y, w, h, 1).fill(look.trim).stroke({ width: 0.8, color: hardware.steel });
-  g.rect(x + 1, y + 1, w - 2, h - 2).fill(look.body);
-  const lamp = new Graphics();
-  const cx = x + w / 2;
-  let lights = [[x + w - 3.2, y + h - 3.2]];
-  switch (look.style) {
-    case "cells":
-      for (const t of [0.2, 0.5, 0.8]) g.rect(x + 2, y + h * t - h * 0.1, w * 0.45, h * 0.2);
-      g.fill(hardware.blanketShade);
-      break;
-    case "vents":
-      for (const t of h > 10 ? [0.27, 0.66] : [0.45]) g.circle(cx - 0.5, y + h * t, w * 0.27).circle(cx - 0.5, y + h * t, w * 0.1);
-      g.stroke({ width: 1, color: hardware.blanket });
-      break;
-    case "drum":
-      g.circle(cx - 0.5, y + h * 0.42, w * 0.32).fill(hardware.grey).stroke({ width: 0.8, color: hardware.blanket });
-      if (h > 10) g.moveTo(cx - 0.5, y + h * 0.65).lineTo(cx - 0.5, y + h - 2).stroke({ width: 1.2, color: hardware.grey });
-      break;
-    case "drawers":
-      for (const t of [1 / 3, 2 / 3]) g.moveTo(x + 1, y + h * t).lineTo(x + w - 1, y + h * t);
-      g.stroke({ width: 0.8, color: look.trim });
-      lights = [1 / 6, 1 / 2, 5 / 6].map((t) => [x + w - 3.2, y + h * t]);
-      break;
-    case "blades":
-      for (let dy = 2.6; dy < h - 1.5; dy += 1.9) g.moveTo(x + 2, y + dy).lineTo(x + w - 4.5, y + dy);
-      g.stroke({ width: 0.7, color: hardware.blanketShade });
-      break;
-    case "treadmill":
-      g.rect(x + 2, y + 1.5, w - 4, h - 5).fill(hardware.bunk);
-      for (const dx of [1.6, w - 1.6]) g.moveTo(x + dx, y + 1).lineTo(x + dx, y + h - 1);
-      g.stroke({ width: 1, color: hardware.blanket });
-      break;
-    default:
-      g.rect(x + 2.5, y + 2.5, w - 5, h * 0.4).fill(hardware.glass);
-  }
-  for (const [lx, ly] of lights) lamp.circle(lx!, ly!, 1.1);
-  return lamp.fill(look.light ?? hardware.rackLight);
-}

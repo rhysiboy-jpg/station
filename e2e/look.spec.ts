@@ -224,7 +224,7 @@ async function closeBriefing(page: Page): Promise<void> {
 function crewed(): Station {
   const start = createCampaign(1);
   const modules = start.modules.map((m) =>
-    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "docking-hub" ? { ...m, visitors: 3 } : m,
+    m.type === "habitat" ? { ...m, crew: 4, scientists: 2 } : m.type === "docking-hub" ? { ...m, visitors: 2 } : m,
   );
   const campaign = { ...start.campaign!, roles: { scientists: 2, chosen: true }, cargo: { ...start.campaign!.cargo, equipment: { "data-storage": 1, antenna: 1 } } };
   const habitat = modules.find((m) => m.type === "habitat")!.id;
@@ -260,7 +260,7 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
     expect(near(pixel, worn[kind], 40), `${kind} at ${f.x},${f.y}: ${hex(pixel)}`).toBe(true);
     seen[kind]++;
   }
-  expect(seen).toEqual({ crew: 2, civilian: 3, suit: 2 });
+  expect(seen).toEqual({ crew: 2, civilian: 2, suit: 2 });
 
   // The schematic draws no figures in its modules.
   await (await menu(page)).locator("#look").selectOption("schematic");
