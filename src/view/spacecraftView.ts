@@ -50,8 +50,8 @@ function crateOutline(to: number, half: number): [number, number][] {
 const mirrored = (sides: [number, number][], k = 1): number[] => [...sides.map(([x, y]) => [x, y * k]), ...[...sides].reverse().map(([x, y]) => [x, -y * k])].flat();
 
 /** The dark line round a hull, and round its parts. */
-const EDGE = { width: 1.4, color: hardware.ink, join: "round" } as const;
-const FINE = { width: 0.8, color: hardware.ink, join: "round" } as const;
+const EDGE = { width: 1.4, color: hardware.ink, join: "bevel" } as const;
+const FINE = { width: 0.8, color: hardware.ink, join: "bevel" } as const;
 
 /** A round body seen from above, darker towards its sides. */
 function body(g: Graphics, sides: [number, number][], colour: number, edge: number): void {

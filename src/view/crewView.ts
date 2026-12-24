@@ -6,6 +6,7 @@ import { Container, Graphics, GraphicsContext } from "pixi.js";
 import { type Point } from "./geometry";
 import { driftAt, type CrewFigure } from "./crewLook";
 import { hardware } from "./palette";
+import { picture } from "./pictures";
 
 const INK = hardware.ink;
 /** How tall a figure is drawn, and how wide its dark edges are, in its own units. */
@@ -39,7 +40,7 @@ function taper(g: GraphicsContext, points: readonly Pt[], widths: readonly numbe
 /** Chest to hips, `k` times as wide as in ordinary clothes. */
 function torso(g: GraphicsContext, colour: number, k = 1): void {
   g.moveTo(-12 * k, -24).quadraticCurveTo(0, -29, 12 * k, -24).quadraticCurveTo(15 * k, -20, 13 * k, -8).lineTo(10.5 * k, 12).quadraticCurveTo(0, 15, -10.5 * k, 12).lineTo(-13 * k, -8).quadraticCurveTo(-15 * k, -20, -12 * k, -24).closePath();
-  g.fill(colour).stroke({ width: LINE, color: INK, join: "round" });
+  g.fill(colour).stroke({ width: LINE, color: INK, join: "bevel" });
   // The side away from the light.
   g.poly([5 * k, -24.5, 11.5 * k, -22.5, 12.5 * k, -8, 10 * k, 11, 5 * k, 12]).fill({ color: INK, alpha: 0.14 });
 }
@@ -58,7 +59,7 @@ function patchOn(g: GraphicsContext, wears: CrewFigure["wears"], colour: number)
   if (wears === "scientist") g.poly([x - 2.2, y - 7, x + 2.2, y - 7, x + 2.2, y - 2, x + 6.5, y + 6, x - 6.5, y + 6, x - 2.2, y - 2]);
   else if (wears === "engineer") g.poly([x, y - 7.5, x + 6.5, y, x, y + 7.5, x - 6.5, y]);
   else g.circle(x, y, 5.5);
-  g.fill(colour).stroke({ width: 2, color: INK, join: "round" });
+  g.fill(colour).stroke({ width: 2, color: INK, join: "bevel" });
 }
 
 function person(g: GraphicsContext, f: CrewFigure): void {
@@ -86,7 +87,7 @@ function person(g: GraphicsContext, f: CrewFigure): void {
   g.ellipse(0, -35.5, 7.8, 9.2).fill(skin).stroke({ width: LINE, color: INK });
   if (f.look.style === 1) g.moveTo(-10, -28).bezierCurveTo(-11.5, -51, 11.5, -51, 10, -28).quadraticCurveTo(7.4, -30, 7, -36).quadraticCurveTo(0, -39, -5, -40.5).quadraticCurveTo(-7, -35, -7, -29);
   else g.moveTo(-8.8, -34).bezierCurveTo(-10, -49.5, 10, -49.5, 8.8, -34).quadraticCurveTo(6.8, -39, 3, -39.6).quadraticCurveTo(-4, -39, -6.6, -39.4).quadraticCurveTo(-7.4, -37, -8.8, -34);
-  g.closePath().fill(hair).stroke({ width: 2, color: INK, join: "round" });
+  g.closePath().fill(hair).stroke({ width: 2, color: INK, join: "bevel" });
 }
 
 /** A spacesuit: a pack behind, bulky limbs, a control box on the chest and a gold visor. One of each pair has red stripes. */
@@ -123,10 +124,11 @@ function stripe(g: GraphicsContext, [x, y]: Pt, along: number, wide: number): vo
 }
 
 const contexts = new Map<string, GraphicsContext>();
+const keyOf = ({ outside, striped, wears, look: { skin, hair, style, pose } }: CrewFigure): string => (outside ? `suit:${pose}:${striped === true}` : `person:${wears}:${skin}:${hair}:${style}:${pose}`);
+
 /** This figure's drawing: made once for each look and kept, since there are only so many. */
 function contextOf(f: CrewFigure): GraphicsContext {
-  const { skin, hair, style, pose } = f.look;
-  const key = f.outside ? `suit:${pose}:${f.striped === true}` : `${f.wears}:${skin}:${hair}:${style}:${pose}`;
+  const key = keyOf(f);
   let g = contexts.get(key);
   if (!g) {
     g = new GraphicsContext();
@@ -136,6 +138,9 @@ function contextOf(f: CrewFigure): GraphicsContext {
   }
   return g;
 }
+
+/** Someone, as a picture kept for each look. A figure is drawn about four times as big as it's shown. */
+const figurePicture = (f: CrewFigure): Container => picture(keyOf(f), 0.6, () => new Graphics(contextOf(f)));
 
 /** A soft shadow under someone, their own length. */
 const shadowContext = new GraphicsContext().ellipse(0, 3, 15, 46).fill({ color: INK, alpha: 0.26 });
@@ -154,7 +159,7 @@ export function drawCrew(figures: CrewFigure[]): CrewDrawing {
   if (figures.some((f) => f.tether)) g.addChild(tethers);
   const bodies = figures.map((f) => {
     const scale = f.size / TALL;
-    const [shadow, body] = [new Graphics(shadowContext), new Graphics(contextOf(f))];
+    const [shadow, body] = [new Graphics(shadowContext), figurePicture(f)];
     shadow.scale.set(scale);
     body.scale.set(f.look.flip ? -scale : scale, scale);
     g.addChild(shadow, body);

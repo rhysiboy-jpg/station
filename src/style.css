@@ -137,7 +137,7 @@ html, body {
 /* A part in the build menu (#340): its picture, and what it does beside it. */
 .panel button.part { justify-content: flex-start; align-items: center; gap: 8px; padding: 2px 6px 2px 3px; }
 .part-picture { flex: none; width: 44px; height: 44px; }
-.part-picture canvas { display: block; width: 44px; height: 44px; }
+.part-picture img { display: block; width: 44px; height: 44px; }
 .part-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
 .part-does { font-size: 11px; color: var(--muted); }
 .part kbd { align-self: flex-start; }

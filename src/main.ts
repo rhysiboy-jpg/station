@@ -68,6 +68,7 @@ import { detailAt, type Detail } from "./view/detail";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
+import { makePicturesWith } from "./view/pictures";
 import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
@@ -1021,6 +1022,7 @@ async function start(): Promise<void> {
     y: Math.round(app.screen.height / 2 + camera.y),
   });
 
+  makePicturesWith(app.renderer);
   const map = createMapView(app, origin);
   drawPartPictures(app.renderer);
   bindPointer(app, host, origin);

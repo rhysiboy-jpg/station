@@ -592,11 +592,15 @@ test("docking ports' approaches show while building and while choosing a port, a
 test("the build menu shows each part's picture, name and what it does, with nothing cut off in a small window (#340)", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 600 });
   const parts = page.locator("#modules .part, #equipment .part");
-  await expect(parts.first().locator("canvas")).toBeAttached();
+  await expect(parts.first().locator("img")).toBeAttached();
   const found = await parts.evaluateAll((buttons) =>
     buttons.map((b) => {
-      const canvas = b.querySelector("canvas")!;
-      const pixels = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height).data;
+      const picture = b.querySelector("img")!;
+      const canvas = document.createElement("canvas");
+      [canvas.width, canvas.height] = [picture.naturalWidth, picture.naturalHeight];
+      const c = canvas.getContext("2d")!;
+      c.drawImage(picture, 0, 0);
+      const pixels = c.getImageData(0, 0, canvas.width, canvas.height).data;
       const box = b.getBoundingClientRect();
       const colours = new Set<number>();
       for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]! > 200) colours.add((pixels[i]! << 16) | (pixels[i + 1]! << 8) | pixels[i + 2]!);

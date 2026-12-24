@@ -9,12 +9,13 @@ import { MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId, type Placement, 
 import { grimeTint, multiply } from "./damageLook";
 import type { Detail } from "./detail";
 import type { EquipmentState } from "./equipmentLook";
-import { CELL, hullBounds, hullInset, WALL, WALL_FACE } from "./geometry";
-import { drawEmptySlot, drawFitting, drawRack, rail } from "./fittingsView";
+import { CELL, hullBounds, hullInset, WALL, WALL_FACE, type Rect } from "./geometry";
+import { drawEmptySlot, drawFitting, drawRack, drawRackLamp, rail } from "./fittingsView";
 import { fittingsOf, hullSize } from "./interior";
 import type { ModuleLook } from "./moduleLook";
 import { leftOut } from "./leaveOut";
 import { blend, damage, hardware, palette } from "./palette";
+import { picture } from "./pictures";
 
 /** What a port joins to: a way through (its hatch open or closed), a solid joint to structure, or nothing yet. */
 export type Doorway = "open" | "closed" | "joint" | undefined;
@@ -170,35 +171,42 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     if (p.docking) atPort(shell, p, 0, gap - 0.5, DOOR + 3).fill(hardware.grey).stroke({ width: 0.9, color: hardware.ink });
   }
 
-  const inside = new Graphics();
+  const inside = new Container();
   const windows = near && look.details.includes("windows") ? new Graphics() : undefined;
-  drawDetails(inside, look, ports, w, h, windows);
+  if (windows) drawDetails(new Graphics(), look, ports, w, h, windows);
+  inside.addChild(
+    picture(`room:${placement.type}:${placement.rotation}`, 2, () => {
+      const g = new Graphics();
+      drawDetails(g, look, ports, w, h);
+      for (const f of fittingsOf(placement.type)) if (f.kind !== "rack") drawFitting(g, f, placement.rotation);
+      return g;
+    }),
+  );
+  // Wear and damage over the equipment.
+  const marks = new Graphics();
+  const rackLamps: Graphics[] = [];
   for (const f of fittingsOf(placement.type)) {
-    if (f.kind !== "rack") {
-      drawFitting(inside, f, placement.rotation);
-      continue;
-    }
+    if (f.kind !== "rack") continue;
     const slot = f.slot ?? 0;
     const equipment = options.slots[slot] ?? null;
     if (!equipment) {
-      drawEmptySlot(inside, f);
+      inside.addChild(slotPicture(f, `empty`, (g, at) => drawEmptySlot(g, at)));
       continue;
     }
-    const lamp = drawRack(inside, f, equipment, placement.rotation);
-    if (options.burnt) inside.rect(f.x, f.y, f.w, f.h).fill({ color: damage.soot, alpha: 0.8 });
-    else if (options.slotGrime(slot) > 0) inside.rect(f.x, f.y, f.w, f.h).fill({ color: hardware.grime, alpha: 0.45 * options.slotGrime(slot) });
+    inside.addChild(slotPicture(f, `${equipment}:${placement.rotation}`, (g, at) => drawRack(g, at, equipment, placement.rotation).destroy()));
+    if (options.burnt) marks.rect(f.x, f.y, f.w, f.h).fill({ color: damage.soot, alpha: 0.8 });
+    else if (options.slotGrime(slot) > 0) marks.rect(f.x, f.y, f.w, f.h).fill({ color: hardware.grime, alpha: 0.45 * options.slotGrime(slot) });
     if (options.damagedSlot(slot)) {
-      inside.moveTo(f.x, f.y).lineTo(f.x + f.w, f.y + f.h).moveTo(f.x + f.w, f.y).lineTo(f.x, f.y + f.h).stroke({ width: 1.8, color: palette.danger });
+      marks.moveTo(f.x, f.y).lineTo(f.x + f.w, f.y + f.h).moveTo(f.x + f.w, f.y).lineTo(f.x, f.y + f.h).stroke({ width: 1.8, color: palette.danger });
     }
-    if (options.damagedSlot(slot) || !near) {
-      lamp.destroy();
-      continue;
-    }
+    if (options.damagedSlot(slot) || !near) continue;
+    const lamp = drawRackLamp(f, equipment, placement.rotation);
     lamp.alpha = LAMP_OFF;
     lamp.label = "Rack light";
-    inside.addChild(lamp);
+    rackLamps.push(lamp);
     lamps.push([slot, (state, blink) => void (lamp.alpha = state?.light === "on" || (state?.light === "blinking" && blink) ? 1 : LAMP_OFF)]);
   }
+  inside.addChild(marks, ...rackLamps);
   let deckTint = 0xffffff;
   // Offline: the room lights are out.
   if (options.offline) {
@@ -235,6 +243,17 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     },
     lamps,
   };
+}
+
+/** What's in a slot, drawn as if its corner were (0, 0), so one picture does for every slot that size. */
+function slotPicture(f: Rect, key: string, draw: (g: Graphics, at: Rect) => void): Container {
+  const p = picture(`slot:${key}:${f.w}:${f.h}`, 2, () => {
+    const g = new Graphics();
+    draw(g, { x: 0, y: 0, w: f.w, h: f.h });
+    return g;
+  });
+  p.position.set(f.x, f.y);
+  return p;
 }
 
 const LAMP_OFF = 0.15;

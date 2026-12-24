@@ -32,7 +32,7 @@ function drawPart(id: ModuleTypeId | EquipmentTypeId): Container {
 }
 
 /** A part's picture, `size` px square, as sharp as the screen. */
-export function partPicture(renderer: Renderer, id: ModuleTypeId | EquipmentTypeId, size: number): HTMLCanvasElement {
+export function partPicture(renderer: Renderer, id: ModuleTypeId | EquipmentTypeId, size: number): HTMLImageElement {
   const part = drawPart(id);
   const bounds = part.getLocalBounds();
   const scale = Math.min((size - 2) / bounds.width, (size - 2) / bounds.height);
@@ -57,5 +57,9 @@ export function partPicture(renderer: Renderer, id: ModuleTypeId | EquipmentType
   }
   const canvas = renderer.extract.canvas({ target: frame, frame: new Rectangle(0, 0, size, size), resolution: Math.max(2, window.devicePixelRatio || 1), antialias: true }) as HTMLCanvasElement;
   frame.destroy({ children: true });
-  return canvas;
+  // A plain image: a page full of canvases costs the browser a little every frame.
+  const image = new Image(size, size);
+  image.alt = "";
+  image.src = canvas.toDataURL();
+  return image;
 }

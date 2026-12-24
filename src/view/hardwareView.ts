@@ -8,6 +8,7 @@ import { hardwareLook, type EquipmentState } from "./equipmentLook";
 import { edgeFrame, outwardRect } from "./geometry";
 import { nightTint } from "./moduleView";
 import { blend, hardware } from "./palette";
+import { disc } from "./shapes";
 
 /** A piece's drawing, and how to show its state (#269) and the night on it. */
 export interface HardwareDrawing {
@@ -17,8 +18,8 @@ export interface HardwareDrawing {
 }
 
 const INK = hardware.ink;
-const EDGE = { width: 1.1, color: INK, join: "round" } as const;
-const FINE = { width: 0.7, color: INK, join: "round" } as const;
+const EDGE = { width: 1.1, color: INK, join: "bevel" } as const;
+const FINE = { width: 0.7, color: INK, join: "bevel" } as const;
 /** Where a piece starts and ends, out from the hull: just inside the cell it takes up, which runs from 6 to 54. */
 const NEAR = 9;
 const FAR = 51;
@@ -149,7 +150,7 @@ export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, 
       for (let i = 0; i + 1 < breaks.length; i++) {
         const [a, b] = [breaks[i]!, breaks[i + 1]!];
         shadowed(base, [...spot(hardpoint, from, a), ...spot(hardpoint, from + 9.5, a), ...spot(hardpoint, from + 9.5, b), ...spot(hardpoint, from, b)]).fill(i % 2 ? blend(look.body, hardware.blanket, 0.35) : look.body).stroke(EDGE);
-        if (!far) for (const at of [a + 2.6, b - 2.6]) base.circle(...spot(hardpoint, from + 4.75, at), 0.9);
+        if (!far) for (const at of [a + 2.6, b - 2.6]) disc(base, ...spot(hardpoint, from + 4.75, at), 0.9);
         if (!far) base.fill(INK);
       }
     }
@@ -159,24 +160,24 @@ export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, 
     // A flat array: a tile of small antennas, square to its mast.
     mount(NEAR + 4);
     shadowed(base, outwardRect(hardpoint, NEAR + 3, 32, 36)).fill(look.body).stroke(EDGE);
-    if (!far) for (const d of [17, 24, 31, 38]) for (const a of [-12, -4, 4, 12]) base.circle(...spot(hardpoint, d, a), 2.2);
+    if (!far) for (const d of [17, 24, 31, 38]) for (const a of [-12, -4, 4, 12]) disc(base, ...spot(hardpoint, d, a), 2.2);
     if (!far) base.fill(look.trim);
     return still;
   }
   // A dish on a mast, its feed held over the middle on three struts.
   const dish = (out: number, r: number) => {
     const c = spot(hardpoint, out, 0);
-    base.circle(c[0] + SHADOW[0], c[1] + SHADOW[1], r).fill({ color: INK, alpha: 0.28 });
-    base.circle(...c, r).fill(look.body).stroke(EDGE);
+    disc(base, c[0] + SHADOW[0], c[1] + SHADOW[1], r).fill({ color: INK, alpha: 0.28 });
+    disc(base, ...c, r).fill(look.body).stroke(EDGE);
     // Its hollow, lit from the top left.
-    base.circle(c[0] - r * 0.06, c[1] - r * 0.06, r * 0.8).fill(hardware.blanketShade);
-    base.circle(c[0] + r * 0.08, c[1] + r * 0.08, r * 0.68).fill(look.body);
+    disc(base, c[0] - r * 0.06, c[1] - r * 0.06, r * 0.8).fill(hardware.blanketShade);
+    disc(base, c[0] + r * 0.08, c[1] + r * 0.08, r * 0.68).fill(look.body);
     for (let i = 0; i < 3; i++) {
       const angle = (i * 2 * Math.PI) / 3 + 0.5;
       base.moveTo(...c).lineTo(c[0] + Math.cos(angle) * r * 0.94, c[1] + Math.sin(angle) * r * 0.94);
     }
     base.stroke({ width: 1.3, color: look.trim });
-    base.circle(...c, r * 0.2).fill(look.trim).stroke(FINE);
+    disc(base, ...c, r * 0.2).fill(look.trim).stroke(FINE);
   };
   if (look.style === "wide") {
     mount(NEAR + 4);

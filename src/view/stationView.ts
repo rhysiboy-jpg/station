@@ -38,6 +38,7 @@ import { BADGES } from "./badges";
 import { airlockMarkSpot, BADGE_SIZE, badgeSpot, roofBadge, toGrid } from "./interior";
 import { drawHardware } from "./hardwareView";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
+import { picture } from "./pictures";
 import { hardware, levelColour, palette } from "./palette";
 import { damageLook, flicker, hullId, type DamageNow } from "./damageLook";
 import { drawFireGlow, drawFlash, drawHaze, drawScorch, drawVent } from "./damageView";
@@ -756,7 +757,7 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
 const badgeContexts = new Map<ModuleTypeId, GraphicsContext>();
 
 /** A Module badge (#330): its picture on a pale plate, always upright, centred on (0, 0). */
-export function drawBadge(id: ModuleTypeId): Graphics {
+export function drawBadge(id: ModuleTypeId): Container {
   let context = badgeContexts.get(id);
   if (!context) {
     const half = BADGE_SIZE / 2;
@@ -777,7 +778,8 @@ export function drawBadge(id: ModuleTypeId): Graphics {
     }
     badgeContexts.set(id, context);
   }
-  const g = new Graphics(context);
+  const drawn = context;
+  const g = picture(`badge:${id}`, 4, () => new Graphics(drawn));
   g.label = "Badge";
   return g;
 }
