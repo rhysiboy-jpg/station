@@ -1882,7 +1882,7 @@ export const SUPPLY_COSTS = {
  * Crew time each job takes, in ticks ([ADR 0008](../../docs/adr/0008-crew-time-is-a-job-queue.md)).
  * An install is about 20 minutes of game time; a removal half that.
  */
-export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400, "make-extinguisher": 240 } as const;
+export const JOB_TICKS = { install: 240, removal: 120, "find-leak": 120, patch: 240, service: 120, repair: 240, "fight-fire": 60, refit: 600, review: 2400, "make-extinguisher": 600 } as const;
 
 /** kg of Spare parts a patch uses (#156): more for a large hole. */
 export const PATCH_SPARES = { small: 20, large: 60 } as const;

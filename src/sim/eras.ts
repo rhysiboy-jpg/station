@@ -118,9 +118,13 @@ export function eraPaid(c: CampaignState, contract: Contract): Contract {
 /** The ticks a supply strike holds cargo launches, from the era running or the next one announced. */
 export function strikeTicks(c: Pick<CampaignState, "late"> | null | undefined): { from: number; until: number } | null {
   const eras = c?.late?.eras;
+  // An era's 21st orbit begins once 20 are done (#315).
   for (const e of [eras?.current, eras?.next.announced ? eras.next : undefined]) {
     const strike = e && eraOf(e.id).cargoStrike;
-    if (e && strike) return { from: e.at + strike.fromOrbit * ORBIT, until: e.at + (strike.fromOrbit + strike.orbits) * ORBIT };
+    if (e && strike) {
+      const from = e.at + (strike.fromOrbit - 1) * ORBIT;
+      return { from, until: from + strike.orbits * ORBIT };
+    }
   }
   return null;
 }
@@ -131,9 +135,10 @@ export function strikeHolds(c: Pick<CampaignState, "late"> | null | undefined, w
   return s !== null && window >= s.from && window < s.until;
 }
 
+/** Why a cargo launch can't be booked in a strike, its first and last orbit numbered from 1 as everywhere in the game. */
 export const strikeWords = (c: Pick<CampaignState, "late">): string => {
   const s = strikeTicks(c);
-  return `Cargo launch crews are on strike${s ? ` from orbit ${s.from / ORBIT} to orbit ${s.until / ORBIT}` : ""}: no launch without crew flies then. Pick a later window.`;
+  return `Cargo launch crews are on strike${s ? ` from orbit ${s.from / ORBIT + 1} to orbit ${s.until / ORBIT}` : ""}: no launch without crew flies then. Pick a later window.`;
 };
 
 /** An era's words with its bloc's name. */
@@ -186,7 +191,7 @@ export function stepEras(station: Station): Station {
     const gap = launchWindowOrbits(station) * ORBIT;
     const after = Math.ceil(s.until / gap) * gap;
     launches = c.launches.map((l) => (held.includes(l) ? { ...l, window: after } : l));
-    said.push(news(tick, `The supply strike holds ${held.length === 1 ? "a cargo launch" : `${held.length} cargo launches`} on the ground until orbit ${after / ORBIT}.`));
+    said.push(news(tick, `The supply strike holds ${held.length === 1 ? "a cargo launch" : `${held.length} cargo launches`} on the ground until orbit ${after / ORBIT + 1}.`));
   }
   const same = said.length === 0 && current === eras.current && next === eras.next && launches === c.launches;
   if (same) return station;

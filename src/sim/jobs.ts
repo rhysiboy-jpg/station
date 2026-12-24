@@ -211,7 +211,9 @@ function assignJobs(station: Station): JobAssignments {
   const tiredness = fatigueRuns(station) ? restedFirst(station) : undefined;
 
   const roles = rolesRun(station);
-  const live = station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id));
+  // Sheltering crew do no jobs, not even leak work next to their escape vehicle (#315).
+  const shelters = new Set((station.campaign?.crossing?.sheltered ?? []).map((g) => g.to));
+  const live = station.modules.filter((m) => m.crew > 0 && !isOffline(station, m.id) && !shelters.has(m.id));
   const free = new Map(live.map((m) => [m.id, m.crew]));
   const freeScientists = new Map(live.map((m) => [m.id, roles ? scientistsIn(m) : 0]));
   const neighbours = airNeighbours(station);

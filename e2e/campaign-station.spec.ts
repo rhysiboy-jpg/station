@@ -1215,7 +1215,7 @@ test("in Free play, Mission shows the era and the planner refuses a cargo launch
   await expect(page.locator("#chapter [data-eras]")).toContainText("Era: Supply strike. No cargo launches fly for 8 orbits mid-era. 29 orbits left.");
   const planner = (await win(page, "launches")).locator("#planner");
   await planner.getByRole("button", { name: "More: Food" }).click();
-  await expect(planner.locator("#planner-blockers")).toContainText("Cargo launch crews are on strike from orbit 321 to orbit 329");
+  await expect(planner.locator("#planner-blockers")).toContainText("Cargo launch crews are on strike from orbit 321 to orbit 328");
 });
 
 test("in Free play, Research offers the Exercise kit, and the inspector says when kits keep the crew fit (#254)", async ({ page }) => {

@@ -486,8 +486,8 @@ function guestsLeave(station: Station, moduleId: ModuleId): number | null {
  * Docking ports free at a tick, as best the station can tell now: those free
  * now, plus those that cargo ships, Host contracts' guests and old escape
  * vehicles going home after a rotation will have freed by then, less what's
- * already waiting in orbit, Host contracts' guests on their way, and the
- * spacecraft on launches arriving before it (#223).
+ * already waiting in orbit, Host contracts' guests on their way, a Harvester
+ * due by then (#315), and the spacecraft on launches arriving before it (#223).
  */
 export function dockingPortsFreeAt(station: Station, tick: number, exceptLaunch?: number): number {
   const c = station.campaign;
@@ -500,8 +500,9 @@ export function dockingPortsFreeAt(station: Station, tick: number, exceptLaunch?
   const rotationsDone = c.launches.filter((l) => l.id !== exceptLaunch && l.manifest.rotation && l.window + TRANSIT_TICKS + DOCKING_TICKS + HANDOVER_TICKS <= tick).length;
   const waiting = c.arrivals.filter((a) => isSpacecraft(a.module)).length;
   const guestsComing = c.contracts.filter((r) => r.contract.host && r.host && !r.host.arrived && r.host.arrives <= tick).length;
+  const harvester = (c.harvester?.nextAt ?? Infinity) <= tick ? 1 : 0;
   const earlier = c.launches.filter((l) => l.id !== exceptLaunch && l.window + TRANSIT_TICKS <= tick && needsDockingPort(l.manifest)).length;
-  return Math.max(0, now + shipsLeaving + guestsLeaving + handedOver + rotationsDone - waiting - guestsComing - earlier);
+  return Math.max(0, now + shipsLeaving + guestsLeaving + handedOver + rotationsDone - waiting - guestsComing - harvester - earlier);
 }
 
 /**

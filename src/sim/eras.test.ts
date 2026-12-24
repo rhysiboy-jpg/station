@@ -6,7 +6,7 @@ import { blocOf } from "./blocs";
 import { stepBreakthroughs } from "./breakthroughs";
 import { STORY_SPONSORS, type Contract, type EraId } from "./content";
 import { contractById, type EndedContract } from "./contracts";
-import { eraDeck, eraDebris, eraPaid, nthEra, stepEras, type EraState } from "./eras";
+import { eraDeck, eraDebris, eraPaid, nthEra, stepEras, strikeTicks, strikeWords, type EraState } from "./eras";
 import { capabilityOf } from "./generator";
 import type { PowerReport } from "./power";
 import { afterSteps, programmeStep } from "./programmes";
@@ -191,8 +191,11 @@ describe("Eras (#253)", () => {
 
   it("hold cargo launches through a supply strike: the planner refuses one and says why; crew launches still fly", () => {
     const s = freePlay();
-    // 21 orbits in: the strike runs from now for 8 orbits.
-    const striking = running(s, "supply-strike", 21);
+    // The era's 21st orbit begins once 20 are done: the strike runs from now for 8 orbits (#315).
+    const striking = running(s, "supply-strike", 20);
+    expect(strikeTicks(campaign(striking))).toEqual({ from: striking.tick, until: striking.tick + 8 * ORBIT });
+    // Orbits are numbered from 1, as everywhere in the game: this is orbit 301.
+    expect(strikeWords(campaign(striking))).toContain("from orbit 301 to orbit 308");
     const [window] = launchWindowsAfter(striking.tick, 3, launchWindowOrbits(striking));
     const cargo = applyCommand(striking, { type: "order-launch", vehicle: "light-cargo", window: window as number, manifest: { equipment: {}, food: 10, water: 0 } });
     expect(cargo).toMatchObject({ ok: false, reason: "supply-strike", message: expect.stringContaining("on strike") });
@@ -202,7 +205,7 @@ describe("Eras (#253)", () => {
     const booked = { ...striking, campaign: { ...campaign(striking), launches: [{ id: 99, vehicle: "light-cargo" as const, window: striking.tick, manifest: { equipment: {}, food: 10, water: 0 }, paid: 40 }] } };
     const held = stepEras(booked);
     expect(campaign(held).launches[0]?.window).toBeGreaterThanOrEqual(striking.tick + 8 * ORBIT);
-    expect(campaign(held).news.at(-1)?.text).toContain("supply strike holds a cargo launch");
+    expect(campaign(held).news.at(-1)?.text).toContain(`supply strike holds a cargo launch on the ground until orbit ${(campaign(held).launches[0]?.window ?? 0) / ORBIT + 1}.`);
   });
 
   it("Weathered it: met by a debris season with no module offline, and missed if one goes offline", () => {

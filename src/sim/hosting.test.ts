@@ -266,7 +266,7 @@ describe("a sponsor's launch while launches are held (#314)", () => {
 
   it("waits out a supply strike with a payload, but not with visitors", () => {
     const strike = ERAS.deck.find((e) => e.cargoStrike)?.cargoStrike as { fromOrbit: number; orbits: number };
-    const at = (2 - strike.fromOrbit) * ORBIT;
+    const at = (3 - strike.fromOrbit) * ORBIT;
     const start = having(createCampaign(1), { late: { since: 0, met: [], sent: [0], eras: { current: { id: "supply-strike", at, until: at + 50 * ORBIT }, next: { id: "launch-boom", at: at + 60 * ORBIT }, drawn: 2 } } });
     expect(run(accepted(payload, start)).host).toMatchObject({ arrives: (4 + strike.orbits) * ORBIT, heldBy: "supply-strike" });
     expect(run(accepted(visitors, start)).host).toEqual({ arrives: 4 * ORBIT, stayed: 0 });

@@ -295,7 +295,7 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
       `<h3>Workshop</h3><dl class="totals"><dt>Making</dt><dd data-workshop class="${shop.making ? "" : "bad"}">${esc(lines.state)}</dd>` +
         `<dt>Ore</dt><dd>${esc(lines.ore)}</dd></dl>` +
         `<button type="button" data-make-extinguisher ${held < need ? attrs({ why: `An extinguisher takes ${need} kg of spare parts, and the hold has ${Math.floor(held)} kg.` }) : ""}>Make an extinguisher</button>` +
-        `<p class="small muted">Takes ${need} kg of spare parts.</p>`,
+        `<p class="small muted">Takes ${need} kg of spare parts and half an orbit of crew work.</p>`,
     );
   }
   // The Control centre setting (#240).

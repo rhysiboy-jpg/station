@@ -23,6 +23,7 @@ import {
 } from "./index";
 import { stepChapters } from "./chapters";
 import { stepCrossing } from "./crossing";
+import { jobAssignments } from "./jobs";
 
 function accepted(result: CommandResult): Station {
   if (!result.ok) throw new Error(`expected accepted, got ${result.reason}: ${result.message}`);
@@ -199,6 +200,22 @@ describe("shelter", () => {
     expect(crossingStatus(passOver)).toMatchObject({ sheltered: 0 });
     expect(passOver.closedHatches).toEqual([]);
     expect(passOver.modules.find((m) => m.id === 3)?.crew).toBeGreaterThan(0);
+  });
+
+  it("does no job of any kind while sheltering, not even leak work next to their vehicle (#315)", () => {
+    const warned = advance(soon(opened(), 1), TICKS_PER_ORBIT * 0.8);
+    const v = warned.modules.find((m) => m.type === "crew-vehicle")?.id as number;
+    const at = hatchesOf(warned).map(({ connection: { a, b } }) => (a.moduleId === v ? b.moduleId : b.moduleId === v ? a.moduleId : 0)).find((id) => id > 0) as number;
+    const leaking = withLeak(warned, at, "small");
+    const queued = run(leaking, { type: "queue-find-leak", moduleId: at });
+    const job = campaign(queued).jobs.at(-1)?.id as number;
+    expect(jobAssignments(queued).workers.has(job)).toBe(true);
+    const sheltered = run(queued, { type: "shelter" });
+    expect(jobAssignments(sheltered).workers.size).toBe(0);
+    // It waits, and is worked once they're back.
+    const x = campaign(sheltered).crossing as NonNullable<NonNullable<Station["campaign"]>["crossing"]>;
+    const back: Station = { ...queued, campaign: { ...campaign(queued), crossing: { ...x, sheltered: [], shelterHatches: [] } } };
+    expect(jobAssignments(back).workers.has(job)).toBe(true);
   });
 
   it("keeps crew in the escape vehicles past the pass while the station's air isn't fit, until it is", () => {
