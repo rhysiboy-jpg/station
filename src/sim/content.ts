@@ -676,8 +676,6 @@ export const BATTERY_FLOORS: Record<Priority, number> = { 1: 0, 2: 0.15, 3: 0.3,
 
 export interface EquipmentType {
   name: string;
-  /** A shorter name for tight spaces, like the build panel's buttons. */
-  shortName?: string;
   short: string;
   /** What it does, in a few words, for the build menu (#340). */
   does: string;
@@ -746,7 +744,7 @@ export const EQUIPMENT_TYPES = {
   antenna: { name: "Antenna", short: "ANT", does: "Sends data to Earth.", mount: "external", draw: 0.15, priority: 4, downlinkPerHour: 3 },
   // An Open-data antenna (#202), from chapter 5 once developed: it streams the station's results to the
   // public, so Disinformation drains nothing while it works. It sends no data of the station's own.
-  "open-data-antenna": { name: "Open-data antenna", shortName: "Open data", short: "OPEN", does: "Publishes results, to answer disinformation.", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
+  "open-data-antenna": { name: "Open-data antenna", short: "OPEN", does: "Publishes results, to answer disinformation.", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
   // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
   // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
   "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", does: "Makes more power than a solar panel.", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
@@ -756,7 +754,7 @@ export const EQUIPMENT_TYPES = {
   // Enough for 4 crew: 4 x 0.84 kg O2 and 4 x 1 kg CO2 a day, with some headroom.
   "oxygen-generator": {
     name: "Oxygen generator / CO2 scrubber",
-    shortName: "O2 / CO2",
+   
     short: "O2",
     does: "Makes oxygen and removes CO2.",
     mount: "internal",
@@ -780,7 +778,7 @@ export const EQUIPMENT_TYPES = {
   // reaches the top of ISS-class recovery; hardened life support is built to last.
   "closed-loop-recycler": {
     name: "Closed-loop recycler",
-    shortName: "Closed loop",
+   
     short: "LOOP",
     does: "Recovers almost all the water used.",
     mount: "internal",
@@ -791,7 +789,7 @@ export const EQUIPMENT_TYPES = {
   },
   "hardened-life-support": {
     name: "Hardened life support",
-    shortName: "Hardened O2",
+   
     short: "HO2",
     does: "Makes oxygen, removes CO2 and wears slowly.",
     mount: "internal",
@@ -813,10 +811,10 @@ export const EQUIPMENT_TYPES = {
   fabricator: { name: "Fabricator", short: "FAB", does: "Makes spare parts from ore.", mount: "internal", draw: 2, priority: 2, sparesPerOrbit: 5, builtIn: true },
   // An Exercise kit (#254), from Free play once developed: a treadmill, a cycle and a resistance rig, like the
   // ISS's T2, CEVIS and ARED in one rack. Each keeps 3 crew fit; it shakes the module, so it upsets labs nearby.
-  "exercise-kit": { name: "Exercise kit", shortName: "Exercise", short: "GYM", does: "Keeps crew fit. Disturbs labs nearby.", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
+  "exercise-kit": { name: "Exercise kit", short: "GYM", does: "Keeps crew fit. Disturbs labs nearby.", mount: "internal", draw: 0.6, priority: 4, exercisesCrew: 3 },
   // The Deep-space dish (#256, R32), Free play's: a big high-gain antenna across two hardpoints of a flank face,
   // its 3 kW of heat shed by a radiator on its own module.
-  "deep-space-dish": { name: "Deep-space dish", shortName: "Dish", short: "DISH", does: "Sends far more data. Needs a flank face.", mount: "external", draw: 3, priority: 4, downlinkPerHour: 20, spans: 2, flankOnly: true },
+  "deep-space-dish": { name: "Deep-space dish", short: "DISH", does: "Sends far more data. Needs a flank face.", mount: "external", draw: 3, priority: 4, downlinkPerHour: 20, spans: 2, flankOnly: true },
 } as const satisfies Record<string, EquipmentType>;
 
 export type EquipmentTypeId = keyof typeof EQUIPMENT_TYPES;

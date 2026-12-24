@@ -109,9 +109,7 @@ export const hardware = {
   spacesuit: 0xf2f3f1,
   visor: 0xa7682c,
   suitStripe: 0xb5483c,
-  /** Inside a module cut open (#270): its deck and panel lines, the warm light in its rooms, bunks, and the Greenhouse's leaves. */
-  deck: 0x39434f,
-  deckLine: 0x4a5663,
+  /** Inside a module cut open (#270): the warm light in its rooms, bunks, and the Greenhouse's leaves. */
   roomLight: 0xffdcb8,
   bunk: 0x6b7f96,
   pillow: 0xd8dee6,
@@ -157,7 +155,6 @@ export const hardware = {
  */
 export const damage = {
   flame: palette.danger,
-  flameCore: palette.warning,
   spark: palette.warning,
   smoke: 0x8d9094,
   mist: 0xf4f6f8,

@@ -104,7 +104,6 @@ html, body {
 #equipment h2:first-child { margin-top: 14px; }
 
 .list { display: grid; gap: 4px; }
-.list.two { grid-template-columns: 1fr 1fr; }
 
 .panel button,
 .toolbar button,
@@ -142,8 +141,6 @@ html, body {
 .part-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
 .part-does { font-size: 11px; color: var(--muted); }
 .part kbd { align-self: flex-start; }
-.swatch { display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 2px; flex: none; }
-.name { display: flex; align-items: center; min-width: 0; }
 
 .help { margin: 12px 0 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
 
