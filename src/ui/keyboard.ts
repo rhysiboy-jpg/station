@@ -11,6 +11,8 @@ export interface KeyboardActions {
   rotate(): void;
   toggleOverlay(kind: OverlayKind): void;
   toggleRemove(): void;
+  /** Select the next module (+1) or the one before (-1), reading across and then down (#330). */
+  selectModule(step: 1 | -1): void;
   cancel(): void;
   pickModule(id: ModuleTypeId): void;
   /** Pan by whole steps: x right, y down. */
@@ -31,6 +33,8 @@ export function bindKeyboard(actions: KeyboardActions): void {
     x: actions.toggleRemove,
     delete: actions.toggleRemove,
     escape: actions.cancel,
+    "]": () => actions.selectModule(1),
+    "[": () => actions.selectModule(-1),
     arrowleft: () => actions.pan(-1, 0),
     a: () => actions.pan(-1, 0),
     arrowright: () => actions.pan(1, 0),

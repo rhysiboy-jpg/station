@@ -20,7 +20,7 @@ export const PARTS = {
   fittings: ["Fittings"],
   equipment: BENCH ? Object.values(EQUIPMENT_TYPES).map((t) => t.name) : [],
   crew: ["Crew"],
-  names: ["Name"],
+  names: ["Name", "Badge"],
 } as const satisfies Record<string, readonly string[]>;
 export type Part = keyof typeof PARTS;
 

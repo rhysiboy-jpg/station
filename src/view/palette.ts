@@ -125,6 +125,8 @@ export const hardware = {
   roomAirlock: 0x474f5a,
   roomFabric: 0xcfc4a4,
   roomPlain: 0x8b8f94,
+  /** A Module badge's plate, the same by day and night (#330). */
+  badge: 0xf6f3ea,
   /** Label plates. */
   plate: 0x1c242e,
   plateText: 0xd6dde6,

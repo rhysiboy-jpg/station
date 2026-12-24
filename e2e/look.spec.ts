@@ -1,6 +1,6 @@
 // The Look (#267, #268): Earth behind the station and modules drawn as hardware
 // in the Illustrated look, the grid only while building, an overlay crossfading
-// to the schematic, the Look and Show labels settings, and a storm over a
+// to the schematic, the Look and Always show names settings, and a storm over a
 // launch site held for weather (#286), the stars only at night (#290), and
 // equipment as hardware (#269), crew as figures (#270), spacecraft (#271), the
 // approaches docking ports need clear (#298), damage (#272),
@@ -112,18 +112,51 @@ test("the grid shows only while building, and always under an overlay", async ({
   await expect(view(page)).toHaveAttribute("data-look", "illustrated");
 });
 
-test("Look, Earth detail and Show labels are kept in this browser across a reload", async ({ page }) => {
+test("Look, Earth detail and Always show names are kept in this browser across a reload", async ({ page }) => {
   const settings = await menu(page);
   await settings.locator("#earth-detail").selectOption("low");
   await settings.locator("#look").selectOption("schematic");
-  await settings.getByLabel("Show labels").uncheck();
+  await expect(settings.getByLabel("Always show names")).not.toBeChecked();
+  await settings.getByLabel("Always show names").check();
   await page.reload();
   await expect(page.locator("#view canvas")).toBeVisible();
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const again = await menu(page);
   await expect(again.locator("#look")).toHaveValue("schematic");
   await expect(again.locator("#earth-detail")).toHaveValue("low");
-  await expect(again.getByLabel("Show labels")).not.toBeChecked();
+  await expect(again.getByLabel("Always show names")).toBeChecked();
+});
+
+test("a module's name shows when it's pointed at or selected, by mouse, keyboard or touch, or always (#330)", async ({ page, browser }) => {
+  await at(page, 100);
+  // Nothing pointed at, no name.
+  await expect(view(page)).toHaveAttribute("data-names", "");
+  const spot = await screenPoint(page, 0, 0);
+  await page.mouse.move(spot.x, spot.y);
+  await expect(view(page)).toHaveAttribute("data-names", "1");
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-names", "");
+  // From the keyboard, and Esc lets go.
+  await page.keyboard.press("]");
+  await expect(view(page)).toHaveAttribute("data-names", "1");
+  await page.keyboard.press("Escape");
+  await expect(view(page)).toHaveAttribute("data-names", "");
+  // Always.
+  const settings = await menu(page);
+  await settings.getByLabel("Always show names").check();
+  await expect(view(page)).toHaveAttribute("data-names", "1");
+
+  // By touch: a tap selects.
+  const phone = await browser.newContext({ hasTouch: true });
+  const tapped = await phone.newPage();
+  await tapped.addInitScript(() => localStorage.setItem("orbitwright.tour", "done"));
+  await tapped.goto(page.url());
+  await tapped.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await expect(view(tapped)).toHaveAttribute("data-names", "");
+  const finger = await screenPoint(tapped, 0, 0);
+  await tapped.touchscreen.tap(finger.x, finger.y);
+  await expect(view(tapped)).toHaveAttribute("data-names", "1");
+  await phone.close();
 });
 
 test("at low Earth detail, Earth is still drawn behind the station (#288)", async ({ page }) => {

@@ -1,5 +1,5 @@
 // Draws simulation state with PixiJS. Reads state only; never changes it.
-import { Bounds, Container, Graphics, Text } from "pixi.js";
+import { Bounds, Container, Graphics, GraphicsContext, GraphicsPath, Text } from "pixi.js";
 import {
   outward,
   type ApproachCell,
@@ -17,7 +17,7 @@ import {
   type EquipmentType,
   type EquipmentTypeId,
   type ModuleWait,
-  type PlacedModule,
+  type ModuleTypeId, type PlacedModule,
   type PlacedModulePort,
   type PlacedPort,
   type Placement,
@@ -33,7 +33,8 @@ import { crewKey, crewScene, SPACEWALK_REACH, type CrewFigure, type CrewScene } 
 import { mountId } from "./equipmentState";
 import { bounds, CELL, edgeFrame, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { moduleLook } from "./moduleLook";
-import { airlockMarkSpot, nameRunsUp, toGrid } from "./interior";
+import { BADGES } from "./badges";
+import { airlockMarkSpot, BADGE_SIZE, badgeSpot, toGrid } from "./interior";
 import { drawIllustratedModule, nightTint, type Doorway } from "./moduleView";
 import { blend, hardware, levelColour, palette } from "./palette";
 import { damageLook, flicker, grimeTint, hullId, type DamageNow } from "./damageLook";
@@ -94,6 +95,8 @@ export interface StationDrawOptions {
   waits?: ModuleWait[];
   /** Whether labels and figures are drawn at all: not when zoomed right out. How visible they are is set with `fadeLabels`. */
   labels?: boolean;
+  /** Every module's full name on show in the Illustrated look (#330), rather than only what's pointed at or selected. The schematic always has its codes. */
+  names?: boolean;
   /** How much the Illustrated look draws, by zoom (#273). The schematic is the same at any zoom. */
   detail?: Detail;
   /** Warning level and offline state per module, drawn as a ring whatever the overlay. Only going Offline or coming back needs a redraw: a warning's ring is set with `showWarnings`. */
@@ -169,6 +172,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     // Its damage and wear (#272).
     drawsIllustrated(options) ? damageLook(station) : null,
     options.labels !== false,
+    drawsIllustrated(options) && options.names === true,
     // Only which modules are Offline: a warning's readings move every tick (#228), and its ring is set on the drawing already made (#273).
     Object.entries(options.status ?? {}).flatMap(([id, st]) => (st.offline ? [id] : [])),
     Object.entries(options.pressure ?? {}).map(([id, p]) => [id, round(p.share), p.level]),
@@ -463,22 +467,38 @@ function drawBurning(scene: Scene, hull: Hull): void {
   }
 }
 
-/** Its name and figure, and how many are inside when there's no room for them all. */
+/** Its badge or its code, its figure, and how many are inside when there's no room for them all. */
 function drawName(scene: Scene, hull: Hull): void {
   const { station, options, illustrated, crew, layer, labels, last } = scene;
-  const { module, status, box, on, craftOn, drawing, craft, berth, flies, wait } = hull;
+  const { module, status, box, on, craftOn, craft, berth, flies, wait } = hull;
   const joining =
     (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
     (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
+  // The Illustrated look has a badge instead of a code (#330). It goes with what's flying in.
+  if (illustrated && !scene.far) {
+    const spot = badgeSpot(module);
+    const at = craft && berth ? along(berth, NAME_AT[craft.kind]) : { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
+    const badge = drawBadge(module.type);
+    badge.position.set(at.x, at.y);
+    if (flies) craftOn.addChild(badge);
+    else on.addChild(badge);
+  }
   // Zoomed right out, no labels: none made, rather than made and dropped (#228).
   if (options.labels !== false) {
     const figure = moduleFigure(station, module, status, joining || undefined, options.overlay?.modules[module.id]);
-    const label = drawLabel(module, figure, illustrated, !!drawing && MODULE_TYPES[module.type].pressurised, craft && berth && { berth, name: along(berth, NAME_AT[craft.kind]) });
-    label.label = "Name";
-    labels.push(label);
-    // What's flying in passes under its berth's label.
-    if (flies) last.push(() => layer.addChild(label));
-    else on.addChild(label);
+    const label = !illustrated || figure ? drawLabel(module, figure, illustrated, craft && berth) : undefined;
+    if (label) {
+      label.label = "Name";
+      labels.push(label);
+      // What's flying in passes under its berth's label.
+      if (flies) last.push(() => layer.addChild(label));
+      else on.addChild(label);
+    }
+    if (illustrated && options.names) {
+      const name = drawFullName(module.type, box);
+      labels.push(name);
+      last.push(() => layer.addChild(name));
+    }
   }
   const people = crew?.crowded.find((c) => c.moduleId === module.id)?.people;
   if (people !== undefined) last.push(() => craftOn.addChild(drawCrowd(people, craft && berth ? countSpot(berth, NAME_AT[craft.kind]) : undefined, box)));
@@ -718,32 +738,80 @@ function drawModuleBody(placement: Placement, tint: number | undefined, outlineO
   return g;
 }
 
-function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }, plated = false, onDeck = false, ship?: { berth: Berth; name: Point }): Container {
-  const { left, top, width, height } = ship?.berth ?? bounds(placement);
-  // A spacecraft's name sits across its hull, clear of its patch; a figure takes its whole length.
-  const nameOnly = ship !== undefined && !overlay?.figure;
-  const vertical = nameOnly ? false : onDeck ? nameRunsUp(placement) : height > width;
+/** Each kind's badge, drawn once and shared by every module of it. */
+const badgeContexts = new Map<ModuleTypeId, GraphicsContext>();
+
+/** A Module badge (#330): its picture on a pale plate, always upright, centred on (0, 0). */
+export function drawBadge(id: ModuleTypeId): Graphics {
+  let context = badgeContexts.get(id);
+  if (!context) {
+    const half = BADGE_SIZE / 2;
+    context = new GraphicsContext()
+      .roundRect(-half + 0.8, -half + 1.6, BADGE_SIZE, BADGE_SIZE, 3)
+      .fill({ color: hardware.ink, alpha: 0.45 })
+      .roundRect(-half, -half, BADGE_SIZE, BADGE_SIZE, 3)
+      .fill(hardware.badge)
+      .stroke({ width: 0.8, color: hardware.ink });
+    // Scaling moves a path's points, not how wide its lines are.
+    const scale = BADGE_SIZE / 27;
+    context.scale(scale);
+    for (const { d, line, light } of BADGES[id]) {
+      const color = light ? hardware.badge : hardware.ink;
+      context.beginPath().path(new GraphicsPath(d));
+      if (line) context.stroke({ width: line * scale, color, cap: "round", join: "round" });
+      else context.fill(color);
+    }
+    badgeContexts.set(id, context);
+  }
+  const g = new Graphics(context);
+  g.label = "Badge";
+  return g;
+}
+
+/** A module's full name on a plate, a word or two to a line so it's no wider than it needs to be, over the foot of its hull (#330). */
+function drawFullName(id: ModuleTypeId, box: Box): Container {
+  const group = namePlate(MODULE_TYPES[id].name, 8, Math.max(box.width - 6, 40));
+  group.position.set(box.left + box.width / 2, box.top + box.height + 5 - group.height / 2);
+  return group;
+}
+
+/** The name of a module that's pointed at or selected (#330), above it and the same size at any zoom. */
+export function drawPointedName(placement: Placement, zoom: number): Container {
+  const { left, top, width } = bounds(placement);
+  const group = namePlate(MODULE_TYPES[placement.type].name, 12);
+  group.scale.set(1 / zoom);
+  group.position.set(left + width / 2, top - 8 - group.height / 2);
+  return group;
+}
+
+/** Words on a dark plate, centred on (0, 0), wrapped to a width if one is given. */
+function namePlate(text: string, fontSize: number, wrap?: number): Container {
+  const words = new Text({
+    text,
+    style: { fontFamily: FONT, fontSize, fill: hardware.plateText, align: "center", ...(wrap ? { wordWrap: true, wordWrapWidth: wrap } : {}) },
+  });
+  words.anchor.set(0.5);
+  const [w, h] = [words.width + 8, words.height + 4];
   const group = new Container();
-  if (nameOnly) group.position.set(ship.name.x, ship.name.y);
-  else group.position.set(left + width / 2, top + height / 2);
+  group.label = "Name";
+  group.addChild(new Graphics().roundRect(-w / 2, -h / 2, w, h, 3).fill({ color: hardware.plate, alpha: 0.9 }), words);
+  return group;
+}
+
+/** A module's code and its figure: in the Illustrated look the figure alone, since its badge says what it is (#330). */
+function drawLabel(placement: Placement, overlay?: { figure?: string; figureColour?: number }, illustrated = false, berth?: Berth): Container {
+  const { left, top, width, height } = berth ?? bounds(placement);
+  const vertical = height > width;
+  const group = new Container();
+  group.position.set(left + width / 2, top + height / 2);
   if (vertical) group.rotation = -Math.PI / 2;
 
-  const label = new Text({
-    text: MODULE_TYPES[placement.type].short,
-    style: { fontFamily: FONT, fontSize: 10, fill: palette.label, letterSpacing: 1 },
-  });
-  label.anchor.set(0.5);
-  label.alpha = 0.8;
-  // In the Illustrated look (#268), the name sits on a small plate, so it reads over the hardware.
-  // In a module cut open (#270) it's painted on the deck instead, with nothing behind it to hide the room.
-  const namePlate = plated && !onDeck ? new Graphics() : undefined;
-  if (onDeck) label.style.fill = moduleLook(placement.type).colours.room === hardware.roomAirlock ? hardware.plateText : hardware.ink;
-  if (namePlate) {
-    label.style.fill = hardware.plateText;
-    label.alpha = 1;
-    group.addChild(namePlate);
+  const code = illustrated ? undefined : new Text({ text: MODULE_TYPES[placement.type].short, style: { fontFamily: FONT, fontSize: 10, fill: palette.label, letterSpacing: 1 } });
+  if (code) {
+    code.anchor.set(0.5);
+    code.alpha = 0.8;
+    group.addChild(code);
   }
-  group.addChild(label);
 
   if (overlay?.figure) {
     const figure = new Text({
@@ -753,13 +821,13 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
     // Room inside the outline, along the text and across it (#195).
     const along = (vertical ? height : width) - FIGURE_INSET * 2;
     const across = (vertical ? width : height) - FIGURE_INSET * 2;
-    // A module too small for its name and figure both (a hub, a spacecraft) shows the figure alone, shrunk to fit.
-    const alone = ship !== undefined || figure.width > along || across < label.height + figure.height - 2;
+    // A module too small for its code and figure both (a hub) shows the figure alone, shrunk to fit.
+    const alone = !code || figure.width > along || across < code.height + figure.height - 2;
     figure.scale.set(Math.min(1, along / figure.width));
     figure.anchor.set(0.5, alone ? 0.5 : 0);
     figure.position.set(0, alone ? 0 : 7);
-    if (alone) label.visible = false;
-    else label.position.set(0, -4);
+    if (code && alone) code.visible = false;
+    else code?.position.set(0, -4);
     // On a plate, so it reads over whatever the module draws beneath it.
     const w = figure.width + 4;
     const h = figure.height + 2;
@@ -767,11 +835,6 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
       .roundRect(-w / 2, figure.y - figure.anchor.y * figure.height - 1, w, h, 2)
       .fill({ color: palette.background, alpha: 0.85 });
     group.addChild(plate, figure);
-  }
-  if (namePlate && label.visible) {
-    const w = label.width + 6;
-    const h = label.height + 2;
-    namePlate.roundRect(label.x - w / 2, label.y - h / 2, w, h, 2).fill({ color: hardware.plate, alpha: 0.85 });
   }
   return group;
 }
