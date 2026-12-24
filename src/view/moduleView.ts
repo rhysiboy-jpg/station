@@ -5,15 +5,15 @@
 // from outside. All in the module's own frame, then turned to lie as it does,
 // so everything is drawn once whichever way it's turned.
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId, type Placement } from "../sim";
+import { MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId, type Placement, type Side } from "../sim";
 import { grimeTint, multiply } from "./damageLook";
 import type { Detail } from "./detail";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
-import { CELL, hullBounds, hullInset, WALL } from "./geometry";
+import { CELL, hullBounds, hullInset, WALL, WALL_FACE } from "./geometry";
 import { fittingsOf, hullSize, type Fitting } from "./interior";
 import type { ModuleLook } from "./moduleLook";
 import { leftOut } from "./leaveOut";
-import { damage, hardware, palette } from "./palette";
+import { blend, damage, hardware, palette } from "./palette";
 
 /** What a port joins to: a way through (its hatch open or closed), a solid joint to structure, or nothing yet. */
 export type Doorway = "open" | "closed" | "joint" | undefined;
@@ -45,6 +45,23 @@ export interface ModuleDrawOptions {
 /** Half a doorway's width, and of the collar round it. */
 const DOOR = 7;
 const COLLAR = 10;
+/** The dark outline round a hull (#329). */
+const OUTLINE = { width: 1.1, color: hardware.ink };
+/** How far a hull stands above its lower edge, which shows below it. */
+const LIFT = 2.6;
+/** How far its shadow falls, right and down the screen: the sun is always up and to the left. */
+const SHADOW: [number, number] = [3, 6];
+
+/** Which of a module's own sides is at the top of the screen, turned as it is. */
+const upSide = (rotation: number): Side => (["north", "west", "south", "east"] as const)[rotation / 90]!;
+
+/** A distance across the screen, in the frame of a module turned `rotation`. */
+function fromScreen(rotation: number, [x, y]: readonly [number, number]): [number, number] {
+  if (rotation === 90) return [y, -x];
+  if (rotation === 180) return [-x, -y];
+  if (rotation === 270) return [-y, x];
+  return [x, y];
+}
 
 export function drawIllustratedModule(placement: Placement, look: ModuleLook, options: ModuleDrawOptions): ModuleDrawing {
   const type = MODULE_TYPES[placement.type];
@@ -56,6 +73,13 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   holder.pivot.set(w / 2, h / 2);
   holder.rotation = (placement.rotation * Math.PI) / 180;
 
+  // Its shadow and the lower edge of its hull fall down the screen, however it's turned.
+  const shadow = new Graphics();
+  shadow.position.set(...fromScreen(placement.rotation, SHADOW));
+  shadow.alpha = SHADOW_ALPHA;
+  shadow.label = "Shadow";
+  const lift = fromScreen(placement.rotation, [0, LIFT]);
+  const up = upSide(placement.rotation);
   const shell = new Graphics();
   const lamps: ModuleDrawing["lamps"] = [];
   const ports = type.ports.map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - gap, doorway: options.doorways[i] }));
@@ -71,7 +95,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const joints = (g: Graphics) => {
     for (const p of ports) {
       if (p.doorway !== "joint") continue;
-      atPort(g, p, -1, gap, COLLAR).fill(hardware.steel).stroke({ width: 1, color: hardware.grey });
+      atPort(g, p, -1, gap, COLLAR).fill(hardware.steel).stroke(OUTLINE);
       if (options.detail === "near") for (const off of [-6, 0, 6]) atPort(g, p, gap / 2 - 1, gap / 2 + 1, 1, off).fill(hardware.grey);
     }
   };
@@ -80,9 +104,14 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     // Screens stay lit in Eclipse, unless it's Offline.
     const lit = new Graphics();
     lit.visible = !options.offline;
+    if (look.silhouette === "lattice") for (const x of [0, w - 4]) shadow.rect(x, 0, 4, h).fill(hardware.ink);
+    else {
+      shadow.roundRect(0, 0, w, h, 3).fill(hardware.ink);
+      shell.roundRect(lift[0], lift[1], w, h, 3).fill(blend(look.colours.hull, hardware.ink, 0.5)).stroke(OUTLINE);
+    }
     drawFrame(shell, lit, look, w, h);
     joints(shell);
-    holder.addChild(shell, lit);
+    holder.addChild(shadow, shell, lit);
     return { g: holder, night: (n) => void (shell.tint = multiply(nightTint(n), grimeTint(options.grime))), lamps };
   }
 
@@ -91,20 +120,29 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const ways = new Graphics();
   // Collars go under the hull, so each stands out from its wall.
   joints(shell);
-  for (const p of ports) if (p.doorway === "open" || p.doorway === "closed") atPort(shell, p, -1, gap, COLLAR).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
-  outline(shell, look, w, h, 0).fill(look.colours.hull).stroke({ width: 1, color: look.colours.trim });
+  for (const p of ports) if (p.doorway === "open" || p.doorway === "closed") atPort(shell, p, -1, gap, COLLAR).fill(look.colours.hull).stroke(OUTLINE);
+  outline(shadow, look, w, h, 0).fill(hardware.ink);
+  outline(shell, look, w, h, 0, lift).fill(blend(look.colours.hull, hardware.ink, 0.38)).stroke(OUTLINE);
+  outline(shell, look, w, h, 0).fill(look.colours.hull).stroke(OUTLINE);
   // A soft hull is quilted: ribs across its wall.
   if (look.silhouette === "expandable") for (const r of [1.6, 3]) outline(shell, look, w, h, r).stroke({ width: 0.7, color: look.colours.trim, alpha: 0.8 });
-  outline(deck, look, w, h, WALL).fill(hardware.deck).stroke({ width: 1, color: hardware.steel });
+  const room = look.colours.room ?? hardware.roomPlain;
 
   const near = options.detail === "near";
   // Far out, a roof closes it: a module is its silhouette.
   if (options.detail === "far") {
     drawRoof(shell, look, w, h);
     if (options.burnt) outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.6 });
-    holder.addChild(shell);
+    holder.addChild(shadow, shell);
     return { g: holder, night: (n) => void (shell.tint = multiply(nightTint(n), grimeTint(options.grime))), lamps };
   }
+
+  // The room: the face of the wall at the top of the screen, and the floor below it.
+  outline(deck, look, w, h, WALL).fill(blend(room, hardware.ink, 0.42));
+  floor(deck, look, w, h, up).fill(room);
+  // The sun comes over the top and left walls.
+  shade(deck, look, w, h, placement.rotation);
+  outline(deck, look, w, h, WALL).stroke(OUTLINE);
 
   // Deck panels, and a runner of light that pools in the middle of the room.
   const along = h > w ? h : w;
@@ -113,7 +151,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
       if (h > w) deck.moveTo(WALL + 1, d).lineTo(w - WALL - 1, d);
       else deck.moveTo(d, WALL + 3).lineTo(d, h - WALL - 3);
     }
-    deck.stroke({ width: 1, color: hardware.deckLine, alpha: 0.5 });
+    deck.stroke({ width: 0.8, color: hardware.ink, alpha: 0.12 });
   }
   const pool = new Sprite(roomLight(placement.type, look, w, h, near));
   pool.setSize(w, h);
@@ -122,9 +160,11 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   // Doorways through the hull; a port with nothing on it is shut with a steel hatch.
   for (const p of ports) {
     if (p.doorway === "open" || p.doorway === "closed") {
-      atPort(deck, p, -WALL - 1, gap, DOOR).fill(hardware.deck);
+      const from = -WALL - (p.side === up ? WALL_FACE : 0.6);
+      atPort(deck, p, from, gap, DOOR).fill(room);
+      for (const off of [-DOOR, DOOR]) atPort(deck, p, from, gap, 0.5, off).fill(hardware.ink);
       atPort(ways, p, -WALL, gap, DOOR).fill({ color: hardware.roomLight, alpha: 0.2 });
-    } else atPort(shell, p, -WALL + 1, 0, DOOR).fill(hardware.steel);
+    } else atPort(shell, p, -WALL + 1, 0, DOOR).fill(hardware.steel).stroke({ width: 0.8, color: hardware.ink });
   }
 
   const inside = new Graphics();
@@ -139,7 +179,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     const equipment = options.slots[slot] ?? null;
     if (!equipment) {
       // An empty rack space: its outline on the deck.
-      inside.rect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1).stroke({ width: 1, color: hardware.grey, alpha: 0.45 });
+      inside.rect(f.x + 0.5, f.y + 0.5, f.w - 1, f.h - 1).stroke({ width: 1, color: hardware.ink, alpha: 0.45 });
       continue;
     }
     const lamp = drawRack(inside, f, equipment);
@@ -157,16 +197,17 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     inside.addChild(lamp);
     lamps.push([slot, (state, blink) => void (lamp.alpha = state?.light === "on" || (state?.light === "blinking" && blink) ? 1 : LAMP_OFF)]);
   }
+  let deckTint = 0xffffff;
   // Offline: the room lights are out.
   if (options.offline) {
     light.visible = false;
     if (windows) windows.visible = false;
-    deck.tint = 0x707680;
+    deckTint = 0x707680;
     inside.tint = 0x8c929c;
   }
   // Burnt out: the room is charred, and soot has stained the hull.
   if (options.burnt) {
-    deck.tint = 0x35332f;
+    deckTint = 0x35332f;
     inside.tint = 0x5a5550;
     outline(shell, look, w, h, 0).fill({ color: damage.soot, alpha: 0.45 });
   }
@@ -175,7 +216,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   deck.label = "Deck";
   light.label = "Room light";
   inside.label = "Fittings";
-  holder.addChild(shell, deck, light, inside);
+  holder.addChild(shadow, shell, deck, light, inside);
   if (windows) {
     windows.label = "Window glow";
     holder.addChild(windows);
@@ -184,7 +225,10 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
     g: holder,
     night: (n) => {
       shell.tint = multiply(nightTint(n), grimeTint(options.grime));
-      light.alpha = 0.2 + 0.8 * n;
+      // Sunlit by day; by night the floor falls dark and the room's own lights pool on it.
+      deck.tint = multiply(deckTint, blend(0xffffff, NIGHT_ROOM, n));
+      light.alpha = 0.15 + 0.85 * n;
+      shadow.alpha = SHADOW_ALPHA * (1 - 0.5 * n);
       if (windows) windows.alpha = n;
     },
     lamps,
@@ -192,6 +236,9 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
 }
 
 const LAMP_OFF = 0.15;
+const SHADOW_ALPHA = 0.42;
+/** What's left of a floor's colour in Eclipse, before the room's lights. */
+const NIGHT_ROOM = 0xa6a6b4;
 
 /** Scuffs along a worn hull's walls, more of them the grimier it is: always in the same places, so they build up. */
 function drawScuffs(g: Graphics, grime: number, ports: Port[], w: number, h: number): void {
@@ -216,20 +263,51 @@ export function nightTint(n: number): number {
 }
 
 /** The hull's outline, `inset` in from its edge. */
-function outline<P extends Graphics | CanvasRenderingContext2D>(g: P, look: ModuleLook, w: number, h: number, i: number): P {
+function outline<P extends Graphics | CanvasRenderingContext2D>(g: P, look: ModuleLook, w: number, h: number, i: number, [dx, dy]: readonly [number, number] = [0, 0]): P {
   if (look.silhouette === "rim") {
     // Edge-on, the ring's rim curves away at either end.
     const bow = 5;
-    g.moveTo(i, bow + i);
-    g.quadraticCurveTo(w / 2, -bow + i, w - i, bow + i);
-    g.lineTo(w - i, h - bow - i);
-    g.quadraticCurveTo(w / 2, h + bow - i, i, h - bow - i);
+    g.moveTo(dx + i, dy + bow + i);
+    g.quadraticCurveTo(dx + w / 2, dy - bow + i, dx + w - i, dy + bow + i);
+    g.lineTo(dx + w - i, dy + h - bow - i);
+    g.quadraticCurveTo(dx + w / 2, dy + h + bow - i, dx + i, dy + h - bow - i);
     g.closePath();
   } else {
     const radius = look.silhouette === "expandable" ? 13 : 7;
-    g.roundRect(i, i, w - 2 * i, h - 2 * i, Math.max(2, radius - i));
+    g.roundRect(dx + i, dy + i, w - 2 * i, h - 2 * i, Math.max(2, radius - i));
   }
   return g;
+}
+
+/** The floor inside the walls: all of it but the strip under the wall whose face shows, on the `up` side. */
+function floor(g: Graphics, look: ModuleLook, w: number, h: number, up: Side): Graphics {
+  const [l, t] = [WALL + (up === "west" ? WALL_FACE : 0), WALL + (up === "north" ? WALL_FACE : 0)];
+  const [r, b] = [w - WALL - (up === "east" ? WALL_FACE : 0), h - WALL - (up === "south" ? WALL_FACE : 0)];
+  if (look.silhouette === "rim") {
+    const bow = 5;
+    return g.moveTo(l, t + bow).quadraticCurveTo(w / 2, t - bow, r, t + bow).lineTo(r, b - bow).quadraticCurveTo(w / 2, b + bow, l, b - bow).closePath();
+  }
+  // Square where it meets the wall's face, rounded at the far end.
+  const radius = look.silhouette === "expandable" ? 8 : 2;
+  const corner = (side: Side, other: Side) => (up === side || up === other ? 0 : radius);
+  const [nw, ne, se, sw] = [corner("north", "west"), corner("north", "east"), corner("south", "east"), corner("south", "west")];
+  g.moveTo(l + nw, t).lineTo(r - ne, t).quadraticCurveTo(r, t, r, t + ne).lineTo(r, b - se).quadraticCurveTo(r, b, r - se, b);
+  return g.lineTo(l + sw, b).quadraticCurveTo(l, b, l, b - sw).lineTo(l, t + nw).quadraticCurveTo(l, t, l + nw, t).closePath();
+}
+
+/** The shadow the top and left walls throw on the floor, as seen on screen. */
+function shade(g: Graphics, look: ModuleLook, w: number, h: number, rotation: number): void {
+  if (look.silhouette !== "hull") return;
+  const left: Side = (["west", "south", "east", "north"] as const)[rotation / 90]!;
+  const strip = (side: Side, from: number, depth: number) => {
+    if (side === "north") g.rect(WALL, WALL + from, w - 2 * WALL, depth);
+    else if (side === "south") g.rect(WALL, h - WALL - from - depth, w - 2 * WALL, depth);
+    else if (side === "west") g.rect(WALL + from, WALL, depth, h - 2 * WALL);
+    else g.rect(w - WALL - from - depth, WALL, depth, h - 2 * WALL);
+    g.fill({ color: hardware.ink, alpha: 0.16 });
+  };
+  strip(upSide(rotation), WALL_FACE, 2.5);
+  strip(left, 0, 3);
 }
 
 /** Fine enough for the closest zoom (2) on a screen of two pixels to one. */
@@ -250,16 +328,18 @@ function roomLight(type: ModuleTypeId, look: ModuleLook, w: number, h: number, n
   canvas.height = h * LIGHT_DETAIL;
   const c = canvas.getContext("2d")!;
   c.scale(LIGHT_DETAIL, LIGHT_DETAIL);
-  c.fillStyle = `#${hardware.roomLight.toString(16).padStart(6, "0")}`;
+  // Each room glows in its own colour, warmed by its lamps (#329).
+  const colour = blend(look.colours.room ?? hardware.roomPlain, hardware.roomLight, 0.4);
+  c.fillStyle = `#${colour.toString(16).padStart(6, "0")}`;
   const lay = (inset: number, alpha: number): void => {
     c.beginPath();
     c.globalAlpha = alpha;
     outline(c, look, w, h, inset).fill();
   };
-  lay(WALL, 0.2);
+  lay(WALL, 0.25);
   // A few steps are smooth enough from further out.
-  const pools = near ? 10 : 3;
-  for (let i = 1; i <= pools; i++) lay(WALL + (i * (Math.min(w, h) / 2 - WALL - 3)) / pools, 0.3 / pools);
+  const pools = near ? 24 : 4;
+  for (let i = 1; i <= pools; i++) lay(WALL + (i * (Math.min(w, h) / 2 - WALL - 3)) / pools, 0.75 / pools);
   const texture = Texture.from(canvas);
   // It's shrunk at most zooms: mipmaps keep its edges clean.
   texture.source.autoGenerateMipmaps = true;
@@ -286,21 +366,27 @@ function drawFrame(g: Graphics, lit: Graphics, look: ModuleLook, w: number, h: n
     const bays = Math.max(2, Math.round(h / w / 2) * 2);
     const bay = h / bays;
     const [l, r] = [2, w - 2];
+    // Everything has a dark edge: the frame first, a little wider, in ink.
+    for (const x of [l, r]) g.moveTo(x, 0).lineTo(x, h);
+    g.stroke({ width: 5, color: hardware.ink });
     for (let i = 0; i < bays; i++) g.moveTo(l, i * bay).lineTo(r, (i + 1) * bay).moveTo(r, i * bay).lineTo(l, (i + 1) * bay);
-    g.stroke({ width: 1.2, color: hull, alpha: 0.85 });
+    for (let i = 1; i < bays; i++) g.moveTo(l, i * bay).lineTo(r, i * bay);
+    g.stroke({ width: 3.4, color: hardware.ink });
+    for (let i = 0; i < bays; i++) g.moveTo(l, i * bay).lineTo(r, (i + 1) * bay).moveTo(r, i * bay).lineTo(l, (i + 1) * bay);
+    g.stroke({ width: 1.5, color: hull });
     for (let i = 1; i < bays; i++) g.moveTo(l, i * bay).lineTo(r, i * bay);
     g.stroke({ width: 1.8, color: hull });
     for (const x of [l, r]) g.moveTo(x, 0).lineTo(x, h);
     g.stroke({ width: 3, color: hull });
     // The end frames its neighbours join.
-    for (const y of [0, h - 4]) g.rect(0, y, w, 4).fill(hull).stroke({ width: 0.8, color: trim });
+    for (const y of [0, h - 4]) g.rect(0, y, w, 4).fill(hull).stroke({ width: 1, color: hardware.ink });
     // Nodes where the members meet, and a plate at each side port.
     for (let i = 1; i < bays; i++) for (const x of [l, r]) g.circle(x, i * bay, 2.4);
     g.fill(trim);
-    for (const x of [0, w - 5]) g.rect(x, h / 2 - 9, 5, 18).fill(hull).stroke({ width: 0.8, color: trim });
+    for (const x of [0, w - 5]) g.rect(x, h / 2 - 9, 5, 18).fill(hull).stroke({ width: 1, color: hardware.ink });
     return;
   }
-  g.roundRect(0, 0, w, h, 3).fill(hull).stroke({ width: 1.5, color: trim });
+  g.roundRect(0, 0, w, h, 3).fill(hull).stroke(OUTLINE);
   // Two rows of computers either side of a cable run, each with a lit screen.
   g.rect(w / 2 - 2, 5, 4, h - 10).fill({ color: trim, alpha: 0.5 });
   const rows = Math.floor((h - 8) / 13);

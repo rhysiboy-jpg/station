@@ -44,12 +44,13 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   const room = await deck(page);
   expect(near(day, palette.background, 3), `behind the station ${hex(day)}`).toBe(false);
 
-  // In Eclipse the backdrop and the hull darken, and the rooms light up (#270).
+  // In Eclipse the backdrop and the hull darken, and the rooms keep their own light (#270, #329).
   await at(page, 1000);
   const night = await empty(page);
   expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day));
-  expect(brightness(await station(page))).toBeLessThan(brightness(core) * 0.75);
-  expect(brightness(await deck(page))).toBeGreaterThan(brightness(room) * 1.1);
+  const hull = brightness(await station(page)) / brightness(core);
+  expect(hull).toBeLessThan(0.75);
+  expect(brightness(await deck(page)) / brightness(room), "the room against the hull").toBeGreaterThan(hull * 1.2);
 
   // The station is hardware: the core node's hull is thermal blanket.
   expect(near(core, hardware.blanket, 30), `core node hull ${hex(core)}`).toBe(true);
@@ -343,7 +344,9 @@ test("damage is drawn over the illustration, with the status rings still showing
   const burning = withFire(start, habitat.id);
   await show({ ...burning, fires: [{ ...burning.fires[0]!, size: "large" }], air: { ...burning.air, [habitat.id]: { o2: 20, co2: 0.1, smoke: 0.12 } } });
   await expect.poll(async () => near(await at(room.left + 19, room.top + room.height - 12), palette.warning, 40), "flame").toBe(true);
-  expect(brightness(await deck()), "smoke over the deck").toBeGreaterThan(brightness(clean) + 15);
+  // Smoke greys the floor's own colour (#329).
+  const smoky = await deck();
+  expect(Math.hypot(...smoky.map((v, i) => v - clean[i]!)), `smoke over the deck: ${hex(clean)} to ${hex(smoky)}`).toBeGreaterThan(20);
   await expect.poll(ringRed, "red ring").toBeGreaterThan(30);
 
   // Burnt out: charred.

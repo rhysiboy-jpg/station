@@ -737,7 +737,7 @@ function drawLabel(placement: Placement, overlay?: { figure?: string; figureColo
   // In the Illustrated look (#268), the name sits on a small plate, so it reads over the hardware.
   // In a module cut open (#270) it's painted on the deck instead, with nothing behind it to hide the room.
   const namePlate = plated && !onDeck ? new Graphics() : undefined;
-  if (onDeck) label.style.fill = hardware.plateText;
+  if (onDeck) label.style.fill = moduleLook(placement.type).colours.room === hardware.roomAirlock ? hardware.plateText : hardware.ink;
   if (namePlate) {
     label.style.fill = hardware.plateText;
     label.alpha = 1;

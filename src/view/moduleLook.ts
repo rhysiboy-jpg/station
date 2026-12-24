@@ -48,8 +48,8 @@ export interface ModuleLook {
   silhouette: Silhouette;
   /** Drawn in this order. */
   details: ModuleDetail[];
-  /** The hull, its trim (seams, frames, fittings), and the light it shows, if any. */
-  colours: { hull: number; trim: number; glow?: number };
+  /** The hull, its trim (seams, frames, fittings), its room's floor (#329), and the light it shows, if any. What has no room to look into, structure and spacecraft, has no floor. */
+  colours: { hull: number; trim: number; room?: number; glow?: number };
 }
 
 /** The longest side a module has before it counts as a ring rather than a hub. */
@@ -91,5 +91,22 @@ export function moduleLook(id: ModuleTypeId): ModuleLook {
   if (type.airlock && type.ports.length <= 2) details.push("outer-hatch");
   // A way through and nothing else: handrails along its length.
   if (details.length === 0 && type.slots === 0 && length >= 3) details.push("handrails");
-  return { silhouette, details, colours: { hull: hardware.blanket, trim: hardware.blanketShade, ...(glow ? { glow } : {}) } };
+  return { silhouette, details, colours: { hull: hardware.blanket, trim: hardware.blanketShade, room: roomColour(silhouette, details), ...(glow ? { glow } : {}) } };
+}
+
+/**
+ * A room's floor colour, from what it's for (#329): the first of these it has.
+ * Ways through are plain grey, so the working rooms stand out.
+ */
+function roomColour(silhouette: Silhouette, details: ModuleDetail[]): number {
+  const kinds: [ModuleDetail, number][] = [
+    ["bunks", hardware.roomLiving],
+    ["glovebox", hardware.roomScience],
+    ["planters", hardware.roomGrowing],
+    ["workbench", hardware.roomMaking],
+    ["tanks", hardware.roomPlumbing],
+    ["lounge", hardware.roomArrivals],
+    ["outer-hatch", hardware.roomAirlock],
+  ];
+  return kinds.find(([detail]) => details.includes(detail))?.[1] ?? (silhouette === "expandable" ? hardware.roomFabric : hardware.roomPlain);
 }

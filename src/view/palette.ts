@@ -113,6 +113,18 @@ export const hardware = {
   leaf: 0x3f6b45,
   /** Grime and scuffs on worn hulls and equipment (#272). */
   grime: 0x5e564a,
+  /** The dark line round hulls, walls, objects and crew (#326). */
+  ink: 0x1b212a,
+  /** Each kind of room's floor (#329), told apart at a glance: see `moduleLook`. */
+  roomLiving: 0xb88d68,
+  roomScience: 0xc3cbce,
+  roomPlumbing: 0x64747a,
+  roomGrowing: 0x5c7a50,
+  roomMaking: 0x8d6257,
+  roomArrivals: 0x80568a,
+  roomAirlock: 0x474f5a,
+  roomFabric: 0xcfc4a4,
+  roomPlain: 0x8b8f94,
   /** Label plates. */
   plate: 0x1c242e,
   plateText: 0xd6dde6,

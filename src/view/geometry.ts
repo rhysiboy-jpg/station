@@ -46,7 +46,10 @@ export function hullBounds(placement: Placement): { left: number; top: number; w
 }
 
 /** How thick a hull is drawn where it's cut through. */
-export const WALL = 4;
+export const WALL = 5;
+
+/** How much of the wall at the top of the screen shows its face, down onto the deck (#329). */
+export const WALL_FACE = 7;
 
 export interface Rect extends Point {
   w: number;
