@@ -16,6 +16,7 @@ import {
   MODULE_TYPES,
   partReadout,
   orbitOf,
+  readyMadeStation,
   type Command,
   wearRuns,
   DIFFICULTIES,
@@ -818,8 +819,8 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
 
 /** The station behind the Title screen (#356): the last one played, or one to look forward to. */
 let pictured: Station = createStation();
-/** That one: what a campaign starts with, until a ready-made one is built (#362). */
-let welcome: Station | null = null;
+/** That one, once it has been needed (#362). */
+let readyMade: Station | null = null;
 /** Orbits Earth has drifted behind it. */
 let drifted = 0;
 
@@ -1406,7 +1407,7 @@ const menus = bindMenus({
     title: () => {
       const { offer, station: last } = readTitle();
       fillTitle(offer);
-      pictured = last ?? (welcome ??= createCampaign(1));
+      pictured = last ?? (readyMade ??= readyMadeStation());
     },
     "new game": fillNewGame,
     "load game": loadScreen.fill,
