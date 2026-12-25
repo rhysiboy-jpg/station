@@ -1,6 +1,6 @@
 # Title screen and menus
 
-_Status: agreed 2026-12-25 (#354); tickets to follow._
+_Status: ready to build ([issue #354](https://github.com/rhysiboy-jpg/station/issues/354)), as tickets #355 to #363._
 
 _From the start screen and menus design session (2026-12-25). Vocabulary follows GLOSSARY.md._
 
@@ -113,3 +113,4 @@ Good tests here check what the player can see and what is kept, not how the scre
 
 - The name Orbitwright is final. A quick web search found no game or company using it, but a proper trademark check is needed before Steam.
 - The mock-ups agreed in the session set the direction. Spacing and the card pictures are to be tidied while building. Step 3 of New game wasn't drawn: it is today's patch designer with a large preview.
+- The mock-ups: [logo](title-screen-and-menus/logo.jpg), [title](title-screen-and-menus/title.jpg), [pause](title-screen-and-menus/pause.jpg), [New game](title-screen-and-menus/new-game.jpg), [difficulty](title-screen-and-menus/difficulty.jpg) and [Load game](title-screen-and-menus/load.jpg). The saved games in them are made up.
