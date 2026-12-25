@@ -839,8 +839,9 @@ function showPortrait(app: Application, portrait: PortraitView, ms: number): voi
   const { width, height } = app.screen;
   try {
     if (portrait.show({ station: pictured, width, height, room: roomForStation(), drifted, earthDetail }) || dirty) app.render();
-    // For tests: whose station it is.
+    // For tests: whose station it is, and whether Earth is behind it.
     view.dataset.portrait = pictured.mission.name;
+    if (portrait.ready()) view.dataset.portraitEarth = "ready";
   } catch (error) {
     // The picture is only that: without it the menu still works.
     console.error(error);
@@ -1140,7 +1141,6 @@ async function start(): Promise<void> {
   app.stage.addChild(backdrop.layer, map.layer, portrait.layer);
   drawPartPictures(app.renderer);
   bindPointer(app, host, origin);
-  bindButtons();
   const render = (): void => {
     map.render();
     renderPanels();
@@ -1499,6 +1499,8 @@ bindKeyboard({
 const tour = createTour();
 
 time.setSpeed(1);
+// Before the graphics start, which takes a moment: a choice made as soon as the title shows counts (#363).
+bindButtons();
 {
   const { message } = bringInFormerGames();
   menus.open("title");

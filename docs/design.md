@@ -408,6 +408,12 @@ The game should look like a game from its first screen ([spec](specs/title-scree
 - **Lettering**: Chakra Petch for the logo, menus and headings. What's chosen is warm yellow, and always marked by more than colour.
 - **The name** Orbitwright is final, subject to a trademark check before Steam.
 - **Sound** gets its own design session.
+- **The whole flow was checked** (#363) by keyboard alone, from a first visit to deleting the last game. What that changed:
+  - A key held down answers once. Holding Enter at the title went right through a new game and past its briefing, and holding Esc opened and closed the Pause screen over and over.
+  - A briefing, a challenge's result and an abandoned station's notice take the focus as they come up, so they are read out, and Enter answers one with a single answer.
+  - Continue works from the moment it shows. It had silently waited for the graphics to start.
+  - A game just opened has its last story in the news line, which had stayed blank until something new happened.
+  - Every word on these screens stands out from what's behind it by at least 6.8:1, the title's even over pure white. The panels in play manage 4.6:1 over the real Earth at its brightest. The accessibility guidelines ask for 4.5:1, and a test holds the screens to that.
 
 What other games taught, from search summaries (no reviews were read this time): Continue belongs first and play should start fast; the best menus feel part of the game's world; Surviving Mars offers an easy start beside the detailed one; Space Haven's nested menus confuse its players, so ours go one level deep.
 

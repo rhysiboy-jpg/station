@@ -10,7 +10,7 @@ test.use({ start: "title" });
 const running = named(advance(createCampaign(3), 3 * 1200 + 400), "Long Haul");
 const abandoned: Station = { ...named(createCampaign(4), "Lost Cause"), abandoned: true, abandonedBecause: "co2" };
 
-const choices = (page: Page) => title(page).getByRole("navigation", { name: "Main menu" }).getByRole("button");
+const choices = (page: Page) => title(page).getByRole("navigation", { name: "Title menu" }).getByRole("button");
 
 test("a first visit offers a new game, over a station to look forward to, with nothing of the game's own showing", async ({ page }) => {
   await expect(choices(page)).toHaveText(["New game", "Settings", "Credits"]);
@@ -44,6 +44,24 @@ test("it opens on Continue, already chosen: one press plays on from where the ga
   expect(loadStation(kept)).toMatchObject({ ok: true, station: { tick: running.tick } });
   await closeBriefing(page);
   await pressed(page, 1);
+});
+
+test("there's no wait: Continue works the moment it shows, before the station and Earth are drawn", async ({ page }) => {
+  await withGames(page, running);
+  await page.addInitScript(() => {
+    const press = () => {
+      if (!document.querySelector('[data-screen="title"]:not([hidden]) .chosen')) return requestAnimationFrame(press);
+      document.body.dataset.drawn = String("portrait" in document.getElementById("view")!.dataset);
+      (document.activeElement as HTMLElement).click();
+    };
+    requestAnimationFrame(press);
+  });
+  await page.reload();
+  await expect(page.locator("body")).toHaveAttribute("data-drawn", "false");
+  await expect(title(page)).toBeHidden();
+  await closeBriefing(page);
+  await expect(page.locator("#orbit-label")).toHaveText("Orbit 4");
+  await expect.poll(() => page.locator("#view").getAttribute("data-tick").then(Number)).toBeGreaterThan(running.tick);
 });
 
 test("no time passes at the title for the game just left", async ({ page }) => {
@@ -83,8 +101,7 @@ test("Earth drifts by behind the station, which holds still; with reduced motion
     return n;
   };
   const width = page.viewportSize()!.width;
-  // Earth's pictures have come, and are drawn.
-  await expect.poll(async () => apart(await picture(), await picture(), 0, width), { timeout: 20_000 }).toBeGreaterThan(0);
+  await expect(page.locator("#view")).toHaveAttribute("data-portrait-earth", "ready", { timeout: 20_000 });
   const first = await picture();
   await page.waitForTimeout(1000);
   expect(apart(first, await picture(), Math.round(width * 0.45), width)).toBeGreaterThan(500);

@@ -1,10 +1,12 @@
 // Dialogs over everything else on the page (#357): a question asked before anything is lost, and the mission's name and
 // patch. The browser keeps the focus inside one, closes it on Esc, and gives the focus back afterwards.
+import { keyUsed } from "./heldKey";
 
 /** Shows a dialog and waits for it to close. What it was closed with, or "" if the player left it. */
 export function answered(dialog: HTMLDialogElement): Promise<string> {
   dialog.returnValue = "";
   dialog.showModal();
+  keyUsed();
   // Its keys are its own: neither the screen under it nor the game hears them.
   const quiet = (e: Event) => e.stopPropagation();
   dialog.addEventListener("keydown", quiet);
@@ -13,6 +15,7 @@ export function answered(dialog: HTMLDialogElement): Promise<string> {
       "close",
       () => {
         dialog.removeEventListener("keydown", quiet);
+        keyUsed();
         done(dialog.returnValue);
       },
       { once: true },

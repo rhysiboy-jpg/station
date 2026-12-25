@@ -25,6 +25,8 @@ export interface PortraitView {
   layer: Container;
   /** Says whether anything has changed since it last was. */
   show(portrait: Portrait): boolean;
+  /** Whether Earth is there behind it: its pictures have loaded. */
+  ready(): boolean;
   /** Lets go of the picture: the game is being played, or the graphics card has lost it. */
   clear(): void;
   /**
@@ -97,6 +99,7 @@ export function createPortraitView(renderer: Renderer, backdrop: BackdropView): 
   return {
     layer,
     clear,
+    ready: () => backdrop.ready(),
     show({ station, width, height, room, drifted, earthDetail }) {
       backdrop.layer.visible = true;
       const moved = backdrop.update(portraitBackdrop(station.orbit, station.tick, drifted), width, height, true, earthDetail);

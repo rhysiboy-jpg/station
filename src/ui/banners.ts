@@ -3,6 +3,7 @@
 import { keepsOneSave, orbitOf, type Station, stationReadings } from "../sim";
 import { recordScore, scoreBreakdown } from "./bests";
 import { pointWords } from "./gameWords";
+import { bindReadOut } from "./readOut";
 import type { EarlierPoint } from "./savedGames";
 
 const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string> = {
@@ -41,16 +42,23 @@ export interface BannerActions {
 export function createBanners(actions: BannerActions): Banners {
   const abandoned = document.getElementById("abandoned") as HTMLElement;
   const result = document.getElementById("challenge-result") as HTMLElement;
+  const abandonedClose = document.getElementById("abandoned-close") as HTMLElement;
+  const resultClose = document.getElementById("challenge-result-close") as HTMLElement;
+  // An abandoned station has more than one answer, so none is given for the player.
+  const [abandonedOut, resultOut] = [bindReadOut(abandoned, null), bindReadOut(result, resultClose)];
   let abandonedSeen = false;
   let resultShownFor: string | null = null;
 
-  document.getElementById("abandoned-close")?.addEventListener("click", () => {
+  abandonedClose.addEventListener("click", () => {
     abandonedSeen = true;
+    abandoned.hidden = true;
+    abandonedOut.closed();
     actions.resume("abandoned");
     actions.changed();
   });
-  document.getElementById("challenge-result-close")?.addEventListener("click", () => {
+  resultClose.addEventListener("click", () => {
     result.hidden = true;
+    resultOut.closed();
     actions.resume("challenge-result");
   });
 
@@ -88,6 +96,8 @@ export function createBanners(actions: BannerActions): Banners {
           }
           backups.hidden = backups.childElementCount === 0;
         }
+        abandoned.hidden = false;
+        abandonedOut.opened();
       }
       abandoned.hidden = !showAbandoned;
 
@@ -110,6 +120,7 @@ export function createBanners(actions: BannerActions): Banners {
           }
         }
         result.hidden = false;
+        resultOut.opened();
         actions.pause("challenge-result");
       }
     },

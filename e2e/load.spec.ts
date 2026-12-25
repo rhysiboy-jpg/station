@@ -81,6 +81,9 @@ test("an abandoned station opens to be looked at, or goes back without a questio
   await expect(screen).toContainText("The crew left on orbit 4. You can look at what went wrong, or go back to an Earlier point.");
   await button(page, "Load").click();
   const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
+  // It's read out (#363), and as there's more than one answer, Enter gives none.
+  await expect(banner).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(banner).toBeVisible();
 
   await page.reload();

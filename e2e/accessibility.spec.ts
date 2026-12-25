@@ -1,7 +1,8 @@
 // The settings that make the game easier to see and to sit with (#361): larger text, with everything still within
 // reach, and as little moving by itself as there can be.
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createCampaign, createStation, TICKS_PER_ORBIT, type Station } from "../src/sim";
+import { wordsIn } from "./contrast";
 import {
   carryOn,
   chooseSettings,
@@ -11,7 +12,6 @@ import {
   difficultyScreen,
   expect,
   load,
-  loadGameScreen,
   missionScreen,
   named,
   newGame,
@@ -21,8 +21,11 @@ import {
   openSettings,
   openThisGame,
   outOfReach,
+  playSaved,
   setting,
+  settingsScreen,
   test,
+  thisGameScreen,
   title,
   win,
   withGames,
@@ -69,12 +72,86 @@ test("with motion reduced, the news doesn't slide in", async ({ page }) => {
   expect(await slides()).toBe("none");
 });
 
+const start = named(createCampaign(5), "The Very Long Way Round the World");
+const at = (orbit: number): Station => ({ ...start, tick: orbit * TICKS_PER_ORBIT });
+/** As full a list of Earlier points as there can be. */
+const points = Object.fromEntries([...[1, 2, 3, 4, 5, 6].map((n) => `chapter.${n}`), ...[318, 319, 320].map((n) => `orbit.${n}`)].map((point) => [point, at(3)]));
+
+/** Goes to every screen in turn, and every question one asks, from the title and then over a game. */
+async function everyScreen(page: Page, look: (screen: Locator) => Promise<void>): Promise<void> {
+  const leave = async (screen: Locator) => {
+    await page.keyboard.press("Escape");
+    await expect(screen).toBeHidden();
+  };
+  await look(title(page));
+  await withGames(page, { station: at(320), points }, { ...at(9), abandoned: true, abandonedBecause: "co2" }, named(createStation(), "Bright Lantern"));
+  await look(title(page));
+
+  const games = await openLoadGame(page);
+  for (const radio of await games.locator(".saved-game").getByRole("radio").all()) {
+    await radio.check();
+    await look(games);
+  }
+  for (const [button, dialog] of [
+    ["Rename…", page.getByRole("dialog", { name: "Mission patch" })],
+    ["Delete…", page.getByRole("alertdialog", { name: /^Delete / })],
+  ] as const) {
+    await games.getByRole("button", { name: button }).click();
+    await look(dialog);
+    await leave(dialog);
+  }
+  await leave(games);
+
+  for (const mode of ["Sandbox", "Campaign"] as const) {
+    const game = await openNewGame(page);
+    await look(game);
+    await game.getByRole("radio", { name: mode }).check();
+    await game.getByRole("button", { name: "Next" }).click();
+    await look(difficultyScreen(page));
+    await difficultyScreen(page).getByRole("button", { name: "Next" }).click();
+    await look(missionScreen(page));
+    for (const screen of [missionScreen(page), difficultyScreen(page), game]) await leave(screen);
+  }
+
+  await look(await openSettings(page));
+  await leave(settingsScreen(page));
+  await title(page).getByRole("button", { name: "Credits" }).click();
+  await look(creditsScreen(page));
+  await leave(creditsScreen(page));
+
+  await title(page).getByRole("button", { name: /^Continue/ }).click();
+  await look(page.getByRole("dialog", { name: /^Chapter 1/ }));
+  await closeBriefing(page);
+  await look(await openPause(page));
+  await look(await openThisGame(page));
+  await leave(thisGameScreen(page));
+  await playSaved(page, "Bright Lantern");
+  await look(await openThisGame(page));
+}
+
+test("every screen is announced by name, keeps the focus, and its words stand out from what's behind them (#363)", async ({ page }) => {
+  // Behind the title, the brightest picture there could be.
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.at-title #view { background: #fff } .at-title #view canvas { visibility: hidden }</style>")));
+  await page.reload();
+  await everyScreen(page, async (screen) => {
+    await expect(screen).toHaveAccessibleName(/./);
+    const name = await screen.getAttribute("aria-labelledby");
+    const faint = (await wordsIn(page, `[aria-labelledby="${name}"]`)).filter((words) => words.contrast < words.needs);
+    expect(faint, name!).toEqual([]);
+
+    // The focus is on it as it opens, and Tab goes round everything on it and no further.
+    const inside = () => screen.evaluate((el) => el.contains(document.activeElement));
+    expect(await inside(), name!).toBe(true);
+    if (name === "briefing-title") return;
+    for (let left = await screen.locator("button, input, select, a[href]").count(); left >= 0; left--) {
+      await page.keyboard.press("Tab");
+      expect((await inside()) || (await page.evaluate(() => document.activeElement === document.body)), name!).toBe(true);
+    }
+  });
+});
+
 test.describe("at the largest text size, every control can be reached", () => {
   test.use({ textSize: "larger" });
-
-  const start = named(createCampaign(5), "The Very Long Way Round the World");
-  const at = (orbit: number): Station => ({ ...start, tick: orbit * TICKS_PER_ORBIT });
-  const points = Object.fromEntries([...[1, 2, 3, 4, 5, 6].map((n) => `chapter.${n}`), ...[318, 319, 320].map((n) => `orbit.${n}`)].map((point) => [point, at(3)]));
 
   for (const [width, height] of [
     [1280, 800],
@@ -82,49 +159,11 @@ test.describe("at the largest text size, every control can be reached", () => {
   ] as const) {
     test(`on every screen, at ${width}×${height}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
-      await withGames(page, { station: at(320), points }, { ...at(9), abandoned: true, abandonedBecause: "co2" }, named(createStation(), "Bright Lantern"));
-      expect(await outOfReach(page)).toEqual([]);
-
-      const games = await openLoadGame(page);
-      for (const radio of await games.locator(".saved-game").getByRole("radio").all()) {
-        await radio.check();
-        expect(await outOfReach(page)).toEqual([]);
-      }
-      await games.getByRole("button", { name: "Rename…" }).click();
-      expect(await outOfReach(page, "dialog[open]")).toEqual([]);
-      await page.keyboard.press("Escape");
-      await games.getByRole("button", { name: "Delete…" }).click();
-      expect(await outOfReach(page, "dialog[open]")).toEqual([]);
-      await page.keyboard.press("Escape");
-      await page.keyboard.press("Escape");
-      await expect(loadGameScreen(page)).toBeHidden();
-
-      const first = await openNewGame(page);
-      expect(await outOfReach(page)).toEqual([]);
-      await first.getByRole("button", { name: "Next" }).click();
-      expect(await outOfReach(page)).toEqual([]);
-      await difficultyScreen(page).getByRole("button", { name: "Next" }).click();
-      expect(await outOfReach(page)).toEqual([]);
-      for (const screen of [missionScreen(page), difficultyScreen(page), first]) {
-        await page.keyboard.press("Escape");
-        await expect(screen).toBeHidden();
-      }
-
-      await openSettings(page);
-      expect(await outOfReach(page)).toEqual([]);
-      await page.keyboard.press("Escape");
-      await title(page).getByRole("button", { name: "Credits" }).click();
-      await expect(creditsScreen(page)).toBeVisible();
-      expect(await outOfReach(page)).toEqual([]);
-      await page.keyboard.press("Escape");
-
-      await title(page).getByRole("button", { name: /^Continue/ }).click();
-      expect(await outOfReach(page, "#briefing")).toEqual([]);
-      await closeBriefing(page);
-      await openPause(page);
-      expect(await outOfReach(page)).toEqual([]);
-      await openThisGame(page);
-      expect(await outOfReach(page)).toEqual([]);
+      await everyScreen(page, async (screen) => {
+        await expect(screen).toBeVisible();
+        const name = await screen.getAttribute("aria-labelledby");
+        expect(await outOfReach(page, `[aria-labelledby="${name}"]`), name!).toEqual([]);
+      });
     });
   }
 

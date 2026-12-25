@@ -1,5 +1,6 @@
 // The screens over the game on the page (#356): one shows at a time, filled just before it shows, with the focus and
 // the keyboard kept inside it. Which one shows, and where Back goes, is screens.ts's.
+import { keyUsed } from "./heldKey";
 import { onlyThis } from "./only";
 import { atTitle, back, escDoes, movedChoice, NOTHING_OPEN, opened, type Screen, type Screens, showing } from "./screens";
 
@@ -51,6 +52,7 @@ export function bindMenus(actions: MenuActions): Menus {
     document.body.classList.toggle("at-title", atTitle(screens));
     layer.hidden = now === null;
     for (const s of sections) s.hidden = s.dataset.screen !== now;
+    keyUsed();
     if (now === null) {
       letGo?.();
       letGo = null;

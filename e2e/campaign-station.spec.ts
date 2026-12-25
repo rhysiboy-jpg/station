@@ -949,6 +949,10 @@ test("the Money window shows the whole news history, and the Wear mark has its s
   const c = base.campaign as NonNullable<Station["campaign"]>;
   const news = Array.from({ length: 12 }, (_, i) => ({ tick: i, text: `Story ${i + 1}`, change: 0 }));
   await load(page, { ...base, campaign: { ...c, news } }, "news.json");
+  // The news line has its last story from the start (#363), without announcing it afresh.
+  const line = page.locator("#ticker-text");
+  await expect(line).toHaveText("Story 12");
+  await expect(line).not.toHaveClass(/fresh/);
   const money = await win(page, "money");
   await expect(money.locator(".news li")).toHaveCount(12);
   await expect(money.locator(".news li").first()).toContainText("Story 12");

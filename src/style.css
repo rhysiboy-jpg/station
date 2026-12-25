@@ -309,6 +309,8 @@ html, body {
   text-align: center;
 }
 .banner[hidden] { display: none; }
+/* It has the focus so as to be read out (#363). There's nothing on it to press but its buttons, which show theirs. */
+.banner:focus { outline: none; }
 .banner h2 { margin: 0 0 0.5rem; color: var(--bad); font-size: 0.875rem; letter-spacing: 0.125rem; text-transform: uppercase; }
 .banner p { margin: 0 0 0.875rem; font-size: 0.75rem; }
 .banner-actions { display: flex; gap: 0.5rem; justify-content: center; }

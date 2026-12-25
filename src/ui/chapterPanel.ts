@@ -8,6 +8,7 @@ import { readRecord, remember } from "./browserStore";
 import { recordRows } from "./campaignComplete";
 import { showMission } from "./missionPatch";
 import { patch } from "./patch";
+import { bindReadOut } from "./readOut";
 import { HINTS, isOn } from "./settings";
 
 const SEEN_KEY = "orbitwright.briefings";
@@ -77,6 +78,8 @@ export interface ChapterPanel {
 export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(): void; openContracts(): void }): ChapterPanel {
   const panel = document.getElementById("chapter") as HTMLElement;
   const dialog = document.getElementById("briefing") as HTMLElement;
+  const begin = document.getElementById("briefing-close") as HTMLElement;
+  const readOut = bindReadOut(dialog, begin);
   const card = document.createElement("section");
   card.className = "panel tour";
   card.setAttribute("aria-label", "Chapter guide");
@@ -99,10 +102,12 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       }),
     );
     dialog.hidden = false;
+    readOut.opened();
     actions.pause();
   };
-  document.getElementById("briefing-close")?.addEventListener("click", () => {
+  begin.addEventListener("click", () => {
     dialog.hidden = true;
+    readOut.closed();
     if (current) write(SEEN_KEY, { ...read(SEEN_KEY), [key(current)]: 1 });
     actions.resume();
   });

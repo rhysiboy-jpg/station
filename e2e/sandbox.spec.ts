@@ -1,5 +1,6 @@
 // Building in the sandbox: placing, crew, hints, cancelling, the camera.
-import { carryOn, chooseSettings, clickCell, expect, pointAt, test } from "./helpers";
+import { CHALLENGES, createStation } from "../src/sim";
+import { carryOn, chooseSettings, clickCell, expect, importSave, pointAt, test } from "./helpers";
 import { screenPoint } from "./pixels";
 
 test("loads, places a module, runs time and toggles an overlay", async ({ page }) => {
@@ -254,6 +255,23 @@ test("keys (#225): E does nothing before wear runs, Space presses a focused butt
   await page.keyboard.press(" ");
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
   await expect(page.locator(`[data-speed="${speed}"]`)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a challenge's result is read out over the game, and Enter puts it away (#363)", async ({ page }) => {
+  // One that has gone without what it asks for as long as it can.
+  const { id, holds } = CHALLENGES[0]!;
+  await importSave(page, { ...createStation(), challenge: { id, startTick: 0, downlinkedAtStart: 0, lapses: holds.map(() => 1000), outcome: "running", endedTick: null, failedBecause: null } });
+  const result = page.getByRole("alertdialog", { name: "Challenge failed" });
+  await expect(result).toBeFocused();
+  // A key meant for the game doesn't put it away unread.
+  await page.keyboard.press(" ");
+  await expect(result).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(result).toBeHidden();
+  // And time goes on.
+  const tick = () => page.locator("#view").getAttribute("data-tick").then(Number);
+  const read = await tick();
+  await expect.poll(tick).toBeGreaterThan(read);
 });
 
 test("the part readout follows the view when it pans, and keeps on screen (#225)", async ({ page }) => {

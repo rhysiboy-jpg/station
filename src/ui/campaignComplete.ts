@@ -40,7 +40,7 @@ export function campaignBestFor(difficulty: CampaignRecord["difficulty"], orbit:
   return typeof best === "number" ? best : undefined;
 }
 
-/** Whether geostationary is open at New campaign (#245): any campaign has been completed. */
+/** Whether geostationary is open for a new game (#245): any campaign has been completed. */
 export const geostationaryOpen = (): boolean => Object.values(bests()).some((best) => typeof best === "number");
 
 /** Records a finished campaign. Returns true if it beats the previous best on its orbit and difficulty (or is the first). */
@@ -98,7 +98,7 @@ export function bindCampaignComplete(actions: CampaignCompleteActions): Campaign
       if (recordedFor !== key) {
         const previous = campaignBestFor(r.difficulty, r.orbit);
         const wasOpen = geostationaryOpen();
-        best.textContent = bestLine(r, recordCampaign(r), previous) + (wasOpen ? "" : " Geostationary orbit is now open at New campaign.");
+        best.textContent = bestLine(r, recordCampaign(r), previous) + (wasOpen ? "" : " Geostationary orbit is now open for a new game.");
         recordedFor = key;
       }
       rows.replaceChildren(
