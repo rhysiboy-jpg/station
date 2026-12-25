@@ -1,6 +1,6 @@
 # Orbitwright
 
-A browser game about designing a space station, where the layout of connected components is the puzzle. Working title; the repository is `station`.
+A browser game about designing a space station, where the layout of connected components is the puzzle. The repository is `station`.
 
 **Play:** https://rhysiboy-jpg.github.io/station/
 

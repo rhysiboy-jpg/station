@@ -1,6 +1,6 @@
-# Station: game design
+# Orbitwright: game design
 
-_Working title. Settled in a design grilling session on 2026-11-26. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md)._
+_Settled in a design grilling session on 2026-11-26. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md)._
 
 ## Pitch
 
@@ -385,6 +385,23 @@ A pause-and-pose mode for taking pictures of the player's own station in 3D ([sp
 - A saved picture has every pixel the screen has. While the camera moves, it's drawn at most twice as sharp as the page.
 - Nothing is drawn unless something changes.
 - If it can't be downloaded, can't start, or the graphics card gives up part way through, it closes, says which, and the game carries on.
+
+### Title screen and menus (decided 2026-12-25)
+
+The game should look like a game from its first screen ([spec](specs/title-screen-and-menus.md), #354). Until now it opened on a form over a running sandbox, with everything else in a list down the side.
+
+- **A Title screen every time**, with Continue first and already selected, and no intro. New game, Load game, Settings and Credits follow. On a first visit New game comes first.
+- **The player's own station is the picture behind it**: whole, in daylight, in the Illustrated look, without badges or arrows, while Earth drifts past and no time passes. The layout is the game, so it is the star. A new player sees a ready-made station built from real parts by the real rules. Not in 3D: that is for pictures only ([ADR 0011](adr/0011-3d-for-camera-mode-only.md)), and would promise a different game.
+- **A Pause screen in place of the side menu**: Resume, Camera mode, This game, Settings, Save and quit to title. Esc cancels a tool or closes a window first. The corner panel shows the mission's patch and name; the Sandbox's building tools stay below it.
+- **Several Saved games**, each saving itself, with its **Earlier points** inside it. There is no "save as" and no fixed limit, and the game never deletes one by itself. An imported file is another game. Hard still keeps one save. An abandoned station stays in the list, marked, and Continue skips it.
+- **New game in three steps**: Campaign or Sandbox, then difficulty and orbit with their effects written out, then the mission's name and patch. Each has a ready-made choice.
+- **One Settings screen** from both menus, with text size and reduced motion added.
+- **The logo**: the O is a core node seen from above, a warm light inside, docked by its hatch to the R. Alone it is the game's icon.
+- **Lettering**: Chakra Petch for the logo, menus and headings. What's chosen is warm yellow, and always marked by more than colour.
+- **The name** Orbitwright is final, subject to a trademark check before Steam.
+- **Sound** gets its own design session.
+
+What other games taught, from search summaries (no reviews were read this time): Continue belongs first and play should start fast; the best menus feel part of the game's world; Surviving Mars offers an easy start beside the detailed one; Space Haven's nested menus confuse its players, so ours go one level deep.
 
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
