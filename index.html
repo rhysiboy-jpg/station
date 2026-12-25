@@ -4,9 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Orbitwright</title>
+    <!-- The game's icon is drawn in code (#356), as its logo is. -->
+    <link rel="icon" id="icon" href="data:," />
+    <link rel="preload" href="/src/assets/fonts/chakra-petch-600.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/screens.css" />
   </head>
-  <body>
+  <!-- The game opens at the title: until one is chosen there's no game to show panels for. -->
+  <body class="at-title">
     <main id="view"></main>
 
     <aside class="panel build" id="panel">
@@ -28,6 +33,7 @@
             </select>
           </label>
           <button type="button" id="new-station">New game…</button>
+          <button type="button" id="load-station">Load game…</button>
           <div class="list two">
             <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
             <button type="button" id="import-station" title="Add a station file to your saved games, and play it">Import</button>
@@ -35,8 +41,6 @@
           <input type="file" id="import-file" accept=".json,application/json" hidden />
           <p class="muted" id="save-state">Saves itself in this browser.</p>
         </div>
-        <h2 id="saved-games-title" hidden>Your other games</h2>
-        <div class="list" id="saved-games"></div>
         <h2>Settings</h2>
         <div class="list">
           <label class="setting" title="Illustrated: Earth behind the station, and the grid only while building. Schematic: the plain grid, always.">
@@ -272,34 +276,6 @@
         <button type="button" id="briefing-close">Begin</button>
       </div>
     </div>
-    <div class="panel banner start" id="start" hidden role="dialog" aria-labelledby="start-title">
-      <h2 id="start-title">New game</h2>
-      <div class="start-choices">
-        <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
-        <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
-      </div>
-      <fieldset class="start-difficulty" id="start-difficulty">
-        <legend>Campaign difficulty</legend>
-        <label title="More funding and cheaper launches; no debris strikes or failures from wear beyond the first lessons; a longer warning grace."><input type="radio" name="campaign-difficulty" value="easy" /> Easy</label>
-        <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
-        <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks; one save, so an abandoned station can't be undone."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
-        <span class="muted" id="start-hard-save" hidden>Hard keeps one save, overwritten as you play: an abandoned station can't be undone, and Export opens once the campaign is complete.</span>
-      </fieldset>
-      <fieldset class="start-difficulty" id="start-orbit">
-        <legend>Campaign orbit</legend>
-        <label title="The campaign as designed: launches every 2 orbits, and an eclipse every orbit."><input type="radio" name="campaign-orbit" value="LEO" checked /> Low Earth orbit</label>
-        <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
-        <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
-      </fieldset>
-      <!-- A ready-made name and patch (#296), to keep, change or swap for another. -->
-      <fieldset class="start-difficulty start-patch">
-        <legend>Mission patch</legend>
-        <div id="start-patch"></div>
-      </fieldset>
-      <div class="banner-actions">
-        <button type="button" id="start-cancel">Cancel</button>
-      </div>
-    </div>
     <div class="panel banner start" id="patch-dialog" hidden role="dialog" aria-labelledby="patch-dialog-title">
       <h2 id="patch-dialog-title">Mission patch</h2>
       <div id="patch-dialog-designer"></div>
@@ -307,6 +283,51 @@
         <button type="button" id="patch-save">Save</button>
         <button type="button" id="patch-cancel">Cancel</button>
       </div>
+    </div>
+    <!-- The screens over the game (#354): the Title screen, and what opens from it or over play. One shows at a time. -->
+    <div class="screens" id="screens" hidden>
+      <section class="screen title-screen" data-screen="title" role="dialog" aria-modal="true" aria-labelledby="title-name" hidden>
+        <div class="title-column" id="title-column">
+          <h1 class="logo" id="title-name"></h1>
+          <nav class="menu" id="title-menu" aria-label="Main menu" data-menu></nav>
+        </div>
+        <p class="menu-keys"><kbd>↑ ↓</kbd> Choose <kbd>Enter</kbd> Select</p>
+      </section>
+      <section class="screen full-screen" data-screen="new game" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
+        <div class="panel banner start" id="start">
+          <h2 id="start-title">New game</h2>
+          <div class="start-choices">
+            <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
+            <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
+          </div>
+          <fieldset class="start-difficulty" id="start-difficulty">
+            <legend>Campaign difficulty</legend>
+            <label title="More funding and cheaper launches; no debris strikes or failures from wear beyond the first lessons; a longer warning grace."><input type="radio" name="campaign-difficulty" value="easy" /> Easy</label>
+            <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
+            <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks; one save, so an abandoned station can't be undone."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
+            <span class="muted" id="start-hard-save" hidden>Hard keeps one save, overwritten as you play: an abandoned station can't be undone, and Export opens once the campaign is complete.</span>
+          </fieldset>
+          <fieldset class="start-difficulty" id="start-orbit">
+            <legend>Campaign orbit</legend>
+            <label title="The campaign as designed: launches every 2 orbits, and an eclipse every orbit."><input type="radio" name="campaign-orbit" value="LEO" checked /> Low Earth orbit</label>
+            <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
+            <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
+          </fieldset>
+          <!-- A ready-made name and patch (#296), to keep, change or swap for another. -->
+          <fieldset class="start-difficulty start-patch">
+            <legend>Mission patch</legend>
+            <div id="start-patch"></div>
+          </fieldset>
+          <div class="banner-actions">
+            <button type="button" data-back>Cancel</button>
+          </div>
+        </div>
+      </section>
+      <section class="screen full-screen" data-screen="load game" role="dialog" aria-modal="true" aria-labelledby="load-title" hidden>
+        <h1 id="load-title">Load game</h1>
+        <div class="saved-games" id="load-list"></div>
+        <div class="screen-foot"><button type="button" class="screen-button" data-back>Back</button></div>
+      </section>
     </div>
     <!-- Camera mode (#342): the station in 3D, over everything else. Its canvas is added when it opens. -->
     <section class="camera-mode" id="camera-mode" role="dialog" aria-modal="true" aria-labelledby="camera-title" hidden>

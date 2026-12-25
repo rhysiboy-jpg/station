@@ -1,5 +1,5 @@
 // Building in the sandbox: placing, crew, hints, cancelling, the camera.
-import { clickCell, expect, menu, pointAt, test } from "./helpers";
+import { carryOn, clickCell, expect, menu, pointAt, test } from "./helpers";
 import { screenPoint } from "./pixels";
 
 test("loads, places a module, runs time and toggles an overlay", async ({ page }) => {
@@ -38,9 +38,8 @@ test("keeps the station across a reload", async ({ page }) => {
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
 
   // Autosave happens when the tab is hidden; a reload triggers it via pagehide.
-  await page.reload();
+  await carryOn(page);
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
-  await expect(page.locator("#message")).toContainText("restored");
 });
 
 test("a refused action explains itself in a hint, until hints are turned off", async ({ page }) => {
@@ -148,7 +147,7 @@ test("zooms with the wheel about the pointer, and with + and − keys, within li
   await expect.poll(zoom).toBe(0.25);
   await page.keyboard.press("+");
   await expect.poll(zoom).toBeCloseTo(0.3125, 4);
-  await page.reload();
+  await carryOn(page);
   await expect.poll(zoom).toBeCloseTo(0.3125, 4);
 });
 

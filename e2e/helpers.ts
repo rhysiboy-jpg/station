@@ -3,15 +3,18 @@
 import { expect as baseExpect, test as base, type Page } from "@playwright/test";
 import { saveStation, type Station } from "../src/sim";
 import { screenPoint } from "./pixels";
+import { newGame, title } from "./screens";
+
+export { carryOn, menu, newGame, openNewGame, playFromTitle, title } from "./screens";
 
 const expect = baseExpect;
 
-/** How a test starts: in the sandbox (the default), or at the start screen to choose for itself. */
-export type Start = "sandbox" | "start screen";
+/** How a test starts: in a new sandbox (the default), or at the title to choose for itself. */
+export type Start = "sandbox" | "title";
 
 /**
  * Every browser test's setup, chosen by option rather than by its title:
- * `test.use({ start: "start screen" })` for a campaign test, and
+ * `test.use({ start: "title" })` for a campaign test, and
  * `test.use({ firstVisit: true })` to keep the tour, and `test.use({ look: "illustrated" })`
  * for the Illustrated look (#267); tests use the Schematic look otherwise, so
  * they see the plain grid. Page errors fail the test.
@@ -37,10 +40,9 @@ export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illu
     );
     await page.goto("/");
     await expect(page.locator("#view canvas")).toBeVisible();
-    // A first visit opens the start screen; most tests play the sandbox.
-    const screen = page.getByRole("dialog", { name: "New game" });
-    await expect(screen).toBeVisible();
-    if (start === "sandbox") await screen.getByRole("button", { name: /^Sandbox/ }).click();
+    // The game opens at the title; most tests play the sandbox.
+    await expect(title(page)).toBeVisible();
+    if (start === "sandbox") await newGame(page, "Sandbox");
     await use(page);
     expect(errors).toEqual([]);
   },
@@ -66,22 +68,15 @@ export async function win(page: Page, id: "chapter" | "contracts" | "launches" |
   return page.locator(id === "money" ? "#economy" : `#${id}`);
 }
 
-/** Opens the station menu (#196), with New game, Export, Import and the settings, and returns it. */
-export async function menu(page: Page) {
-  const details = page.locator("#station-menu");
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
-  return details;
-}
-
 /** Imports a saved station, as the station menu does, over whatever is being played. */
 export async function importSave(page: Page, station: Station | string, name = "station.json"): Promise<void> {
   const save = typeof station === "string" ? station : saveStation(station);
   await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(save) });
 }
 
-/** Starts a campaign from the start screen, then opens this one over it, paused with its briefing read. */
+/** Starts a campaign from the title, then opens this one over it, paused with its briefing read. */
 export async function load(page: Page, station: Station | string, name: string): Promise<void> {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await importSave(page, station, name);

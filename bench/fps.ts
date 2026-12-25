@@ -12,6 +12,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
+import { newGame } from "../e2e/screens";
 import { PARTS } from "../src/view/leaveOut";
 import { BENCH_STATIONS, fixturePath, loadFixture } from "./stations";
 
@@ -109,7 +110,7 @@ async function measureLooks(browser: Browser): Promise<void> {
         localStorage.setItem("orbitwright.zoom", String(zoom));
       }, { look: look === "schematic" ? look : "illustrated", zoom });
       await page.goto(URL);
-      await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+      await newGame(page, b.mode);
       await dismiss(page);
       await page.locator('[data-speed="0"]').click();
       // Earth alone: a new sandbox, one module.
@@ -204,7 +205,7 @@ async function measureNear(browser: Browser, named: string[]): Promise<void> {
       localStorage.setItem("orbitwright.zoom", String(zoom));
     }, { look, zoom });
     await page.goto(`${URL}?without=${encodeURIComponent(without)}`);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
@@ -278,7 +279,7 @@ async function measureSkips(browser: Browser): Promise<void> {
   for (const b of BENCH_STATIONS.filter((s) => s.name === "sandbox 50" || s.name === "sandbox 100")) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(URL);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     for (let i = 0; i < 5; i++) {
       await page.locator('[data-speed="0"]').click();
@@ -314,7 +315,7 @@ async function measureCamera(browser: Browser): Promise<void> {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: sharp });
     await page.addInitScript("globalThis.__name ??= (f) => f");
     await page.goto(URL);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
@@ -385,7 +386,7 @@ try {
     // Decisions would pause the clock part way through a measurement.
     await page.addInitScript(() => localStorage.setItem("orbitwright.pauseDecisions", "off"));
     await page.goto(URL);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });

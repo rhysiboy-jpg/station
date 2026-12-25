@@ -4,6 +4,8 @@ import { OVERLAYS, type OverlayKind } from "../view/overlays";
 import { BUILDABLE_MODULES, moduleKey } from "./buildPanel";
 
 export interface KeyboardActions {
+  /** Whether the game is being played: with a screen open over it (#356), its keys do nothing. */
+  playing(): boolean;
   undo(): void;
   togglePause(): void;
   /** Skip to next (#205), or stop skipping. */
@@ -56,6 +58,7 @@ export function bindKeyboard(actions: KeyboardActions): void {
   }
 
   window.addEventListener("keydown", (e) => {
+    if (!actions.playing()) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     const key = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && key === "z") {

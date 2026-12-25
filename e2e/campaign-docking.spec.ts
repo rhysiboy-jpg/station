@@ -11,10 +11,10 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { clickCell, closeBriefing, expect, importSave, load, menu, test, win } from "./helpers";
+import { clickCell, closeBriefing, expect, importSave, load, menu, newGame, test, win } from "./helpers";
 import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play, scrubbedIn } from "./scenarios";
 
-test.use({ start: "start screen" });
+test.use({ start: "title" });
 
 test("in a campaign, docks a module that has arrived at the port the player picks", async ({ page }) => {
   // A campaign with a lab waiting in the dock queue, as if its launch had arrived.
@@ -150,7 +150,7 @@ test("in a campaign, a docked cargo ship can be sent home from its inspector", a
 
 test("in a campaign, a crew rotation already ordered still docks, hands over, and the old crew go home", async ({ page }) => {
   // The planner no longer offers rotation (hidden until long-stay effects), but one already ordered still runs.
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   const planner = (await win(page, "launches")).locator("#planner");

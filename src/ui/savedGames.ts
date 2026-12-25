@@ -57,9 +57,6 @@ export function savedGames(): SavedGame[] {
   return ids.map((id) => lines.get(id) ?? lineFor(id)).sort((a, b) => b.playedAt - a.playedAt);
 }
 
-/** The game to continue: the latest played that's still running. */
-export const latestRunning = (): SavedGame | undefined => savedGames().find((game) => !game.abandoned && !game.unreadable);
-
 /** The list with this game's line changed. */
 const listWith = (game: SavedGame): string => JSON.stringify([game, ...savedGames().filter((other) => other.id !== game.id)]);
 

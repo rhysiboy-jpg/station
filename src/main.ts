@@ -66,16 +66,22 @@ import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
-import { createBackdropView } from "./view/backdropView";
+import { createBackdropView, type BackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
 import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
 import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
-import { bringInFormerGames, earlierPoints, newGameId, openGame, savedGames, type EarlierPoint } from "./ui/savedGames";
+import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
 import { bindSaveControls, showSaveControls } from "./ui/saves";
-import { gameWords } from "./ui/gameWords";
+import { bindMenus } from "./ui/menus";
+import { escDoes } from "./ui/screens";
+import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
+import { fillLoad } from "./ui/loadScreen";
+import { iconSvg } from "./view/logo";
+import { DRIFT } from "./view/portrait";
+import { createPortraitView, type PortraitView } from "./view/portraitView";
 import {
   CELL,
   drawApproaches,
@@ -103,6 +109,7 @@ import { esc } from "./ui/html";
 import { orbitsLong } from "./ui/words";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
+const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
 let station: Station = createStation();
@@ -308,16 +315,11 @@ document.addEventListener(
   true,
 );
 
-const startScreen = document.getElementById("start") as HTMLElement;
 /** The new game's name and patch (#296), ready-made each time the screen opens. */
 const startPatch = patchDesigner(document.getElementById("start-patch") as HTMLElement);
 
-/**
- * Shows the start screen: a new sandbox station or a new campaign. On a first
- * visit there's nothing to go back to, so it can't be cancelled.
- */
-function showStart(firstVisit: boolean): void {
-  (document.getElementById("start-cancel") as HTMLElement).hidden = firstVisit;
+/** Fills the New game screen: a new sandbox station or a new campaign. */
+function fillNewGame(): void {
   // Geostationary opens with a first Campaign complete (#245); until then it says what opens it.
   const geoOpen = geostationaryOpen();
   const geo = document.querySelector<HTMLInputElement>('#start-geo input') as HTMLInputElement;
@@ -326,9 +328,6 @@ function showStart(firstVisit: boolean): void {
   (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
   showHardSave();
   startPatch.show(surprise(station.mission), false);
-  startScreen.hidden = false;
-  document.body.classList.add("starting");
-  (document.getElementById("start-sandbox") as HTMLElement).focus();
 }
 
 /** On Hard, New campaign says it keeps one save (#248). */
@@ -338,14 +337,8 @@ function showHardSave(): void {
 }
 for (const input of document.querySelectorAll<HTMLInputElement>('input[name="campaign-difficulty"]')) input.addEventListener("change", showHardSave);
 
-function closeStart(): void {
-  startScreen.hidden = true;
-  document.body.classList.remove("starting");
-}
-
 /** A new sandbox station keeps the chosen difficulty; a campaign gets a fresh seed. */
 function startGame(mode: "sandbox" | "campaign"): void {
-  closeStart();
   const difficulty = station.campaign ? "standard" : station.difficulty;
   const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
   const where = (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"]:checked:not(:disabled)')?.value ?? "LEO") as OrbitType;
@@ -353,7 +346,7 @@ function startGame(mode: "sandbox" | "campaign"): void {
     mode === "campaign"
       ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
       : { ...createStation(), difficulty };
-  replaceStation(withMission(next, startPatch.read()), newGameId());
+  play(withMission(next, startPatch.read()), newGameId());
   say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
@@ -362,8 +355,21 @@ function playSaved(id: string, point?: EarlierPoint): string | null {
   // The one being played is kept as it is now first, in case it's the same one.
   saves.saveNow();
   const opened = openGame(id, point);
-  if (opened.ok) replaceStation(opened.station, id);
+  if (opened.ok) play(opened.station, id);
   return opened.ok ? null : opened.message;
+}
+
+/** Plays a saved game chosen on a screen, or says why it can't. */
+function playChosen(id: string): void {
+  const why = playSaved(id);
+  if (why !== null) say(`That game couldn't be opened: ${why}`, true);
+}
+
+/** Plays this station as this saved game, whatever was showing before. From the title, a game starts at 1×. */
+function play(next: Station, id: string): void {
+  if (menus.atTitle()) time.setSpeed(1);
+  menus.close();
+  replaceStation(next, id);
 }
 
 /** Leaves the station being played, saved, for this one, kept as this saved game, and resets the view around it. */
@@ -517,6 +523,8 @@ function click(): void {
 
 /** The map: the canvas's layers, drawn again only as far as something in them has changed. */
 interface MapView {
+  /** What's drawn over the backdrop. */
+  layer: Container;
   /** Draws the grid, the station and what follows the pointer, as they are now. */
   render(): void;
   /** Moves what pulses, flies or burns, on the drawing already made. */
@@ -527,24 +535,20 @@ interface MapView {
   paint(): void;
 }
 
-function createMapView(app: Application, origin: () => { x: number; y: number }): MapView {
+function createMapView(app: Application, backdrop: BackdropView, origin: () => { x: number; y: number }): MapView {
   /** Something in the scene has changed since it was last drawn. */
   let sceneChanged = true;
-  const scene = new Container();
-  app.stage.addChild(scene);
   // The view in layers (#186): the grid, redrawn only when the screen, camera
   // or zoom move; the station, redrawn only when something it shows changes;
   // and on top what follows the pointer, redrawn each time. Pulses animate
   // the station's drawing in place.
-  const backdrop = createBackdropView(app.renderer, () => {
-    dirty = true;
-  });
+  const layer = new Container();
   const gridLayer = new Container();
   const world = new Container();
   const top = new Container();
   // Spacecraft flying off after they've undocked (#271): the station no longer holds them.
   const departures = createDepartures();
-  scene.addChild(backdrop.layer, gridLayer, world, departures.layer);
+  layer.addChild(gridLayer, world, departures.layer);
   let gridKey = "";
   type Drawn = { key: string; drawing: StationDrawing; illustrated: boolean; detail: Detail };
   let drawn: Drawn | null = null;
@@ -565,7 +569,6 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
   // Turning an overlay on or off crossfades between the two looks (#268); the old drawing fades out over the new.
   let fading: { from: Drawn; start: number; ms: number } | null = null;
   const CROSSFADE_MS = 150;
-  const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
   /** What each piece of equipment is doing (#269), worked out once for each state of the station. */
@@ -783,6 +786,7 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
   };
 
   return {
+    layer,
     render: renderView,
     animate: animateView,
     // Free docking ports and red modules pulse, looks crossfade, and spacecraft, flames and strikes move with the clock.
@@ -793,6 +797,29 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
       sceneChanged = false;
     },
   };
+}
+
+/** The station behind the Title screen (#356): the last one played, or one to look forward to. */
+let pictured: Station = createStation();
+/** That one: what a campaign starts with, until a ready-made one is built (#362). */
+let welcome: Station | null = null;
+/** Orbits Earth has drifted behind it. */
+let drifted = 0;
+
+/** Behind the Title screen: Earth drifts, no time passes, and nothing is drawn again that hasn't moved. */
+function showPortrait(app: Application, portrait: PortraitView, ms: number): void {
+  if (!reducedMotion()) drifted += (Math.min(ms, 100) / 1000) * DRIFT;
+  const { width, height } = app.screen;
+  try {
+    if (portrait.show({ station: pictured, width, height, room: roomForStation(), drifted, earthDetail }) || dirty) app.render();
+    // For tests: whose station it is.
+    view.dataset.portrait = pictured.mission.name;
+  } catch (error) {
+    // The picture is only that: without it the menu still works.
+    console.error(error);
+    pictured = createStation();
+  }
+  dirty = false;
 }
 
 /** What the module inspector's buttons do. */
@@ -997,32 +1024,24 @@ function bindButtons(): void {
 
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
-  document.getElementById("new-station")?.addEventListener("click", () => showStart(false));
+  document.getElementById("new-station")?.addEventListener("click", () => menus.open("new game"));
+  document.getElementById("load-station")?.addEventListener("click", () => menus.open("load game"));
   // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
   const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
-  // The other saved games (#355), to play instead.
-  const others = document.getElementById("saved-games") as HTMLElement;
-  stationMenu.addEventListener("toggle", () => {
-    if (!stationMenu.open) return;
-    const games = savedGames().filter((game) => game.id !== gameId);
-    others.innerHTML = games.map((game) => `<button type="button" data-game="${esc(game.id)}">${esc(game.mission.name)}<small>${esc(gameWords(game))}</small></button>`).join("");
-    (document.getElementById("saved-games-title") as HTMLElement).hidden = games.length === 0;
-  });
   stationMenu.addEventListener("click", (e) => {
-    const id = (e.target as Element).closest<HTMLElement>("[data-game]")?.dataset.game;
-    if (id) {
-      const why = playSaved(id);
-      if (why !== null) say(`That game couldn't be opened: ${why}`, true);
-    }
-    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour, #edit-patch, [data-game]")) stationMenu.open = false;
+    if ((e.target as Element).closest("#new-station, #load-station, #export-station, #import-station, #restart-tour, #edit-patch")) stationMenu.open = false;
   });
   document.addEventListener("pointerdown", (e) => {
     if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
   });
-  document.getElementById("abandoned-new")?.addEventListener("click", () => showStart(false));
+  document.getElementById("abandoned-new")?.addEventListener("click", () => menus.open("new game"));
+  // A saved game chosen on any screen: Continue, or one from the list.
+  document.getElementById("screens")?.addEventListener("click", (e) => {
+    const id = (e.target as Element).closest<HTMLElement>("[data-play]")?.dataset.play;
+    if (id) playChosen(id);
+  });
   document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
   document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
-  document.getElementById("start-cancel")?.addEventListener("click", closeStart);
 }
 
 async function start(): Promise<void> {
@@ -1051,7 +1070,12 @@ async function start(): Promise<void> {
   });
 
   makePicturesWith(app.renderer);
-  const map = createMapView(app, origin);
+  const backdrop = createBackdropView(app.renderer, () => {
+    dirty = true;
+  });
+  const map = createMapView(app, backdrop, origin);
+  const portrait = createPortraitView(app.renderer, backdrop);
+  app.stage.addChild(backdrop.layer, map.layer, portrait.layer);
   drawPartPictures(app.renderer);
   bindPointer(app, host, origin);
   bindButtons();
@@ -1066,6 +1090,10 @@ async function start(): Promise<void> {
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
+    portrait.layer.visible = menus.atTitle();
+    map.layer.visible = !portrait.layer.visible;
+    if (portrait.layer.visible) return showPortrait(app, portrait, ticker.deltaMS);
+    portrait.clear();
     syncSpeed();
     sim.frame(ticker.deltaMS);
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
@@ -1088,6 +1116,7 @@ async function start(): Promise<void> {
   });
   // The browser gave the graphics card's memory back: what was on screen has gone.
   app.canvas.addEventListener("webglcontextrestored", () => {
+    portrait.clear();
     dirty = true;
   });
   app.renderer.on("resize", () => {
@@ -1309,7 +1338,24 @@ const cameraMode = bindCameraMode({
   },
   say,
 });
-const saves = bindSaveControls({ current: () => station, game: () => gameId, open: replaceStation, say, sayTrouble });
+const saves = bindSaveControls({ current: () => station, game: () => gameId, open: play, say, sayTrouble });
+const menus = bindMenus({
+  fill: {
+    title: () => {
+      const { offer, station: last } = readTitle();
+      fillTitle(offer);
+      pictured = last ?? (welcome ??= createCampaign(1));
+    },
+    "new game": fillNewGame,
+    "load game": fillLoad,
+  },
+  // Time waits while one is open.
+  changed: () => {
+    if (menus.showing() === null) time.popupClosed("menu");
+    else time.popupOpened("menu");
+    dirty = true;
+  },
+});
 
 buildPanel({
   pickModule: (id) => setTool(tool?.kind === "place" && tool.module === id ? null : { kind: "place", module: id }),
@@ -1318,6 +1364,7 @@ buildPanel({
 });
 
 bindKeyboard({
+  playing: () => menus.showing() === null,
   undo: () => run({ type: "undo" }),
   togglePause: () => time.togglePause(),
   skipToNext: () => time.skipToNext(),
@@ -1325,10 +1372,12 @@ bindKeyboard({
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),
   cancel: () => {
-    // Esc closes an open window first, then stops building.
-    if (toolbar.isOpen()) return toolbar.close();
-    setTool(null);
-    selectedId = null;
+    const does = escDoes([], { window: toolbar.isOpen(), tool: tool !== null, selection: selectedId !== null });
+    if (does === "close window") toolbar.close();
+    else if (does === "put down") {
+      setTool(null);
+      selectedId = null;
+    }
   },
   selectModule: (step) => {
     const order = [...station.modules].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
@@ -1388,10 +1437,10 @@ showHints.addEventListener("change", () => {
 time.setSpeed(1);
 {
   const { message } = bringInFormerGames();
-  // The game last played, or the last that can be read.
-  if (!savedGames().some((game) => playSaved(game.id) === null)) showStart(true);
+  menus.open("title");
   if (message) sayTrouble(message);
 }
+(document.getElementById("icon") as HTMLLinkElement).href = `data:image/svg+xml,${encodeURIComponent(iconSvg())}`;
 start().catch((error: unknown) => {
   console.error(error);
   say("Could not start the renderer.", true);

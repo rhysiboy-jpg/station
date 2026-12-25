@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+import { createCampaign, summaryOf } from "../sim";
+import type { SavedGame } from "./savedGames";
+import { atTitle, back, escDoes, movedChoice, opened, showing, titleOffer, type Screens } from "./screens";
+
+const NOTHING = { window: false, tool: false, selection: false };
+
+describe("which screen shows (#356)", () => {
+  it("opens each over the last, and Back returns the way they came", () => {
+    const title = opened([], "title");
+    const load = opened(title, "load game");
+    expect(showing(load)).toBe("load game");
+    expect(atTitle(load)).toBe(true);
+    expect(back(load)).toEqual(title);
+    expect(back(title)).toBe(title);
+    // Opened during play, Back is the game again.
+    expect(atTitle(opened([], "new game"))).toBe(false);
+    expect(showing(back(opened([], "new game")))).toBeNull();
+  });
+
+  it("closes everything else to go to the title", () => {
+    expect(opened(["new game"], "title")).toEqual(["title"]);
+  });
+
+  it("Esc goes back from a screen, does nothing at the title, and in play puts away what's open first", () => {
+    const at = (screens: Screens, play = {}) => escDoes(screens, { ...NOTHING, ...play });
+    expect(at(["title", "new game"])).toBe("back");
+    expect(at(["new game"])).toBe("back");
+    expect(at(["title"])).toBe("nothing");
+    // Whatever was in hand waits under a screen.
+    expect(at(["title"], { window: true, tool: true })).toBe("nothing");
+    expect(at([], { window: true, tool: true, selection: true })).toBe("close window");
+    expect(at([], { tool: true })).toBe("put down");
+    expect(at([], { selection: true })).toBe("put down");
+    expect(at([])).toBe("nothing");
+  });
+});
+
+describe("what the Title screen offers (#356)", () => {
+  const game = (id: string, more: Partial<SavedGame> = {}): SavedGame => ({ id, playedAt: 1, ...summaryOf(createCampaign(1)), ...more });
+
+  it("offers a new game first when there's nothing to go on with, and nothing that isn't there", () => {
+    expect(titleOffer([])).toEqual({ choices: ["new game"], continues: null, pictures: null });
+  });
+
+  it("puts Continue first, with the latest game", () => {
+    const [latest, older] = [game("latest"), game("older")];
+    expect(titleOffer([latest, older])).toEqual({ choices: ["continue", "new game", "load game"], continues: latest, pictures: latest });
+  });
+
+  it("skips abandoned games and any that can't be read, which Load still has", () => {
+    const [lost, broken, running] = [game("lost", { abandoned: true }), game("broken", { unreadable: true }), game("running")];
+    expect(titleOffer([lost, broken, running])).toMatchObject({ choices: ["continue", "new game", "load game"], continues: running, pictures: running });
+    // Nothing running: the player's own station is still the picture, if it can be read.
+    expect(titleOffer([broken, lost])).toEqual({ choices: ["new game", "load game"], continues: null, pictures: lost });
+    expect(titleOffer([broken])).toEqual({ choices: ["new game", "load game"], continues: null, pictures: null });
+  });
+});
+
+describe("moving through a menu by keyboard (#356)", () => {
+  it("goes up and down, round the ends, and to the first and last", () => {
+    expect(movedChoice(0, "ArrowDown", 3)).toBe(1);
+    expect(movedChoice(2, "ArrowDown", 3)).toBe(0);
+    expect(movedChoice(0, "ArrowUp", 3)).toBe(2);
+    expect(movedChoice(1, "Home", 3)).toBe(0);
+    expect(movedChoice(1, "End", 3)).toBe(2);
+    expect(movedChoice(-1, "ArrowDown", 3)).toBe(0);
+    expect(movedChoice(-1, "ArrowUp", 3)).toBe(2);
+    expect(movedChoice(1, "Enter", 3)).toBeNull();
+    expect(movedChoice(0, "ArrowDown", 0)).toBeNull();
+  });
+});

@@ -1,0 +1,11 @@
+// One layer of the page to itself (#356), for the screens over the game and for Camera mode.
+
+/**
+ * Nothing but this layer takes a click, a key or the focus, until it's let go. A layer opened over another leaves what
+ * was already waiting as it was. The message line stays: it's only read, and it must be heard.
+ */
+export function onlyThis(layer: HTMLElement): () => void {
+  const others = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== layer && el.id !== "message" && !el.inert);
+  for (const el of others) el.inert = true;
+  return () => others.forEach((el) => (el.inert = false));
+}

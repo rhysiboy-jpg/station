@@ -1,11 +1,11 @@
 // A saved game in words (#355): what it is, how far it has got, and when it was last played.
-import { DIFFICULTIES, ORBITS, type StationSummary } from "../sim";
+import { DIFFICULTIES, keepsOneSave, ORBITS, type StationSummary } from "../sim";
 import type { EarlierPoint } from "./savedGames";
 
 const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** "Campaign · Standard · Chapter 3 · Orbit 45", with its orbit type when it isn't the usual one. */
-export function gameWords(game: StationSummary): string {
+/** "Campaign · Standard · Chapter 3 · Orbit 45", with its orbit type when it isn't the usual one, and anything else to know. */
+export function gameWords(game: StationSummary & { unreadable?: true }): string {
   const c = game.campaign;
   return [
     c ? "Campaign" : "Sandbox",
@@ -13,6 +13,9 @@ export function gameWords(game: StationSummary): string {
     ...(game.orbitType === "LEO" ? [] : [upper(ORBITS[game.orbitType].name)]),
     ...(c ? [c.complete ? "Free play" : `Chapter ${c.chapter}`] : []),
     `Orbit ${game.orbit}`,
+    ...(keepsOneSave(game) ? ["One save"] : []),
+    ...(game.abandoned ? ["Abandoned"] : []),
+    ...(game.unreadable ? ["Can't be read"] : []),
   ].join(" · ");
 }
 

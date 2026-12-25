@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { createStation, saveStation } from "../src/sim";
-import { expect, importSave, menu, test } from "./helpers";
+import { carryOn, expect, importSave, menu, test } from "./helpers";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -74,20 +74,20 @@ test.describe("Earth's pictures", () => {
     return names;
   }
 
-  test("load only once Earth is about to show, and smaller at Low, swapped without Earth disappearing (#319)", async ({ page, context }) => {
-    // Watched from the start of a reload, in the Schematic look.
+  test("load once, for the title (#356), smaller at Low, and finer ones are swapped in without Earth disappearing (#319)", async ({ page, context }) => {
+    await (await menu(page)).locator("#earth-detail").selectOption("low");
+    // Watched from the start of a reload.
     const got = downloads(page);
-    await page.reload();
-    await expect(page.locator("#view canvas")).toBeVisible();
+    await carryOn(page);
     await page.locator('[data-speed="0"]').click();
+    await expect.poll(() => [...got].sort()).toEqual(["clouds-low", "day-low", "night", "water"]);
     await expect.poll(() => over30Frames(page), { timeout: 15_000 }).toBe(0);
-    expect(got).toEqual([]);
 
+    // The Illustrated look shows the ones the title had.
     const settings = await menu(page);
-    await settings.locator("#earth-detail").selectOption("low");
     await settings.locator("#look").selectOption("illustrated");
     await expect(page.locator("#view")).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
-    expect([...got].sort()).toEqual(["clouds-low", "day-low", "night", "water"]);
+    expect(got).toHaveLength(4);
 
     // Up to High: Earth stays where it is until the finer pictures come.
     let release = () => {};

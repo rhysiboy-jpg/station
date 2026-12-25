@@ -30,8 +30,9 @@ export interface BackdropView {
    * Shows the backdrop for this moment on a screen this size.
    * `steady`: reduced motion, so lightning glows steadily instead of flashing.
    * `detail`: high draws at the screen's pixel density, low at half size (#288).
+   * Says whether it was drawn again.
    */
-  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: EarthDetail): void;
+  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: EarthDetail): boolean;
   /** Earth's pictures have loaded and it has been drawn: until then nothing is drawn behind the station. */
   ready(): boolean;
 }
@@ -453,7 +454,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
     ready: () => drawnKey !== "",
     update(b, width, height, steady = false, detail = "high") {
       if (wanted !== detail) void show(detail);
-      if (!showing) return;
+      if (!showing) return false;
       const density = Math.min(renderer.resolution, DENSITY[detail]);
       const w = Math.max(1, Math.round(width * density));
       const h = Math.max(1, Math.round(height * density));
@@ -461,7 +462,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       const turn = Math.round(b.orbits * 20000);
       const storms = stormsInView(b);
       const key = `${showing}:${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}:${Math.round(b.starlight * 100)}`;
-      if (key === drawnKey) return;
+      if (key === drawnKey) return false;
       if (!target || target.width !== w || target.height !== h) {
         target?.destroy(true);
         target = RenderTexture.create({ width: w, height: h, resolution: 1 });
@@ -522,6 +523,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       if (shownStars.length > 0) renderer.render({ container: starLayer, target, clear: false });
       shown.scale.set(width / w, height / h);
       drawnKey = key;
+      return true;
     },
   };
 }

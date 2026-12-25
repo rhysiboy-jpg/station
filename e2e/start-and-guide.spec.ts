@@ -6,10 +6,10 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { closeBriefing, expect, importSave, load, menu, test, win } from "./helpers";
+import { carryOn, closeBriefing, expect, importSave, load, menu, newGame, openNewGame, playFromTitle, test, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
-test.use({ start: "start screen" });
+test.use({ start: "title" });
 
 test.describe("a first visit", () => {
   test.use({ start: "sandbox", firstVisit: true });
@@ -23,26 +23,25 @@ test.describe("a first visit", () => {
 
     await tour.getByRole("button", { name: "Skip tour" }).click();
     await expect(tour).toBeHidden();
-    await page.reload();
-    await expect(page.locator("#view canvas")).toBeVisible();
+    await carryOn(page);
+    await expect(page.locator("#mode-label")).toBeVisible();
     await expect(tour).toBeHidden();
   });
 });
 
 test("starts a campaign on a chosen difficulty (#244), kept in the save", async ({ page }) => {
-  const dialog = page.getByRole("dialog", { name: "New game" });
-  await expect(dialog.getByRole("radio", { name: "Standard" })).toBeChecked();
-  await dialog.getByRole("radio", { name: "Hard" }).check();
-  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await expect((await openNewGame(page)).getByRole("radio", { name: "Standard" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await newGame(page, "Campaign", { difficulty: "Hard" });
   await closeBriefing(page);
 
   await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard · one save");
-  await page.reload();
+  await carryOn(page);
   await expect(page.locator("#mode-label")).toHaveText("Campaign · low Earth orbit · Hard · one save");
 });
 
 test("a Hard campaign keeps one save (#248): no Export, and an abandoned station has nothing to go back to", async ({ page }) => {
-  const dialog = page.getByRole("dialog", { name: "New game" });
+  const dialog = await openNewGame(page);
   const note = dialog.getByText("Hard keeps one save, overwritten as you play");
   await expect(note).toBeHidden();
   await dialog.getByRole("radio", { name: "Hard" }).check();
@@ -64,37 +63,34 @@ test("a Hard campaign keeps one save (#248): no Export, and an abandoned station
   await expect(banner).toContainText("a Hard campaign keeps one save, so there's no going back");
   await expect(banner.locator("#abandoned-backups")).toBeHidden();
 
-  // The one save is the abandoned station: a reload doesn't go back.
+  // The one save is the abandoned station: opening it again doesn't go back.
   await page.reload();
+  await playFromTitle(page, abandoned.mission.name);
   await expect(banner).toBeVisible();
   await expect(banner.locator("#abandoned-backups")).toBeHidden();
 });
 
 test("games are kept side by side (#355): a new one or an imported one leaves the others as they were", async ({ page }) => {
-  const dialog = page.getByRole("dialog", { name: "New game" });
-  await dialog.getByRole("textbox", { name: "Mission name" }).fill("First Light");
-  await dialog.getByRole("button", { name: /^Sandbox/ }).click();
-  await expect((await menu(page)).getByText("Your other games")).toBeHidden();
-  await (await menu(page)).getByRole("button", { name: "New game…" }).click();
-  await dialog.getByRole("textbox", { name: "Mission name" }).fill("Second Wind");
-  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Sandbox", { name: "First Light" });
+  await newGame(page, "Campaign", { name: "Second Wind" });
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await importSave(page, { ...newCrewDocked(), mission: { ...createCampaign(9).mission, name: "Third Time" } }, "third.json");
   await expect(page.locator("#mission")).toContainText("Third Time");
 
-  // The other two are listed, and open as they were left.
-  const games = (await menu(page)).locator("#saved-games").getByRole("button");
-  await expect(games).toHaveText([/^Second WindCampaign · Standard · Chapter 1 · Orbit 1$/, /^First LightSandbox · Standard · Orbit 1$/]);
+  // All three are listed, and open as they were left.
+  await (await menu(page)).getByRole("button", { name: "Load game…" }).click();
+  const games = page.getByRole("dialog", { name: "Load game" }).locator(".saved-game");
+  await expect(games).toHaveText([/^Third TimeCampaign · /, /^Second WindCampaign · Standard · Chapter 1 · Orbit 1/, /^First LightSandbox · Standard · Orbit 1/]);
   await games.filter({ hasText: "First Light" }).click();
   await expect(page.locator("#mode-label")).toHaveText("Sandbox");
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
 
-  // The one last played opens next time.
-  await page.reload();
+  // The one last played carries on next time.
+  await carryOn(page);
   await expect(page.locator("#mission")).toContainText("First Light");
-  await expect((await menu(page)).locator("#saved-games").getByRole("button")).toHaveText([/^Third Time/, /^Second Wind/]);
-  await (await menu(page)).getByRole("button", { name: /^Second Wind/ }).click();
+  await page.reload();
+  await playFromTitle(page, "Second Wind");
   await expect(page.locator("#money")).toHaveText("$100.0M");
 });
 
@@ -114,6 +110,7 @@ test("the game kept before there could be several (#355) is still there, with it
     },
   );
   await page.reload();
+  await playFromTitle(page, left.mission.name);
   await closeBriefing(page);
   const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
   await expect(banner.locator("#abandoned-backups").getByRole("button")).toHaveText(["Start of chapter 1", "Back to orbit 3", "Back to orbit 2"]);
@@ -122,14 +119,15 @@ test("the game kept before there could be several (#355) is still there, with it
   await expect(page.locator("#message")).toContainText("Back to orbit 3");
   await expect(page.locator("#orbit-label")).toHaveText("Orbit 3");
   // The same game goes on from there: it isn't another one.
-  await expect((await menu(page)).getByText("Your other games")).toBeHidden();
-  await page.reload();
+  await carryOn(page);
   await expect(page.locator("#orbit-label")).toHaveText("Orbit 3");
+  await (await menu(page)).getByRole("button", { name: "Load game…" }).click();
+  await expect(page.locator(".saved-game")).toHaveCount(1);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /autosave|campaign\.(chapters|backups)/.test(k)))).toEqual([]);
 });
 
 test("a browser with no room left says so, and carries on (#355)", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await newGame(page, "Sandbox");
   await page.evaluate(() => {
     const big = "x".repeat(1_000_000);
     let filled = 0;
@@ -153,31 +151,31 @@ test("a browser with no room left says so, and carries on (#355)", async ({ page
 });
 
 test("offers geostationary orbit once a campaign is complete (#245), and the HUD shows it", async ({ page }) => {
-  const dialog = page.getByRole("dialog", { name: "New game" });
+  const dialog = await openNewGame(page);
   const geo = dialog.getByRole("radio", { name: "Geostationary" });
   await expect(geo).toBeDisabled();
   await expect(dialog.getByText("Geostationary opens once you complete a campaign.")).toBeVisible();
 
   // A campaign completed before: its best is in the store.
   await page.evaluate(() => localStorage.setItem("orbitwright.campaignBests", JSON.stringify({ standard: 244 })));
-  await dialog.getByRole("button", { name: /^Sandbox/ }).click();
-  await (await menu(page)).getByRole("button", { name: "New game…" }).click();
+  await page.keyboard.press("Escape");
+  await openNewGame(page);
   await expect(geo).toBeEnabled();
   await expect(dialog.getByText("Geostationary opens once you complete a campaign.")).toBeHidden();
-  await geo.check();
-  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await page.keyboard.press("Escape");
+  await newGame(page, "Campaign", { orbit: "Geostationary" });
   await expect(page.locator("#briefing-body")).toContainText("geostationary orbit");
   await closeBriefing(page);
 
   await expect(page.locator("#mode-label")).toHaveText("Campaign · geostationary orbit");
   await expect(page.locator("#money")).toHaveText("$200.0M");
   await expect(page.locator("#phase-countdown")).toHaveText("Always in sunlight");
-  await page.reload();
+  await carryOn(page);
   await expect(page.locator("#mode-label")).toHaveText("Campaign · geostationary orbit");
 });
 
-test("starts a campaign from the start screen, with money and no build tools", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+test("starts a campaign from the title, with money and no build tools", async ({ page }) => {
+  await newGame(page, "Campaign");
   await closeBriefing(page);
 
   await expect(page.locator("#mode-label")).toHaveText(/Campaign/);
@@ -195,13 +193,12 @@ test("starts a campaign from the start screen, with money and no build tools", a
   await expect(page.locator("#message")).toContainText("arrive by launch");
 
   // It survives a reload as a campaign.
-  await page.reload();
+  await carryOn(page);
   await expect(page.locator("#money")).toHaveText("$100.0M");
-  await expect(page.getByRole("dialog", { name: "New game" })).toBeHidden();
 });
 
 test("a campaign opens with chapter 1's briefing, milestones and guided first steps", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   const briefing = page.getByRole("dialog", { name: "Chapter 1: Seed" });
   await expect(briefing).toContainText("Welcome aboard");
   await briefing.getByRole("button", { name: "Begin" }).click();
@@ -217,7 +214,7 @@ test("a campaign opens with chapter 1's briefing, milestones and guided first st
   await (await win(page, "chapter")).getByRole("button", { name: "Briefing" }).click();
   await expect(briefing).toBeVisible();
   await briefing.getByRole("button", { name: "Begin" }).click();
-  await page.reload();
+  await carryOn(page);
   await expect((await win(page, "chapter"))).toContainText("Chapter 1: Seed");
   await expect(briefing).toBeHidden();
 });
@@ -240,8 +237,8 @@ test("in a campaign, once the first steps are done the guide lists what's left o
 test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page }) => {
   await load(page, newCrewDocked(), "crew.json");
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeVisible();
-  await (await menu(page)).getByRole("button", { name: "New game…" }).click();
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await newGame(page, "Sandbox");
+  await expect(page.locator("#mode-label")).toHaveText("Sandbox");
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
 });
 
@@ -315,7 +312,7 @@ for (const [width, height] of [
 }
 
 test("a new game comes with a Mission patch to keep or change (#296), shown in the menu and on the briefing", async ({ page }) => {
-  const dialog = page.getByRole("dialog", { name: "New game" });
+  const dialog = await openNewGame(page);
   const name = dialog.getByRole("textbox", { name: "Mission name" });
   const patch = dialog.getByRole("img", { name: /^Mission patch of/ });
   await expect(name).not.toHaveValue("");
@@ -356,7 +353,7 @@ test("a new game comes with a Mission patch to keep or change (#296), shown in t
   const exported = (await download.path())!;
 
   // A reload keeps it.
-  await page.reload();
+  await carryOn(page);
   await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
 
   // Settings changes it: Cancel and Esc don't, Save does. The game's own keys stay out of the dialog.

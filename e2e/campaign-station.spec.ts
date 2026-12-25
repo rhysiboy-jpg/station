@@ -17,13 +17,13 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
-import { clickCell, closeBriefing, expect, importSave, load, pointAt, test, win } from "./helpers";
+import { clickCell, closeBriefing, expect, importSave, load, newGame, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
 
-test.use({ start: "start screen" });
+test.use({ start: "title" });
 
 test("in a campaign, the systems strip shows each system's state; a chip opens its detail and overlay", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   const strip = page.getByRole("group", { name: "Station systems" });
   for (const name of ["Power", "Heat", "Air", "Water", "Data", "Crew", "Food"]) await expect(strip.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
@@ -55,7 +55,7 @@ test("in a campaign, the systems strip shows each system's state; a chip opens i
 });
 
 test("in a campaign, orders a launch, cancels it, and queues a removal job", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator("[data-speed=\"0\"]").click();
 
@@ -121,7 +121,7 @@ test("the inspector counts both spacewalkers from one module: none left to tend 
 });
 
 test("in a campaign, orders a crew launch, within the room the station has", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
@@ -188,7 +188,7 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
 });
 
 test("in a campaign, develops the airlock module", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   const development = (await win(page, "development"));
@@ -243,7 +243,7 @@ test("in a campaign, water in the cargo hold counts: the Water chip says how muc
 });
 
 test("in a campaign, hovering a part reads it out: a module, a hatch, a docking port, a solar panel", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   const readout = page.locator("#readout");
@@ -302,7 +302,7 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
 });
 
 test("clicking a hatch closes it, sealing off that side, and clicking again opens it (#154)", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   // Let the welcome message clear.
@@ -340,7 +340,7 @@ test("smoke turns the Air chip red and names itself; a closed docking-port hatch
 });
 
 test("a click in a module's corner selects it; only beside a port's middle is it a hatch, even zoomed out (#225)", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await page.waitForTimeout(3100);
@@ -424,7 +424,7 @@ test("once found, Patch says why it can't go ahead without spare parts (#156)", 
 test("chapter 3 opens with its briefing, then asks which side faces forward, previewing each module's exposure; it can turn later (#157, #159)", async ({ page }) => {
   const start = createCampaign(1);
   const chapter3: Station = { ...start, campaign: { ...(start.campaign as NonNullable<Station["campaign"]>), chapter: 3 } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await importSave(page, chapter3, "chapter3.json");
 
@@ -485,7 +485,7 @@ test("the debris crossing counts down, and before a pass asks whether to shelter
   if (!x) throw new Error("no crossing");
   // The first pass 0.3 orbits away: its warning comes a twentieth of an orbit in.
   const near: Station = { ...turned.station, campaign: { ...(turned.station.campaign as NonNullable<Station["campaign"]>), crossing: { ...x, at: turned.station.tick + 0.3 * TICKS_PER_ORBIT } } };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await importSave(page, near, "crossing.json");
   // A save from chapter 3 shows its briefing first; the prompt waits for it.
@@ -580,7 +580,7 @@ test("a fire pauses the game; the inspector fights it with extinguishers (#165)"
   // A large fire in the habitat, about to spread through its open hatches.
   const lit = withFire(opened, 3);
   const burning: Station = { ...lit, fires: lit.fires.map((f) => ({ ...f, size: "large" as const, since: lit.tick - 0.23 * TICKS_PER_ORBIT })) };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await expect(page.locator('#overlays [data-overlay="wear"]')).toBeHidden();
   await importSave(page, burning, "fire.json");
@@ -632,7 +632,7 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   const opened = stepChapters({ ...start, campaign: { ...c, chapter: 3, milestonesMet: CHAPTERS[2]?.milestones.map((_, i) => i) ?? [] } });
   // Just before the first fire is due.
   const due = advance(opened, 3 * TICKS_PER_ORBIT - 60);
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await importSave(page, due, "ch4.json");
   const briefing = page.getByRole("dialog", { name: /^Chapter 4/ });
@@ -688,7 +688,7 @@ test("from chapter 4 the HUD shows the Reserve; through the launch stand-down, a
     wear: {},
     campaign: { ...oc, failures: { ...past, firstFire: "out" }, standDown: { ...(oc.standDown as NonNullable<typeof oc.standDown>), at: opened.tick + 60 } },
   };
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await expect(page.locator("#reserve")).toBeHidden();
   await page.locator('[data-speed="0"]').click();
@@ -708,7 +708,7 @@ test("chapter 5 opens with its briefing, then the roles pop-up; the inspector sh
   const start = createCampaign(1);
   const c = start.campaign as NonNullable<Station["campaign"]>;
   const opened = stepChapters({ ...start, campaign: { ...c, chapter: 4, milestonesMet: CHAPTERS[3]?.milestones.map((_, i) => i) ?? [] } });
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await importSave(page, opened, "ch5.json");
   const briefing = page.getByRole("dialog", { name: /^Chapter 5/ });
@@ -773,7 +773,7 @@ test("in chapter 5, the Escalation grounds a bloc's launch vehicles: the planner
 });
 
 test("a save with markup in it is refused, and nothing in it reaches the page (#189)", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   const file = JSON.parse(saveStation(createCampaign(7))) as { station: { campaign: Record<string, unknown> } };
   file.station.campaign.news = [{ tick: 0, text: '<img id="injected" src="x">Hello', change: 0 }];
@@ -1013,7 +1013,7 @@ test("zoomed right out, the station drawing holds no labels, and a long run does
 });
 
 test("the Money and Cargo pages draw only while they're open (#229)", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="10"]').click();
   // A few ticks with every window shut: the pages stay as they started, empty.

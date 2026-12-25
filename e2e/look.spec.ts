@@ -12,7 +12,7 @@ import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { damageLook } from "../src/view/damageLook";
 import { bounds, CELL } from "../src/view/geometry";
 import { hardware, network, palette, patchColours } from "../src/view/palette";
-import { expect, importSave, menu, test } from "./helpers";
+import { carryOn, expect, importSave, menu, newGame, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
 test.use({ look: "illustrated" });
@@ -118,8 +118,7 @@ test("Look, Earth detail and Always show names are kept in this browser across a
   await settings.locator("#look").selectOption("schematic");
   await expect(settings.getByLabel("Always show names")).not.toBeChecked();
   await settings.getByLabel("Always show names").check();
-  await page.reload();
-  await expect(page.locator("#view canvas")).toBeVisible();
+  await carryOn(page);
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const again = await menu(page);
   await expect(again.locator("#look")).toHaveValue("schematic");
@@ -151,7 +150,7 @@ test("a module's name shows when it's pointed at or selected, by mouse, keyboard
   const tapped = await phone.newPage();
   await tapped.addInitScript(() => localStorage.setItem("orbitwright.tour", "done"));
   await tapped.goto(page.url());
-  await tapped.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await newGame(tapped, "Sandbox");
   await expect(view(tapped)).toHaveAttribute("data-names", "");
   const finger = await screenPoint(tapped, 0, 0);
   await tapped.touchscreen.tap(finger.x, finger.y);

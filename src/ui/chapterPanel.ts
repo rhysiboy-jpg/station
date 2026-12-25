@@ -151,7 +151,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       const left = c.milestones.filter((m) => !m.met);
       const met = c.milestones.length - left.length;
       const show =
-        !complete && hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden && !document.body.classList.contains("starting");
+        !complete && hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden;
       card.hidden = !show;
       if (show) {
         // A step waiting for its event (#217) leaves the card showing what's left of the chapter.

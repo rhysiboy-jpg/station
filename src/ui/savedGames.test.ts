@@ -2,7 +2,7 @@
 // stopped half way as if the page had closed.
 import { afterEach, describe, expect, it } from "vitest";
 import { advance, createCampaign, createStation, saveStation, TICKS_PER_ORBIT, withMission, type Station } from "../sim";
-import { bringInFormerGames, deleteGame, earlierPoints, keepGame, latestRunning, openGame, renameGame, savedGames, type EarlierPoint } from "./savedGames";
+import { bringInFormerGames, deleteGame, earlierPoints, keepGame, openGame, renameGame, savedGames, type EarlierPoint } from "./savedGames";
 
 /** A browser's storage. `room` is how many characters it holds, keys included; `changes` how many more it takes before the page is gone. */
 function browser(kept: Record<string, string> = {}, limits: { room?: number; changes?: number; blocked?: boolean } = {}) {
@@ -97,19 +97,15 @@ describe("several saved games (#355)", () => {
     expect(savedGames().map((g) => g.id)).toEqual(["b"]);
   });
 
-  it("offers the latest still running to continue, passing over abandoned ones and any that can't be read", () => {
+  it("says which were abandoned, and which can't be read once opening one shows it", () => {
     const { store } = browser();
-    expect(latestRunning()).toBeUndefined();
-    keepGame("old", createCampaign(1), 1000);
     keepGame("running", createStation(), 2000);
     keepGame("broken", createCampaign(3), 3000);
     keepGame("abandoned", abandon(createCampaign(2)), 4000);
-    expect(latestRunning()?.id).toBe("broken");
     store.set("orbitwright.game.broken", "{}");
     expect(openGame("broken").ok).toBe(false);
-    expect(latestRunning()?.id).toBe("running");
+    expect(savedGames().map((g) => [g.id, g.abandoned, g.unreadable ?? false])).toEqual([["abandoned", true, false], ["broken", false, true], ["running", false, false]]);
     // Abandoned, it's still there to look at.
-    expect(savedGames()[0]).toMatchObject({ id: "abandoned", abandoned: true });
     expect(opened("abandoned").abandoned).toBe(true);
   });
 
@@ -294,7 +290,6 @@ describe("a browser with no room (#355)", () => {
     browser({}, { blocked: true });
     expect(keepGame("a", s)).toBe("blocked");
     expect(savedGames()).toEqual([]);
-    expect(latestRunning()).toBeUndefined();
     expect(earlierPoints("a")).toEqual([]);
     expect(openGame("a").ok).toBe(false);
     expect(() => deleteGame("a")).not.toThrow();

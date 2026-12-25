@@ -2,7 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { expect, importSave, load, menu, pressed, test } from "./helpers";
+import { carryOn, expect, importSave, load, menu, pressed, test } from "./helpers";
 import { newCrewDocked, sleepStudyRunning } from "./scenarios";
 
 const camera = (page: Page) => page.getByRole("dialog", { name: "Camera mode" });
@@ -263,7 +263,7 @@ test.describe("with Earth already behind the station", () => {
     // Asked of the whole browser: the game's come through a worker.
     const asked = new Set<string>();
     page.context().on("request", (r) => /\.(jpg|png)$/.test(new URL(r.url()).pathname) && asked.add(new URL(r.url()).pathname));
-    await page.reload();
+    await carryOn(page);
     const pictures = () => [...asked].sort();
     await expect.poll(() => pictures().length).toBeGreaterThanOrEqual(4);
     const before = pictures();
@@ -281,7 +281,7 @@ test("if its files can't be downloaded, the player is told and the game carries 
   await pressed(page, 3);
   // Back online, it opens once the page has reloaded: until then some browsers don't ask for it again.
   await page.unroute(/cameraView.*\.js/);
-  await page.reload();
+  await carryOn(page);
   await open(page);
 });
 
@@ -349,7 +349,7 @@ test.describe("on a touch screen", () => {
 });
 
 test.describe("in a campaign", () => {
-  test.use({ start: "start screen" });
+  test.use({ start: "title" });
   test("it opens, but not while something waits for an answer", async ({ page }) => {
     await load(page, sleepStudyRunning(10), "study.json");
     await open(page);

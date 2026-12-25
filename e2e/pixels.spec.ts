@@ -6,16 +6,16 @@ import {
   type Station,
 } from "../src/sim";
 import { palette } from "../src/view/palette";
-import { clickCell, closeBriefing, expect, load, test } from "./helpers";
+import { clickCell, closeBriefing, expect, load, newGame, test } from "./helpers";
 import { hex, near, pixelAt } from "./pixels";
 import { play } from "./scenarios";
 
-test.use({ start: "start screen" });
+test.use({ start: "title" });
 
 // Clearer ports (#66): checked by sampling pixels at the starting camera.
 
 test("in a campaign, docking ports are pink rings, and a hatch is drawn apart from a truss joint", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450); // keep the pointer off the station

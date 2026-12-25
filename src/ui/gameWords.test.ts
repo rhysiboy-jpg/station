@@ -11,6 +11,13 @@ describe("a saved game in words (#355)", () => {
     expect(gameWords(summaryOf({ ...createStation(), difficulty: "hard" }))).toBe("Sandbox · Hard · Orbit 1");
   });
 
+  it("says if it keeps one save, was abandoned or can't be read", () => {
+    const hard = summaryOf(createCampaign(1, "hard"));
+    expect(gameWords(hard)).toBe("Campaign · Hard · Chapter 1 · Orbit 1 · One save");
+    expect(gameWords({ ...summaryOf(createCampaign(1)), abandoned: true })).toBe("Campaign · Standard · Chapter 1 · Orbit 1 · Abandoned");
+    expect(gameWords({ ...summaryOf(createStation()), unreadable: true })).toBe("Sandbox · Standard · Orbit 1 · Can't be read");
+  });
+
   it("says when it was last played", () => {
     const now = Date.UTC(2026, 11, 25, 12);
     const ago = (minutes: number) => playedWords(now - minutes * 60_000, now);

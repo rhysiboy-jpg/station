@@ -115,6 +115,8 @@ export interface StationDrawOptions {
   travel?: "north" | "east" | "south" | "west";
   /** The Illustrated look (#268): modules drawn as hardware, with label plates. An overlay always shows the schematic. */
   look?: "illustrated" | "schematic";
+  /** A picture to look at, not to play by (#356): the Illustrated look without its badges, or how many are inside. */
+  portrait?: boolean;
 }
 
 /** Whether a drawing with these options shows modules as hardware: the Illustrated look, with no overlay on. */
@@ -489,7 +491,7 @@ function drawName(scene: Scene, hull: Hull): void {
     (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
     (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
   // The Illustrated look has a badge instead of a code (#330). It goes with what's flying in.
-  if (illustrated) {
+  if (illustrated && !options.portrait) {
     const spot = badgeSpot(module);
     const roof = roofBadge(module);
     const at = craft && berth ? along(berth, NAME_AT[craft.kind]) : scene.far ? roof : { x: spot.x + spot.w / 2, y: spot.y + spot.h / 2 };
@@ -518,7 +520,7 @@ function drawName(scene: Scene, hull: Hull): void {
     }
   }
   const people = crew?.crowded.find((c) => c.moduleId === module.id)?.people;
-  if (people !== undefined) last.push(() => craftOn.addChild(drawCrowd(people, craft && berth ? countSpot(berth, NAME_AT[craft.kind]) : undefined, box)));
+  if (people !== undefined && !options.portrait) last.push(() => craftOn.addChild(drawCrowd(people, craft && berth ? countSpot(berth, NAME_AT[craft.kind]) : undefined, box)));
 }
 
 /** What flies in to dock (#271), and how it moves. */
