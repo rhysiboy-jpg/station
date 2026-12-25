@@ -1,5 +1,6 @@
 // Camera mode (#342): the station in 3D, over the paused game.
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { expect, importSave, load, menu, pressed, test } from "./helpers";
 import { newCrewDocked, sleepStudyRunning } from "./scenarios";
@@ -54,7 +55,7 @@ test("it opens over the game, moves by mouse, keyboard and buttons, and leaves t
   for (const key of ["ArrowLeft", "ArrowUp", "d", "w", "-", "e"]) expect(await changes(page, () => page.keyboard.press(key)), key).toBe(true);
   for (const name of ["Look from further left", "Move up", "Zoom in", "Tilt left"]) expect(await changes(page, () => camera(page).getByRole("button", { name }).click()), name).toBe(true);
   // Reset goes back to the first picture.
-  await camera(page).getByRole("button", { name: /^Reset the camera/ }).click();
+  await camera(page).getByRole("button", { name: /^Reset view/ }).click();
   expect(await shot(page)).toBe(first);
 
   // The game's own keys and buttons rest while it's open.
@@ -76,7 +77,7 @@ test("the game pauses while it's open, and the earlier speed comes back", async 
   const at = await tick();
   await page.waitForTimeout(500);
   expect(await tick()).toBe(at);
-  await camera(page).getByRole("button", { name: /^Back to the game/ }).click();
+  await camera(page).getByRole("button", { name: /^Exit/ }).click();
   await pressed(page, 3);
   await expect.poll(tick).not.toBe(at);
 });
@@ -131,7 +132,7 @@ test("the stars can be made vivid, tuned, and made real again", async ({ page })
   const first = await shot(page);
   const real = await camera(page).getByLabel("Brightness").inputValue();
   expect(await changes(page, () => camera(page).getByRole("button", { name: "Vivid" }).click())).toBe(true);
-  for (const [name, value] of [["Brightness", "60"], ["Nebula", "40"], ["Its colour", "10"]] as const) {
+  for (const [name, value] of [["Brightness", "60"], ["Nebula", "40"], ["Colour", "10"]] as const) {
     expect(await changes(page, () => camera(page).getByLabel(name).fill(value)), name).toBe(true);
   }
   await camera(page).getByRole("button", { name: "Real" }).click();
@@ -191,6 +192,68 @@ test("astronauts are placed, moved, turned and removed by mouse, touch and keybo
   await expect(button("Add")).toBeDisabled();
   await page.keyboard.press("Escape");
   expect(await saved(page)).toBe(save);
+});
+
+test("the panel hides for the whole picture, and a click, a tap or a key brings it back", async ({ page }) => {
+  await open(page);
+  const panel = page.locator("#camera-panel");
+  const hide = () => page.keyboard.press("h");
+  await camera(page).getByRole("button", { name: /^Hide panel/ }).click();
+  await expect(panel).toBeHidden();
+  // Looking round doesn't bring it back, nor does a key held for the computer's own screenshots.
+  await page.mouse.move(400, 400);
+  await page.mouse.down();
+  await page.mouse.move(500, 420, { steps: 3 });
+  await page.mouse.up();
+  await page.keyboard.press("Shift");
+  await expect(panel).toBeHidden();
+  await page.mouse.click(400, 400);
+  await expect(panel).toBeVisible();
+  // Escape too, without leaving.
+  for (const key of ["Escape", "a"]) {
+    await hide();
+    await expect(panel).toBeHidden();
+    await page.keyboard.press(key);
+    await expect(panel).toBeVisible();
+  }
+  await hide();
+  await page.evaluate(() => (Element.prototype.setPointerCapture = () => {}));
+  for (const type of ["pointerdown", "pointerup"]) await page.locator("#camera-mode canvas").dispatchEvent(type, { pointerId: 7, pointerType: "touch", button: 0, clientX: 400, clientY: 400, bubbles: true });
+  await expect(panel).toBeVisible();
+});
+
+test.describe("on a sharp screen", () => {
+  test.use({ deviceScaleFactor: 3 });
+  test("the saved picture is what's on screen, without the panel, at full sharpness, named after the mission", async ({ page }) => {
+    await open(page);
+    const box = camera(page).getByLabel("Outlines");
+    expect(await changes(page, () => box.uncheck())).toBe(true);
+    // Chosen, so marked on screen, but not in the picture.
+    await page.keyboard.press("n");
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const [file] = await Promise.all([page.waitForEvent("download"), camera(page).getByRole("button", { name: "Save picture" }).click()]);
+    expect(file.suggestedFilename()).toMatch(/^[\p{L}\p{N}-]+-orbit-\d+\.png$/u);
+    const png = readFileSync(await file.path());
+    const { width, height } = page.viewportSize()!;
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([width * 3, height * 3]);
+    // The same as the screen with the panel hidden, give or take how each is made small enough to compare.
+    await page.keyboard.press("h");
+    await expect(page.locator("#camera-loading")).toBeHidden();
+    const screen = await page.screenshot();
+    const apart = await page.evaluate(async (pictures) => {
+      const [a, b] = await Promise.all(
+        pictures.map(async (data) => {
+          const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const g = Object.assign(document.createElement("canvas"), { width: 128, height: 80 }).getContext("2d")!;
+          g.imageSmoothingQuality = "high";
+          g.drawImage(image, 0, 0, 128, 80);
+          return g.getImageData(0, 0, 128, 80).data;
+        }),
+      );
+      return Math.max(...a!.map((n, i) => Math.abs(n - b![i]!)));
+    }, [png.toString("base64"), screen.toString("base64")]);
+    expect(apart).toBeLessThan(40);
+  });
 });
 
 test.describe("with Earth already behind the station", () => {

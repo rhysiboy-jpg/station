@@ -18,6 +18,8 @@ import { earthBelow, eyeOf, FIELD_OF_VIEW, type Viewpoint } from "./viewpoint";
 export interface CameraView {
   /** Shows the station from here, in this scene. Nothing is drawn between calls. */
   show(from: Viewpoint, scene: CameraScene): void;
+  /** The same picture as a file: at the screen's full sharpness, and without the mark round an astronaut. */
+  picture(from: Viewpoint, scene: CameraScene): Promise<Blob>;
   /** Fits the picture to the canvas's size on the page. */
   resize(): void;
   /** Resolves once Earth can be seen. */
@@ -41,7 +43,6 @@ const lookOf = (a: Astronaut): string => `${a.pose}:${a.striped}`;
 /** Throws if the browser can't draw in 3D. */
 export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbit: OrbitType, detail: EarthDetail): CameraView {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -53,7 +54,7 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
   const earth = buildEarth(earthBelow(plan), towards, orbit, detail);
   scene.add(earth.group);
   const camera = new THREE.PerspectiveCamera(FIELD_OF_VIEW, 1, 0.1, earth.reach * 1.5);
-  const sky = buildSky(earth.reach * 1.3, earth, renderer.getPixelRatio());
+  const sky = buildSky(earth.reach * 1.3, earth);
   scene.add(sky.group);
 
   const sun = new THREE.DirectionalLight(WHITE, 4);
@@ -76,13 +77,15 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
     });
   glows(built);
 
+  const lines = built.getObjectByName("outlines");
   const suits = materials();
   const figures = new Map<number, { look: string; group: THREE.Group }>();
-  let outside: Pick<CameraScene, "astronauts" | "chosen"> | null = null;
+  let outside: Pick<CameraScene, "astronauts" | "chosen" | "outlines"> | null = null;
   /** Puts the scene's astronauts outside. */
   const people = (now: CameraScene): void => {
-    if (outside?.astronauts === now.astronauts && outside.chosen === now.chosen) return;
+    if (outside?.astronauts === now.astronauts && outside.chosen === now.chosen && outside.outlines === now.outlines) return;
     outside = now;
+    if (lines) lines.visible = now.outlines;
     for (const [id, { look, group }] of figures) {
       if (now.astronauts.some((a) => a.id === id && lookOf(a) === look)) continue;
       // Their suits' materials are everyone's: only the shapes go.
@@ -104,7 +107,10 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
       group.position.set(a.at.x, a.at.y, a.at.z);
       group.rotation.set(-a.lean, a.round, -a.tip, "YXZ");
       const outline = group.getObjectByName("outlines");
-      if (outline instanceof THREE.Mesh) outline.material = a.id === now.chosen ? CHOSEN : INK;
+      if (outline instanceof THREE.Mesh) {
+        outline.material = a.id === now.chosen ? CHOSEN : INK;
+        outline.visible = now.outlines || a.id === now.chosen;
+      }
     }
     renderer.shadowMap.needsUpdate = true;
   };
@@ -133,6 +139,16 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
   let closed = false;
   let last: [Viewpoint, CameraScene] | null = null;
   renderer.shadowMap.autoUpdate = false;
+  /** Fits the drawing to the canvas on the page, with this many pixels to one of the page's. */
+  const fit = (ratio: number): void => {
+    const { clientWidth: w, clientHeight: h } = canvas;
+    if (closed || w === 0 || h === 0) return;
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(w, h, false);
+    sky.sharpen(ratio);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
   const view: CameraView = {
     show(from, now) {
       if (closed) return;
@@ -148,12 +164,18 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
       sky.around(camera, towards, now);
       renderer.render(scene, camera);
     },
+    picture(from, now) {
+      fit(window.devicePixelRatio || 1);
+      view.show(from, { ...now, chosen: null });
+      // Asked for before the browser clears what was just drawn.
+      const file = new Promise<Blob>((done, failed) => canvas.toBlob((blob) => (blob ? done(blob) : failed(new Error("The picture couldn't be made."))), "image/png"));
+      view.resize();
+      view.show(from, now);
+      return file;
+    },
     resize() {
-      const { clientWidth: w, clientHeight: h } = canvas;
-      if (closed || w === 0 || h === 0) return;
-      renderer.setSize(w, h, false);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      // Twice as sharp as the page is enough to look at while moving; a saved picture has all there is.
+      fit(Math.min(window.devicePixelRatio || 1, 2));
       if (last) view.show(...last);
     },
     earth: earth.loaded.then(() => {

@@ -26,6 +26,8 @@ export interface CameraScene {
   /** How far Earth has turned against the stars, in radians: the stars are where they'd really be over the place below. */
   sky: number;
   astronauts: Astronaut[];
+  /** The dark line round everything, as in the game: off for a more realistic look. */
+  outlines: boolean;
   /** The astronaut the controls are for, marked in the picture. */
   chosen: number | null;
 }
@@ -84,7 +86,7 @@ function here(station: Pick<Station, "orbit" | "tick">): CameraScene["earth"] {
 }
 
 /** The scene camera mode opens on: the station's real place and light. */
-export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station), stars: REAL_STARS, sky: skyAngle(station.orbit, station.tick / TICKS_PER_ORBIT), astronauts: [], chosen: null });
+export const firstScene = (station: Pick<Station, "orbit" | "tick">): CameraScene => ({ orbit: station.orbit, earth: here(station), place: "here", sun: sunNow(station), stars: REAL_STARS, sky: skyAngle(station.orbit, station.tick / TICKS_PER_ORBIT), astronauts: [], outlines: true, chosen: null });
 
 const DEGREE = Math.PI / 180;
 const between = (from: number, to: number, share: number) => from + (to - from) * share;

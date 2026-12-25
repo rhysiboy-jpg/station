@@ -8,6 +8,8 @@ import { brightnessOf, catalogueStars, GALACTIC_CENTRE, GALACTIC_POLE } from "./
 
 export interface CameraSky {
   group: THREE.Group;
+  /** Fits the stars to a picture with this many of its pixels to one of the page's. */
+  sharpen(ratio: number): void;
   /** Puts it round this camera, in this scene, with the sun this way. */
   around(camera: THREE.Camera, sun: THREE.Vector3, scene: CameraScene): void;
 }
@@ -143,8 +145,8 @@ export const local = ([x, y, z]: Vec3) => new THREE.Vector3(x, z, -y);
 /** How the sky is turned: against the stars, then with Earth, so that they're the stars over the place below. */
 export const skyTurn = (scene: CameraScene): THREE.Matrix4 => globeTurn(scene).multiply(new THREE.Matrix4().makeRotationY(-scene.sky));
 
-/** The sky, `far` off: beyond Earth, so that Earth hides what's behind it. `dot` is a star's size against a screen's pixel. */
-export function buildSky(far: number, { middle, radius }: Pick<CameraEarth, "middle" | "radius">, dot: number): CameraSky {
+/** The sky, `far` off: beyond Earth, so that Earth hides what's behind it. */
+export function buildSky(far: number, { middle, radius }: Pick<CameraEarth, "middle" | "radius">): CameraSky {
   const group = new THREE.Group();
   const air = { middle: { value: middle }, radius: { value: radius } };
   const add = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false } as const;
@@ -158,7 +160,8 @@ export function buildSky(far: number, { middle, radius }: Pick<CameraEarth, "mid
   points.setAttribute("colour", each(3, (i) => catalogue[i]!.colour));
   points.setAttribute("light", each(1, (i) => [brightnessOf(catalogue[i]!.magnitude)]));
   const bright = { value: 0 };
-  const stars = new THREE.Points(points, new THREE.ShaderMaterial({ ...add, uniforms: { ...air, bright, dot_: { value: dot } }, vertexShader: starVertex, fragmentShader: starFragment }));
+  const dot = { value: 1 };
+  const stars = new THREE.Points(points, new THREE.ShaderMaterial({ ...add, uniforms: { ...air, bright, dot_: dot }, vertexShader: starVertex, fragmentShader: starFragment }));
   const nebula = { value: 0 };
   const hue = { value: 0 };
   const heavens = new THREE.Mesh(
@@ -177,6 +180,7 @@ export function buildSky(far: number, { middle, radius }: Pick<CameraEarth, "mid
   group.add(turning, sunDisc);
   return {
     group,
+    sharpen: (ratio) => void (dot.value = ratio),
     around(camera, sun, scene) {
       group.position.copy(camera.position);
       sunDisc.position.copy(sun).multiplyScalar(far);

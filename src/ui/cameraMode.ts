@@ -1,12 +1,14 @@
 // Camera mode (#342): the player's station in 3D, to look round and take pictures of. This is its page: the
 // button that opens it, the panel, and the mouse, touch and keyboard. The game waits, paused, underneath, and
 // nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
-import type { Station } from "../sim";
+import { orbitOf, type Station } from "../sim";
 import { astronautAdded, astronautAt, astronautMoved, astronautRemoved, astronautSet, astronautTurned, MOST_ASTRONAUTS, POSES, type PoseId } from "../view/cameraAstronauts";
 import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
 import { earthTurned, firstScene, litFor, PLACES, REAL_STARS, starlight, VIVID_STARS, wentTo, type CameraScene, type Mood, type PlaceId } from "../view/cameraScene";
 import type { CameraView } from "../view/cameraView";
 import type { EarthDetail } from "../view/earthPictures";
+import { exportName } from "./missionPatch";
+import { download } from "./saves";
 import { firstView, lookedRound, moved, tilted, zoomed, type Viewpoint } from "../view/viewpoint";
 
 export interface CameraModeActions {
@@ -66,6 +68,7 @@ const TURNS: Record<string, Turn> = {
   "earth-down": (s, v) => earthTurned(s, 0, -EARTH_STEP, v.round),
   "stars-real": (s) => ({ ...s, stars: REAL_STARS }),
   "stars-vivid": (s) => ({ ...s, stars: VIVID_STARS }),
+  outlines: (s) => ({ ...s, outlines: !s.outlines }),
   "astronaut-add": (s, v, plan) => {
     const added = astronautAdded(s.astronauts, v, plan);
     return added ? { ...s, astronauts: added.all, chosen: added.id } : s;
@@ -106,9 +109,11 @@ const KEYS: Record<string, string> = {
   l: "earth-right",
   i: "earth-up",
   k: "earth-down",
+  o: "outlines",
   n: "astronaut-add",
   delete: "astronaut-remove",
   r: "reset",
+  h: "hide",
 };
 
 export function bindCameraMode(actions: CameraModeActions): CameraMode {
@@ -123,6 +128,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const pose = document.getElementById("camera-pose") as HTMLSelectElement;
   const stripes = document.getElementById("camera-stripes") as HTMLInputElement;
   const chosen = document.getElementById("camera-chosen") as HTMLElement;
+  const outlines = document.getElementById("camera-outlines") as HTMLInputElement;
   pose.append(...Object.entries(POSES).map(([id, { name }]) => new Option(name, id)));
   /** Each slider: what it shows of the scene, in whole numbers for the player, and what it changes. */
   const sliders: { id: string; shows(scene: CameraScene): number; sets(scene: CameraScene, n: number): CameraScene }[] = [
@@ -137,15 +143,19 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   place.options[place.options.length - 1]!.hidden = true;
   let open: { station: Station; plan: CameraPlan; at: Viewpoint; scene: CameraScene; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
   let frame = 0;
+  /** The panel is out of the way, for the whole picture. */
+  let bare = false;
+  let hint = 0;
   /** Each finger or button down on the picture: whether it moves the camera, not turns it, and the astronaut it has hold of. */
-  const pointers = new Map<number, { x: number; y: number; moves: boolean; holds?: number }>();
+  const pointers = new Map<number, { x: number; y: number; moves: boolean; holds?: number; still: boolean }>();
 
   /** Draws the picture once in the next frame, however many moves came since the last. */
   const draw = (): void => {
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      open?.view?.show(open.at, open.scene);
+      // Without the panel, nothing in the picture is marked either.
+      open?.view?.show(open.at, bare ? { ...open.scene, chosen: null } : open.scene);
     });
   };
   const go = (move: Move): void => {
@@ -157,6 +167,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   const settle = (scene: CameraScene): void => {
     place.value = scene.place ?? "";
     for (const { id, shows } of sliders) slider(id).value = String(Math.round(shows(scene)));
+    outlines.checked = scene.outlines;
     const now = scene.astronauts.find((a) => a.id === scene.chosen);
     chosen.hidden = !now;
     (panel.querySelector('[data-camera="astronaut-add"]') as HTMLButtonElement).disabled = scene.astronauts.length >= MOST_ASTRONAUTS;
@@ -174,12 +185,45 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   };
   /** Does what a button or key is for; false if it's for nothing. */
   const act = (id: string | undefined): boolean => {
-    if (id === "reset") go((_, plan) => firstView(plan, open?.station.orbit));
+    if (id === "hide") hide(true);
+    else if (id === "save") void save();
+    else if (id === "reset") go((_, plan) => firstView(plan, open?.station.orbit));
     else if (id && MOVES[id]) go(MOVES[id]);
     else if (id && TURNS[id]) turn(TURNS[id]);
     else return false;
     return true;
   };
+
+  /** Takes the panel away, or brings it back. */
+  function hide(away: boolean): void {
+    if (!open || bare === away) return;
+    bare = away;
+    panel.hidden = away;
+    clearTimeout(hint);
+    if (away) {
+      // Said for a moment, then gone from the picture too.
+      loading.textContent = "Click, tap or press a key to bring the panel back.";
+      loading.hidden = false;
+      hint = window.setTimeout(() => (loading.hidden = true), 2500);
+    } else {
+      if (layer.dataset.earth) loading.hidden = true;
+      (panel.querySelector('[data-camera="hide"]') as HTMLButtonElement).focus();
+    }
+    draw();
+  }
+
+  async function save(): Promise<void> {
+    if (!open?.view) return;
+    const { view, at, scene, station } = open;
+    try {
+      download(await view.picture(at, scene), exportName(station.mission, orbitOf(station).orbit, "png"));
+    } catch (error) {
+      console.error(error);
+      loading.textContent = "The picture couldn't be saved.";
+      loading.hidden = false;
+      hint = window.setTimeout(() => (loading.hidden = true), 5000);
+    }
+  }
 
   async function start(): Promise<void> {
     if (open) return;
@@ -212,7 +256,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
       loading.textContent = "Loading Earth…";
       await mine.view.earth;
       if (open !== mine) return;
-      loading.hidden = true;
+      if (!bare) loading.hidden = true;
       layer.dataset.earth = "ready";
     } catch (error) {
       console.error(error);
@@ -227,6 +271,8 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     open.view?.close();
     open.canvas.remove();
     open = null;
+    clearTimeout(hint);
+    bare = panel.hidden = false;
     pointers.clear();
     layer.hidden = true;
     for (const other of document.body.children) if (other instanceof HTMLElement) other.inert = false;
@@ -248,6 +294,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     if (station && place.value) turn((s, v) => wentTo(s, place.value as PlaceId | "here", station, v));
   });
 
+  outlines.addEventListener("change", () => turn(TURNS.outlines!));
   who.addEventListener("change", () => turn((s) => ({ ...s, chosen: Number(who.value) })));
   pose.addEventListener("change", () => turn(suitUp({ pose: pose.value as PoseId })));
   stripes.addEventListener("change", () => turn(suitUp({ striped: stripes.checked })));
@@ -261,6 +308,14 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
       if (!open) return;
       e.stopPropagation();
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (bare) {
+        // Not the keys a computer's own screenshots are taken with.
+        if (!["Shift", "Control", "Alt", "Meta", "PrintScreen"].includes(e.key)) {
+          e.preventDefault();
+          hide(false);
+        }
+        return;
+      }
       const key = e.key.toLowerCase();
       if (key === "escape") return close();
       // A list or a slider keeps its own keys.
@@ -279,16 +334,18 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     const { left, top, width, height } = canvas.getBoundingClientRect();
     const moves = e.button !== 0 || e.shiftKey;
     // A finger is wider than a pointer.
-    const held = moves || pointers.size > 0 ? undefined : astronautAt(scene.astronauts, (e.clientX - left - width / 2) / height, -(e.clientY - top - height / 2) / height, at, plan, (e.pointerType === "touch" ? 24 : 12) / height);
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moves, ...(held ? { holds: held.id } : {}) });
+    const held = bare || moves || pointers.size > 0 ? undefined : astronautAt(scene.astronauts, (e.clientX - left - width / 2) / height, -(e.clientY - top - height / 2) / height, at, plan, (e.pointerType === "touch" ? 24 : 12) / height);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, moves, still: true, ...(held ? { holds: held.id } : {}) });
     if (held) turn((s) => ({ ...s, chosen: held.id }));
   });
   layer.addEventListener("pointermove", (e) => {
     const was = pointers.get(e.pointerId);
     if (!was || !open) return;
     const height = open.canvas.clientHeight || 1;
-    const now = { ...was, x: e.clientX, y: e.clientY };
-    const [dx, dy] = [now.x - was.x, now.y - was.y];
+    const [dx, dy] = [e.clientX - was.x, e.clientY - was.y];
+    // A click wobbles a little.
+    if (was.still && Math.hypot(dx, dy) < 4) return;
+    const now = { ...was, x: e.clientX, y: e.clientY, still: false };
     pointers.set(e.pointerId, now);
     const other = [...pointers].find(([id]) => id !== e.pointerId)?.[1];
     if (other) {
@@ -306,7 +363,12 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     else if (was.moves) go((v, plan) => moved(v, -dx / height, dy / height, plan));
     else go((v, plan) => lookedRound(v, (-dx / height) * DRAG_ROUND, (dy / height) * DRAG_ROUND, plan));
   });
-  for (const over of ["pointerup", "pointercancel"] as const) layer.addEventListener(over, (e) => void pointers.delete(e.pointerId));
+  layer.addEventListener("pointerup", (e) => {
+    const was = pointers.get(e.pointerId);
+    pointers.delete(e.pointerId);
+    if (bare && was?.still) hide(false);
+  });
+  layer.addEventListener("pointercancel", (e) => void pointers.delete(e.pointerId));
   layer.addEventListener("contextmenu", (e) => onPicture(e) && e.preventDefault());
   layer.addEventListener(
     "wheel",

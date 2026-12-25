@@ -146,11 +146,11 @@ export function showMission(host: HTMLElement, mission: MissionPatch): void {
   host.replaceChildren(patch, Object.assign(document.createElement("span"), { className: "mission-name", textContent: mission.name }));
 }
 
-/** What a mission's exported file is called: its name in letters and digits, and the orbit. */
-export function exportName(mission: MissionPatch, orbit: number): string {
+/** What a mission's exported save, or a picture of it, is called: its name in letters and digits, and the orbit. */
+export function exportName(mission: MissionPatch, orbit: number, kind: "json" | "png" = "json"): string {
   const name = mission.name
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
-  return `${name || "orbitwright-station"}-orbit-${orbit}.json`;
+  return `${name || "orbitwright-station"}-orbit-${orbit}.${kind}`;
 }

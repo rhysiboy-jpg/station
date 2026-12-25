@@ -87,11 +87,15 @@ export function writeAutosave(station: Station): boolean {
 
 /** Downloads the station as a file. */
 export function exportStation(station: Station): void {
-  const blob = new Blob([saveStation(station)], { type: "application/json" });
+  download(new Blob([saveStation(station)], { type: "application/json" }), exportName(station.mission, orbitOf(station).orbit));
+}
+
+/** Gives the player a file, by this name. */
+export function download(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = exportName(station.mission, orbitOf(station).orbit);
+  link.download = name;
   document.body.append(link);
   link.click();
   link.remove();

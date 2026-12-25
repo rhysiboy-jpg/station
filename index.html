@@ -312,7 +312,7 @@
       <p class="camera-loading" id="camera-loading" role="status"></p>
       <div class="panel camera-panel" id="camera-panel">
         <h2 id="camera-title">Camera mode</h2>
-        <p class="small">Drag to look round. Right-drag, or drag with Shift, to move. Scroll to zoom. On a touch screen: one finger looks round, two move, zoom and tilt.</p>
+        <p class="small">Drag to look round, right-drag to move, scroll to zoom. By touch: one finger looks round, two move, zoom and tilt.</p>
         <div class="camera-moves" role="group" aria-label="Camera">
           <span>Look</span>
           <button type="button" data-camera="look-left" aria-label="Look from further left" title="Left arrow">←</button>
@@ -357,7 +357,7 @@
         </div>
         <label class="camera-choice">Brightness <input type="range" id="camera-stars" min="0" max="200" step="1"></label>
         <label class="camera-choice">Nebula <input type="range" id="camera-nebula" min="0" max="100" step="1"></label>
-        <label class="camera-choice">Its colour <input type="range" id="camera-hue" min="0" max="100" step="1"></label>
+        <label class="camera-choice">Colour <input type="range" id="camera-hue" min="0" max="100" step="1"></label>
         <h3>Astronauts</h3>
         <div class="camera-moods" role="group" aria-label="Astronauts">
           <button type="button" data-camera="astronaut-add" title="N. Up to six, for the picture only. Drag one to move them.">Add</button>
@@ -386,9 +386,12 @@
             <button type="button" data-camera="astronaut-tip-right" aria-label="Tip the astronaut right">↷</button>
           </div>
         </div>
-        <div class="list">
-          <button type="button" data-camera="reset">Reset the camera <kbd>R</kbd></button>
-          <button type="button" data-camera="close">Back to the game <kbd>Esc</kbd></button>
+        <div class="list camera-end">
+          <label class="camera-tick"><input type="checkbox" id="camera-outlines" checked> Outlines <kbd>O</kbd></label>
+          <button type="button" class="primary" data-camera="save">Save picture</button>
+          <button type="button" data-camera="hide">Hide panel <kbd>H</kbd></button>
+          <button type="button" data-camera="reset">Reset view <kbd>R</kbd></button>
+          <button type="button" data-camera="close">Exit <kbd>Esc</kbd></button>
         </div>
       </div>
     </section>
