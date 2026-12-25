@@ -79,7 +79,7 @@ import { LAUNCH_HOLDS, type HostRun } from "./hosting";
 import type { Job } from "./jobs";
 import type { LaunchOrder } from "./launches";
 import { holdFields, isHoldKind } from "./challenge";
-import { hardpointsOf } from "./equipment";
+import { hardpointsOf, lengthOnHardpoint, roomFor, withMount } from "./equipment";
 import { heldCells, type Rotation } from "./geometry";
 import { connectedToCore } from "./placement";
 import { touristsFor } from "./spaceport";
@@ -93,8 +93,9 @@ import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Fire, type Attachment, t
  *    nothing recorded as shed, which settles within a tick.
  * 4: adds `campaign` (older files load as sandbox stations).
  * 5: wide modules' ports are in line (#351). Modules in older files keep their former ports.
+ * 6: solar panels are three cells long (#352). In older files, one with no room for that stays a cell long.
  */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 const GAME = "orbitwright";
 
 type SavedStation = Omit<Station, "history">;
@@ -197,7 +198,7 @@ function readFile(file: unknown): Station {
     campaign,
     history: [],
   };
-  const current = withTouristShips(station);
+  const current = version < 6 ? withLongPieces(withTouristShips(station)) : withTouristShips(station);
   checkLayout(current);
   return current;
 }
@@ -243,6 +244,7 @@ function readModule(value: unknown, index: number, beforePortsInLine: boolean): 
     ...((beforePortsInLine && (moduleType as ModuleType).formerPorts) || (m.formerPorts !== undefined && flag(m.formerPorts, `modules.${index}.formerPorts`)) ? { formerPorts: true as const } : {}),
     slots: mounts("slots", moduleType.slots, "internal"),
     hardpoints: mounts("hardpoints", moduleType.hardpoints.length, "external"),
+    ...(m.shortened === undefined ? {} : { shortened: array(m.shortened, `modules.${index}.shortened`).map((v, i) => wholeNumber(v, `modules.${index}.shortened.${i}`)) }),
     crew: wholeNumber(m.crew, `modules.${index}.crew`),
     ...(m.attachment === undefined ? {} : { attachment: readAttachment(m.attachment, `modules.${index}.attachment`) }),
     // A Host contract's payload or visitors' spacecraft (#147); older saves have none.
@@ -273,6 +275,23 @@ function rotatingOut(station: Station): number {
   if (!c) return 0;
   const docking = c.deliveries.filter((d) => d.rotation).reduce((n, d) => n + (station.modules.find((m) => m.id === d.moduleId)?.crew ?? 0), 0);
   return docking + c.decisions.reduce((n, d) => n + (d.rotation?.crew ?? 0), 0);
+}
+
+/** Saves before pieces had a length (E2b, #352): each reaches as far as it does now if there's room, and is shortened if not. */
+function withLongPieces(station: Station): Station {
+  const long = station.modules.map((m) => m.hardpoints.flatMap((e, i) => (e && lengthOnHardpoint(m, i, e) > 1 ? [i] : [])));
+  let now: Station = { ...station, modules: station.modules.map((m, n) => (long[n]!.length > 0 ? { ...m, shortened: long[n]! } : m)) };
+  station.modules.forEach((old, n) => {
+    for (const index of long[n]!) {
+      const fitted = now.modules[n]!;
+      const mount = { kind: "hardpoint" as const, index };
+      const swap = (m: PlacedModule): Station => ({ ...now, modules: now.modules.map((x, i) => (i === n ? m : x)) });
+      const bare = withMount(fitted, mount, null);
+      const [, ...further] = roomFor(swap(bare), bare, index, old.hardpoints[index]!, true);
+      if (further.every((c) => c.inTheWay === null)) now = swap(withMount(bare, mount, old.hardpoints[index]!));
+    }
+  });
+  return now;
 }
 
 /** The layout must be one the game itself would have let you build. */

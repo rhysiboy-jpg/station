@@ -140,6 +140,18 @@ describe("fitting equipment", () => {
     expect(i.click?.command).toMatchObject({ type: "fit", mount: { kind: "hardpoint", index: free.index } });
   });
 
+  it("shows the three cells a solar panel needs, and says what's in the way before the click (#352)", () => {
+    const place = (module: "truss" | "corridor", x: number, y: number, rotation: 0 | 90) => ({ type: "place" as const, module, position: { x, y }, rotation });
+    const open = [place("truss", 1, 0, 90), place("truss", 0, -3, 0)].reduce((s, c) => ok(applyCommand(s, c)), createStation());
+    const at = (s: Station) => intentAt(s, { kind: "equip", equipment: "solar-panel" }, { x: 3, y: -1 }, 0, undefined);
+    expect(at(open).ghost).toMatchObject({ kind: "equipment", cells: [{ x: 3, y: -1, inTheWay: null }, { x: 3, y: -2, inTheWay: null }, { x: 3, y: -3, inTheWay: null }] });
+    expect(at(open).click?.command).toMatchObject({ type: "fit", moduleId: 2 });
+    const tight = at(ok(applyCommand(open, place("corridor", 1, -2, 90))));
+    expect(tight.ghost).toMatchObject({ kind: "equipment", cells: [{ inTheWay: null }, { inTheWay: "the corridor" }, { inTheWay: null }] });
+    expect(tight.hint).toEqual({ text: "The solar panel needs 3 clear cells straight out from its hardpoint: the corridor is in the way.", bad: true });
+    expect(tight.click).toBeUndefined();
+  });
+
   it("outside in the campaign, it queues a spacewalk, or the arm, and says how long", () => {
     const s = stocked({ antenna: 1 });
     const habitat = s.modules.find((m) => m.id === 3);

@@ -59,6 +59,7 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 - **Modules** are rectangles on a square grid (1x1 node, 1x3 corridor, 2x3 habitat and so on). Each has **ports** at fixed points on its edges, and two modules join only where their ports line up. The ports at a module's two ends are in line (#351, rule M12a), so modules joined end to end run straight; they used to be at opposite corners, which stepped every station sideways. A station built before then keeps the ports it had. The game and Camera mode draw one layout, so neither moves a module to look better than the other: a narrow module still joins a wide one half a cell off its middle, in both.
 - Inside, each module has **internal slots** for **equipment** (scrubbers, batteries, lab racks).
 - Outside, each module has **hardpoints** for external equipment (solar panels, radiators, antennas). A hardpoint is **blocked** if another module is attached on that face.
+- **Solar panels are three cells long** (#352, rule E2b), straight out from their hardpoint, in the game and in Camera mode. They used to fill one cell, several times too small for the power they make, and making them longer only in Camera mode would have shown a station the player hadn't built. The game shows the cells a panel needs before it's fitted, and what's in the way. So power now takes room, and a truss out in the open is worth more. A panel on an older station with no room to grow stays short, and still works.
 - **Truss** is unpressurised: it carries power, heat and data but not air or crew, and has many hardpoints. It's the cheap way to hang panels and radiators away from living space.
 
 ## Resources and networks
@@ -352,7 +353,7 @@ The Illustrated look was accurate but plain, and hard for a new player to read: 
 
 **Settled while building** (#328 to #341):
 
-- Equipment for hardpoints is bigger than its bracket and stays inside the one cell it takes up. A better version of a piece in a slot has a pale frame.
+- Equipment for hardpoints is bigger than its bracket and stays inside the cells it takes up (one, but for a solar panel: #352). A better version of a piece in a slot has a pale frame.
 - Crew shrink a little in the tightest one-cell rooms, so that a full crew still fits clear of everything. In the ring they rest in its beds.
 - A module's figure (OFFLINE, DOCKING) lies along the foot of its hull, and the number inside a crowded one over its top wall, so neither covers anyone. A hole never lands on a badge.
 - Wear dulls a piece's metal and never a radiator's glow. Smoke at its thickest still lets crew and equipment show. Warning rings are thicker from far out.

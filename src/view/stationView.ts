@@ -13,6 +13,9 @@ import {
   isSpacecraft,
   MODULE_TYPES,
   portsOf,
+  lengthOnHardpoint,
+  type PieceCell,
+  pieceProblem,
   spanPartner,
   type EquipmentType,
   type EquipmentTypeId,
@@ -90,8 +93,8 @@ export interface StationDrawOptions {
   selected?: number;
   /** A module pointed out from elsewhere (a contract's hold): ringed in the warning colour (#120). */
   pointedOut?: number;
-  /** Highlight free hardpoints (while an external equipment tool is chosen). */
-  showFreeHardpoints?: boolean;
+  /** The external equipment about to be fitted: the hardpoints it could go on are highlighted. */
+  fitting?: EquipmentTypeId;
   /** Mark ports and hardpoints in their colours in the Illustrated look (#334): while building, or choosing a docking port. Otherwise they're plain hatches and brackets. The schematic always marks them. */
   markPorts?: boolean;
   /** A network overlay: a tint and figure per module; modules off the network are drawn dimmed. */
@@ -159,7 +162,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
   // Far out nothing inside a module shows, nor its crew (#273): changes there draw nothing again.
   const far = detail === "far";
   return JSON.stringify([
-    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.formerPorts, far ? null : m.slots, m.hardpoints, m.attachment?.stage ?? null]),
+    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.formerPorts, far ? null : m.slots, m.hardpoints, m.shortened, m.attachment?.stage ?? null]),
     station.closedHatches,
     far ? station.damaged.filter((k) => !k.includes("s")) : station.damaged,
     station.burntOut,
@@ -167,7 +170,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     options.removing ?? null,
     options.selected ?? null,
     options.pointedOut ?? null,
-    options.showFreeHardpoints === true,
+    options.fitting ?? null,
     drawsIllustrated(options) && options.markPorts === true,
     options.travel ?? null,
     detail,
@@ -437,11 +440,11 @@ function drawHardpoints(scene: Scene, hull: Hull): void {
       if (illustrated) {
         const type: EquipmentType = EQUIPMENT_TYPES[hardpoint.equipment];
         const other = type.spans === 2 ? spanPartner(module, hardpoint.index) : undefined;
-        const hw = drawHardware(hardpoint, hardpoint.equipment, far, other === undefined ? undefined : hardpointsOf(station, module)[other], look?.grime[mountId(module.id, "hardpoint", hardpoint.index)]);
+        const hw = drawHardware(hardpoint, hardpoint.equipment, far, other === undefined ? undefined : hardpointsOf(station, module)[other], look?.grime[mountId(module.id, "hardpoint", hardpoint.index)], lengthOnHardpoint(module, hardpoint.index, hardpoint.equipment));
         piece = hw.g;
         dims(hw.night);
         live.push({ id: mountId(module.id, "hardpoint", hardpoint.index), show: hw.show });
-      } else piece = drawExternal(hardpoint, hardpoint.equipment);
+      } else piece = drawExternal(hardpoint, hardpoint.equipment, lengthOnHardpoint(module, hardpoint.index, hardpoint.equipment));
       craftOn.addChild(piece);
       // Damaged by debris (#158): dimmed, with a red cross until repaired.
       if (isDamaged(station, module.id, hardpoint.index)) {
@@ -451,10 +454,10 @@ function drawHardpoints(scene: Scene, hull: Hull): void {
     }
     // The second hardpoint of a piece across two holds that piece's other half: not blocked, taken.
     else if (drawing && module.hardpoints.some((e, i) => e !== null && (EQUIPMENT_TYPES[e] as EquipmentType).spans === 2 && spanPartner(module, i) === hardpoint.index)) continue;
-    else if (far && !options.showFreeHardpoints) continue;
-    else if (drawing && !options.markPorts && !options.showFreeHardpoints) craftOn.addChild(drawBracket(hardpoint));
-    else if (hardpoint.blocked || hardpoint.taken) craftOn.addChild(drawBlocked(hardpoint));
-    else craftOn.addChild(drawEmptyHardpoint(hardpoint, options.showFreeHardpoints === true));
+    else if (far && !options.fitting) continue;
+    else if (drawing && !options.markPorts && !options.fitting) craftOn.addChild(drawBracket(hardpoint));
+    else if (hardpoint.blocked || hardpoint.taken || (options.fitting && pieceProblem(station, module, hardpoint.index, options.fitting, true))) craftOn.addChild(drawBlocked(hardpoint));
+    else craftOn.addChild(drawEmptyHardpoint(hardpoint, options.fitting !== undefined));
   }
 }
 
@@ -697,11 +700,25 @@ export function drawApproaches(cells: readonly ApproachCell[]): Graphics {
   return g;
 }
 
-/** A preview of external equipment about to go on a hardpoint. */
-export function drawEquipmentGhost(hardpoint: PlacedPort, equipment: EquipmentTypeId): Container {
+/**
+ * A preview of external equipment about to go on a hardpoint. For a piece longer than a cell (#352) the cells it needs
+ * show too: green where they're clear, red and crossed out where something is in the way.
+ */
+export function drawEquipmentGhost(hardpoint: PlacedPort, equipment: EquipmentTypeId, cells: readonly PieceCell[] = []): Container {
   const layer = new Container();
-  layer.alpha = 0.6;
-  layer.addChild(drawExternal(hardpoint, equipment));
+  const piece = drawExternal(hardpoint, equipment);
+  piece.alpha = 0.6;
+  layer.addChild(piece);
+  if (cells.length > 1) {
+    const g = new Graphics();
+    for (const { x, y, inTheWay } of cells) {
+      const colour = inTheWay ? palette.invalid : palette.valid;
+      const [left, top, size] = [x * CELL + 3, y * CELL + 3, CELL - 6];
+      g.rect(left, top, size, size).fill({ color: colour, alpha: inTheWay ? 0.28 : 0.1 }).stroke({ width: 2, color: colour, alpha: 0.95 });
+      if (inTheWay) g.moveTo(left + 8, top + 8).lineTo(left + size - 8, top + size - 8).moveTo(left + size - 8, top + 8).lineTo(left + 8, top + size - 8).stroke({ width: 2.5, color: colour });
+    }
+    layer.addChild(g);
+  }
   return layer;
 }
 
@@ -1108,7 +1125,7 @@ function drawTravelArrow(station: Station, side: "north" | "east" | "south" | "w
   return g;
 }
 
-function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphics {
+function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId, length = (EQUIPMENT_TYPES[equipment] as EquipmentType).length ?? 1): Graphics {
   const g = new Graphics();
   const { colour, shape } = equipmentLook(equipment);
   const f = edgeFrame(hardpoint);
@@ -1116,10 +1133,13 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId): Graphi
   g.poly(mount).fill({ color: palette.trussOutline });
 
   if (shape === "panel") {
-    const panel = outwardRect(hardpoint, 6, CELL * 0.62, CELL * 0.8);
+    // A long one runs to just inside its last cell, so the room it takes can be seen.
+    const deep = length > 1 ? CELL * length - 9 : CELL * 0.62;
+    const panel = outwardRect(hardpoint, 6, deep, CELL * 0.8);
     g.poly(panel).fill({ color: colour }).stroke({ width: 1, color: 0x9cc3ff });
-    for (const t of [0.25, 0.5, 0.75]) {
-      const a = outwardRect(hardpoint, 6 + CELL * 0.62 * t, 0, CELL * 0.8);
+    const rows = 4 * length;
+    for (let i = 1; i < rows; i++) {
+      const a = outwardRect(hardpoint, 6 + (deep * i) / rows, 0, CELL * 0.8);
       g.moveTo(a[0] as number, a[1] as number).lineTo(a[6] as number, a[7] as number);
     }
     g.stroke({ width: 1, color: 0x9cc3ff, alpha: 0.6 });

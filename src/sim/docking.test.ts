@@ -567,17 +567,18 @@ describe("docking where equipment hangs", () => {
 
   it("can't take two installs into one cell, and an install whose cell was taken goes back to the hold", () => {
     // A second truss east of the first: its west hardpoint at (2, -1) faces the same cell, (1, -1).
-    const base = withPanel(createCampaign(1));
+    const start = createCampaign(1);
+    const base: Station = { ...start, campaign: { ...campaign(start), cargo: { ...campaign(start).cargo, equipment: { radiator: 2 } } } };
     const second = { ...(base.modules[1] as Station["modules"][number]), id: 9, position: { x: 2, y: -3 }, hardpoints: [null, null, null, null] };
     const twin: Station = { ...base, modules: [...base.modules, second], nextModuleId: 10 };
-    const queued = run(twin, panelInstall);
-    expect(applyCommand(queued, { type: "queue-install", moduleId: 9, equipment: "solar-panel", mount: { kind: "hardpoint", index: 3 } })).toMatchObject({ ok: false, reason: "blocked" });
+    const queued = run(twin, { ...panelInstall, equipment: "radiator" } as Command);
+    expect(applyCommand(queued, { type: "queue-install", moduleId: 9, equipment: "radiator", mount: { kind: "hardpoint", index: 3 } })).toMatchObject({ ok: false, reason: "blocked" });
 
     // As an older save might have it: the cell filled after the install was queued.
-    const taken = { ...queued, modules: queued.modules.map((m) => (m.id === 9 ? { ...m, hardpoints: [null, null, null, "solar-panel" as const] } : m)) };
+    const taken = { ...queued, modules: queued.modules.map((m) => (m.id === 9 ? { ...m, hardpoints: [null, null, null, "radiator" as const] } : m)) };
     const done = advance(taken, (campaign(taken).jobs[0]?.duration ?? 0) * 4 + 10);
     expect(done.modules.find((m) => m.id === 2)?.hardpoints[2]).toBeNull();
-    expect(campaign(done).cargo.equipment["solar-panel"]).toBe(2);
+    expect(campaign(done).cargo.equipment["radiator"]).toBe(2);
     expect(campaign(done).news.at(-1)?.text).toMatch(/back in the hold/);
   });
 });

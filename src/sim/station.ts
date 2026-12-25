@@ -21,6 +21,11 @@ export interface PlacedModule extends Placement {
   slots: (EquipmentTypeId | null)[];
   /** Equipment on each hardpoint, in the module type's hardpoint order. */
   hardpoints: (EquipmentTypeId | null)[];
+  /**
+   * Hardpoints whose piece takes only the cell it faces, though its type is longer (E2b): fitted before pieces had a
+   * length (#352), where there was no room for it. Absent if there are none.
+   */
+  shortened?: number[];
   /** Crew assigned here. A build choice, so it lives with the layout and undoes with it. */
   crew: number;
   /** Absent once fully joined. */

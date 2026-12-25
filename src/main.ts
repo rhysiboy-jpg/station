@@ -625,12 +625,12 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
   /** How the station is drawn now: what's picked out on it, its warnings and its overlay. */
   const drawOptions = (): StationDrawOptions => {
     const hovered = hover ? moduleAt(hover) : undefined;
-    const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
+    const fitting = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external" ? tool.equipment : undefined;
     return {
       removing: tool?.kind === "remove" ? hovered?.id : undefined,
       selected: selectedId ?? undefined,
       pointedOut: pointedOut ?? undefined,
-      showFreeHardpoints: external,
+      fitting,
       markPorts: (tool !== null && tool.kind !== "remove") || dockPopup.isOpen(),
       overlay: overlay ? overlayFor(overlay, station) : undefined,
       status: failureOf(station).modules,
@@ -715,12 +715,12 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
     const outside = tool?.kind === "place" || tool?.kind === "dock" || (tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external");
     const approaches = outside || dockPopup.isOpen() ? approachPreview(station, placing) : [];
     // A piece pointed into one is what's in its way.
-    if (tool?.kind === "equip" && intent.hint?.bad) for (const c of approaches) if (c.x === hover?.x && c.y === hover?.y) c.obstructed = true;
+    if (tool?.kind === "equip" && intent.hint?.bad) for (const c of approaches) if ((c.x === hover?.x && c.y === hover?.y) || (ghost?.kind === "equipment" && ghost.cells.some((g) => g.x === c.x && g.y === c.y))) c.obstructed = true;
     if (approaches.length > 0) top.addChild(drawApproaches(approaches));
     // For tests: how many cells of approach show, and how many of them are obstructed.
     view.dataset.approach = `${approaches.length}:${approaches.filter((c) => c.obstructed).length}`;
     if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
-    else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
+    else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment, ghost.cells));
     else if (ghost?.kind === "outline") top.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));
     if (intent.hint) hint(intent.hint.text, intent.hint.bad ?? false);
     else if (!tool) hint("");

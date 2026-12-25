@@ -152,9 +152,11 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
     const station = run(
       createStation(),
       ...core,
+      // A second truss (5): the lab's radiator hangs where a third panel on the first would reach.
+      place("truss", 4, 0, 90),
       outside(2, 0, "solar-panel"),
       outside(2, 1, "solar-panel"),
-      outside(2, 3, "solar-panel"),
+      outside(5, 1, "solar-panel"),
       outside(4, 0, "radiator"),
       outside(4, 1, "radiator"),
       outside(3, 1, "radiator"),
@@ -198,7 +200,7 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
   });
 
   it("station keeping: 6 crew and 8 racks, power and cooling spread so no connection is the limit", () => {
-    // Core (1); truss (2) east with three solar panels; habitat (3) south; lab (4)
+    // Core (1); truss (2) east and another (9) beyond it, with three solar panels; habitat (3) south; lab (4)
     // north; life support module (5) below the habitat and a second habitat (6)
     // below that, with two solar panels; a corridor (7) west to a second lab (8).
     // Radiators sit where the heat is: two on each lab, two on life support. The
@@ -215,9 +217,10 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
       place("habitat", 0, 6),
       place("corridor", -3, 0, 90),
       place("lab", -5, 0, 90),
-      outside(2, 0, "solar-panel"),
+      place("truss", 4, 0, 90),
       outside(2, 1, "solar-panel"),
-      outside(2, 3, "solar-panel"),
+      outside(9, 0, "solar-panel"),
+      outside(9, 1, "solar-panel"),
       outside(6, 0, "solar-panel"),
       outside(6, 1, "solar-panel"),
       // Sunlight right where four batteries sit, so charging isn't held up by connections.

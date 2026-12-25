@@ -3,7 +3,7 @@
 // (cameraView.ts) only reads it. It reads the station and never changes it.
 //
 // One unit is one grid cell. x runs across the grid and z down it, as on the screen; y is up, away from Earth.
-import { connectionsOf, footprintOf, hardpointsOf, isSpacecraft, MODULE_TYPES, opposite, outward, portsOf, spanPartner, type EquipmentType, EQUIPMENT_TYPES, type EquipmentTypeId, type MissionPatch, type ModuleType, type ModuleTypeId, type PlacedPort, type Rotation, type Side, type Station } from "../sim";
+import { connectionsOf, footprintOf, hardpointsOf, isSpacecraft, lengthOnHardpoint, MODULE_TYPES, opposite, outward, portsOf, spanPartner, type EquipmentType, EQUIPMENT_TYPES, type EquipmentTypeId, type MissionPatch, type ModuleType, type ModuleTypeId, type PlacedPort, type Rotation, type Side, type Station } from "../sim";
 import { hardwareLook, type HardwareLook } from "./equipmentLook";
 import { equipmentStates, mountId } from "./equipmentState";
 import { moduleLook, type Silhouette } from "./moduleLook";
@@ -40,6 +40,8 @@ export interface EquipmentPart {
   type: EquipmentTypeId;
   look: HardwareLook;
   at: EdgePart;
+  /** How many cells out it reaches (#352): as long as the game draws it. */
+  length: number;
   /** The other hardpoint of a piece across two. */
   partner?: EdgePart;
   /** A solar panel's lean from flat, in radians, as it turns to the sun: 0 when it's flat, and never quite on edge. */
@@ -113,7 +115,7 @@ export function cameraPlan(station: Station): CameraPlan {
       const other = (EQUIPMENT_TYPES[h.equipment] as EquipmentType).spans === 2 ? spanPartner(m, h.index) : undefined;
       const id = mountId(m.id, "hardpoint", h.index);
       const state = states[id];
-      return [{ id, type: h.equipment, look: hardwareLook(h.equipment), at: edgeOf(h), ...(other === undefined ? {} : { partner: edgeOf(places[other]!) }), lean: Math.acos(state?.panel?.face ?? 1), glow: state?.glow ?? 0 }];
+      return [{ id, type: h.equipment, look: hardwareLook(h.equipment), at: edgeOf(h), length: lengthOnHardpoint(m, h.index, h.equipment), ...(other === undefined ? {} : { partner: edgeOf(places[other]!) }), lean: Math.acos(state?.panel?.face ?? 1), glow: state?.glow ?? 0 }];
     });
   });
 
@@ -137,8 +139,10 @@ export function cameraPlan(station: Station): CameraPlan {
 }
 
 /** The middles of the cells a piece of equipment takes up. */
-export const equipmentCells = (e: Pick<EquipmentPart, "at" | "partner">): { x: number; z: number }[] =>
-  [e.at, ...(e.partner ? [e.partner] : [])].map(({ x, z, side }) => ({ x: x + outward(side)[0] / 2, z: z + outward(side)[1] / 2 }));
+export const equipmentCells = (e: Pick<EquipmentPart, "at" | "partner" | "length">): { x: number; z: number }[] => {
+  const out = ({ x, z, side }: EdgePart, i: number) => ({ x: x + outward(side)[0] * (i + 0.5), z: z + outward(side)[1] * (i + 0.5) });
+  return [...Array.from({ length: e.length }, (_, i) => out(e.at, i)), ...(e.partner ? [out(e.partner, 0)] : [])];
+};
 
 /** Which of the station's own hulls carries the Mission patch: its biggest, and of those the first. */
 function patchedHull(station: Station): number | undefined {

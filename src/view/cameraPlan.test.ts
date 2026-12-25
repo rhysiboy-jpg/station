@@ -1,7 +1,7 @@
 // Camera mode's plan (#342): every module once, in its place and turned the right way.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { connectionsOf, createCampaign, createStation, EQUIPMENT_TYPES, footprintOf, hardpointsOf, isSpacecraft, loadStation, MODULE_TYPES, newModule, outward, portsOf, spanPartner, type ModuleTypeId, type PlacedPort, type Rotation, type Station } from "../sim";
+import { cellsOfPiece, connectionsOf, createCampaign, createStation, EQUIPMENT_TYPES, footprintOf, isSpacecraft, lengthOnHardpoint, loadStation, MODULE_TYPES, newModule, outward, portsOf, type ModuleTypeId, type PlacedPort, type Rotation, type Station } from "../sim";
 import { cameraPlan, equipmentCells, footprintSpan } from "./cameraPlan";
 import { panelState } from "./equipmentLook";
 import { equipmentStates, mountId } from "./equipmentState";
@@ -107,8 +107,9 @@ describe("camera mode's plan (#342)", () => {
     expect(plan.equipment.map(({ id, type }) => ({ id, type }))).toEqual(fitted.map(({ id, type }) => ({ id, type })));
     fitted.forEach(({ type, m, i }, n) => {
       const spans = "spans" in EQUIPMENT_TYPES[type];
-      const faces = [i, ...(spans ? [spanPartner(m, i)!] : [])].map((at) => hardpointsOf(station, m)[at]!);
-      expect(equipmentCells(plan.equipment[n]!)).toEqual(faces.map(({ x, y, side }) => ({ x: x + 0.5 + outward(side)[0], z: y + 0.5 + outward(side)[1] })));
+      const cells = cellsOfPiece(m, i, type);
+      expect(cells).toHaveLength(spans ? 2 : lengthOnHardpoint(m, i, type));
+      expect(equipmentCells(plan.equipment[n]!)).toEqual(cells.map(({ x, y }) => ({ x: x + 0.5, z: y + 0.5 })));
     });
   });
 

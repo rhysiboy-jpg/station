@@ -5,8 +5,8 @@
 import { spinUpProgress } from "./centrifuge";
 import { isDamaged } from "./debris";
 import { BATTERY_FLOORS, DOCKING_TICKS, EQUIPMENT_TYPES, HANDOVER_TICKS, MODULE_TYPES, NOMINAL_TEMPERATURE, ORBITS, type EquipmentType, type Priority } from "./content";
-import { hardpointsOf } from "./equipment";
-import { facingCell, portsOf, type GridCell } from "./geometry";
+import { cellsOfPiece, hardpointsOf } from "./equipment";
+import { portsOf, type GridCell } from "./geometry";
 import { APPROACH_CELLS, moduleOn } from "./approach";
 import { lifeSupportOf } from "./lifeSupport";
 import { cutOffFromAirOf } from "./networks";
@@ -154,7 +154,7 @@ export function partReadout(station: Station, cell: GridCell, side?: Side): Part
   }
 
   for (const m of station.modules) {
-    const hardpoint = hardpointsOf(station, m).find((h) => h.equipment && at(facingCell(h)));
+    const hardpoint = hardpointsOf(station, m).find((h) => h.equipment && cellsOfPiece(m, h.index, h.equipment).some(at));
     if (!hardpoint?.equipment) continue;
     const type: EquipmentType = EQUIPMENT_TYPES[hardpoint.equipment];
     const running = powerOf(station).modules[m.id]?.running.hardpoints[hardpoint.index] ?? false;

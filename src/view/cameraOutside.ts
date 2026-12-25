@@ -60,7 +60,7 @@ function plate(points: [number, number][], thick: number): THREE.BufferGeometry 
   return shape;
 }
 
-/** Where a piece starts and ends, out from the outline, as hardwareView.ts has them. */
+/** Where a piece a cell long starts and ends, out from the outline, as hardwareView.ts has them. */
 const NEAR = px(9);
 const FAR = px(51);
 const LONG = FAR - NEAR;
@@ -78,21 +78,26 @@ function solarPanel(kit: Kit, mat: Materials, e: EquipmentPart): void {
   // It turns about its mast, leaning to the sun's side.
   const lean = about("y", e.at.side === "north" || e.at.side === "east" ? e.lean : -e.lean);
   const place = (...at: THREE.Matrix4[]) => chain(lean, ...at);
+  // As many cells long as it takes up (#352).
+  const end = FAR + e.length - 1;
+  const long = end - NEAR;
+  const middle = (NEAR + end) / 2;
   if (e.look.style === "roll-out") {
     // Two blankets unrolled from a drum at the mast, a boom between them.
     for (const side of [-1, 1]) {
       const at = side * px(12.3);
-      kit.put(box(px(18), LONG, 0.014), back, place(move(at, MIDDLE, -0.004)), 0.01);
-      kit.put(new THREE.PlaneGeometry(px(17.4), LONG - 0.02), mat.cells(3, 8), place(move(at, MIDDLE, 0.006)), 0);
+      kit.put(box(px(18), long, 0.014), back, place(move(at, middle, -0.004)), 0.01);
+      kit.put(new THREE.PlaneGeometry(px(17.4), long - 0.02), mat.cells(3, 8 * e.length), place(move(at, middle, 0.006)), 0);
     }
-    kit.put(cylinder(px(1.6), px(1.6), LONG, 12), frame, place(move(0, MIDDLE, 0)), 0.008);
-    for (const [y, r] of [[NEAR, 3], [FAR, 1.8]] as const) kit.put(cylinder(px(r), px(r), px(45), 20), frame, place(move(0, y, 0), about("z", PI / 2)), 0.01);
+    kit.put(cylinder(px(1.6), px(1.6), long, 12), frame, place(move(0, middle, 0)), 0.008);
+    for (const [y, r] of [[NEAR, 3], [end, 1.8]] as const) kit.put(cylinder(px(r), px(r), px(45), 20), frame, place(move(0, y, 0), about("z", PI / 2)), 0.01);
     return;
   }
-  // Four rows of two in a pale frame.
-  kit.put(box(px(44), LONG, 0.045), frame, place(move(0, MIDDLE, 0)), 0.012);
-  const deep = (LONG - px(2.4)) / 4;
-  for (let i = 0; i < 4; i++)
+  // Four rows of two to a cell of the grid, in a pale frame.
+  const rows = 4 * e.length;
+  kit.put(box(px(44), long, 0.045), frame, place(move(0, middle, 0)), 0.012);
+  const deep = (long - px(2.4)) / rows;
+  for (let i = 0; i < rows; i++)
     for (const side of [-1, 1]) {
       const [w, h] = [px(19.4), deep - px(1.6)];
       const at = place(move(side * px(10.7), NEAR + px(1.2) + deep * (i + 0.5), 0));

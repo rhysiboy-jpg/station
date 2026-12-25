@@ -235,4 +235,4 @@ export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRol
 export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";
 export { envelopePreview, hubOf, ringWorking, spinEnvelope, spinningUp, spinUpProgress, workingRings } from "./centrifuge";
-export { onFlank, spanPartner, wideIdleReason, wideMountProblem } from "./equipment";
+export { cellsOfPiece, lengthOnHardpoint, onFlank, pieceProblem, roomFor, type PieceCell, spanPartner, wideIdleReason, wideMountProblem } from "./equipment";

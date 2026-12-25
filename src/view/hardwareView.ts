@@ -2,10 +2,10 @@
 // #333): big enough to fill most of the cell it takes up, with a dark outline
 // and a shadow, and each a different shape.
 import { Graphics } from "pixi.js";
-import { EQUIPMENT_TYPES, type EquipmentTypeId, type PlacedPort } from "../sim";
+import { EQUIPMENT_TYPES, type EquipmentType, type EquipmentTypeId, type PlacedPort } from "../sim";
 import { grimeTint, multiply } from "./damageLook";
 import { hardwareLook, type EquipmentState } from "./equipmentLook";
-import { edgeFrame, outwardRect } from "./geometry";
+import { CELL, edgeFrame, outwardRect } from "./geometry";
 import { nightTint } from "./moduleView";
 import { blend, hardware } from "./palette";
 import { disc } from "./shapes";
@@ -20,7 +20,7 @@ export interface HardwareDrawing {
 const INK = hardware.ink;
 const EDGE = { width: 1.1, color: INK, join: "bevel" } as const;
 const FINE = { width: 0.7, color: INK, join: "bevel" } as const;
-/** Where a piece starts and ends, out from the hull: just inside the cell it takes up, which runs from 6 to 54. */
+/** Where a piece a cell long starts and ends, out from the hull: just inside the cell it takes up, which runs from 6 to 54. */
 const NEAR = 9;
 const FAR = 51;
 /** Where its shadow falls on what's under it. */
@@ -30,9 +30,9 @@ const SHADOW = [1.5, 2.5] as const;
  * A piece outside a module: solar cells on a mast that turns them to the sun,
  * white radiator panels that glow with the heat they dump, a dish or a flat
  * array, or shield tiles; `grime` is how worn it looks, 0 to 1. A piece across two hardpoints stands at its own,
- * with a box at its `partner`. From `far` out, fine lines are left off (#273).
+ * with a box at its `partner`; one longer than a cell reaches `length` cells out (#352). From `far` out, fine lines are left off (#273).
  */
-export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort, grime = 0): HardwareDrawing {
+export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, far = false, partner?: PlacedPort, grime = 0, length = (EQUIPMENT_TYPES[equipment] as EquipmentType).length ?? 1): HardwareDrawing {
   const g = new Graphics();
   g.label = EQUIPMENT_TYPES[equipment].name;
   const look = hardwareLook(equipment);
@@ -65,6 +65,7 @@ export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, 
     art.tint = worn;
     g.addChild(art);
     mount(NEAR + 1);
+    const end = FAR + (length - 1) * CELL;
     let shown = "";
     const draw = (face: number, lit: number) => {
       const key = `${Math.round(face * 40)}:${Math.round(lit * 40)}`;
@@ -79,21 +80,21 @@ export function drawHardware(hardpoint: PlacedPort, equipment: EquipmentTypeId, 
         for (const side of [-1, 1]) {
           const mid = side * span * 0.28;
           const [a, b] = [mid - wide / 2, mid + wide / 2];
-          shadowed(art, [...spot(hardpoint, NEAR, a), ...spot(hardpoint, FAR, a), ...spot(hardpoint, FAR, b), ...spot(hardpoint, NEAR, b)]).fill(cells).stroke(EDGE);
-          if (!far) for (let d = NEAR + 6; d < FAR - 2; d += 5) line(art, [d, a], [d, b]);
+          shadowed(art, [...spot(hardpoint, NEAR, a), ...spot(hardpoint, end, a), ...spot(hardpoint, end, b), ...spot(hardpoint, NEAR, b)]).fill(cells).stroke(EDGE);
+          if (!far) for (let d = NEAR + 6; d < end - 2; d += 5) line(art, [d, a], [d, b]);
           if (!far) art.stroke({ width: 0.8, color: look.trim, alpha: 0.6 });
         }
-        line(art, [NEAR, 0], [FAR, 0]).stroke({ width: 2, color: look.trim });
+        line(art, [NEAR, 0], [end, 0]).stroke({ width: 2, color: look.trim });
         for (const [width, colour] of [[5, INK], [3.2, look.trim]] as const) {
-          for (const d of [NEAR + 0.5, FAR]) line(art, [d, -span / 2], [d, span / 2]);
+          for (const d of [NEAR + 0.5, end]) line(art, [d, -span / 2], [d, span / 2]);
           art.stroke({ width, color: colour });
         }
         return;
       }
-      // Cells in a pale frame, four rows of two: they close up as it turns edge-on.
-      shadowed(art, outwardRect(hardpoint, NEAR, FAR - NEAR, span)).fill(look.trim).stroke(EDGE);
-      const rows = far ? 1 : 4;
-      const deep = (FAR - NEAR - 2.4) / rows;
+      // Cells in a pale frame, four rows of two to a cell of the grid: they close up as it turns edge-on.
+      shadowed(art, outwardRect(hardpoint, NEAR, end - NEAR, span)).fill(look.trim).stroke(EDGE);
+      const rows = far ? 1 : 4 * length;
+      const deep = (end - NEAR - 2.4) / rows;
       const [a, b] = [0.8, Math.max(1, span / 2 - 2)];
       for (let i = 0; i < rows; i++)
         for (const side of [-1, 1]) {

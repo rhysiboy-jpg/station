@@ -92,6 +92,26 @@ test("placing something can be cancelled: the Cancel button, Esc, or a right-cli
   await expect(chip).toBeHidden();
 });
 
+test("a solar panel needs three clear cells, and says what's in the way when it hasn't got them (#352)", async ({ page }) => {
+  await page.getByRole("button", { name: /^Habitat/ }).click();
+  await clickCell(page, 0, 2);
+  await page.getByRole("button", { name: /^Truss segment/ }).click();
+  await page.keyboard.press("r");
+  await clickCell(page, 2, 0);
+  // The truss's far hardpoint, facing down: clear all the way.
+  await page.getByRole("button", { name: /^Solar panel/ }).click();
+  await clickCell(page, 3, 1);
+  await page.keyboard.press("Escape");
+  for (const y of [1, 2, 3]) {
+    await pointAt(page, 3, y);
+    await expect(page.locator("#readout")).toContainText("Solar panel");
+  }
+  // One on the habitat would run into it.
+  await page.getByRole("button", { name: /^Solar panel/ }).click();
+  await pointAt(page, 2, 2);
+  await expect(page.locator("#message")).toContainText("needs 3 clear cells straight out from its hardpoint: the solar panel there is in the way");
+});
+
 // The docking node and escape vehicle in the sandbox (#72).
 
 test("in the sandbox, a docking node and an escape vehicle at its docking port", async ({ page }) => {

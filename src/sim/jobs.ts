@@ -11,7 +11,7 @@ import { CREW_ROLES, EQUIPMENT_TYPES, FATIGUE, FIRE, type EquipmentType, isSpace
 import { isDamaged } from "./debris";
 import { heldPieces, putPiece, takePiece } from "./hold";
 import type { CargoHold } from "./campaign";
-import { equipmentName, hardpointFacing, hardpointsOf, mountKey, spanPartner, SPIN_ENVELOPE_HARDPOINT, wideMountProblem, type MountRef } from "./equipment";
+import { cellsOfPiece, equipmentName, hardpointFacing, hardpointsOf, lengthProblem, mountKey, spanPartner, SPIN_ENVELOPE_HARDPOINT, wideMountProblem, type MountRef } from "./equipment";
 import { approachHardpoint } from "./approach";
 import { facingCell, footprintOf, type GridCell } from "./geometry";
 import { networksOf } from "./networks";
@@ -84,6 +84,7 @@ export type JobRejection =
   | "wrong-mount"
   | "blocked"
   | "in-approach"
+  | "no-space"
   | "no-airlock"
   | "hook-up-needed"
   | "unload-needed"
@@ -453,6 +454,9 @@ export function queueInstall(
   if (mount.kind === "hardpoint") {
     const wide = wideMountProblem(station, target.module, mount.index, equipment);
     if (wide) return refuse("blocked", wide);
+    // A piece longer than a cell (E2b, #352): clear of what's queued too.
+    const short = lengthProblem(station, target.module, mount.index, equipment, true);
+    if (short) return refuse("no-space", short);
     const partner = (EQUIPMENT_TYPES[equipment] as EquipmentType).spans === 2 ? spanPartner(target.module, mount.index) : undefined;
     if (partner !== undefined && queuedInstallFacing(station, moduleId, partner)) {
       return refuse("blocked", "Another install queued will hang its equipment where the dish's second hardpoint faces.");
@@ -479,8 +483,7 @@ function queuedInstallFacing(station: Station, moduleId: ModuleId, index: number
   return (station.campaign?.jobs ?? []).some((j) => {
     if (j.kind !== "install" || j.mount?.kind !== "hardpoint") return false;
     const other = station.modules.find((m) => m.id === j.moduleId);
-    const g = other && hardpointFacing(other, j.mount.index);
-    return g !== undefined && g.x === f.x && g.y === f.y;
+    return other !== undefined && j.equipment !== undefined && cellsOfPiece(other, j.mount.index, j.equipment).some((g) => g.x === f.x && g.y === f.y);
   });
 }
 

@@ -76,6 +76,7 @@ import {
   type OrbitType,
   type Station,
 } from "./index";
+import { pieceProblem } from "./equipment";
 import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
 
 const report = (station: Station) => {
@@ -383,7 +384,7 @@ function decide(station: Station, options = { launches: true }): Station {
             }
           }
         }
-        const free = hardpointsOf(s, m).find((h) => !h.equipment && !h.blocked && !h.taken && !queued(m.id, "hardpoint", h.index));
+        const free = hardpointsOf(s, m).find((h) => !h.equipment && !h.blocked && !h.taken && !queued(m.id, "hardpoint", h.index) && (EQUIPMENT_TYPES[id].mount === "internal" || pieceProblem(s, m, h.index, id, true) === null));
         if (free) {
           const next = tryRun(s, { type: "queue-install", moduleId: m.id, mount: { kind: "hardpoint", index: free.index }, equipment: id });
           if (next !== s) {

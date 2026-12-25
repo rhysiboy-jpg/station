@@ -231,6 +231,10 @@ describe.each(modules)("module %s", (id, type) => {
 });
 
 describe.each(equipment)("equipment %s", (_id, type) => {
+  it("E2b: three cells long if it makes power from sunlight, and one if it doesn't (#352)", () => {
+    expect((type as EquipmentType).length ?? 1).toBe((type as EquipmentType).solar === undefined ? 1 : 3);
+  });
+
   it("E13: has a hardware look, from its role and where it mounts, in no reserved colour", () => {
     const look = hardwareLook(_id as EquipmentTypeId);
     expect(look.shape).toBeTruthy();

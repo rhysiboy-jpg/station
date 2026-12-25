@@ -2,7 +2,7 @@
 // sticks out of its cells, fails here. The shapes are built for real; only the canvas they're coloured on is a stand-in.
 import * as THREE from "three";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { createStation, EQUIPMENT_TYPES, isSpacecraft, MODULE_TYPES, newModule, type EquipmentTypeId, type ModuleTypeId, type Station } from "../sim";
+import { createStation, EQUIPMENT_TYPES, isSpacecraft, MODULE_TYPES, newModule, type EquipmentType, type EquipmentTypeId, type ModuleTypeId, type Station } from "../sim";
 import { cameraPlan, equipmentCells, type CameraPlan } from "./cameraPlan";
 import { buildStation } from "./cameraShapes";
 import { hardwareLook } from "./equipmentLook";
@@ -35,6 +35,9 @@ function built(plan: CameraPlan): { corners: number; box: THREE.Box3 } {
 }
 const bare = { equipment: [], joins: [], ports: [] };
 
+/** How many cells long a piece is (#352). */
+const longOf = (type: EquipmentTypeId): number => (EQUIPMENT_TYPES[type] as EquipmentType).length ?? 1;
+
 describe("3D shapes (#343)", () => {
   it.each(modules)("M16: a %s has a closed shape that fills its cells and stays inside them", (type) => {
     const plan = { ...cameraPlan(alone(type)), ...bare };
@@ -55,11 +58,13 @@ describe("3D shapes (#343)", () => {
     const at = { x: 1, z: 0.5, side: "east" } as const;
     const partner = "spans" in EQUIPMENT_TYPES[type] ? { partner: { x: 1, z: 1.5, side: "east" } as const } : {};
     for (const lean of [0, 1.2]) {
-      const piece = { id: "1:h0", type, look: hardwareLook(type), at, ...partner, lean, glow: 0.5 };
+      const piece = { id: "1:h0", type, look: hardwareLook(type), at, length: longOf(type), ...partner, lean, glow: 0.5 };
       const { corners, box } = built({ ...plan, ...bare, modules: [], centre: { x: 0, z: 0 }, equipment: [piece] });
       expect(corners).toBeGreaterThan(100);
       const cells = equipmentCells(piece);
-      expect(box.max.x).toBeLessThanOrEqual(2);
+      expect(box.max.x).toBeLessThanOrEqual(1 + longOf(type));
+      // A long one fills its length.
+      expect(box.max.x).toBeGreaterThan(longOf(type) > 1 ? 0.8 + longOf(type) : 1);
       // Its mast reaches back to the module it's on, but not through it.
       expect(box.min.x).toBeGreaterThan(0.6);
       expect(box.min.z).toBeGreaterThanOrEqual(Math.min(...cells.map((c) => c.z)) - 0.5);
@@ -68,10 +73,18 @@ describe("3D shapes (#343)", () => {
     }
   });
 
+  it("a solar panel has solar cells along all of its length (#352)", () => {
+    const plan = cameraPlan(alone("truss"));
+    const piece = { id: "1:h0", type: "solar-panel", look: hardwareLook("solar-panel"), at: { x: 1, z: 0.5, side: "east" }, lean: 0, glow: 0 } as const;
+    const [one, two, three] = [1, 2, 3].map((length) => built({ ...plan, ...bare, modules: [], equipment: [{ ...piece, length }] }).corners) as [number, number, number];
+    expect(two).toBeGreaterThan(one);
+    expect(three - two).toBe(two - one);
+  });
+
   it("no two pieces of equipment, and no two kinds of spacecraft, share a shape", () => {
     const plan = cameraPlan(alone("truss"));
     const shapes = outside.map((type) => {
-      const piece = { id: "1:h0", type, look: hardwareLook(type), at: { x: 1, z: 0.5, side: "east" } as const, lean: 0, glow: 0 };
+      const piece = { id: "1:h0", type, look: hardwareLook(type), at: { x: 1, z: 0.5, side: "east" } as const, length: longOf(type), lean: 0, glow: 0 };
       const { corners, box } = built({ ...plan, ...bare, modules: [], equipment: [piece] });
       return `${corners}:${box.getSize(new THREE.Vector3()).toArray().map((n) => n.toFixed(2)).join()}`;
     });
