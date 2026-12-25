@@ -1,5 +1,5 @@
 // The Settings and Credits screens (#359), from the title and over the game.
-import { carryOn, chooseSettings, creditsScreen, expect, newGame, openSettings, pressed, setting, settingsScreen, test, title } from "./helpers";
+import { carryOn, chooseSettings, creditsScreen, expect, newGame, openSettings, pauseScreen, pressed, setting, settingsScreen, test, title } from "./helpers";
 
 test.use({ start: "title", look: "illustrated" });
 
@@ -34,6 +34,8 @@ test("every setting applies at once, and is kept for every game", async ({ page 
   await pressed(page, 0);
   await page.keyboard.press("Escape");
   await expect(settingsScreen(page)).toBeHidden();
+  await expect(pauseScreen(page).getByRole("button", { name: "Settings" })).toBeFocused();
+  await page.keyboard.press("Escape");
   await pressed(page, 3);
 });
 

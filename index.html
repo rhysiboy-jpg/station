@@ -14,39 +14,16 @@
   <body class="at-title">
     <main id="view"></main>
 
-    <aside class="panel build" id="panel">
-      <h1>Orbitwright</h1>
-      <p class="subtitle" id="mode-label">Sandbox</p>
-      <!-- The station's file and settings, folded into a menu so the panel keeps off the map (#196). -->
-      <details class="station-menu" id="station-menu">
-        <summary>Menu</summary>
-        <!-- The mission's name and patch (#296). -->
-        <div class="mission" id="mission"></div>
-        <h2>Station</h2>
-        <div class="list">
-          <button type="button" id="open-camera" title="Your station in 3D, for taking pictures. The game pauses, and nothing you change there affects it.">Camera mode…</button>
-          <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
-            Difficulty
-            <select id="difficulty">
-              <option value="standard">Standard</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-          <button type="button" id="new-station">New game…</button>
-          <button type="button" id="load-station">Load game…</button>
-          <div class="list two">
-            <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
-            <button type="button" id="import-station" title="Add a station file to your saved games, and play it">Import</button>
-          </div>
-          <p class="muted" id="save-state">Saves itself in this browser.</p>
+    <aside class="panel build" id="panel" aria-label="Your game">
+      <!-- The mission's patch and name (#296), and the way to the Pause screen (#360). -->
+      <header class="mission corner" id="mission">
+        <div class="patch" data-patch></div>
+        <div>
+          <h1 class="mission-name" data-name></h1>
+          <p class="subtitle" id="mode-label">Sandbox</p>
+          <button type="button" class="menu-button" id="open-pause" title="Stop the game and open the menu (Esc)">Menu</button>
         </div>
-        <h2>Settings</h2>
-        <div class="list">
-          <button type="button" id="open-settings">Settings…</button>
-          <button type="button" id="edit-patch" title="Change the mission's name and its patch.">Mission patch…</button>
-          <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
-        </div>
-      </details>
+      </header>
       <h2 class="sandbox-only">Tools</h2>
       <div class="list sandbox-only">
         <button type="button" id="rotate">Rotate <kbd>R</kbd></button>
@@ -244,7 +221,7 @@
       </div>
     </div>
     <div class="panel banner briefing" id="briefing" hidden role="dialog" aria-labelledby="briefing-title">
-      <div class="mission" id="briefing-mission"></div>
+      <div class="mission" id="briefing-mission"><div class="patch" data-patch></div><span class="mission-name" data-name></span></div>
       <p class="tour-count">Briefing from mission control</p>
       <h2 id="briefing-title">Chapter</h2>
       <div id="briefing-body"></div>
@@ -357,6 +334,64 @@
             <button type="submit" class="screen-button primary">Load</button>
           </div>
         </form>
+      </section>
+      <!-- During play (#360): the menu over the stopped game, and what can be done with the game being played. -->
+      <section class="screen pause-screen" data-screen="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="card pause-card">
+          <header id="pause-mission">
+            <div class="patch" data-patch></div>
+            <div>
+              <h1 id="pause-title">Paused</h1>
+              <p class="note"><span data-name></span> · <span id="pause-words"></span></p>
+            </div>
+          </header>
+          <nav class="menu" aria-label="Pause menu" data-menu>
+            <button type="button" class="menu-item" data-back data-first>Resume</button>
+            <button type="button" class="menu-item" id="open-camera" title="Your station in 3D, for taking pictures. Nothing you change there affects the game.">Camera mode</button>
+            <button type="button" class="menu-item" data-open="this game"><span>This game<small id="this-game-holds"></small></span></button>
+            <button type="button" class="menu-item" data-open="settings">Settings</button>
+            <button type="button" class="menu-item" id="quit">Save and quit to title</button>
+          </nav>
+          <p class="menu-keys"><kbd>Esc</kbd> Resume <span id="save-state"></span></p>
+        </div>
+      </section>
+      <section class="screen full-screen" data-screen="this game" role="dialog" aria-modal="true" aria-labelledby="this-game-title" hidden>
+        <div class="screen-form">
+          <h1 id="this-game-title">This game</h1>
+          <div class="screen-body settings-groups">
+            <section class="card settings-group" role="group" aria-labelledby="this-game-name">
+              <div class="game-line" id="this-game">
+                <div class="patch" data-patch></div>
+                <div>
+                  <h2 id="this-game-name" data-name></h2>
+                  <p class="note" id="this-game-words"></p>
+                </div>
+              </div>
+              <div class="button-row">
+                <button type="button" class="screen-button small" id="edit-patch" data-first>Change name and patch…</button>
+                <button type="button" class="screen-button small" id="export-station" aria-describedby="export-note">Export</button>
+              </div>
+              <p class="note" id="export-note"></p>
+            </section>
+            <section class="card settings-group campaign-only" role="group" aria-labelledby="earlier-title">
+              <h2 id="earlier-title">Earlier points</h2>
+              <p class="note" id="earlier-note"></p>
+              <div class="start-from" id="earlier-points"></div>
+            </section>
+            <section class="card settings-group sandbox-only" role="group" aria-labelledby="this-sandbox">
+              <h2 id="this-sandbox">Sandbox</h2>
+              <div id="this-difficulty"></div>
+              <div class="setting-row">
+                <h3>First-play tour</h3>
+                <button type="button" class="screen-button small" id="restart-tour">Restart the tour</button>
+                <p class="note">Five minutes of guided building, from the first solar panel to a full orbit.</p>
+              </div>
+            </section>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+          </div>
+        </div>
       </section>
       <section class="screen full-screen" data-screen="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <div class="screen-form">

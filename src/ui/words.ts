@@ -7,6 +7,9 @@ export const plural = (n: number, one: string, many = `${one}s`): string => `${n
 /** Words with a capital to start. */
 export const upper = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
+/** Words without a capital to start, to follow others in a line. */
+export const lower = (words: string): string => words.charAt(0).toLowerCase() + words.slice(1);
+
 /** Money in $M: "$12.0M", "−$3.5M" for a debt. */
 export const money = (m: number): string => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 

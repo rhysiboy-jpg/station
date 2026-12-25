@@ -1,8 +1,12 @@
 // What the Load game screen says of a saved game (#357): where it can start from, what to know before it does, and what
-// starting there would lose. Pure: tested directly; loadScreen.ts puts it on the page.
-import { canExport, keepsOneSave } from "../sim";
-import type { EarlierPoint, SavedGame } from "./savedGames";
+// starting there would lose; and what This game says of the one being played (#360). Pure: tested directly;
+// loadScreen.ts and pauseScreens.ts put it on the page.
+import { canExport, keepsOneSave, type StationSummary } from "../sim";
+import { type EarlierPoint, ORBITS_KEPT, type SavedGame } from "./savedGames";
 import type { Question } from "./dialogs";
+
+const ONE_SAVE = "One save, overwritten as you play: there's nothing earlier to go back to.";
+const EXPORT_LATER = "Export opens once the campaign is complete.";
 
 /** Where a saved game starts from to begin with: its latest save, or if that can't be read, the last Earlier point. */
 export function firstPoint(game: SavedGame, points: EarlierPoint[]): EarlierPoint | "latest" | null {
@@ -14,12 +18,12 @@ export function firstPoint(game: SavedGame, points: EarlierPoint[]): EarlierPoin
 export function gameNote(game: SavedGame, points: EarlierPoint[]): string {
   if (game.unreadable) return `Its latest save can't be read by this version of the game. ${points.length > 0 ? "It can still start from an Earlier point." : "It's kept in case a later version can."}`;
   if (game.abandoned) return `The crew left on orbit ${game.orbit}. You can look at what went wrong${points.length > 0 ? ", or go back to an Earlier point" : ""}.`;
-  if (keepsOneSave(game)) return `One save, overwritten as you play: there's nothing earlier to go back to.${canExport(game) ? "" : " Export opens once the campaign is complete."}`;
+  if (keepsOneSave(game)) return canExport(game) ? ONE_SAVE : `${ONE_SAVE} ${EXPORT_LATER}`;
   return "";
 }
 
 /** What to ask before starting from an Earlier point, if anything is lost by it: a game that's over has nothing to lose. */
-export function goingBack(game: SavedGame, point: EarlierPoint): Question | null {
+export function goingBack(game: StationSummary & { unreadable?: true }, point: EarlierPoint): Question | null {
   if (game.unreadable || game.abandoned) return null;
   return {
     title: `Go back to ${point.kind === "chapter" ? `the start of chapter ${point.number}` : `orbit ${point.number}`}?`,
@@ -36,3 +40,18 @@ export const deleting = (game: SavedGame, points: EarlierPoint[]): Question => (
   yes: "Delete",
   no: "Keep it",
 });
+
+/** What This game holds for the game being played, as the Pause screen says it under its name: only what there is. */
+export const thisGameHolds = (game: StationSummary, points: readonly EarlierPoint[]): string =>
+  ["Mission patch", ...(canExport(game) ? ["export"] : []), ...(points.length > 0 ? ["go back to an earlier point"] : []), ...(game.campaign ? [] : ["difficulty", "the tour"])].join(", ");
+
+/** What to know about the Earlier points of the campaign being played. */
+export const pointsNote = (game: StationSummary, points: readonly EarlierPoint[]): string =>
+  keepsOneSave(game)
+    ? ONE_SAVE
+    : points.length > 0
+      ? "Go back to one and the game plays on from there."
+      : `The start of each chapter and the last ${ORBITS_KEPT} orbits are kept here as you play.`;
+
+/** What Export does, or when it opens. */
+export const exportNote = (game: StationSummary): string => (canExport(game) ? "Export downloads your station as a file, to keep or share." : EXPORT_LATER);

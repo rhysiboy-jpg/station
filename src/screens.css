@@ -68,6 +68,15 @@
 .menu-item.chosen small { color: #dbe8fb; }
 .menu-item:focus-visible { outline: none; }
 
+/* The Pause screen (#360): a card over the stopped game, which shows round it. */
+.pause-screen { display: grid; padding: 1rem; background: rgba(4, 10, 20, 0.66); }
+.pause-card { align-self: center; justify-self: center; box-sizing: border-box; width: min(27.5rem, 100%); padding: 1.5rem; background: rgba(7, 16, 30, 0.96); }
+.pause-card header, .game-line { display: flex; align-items: center; gap: 1.1rem; }
+.pause-card header { margin-bottom: 1.1rem; }
+.pause-card h1 { font-size: 1.875rem; }
+:is(.pause-card header, .game-line) .patch { flex: none; width: 4.5rem; height: 4.5rem; }
+.pause-card .menu-keys { margin-top: 0; }
+
 /* A screen of its own: the station shows only faintly behind it. Its title and its buttons stay put; what's between them scrolls. */
 .full-screen { background: linear-gradient(90deg, rgba(4, 10, 20, 0.95), rgba(4, 10, 20, 0.88)); }
 .screen-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(0.75rem, 2.5vh, 2rem); box-sizing: border-box; height: 100%; min-height: 24rem; padding: clamp(1rem, 5.5vh, 3.25rem) var(--side) clamp(1rem, 4vh, 2.75rem); }
@@ -151,7 +160,10 @@
 .card-picture { display: block; flex: 0 1000 36vh; width: 100%; min-height: 4rem; object-fit: cover; background: #050b16; }
 .card-body { flex: 0 1 auto; display: grid; gap: 0.75rem; overflow-y: auto; padding: 1rem 1.5rem 1.25rem; }
 .card-body h2 { margin: 0; font: 600 1.5rem/1.3 var(--lettering); overflow-wrap: anywhere; }
-.note { margin: 0; color: var(--quiet); }
+.note { margin: 0; color: var(--quiet); text-wrap: pretty; }
+button.pick { background: none; }
+/* This game's Earlier points, in two lined-up rows. */
+#earlier-points .picks > span { min-width: 8rem; }
 .start-from { display: grid; gap: 0.5rem; }
 .start-from legend { margin-bottom: 0.35rem; padding: 0; color: var(--quiet); }
 
@@ -161,7 +173,7 @@
 .settings-group h2 { margin: 0; font: 600 1.5rem/1.3 var(--lettering); }
 .setting-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.35rem 1rem; }
 .setting-row h3 { margin: 0; font: 600 1.0625rem/1.35 var(--lettering); }
-.setting-row .picks { padding: 0; }
+.settings-group .picks { padding: 0; }
 .setting-row .note { grid-column: 1 / -1; font-size: 0.9375rem; }
 
 /* Credits (#359). */

@@ -6,7 +6,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { carryOn, closeBriefing, expect, importSave, load, menu, newGame, openLoadGame, playSaved, test, toMission, win } from "./helpers";
+import { carryOn, closeBriefing, expect, importSave, load, named, newGame, openLoadGame, openPause, openThisGame, pauseScreen, playSaved, resume, test, toMission, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "title" });
@@ -42,10 +42,12 @@ test("a Hard campaign keeps one save (#248): no Export, and an abandoned station
   await newGame(page, "Campaign", { difficulty: "Hard" });
   await closeBriefing(page);
 
-  const panel = await menu(page);
-  const exportButton = panel.getByRole("button", { name: "Export" });
-  await expect(exportButton).toBeDisabled();
-  await expect(exportButton).toHaveAttribute("title", "A Hard campaign keeps one save: Export opens once the campaign is complete.");
+  const game = await openThisGame(page);
+  await expect(game.getByRole("button", { name: "Export" })).toBeDisabled();
+  await expect(game.getByRole("button", { name: "Export" })).toHaveAccessibleDescription("Export opens once the campaign is complete.");
+  await expect(game.getByRole("group", { name: "Earlier points" })).toContainText("One save, overwritten as you play: there's nothing earlier to go back to.");
+  await page.keyboard.press("Escape");
+  await resume(page);
 
   // One abandoned a few orbits on.
   const running = advance(createCampaign(1, "hard"), 200);
@@ -70,6 +72,9 @@ test("games are kept side by side (#355): a new one or an imported one leaves th
   await page.locator('[data-speed="0"]').click();
   await importSave(page, { ...newCrewDocked(), mission: { ...createCampaign(9).mission, name: "Third Time" } }, "third.json");
   await expect(page.locator("#mission")).toContainText("Third Time");
+  await closeBriefing(page);
+  // Its new crew can wait.
+  await page.getByRole("dialog", { name: "New crew aboard" }).getByRole("button", { name: "Later" }).click();
 
   // All three are listed, and open as they were left.
   const screen = await openLoadGame(page);
@@ -133,13 +138,16 @@ test("a browser with no room left says so, and carries on (#355)", async ({ page
   });
   await importSave(page, newCrewDocked(), "crew.json");
   await expect(page.locator("#message")).toContainText("no room left, so your game isn't being saved");
-  await expect((await menu(page)).locator("#save-state")).toHaveText("Not being saved: this browser has no room left.");
+  await closeBriefing(page);
+  await page.getByRole("dialog", { name: "New crew aboard" }).getByRole("button", { name: "Later" }).click();
+  await expect((await openPause(page)).locator("#save-state")).toContainText("Not being saved: this browser has no room left.");
+  await resume(page);
   // Room again: it's saved at the next chance, with nothing for the player to do.
   await page.evaluate(() => {
     for (const key of Object.keys(localStorage)) if (key.startsWith("filler.")) localStorage.removeItem(key);
     window.dispatchEvent(new Event("pagehide"));
   });
-  await expect((await menu(page)).locator("#save-state")).toHaveText("Saves itself in this browser.");
+  await expect((await openPause(page)).locator("#save-state")).toContainText("Saved just now.");
 });
 
 test("a campaign in geostationary orbit (#245), once one is complete, shows it in the HUD", async ({ page }) => {
@@ -215,35 +223,6 @@ test("in a campaign, once the first steps are done the guide lists what's left o
   await expect(guide).not.toContainText("Get a first launch to the station");
 });
 
-test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page }) => {
-  await load(page, newCrewDocked(), "crew.json");
-  await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeVisible();
-  await newGame(page, "Sandbox");
-  await expect(page.locator("#mode-label")).toHaveText("Sandbox");
-  await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
-});
-
-test("the station menu folds the panel's New game, Export and Import away until opened (#196)", async ({ page }) => {
-  await load(page, newCrewDocked(), "menu.json");
-  const details = page.locator("#station-menu");
-  await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
-  const opened = await menu(page);
-  // Export downloads the station.
-  const download = page.waitForEvent("download");
-  await opened.getByRole("button", { name: "Export" }).click();
-  expect((await download).suggestedFilename()).toMatch(/\.json$/);
-  // Choosing something folds the menu away.
-  await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
-  // Import asks for a file.
-  const chooser = page.waitForEvent("filechooser");
-  await (await menu(page)).getByRole("button", { name: "Import" }).click();
-  await chooser;
-  // A click elsewhere folds it away.
-  await menu(page);
-  await page.mouse.click(700, 300);
-  await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
-});
-
 test("another station starts clean: no overlay left on, and a crew Decision put off with Later asks again (#225)", async ({ page }) => {
   await load(page, newCrewDocked(), "crew.json");
   const popup = page.getByRole("dialog", { name: "New crew aboard" });
@@ -261,9 +240,10 @@ for (const [width, height] of [
   [1280, 800],
   [1024, 600],
 ] as const) {
-  test(`at ${width}×${height} the bottom bar, news, pop-ups, menu and guide fit (#225)`, async ({ page }) => {
+  test(`at ${width}×${height} the bottom bar, news, pop-ups, corner and guide fit (#225)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await load(page, newCrewDocked(), "crew.json");
+    // As long a name as there can be, in the corner (#360).
+    await load(page, named(newCrewDocked(), "The Very Long Way Round the World"), "crew.json");
     const box = async (selector: string) => {
       const b = await page.locator(selector).boundingBox();
       if (!b) throw new Error(`${selector} not shown`);
@@ -277,21 +257,19 @@ for (const [width, height] of [
     const popup = await box("#crew-popup");
     expect(popup.y).toBeGreaterThanOrEqual(0);
     expect(popup.y + popup.height).toBeLessThanOrEqual(bar.y);
-    // The guide keeps clear of the status column.
+    // The guide keeps clear of the corner and the status column.
+    const corner = await box("#panel");
     const guide = await box(".tour:not([hidden])");
+    expect(guide.x).toBeGreaterThanOrEqual(corner.x + corner.width);
     expect(guide.x + guide.width).toBeLessThanOrEqual(right.x);
-    // The station menu opens over a campaign window, not behind it.
+    // A campaign window opens under the corner, not over it.
     await page.getByRole("dialog", { name: "New crew aboard" }).getByRole("button", { name: "Later" }).click();
-    await page.locator('#toolbar [data-window="launches"]').click();
-    const details = await menu(page);
-    const item = await details.getByRole("button", { name: "New game…" }).boundingBox();
-    if (!item) throw new Error("no menu item");
-    const top = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("#station-menu") !== null, [item.x + item.width / 2, item.y + item.height / 2] as const);
-    expect(top).toBe(true);
+    await page.locator('#toolbar [data-window="contracts"]').click();
+    expect((await box("#window")).y).toBeGreaterThanOrEqual(corner.y + corner.height);
   });
 }
 
-test("a new game comes with a Mission patch to keep or change (#296), shown in the menu and on the briefing", async ({ page }) => {
+test("a new game comes with a Mission patch to keep or change (#296), shown in the corner and on the briefing", async ({ page }) => {
   const dialog = await toMission(page, "Campaign");
   const name = dialog.getByRole("textbox", { name: "Mission name" });
   const patch = dialog.getByRole("img", { name: /^Mission patch of/ });
@@ -325,33 +303,41 @@ test("a new game comes with a Mission patch to keep or change (#296), shown in t
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
 
-  const panel = await menu(page);
-  await expect(panel.getByRole("img", { name: words })).toBeVisible();
+  const corner = page.locator("#mission");
+  await expect(corner.getByRole("img", { name: words })).toBeVisible();
+  await expect(corner.getByRole("heading", { name: "Kettle & Sons" })).toBeVisible();
   // The exported file is named after the mission, and holds it.
-  const [download] = await Promise.all([page.waitForEvent("download"), panel.getByRole("button", { name: "Export" }).click()]);
+  const game = await openThisGame(page);
+  const [download] = await Promise.all([page.waitForEvent("download"), game.getByRole("button", { name: "Export" }).click()]);
   expect(download.suggestedFilename()).toBe("kettle-sons-orbit-1.json");
   const exported = (await download.path())!;
 
   // A reload keeps it.
   await carryOn(page);
-  await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
+  await expect(corner.getByRole("img", { name: words })).toBeVisible();
 
-  // Settings changes it: Cancel and Esc don't, Save does. The game's own keys stay out of the dialog.
-  const settings = page.getByRole("dialog", { name: "Mission patch" });
-  const open = async () => (await menu(page)).getByRole("button", { name: "Mission patch…" }).click();
+  // This game changes it: Cancel and Esc don't, Save does. The game's own keys stay out of the dialog.
+  await openThisGame(page);
+  const designer = page.getByRole("dialog", { name: "Mission patch" });
+  const open = () => game.getByRole("button", { name: "Change name and patch…" }).click();
   await open();
-  await expect(settings.getByRole("textbox", { name: "Mission name" })).toBeFocused();
-  await settings.getByRole("combobox", { name: "Shape", exact: true }).selectOption("Oval");
+  await expect(designer.getByRole("textbox", { name: "Mission name" })).toBeFocused();
+  await designer.getByRole("combobox", { name: "Shape", exact: true }).selectOption("Oval");
   await page.keyboard.press("Escape");
-  await expect(settings).toBeHidden();
-  await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
+  await expect(designer).toBeHidden();
+  await expect(game.getByRole("img", { name: words })).toBeVisible();
   await open();
-  await settings.getByRole("combobox", { name: "Shape", exact: true }).selectOption("Oval");
-  await settings.getByRole("textbox", { name: "Mission name" }).fill("<b>Second</b> Kite");
-  await settings.getByRole("button", { name: "Save" }).click();
-  await expect((await menu(page)).getByRole("img", { name: "Mission patch of bSecond/b Kite: oval, rocket, in white and teal" })).toBeVisible();
+  await designer.getByRole("combobox", { name: "Shape", exact: true }).selectOption("Oval");
+  await designer.getByRole("textbox", { name: "Mission name" }).fill("<b>Second</b> Kite");
+  await designer.getByRole("button", { name: "Save" }).click();
+  const second = "Mission patch of bSecond/b Kite: oval, rocket, in white and teal";
+  await expect(game.getByRole("img", { name: second })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(pauseScreen(page).getByRole("img", { name: second })).toBeVisible();
+  await resume(page);
+  await expect(corner.getByRole("img", { name: second })).toBeVisible();
 
   // Importing the file brings back the mission it was saved with.
   await page.locator("#import-file").setInputFiles(exported);
-  await expect((await menu(page)).getByRole("img", { name: words })).toBeVisible();
+  await expect(corner.getByRole("img", { name: words })).toBeVisible();
 });

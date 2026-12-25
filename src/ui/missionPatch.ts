@@ -1,6 +1,6 @@
-// The mission's name and patch in the panels (#296): the designer on the New
-// game screen and in a dialog of its own, and the patch shown in the game menu and on
-// mission control's briefing. The patch lives in the station (sim/mission.ts).
+// The mission's name and patch on the page (#296): the designer on the New game
+// screens and in a dialog of its own, and the two shown in the corner during play, on the Pause
+// screen and on mission control's briefing. The patch lives in the station (sim/mission.ts).
 import {
   MISSION_NAME_MAX,
   PATCH_COLOURS,
@@ -103,12 +103,10 @@ export async function changeMission(mission: MissionPatch): Promise<MissionPatch
   return (await closing) === "save" ? designer.read() : null;
 }
 
-/** A patch beside its mission's name, as plain text. */
+/** Shows a mission's patch and its name in the places `host` has for them. */
 export function showMission(host: HTMLElement, mission: MissionPatch): void {
-  const patch = document.createElement("div");
-  patch.className = "patch";
-  patch.innerHTML = patchSvg(mission);
-  host.replaceChildren(patch, Object.assign(document.createElement("span"), { className: "mission-name", textContent: mission.name }));
+  (host.querySelector("[data-patch]") as HTMLElement).innerHTML = patchSvg(mission);
+  (host.querySelector("[data-name]") as HTMLElement).textContent = mission.name;
 }
 
 /** What a mission's exported save, or a picture of it, is called: its name in letters and digits, and the orbit. */

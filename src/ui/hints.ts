@@ -75,5 +75,5 @@ export const NEXT_STEP: Partial<Record<string, string>> = {
   "wrong-mount": "Internal equipment goes in a slot (click the module); external goes on a hardpoint (point at the empty cell beside it).",
   occupied: "Remove what's there first, from the inspector.",
   "nothing-to-undo": "",
-  abandoned: "Start a new station from the Station section.",
+  abandoned: "Open the menu and quit to the title: a new game starts from there.",
 };

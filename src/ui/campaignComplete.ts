@@ -2,7 +2,7 @@
 // orbit type and difficulty beside the sandbox's, and the screen that closes
 // into Free play. A first Campaign complete opens geostationary orbit (#245).
 import { AMBITIONS, BLOCS, DIFFICULTIES, ORBITS, type BlocId, type CampaignRecord, type OrbitType, type Station } from "../sim";
-import { readRecord, writeStored } from "./browserStore";
+import { readRecord, remember } from "./browserStore";
 import { money, upper } from "./words";
 
 const KEY = "orbitwright.campaignBests";
@@ -48,7 +48,7 @@ export function recordCampaign(r: CampaignRecord): boolean {
   const previous = campaignBestFor(r.difficulty, r.orbit);
   if (previous !== undefined && previous <= r.orbits) return false;
   // Storage blocked: still a best for this visit.
-  writeStored(KEY, JSON.stringify({ ...bests(), [bestKey(r.difficulty, r.orbit)]: r.orbits }));
+  remember(KEY, JSON.stringify({ ...bests(), [bestKey(r.difficulty, r.orbit)]: r.orbits }));
   return true;
 }
 

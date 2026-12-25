@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCampaign, createStation, summaryOf, type StationSummary } from "../sim";
 import type { EarlierPoint, SavedGame } from "./savedGames";
-import { deleting, firstPoint, gameNote, goingBack } from "./startPoints";
+import { deleting, exportNote, firstPoint, gameNote, goingBack, pointsNote, thisGameHolds } from "./startPoints";
 
 const saved = (summary: StationSummary, more: Partial<SavedGame> = {}): SavedGame => ({ id: "a", playedAt: 1, ...summary, orbit: 44, ...more });
 const named = (seed: number, difficulty: "standard" | "hard" = "standard"): StationSummary => {
@@ -46,5 +46,27 @@ describe("where a saved game starts from (#357)", () => {
     expect(deleting(running, points)).toMatchObject({ title: "Delete Quiet Harbour?", text: "This can't be undone. Its Earlier points go too. To keep a copy, export it first.", yes: "Delete", no: "Keep it" });
     expect(deleting(saved(named(1, "hard")), []).text).toBe("This can't be undone.");
     expect(deleting(saved(named(1), { unreadable: true }), points).text).toBe("This can't be undone. Its Earlier points go too.");
+  });
+});
+
+describe("the game being played, on This game (#360)", () => {
+  const sandbox = summaryOf(createStation());
+  const hard = named(1, "hard");
+  const done = { ...hard, campaign: { chapter: 6, complete: true } };
+
+  it("says on the Pause screen only what it holds for this game", () => {
+    expect(thisGameHolds(named(1), points)).toBe("Mission patch, export, go back to an earlier point");
+    expect(thisGameHolds(named(1), [])).toBe("Mission patch, export");
+    expect(thisGameHolds(sandbox, [])).toBe("Mission patch, export, difficulty, the tour");
+    expect(thisGameHolds(hard, [])).toBe("Mission patch");
+    expect(thisGameHolds(done, [])).toBe("Mission patch, export");
+  });
+
+  it("says what the Earlier points do, or why there are none, and when Export opens", () => {
+    expect(pointsNote(named(1), points)).toBe("Go back to one and the game plays on from there.");
+    expect(pointsNote(named(1), [])).toBe("The start of each chapter and the last 3 orbits are kept here as you play.");
+    expect(pointsNote(hard, [])).toBe("One save, overwritten as you play: there's nothing earlier to go back to.");
+    expect(exportNote(hard)).toBe("Export opens once the campaign is complete.");
+    for (const game of [done, sandbox, named(1)]) expect(exportNote(game)).toBe("Export downloads your station as a file, to keep or share.");
   });
 });

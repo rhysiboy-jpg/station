@@ -1,7 +1,7 @@
 // The screens over the game on the page (#356): one shows at a time, filled just before it shows, with the focus and
 // the keyboard kept inside it. Which one shows, and where Back goes, is screens.ts's.
 import { onlyThis } from "./only";
-import { atTitle, back, escDoes, movedChoice, opened, type Screen, type Screens, showing } from "./screens";
+import { atTitle, back, escDoes, movedChoice, NOTHING_OPEN, opened, type Screen, type Screens, showing } from "./screens";
 
 export interface Menus {
   /** The screen showing, or null while the game is played. */
@@ -32,6 +32,8 @@ export function bindMenus(actions: MenuActions): Menus {
   const sections = [...layer.querySelectorAll<HTMLElement>("[data-screen]")];
   let screens: Screens = [];
   let letGo: (() => void) | null = null;
+  /** What had the focus in the game when a screen opened over it. */
+  let inGame: Element | null = null;
 
   const section = () => sections.find((s) => s.dataset.screen === showing(screens));
   const items = (menu: Element) => [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")].filter(seen);
@@ -52,7 +54,11 @@ export function bindMenus(actions: MenuActions): Menus {
     if (now === null) {
       letGo?.();
       letGo = null;
+      // The focus goes back to what had it; or to nothing, so that the game has the keys at once.
+      if (inGame instanceof HTMLElement && inGame !== document.body) inGame.focus({ preventScroll: true });
+      else (document.activeElement as HTMLElement | null)?.blur();
     } else {
+      if (!letGo) inGame = document.activeElement;
       letGo ??= onlyThis(layer);
       actions.fill[now](cameBack);
       // Back where the player left it, or at the start.
@@ -83,8 +89,10 @@ export function bindMenus(actions: MenuActions): Menus {
   window.addEventListener("keydown", (e) => {
     if (showing(screens) === null || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
     if (e.key === "Escape") {
-      if (escDoes(screens, { window: false, tool: false, selection: false }) === "back") show(back(screens));
-      return;
+      if (escDoes(screens, NOTHING_OPEN) !== "back") return;
+      // It's used up: back in the game, the same press doesn't open the Pause screen again.
+      e.preventDefault();
+      return show(back(screens));
     }
     // A screen's menu answers from anywhere on it but a field with keys of its own.
     const on = e.target instanceof Element ? e.target : null;
@@ -105,6 +113,8 @@ export function bindMenus(actions: MenuActions): Menus {
     atTitle: () => atTitle(screens),
     open: (screen) => show(opened(screens, screen)),
     close: () => {
+      // On to another game, or something else to do in this one.
+      inGame = null;
       if (screens.length > 0) show([]);
     },
   };

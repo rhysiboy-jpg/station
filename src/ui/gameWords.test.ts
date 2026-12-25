@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createCampaign, createStation, summaryOf } from "../sim";
-import { gameWords, playedWords, pointWords } from "./gameWords";
+import { createCampaign, createStation, summaryOf, type Station } from "../sim";
+import { gameWords, kindWords, playedWords, pointWords } from "./gameWords";
 
 describe("a saved game in words (#355)", () => {
   it("says what it is and how far it has got", () => {
@@ -16,6 +16,16 @@ describe("a saved game in words (#355)", () => {
     expect(gameWords(hard)).toBe("Campaign · Hard · Chapter 1 · Orbit 1 · One save");
     expect(gameWords({ ...summaryOf(createCampaign(1)), abandoned: true })).toBe("Campaign · Standard · Chapter 1 · Orbit 1 · Abandoned");
     expect(gameWords({ ...summaryOf(createStation()), unreadable: true })).toBe("Sandbox · Standard · Orbit 1 · Can't be read");
+  });
+
+  it("says what kind of game is being played, in words that never start a line with a dot (#360)", () => {
+    const words = (station: Station) => kindWords(station).replaceAll("\u00a0", " ");
+    expect(words(createCampaign(1))).toBe("Campaign · low Earth orbit");
+    expect(words(createCampaign(1, "hard"))).toBe("Campaign · low Earth orbit · Hard · one save");
+    expect(words({ ...createCampaign(1, "easy"), orbit: "GEO" })).toBe("Campaign · geostationary orbit · Easy");
+    expect(words(createStation())).toBe("Sandbox");
+    expect(words({ ...createStation(), difficulty: "hard" })).toBe("Sandbox · Hard");
+    expect(kindWords(createCampaign(1, "hard"))).not.toMatch(/ ·/);
   });
 
   it("says when it was last played", () => {

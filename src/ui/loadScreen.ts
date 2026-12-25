@@ -182,7 +182,7 @@ export function bindLoadScreen(actions: LoadScreenActions): {
     const result = await importStation(picked);
     if (!result.ok) return actions.say(`Couldn't import ${picked.name}: ${result.message}`, true);
     const id = newGameId();
-    // While a game is being played, one brought in is played at once.
+    // The browser tests bring one in with a game being played, where no button does: it's played at once.
     if (form.closest("[hidden]")) actions.play(id, result.station);
     else {
       const why = NOT_KEPT[keepGame(id, result.station)];

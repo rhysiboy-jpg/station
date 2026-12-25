@@ -11,16 +11,21 @@ export {
   creditsScreen,
   difficultyScreen,
   loadGameScreen,
-  menu,
   missionScreen,
   newGame,
   newGameScreen,
   openLoadGame,
   openNewGame,
+  openPause,
   openSettings,
+  openThisGame,
+  pauseScreen,
   playSaved,
+  quitToTitle,
+  resume,
   setting,
   settingsScreen,
+  thisGameScreen,
   title,
   toDifficulty,
   toMission,
@@ -87,7 +92,7 @@ export async function win(page: Page, id: "chapter" | "contracts" | "launches" |
   return page.locator(id === "money" ? "#economy" : `#${id}`);
 }
 
-/** Imports a saved station, as the station menu does, over whatever is being played. */
+/** Imports a saved station over whatever is being played, which goes on at once with this one. */
 export async function importSave(page: Page, station: Station | string, name = "station.json"): Promise<void> {
   const save = typeof station === "string" ? station : saveStation(station);
   await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(save) });

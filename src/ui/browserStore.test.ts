@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgetStored, readList, readRecord, readStored, store, storedKeys, writeStored } from "./browserStore";
+import { forgetStored, readList, readRecord, readStored, remember, remembered, store, storedKeys, writeStored } from "./browserStore";
 
 /** A browser storage holding these values. */
 function storage(kept: Record<string, string> = {}) {
@@ -50,6 +50,23 @@ describe("this browser's storage", () => {
       expect(store("a", "2"), name).toBe("full");
       expect(writeStored("a", "2")).toBe(false);
     }
+  });
+
+  it("remembers what isn't a save for the visit, even when it can't be kept (#360)", () => {
+    const kept = storage();
+    remember("seen", '{"1":1}');
+    expect(kept).toEqual({ seen: '{"1":1}' });
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: full("QuotaExceededError") });
+    remember("seen", '{"1":1,"2":1}');
+    expect(readRecord("seen")).toEqual({ "1": 1, "2": 1 });
+    // What a save asks for is only ever what's really there.
+    expect(readStored("seen")).toBeNull();
+    // With room again, it's the browser's once more.
+    const later = storage();
+    remember("seen", '{"3":1}');
+    expect(later).toEqual({ seen: '{"3":1}' });
+    later.seen = '{"4":1}';
+    expect(remembered("seen")).toBe('{"4":1}');
   });
 
   it("lists what's kept in it", () => {

@@ -2,8 +2,8 @@
 // Pure: no DOM, so it's tested directly. The page's half is menus.ts.
 import type { SavedGame } from "./savedGames";
 
-/** A new game is chosen in three steps (#358): "new game", "difficulty" and "mission". */
-export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game" | "settings" | "credits";
+/** A new game is chosen in three steps (#358): "new game", "difficulty" and "mission". During play there's "pause" (#360). */
+export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game" | "settings" | "credits" | "pause" | "this game";
 
 /** The screens open, each over the one before; the last one shows. None: the game is being played. */
 export type Screens = readonly Screen[];
@@ -19,20 +19,25 @@ export const opened = (screens: Screens, screen: Screen): Screens => (screen ===
 /** Back to what was there before: another screen, or the game. From the Title screen there's nowhere to go. */
 export const back = (screens: Screens): Screens => (showing(screens) === "title" ? screens : screens.slice(0, -1));
 
-/** What's open or in hand during play, which Esc puts away first. */
+/** What's open or in hand during play, which Esc puts away before it opens the Pause screen. */
 export interface InPlay {
   window: boolean;
   tool: boolean;
   selection: boolean;
+  /** Something waits for the player's answer: the Pause screen doesn't open over it. */
+  asked: boolean;
 }
 
+export const NOTHING_OPEN: InPlay = { window: false, tool: false, selection: false, asked: false };
+
 /** What Esc does. */
-export type EscDoes = "back" | "close window" | "put down" | "nothing";
+export type EscDoes = "back" | "close window" | "put down" | "answer first" | "pause" | "nothing";
 
 export function escDoes(screens: Screens, play: InPlay): EscDoes {
   if (screens.length > 0) return back(screens) === screens ? "nothing" : "back";
   if (play.window) return "close window";
-  return play.tool || play.selection ? "put down" : "nothing";
+  if (play.tool || play.selection) return "put down";
+  return play.asked ? "answer first" : "pause";
 }
 
 export type TitleChoice = "continue" | "new game" | "load game" | "settings" | "credits";

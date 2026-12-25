@@ -58,7 +58,7 @@ export function bindKeyboard(actions: KeyboardActions): void {
   }
 
   window.addEventListener("keydown", (e) => {
-    if (!actions.playing()) return;
+    if (!actions.playing() || e.defaultPrevented) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
     const key = e.key.toLowerCase();
     if ((e.ctrlKey || e.metaKey) && key === "z") {

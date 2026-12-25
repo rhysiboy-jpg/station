@@ -2,7 +2,7 @@
 // chooses. They're for every game, so this browser keeps them, never a save. The Settings screen shows them all
 // (settingsScreen.ts).
 import type { EarthDetail } from "../view/earthPictures";
-import { readStored, writeStored } from "./browserStore";
+import { remember, remembered } from "./browserStore";
 
 export interface Setting<T extends string = string> {
   /** What this browser keeps it under. */
@@ -65,17 +65,11 @@ export const SETTINGS: Record<string, readonly Setting[]> = {
   Play: [HINTS, PAUSE_FOR_DECISIONS],
 };
 
-/** What was chosen this visit: it holds even if the browser won't keep it. */
-const chosen = new Map<string, string>();
-
 export function settingNow<T extends string>({ key, choices, usual }: Setting<T>): T {
-  const value = chosen.get(key) ?? readStored(key);
+  const value = remembered(key);
   return value !== null && Object.hasOwn(choices, value) ? (value as T) : usual;
 }
 
 export const isOn = (setting: Setting<OnOff>): boolean => settingNow(setting) === "on";
 
-export function choose<T extends string>({ key }: Setting<T>, value: T): void {
-  chosen.set(key, value);
-  writeStored(key, value);
-}
+export const choose = <T extends string>({ key }: Setting<T>, value: T): void => remember(key, value);

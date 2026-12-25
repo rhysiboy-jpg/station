@@ -2,12 +2,13 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
-import { carryOn, expect, importSave, load, menu, pressed, test } from "./helpers";
-import { newCrewDocked, sleepStudyRunning } from "./scenarios";
+import { carryOn, expect, load, openPause, pauseScreen, pressed, resume, test } from "./helpers";
+import { sleepStudyRunning } from "./scenarios";
 
 const camera = (page: Page) => page.getByRole("dialog", { name: "Camera mode" });
+const choose = async (page: Page): Promise<void> => (await openPause(page)).getByRole("button", { name: "Camera mode" }).click();
 async function open(page: Page): Promise<void> {
-  await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+  await choose(page);
   await expect(camera(page)).toBeVisible();
   await expect(page.locator("#camera-mode")).toHaveAttribute("data-earth", "ready", { timeout: 30_000 });
 }
@@ -31,7 +32,7 @@ const saved = (page: Page) =>
     return localStorage.getItem(`orbitwright.game.${game?.id}`);
   });
 
-test("it opens over the game, moves by mouse, keyboard and buttons, and leaves the game as it was", async ({ page }) => {
+test("it opens from the Pause screen, moves by mouse, keyboard and buttons, and leaves the game as it was", async ({ page }) => {
   await page.locator('[data-speed="0"]').click();
   await pressed(page, 0);
   // The last step worked out before the pause has arrived.
@@ -63,6 +64,10 @@ test("it opens over the game, moves by mouse, keyboard and buttons, and leaves t
   await page.keyboard.press("p");
   await page.keyboard.press("Escape");
   await expect(camera(page)).toBeHidden();
+  // Back where it was opened from, at the same choice.
+  await expect(pauseScreen(page).getByRole("button", { name: "Camera mode" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(pauseScreen(page)).toBeHidden();
   await expect(page.locator('#overlays [aria-pressed="true"]')).toHaveCount(0);
   await expect(page.locator("#camera-mode canvas")).toHaveCount(0);
   await pressed(page, 0);
@@ -79,6 +84,8 @@ test("the game pauses while it's open, and the earlier speed comes back", async 
   await page.waitForTimeout(500);
   expect(await tick()).toBe(at);
   await camera(page).getByRole("button", { name: /^Exit/ }).click();
+  await pressed(page, 0);
+  await resume(page);
   await pressed(page, 3);
   await expect.poll(tick).not.toBe(at);
 });
@@ -192,6 +199,7 @@ test("astronauts are placed, moved, turned and removed by mouse, touch and keybo
   for (let i = 0; i < 5; i++) await button("Add").click();
   await expect(button("Add")).toBeDisabled();
   await page.keyboard.press("Escape");
+  await expect(camera(page)).toBeHidden();
   expect(await saved(page)).toBe(save);
 });
 
@@ -275,9 +283,10 @@ test.describe("with Earth already behind the station", () => {
 test("if its files can't be downloaded, the player is told and the game carries on", async ({ page }) => {
   await page.route(/cameraView.*\.js/, (route) => route.abort());
   await page.locator('[data-speed="3"]').click();
-  await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+  await choose(page);
   await expect(page.locator("#message")).toContainText("Camera mode couldn't be downloaded. Check your connection, then reload the page.");
   await expect(camera(page)).toBeHidden();
+  await resume(page);
   await pressed(page, 3);
   // Back online, it opens once the page has reloaded: until then some browsers don't ask for it again.
   await page.unroute(/cameraView.*\.js/);
@@ -289,10 +298,11 @@ test("if this device can't draw in 3D, the player is told and the game carries o
   await page.locator('[data-speed="3"]').click();
   // The game has its own drawing already: only what's asked for from now on fails.
   await page.evaluate(() => (HTMLCanvasElement.prototype.getContext = () => null));
-  await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+  await choose(page);
   await expect(page.locator("#message")).toContainText("Camera mode couldn't start on this device");
   await expect(camera(page)).toBeHidden();
   await expect(page.locator("#camera-mode canvas")).toHaveCount(0);
+  await resume(page);
   await pressed(page, 3);
 });
 
@@ -350,14 +360,11 @@ test.describe("on a touch screen", () => {
 
 test.describe("in a campaign", () => {
   test.use({ start: "title" });
-  test("it opens, but not while something waits for an answer", async ({ page }) => {
+  test("it opens, and the campaign goes on where it was", async ({ page }) => {
     await load(page, sleepStudyRunning(10), "study.json");
     await open(page);
     await page.keyboard.press("Escape");
-    await importSave(page, newCrewDocked(), "docked.json");
-    await expect(page.locator("#crew-popup")).toBeVisible();
-    await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
-    await expect(page.locator("#message")).toContainText("Can't open camera mode");
-    await expect(camera(page)).toBeHidden();
+    await resume(page);
+    await expect(page.locator("#orbit-label")).toHaveText("Orbit 1");
   });
 });

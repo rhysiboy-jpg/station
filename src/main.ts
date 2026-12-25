@@ -18,10 +18,6 @@ import {
   readyMadeStation,
   type Command,
   wearRuns,
-  DIFFICULTIES,
-  keepsOneSave,
-  ORBITS,
-  type Difficulty,
   type EquipmentTypeId,
   type GridCell,
   type ModuleTypeId,
@@ -62,6 +58,8 @@ import { bindSystems } from "./ui/systems";
 import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
 import { EARTH_DETAIL, HINTS, isOn, LOOK, NAMES, PAUSE_FOR_DECISIONS, settingNow } from "./ui/settings";
 import { bindSettings } from "./ui/settingsScreen";
+import { bindPauseScreens } from "./ui/pauseScreens";
+import { kindWords } from "./ui/gameWords";
 import { backdropOf } from "./view/backdrop";
 import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
@@ -69,13 +67,13 @@ import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView, type BackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
-import { changeMission, showMission } from "./ui/missionPatch";
+import { showMission } from "./ui/missionPatch";
 import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
 import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
-import { bindSaveControls, saveWords, showSaveControls } from "./ui/saves";
+import { keepSaving, saveWords } from "./ui/saves";
 import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
 import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
@@ -151,7 +149,7 @@ const sim = simThread(station, (ran) => {
   time.setSpeed(0);
   sentSpeed = null;
   dirty = true;
-  sayTrouble("The simulation hit an error, so the game is paused. Export your station from the station menu to keep a copy.");
+  sayTrouble("The simulation hit an error, so the game is paused. Export your station from This game, in the menu, to keep a copy.");
 });
 document.body.dataset.clock = sim.where;
 /** When the last ticks arrived. */
@@ -332,7 +330,7 @@ function launch(next: Station): void {
 /** Opens a saved game, as it was left or at an Earlier point. Returns why, if it can't be read. */
 function playSaved(id: string, point?: EarlierPoint): string | null {
   // The one being played is kept as it is now first, in case it's the same one.
-  saves.saveNow();
+  saveNow();
   const opened = openGame(id, point);
   if (opened.ok) play(opened.station, id);
   return opened.ok ? null : opened.message;
@@ -351,21 +349,42 @@ function play(next: Station, id: string): void {
   replaceStation(next, id);
 }
 
-/** Leaves the game being played for the Title screen, saved; asks first if it can't be. Says whether it did. */
-async function quitToTitle(): Promise<boolean> {
-  const kept = saves.saveNow();
+/** The Earlier points of the game being played. */
+const pointsNow = (): EarlierPoint[] => (gameId === null ? [] : earlierPoints(gameId));
+
+/** Goes back to an Earlier point of the game being played. It waits there, so there's time to see what to do differently. */
+function goBack(point: EarlierPoint): void {
+  const why = gameId === null ? null : playSaved(gameId, point);
+  if (why !== null) return say(`That Earlier point couldn't be loaded: ${why}`, true);
+  time.setSpeed(0);
+  say(`Back to orbit ${orbitOf(station).orbit}, and paused. Good luck.`);
+}
+
+/** Leaves the game being played for the Title screen, saved; asks first if it can't be. */
+async function quitToTitle(): Promise<void> {
+  const kept = saveNow();
   if (kept === "full" || kept === "blocked") {
     const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
-    if (!(await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Keep playing" }))) return false;
+    if (!(await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Don't quit" }))) return;
   }
   gameId = null;
   menus.open("title");
-  return true;
+}
+
+/** Whether something waits for the player's answer: a Decision they haven't put off, or the pop-up of one. Nothing does once the station is abandoned. */
+const asked = (): boolean =>
+  !station.abandoned &&
+  (["attitude", "roles", "shelter", "complete"].some((popup) => time.waiting(popup)) || dockPopup.isOpen() || crewPopup.isOpen() || time.decisions.facing(waitingDecisions(station)).length > 0);
+
+/** Stops the game and opens the Pause screen (#360), but not over something that waits for an answer. */
+function openPause(): void {
+  if (asked()) return say("Can't open the menu: something is waiting for your answer.", true);
+  menus.open("pause");
 }
 
 /** Leaves the station being played, saved, for this one, kept as this saved game, and resets the view around it. */
 function replaceStation(next: Station, id: string): void {
-  saves.saveNow();
+  saveNow();
   gameId = id;
   station = next;
   lastShown = null;
@@ -374,9 +393,6 @@ function replaceStation(next: Station, id: string): void {
   sim.setSpeed(0, false);
   sentSpeed = null;
   document.body.classList.toggle("campaign", next.campaign !== null);
-  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
-    ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}${keepsOneSave(next) ? " · one save" : ""}`
-    : "Sandbox";
   banners.reset(next);
   notices.reset(next);
   time.reset();
@@ -391,9 +407,7 @@ function replaceStation(next: Station, id: string): void {
   shelterPopup.reset();
   if (overlay) toggleOverlay(overlay);
   camera.centre();
-  const difficulty = document.getElementById("difficulty") as HTMLSelectElement | null;
-  if (difficulty) difficulty.value = station.difficulty;
-  saves.saveNow();
+  saveNow();
   dirty = true;
 }
 
@@ -892,25 +906,25 @@ const inspectorActions: InspectorActions = {
   },
 };
 
-/** The name and patch the menu shows. */
+/** The name and patch in the corner of the screen. */
 let missionShown: MissionPatch | null = null;
+const modeLabel = document.getElementById("mode-label") as HTMLElement;
 
-/** Lets the player change the name and patch of the game being played (#296). */
-async function editMission(): Promise<void> {
-  time.popupOpened("patch");
-  const mission = await changeMission(station.mission);
-  time.popupClosed("patch");
-  if (!mission) return;
-  station = withMission(station, mission);
-  sim.adopt(station);
-  dirty = true;
+const corner = document.getElementById("panel") as HTMLElement;
+// What opens under it needs to know how far down it comes: a long name takes two lines.
+new ResizeObserver(() => document.documentElement.style.setProperty("--corner", `${Math.ceil(corner.getBoundingClientRect().bottom)}px`)).observe(corner);
+
+/** The corner of the screen: whose station this is, and what kind of game. */
+function renderCorner(): void {
+  if (station.mission !== missionShown) showMission(document.getElementById("mission") as HTMLElement, (missionShown = station.mission));
+  const words = kindWords(station);
+  if (modeLabel.textContent !== words) modeLabel.textContent = words;
 }
 
 /** The HUD, panels, pop-ups and banners. */
 function renderPanels(): void {
   placeMessage();
-  showSaveControls(station);
-  if (station.mission !== missionShown) showMission(document.getElementById("mission") as HTMLElement, (missionShown = station.mission));
+  renderCorner();
   renderStatus(station);
   systems.render(station);
   renderEconomy(station);
@@ -1059,23 +1073,10 @@ function bindButtons(): void {
   }
   document.getElementById("skip-next")?.addEventListener("click", () => time.skipToNext());
 
-  const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
-  difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
-  document.getElementById("new-station")?.addEventListener("click", () => menus.open("new game"));
-  // From the title, so that the game being played isn't changed or deleted under itself.
-  document.getElementById("load-station")?.addEventListener("click", async () => {
-    if (await quitToTitle()) menus.open("load game");
-  });
-  document.getElementById("open-settings")?.addEventListener("click", () => menus.open("settings"));
-  document.getElementById("edit-patch")?.addEventListener("click", () => void editMission());
-  // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
-  const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
-  stationMenu.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("#new-station, #load-station, #export-station, #import-station, #restart-tour, #edit-patch, #open-settings")) stationMenu.open = false;
-  });
-  document.addEventListener("pointerdown", (e) => {
-    if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
-  });
+  const menuButton = document.getElementById("open-pause");
+  menuButton?.addEventListener("click", openPause);
+  // Pressed with the mouse it doesn't take the focus, or Space would press it again after Resume instead of pausing time.
+  menuButton?.addEventListener("mousedown", (e) => e.preventDefault());
   document.getElementById("abandoned-new")?.addEventListener("click", () => menus.open("new game"));
   // A saved game chosen on any screen: Continue, or one from the list.
   document.getElementById("screens")?.addEventListener("click", (e) => {
@@ -1351,20 +1352,12 @@ const banners = createBanners({
   pause: (by) => time.popupOpened(by),
   resume: (by) => time.popupClosed(by),
   changed: () => (dirty = true),
-  earlierPoints: () => (gameId === null ? [] : earlierPoints(gameId)),
-  goBack: (point) => {
-    const why = gameId === null ? null : playSaved(gameId, point);
-    if (why !== null) return say(`That Earlier point couldn't be loaded: ${why}`, true);
-    say(`Back to orbit ${orbitOf(station).orbit}. Good luck.`);
-  },
+  earlierPoints: pointsNow,
+  goBack,
 });
 const cameraMode = bindCameraMode({
   current: () => station,
   earthDetail: () => earthDetail,
-  refusal: () => {
-    const asked = time.waiting() || dockPopup.isOpen() || crewPopup.isOpen() || time.decisions.facing(waitingDecisions(station)).length > 0;
-    return asked ? "something is waiting for your answer. Answer it, or put it off, first." : null;
-  },
   opened: () => {
     time.popupOpened("camera");
     syncSpeed();
@@ -1375,7 +1368,11 @@ const cameraMode = bindCameraMode({
   },
   say,
 });
-const saves = bindSaveControls({ current: () => station, game: () => gameId, say, sayTrouble });
+const saveNow = keepSaving(
+  () => station,
+  () => gameId,
+  sayTrouble,
+);
 const settings = bindSettings(() => {
   look = settingNow(LOOK);
   showNames = isOn(NAMES);
@@ -1384,6 +1381,24 @@ const settings = bindSettings(() => {
   dirty = true;
 });
 (document.getElementById("font-licence") as HTMLAnchorElement).href = fontLicence;
+const pauseScreens = bindPauseScreens({
+  current: () => station,
+  save: saveNow,
+  earlierPoints: pointsNow,
+  goBack,
+  rename: (mission) => {
+    station = withMission(station, mission);
+    sim.adopt(station);
+    dirty = true;
+  },
+  setDifficulty: (difficulty) => run({ type: "difficulty", difficulty }),
+  restartTour: () => {
+    tour.restart();
+    menus.close();
+  },
+  quit: () => void quitToTitle(),
+  say,
+});
 const newGame = bindNewGame({ launch, picture, open: (screen) => menus.open(screen) });
 const loadScreen = bindLoadScreen({
   play: (id, next) => play(next, id),
@@ -1399,6 +1414,7 @@ const menus = bindMenus({
       pictured = last ?? (readyMade ??= readyMadeStation());
     },
     ...newGame,
+    ...pauseScreens,
     settings,
     credits: () => undefined,
     "load game": loadScreen.fill,
@@ -1426,12 +1442,16 @@ bindKeyboard({
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),
   cancel: () => {
-    const does = escDoes([], { window: toolbar.isOpen(), tool: tool !== null, selection: selectedId !== null });
-    if (does === "close window") toolbar.close();
-    else if (does === "put down") {
+    // A briefing or a challenge's result is in front of any window, and has only the one button.
+    const read = document.querySelector<HTMLButtonElement>("#briefing:not([hidden]) #briefing-close, #challenge-result:not([hidden]) #challenge-result-close");
+    const does = escDoes([], { window: read !== null || toolbar.isOpen(), tool: tool !== null, selection: selectedId !== null, asked: asked() });
+    if (does === "close window") {
+      if (read) read.click();
+      else toolbar.close();
+    } else if (does === "put down") {
       setTool(null);
       selectedId = null;
-    }
+    } else openPause();
   },
   selectModule: (step) => {
     const order = [...station.modules].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
@@ -1448,10 +1468,6 @@ bindKeyboard({
 });
 
 const tour = createTour();
-document.getElementById("restart-tour")?.addEventListener("click", () => {
-  tour.restart();
-  dirty = true;
-});
 
 time.setSpeed(1);
 {

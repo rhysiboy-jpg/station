@@ -1,5 +1,6 @@
 // A new game in three steps (#358): the kind of game, how hard, and the mission's name and patch.
-import { carryOn, closeBriefing, difficultyScreen, expect, menu, missionScreen, newGame, newGameScreen, openNewGame, test, title, toDifficulty } from "./helpers";
+import { createCampaign, TICKS_PER_ORBIT } from "../src/sim";
+import { carryOn, closeBriefing, difficultyScreen, expect, missionScreen, named, newGameScreen, openNewGame, playSaved, test, title, toDifficulty, withGames } from "./helpers";
 
 test.use({ start: "title" });
 
@@ -82,10 +83,9 @@ test("the Sandbox offers its own difficulties and no orbit", async ({ page }) =>
   await second.getByRole("button", { name: "Next" }).click();
   await expect(missionScreen(page).getByText("Sandbox · Hard")).toBeVisible();
   await missionScreen(page).getByRole("button", { name: "Launch" }).click();
-  await expect(page.locator("#mode-label")).toHaveText("Sandbox");
-  await expect((await menu(page)).getByRole("combobox", { name: "Difficulty" })).toHaveValue("hard");
+  await expect(page.locator("#mode-label")).toHaveText("Sandbox · Hard");
   await carryOn(page);
-  await expect((await menu(page)).getByRole("combobox", { name: "Difficulty" })).toHaveValue("hard");
+  await expect(page.locator("#mode-label")).toHaveText("Sandbox · Hard");
 });
 
 test("Geostationary says what opens it, and opens with a first complete campaign (#245)", async ({ page }) => {
@@ -137,13 +137,24 @@ for (const [width, height] of [[1280, 800], [1024, 600]] as const) {
   });
 }
 
-test("a new game over the one being played: Back returns to it, Launch leaves it saved", async ({ page }) => {
-  await newGame(page, "Sandbox", { name: "First Light" });
-  await openNewGame(page);
+test("a new game from an abandoned station: Back returns to it, Launch leaves it saved", async ({ page }) => {
+  await withGames(page, { ...named(createCampaign(5), "First Light"), tick: 3 * TICKS_PER_ORBIT + 300, abandoned: true, abandonedBecause: "co2" });
+  await playSaved(page, "First Light");
+  await closeBriefing(page);
+  const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
+  await banner.getByRole("button", { name: "New game…" }).click();
+  await expect(newGameScreen(page)).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(newGameScreen(page)).toBeHidden();
-  await expect(page.locator("#mission")).toContainText("First Light");
-  await newGame(page, "Sandbox", { name: "Second Wind" });
+  await expect(banner).toBeVisible();
+
+  await banner.getByRole("button", { name: "New game…" }).click();
+  await newGameScreen(page).getByRole("radio", { name: "Sandbox" }).check();
+  await newGameScreen(page).getByRole("button", { name: "Next" }).click();
+  await difficultyScreen(page).getByRole("button", { name: "Next" }).click();
+  await missionScreen(page).getByRole("textbox", { name: "Mission name" }).fill("Second Wind");
+  await missionScreen(page).getByRole("button", { name: "Launch" }).click();
+  await expect(banner).toBeHidden();
   await expect(page.locator("#mission")).toContainText("Second Wind");
   const names = JSON.parse((await page.evaluate(savedGames)) ?? "[]").map((game: { mission: { name: string } }) => game.mission.name);
   expect(names.sort()).toEqual(["First Light", "Second Wind"]);

@@ -22,8 +22,7 @@ describe("a Hard campaign's single save (#248)", () => {
 
 describe("how the game is being saved, in words (#355)", () => {
   it("says nothing out loud while all is well", () => {
-    expect(saveWords("kept", createStation())).toEqual({ line: "Saves itself in this browser.", trouble: "" });
-    expect(saveWords("kept", hard)).toEqual({ line: "One save, overwritten as you play.", trouble: "" });
+    for (const station of [createStation(), hard]) expect(saveWords("kept", station)).toEqual({ line: "Saved just now.", trouble: "" });
   });
 
   it("says what's wrong, and what the player can do about it", () => {

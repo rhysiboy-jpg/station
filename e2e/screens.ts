@@ -15,11 +15,35 @@ export const loadGameScreen = (page: Page): Locator => page.getByRole("dialog", 
 export const settingsScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Settings" });
 export const creditsScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Credits" });
 
-/** Opens the station menu (#196), with New game, Export, Import and the settings, and returns it. */
-export async function menu(page: Page): Promise<Locator> {
-  const details = page.locator("#station-menu");
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
-  return details;
+/** The Pause screen, and This game (#360). */
+export const pauseScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Paused" });
+export const thisGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "This game" });
+
+/** Opens the Pause screen over the game being played, if it isn't open already. */
+export async function openPause(page: Page): Promise<Locator> {
+  if (!(await pauseScreen(page).isVisible())) await page.getByRole("button", { name: "Menu", exact: true }).click();
+  await expect(pauseScreen(page)).toBeVisible();
+  return pauseScreen(page);
+}
+
+/** Back to the game from the Pause screen. */
+export async function resume(page: Page): Promise<void> {
+  await pauseScreen(page).getByRole("button", { name: "Resume" }).click();
+  await expect(pauseScreen(page)).toBeHidden();
+}
+
+/** Opens This game, over the game being played. */
+export async function openThisGame(page: Page): Promise<Locator> {
+  await (await openPause(page)).getByRole("button", { name: /^This game/ }).click();
+  await expect(thisGameScreen(page)).toBeVisible();
+  return thisGameScreen(page);
+}
+
+/** Leaves the game being played, saved, for the title; or stays there. */
+export async function quitToTitle(page: Page): Promise<Locator> {
+  if (!(await atTitle(page))) await (await openPause(page)).getByRole("button", { name: "Save and quit to title" }).click();
+  await expect(title(page)).toBeVisible();
+  return title(page);
 }
 
 export interface NewGame {
@@ -30,15 +54,14 @@ export interface NewGame {
 
 /** Whether the page is at the title or a game is being played, once it has opened. */
 async function atTitle(page: Page): Promise<boolean> {
-  const [screen, playing] = [title(page), page.locator("#station-menu")];
+  const [screen, playing] = [title(page), page.locator("#open-pause")];
   await expect.poll(async () => (await screen.isVisible()) || (await playing.isVisible())).toBe(true);
   return screen.isVisible();
 }
 
-/** Opens the New game screen, from the title or over the game being played. */
+/** Opens the New game screen, leaving any game being played. */
 export async function openNewGame(page: Page): Promise<Locator> {
-  if (await atTitle(page)) await title(page).getByRole("button", { name: "New game" }).click();
-  else await (await menu(page)).getByRole("button", { name: "New game…" }).click();
+  await (await quitToTitle(page)).getByRole("button", { name: "New game" }).click();
   return newGameScreen(page);
 }
 
@@ -72,10 +95,9 @@ export async function carryOn(page: Page): Promise<void> {
   await expect(title(page)).toBeHidden();
 }
 
-/** Opens the Load game screen, from the title or leaving the game being played. */
+/** Opens the Load game screen, leaving any game being played. */
 export async function openLoadGame(page: Page): Promise<Locator> {
-  if (await atTitle(page)) await title(page).getByRole("button", { name: "Load game" }).click();
-  else await (await menu(page)).getByRole("button", { name: "Load game…" }).click();
+  await (await quitToTitle(page)).getByRole("button", { name: "Load game" }).click();
   await expect(loadGameScreen(page)).toBeVisible();
   return loadGameScreen(page);
 }
@@ -90,8 +112,8 @@ export async function playSaved(page: Page, name: string): Promise<void> {
 
 /** Opens Settings, from the title or over the game being played. */
 export async function openSettings(page: Page): Promise<Locator> {
-  if (await atTitle(page)) await title(page).getByRole("button", { name: "Settings" }).click();
-  else await (await menu(page)).getByRole("button", { name: "Settings…" }).click();
+  const from = (await atTitle(page)) ? title(page) : await openPause(page);
+  await from.getByRole("button", { name: "Settings" }).click();
   await expect(settingsScreen(page)).toBeVisible();
   return settingsScreen(page);
 }
@@ -99,10 +121,11 @@ export async function openSettings(page: Page): Promise<Locator> {
 /** A setting's choice, by their names on the Settings screen. */
 export const setting = (page: Page, name: string, choice: string): Locator => settingsScreen(page).getByRole("radiogroup", { name, exact: true }).getByRole("radio", { name: choice, exact: true });
 
-/** Chooses settings by their names on the screen, `{ Look: "Schematic" }`, and goes back to where they were opened from. */
+/** Chooses settings by their names on the screen, `{ Look: "Schematic" }`, and goes back to the title or the game. */
 export async function chooseSettings(page: Page, choices: Record<string, string>): Promise<void> {
   const screen = await openSettings(page);
   for (const [name, choice] of Object.entries(choices)) await setting(page, name, choice).check();
   await screen.getByRole("button", { name: "Back" }).click();
   await expect(screen).toBeHidden();
+  if (!(await atTitle(page))) await resume(page);
 }

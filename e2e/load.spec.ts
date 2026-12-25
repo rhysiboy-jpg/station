@@ -145,7 +145,7 @@ test("a game can be renamed, exported, brought back in and deleted, and the othe
   await button(page, "Delete…").click();
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(title(page)).toBeVisible();
-  await expect(title(page).getByRole("navigation").getByRole("button")).toHaveText(["New game"]);
+  await expect(title(page).getByRole("navigation").getByRole("button")).toHaveText(["New game", "Settings", "Credits"]);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => key.startsWith("orbitwright.game")))).toEqual([]);
 });
 
@@ -167,8 +167,7 @@ test("a game this version can't read says so, and can still start from an Earlie
 
 test("the keyboard alone chooses a game and loads it, and the game being played is saved before it's left", async ({ page }) => {
   await withGames(page, campaign, sandbox, hard);
-  await page.keyboard.press("End");
-  await page.keyboard.press("Enter");
+  for (const key of ["ArrowDown", "ArrowDown", "Enter"]) await page.keyboard.press(key);
   await expect(chosen(page).getByRole("radio")).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(chosen(page)).toContainText("First Light");

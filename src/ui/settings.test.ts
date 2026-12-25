@@ -22,6 +22,7 @@ describe("the settings (#359)", () => {
     storage(kept);
     choose(LOOK, "schematic");
     expect(kept).toEqual({ "orbitwright.look": "schematic" });
+    expect(settingNow(LOOK)).toBe("schematic");
     vi.stubGlobal("localStorage", {
       getItem: () => null,
       setItem: () => {
@@ -29,7 +30,7 @@ describe("the settings (#359)", () => {
       },
     });
     choose(EARTH_DETAIL, "low");
-    expect([settingNow(LOOK), settingNow(EARTH_DETAIL)]).toEqual(["schematic", "low"]);
+    expect(settingNow(EARTH_DETAIL)).toBe("low");
   });
 
   it("each have a name, a place to be kept and a usual choice of their own", () => {

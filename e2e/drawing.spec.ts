@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { createStation, saveStation } from "../src/sim";
-import { carryOn, chooseSettings, expect, importSave, newGame, test } from "./helpers";
+import { carryOn, chooseSettings, expect, importSave, newGame, openPause, resume, test } from "./helpers";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -57,6 +57,11 @@ for (const look of ["schematic", "illustrated"] as const) {
       await draws("resizing", () => page.setViewportSize({ width: 1300, height: 850 }));
       await draws("the look", () => chooseSettings(page, { Look: look === "schematic" ? "Illustrated" : "Schematic" }));
       await page.locator('[data-speed="1"]').click();
+      expect(await over30Frames(page)).toBeGreaterThan(0);
+      // Nor is anything drawn under the Pause screen (#360), and the game goes on after it.
+      await openPause(page);
+      await expect.poll(() => over30Frames(page), { message: "under the Pause screen", timeout: 15_000 }).toBe(0);
+      await resume(page);
       expect(await over30Frames(page)).toBeGreaterThan(0);
     });
   });

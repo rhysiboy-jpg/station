@@ -20,7 +20,7 @@ export interface EarlierPoint {
 }
 
 /** Orbits kept as Earlier points. */
-const ORBITS_KEPT = 3;
+export const ORBITS_KEPT = 3;
 
 const LIST_KEY = "orbitwright.games";
 const GAME_KEY = "orbitwright.game.";

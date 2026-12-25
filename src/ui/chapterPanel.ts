@@ -4,7 +4,7 @@
 // Hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
 import { CHAPTERS, guideProgress, type AmbitionProgress, type EraReport, type GuideStep, type Station, stationReadings } from "../sim";
-import { readRecord, writeStored } from "./browserStore";
+import { readRecord, remember } from "./browserStore";
 import { recordRows } from "./campaignComplete";
 import { showMission } from "./missionPatch";
 import { patch } from "./patch";
@@ -14,7 +14,7 @@ const SEEN_KEY = "orbitwright.briefings";
 const GUIDE_KEY = "orbitwright.guide";
 
 const read = (key: string) => readRecord(key) as Record<string, number | string>;
-const write = (key: string, value: Record<string, number | string>) => writeStored(key, JSON.stringify(value));
+const write = (key: string, value: Record<string, number | string>) => remember(key, JSON.stringify(value));
 
 const guideKey = (s: Station) => `${s.campaign?.seed}:${s.campaign?.chapter}`;
 

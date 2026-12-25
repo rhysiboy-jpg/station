@@ -6,6 +6,12 @@
  */
 export function onlyThis(layer: HTMLElement): () => void {
   const others = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== layer && el.id !== "message" && !(el instanceof HTMLDialogElement) && !el.inert);
+  // The one it opens over had this one waiting too.
+  const waiting = layer.inert;
   for (const el of others) el.inert = true;
-  return () => others.forEach((el) => (el.inert = false));
+  layer.inert = false;
+  return () => {
+    for (const el of others) el.inert = false;
+    layer.inert = waiting;
+  };
 }

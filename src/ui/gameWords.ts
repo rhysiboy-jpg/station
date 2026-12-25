@@ -1,5 +1,5 @@
 // A saved game in words (#355): what it is, how far it has got, and when it was last played.
-import { DIFFICULTIES, keepsOneSave, ORBITS, type StationSummary } from "../sim";
+import { DIFFICULTIES, keepsOneSave, ORBITS, type Station, type StationSummary } from "../sim";
 import type { EarlierPoint } from "./savedGames";
 import { upper } from "./words";
 
@@ -17,6 +17,15 @@ export function gameWords(game: StationSummary & { unreadable?: true }): string 
     ...(game.unreadable ? ["Can't be read"] : []),
   ].join(" · ");
 }
+
+/** The kind of game being played, for the corner of the screen: "Campaign · low Earth orbit · Hard · one save". A line never starts with a dot. */
+export const kindWords = (station: Station): string =>
+  [
+    station.campaign ? "Campaign" : "Sandbox",
+    ...(station.campaign ? [ORBITS[station.orbit].name] : []),
+    ...(station.difficulty === "standard" ? [] : [DIFFICULTIES[station.difficulty].name]),
+    ...(keepsOneSave(station) ? ["one save"] : []),
+  ].join("\u00a0· ");
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;

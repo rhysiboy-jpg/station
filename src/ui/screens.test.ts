@@ -1,9 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createCampaign, summaryOf } from "../sim";
 import type { SavedGame } from "./savedGames";
-import { atTitle, back, escDoes, movedChoice, opened, showing, titleOffer, type Screens } from "./screens";
-
-const NOTHING = { window: false, tool: false, selection: false };
+import { atTitle, back, escDoes, movedChoice, NOTHING_OPEN, opened, showing, titleOffer, type Screens } from "./screens";
 
 describe("which screen shows (#356)", () => {
   it("opens each over the last, and Back returns the way they came", () => {
@@ -22,8 +20,8 @@ describe("which screen shows (#356)", () => {
     expect(opened(["new game"], "title")).toEqual(["title"]);
   });
 
-  it("Esc goes back from a screen, does nothing at the title, and in play puts away what's open first", () => {
-    const at = (screens: Screens, play = {}) => escDoes(screens, { ...NOTHING, ...play });
+  it("Esc goes back from a screen, does nothing at the title, and in play puts away what's open before it stops the game (#360)", () => {
+    const at = (screens: Screens, play = {}) => escDoes(screens, { ...NOTHING_OPEN, ...play });
     expect(at(["title", "new game"])).toBe("back");
     expect(at(["new game"])).toBe("back");
     expect(at(["title"])).toBe("nothing");
@@ -32,7 +30,15 @@ describe("which screen shows (#356)", () => {
     expect(at([], { window: true, tool: true, selection: true })).toBe("close window");
     expect(at([], { tool: true })).toBe("put down");
     expect(at([], { selection: true })).toBe("put down");
-    expect(at([])).toBe("nothing");
+    expect(at([])).toBe("pause");
+    // A Decision keeps its place; a tool in hand is put down even while one waits for it.
+    expect(at([], { asked: true })).toBe("answer first");
+    expect(at([], { asked: true, tool: true })).toBe("put down");
+    // The Pause screen, and what opens from it, go back one at a time.
+    expect(at(["pause", "settings"])).toBe("back");
+    expect(showing(back(opened(["pause"], "this game")))).toBe("pause");
+    expect(at(["pause"])).toBe("back");
+    expect(atTitle(["pause", "settings"])).toBe(false);
   });
 });
 

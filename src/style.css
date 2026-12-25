@@ -232,23 +232,11 @@ html, body {
 .crew-control button { width: auto; padding: 2px 8px; }
 
 .build { max-height: calc(100vh - 32px); overflow-y: auto; }
-/* The station's file and settings fold into a menu (#196); in the campaign the panel is no more than its title and this. */
-.station-menu { margin-top: 8px; }
-.station-menu > summary {
-  list-style: none;
-  cursor: pointer;
-  display: inline-block;
-  padding: 3px 10px;
-  border: 1px solid var(--line);
-  border-radius: 4px;
-  color: var(--ink);
-}
-.station-menu > summary::-webkit-details-marker { display: none; }
-.station-menu > summary::before { content: "☰ "; }
-.station-menu > summary:hover, .station-menu > summary:focus-visible { border-color: var(--accent); }
-.station-menu[open] > summary { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
-.campaign .build { width: auto; min-width: 200px; }
-.campaign .build:has(.station-menu[open]) { width: 260px; z-index: 3; }
+/* The corner (#360): the mission's patch and name, and the way to the Pause screen. In the campaign it's all there is to the panel. */
+.corner { align-items: flex-start; }
+.corner .mission-name { font: 600 16px/1.2 var(--lettering); letter-spacing: normal; text-transform: none; }
+.panel .menu-button { width: auto; margin-top: 7px; padding: 2px 10px; }
+.menu-button::before { content: "☰"; content: "☰" / ""; }
 
 /* While a challenge runs, the design is locked; crew controls in the inspector stay live. */
 .challenge-locked #modules,
@@ -256,9 +244,6 @@ html, body {
 .challenge-locked #remove,
 .challenge-locked #rotate,
 .challenge-locked #undo,
-.challenge-locked #difficulty,
-.challenge-locked #new-station,
-.challenge-locked #import-station,
 .challenge-locked .inspector [data-unfit] {
   opacity: 0.35;
   pointer-events: none;
@@ -336,7 +321,7 @@ html, body {
 }
 .tour[hidden] { display: none; }
 /* Where the centred guide would reach the status column (#225), it sits between the panels instead. */
-@media (max-width: 1240px) { .tour { left: 234px; transform: none; width: min(420px, calc(100vw - 234px - 352px)); } }
+@media (max-width: 1240px) { .tour { left: 288px; transform: none; width: min(420px, calc(100vw - 288px - 352px)); } }
 .tour-count { margin: 0 0 4px; font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
 .tour-title { margin: 0 0 6px; font-size: 13px; color: var(--ink); text-transform: none; letter-spacing: 0; }
 .tour-text { margin: 0 0 10px; line-height: 1.5; }
@@ -370,8 +355,6 @@ html, body {
 .crew-move button { width: auto; padding: 2px 8px; }
 [data-crew-roster] .fatigued, #crew-going-home .fatigued { color: var(--warning, #e0b040); }
 
-.toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
-
 .inspector ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .inspector li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
 .inspector li button { width: auto; padding: 2px 6px; font-size: 10px; }
@@ -402,8 +385,8 @@ body:not(.campaign) .campaign-only,
 
 .briefing { max-height: calc(100vh - 16px); overflow-y: auto; }
 .patch svg { display: block; width: 100%; height: 100%; }
-.mission { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 12px; }
-.mission .patch { flex: none; width: 40px; height: 40px; }
+.mission { display: flex; align-items: center; gap: 10px; }
+.mission .patch { flex: none; width: 46px; height: 46px; }
 .mission-name { min-width: 0; overflow-wrap: anywhere; }
 .briefing .mission { margin: 0 0 12px; font-size: 14px; }
 .briefing .mission .patch { width: 56px; height: 56px; }
@@ -597,8 +580,8 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   z-index: 2;
 }
 .window[hidden] { display: none; }
-/* The window opens on the side away from the station (#196): on the left under the folded station menu, or beside the status column. */
-.campaign .window { left: 16px; max-height: calc(100vh - 92px - 112px); }
+/* The window opens on the side away from the station (#196): on the left under the corner panel, however tall that is, or beside the status column. */
+.campaign .window { left: 16px; max-height: calc(100vh - 92px - 8px - var(--corner, 104px)); }
 .campaign .window.window-right { left: auto; right: 352px; max-height: calc(100vh - 124px); }
 /* While the guide shows, a window stops short of it (and scrolls), so the guide never covers a button. */
 body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); }
