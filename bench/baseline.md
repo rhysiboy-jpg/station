@@ -353,7 +353,7 @@ On a laptop: still to be measured.
 
 ## #363: the Title screen
 
-`npm run bench:fps -- title` opens it five times at 1440×900 with nothing downloaded beforehand, then watches it run while Earth drifts. On a first visit, with the ready-made station behind it, and with the 100-module station to carry on with. Drawn in software in the container, so its frame rate (8 a second) means nothing; the rest is mostly the page's own work. Median, and range:
+`npm run bench:fps -- title` opens it five times at 1440×900, then watches it run while Earth drifts: on a first visit, with the ready-made station behind it, and with the 100-module station to carry on with. Nothing is kept from one opening to the next, but it all comes from the same computer, so downloading takes next to no time. Drawn in software in the container, so its 8 frames a second mean nothing; the rest is mostly the page's own work. Median, and range:
 
 | | First visit | 100 modules |
 |---|---|---|
