@@ -2,7 +2,8 @@
 // Pure: no DOM, so it's tested directly. The page's half is menus.ts.
 import type { SavedGame } from "./savedGames";
 
-export type Screen = "title" | "new game" | "load game";
+/** A new game is chosen in three steps (#358): "new game", "difficulty" and "mission". */
+export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game";
 
 /** The screens open, each over the one before; the last one shows. None: the game is being played. */
 export type Screens = readonly Screen[];

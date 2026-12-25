@@ -4,8 +4,10 @@ import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The Title screen, by the game's own name. */
 export const title = (page: Page): Locator => page.getByRole("dialog", { name: "Orbitwright" });
-/** The New game screen. */
+/** The three screens of a new game (#358). */
 export const newGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "New game" });
+export const difficultyScreen = (page: Page): Locator => page.getByRole("dialog", { name: "How hard should it be?" });
+export const missionScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Name your mission" });
 /** The Load game screen. */
 export const loadGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Load game" });
 
@@ -36,13 +38,27 @@ export async function openNewGame(page: Page): Promise<Locator> {
   return newGameScreen(page);
 }
 
-/** Starts a new game, with what the screen offers but for these choices. */
-export async function newGame(page: Page, mode: "Sandbox" | "Campaign", { difficulty, orbit, name }: NewGame = {}): Promise<void> {
+/** Opens New game and goes on to its second step. */
+export async function toDifficulty(page: Page, mode: "Sandbox" | "Campaign"): Promise<Locator> {
   const screen = await openNewGame(page);
+  await screen.getByRole("radio", { name: mode }).check();
+  await screen.getByRole("button", { name: "Next" }).click();
+  return difficultyScreen(page);
+}
+
+/** Opens New game and goes on to its last step, with what's offered but for these choices. */
+export async function toMission(page: Page, mode: "Sandbox" | "Campaign", { difficulty, orbit, name }: NewGame = {}): Promise<Locator> {
+  const screen = await toDifficulty(page, mode);
   if (difficulty) await screen.getByRole("radio", { name: difficulty }).check();
   if (orbit) await screen.getByRole("radio", { name: orbit }).check();
-  if (name !== undefined) await screen.getByRole("textbox", { name: "Mission name" }).fill(name);
-  await screen.getByRole("button", { name: new RegExp(`^${mode}`) }).click();
+  await screen.getByRole("button", { name: "Next" }).click();
+  if (name !== undefined) await missionScreen(page).getByRole("textbox", { name: "Mission name" }).fill(name);
+  return missionScreen(page);
+}
+
+/** Starts a new game, with what's offered but for these choices. */
+export async function newGame(page: Page, mode: "Sandbox" | "Campaign", choices: NewGame = {}): Promise<void> {
+  await (await toMission(page, mode, choices)).getByRole("button", { name: "Launch" }).click();
 }
 
 /** Opens the page again, and carries on the game that was being played. */

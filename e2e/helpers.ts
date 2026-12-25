@@ -5,7 +5,7 @@ import { saveStation, summaryOf, type Station } from "../src/sim";
 import { screenPoint } from "./pixels";
 import { newGame, title } from "./screens";
 
-export { carryOn, loadGameScreen, menu, newGame, openLoadGame, openNewGame, playSaved, title } from "./screens";
+export { carryOn, difficultyScreen, loadGameScreen, menu, missionScreen, newGame, newGameScreen, openLoadGame, openNewGame, playSaved, title, toDifficulty, toMission } from "./screens";
 
 const expect = baseExpect;
 

@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, createCampaign, createStation, loadStation, type Station } from "../src/sim";
-import { closeBriefing, expect, loadGameScreen, named, newGame, playSaved, pressed, test, title, withGames } from "./helpers";
+import { closeBriefing, expect, loadGameScreen, named, newGame, openLoadGame, playSaved, pressed, test, title, withGames } from "./helpers";
 
 test.use({ start: "title" });
 
@@ -44,6 +44,19 @@ test("it opens on Continue, already chosen: one press plays on from where the ga
   expect(loadStation(kept)).toMatchObject({ ok: true, station: { tick: running.tick } });
   await closeBriefing(page);
   await pressed(page, 1);
+});
+
+test("no time passes at the title for the game just left", async ({ page }) => {
+  await newGame(page, "Sandbox");
+  const tick = () => page.locator("#view").getAttribute("data-tick").then(Number);
+  await expect.poll(tick).toBeGreaterThan(5);
+  await openLoadGame(page);
+  await expect(loadGameScreen(page)).toBeVisible();
+  // What was on its way when it was left may still arrive.
+  await page.waitForTimeout(300);
+  const left = await tick();
+  await page.waitForTimeout(1000);
+  expect(await tick()).toBe(left);
 });
 
 test("Continue passes over an abandoned game, which can still be loaded", async ({ page }) => {

@@ -4,6 +4,9 @@ import { TICKS_PER_ORBIT } from "../sim";
 /** "1 module", "3 modules". */
 export const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
+/** Words with a capital to start. */
+export const upper = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
 /** Money in $M: "$12.0M", "−$3.5M" for a debt. */
 export const money = (m: number): string => `${m < 0 ? "−" : ""}$${Math.abs(m).toFixed(1)}M`;
 

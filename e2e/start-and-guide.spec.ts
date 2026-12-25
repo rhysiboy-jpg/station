@@ -6,7 +6,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { carryOn, closeBriefing, expect, importSave, load, menu, newGame, openLoadGame, openNewGame, playSaved, test, win } from "./helpers";
+import { carryOn, closeBriefing, expect, importSave, load, menu, newGame, openLoadGame, playSaved, test, toMission, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "title" });
@@ -30,8 +30,6 @@ test.describe("a first visit", () => {
 });
 
 test("starts a campaign on a chosen difficulty (#244), kept in the save", async ({ page }) => {
-  await expect((await openNewGame(page)).getByRole("radio", { name: "Standard" })).toBeChecked();
-  await page.keyboard.press("Escape");
   await newGame(page, "Campaign", { difficulty: "Hard" });
   await closeBriefing(page);
 
@@ -41,12 +39,7 @@ test("starts a campaign on a chosen difficulty (#244), kept in the save", async 
 });
 
 test("a Hard campaign keeps one save (#248): no Export, and an abandoned station has nothing to go back to", async ({ page }) => {
-  const dialog = await openNewGame(page);
-  const note = dialog.getByText("Hard keeps one save, overwritten as you play");
-  await expect(note).toBeHidden();
-  await dialog.getByRole("radio", { name: "Hard" }).check();
-  await expect(note).toBeVisible();
-  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign", { difficulty: "Hard" });
   await closeBriefing(page);
 
   const panel = await menu(page);
@@ -149,19 +142,8 @@ test("a browser with no room left says so, and carries on (#355)", async ({ page
   await expect((await menu(page)).locator("#save-state")).toHaveText("Saves itself in this browser.");
 });
 
-test("offers geostationary orbit once a campaign is complete (#245), and the HUD shows it", async ({ page }) => {
-  const dialog = await openNewGame(page);
-  const geo = dialog.getByRole("radio", { name: "Geostationary" });
-  await expect(geo).toBeDisabled();
-  await expect(dialog.getByText("Geostationary opens once you complete a campaign.")).toBeVisible();
-
-  // A campaign completed before: its best is in the store.
+test("a campaign in geostationary orbit (#245), once one is complete, shows it in the HUD", async ({ page }) => {
   await page.evaluate(() => localStorage.setItem("orbitwright.campaignBests", JSON.stringify({ standard: 244 })));
-  await page.keyboard.press("Escape");
-  await openNewGame(page);
-  await expect(geo).toBeEnabled();
-  await expect(dialog.getByText("Geostationary opens once you complete a campaign.")).toBeHidden();
-  await page.keyboard.press("Escape");
   await newGame(page, "Campaign", { orbit: "Geostationary" });
   await expect(page.locator("#briefing-body")).toContainText("geostationary orbit");
   await closeBriefing(page);
@@ -311,7 +293,7 @@ for (const [width, height] of [
 }
 
 test("a new game comes with a Mission patch to keep or change (#296), shown in the menu and on the briefing", async ({ page }) => {
-  const dialog = await openNewGame(page);
+  const dialog = await toMission(page, "Campaign");
   const name = dialog.getByRole("textbox", { name: "Mission name" });
   const patch = dialog.getByRole("img", { name: /^Mission patch of/ });
   await expect(name).not.toHaveValue("");
@@ -337,7 +319,7 @@ test("a new game comes with a Mission patch to keep or change (#296), shown in t
 
   await name.fill("Kettle & Sons");
   const words = "Mission patch of Kettle & Sons: hexagon, rocket, in white and teal";
-  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await dialog.getByRole("button", { name: "Launch" }).click();
   const briefing = page.getByRole("dialog", { name: /^Chapter 1/ });
   await expect(briefing.getByRole("img", { name: words })).toBeVisible();
   await expect(briefing.getByText("Kettle & Sons", { exact: true })).toBeVisible();

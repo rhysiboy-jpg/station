@@ -3,7 +3,7 @@
 // into Free play. A first Campaign complete opens geostationary orbit (#245).
 import { AMBITIONS, BLOCS, DIFFICULTIES, ORBITS, type BlocId, type CampaignRecord, type OrbitType, type Station } from "../sim";
 import { readRecord, writeStored } from "./browserStore";
-import { money } from "./words";
+import { money, upper } from "./words";
 
 const KEY = "orbitwright.campaignBests";
 
@@ -13,7 +13,7 @@ export function recordRows(r: CampaignRecord): { label: string; value: string }[
   return [
     { label: "Orbits", value: String(r.orbits) },
     { label: "Difficulty", value: DIFFICULTIES[r.difficulty].name },
-    { label: "Orbit", value: capitalised(ORBITS[r.orbit ?? "LEO"].name) },
+    { label: "Orbit", value: upper(ORBITS[r.orbit ?? "LEO"].name) },
     { label: "Seed", value: String(r.seed) },
     { label: "Money at the end", value: money(r.money) },
     { label: "Peak public interest", value: r.peakInterest.toFixed(0) },
@@ -28,7 +28,6 @@ export function recordRows(r: CampaignRecord): { label: string; value: string }[
   ];
 }
 
-const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** Where a best is kept: by difficulty alone in low Earth orbit, as before geostationary; prefixed elsewhere (#245). */
 const bestKey = (difficulty: CampaignRecord["difficulty"], orbit: OrbitType = "LEO") => (orbit === "LEO" ? difficulty : `${orbit}:${difficulty}`);

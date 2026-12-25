@@ -6,7 +6,6 @@ import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   applyCommand,
   equipmentName,
-  createCampaign,
   createStation,
   EQUIPMENT_TYPES,
   footprintOf,
@@ -22,7 +21,6 @@ import {
   DIFFICULTIES,
   keepsOneSave,
   ORBITS,
-  type OrbitType,
   type Difficulty,
   type EquipmentTypeId,
   type GridCell,
@@ -56,7 +54,7 @@ import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
-import { bindCampaignComplete, geostationaryOpen } from "./ui/campaignComplete";
+import { bindCampaignComplete } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
@@ -70,7 +68,7 @@ import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView, type BackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
-import { changeMission, patchDesigner, showMission, surprise } from "./ui/missionPatch";
+import { changeMission, showMission } from "./ui/missionPatch";
 import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
@@ -81,6 +79,7 @@ import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
 import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
 import { bindLoadScreen } from "./ui/loadScreen";
+import { bindNewGame } from "./ui/newGameScreens";
 import { ask } from "./ui/dialogs";
 import { iconSvg } from "./view/logo";
 import { DRIFT } from "./view/portrait";
@@ -322,39 +321,10 @@ document.addEventListener(
   true,
 );
 
-/** The new game's name and patch (#296), ready-made each time the screen opens. */
-const startPatch = patchDesigner(document.getElementById("start-patch") as HTMLElement);
-
-/** Fills the New game screen: a new sandbox station or a new campaign. */
-function fillNewGame(): void {
-  // Geostationary opens with a first Campaign complete (#245); until then it says what opens it.
-  const geoOpen = geostationaryOpen();
-  const geo = document.querySelector<HTMLInputElement>('#start-geo input') as HTMLInputElement;
-  geo.disabled = !geoOpen;
-  if (!geoOpen && geo.checked) (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"][value="LEO"]') as HTMLInputElement).checked = true;
-  (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
-  showHardSave();
-  startPatch.show(surprise(station.mission), false);
-}
-
-/** On Hard, New campaign says it keeps one save (#248). */
-function showHardSave(): void {
-  const chosen = document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value;
-  (document.getElementById("start-hard-save") as HTMLElement).hidden = chosen === undefined || !DIFFICULTIES[chosen as Difficulty].singleSave;
-}
-for (const input of document.querySelectorAll<HTMLInputElement>('input[name="campaign-difficulty"]')) input.addEventListener("change", showHardSave);
-
-/** A new sandbox station keeps the chosen difficulty; a campaign gets a fresh seed. */
-function startGame(mode: "sandbox" | "campaign"): void {
-  const difficulty = station.campaign ? "standard" : station.difficulty;
-  const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
-  const where = (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"]:checked:not(:disabled)')?.value ?? "LEO") as OrbitType;
-  const next =
-    mode === "campaign"
-      ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
-      : { ...createStation(), difficulty };
-  play(withMission(next, startPatch.read()), newGameId());
-  say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
+/** Starts the game chosen on the New game screens, as a saved game of its own. */
+function launch(next: Station): void {
+  play(next, newGameId());
+  say(next.campaign ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
 /** Opens a saved game, as it was left or at an Earlier point. Returns why, if it can't be read. */
@@ -398,6 +368,9 @@ function replaceStation(next: Station, id: string): void {
   station = next;
   lastShown = null;
   sim.adopt(next);
+  // Its clock waits until it has been drawn.
+  sim.setSpeed(0, false);
+  sentSpeed = null;
   document.body.classList.toggle("campaign", next.campaign !== null);
   (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
     ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}${keepsOneSave(next) ? " · one save" : ""}`
@@ -1106,8 +1079,6 @@ function bindButtons(): void {
     const id = (e.target as Element).closest<HTMLElement>("[data-play]")?.dataset.play;
     if (id) playChosen(id);
   });
-  document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
-  document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
 }
 
 async function start(): Promise<void> {
@@ -1159,8 +1130,14 @@ async function start(): Promise<void> {
     if (stills.size > 0) drawStills(portrait);
     portrait.layer.visible = menus.atTitle();
     map.layer.visible = !portrait.layer.visible;
-    if (portrait.layer.visible) return showPortrait(app, portrait, ticker.deltaMS);
+    if (portrait.layer.visible) {
+      // No time passes at the title, for the game just left either.
+      syncSpeed();
+      return showPortrait(app, portrait, ticker.deltaMS);
+    }
     portrait.clear();
+    // A game just opened is drawn, and the briefing it opens on, before its clock starts.
+    if (lastShown === null) render();
     syncSpeed();
     sim.frame(ticker.deltaMS);
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
@@ -1396,6 +1373,7 @@ const cameraMode = bindCameraMode({
   say,
 });
 const saves = bindSaveControls({ current: () => station, game: () => gameId, say, sayTrouble });
+const newGame = bindNewGame({ launch, picture, open: (screen) => menus.open(screen) });
 const loadScreen = bindLoadScreen({
   play: (id, next) => play(next, id),
   picture,
@@ -1409,7 +1387,7 @@ const menus = bindMenus({
       fillTitle(offer);
       pictured = last ?? (readyMade ??= readyMadeStation());
     },
-    "new game": fillNewGame,
+    ...newGame,
     "load game": loadScreen.fill,
   },
   // Time waits while one is open.

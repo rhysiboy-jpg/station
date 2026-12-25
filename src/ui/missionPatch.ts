@@ -19,7 +19,7 @@ import { patchSvg } from "../view/patchArt";
 import { answered } from "./dialogs";
 
 const options = (named: Record<string, string>) => Object.entries(named).map(([id, name]) => `<option value="${id}">${name}</option>`).join("");
-const choice = (label: string, id: string, inside: string) => `<label class="setting">${label}<select data-choice="${id}">${inside}</select></label>`;
+const choice = (label: string, id: string, inside: string) => `<label class="field">${label}<select data-choice="${id}">${inside}</select></label>`;
 
 /** Another ready-made mission, never the patch showing now. */
 export function surprise(now: MissionPatch, random: () => number = Math.random): MissionPatch {
@@ -43,7 +43,7 @@ export function patchDesigner(host: HTMLElement): PatchDesigner {
   host.innerHTML =
     `<div class="patch-preview"><div class="patch" data-preview></div><button type="button" class="screen-button small" data-surprise title="Another ready-made patch. A name you've typed stays.">Surprise me</button></div>` +
     `<div class="patch-choices">` +
-    `<label class="setting">Mission name<input type="text" maxlength="${MISSION_NAME_MAX}" autocomplete="off" spellcheck="false" data-choice="name" /></label>` +
+    `<label class="field">Mission name<input type="text" maxlength="${MISSION_NAME_MAX}" autocomplete="off" spellcheck="false" data-choice="name" data-first /></label>` +
     choice("Shape", "shape", options(PATCH_SHAPES)) +
     choice("Symbol", "symbol", options(PATCH_SYMBOLS)) +
     choice("Background", "ground", options(PATCH_COLOURS)) +
@@ -66,6 +66,8 @@ export function patchDesigner(host: HTMLElement): PatchDesigner {
     named = byPlayer;
     name.value = next.name;
     name.placeholder = next.name;
+    // Typing replaces a name that came ready-made.
+    if (!byPlayer) name.select();
     draw();
   };
 

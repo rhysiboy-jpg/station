@@ -14,8 +14,8 @@ export interface Menus {
 }
 
 export interface MenuActions {
-  /** Fills a screen with what's true now, just before it shows. */
-  fill: Record<Screen, () => void>;
+  /** Fills a screen with what's true now, just before it shows. `cameBack`: from a screen opened from it. */
+  fill: Record<Screen, (cameBack: boolean) => void>;
   /** A screen has opened or closed. */
   changed(): void;
 }
@@ -54,7 +54,7 @@ export function bindMenus(actions: MenuActions): Menus {
       letGo = null;
     } else {
       letGo ??= onlyThis(layer);
-      actions.fill[now]();
+      actions.fill[now](cameBack);
       // Back where the player left it, or at the start.
       const all = [...(section()?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].filter(seen);
       const start = (cameBack && all.find((el) => el.dataset.open === from)) || all.find((el) => el.matches("[data-first]")) || all[0];

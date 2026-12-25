@@ -1,8 +1,7 @@
 // A saved game in words (#355): what it is, how far it has got, and when it was last played.
 import { DIFFICULTIES, keepsOneSave, ORBITS, type StationSummary } from "../sim";
 import type { EarlierPoint } from "./savedGames";
-
-const upper = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
+import { upper } from "./words";
 
 /** "Campaign · Standard · Chapter 3 · Orbit 45", with its orbit type when it isn't the usual one, and anything else to know. */
 export function gameWords(game: StationSummary & { unreadable?: true }): string {

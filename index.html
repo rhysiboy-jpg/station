@@ -284,35 +284,76 @@
         </div>
         <p class="menu-keys"><kbd>↑ ↓</kbd> Choose <kbd>Enter</kbd> Select</p>
       </section>
-      <section class="screen full-screen" data-screen="new game" role="dialog" aria-modal="true" aria-labelledby="start-title" hidden>
-        <div class="panel banner start" id="start">
-          <h2 id="start-title">New game</h2>
-          <div class="start-choices">
-            <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
-            <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
+      <!-- A new game in three steps (#358). Each has a ready-made choice, and nothing is created until Launch. -->
+      <section class="screen full-screen" data-screen="new game" role="dialog" aria-modal="true" aria-labelledby="new-game-title" hidden>
+        <form class="screen-form" id="new-game-form">
+          <header>
+            <ol class="steps"><li aria-current="step">1 Game</li><li>2 Difficulty</li><li>3 Mission</li></ol>
+            <h1 id="new-game-title">New game</h1>
+          </header>
+          <fieldset class="choices two">
+            <legend class="unseen">Kind of game</legend>
+            <div class="card choice picture-card">
+              <input type="radio" name="mode" value="campaign" aria-labelledby="mode-campaign" aria-describedby="mode-campaign-words" />
+              <canvas class="card-picture" id="picture-campaign" aria-hidden="true"></canvas>
+              <div class="card-body">
+                <span class="mark" aria-hidden="true">Chosen</span>
+                <h2 id="mode-campaign">Campaign</h2>
+                <div id="mode-campaign-words">
+                  <p>Grow one station, chapter by chapter, until it can support itself.</p>
+                  <p class="note">Every part is paid for, launched and installed. Mission control guides you through each chapter.</p>
+                </div>
+              </div>
+            </div>
+            <div class="card choice picture-card">
+              <input type="radio" name="mode" value="sandbox" aria-labelledby="mode-sandbox" aria-describedby="mode-sandbox-words" />
+              <canvas class="card-picture" id="picture-sandbox" aria-hidden="true"></canvas>
+              <div class="card-body">
+                <span class="mark" aria-hidden="true">Chosen</span>
+                <h2 id="mode-sandbox">Sandbox</h2>
+                <div id="mode-sandbox-words">
+                  <p>Build freely: parts are free and instant.</p>
+                  <p class="note">No money and no launches. Try the challenges when you want a puzzle.</p>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="submit" class="screen-button primary">Next</button>
           </div>
-          <fieldset class="start-difficulty" id="start-difficulty">
-            <legend>Campaign difficulty</legend>
-            <label title="More funding and cheaper launches; no debris strikes or failures from wear beyond the first lessons; a longer warning grace."><input type="radio" name="campaign-difficulty" value="easy" /> Easy</label>
-            <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
-            <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks; one save, so an abandoned station can't be undone."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
-            <span class="muted" id="start-hard-save" hidden>Hard keeps one save, overwritten as you play: an abandoned station can't be undone, and Export opens once the campaign is complete.</span>
-          </fieldset>
-          <fieldset class="start-difficulty" id="start-orbit">
-            <legend>Campaign orbit</legend>
-            <label title="The campaign as designed: launches every 2 orbits, and an eclipse every orbit."><input type="radio" name="campaign-orbit" value="LEO" checked /> Low Earth orbit</label>
-            <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
-            <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
-          </fieldset>
+        </form>
+      </section>
+      <section class="screen full-screen" data-screen="difficulty" role="dialog" aria-modal="true" aria-labelledby="difficulty-title" hidden>
+        <form class="screen-form" id="difficulty-form">
+          <header>
+            <ol class="steps"><li>1 Game</li><li aria-current="step">2 Difficulty</li><li>3 Mission</li></ol>
+            <h1 id="difficulty-title">How hard should it be?</h1>
+          </header>
+          <div class="screen-body">
+            <fieldset class="choices" id="difficulty-choices"></fieldset>
+            <fieldset class="choices two" id="orbit-choices"></fieldset>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="submit" class="screen-button primary">Next</button>
+          </div>
+        </form>
+      </section>
+      <section class="screen full-screen" data-screen="mission" role="dialog" aria-modal="true" aria-labelledby="mission-title" hidden>
+        <form class="screen-form" id="mission-form">
+          <header>
+            <ol class="steps"><li>1 Game</li><li>2 Difficulty</li><li aria-current="step">3 Mission</li></ol>
+            <h1 id="mission-title">Name your mission</h1>
+            <p class="note" id="mission-game"></p>
+          </header>
           <!-- A ready-made name and patch (#296), to keep, change or swap for another. -->
-          <fieldset class="start-difficulty start-patch">
-            <legend>Mission patch</legend>
-            <div id="start-patch"></div>
-          </fieldset>
-          <div class="banner-actions">
-            <button type="button" data-back>Cancel</button>
+          <div class="screen-body" id="mission-designer"></div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="submit" class="screen-button primary">Launch</button>
           </div>
-        </div>
+        </form>
       </section>
       <section class="screen full-screen" data-screen="load game" role="dialog" aria-modal="true" aria-labelledby="load-title" hidden>
         <form class="screen-form" id="load-form">

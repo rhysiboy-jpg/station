@@ -402,35 +402,13 @@ html, body {
 body:not(.campaign) .campaign-only,
 .campaign .sandbox-only { display: none; }
 
-.start { width: min(440px, calc(100vw - 32px)); border-color: var(--line); }
-.start h2 { color: inherit; }
-.start-choices { display: grid; gap: 8px; margin-bottom: 12px; }
-.start-choices button { display: grid; gap: 4px; padding: 12px; text-align: left; }
-.start-choices strong { font-size: 13px; }
-.start-choices span { font-size: 11px; color: var(--muted); line-height: 1.4; }
-.start [hidden] { display: none; }
-.start-difficulty { display: flex; gap: 12px; flex-wrap: wrap; margin: 0 0 12px; padding: 8px 10px; border: 1px solid var(--line); font-size: 12px; }
-.start-difficulty legend { padding: 0 4px; color: var(--muted); font-size: 11px; }
-.start-difficulty label { display: flex; align-items: center; gap: 4px; }
-/* The Mission patch (#296): its designer, and the patch beside its name in the menu and on the briefing. */
-.start, .briefing { max-height: calc(100vh - 16px); overflow-y: auto; }
-.start-patch { display: block; }
+.briefing { max-height: calc(100vh - 16px); overflow-y: auto; }
 .patch svg { display: block; width: 100%; height: 100%; }
-.patch-designer { display: grid; grid-template-columns: 108px minmax(0, 1fr); gap: 14px; align-items: center; }
-.patch-preview { display: grid; gap: 8px; }
-.patch-preview .patch { width: 108px; height: 108px; }
-.patch-preview button { width: 100%; padding: 4px 6px; text-align: center; justify-content: center; }
-.patch-choices { display: grid; gap: 4px; font-size: 12px; text-align: left; }
-.start .patch-choices label { justify-content: space-between; }
-.patch-choices select, .patch-choices input { width: 58%; min-width: 0; box-sizing: border-box; }
-.patch-choices input { font: inherit; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 4px; padding: 2px 6px; }
-#patch-dialog-designer { margin-bottom: 14px; }
 .mission { display: flex; align-items: center; gap: 10px; margin: 10px 0 0; font-size: 12px; }
 .mission .patch { flex: none; width: 40px; height: 40px; }
 .mission-name { min-width: 0; overflow-wrap: anywhere; }
 .briefing .mission { margin: 0 0 12px; font-size: 14px; }
 .briefing .mission .patch { width: 56px; height: 56px; }
-.start .banner-actions:has(> [hidden]:only-child) { display: none; }
 
 /* The campaign's ledger and news. */
 .economy h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
