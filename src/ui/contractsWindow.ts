@@ -9,9 +9,6 @@ import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
 import type { CampaignActions } from "./campaignPanels";
 
-/** Room kept free at the foot of the screen for the bottom bar and the message above it, in pixels. */
-export const BOTTOM_CLEAR = 92;
-
 export function bindContractsWindow(actions: CampaignActions): { render(station: Station, c: CampaignReport): void; reset(): void } {
   const contractsEl = document.getElementById("contracts") as HTMLElement;
   /** The commands the contracts window's buttons send, by their data-action index. */
@@ -44,8 +41,8 @@ export function bindContractsWindow(actions: CampaignActions): { render(station:
     const toLeft = win.classList.contains("window-right");
     const beside = toLeft ? w.left - 8 - width >= 8 : w.right + 8 + width <= window.innerWidth - 8;
     const left = beside ? (toLeft ? w.left - 8 - width : w.right + 8) : Math.max(8, Math.min(w.left, window.innerWidth - width - 8));
-    // Never over the bottom bar (#190).
-    const top = Math.max(8, Math.min(beside ? c.top : c.bottom + 4, window.innerHeight - height - BOTTOM_CLEAR));
+    // Never lower than the window, so never over the bottom bar (#190).
+    const top = Math.max(8, Math.min(beside ? c.top : c.bottom + 4, w.bottom - height));
     detailEl.style.left = `${left}px`;
     detailEl.style.top = `${top}px`;
   };

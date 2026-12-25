@@ -30,8 +30,9 @@ export interface BackdropView {
    * Shows the backdrop for this moment on a screen this size.
    * `steady`: reduced motion, so lightning glows steadily instead of flashing.
    * `detail`: high draws at the screen's pixel density, low at half size (#288).
+   * Says whether it was drawn again.
    */
-  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: EarthDetail): void;
+  update(backdrop: Backdrop, width: number, height: number, steady?: boolean, detail?: EarthDetail): boolean;
   /** Earth's pictures have loaded and it has been drawn: until then nothing is drawn behind the station. */
   ready(): boolean;
 }
@@ -349,9 +350,9 @@ function mapsAt(detail: EarthDetail) {
   ];
 }
 
-/** Lets go of these pictures, but not any that this level uses. */
-function letGo(pictures: string[], using: EarthDetail | null): void {
-  const kept = using ? mapsAt(using).map((m) => m.src) : [];
+/** Lets go of these pictures, but not any that these levels use: High and Low share two. */
+function letGo(pictures: string[], ...using: (EarthDetail | null)[]): void {
+  const kept = using.flatMap((detail) => (detail ? mapsAt(detail).map((m) => m.src) : []));
   for (const src of pictures) if (!kept.includes(src) && Assets.cache.has(src)) void Assets.unload(src);
 }
 
@@ -430,8 +431,8 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
     wanted = detail;
     const pictures = await Promise.all(mapsAt(detail).map(async (map) => ({ ...map, texture: await picture(map.from) })));
     const mine = pictures.filter((p) => p.texture).map((p) => p.src);
-    // The player has changed the setting again since.
-    if (wanted !== detail) return letGo(mine, showing);
+    // The player has changed the setting since: what's on the globe stays, and so does what's now being waited for.
+    if (wanted !== detail) return letGo(mine, showing, wanted);
     for (const { slot, without, texture } of pictures) {
       if (texture) {
         texture.source.addressMode = "repeat";
@@ -453,7 +454,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
     ready: () => drawnKey !== "",
     update(b, width, height, steady = false, detail = "high") {
       if (wanted !== detail) void show(detail);
-      if (!showing) return;
+      if (!showing) return false;
       const density = Math.min(renderer.resolution, DENSITY[detail]);
       const w = Math.max(1, Math.round(width * density));
       const h = Math.max(1, Math.round(height * density));
@@ -461,7 +462,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       const turn = Math.round(b.orbits * 20000);
       const storms = stormsInView(b);
       const key = `${showing}:${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}:${Math.round(b.starlight * 100)}`;
-      if (key === drawnKey) return;
+      if (key === drawnKey) return false;
       if (!target || target.width !== w || target.height !== h) {
         target?.destroy(true);
         target = RenderTexture.create({ width: w, height: h, resolution: 1 });
@@ -522,6 +523,7 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       if (shownStars.length > 0) renderer.render({ container: starLayer, target, clear: false });
       shown.scale.set(width / w, height / h);
       drawnKey = key;
+      return true;
     },
   };
 }

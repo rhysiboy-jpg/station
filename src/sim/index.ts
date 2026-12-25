@@ -1,6 +1,7 @@
 // Public interface of the simulation core. The view only imports from here.
 export { createStation, newModule } from "./station";
 export { advance } from "./simulation";
+export { readyMadeStation } from "./readyMade";
 export { campaignOf, CAMPAIGN_STAGES, interestFade, createCampaign, waitingDecisions } from "./campaign";
 export type { CampaignRecord, CampaignReport, CampaignState, CargoHold, CargoShipReport, Decision, LedgerEntry, NewsItem, SponsorReport } from "./campaign";
 export { nextRandom } from "./random";
@@ -33,6 +34,7 @@ export { dataOf } from "./data";
 export type { DataReport, ModuleData, DataNetwork } from "./data";
 export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
+export { readSummary, summaryOf, type StationSummary } from "./summary";
 export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
 export { failureOf, offlineAfterTicks, offlineWhy } from "./failure";

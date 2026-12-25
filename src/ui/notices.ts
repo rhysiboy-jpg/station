@@ -116,6 +116,7 @@ export function bindNotices(actions: NoticeActions): Notices {
       complicationNotices.clear();
       snapshot(station);
       tickerText.textContent = "";
+      ticker.title = "Open money and the news";
     },
     render(station) {
       const c = stationReadings(station).campaign;
@@ -180,17 +181,19 @@ export function bindNotices(actions: NoticeActions): Notices {
       }
       docking = nowDocking;
 
-      // The ticker shows the newest story, sliding in when it changes.
+      // The ticker shows the newest story, sliding in when it changes; a game just opened shows its last one as it stood.
       const latest = c.news.at(-1);
-      if (latest && storyKey(c.news) !== newsSeen) {
+      const fresh = storyKey(c.news) !== newsSeen;
+      if (latest && (fresh || tickerText.textContent === "")) {
         newsSeen = storyKey(c.news);
         const change = latest.change === 0 ? "" : ` (${latest.change > 0 ? "+" : "−"}${Math.abs(latest.change).toFixed(0)} interest)`;
         tickerText.textContent = `${latest.text}${change}`;
         ticker.title = `${latest.text}${change} (click for money and all the news)`;
         tickerText.className = latest.change < 0 ? "bad" : latest.change > 0 ? "good" : "";
-        tickerText.classList.remove("fresh");
-        void tickerText.offsetWidth; // restart the slide-in
-        tickerText.classList.add("fresh");
+        if (fresh) {
+          void tickerText.offsetWidth; // restart the slide-in
+          tickerText.classList.add("fresh");
+        }
       } else if (!latest && tickerText.textContent === "") {
         tickerText.textContent = "No news yet. What happens on the station makes the news.";
       }

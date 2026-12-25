@@ -18,7 +18,7 @@ import {
   stationReadings,
   SPACEWALK,
 } from "../sim";
-import { readStored, writeStored } from "./browserStore";
+import { remember, remembered } from "./browserStore";
 import { costText, listed, lockedText } from "./developmentText";
 import { bindContractsWindow } from "./contractsWindow";
 import { bindLaunchesWindow } from "./launchesWindow";
@@ -32,10 +32,10 @@ const METHOD_KEY = "orbitwright.externalMethod";
 /** How external work is done, once the robotic arm is developed: a per-browser choice. */
 export function externalMethod(station: Station): "arm" | undefined {
   if (!station.campaign?.developed.includes("robotic-arm")) return undefined;
-  return readStored(METHOD_KEY) === "arm" ? "arm" : undefined;
+  return remembered(METHOD_KEY) === "arm" ? "arm" : undefined;
 }
 
-const setExternalMethod = (method: "arm" | "spacewalk") => writeStored(METHOD_KEY, method);
+const setExternalMethod = (method: "arm" | "spacewalk") => remember(METHOD_KEY, method);
 
 export interface CampaignActions {
   /** Runs a command; returns whether it was accepted. */

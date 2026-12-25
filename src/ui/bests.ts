@@ -1,7 +1,7 @@
 // Personal best scores per challenge. A per-player convenience, so it lives
-// in this browser's local storage and quietly does nothing if that's blocked.
+// in this browser's local storage, or for this visit alone if that's blocked.
 import { SCORE, type ChallengeId, type ChallengeScore } from "../sim";
-import { readRecord, writeStored } from "./browserStore";
+import { readRecord, remember } from "./browserStore";
 
 const KEY = "orbitwright.bests";
 
@@ -19,7 +19,7 @@ export function recordScore(id: ChallengeId, score: ChallengeScore): boolean {
   if (previous !== undefined && previous >= score.points) return false;
   bests[id] = score.points;
   // Storage blocked: still a best for this visit.
-  writeStored(KEY, JSON.stringify(bests));
+  remember(KEY, JSON.stringify(bests));
   return true;
 }
 

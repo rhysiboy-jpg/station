@@ -2,8 +2,8 @@
 // left alone, the game asks the graphics card for nothing.
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { createStation, saveStation } from "../src/sim";
-import { expect, importSave, menu, test } from "./helpers";
+import { createCampaign, createStation, saveStation, type Station } from "../src/sim";
+import { carryOn, chooseSettings, expect, importSave, load, newGame, openPause, resume, test } from "./helpers";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -55,12 +55,35 @@ for (const look of ["schematic", "illustrated"] as const) {
       await draws("an overlay", () => page.locator('[data-overlay="power"]').click());
       await draws("the overlay going", () => page.locator('[data-overlay="power"]').click());
       await draws("resizing", () => page.setViewportSize({ width: 1300, height: 850 }));
-      await draws("the look", async () => (await menu(page)).locator("#look").selectOption(look === "schematic" ? "illustrated" : "schematic"));
+      await draws("the look", () => chooseSettings(page, { Look: look === "schematic" ? "Illustrated" : "Schematic" }));
       await page.locator('[data-speed="1"]').click();
+      expect(await over30Frames(page)).toBeGreaterThan(0);
+      // Nor is anything drawn under the Pause screen (#360), and the game goes on after it.
+      await openPause(page);
+      await expect.poll(() => over30Frames(page), { message: "under the Pause screen", timeout: 15_000 }).toBe(0);
+      await resume(page);
       expect(await over30Frames(page)).toBeGreaterThan(0);
     });
   });
 }
+
+test("with motion reduced, what blinks holds steady and isn't drawn over and over (#361)", async ({ page }) => {
+  // A module in red, and a spacecraft waiting, so the free docking ports are ringed.
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  const campaign = { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "crew-vehicle" as const, crew: 1 }], nextArrivalId: 2 };
+  await load(page, { ...base, campaign, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "blinking.json");
+  await page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" }).getByRole("button", { name: "Later" }).click();
+  await page.locator('[data-speed="0"]').click();
+  const settles = () => expect.poll(() => over30Frames(page), { timeout: 15_000 });
+  await settles().toBeGreaterThan(0);
+  await chooseSettings(page, { Motion: "Reduced" });
+  await settles().toBe(0);
+  await chooseSettings(page, { Motion: "Same as device" });
+  await settles().toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await settles().toBe(0);
+});
 
 test.describe("Earth's pictures", () => {
   const PICTURES = /\/assets\/(day|night|clouds|water)(-low)?-[^/]*\.(jpg|png)$/;
@@ -74,20 +97,19 @@ test.describe("Earth's pictures", () => {
     return names;
   }
 
-  test("load only once Earth is about to show, and smaller at Low, swapped without Earth disappearing (#319)", async ({ page, context }) => {
-    // Watched from the start of a reload, in the Schematic look.
+  test("load once, for the title (#356), smaller at Low, and finer ones are swapped in without Earth disappearing (#319)", async ({ page, context }) => {
+    await chooseSettings(page, { "Earth detail": "Low" });
+    // Watched from the start of a reload.
     const got = downloads(page);
-    await page.reload();
-    await expect(page.locator("#view canvas")).toBeVisible();
+    await carryOn(page);
     await page.locator('[data-speed="0"]').click();
+    await expect.poll(() => [...got].sort()).toEqual(["clouds-low", "day-low", "night", "water"]);
     await expect.poll(() => over30Frames(page), { timeout: 15_000 }).toBe(0);
-    expect(got).toEqual([]);
 
-    const settings = await menu(page);
-    await settings.locator("#earth-detail").selectOption("low");
-    await settings.locator("#look").selectOption("illustrated");
+    // The Illustrated look shows the ones the title had.
+    await chooseSettings(page, { Look: "Illustrated" });
     await expect(page.locator("#view")).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
-    expect([...got].sort()).toEqual(["clouds-low", "day-low", "night", "water"]);
+    expect(got).toHaveLength(4);
 
     // Up to High: Earth stays where it is until the finer pictures come.
     let release = () => {};
@@ -98,7 +120,7 @@ test.describe("Earth's pictures", () => {
     });
     const at = { x: 330, y: 700, width: 60, height: 60 };
     const plain = await page.screenshot({ clip: at });
-    await settings.locator("#earth-detail").selectOption("high");
+    await chooseSettings(page, { "Earth detail": "High" });
     await expect.poll(() => got.includes("day")).toBe(true);
     await over30Frames(page);
     // Drawn sharper already, from the pictures it has: not the bare background.
@@ -114,5 +136,31 @@ test.describe("Earth's pictures", () => {
     await expect.poll(() => drawCalls(page), { timeout: 20_000 }).toBeGreaterThan(before);
     await expect.poll(() => over30Frames(page), { timeout: 15_000 }).toBe(0);
     expect(got).toContain("clouds");
+  });
+
+  test("Earth detail changed while they're still coming keeps the two both levels use, and Earth appears (#359)", async ({ page, context }) => {
+    // High's come after Low is chosen, and Low's after High's have been let go.
+    const hold = async (which: RegExp) => {
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      await context.route(which, async (route) => {
+        await held;
+        await route.continue();
+      });
+      return release;
+    };
+    const high = await hold(/\/assets\/day-(?!low)[^/]*\.jpg$/);
+    const low = await hold(/\/assets\/day-low-[^/]*\.jpg$/);
+    await page.reload();
+    const askedForLow = page.waitForRequest(/\/assets\/day-low-/);
+    await chooseSettings(page, { "Earth detail": "Low", Look: "Illustrated" });
+    await askedForLow;
+    const highCame = page.waitForEvent("requestfinished", (r) => /\/assets\/day-(?!low)/.test(r.url()));
+    high();
+    await highCame;
+    await page.waitForTimeout(1000);
+    low();
+    await newGame(page, "Sandbox");
+    await expect(page.locator("#view")).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
   });
 });

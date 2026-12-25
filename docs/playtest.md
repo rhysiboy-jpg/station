@@ -8,7 +8,7 @@ Write down what you **did**, what you **expected**, and what **happened**. Surpr
 
 ## Before you start
 
-- [ ] Open https://rhysiboy-jpg.github.io/station/ in a private window, so no old autosave loads.
+- [ ] Open https://rhysiboy-jpg.github.io/station/ in a private window, so there are no saved games. This checklist is for the Sandbox: New game, then Sandbox.
 - [ ] Note the date and the latest commit on `main` (the commit list on GitHub shows it).
 - [ ] Have somewhere to take notes, and a timer.
 - [ ] If someone else is playing, watch without helping. Note where they get stuck, and only step in after 2 minutes of being stuck.

@@ -1,46 +1,74 @@
 // Shared browser test helpers (#109): the fixture that sets each test up, and
 // ways to click, load a game state, and open a campaign window.
 import { expect as baseExpect, test as base, type Page } from "@playwright/test";
-import { saveStation, type Station } from "../src/sim";
+import { saveStation, summaryOf, type Station } from "../src/sim";
 import { screenPoint } from "./pixels";
+import { newGame, title } from "./screens";
+
+export {
+  carryOn,
+  chooseSettings,
+  creditsScreen,
+  difficultyScreen,
+  loadGameScreen,
+  missionScreen,
+  newGame,
+  newGameScreen,
+  openLoadGame,
+  openNewGame,
+  openPause,
+  openSettings,
+  openThisGame,
+  pauseScreen,
+  playSaved,
+  quitToTitle,
+  resume,
+  setting,
+  settingsScreen,
+  thisGameScreen,
+  title,
+  toDifficulty,
+  toMission,
+} from "./screens";
 
 const expect = baseExpect;
 
-/** How a test starts: in the sandbox (the default), or at the start screen to choose for itself. */
-export type Start = "sandbox" | "start screen";
+/** How a test starts: in a new sandbox (the default), or at the title to choose for itself. */
+export type Start = "sandbox" | "title";
 
 /**
  * Every browser test's setup, chosen by option rather than by its title:
- * `test.use({ start: "start screen" })` for a campaign test, and
- * `test.use({ firstVisit: true })` to keep the tour, and `test.use({ look: "illustrated" })`
- * for the Illustrated look (#267); tests use the Schematic look otherwise, so
- * they see the plain grid. Page errors fail the test.
+ * `test.use({ start: "title" })` for a campaign test, and
+ * `test.use({ firstVisit: true })` to keep the tour, `test.use({ look: "illustrated" })`
+ * for the Illustrated look (#267), and `test.use({ textSize: "larger" })` for larger text (#361).
+ * Tests use the Schematic look otherwise, so they see the plain grid. Page errors fail the test.
  */
-export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illustrated" | "schematic" }>({
+export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illustrated" | "schematic"; textSize: "normal" | "large" | "larger" }>({
   start: ["sandbox", { option: true }],
   firstVisit: [false, { option: true }],
   look: ["schematic", { option: true }],
-  page: async ({ page, start, firstVisit, look }, use) => {
+  textSize: ["normal", { option: true }],
+  page: async ({ page, start, firstVisit, look, textSize }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // Start each test from a clean station; the tour is skipped except on a first visit.
     await page.addInitScript(
-      ({ tourDone, look }) => {
+      ({ tourDone, look, textSize }) => {
         if (!sessionStorage.getItem("e2e-started")) {
           localStorage.clear();
           if (tourDone) localStorage.setItem("orbitwright.tour", "done");
           localStorage.setItem("orbitwright.look", look);
+          localStorage.setItem("orbitwright.textSize", textSize);
           sessionStorage.setItem("e2e-started", "1");
         }
       },
-      { tourDone: !firstVisit, look },
+      { tourDone: !firstVisit, look, textSize },
     );
     await page.goto("/");
     await expect(page.locator("#view canvas")).toBeVisible();
-    // A first visit opens the start screen; most tests play the sandbox.
-    const screen = page.getByRole("dialog", { name: "New game" });
-    await expect(screen).toBeVisible();
-    if (start === "sandbox") await screen.getByRole("button", { name: /^Sandbox/ }).click();
+    // The game opens at the title; most tests play the sandbox.
+    await expect(title(page)).toBeVisible();
+    if (start === "sandbox") await newGame(page, "Sandbox");
     await use(page);
     expect(errors).toEqual([]);
   },
@@ -66,27 +94,72 @@ export async function win(page: Page, id: "chapter" | "contracts" | "launches" |
   return page.locator(id === "money" ? "#economy" : `#${id}`);
 }
 
-/** Opens the station menu (#196), with New game, Export, Import and the settings, and returns it. */
-export async function menu(page: Page) {
-  const details = page.locator("#station-menu");
-  if ((await details.getAttribute("open")) === null) await details.locator("summary").click();
-  return details;
-}
-
-/** Imports a saved station, as the station menu does, over whatever is being played. */
+/** Imports a saved station over whatever is being played, which goes on at once with this one. */
 export async function importSave(page: Page, station: Station | string, name = "station.json"): Promise<void> {
   const save = typeof station === "string" ? station : saveStation(station);
   await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(save) });
 }
 
-/** Starts a campaign from the start screen, then opens this one over it, paused with its briefing read. */
+/** A game to find in the browser: a station, and with it any Earlier points, by their names in storage ("orbit.3"). */
+export interface KeptGame {
+  station: Station;
+  points?: Record<string, Station>;
+  unreadable?: true;
+}
+
+/** Opens the page at the title with only these saved games in the browser, named g0, g1 and so on, the last played first. */
+export async function withGames(page: Page, ...games: (Station | KeptGame)[]): Promise<void> {
+  const kept = games.map((game) => ("station" in game ? game : { station: game }));
+  const lines = kept.map(({ station, unreadable }, i) => ({ id: `g${i}`, ...summaryOf(station), playedAt: Date.now() - i * 26 * 3_600_000, ...(unreadable ? { unreadable } : {}) }));
+  const saves = kept.flatMap(({ station, points, unreadable }, i) => [
+    [`g${i}`, unreadable ? "{}" : saveStation(station)],
+    ...Object.entries(points ?? {}).map(([point, at]) => [`g${i}.${point}`, saveStation(at)]),
+  ]) as [string, string][];
+  await page.evaluate(
+    ({ lines, saves }) => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("orbitwright.game")) localStorage.removeItem(key);
+      localStorage.setItem("orbitwright.games", JSON.stringify(lines));
+      for (const [id, save] of saves) localStorage.setItem(`orbitwright.game.${id}`, save);
+    },
+    { lines, saves },
+  );
+  await page.reload();
+  await expect(title(page)).toBeVisible();
+}
+
+/** This station under another mission's name. */
+export const named = (station: Station, name: string): Station => ({ ...station, mission: { ...station.mission, name } });
+
+/** Starts a campaign from the title, then opens this one over it, paused with its briefing read. */
 export async function load(page: Page, station: Station | string, name: string): Promise<void> {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   await importSave(page, station, name);
   await closeBriefing(page);
 }
+
+/**
+ * The controls in sight that a player couldn't get at: scrolled to within whatever holds them, they're off the
+ * screen or under something else. With an overlay open on part of the page, `within` says which part to look at.
+ */
+export const outOfReach = (page: Page, within = "body"): Promise<string[]> =>
+  page.evaluate((within) => {
+    const name = (el: Element) => `${el.closest("[id]")?.id ?? ""} › ${el.getAttribute("aria-label") ?? (el.textContent!.trim().slice(0, 40) || el.getAttribute("value") || el.tagName)}`;
+    const missed: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(`${within} :is(button, input, select, a[href])`)) {
+      if (!el.checkVisibility() || el.closest("[inert]") || getComputedStyle(el).pointerEvents === "none") continue;
+      el.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const { x, y, width, height } = el.getBoundingClientRect();
+      const there = document.elementFromPoint(x + width / 2, y + height / 2);
+      // Nothing but what's meant to scroll may have moved.
+      const page = document.scrollingElement!;
+      const moved = page.scrollTop + page.scrollLeft + document.body.scrollTop + document.body.scrollLeft > 0;
+      if (moved) for (const root of [page, document.body]) root.scrollTo(0, 0);
+      if (moved || !there || !el.contains(there)) missed.push(`${name(el)}${there && !moved ? ` (under ${name(there)})` : " (off the screen)"}`);
+    }
+    return missed;
+  }, within);
 
 export const pressed = (page: Page, speed: number) => expect(page.locator(`[data-speed="${speed}"]`)).toHaveAttribute("aria-pressed", "true");
 

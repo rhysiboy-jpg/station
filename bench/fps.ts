@@ -7,11 +7,13 @@
 // or without just the ones named: `npm run bench:fps -- near "room light" crew`. And Skip to next five times
 // over on the big sandbox stations (#262); `npm run bench:fps -- skip`.
 // Camera mode on the 100-module station while the camera and what's round it move (#349); `npm run bench:fps -- camera`.
+// The Title screen, how soon it can be used and how it runs (#363); `npm run bench:fps -- title`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
+import { newGame } from "../e2e/screens";
 import { PARTS } from "../src/view/leaveOut";
 import { BENCH_STATIONS, fixturePath, loadFixture } from "./stations";
 
@@ -60,6 +62,21 @@ const frames = (page: Page): Promise<number[]> =>
     SECONDS,
   );
 
+/** Frame times over `SECONDS`, shortest first, and the page's own work meanwhile (#263): what its main thread spends running script and tasks, in milliseconds a second. */
+async function watched(page: Page): Promise<{ times: number[]; script: number; busy: number }> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const spent = async () => {
+    const { metrics } = await cdp.send("Performance.getMetrics");
+    return ["ScriptDuration", "TaskDuration"].map((name) => (metrics.find((m) => m.name === name)?.value ?? 0) * 1000) as [number, number];
+  };
+  const before = await spent();
+  const times = (await frames(page)).sort((a, z) => a - z);
+  const after = await spent();
+  await cdp.detach();
+  return { times, script: (after[0] - before[0]) / SECONDS, busy: (after[1] - before[1]) / SECONDS };
+}
+
 /** Runs at this speed for a few seconds and prints how it went. */
 async function measure(page: Page, name: string, speed: number): Promise<void> {
   await page.locator(`[data-speed="${speed}"]`).click();
@@ -68,23 +85,14 @@ async function measure(page: Page, name: string, speed: number): Promise<void> {
   const drawnBefore = await draws();
   const tick = async () => Number((await page.locator("#view").getAttribute("data-tick")) ?? 0);
   const tickBefore = await tick();
-  // The page's own work (#263): time its main thread spent running script and tasks, a second.
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send("Performance.enable");
-  const metric = async (name: string) => ((await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === name)?.value ?? 0) * 1000;
-  const scriptBefore = await metric("ScriptDuration");
-  const taskBefore = await metric("TaskDuration");
-  const times = (await frames(page)).sort((a, z) => a - z);
-  const script = ((await metric("ScriptDuration")) - scriptBefore) / SECONDS;
-  const task = ((await metric("TaskDuration")) - taskBefore) / SECONDS;
-  await cdp.detach();
+  const { times, script, busy } = await watched(page);
   // Ticks run a second (#263): at 10× the game wants 100.
   const tps = ((await tick()) - tickBefore) / SECONDS;
   // Station drawings made from scratch a second (#228): it should be near 0 unless the layout or what it shows changes.
   const redraws = ((await draws()) - drawnBefore) / SECONDS;
   const mean = times.reduce((a, t) => a + t, 0) / times.length;
   const at = (q: number) => (times[Math.floor(times.length * q)] as number).toFixed(1);
-  console.log(`${name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms  redraws ${redraws.toFixed(1)}/s  ${tps.toFixed(0)} ticks/s  page script ${script.toFixed(0)} ms/s, busy ${task.toFixed(0)} ms/s`);
+  console.log(`${name.padEnd(12)} ${speed === 0 ? "paused" : `${speed}×`.padEnd(6)}  ${(1000 / mean).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms  redraws ${redraws.toFixed(1)}/s  ${tps.toFixed(0)} ticks/s  page script ${script.toFixed(0)} ms/s, busy ${busy.toFixed(0)} ms/s`);
 }
 
 /**
@@ -109,7 +117,7 @@ async function measureLooks(browser: Browser): Promise<void> {
         localStorage.setItem("orbitwright.zoom", String(zoom));
       }, { look: look === "schematic" ? look : "illustrated", zoom });
       await page.goto(URL);
-      await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+      await newGame(page, b.mode);
       await dismiss(page);
       await page.locator('[data-speed="0"]').click();
       // Earth alone: a new sandbox, one module.
@@ -204,7 +212,7 @@ async function measureNear(browser: Browser, named: string[]): Promise<void> {
       localStorage.setItem("orbitwright.zoom", String(zoom));
     }, { look, zoom });
     await page.goto(`${URL}?without=${encodeURIComponent(without)}`);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
@@ -278,7 +286,7 @@ async function measureSkips(browser: Browser): Promise<void> {
   for (const b of BENCH_STATIONS.filter((s) => s.name === "sandbox 50" || s.name === "sandbox 100")) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     await page.goto(URL);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     for (let i = 0; i < 5; i++) {
       await page.locator('[data-speed="0"]').click();
@@ -288,6 +296,71 @@ async function measureSkips(browser: Browser): Promise<void> {
       await measureSkip(page, b.name, loadFixture(b.file).tick);
     }
     await page.close();
+  }
+}
+
+/** Notes when the title can first be used, when its station shows and when Earth is behind it, from when the page was asked for. */
+function watchOpening(): void {
+  const seen = { press: 0, station: 0, earth: 0 };
+  (window as unknown as { opening: typeof seen }).opening = seen;
+  const look = (): void => {
+    const view = document.getElementById("view");
+    if (!seen.press && document.querySelector('[data-screen="title"]:not([hidden]) .chosen')) seen.press = performance.now();
+    if (!seen.station && view?.dataset.portrait) seen.station = performance.now();
+    if (!seen.earth && view?.dataset.portraitEarth) seen.earth = performance.now();
+    if (!seen.earth) requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+}
+
+/**
+ * The Title screen (#363): opened five times by a browser with nothing downloaded, and how it runs while Earth drifts.
+ * On a first visit, with the ready-made station behind it, and with the 100-module station to carry on with.
+ */
+async function measureTitle(browser: Browser): Promise<void> {
+  const b = BENCH_STATIONS.find((s) => s.name === "sandbox 100")!;
+  const playing = await browser.newContext();
+  const game = await playing.newPage();
+  await game.goto(URL);
+  await newGame(game, b.mode);
+  await game.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+  await game.reload();
+  const kept = await playing.storageState();
+  await playing.close();
+  const middle = (list: number[]) => [...list].sort((a, z) => a - z)[Math.floor(list.length / 2)] as number;
+  for (const [name, storageState] of [["first visit", undefined], ["100 modules", kept]] as const) {
+    const opened: { press: number; station: number; earth: number }[] = [];
+    for (let i = 0; i < 5; i++) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, storageState });
+      const page = await context.newPage();
+      await page.addInitScript("globalThis.__name ??= (f) => f");
+      await page.addInitScript(watchCard);
+      await page.addInitScript(watchOpening);
+      await page.goto(URL);
+      type Opening = typeof opened[number];
+      await page.waitForFunction(() => (window as unknown as { opening: Opening }).opening.earth > 0, undefined, { timeout: 60_000 });
+      opened.push(await page.evaluate(() => (window as unknown as { opening: Opening }).opening));
+      if (i === 4) {
+        await page.waitForTimeout(1500);
+        const card = () => page.evaluate(() => {
+          const c = (window as unknown as { card: { gpu: number[]; timed: boolean } }).card;
+          return { gpu: c.gpu.splice(0), timed: c.timed };
+        });
+        await card();
+        const { times, script, busy } = await watched(page);
+        const { gpu, timed } = await card();
+        const of = (list: number[], q: number) => list[Math.floor(list.length * q)]?.toFixed(1) ?? "-";
+        gpu.sort((a, z) => a - z);
+        for (const [what, when] of [["can be used", "press"], ["station shows", "station"], ["Earth behind it", "earth"]] as const) {
+          const list = opened.map((o) => o[when]);
+          console.log(`${name.padEnd(12)} ${what.padEnd(16)} ${middle(list).toFixed(0).padStart(5)} ms (${Math.min(...list).toFixed(0)} to ${Math.max(...list).toFixed(0)})`);
+        }
+        console.log(
+          `${name.padEnd(12)} running          ${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(5)} fps  median ${of(times, 0.5)} ms  p95 ${of(times, 0.95)} ms  card ${timed ? `${of(gpu, 0.5)} ms (p95 ${of(gpu, 0.95)})` : "not timed"}  page script ${script.toFixed(0)} ms/s, busy ${busy.toFixed(0)} ms/s`,
+        );
+      }
+      await context.close();
+    }
   }
 }
 
@@ -314,7 +387,7 @@ async function measureCamera(browser: Browser): Promise<void> {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: sharp });
     await page.addInitScript("globalThis.__name ??= (f) => f");
     await page.goto(URL);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
@@ -385,7 +458,7 @@ try {
     // Decisions would pause the clock part way through a measurement.
     await page.addInitScript(() => localStorage.setItem("orbitwright.pauseDecisions", "off"));
     await page.goto(URL);
-    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
@@ -401,6 +474,7 @@ try {
   }
   if (only.length === 0 || only.includes("skip")) await measureSkips(browser);
   if (only.length === 0 || only.includes("looks")) await measureLooks(browser);
+  if (only.length === 0 || only.includes("title")) await measureTitle(browser);
   if (only.includes("camera")) await measureCamera(browser);
   // Asked for by name only: it takes several minutes, and answers one question.
   if (only.includes("near")) await measureNear(browser, only.filter((a) => a !== "near"));

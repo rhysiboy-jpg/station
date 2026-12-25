@@ -4,67 +4,26 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Orbitwright</title>
+    <!-- The game's icon is drawn in code (#356), as its logo is. -->
+    <link rel="icon" id="icon" href="data:," />
+    <link rel="preload" href="/src/assets/fonts/chakra-petch-600.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="/src/style.css" />
+    <link rel="stylesheet" href="/src/screens.css" />
   </head>
-  <body>
+  <!-- The game opens at the title: until one is chosen there's no game to show panels for. -->
+  <body class="at-title">
     <main id="view"></main>
 
-    <aside class="panel build" id="panel">
-      <h1>Orbitwright</h1>
-      <p class="subtitle" id="mode-label">Sandbox</p>
-      <!-- The station's file and settings, folded into a menu so the panel keeps off the map (#196). -->
-      <details class="station-menu" id="station-menu">
-        <summary>Menu</summary>
-        <!-- The mission's name and patch (#296). -->
-        <div class="mission" id="mission"></div>
-        <h2>Station</h2>
-        <div class="list">
-          <button type="button" id="open-camera" title="Your station in 3D, for taking pictures. The game pauses, and nothing you change there affects it.">Camera mode…</button>
-          <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
-            Difficulty
-            <select id="difficulty">
-              <option value="standard">Standard</option>
-              <option value="hard">Hard</option>
-            </select>
-          </label>
-          <button type="button" id="new-station">New game…</button>
-          <div class="list two">
-            <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
-            <button type="button" id="import-station" title="Load a station file">Import</button>
-          </div>
-          <input type="file" id="import-file" accept=".json,application/json" hidden />
-          <p class="muted" id="save-state">Autosaves in this browser.</p>
+    <aside class="panel build" id="panel" aria-label="Your game">
+      <!-- The mission's patch and name (#296), and the way to the Pause screen (#360). -->
+      <header class="mission corner" id="mission">
+        <div class="patch" data-patch></div>
+        <div>
+          <h1 class="mission-name" data-name></h1>
+          <p class="subtitle" id="mode-label">Sandbox</p>
+          <button type="button" class="menu-button" id="open-pause" title="Stop the game and open the menu (Esc)">Menu</button>
         </div>
-        <h2>Settings</h2>
-        <div class="list">
-          <label class="setting" title="Illustrated: Earth behind the station, and the grid only while building. Schematic: the plain grid, always.">
-            Look
-            <select id="look">
-              <option value="illustrated">Illustrated</option>
-              <option value="schematic">Schematic</option>
-            </select>
-          </label>
-          <label class="setting" title="High: Earth drawn at your screen's full sharpness. Low: at half size, for slower graphics.">
-            Earth detail
-            <select id="earth-detail">
-              <option value="high">High</option>
-              <option value="low">Low</option>
-            </select>
-          </label>
-          <p class="credit">Earth imagery: NASA Blue Marble and Black Marble. Clouds: Solar System Scope, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, adapted. Stars: the Yale Bright Star Catalogue.</p>
-          <label class="toggle" title="Every module's name on the station, when zoomed in far enough to read it. Off: a name shows when you point at a module or select it.">
-            <input type="checkbox" id="show-names" /> Always show names
-          </label>
-          <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
-            <input type="checkbox" id="show-hints" checked /> Show hints
-          </label>
-          <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
-            <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
-          </label>
-          <button type="button" id="edit-patch" title="Change the mission's name and its patch.">Mission patch…</button>
-          <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
-        </div>
-      </details>
+      </header>
       <h2 class="sandbox-only">Tools</h2>
       <div class="list sandbox-only">
         <button type="button" id="rotate">Rotate <kbd>R</kbd></button>
@@ -262,7 +221,7 @@
       </div>
     </div>
     <div class="panel banner briefing" id="briefing" hidden role="dialog" aria-labelledby="briefing-title">
-      <div class="mission" id="briefing-mission"></div>
+      <div class="mission" id="briefing-mission"><div class="patch" data-patch></div><span class="mission-name" data-name></span></div>
       <p class="tour-count">Briefing from mission control</p>
       <h2 id="briefing-title">Chapter</h2>
       <div id="briefing-body"></div>
@@ -270,43 +229,217 @@
         <button type="button" id="briefing-close">Begin</button>
       </div>
     </div>
-    <div class="panel banner start" id="start" hidden role="dialog" aria-labelledby="start-title">
-      <h2 id="start-title">New game</h2>
-      <div class="start-choices">
-        <button type="button" id="start-sandbox"><strong>Sandbox</strong><span>Build freely: parts are free and instant. Try the challenges.</span></button>
-        <button type="button" id="start-campaign"><strong>Campaign</strong><span>Grow one station in low Earth orbit. Every part is paid for, launched and installed.</span></button>
-      </div>
-      <fieldset class="start-difficulty" id="start-difficulty">
-        <legend>Campaign difficulty</legend>
-        <label title="More funding and cheaper launches; no debris strikes or failures from wear beyond the first lessons; a longer warning grace."><input type="radio" name="campaign-difficulty" value="easy" /> Easy</label>
-        <label title="The campaign as designed."><input type="radio" name="campaign-difficulty" value="standard" checked /> Standard</label>
-        <label title="Less funding; pricier launches every 3 orbits; more debris, failures and bursts; a shorter warning grace; offline modules cut their networks; one save, so an abandoned station can't be undone."><input type="radio" name="campaign-difficulty" value="hard" /> Hard</label>
-        <span class="muted" id="start-hard-save" hidden>Hard keeps one save, overwritten as you play: an abandoned station can't be undone, and Export opens once the campaign is complete.</span>
-      </fieldset>
-      <fieldset class="start-difficulty" id="start-orbit">
-        <legend>Campaign orbit</legend>
-        <label title="The campaign as designed: launches every 2 orbits, and an eclipse every orbit."><input type="radio" name="campaign-orbit" value="LEO" checked /> Low Earth orbit</label>
-        <label id="start-geo" title="Launches cost twice as much and come every 8 orbits; twice the starting money; no eclipse; radiators shed four fifths; crew tire faster; less debris; relay contracts."><input type="radio" name="campaign-orbit" value="GEO" /> Geostationary</label>
-        <span class="muted" id="start-geo-locked">Geostationary opens once you complete a campaign.</span>
-      </fieldset>
-      <!-- A ready-made name and patch (#296), to keep, change or swap for another. -->
-      <fieldset class="start-difficulty start-patch">
-        <legend>Mission patch</legend>
-        <div id="start-patch"></div>
-      </fieldset>
-      <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
-      <div class="banner-actions">
-        <button type="button" id="start-cancel">Cancel</button>
-      </div>
+    <!-- The screens over the game (#354): the Title screen, and what opens from it or over play. One shows at a time. -->
+    <div class="screens" id="screens" hidden>
+      <section class="screen title-screen" data-screen="title" role="dialog" aria-modal="true" aria-labelledby="title-name" hidden>
+        <div class="title-column" id="title-column">
+          <h1 class="logo" id="title-name"></h1>
+          <nav class="menu" id="title-menu" aria-label="Title menu" data-menu></nav>
+        </div>
+        <p class="menu-keys"><kbd>↑ ↓</kbd> Choose <kbd>Enter</kbd> Select</p>
+      </section>
+      <!-- A new game in three steps (#358). Each has a ready-made choice, and nothing is created until Launch. -->
+      <section class="screen full-screen" data-screen="new game" role="dialog" aria-modal="true" aria-labelledby="new-game-title" hidden>
+        <form class="screen-form" id="new-game-form">
+          <header>
+            <ol class="steps"><li aria-current="step">1 Game</li><li>2 Difficulty</li><li>3 Mission</li></ol>
+            <h1 id="new-game-title">New game</h1>
+          </header>
+          <fieldset class="choices two">
+            <legend class="unseen">Kind of game</legend>
+            <div class="card choice picture-card">
+              <input type="radio" name="mode" value="campaign" aria-labelledby="mode-campaign" aria-describedby="mode-campaign-words" />
+              <canvas class="card-picture" id="picture-campaign" aria-hidden="true"></canvas>
+              <div class="card-body">
+                <span class="mark" aria-hidden="true">Chosen</span>
+                <h2 id="mode-campaign">Campaign</h2>
+                <div id="mode-campaign-words">
+                  <p>Grow one station, chapter by chapter, until it can support itself.</p>
+                  <p class="note">Every part is paid for, launched and installed. Mission control guides you through each chapter.</p>
+                </div>
+              </div>
+            </div>
+            <div class="card choice picture-card">
+              <input type="radio" name="mode" value="sandbox" aria-labelledby="mode-sandbox" aria-describedby="mode-sandbox-words" />
+              <canvas class="card-picture" id="picture-sandbox" aria-hidden="true"></canvas>
+              <div class="card-body">
+                <span class="mark" aria-hidden="true">Chosen</span>
+                <h2 id="mode-sandbox">Sandbox</h2>
+                <div id="mode-sandbox-words">
+                  <p>Build freely: parts are free and instant.</p>
+                  <p class="note">No money and no launches. Try the challenges when you want a puzzle.</p>
+                </div>
+              </div>
+            </div>
+          </fieldset>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="submit" class="screen-button primary">Next</button>
+          </div>
+        </form>
+      </section>
+      <section class="screen full-screen" data-screen="difficulty" role="dialog" aria-modal="true" aria-labelledby="difficulty-title" hidden>
+        <form class="screen-form" id="difficulty-form">
+          <header>
+            <ol class="steps"><li>1 Game</li><li aria-current="step">2 Difficulty</li><li>3 Mission</li></ol>
+            <h1 id="difficulty-title">How hard should it be?</h1>
+          </header>
+          <div class="screen-body">
+            <fieldset class="choices" id="difficulty-choices"></fieldset>
+            <fieldset class="choices two" id="orbit-choices"></fieldset>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="submit" class="screen-button primary">Next</button>
+          </div>
+        </form>
+      </section>
+      <section class="screen full-screen" data-screen="mission" role="dialog" aria-modal="true" aria-labelledby="mission-title" hidden>
+        <form class="screen-form" id="mission-form">
+          <header>
+            <ol class="steps"><li>1 Game</li><li>2 Difficulty</li><li aria-current="step">3 Mission</li></ol>
+            <h1 id="mission-title">Name your mission</h1>
+            <p class="note" id="mission-game"></p>
+          </header>
+          <!-- A ready-made name and patch (#296), to keep, change or swap for another. -->
+          <div class="screen-body" id="mission-designer"></div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="submit" class="screen-button primary">Launch</button>
+          </div>
+        </form>
+      </section>
+      <section class="screen full-screen" data-screen="load game" role="dialog" aria-modal="true" aria-labelledby="load-title" hidden>
+        <form class="screen-form" id="load-form">
+          <h1 id="load-title">Load game</h1>
+          <div class="load-columns">
+            <fieldset class="saved-games" id="load-list"></fieldset>
+            <div class="card load-details">
+              <canvas class="card-picture" id="load-picture" aria-hidden="true"></canvas>
+              <div class="card-body">
+                <h2 id="load-name"></h2>
+                <p class="note" id="load-note"></p>
+                <fieldset class="start-from" id="load-from"></fieldset>
+                <div class="button-row">
+                  <button type="button" class="screen-button small" id="load-rename">Rename…</button>
+                  <button type="button" class="screen-button small" id="load-export">Export</button>
+                  <button type="button" class="screen-button small danger" id="load-delete">Delete…</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="button" class="screen-button" id="load-import">Import a file…</button>
+            <button type="submit" class="screen-button primary">Load</button>
+          </div>
+        </form>
+      </section>
+      <!-- During play (#360): the menu over the stopped game, and what can be done with the game being played. -->
+      <section class="screen pause-screen" data-screen="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+        <div class="card pause-card">
+          <header id="pause-mission">
+            <div class="patch" data-patch></div>
+            <div>
+              <h1 id="pause-title">Paused</h1>
+              <p class="note"><span data-name></span> · <span id="pause-words"></span></p>
+            </div>
+          </header>
+          <nav class="menu" aria-label="Pause menu" data-menu>
+            <button type="button" class="menu-item" data-back data-first>Resume</button>
+            <button type="button" class="menu-item" id="open-camera" title="Your station in 3D, for taking pictures. Nothing you change there affects the game.">Camera mode</button>
+            <button type="button" class="menu-item" data-open="this game"><span>This game<small id="this-game-holds"></small></span></button>
+            <button type="button" class="menu-item" data-open="settings">Settings</button>
+            <button type="button" class="menu-item" id="quit">Save and quit to title</button>
+          </nav>
+          <p class="menu-keys"><kbd>Esc</kbd> Resume <span id="save-state"></span></p>
+        </div>
+      </section>
+      <section class="screen full-screen" data-screen="this game" role="dialog" aria-modal="true" aria-labelledby="this-game-title" hidden>
+        <div class="screen-form">
+          <h1 id="this-game-title">This game</h1>
+          <div class="screen-body settings-groups">
+            <section class="card settings-group" role="group" aria-labelledby="this-game-name">
+              <div class="game-line" id="this-game">
+                <div class="patch" data-patch></div>
+                <div>
+                  <h2 id="this-game-name" data-name></h2>
+                  <p class="note" id="this-game-words"></p>
+                </div>
+              </div>
+              <div class="button-row">
+                <button type="button" class="screen-button small" id="edit-patch" data-first>Change name and patch…</button>
+                <button type="button" class="screen-button small" id="export-station" aria-describedby="export-note">Export</button>
+              </div>
+              <p class="note" id="export-note"></p>
+            </section>
+            <section class="card settings-group campaign-only" role="group" aria-labelledby="earlier-title">
+              <h2 id="earlier-title">Earlier points</h2>
+              <p class="note" id="earlier-note"></p>
+              <div class="start-from" id="earlier-points"></div>
+            </section>
+            <section class="card settings-group sandbox-only" role="group" aria-labelledby="this-sandbox">
+              <h2 id="this-sandbox">Sandbox</h2>
+              <div id="this-difficulty"></div>
+              <div class="setting-row">
+                <h3>First-play tour</h3>
+                <button type="button" class="screen-button small" id="restart-tour">Restart the tour</button>
+                <p class="note">Five minutes of guided building, from the first solar panel to a full orbit.</p>
+              </div>
+            </section>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+          </div>
+        </div>
+      </section>
+      <section class="screen full-screen" data-screen="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+        <div class="screen-form">
+          <h1 id="settings-title">Settings</h1>
+          <div class="screen-body settings-groups" id="settings-groups"></div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+          </div>
+        </div>
+      </section>
+      <section class="screen full-screen" data-screen="credits" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>
+        <div class="screen-form">
+          <h1 id="credits-title">Credits</h1>
+          <dl class="screen-body credits">
+            <div><dt>Earth</dt><dd>Blue Marble and Black Marble imagery by NASA. Public domain.</dd></div>
+            <div><dt>Clouds</dt><dd>Cloud map by Solar System Scope, based on NASA imagery and adapted for the game. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></dd></div>
+            <div><dt>Stars</dt><dd>The Yale Bright Star Catalogue, 5th revised edition, by Dorrit Hoffleit and Wayne H. Warren Jr., from public-domain data.</dd></div>
+            <div><dt>Lettering</dt><dd>Chakra Petch, © 2018 The Chakra Petch Project Authors. <a id="font-licence" target="_blank" rel="noopener">SIL Open Font License</a></dd></div>
+            <div><dt>Drawing</dt><dd>PixiJS and Three.js, by their authors. <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT License</a></dd></div>
+          </dl>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back data-first>Back</button>
+          </div>
+        </div>
+      </section>
     </div>
-    <div class="panel banner start" id="patch-dialog" hidden role="dialog" aria-labelledby="patch-dialog-title">
-      <h2 id="patch-dialog-title">Mission patch</h2>
-      <div id="patch-dialog-designer"></div>
-      <div class="banner-actions">
-        <button type="button" id="patch-save">Save</button>
-        <button type="button" id="patch-cancel">Cancel</button>
-      </div>
-    </div>
+    <!-- Dialogs over any of it (#357): a question before something is lost, and the mission's name and patch. -->
+    <dialog class="dialog" id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-text">
+      <form method="dialog">
+        <h2 id="ask-title"></h2>
+        <p id="ask-text"></p>
+        <div class="button-row">
+          <button class="screen-button" value="no" autofocus></button>
+          <button class="screen-button danger" value="yes"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="dialog" id="patch-dialog" aria-labelledby="patch-dialog-title">
+      <form method="dialog">
+        <h2 id="patch-dialog-title">Mission patch</h2>
+        <div id="patch-dialog-designer"></div>
+        <div class="button-row">
+          <button class="screen-button primary" value="save">Save</button>
+          <button class="screen-button" value="cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <input type="file" id="import-file" accept=".json,application/json" hidden />
     <!-- Camera mode (#342): the station in 3D, over everything else. Its canvas is added when it opens. -->
     <section class="camera-mode" id="camera-mode" role="dialog" aria-modal="true" aria-labelledby="camera-title" hidden>
       <p class="camera-loading" id="camera-loading" role="status"></p>

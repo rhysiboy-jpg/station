@@ -2,8 +2,8 @@
 // orbit type and difficulty beside the sandbox's, and the screen that closes
 // into Free play. A first Campaign complete opens geostationary orbit (#245).
 import { AMBITIONS, BLOCS, DIFFICULTIES, ORBITS, type BlocId, type CampaignRecord, type OrbitType, type Station } from "../sim";
-import { readRecord, writeStored } from "./browserStore";
-import { money } from "./words";
+import { readRecord, remember } from "./browserStore";
+import { money, upper } from "./words";
 
 const KEY = "orbitwright.campaignBests";
 
@@ -13,7 +13,7 @@ export function recordRows(r: CampaignRecord): { label: string; value: string }[
   return [
     { label: "Orbits", value: String(r.orbits) },
     { label: "Difficulty", value: DIFFICULTIES[r.difficulty].name },
-    { label: "Orbit", value: capitalised(ORBITS[r.orbit ?? "LEO"].name) },
+    { label: "Orbit", value: upper(ORBITS[r.orbit ?? "LEO"].name) },
     { label: "Seed", value: String(r.seed) },
     { label: "Money at the end", value: money(r.money) },
     { label: "Peak public interest", value: r.peakInterest.toFixed(0) },
@@ -28,7 +28,6 @@ export function recordRows(r: CampaignRecord): { label: string; value: string }[
   ];
 }
 
-const capitalised = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
 
 /** Where a best is kept: by difficulty alone in low Earth orbit, as before geostationary; prefixed elsewhere (#245). */
 const bestKey = (difficulty: CampaignRecord["difficulty"], orbit: OrbitType = "LEO") => (orbit === "LEO" ? difficulty : `${orbit}:${difficulty}`);
@@ -41,7 +40,7 @@ export function campaignBestFor(difficulty: CampaignRecord["difficulty"], orbit:
   return typeof best === "number" ? best : undefined;
 }
 
-/** Whether geostationary is open at New campaign (#245): any campaign has been completed. */
+/** Whether geostationary is open for a new game (#245): any campaign has been completed. */
 export const geostationaryOpen = (): boolean => Object.values(bests()).some((best) => typeof best === "number");
 
 /** Records a finished campaign. Returns true if it beats the previous best on its orbit and difficulty (or is the first). */
@@ -49,7 +48,7 @@ export function recordCampaign(r: CampaignRecord): boolean {
   const previous = campaignBestFor(r.difficulty, r.orbit);
   if (previous !== undefined && previous <= r.orbits) return false;
   // Storage blocked: still a best for this visit.
-  writeStored(KEY, JSON.stringify({ ...bests(), [bestKey(r.difficulty, r.orbit)]: r.orbits }));
+  remember(KEY, JSON.stringify({ ...bests(), [bestKey(r.difficulty, r.orbit)]: r.orbits }));
   return true;
 }
 
@@ -99,7 +98,7 @@ export function bindCampaignComplete(actions: CampaignCompleteActions): Campaign
       if (recordedFor !== key) {
         const previous = campaignBestFor(r.difficulty, r.orbit);
         const wasOpen = geostationaryOpen();
-        best.textContent = bestLine(r, recordCampaign(r), previous) + (wasOpen ? "" : " Geostationary orbit is now open at New campaign.");
+        best.textContent = bestLine(r, recordCampaign(r), previous) + (wasOpen ? "" : " Geostationary orbit is now open for a new game.");
         recordedFor = key;
       }
       rows.replaceChildren(

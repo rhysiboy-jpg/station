@@ -1,6 +1,6 @@
 // Camera mode (#342): the player's station in 3D, to look round and take pictures of. This is its page: the
-// button that opens it, the panel, and the mouse, touch and keyboard. The game waits, paused, underneath, and
-// nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
+// button on the Pause screen that opens it, the panel, and the mouse, touch and keyboard. The game waits, stopped,
+// underneath, and nothing here changes it. The 3D drawing (view/cameraView.ts) is downloaded the first time it opens.
 import { orbitOf, type Station } from "../sim";
 import { astronautAdded, astronautAt, astronautMoved, astronautRemoved, astronautSet, astronautTurned, MOST_ASTRONAUTS, POSES, type PoseId } from "../view/cameraAstronauts";
 import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
@@ -8,17 +8,16 @@ import { earthTurned, firstScene, litFor, PLACES, REAL_STARS, starlight, VIVID_S
 import type { CameraView } from "../view/cameraView";
 import type { EarthDetail } from "../view/earthPictures";
 import { exportName } from "./missionPatch";
+import { onlyThis } from "./only";
 import { download } from "./saves";
 import { firstView, lookedRound, moved, tilted, zoomed, type Viewpoint } from "../view/viewpoint";
 
 export interface CameraModeActions {
   current(): Station;
   earthDetail(): EarthDetail;
-  /** Why it can't open now, in words, or null if it can. */
-  refusal(): string | null;
   /** It's opening: the game pauses and stops drawing. */
   opened(): void;
-  /** It has closed: the game goes on as it was. */
+  /** It has closed: what was under it is as it was. */
   closed(): void;
   say(text: string, bad?: boolean): void;
 }
@@ -142,6 +141,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
   // Chosen by turning Earth, never from the list.
   place.options[place.options.length - 1]!.hidden = true;
   let open: { station: Station; plan: CameraPlan; at: Viewpoint; scene: CameraScene; view: CameraView | null; canvas: HTMLCanvasElement } | null = null;
+  let letGo = (): void => undefined;
   let frame = 0;
   /** The panel is out of the way, for the whole picture. */
   let bare = false;
@@ -227,8 +227,6 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
 
   async function start(): Promise<void> {
     if (open) return;
-    const why = actions.refusal();
-    if (why) return actions.say(`Can't open camera mode: ${why}`, true);
     actions.opened();
     const station = actions.current();
     const plan = cameraPlan(station);
@@ -245,14 +243,13 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     loading.hidden = false;
     layer.hidden = false;
     delete layer.dataset.earth;
-    // Everything else on the page waits: no clicks, no Tab into it.
-    for (const other of document.body.children) if (other !== layer && other instanceof HTMLElement) other.inert = true;
+    letGo = onlyThis(layer);
     (panel.querySelector("button") as HTMLButtonElement).focus();
-    /** It can't go on: back to the game, which says why. */
+    /** It can't go on: back to where it was opened from, which says why. */
     const giveUp = (why: string): void => {
       if (open !== mine) return;
       close();
-      actions.say(`${why} The game carries on.`, true);
+      actions.say(why, true);
     };
     // Too much for the graphics card, or the computer slept: the picture has gone for good.
     canvas.addEventListener("webglcontextlost", () => giveUp("Camera mode had to close, as the graphics card stopped drawing it."));
@@ -288,7 +285,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     bare = panel.hidden = false;
     pointers.clear();
     layer.hidden = true;
-    for (const other of document.body.children) if (other instanceof HTMLElement) other.inert = false;
+    letGo();
     actions.closed();
     opener.focus();
   }

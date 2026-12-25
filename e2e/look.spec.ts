@@ -12,7 +12,7 @@ import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { damageLook } from "../src/view/damageLook";
 import { bounds, CELL } from "../src/view/geometry";
 import { hardware, network, palette, patchColours } from "../src/view/palette";
-import { expect, importSave, menu, test } from "./helpers";
+import { chooseSettings, expect, importSave, newGame, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
 test.use({ look: "illustrated" });
@@ -56,7 +56,7 @@ test("Earth is drawn behind the station, darker in Eclipse, and Schematic is the
   expect(near(core, hardware.blanket, 30), `core node hull ${hex(core)}`).toBe(true);
 
   // Schematic: the plain background, and the station as a blueprint.
-  await (await menu(page)).locator("#look").selectOption("schematic");
+  await chooseSettings(page, { Look: "Schematic" });
   await expect(view(page)).toHaveAttribute("data-look", "schematic");
   const plain = await empty(page);
   expect(near(plain, palette.background, 3), `schematic ${hex(plain)}`).toBe(true);
@@ -75,11 +75,17 @@ test("an overlay crossfades to the schematic, at once when motion is reduced (#2
   await page.keyboard.press("h");
   await expect.poll(async () => near(await station(page), hardware.blanket, 30)).toBe(true);
 
-  // Asking for reduced motion makes the change instant.
+  // Asking for reduced motion makes the change instant, on the device or in Settings (#361).
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.keyboard.press("h");
   await expect(view(page)).toHaveAttribute("data-crossfade", "0");
   expect(near(await station(page), hardware.blanket, 30)).toBe(false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.keyboard.press("h");
+  await expect(view(page)).toHaveAttribute("data-crossfade", "150");
+  await chooseSettings(page, { Motion: "Reduced" });
+  await page.keyboard.press("h");
+  await expect(view(page)).toHaveAttribute("data-crossfade", "0");
 });
 
 test("a part's preview is a schematic outline, with the grid showing (#268)", async ({ page }) => {
@@ -112,21 +118,6 @@ test("the grid shows only while building, and always under an overlay", async ({
   await expect(view(page)).toHaveAttribute("data-look", "illustrated");
 });
 
-test("Look, Earth detail and Always show names are kept in this browser across a reload", async ({ page }) => {
-  const settings = await menu(page);
-  await settings.locator("#earth-detail").selectOption("low");
-  await settings.locator("#look").selectOption("schematic");
-  await expect(settings.getByLabel("Always show names")).not.toBeChecked();
-  await settings.getByLabel("Always show names").check();
-  await page.reload();
-  await expect(page.locator("#view canvas")).toBeVisible();
-  await expect(view(page)).toHaveAttribute("data-look", "schematic");
-  const again = await menu(page);
-  await expect(again.locator("#look")).toHaveValue("schematic");
-  await expect(again.locator("#earth-detail")).toHaveValue("low");
-  await expect(again.getByLabel("Always show names")).toBeChecked();
-});
-
 test("a module's name shows when it's pointed at or selected, by mouse, keyboard or touch, or always (#330)", async ({ page, browser }) => {
   await at(page, 100);
   // Nothing pointed at, no name.
@@ -142,8 +133,7 @@ test("a module's name shows when it's pointed at or selected, by mouse, keyboard
   await page.keyboard.press("Escape");
   await expect(view(page)).toHaveAttribute("data-names", "");
   // Always.
-  const settings = await menu(page);
-  await settings.getByLabel("Always show names").check();
+  await chooseSettings(page, { "Always show names": "On" });
   await expect(view(page)).toHaveAttribute("data-names", "1");
 
   // By touch: a tap selects.
@@ -151,7 +141,7 @@ test("a module's name shows when it's pointed at or selected, by mouse, keyboard
   const tapped = await phone.newPage();
   await tapped.addInitScript(() => localStorage.setItem("orbitwright.tour", "done"));
   await tapped.goto(page.url());
-  await tapped.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await newGame(tapped, "Sandbox");
   await expect(view(tapped)).toHaveAttribute("data-names", "");
   const finger = await screenPoint(tapped, 0, 0);
   await tapped.touchscreen.tap(finger.x, finger.y);
@@ -162,9 +152,7 @@ test("a module's name shows when it's pointed at or selected, by mouse, keyboard
 test("at low Earth detail, Earth is still drawn behind the station (#288)", async ({ page }) => {
   await at(page, 100);
   const high = await empty(page);
-  const settings = await menu(page);
-  await settings.locator("#earth-detail").selectOption("low");
-  await settings.locator("summary").click();
+  await chooseSettings(page, { "Earth detail": "Low" });
   await page.mouse.move(5, 450);
   await page.waitForTimeout(300);
   const low = await empty(page);
@@ -208,7 +196,7 @@ test("equipment is hardware: solar cells, not the power colour, dark in Eclipse 
   const night = await panel();
   expect(brightness(night), `day ${hex(day)}, Eclipse ${hex(night)}`).toBeLessThan(brightness(day) * 0.6);
   // The schematic keeps the network colour.
-  await (await menu(page)).locator("#look").selectOption("schematic");
+  await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
   await expect.poll(async () => near(await panel(), network.power, 30)).toBe(true);
 });
@@ -264,7 +252,7 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   expect(seen).toEqual({ crew: 2, civilian: 2, suit: 2 });
 
   // The schematic draws no figures in its modules.
-  await (await menu(page)).locator("#look").selectOption("schematic");
+  await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
   const inside = figures.find((f) => !f.outside)!;
   await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
@@ -315,7 +303,7 @@ test("spacecraft are closed hulls that fly in to dock and off again, and the sta
   await expect.poll(async () => near(await hull(), hardware.blanket, 40)).toBe(true);
 
   // The schematic has neither patch nor hull.
-  await (await menu(page)).locator("#look").selectOption("schematic");
+  await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
   await expect.poll(async () => near(await patch(), patchColours.maroon, 40)).toBe(false);
 });
@@ -523,11 +511,10 @@ test("ports are plain hatches until there's something to build or dock, and alwa
   await marked(true);
   await page.keyboard.press("Escape");
   await marked(false);
-  await (await menu(page)).locator("#look").selectOption("schematic");
-  await page.locator("#station-menu summary").click();
+  await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
   await marked(true);
-  await (await menu(page)).locator("#look").selectOption("illustrated");
+  await chooseSettings(page, { Look: "Illustrated" });
 
   // Choosing where a spacecraft docks marks them too, until it's put off.
   const start = createCampaign(1);
@@ -561,11 +548,7 @@ test("docking ports' approaches show while building and while choosing a port, a
   await expect(view(page)).toHaveAttribute("data-approach", "0:0");
 
   for (const look of ["illustrated", "schematic"] as const) {
-    if (look === "schematic") {
-      await (await menu(page)).locator("#look").selectOption("schematic");
-      // The first click elsewhere only folds the menu away.
-      await page.locator("#station-menu summary").click();
-    }
+    if (look === "schematic") await chooseSettings(page, { Look: "Schematic" });
     await expect(view(page)).toHaveAttribute("data-look", look);
     await page.locator('#modules [data-id="lab"]').click();
     await expect(view(page)).toHaveAttribute("data-approach", "6:0");

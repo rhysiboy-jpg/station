@@ -1,6 +1,6 @@
 # Orbitwright
 
-A browser game about designing a space station, where the layout of connected components is the puzzle. Working title; the repository is `station`.
+A browser game about designing a space station, where the layout of connected components is the puzzle. The repository is `station`.
 
 **Play:** https://rhysiboy-jpg.github.io/station/
 
@@ -39,9 +39,9 @@ The benchmark's stations and its recorded results are in [`bench/`](bench/baseli
 - `src/sim/`: the simulation core. Plain TypeScript with no rendering or browser dependencies ([ADR 0001](docs/adr/0001-typescript-sim-core-separate-from-rendering.md)). Its public interface is `src/sim/index.ts`; the view imports only from there. This is enforced twice: `tsconfig.sim.json` type-checks the core without DOM types, and `src/sim/boundary.test.ts` fails if the core imports any package.
 - `src/sim/content.ts`: module types as data, so balancing is editing numbers.
 - `src/view/`: the PixiJS 2D view, and Camera mode's 3D one in Three.js (`camera*.ts`). They read simulation state and draw it.
-- `src/ui/`: HTML panels (status, alerts, inspector, challenge) and browser saves (autosave, export, import).
+- `src/ui/`: HTML panels (status, alerts, inspector, challenge); the screens over the game, from the Title screen on (`screens.ts` decides which shows and where Back goes, `menus.ts` puts it on the page, styled by `src/screens.css`); and saves: the saved games kept in the browser (`savedGames.ts`), and files exported and imported (`saves.ts`).
 - `bench/`: the performance benchmark, its stations and [results](bench/baseline.md).
-- `e2e/`: browser tests (Playwright), one file per area, run in CI after the unit tests. Each test chooses its start with `test.use` (see `e2e/helpers.ts`) and its game state by name from `e2e/scenarios.ts`.
+- `e2e/`: browser tests (Playwright), one file per area, run in CI after the unit tests. Each test chooses its start with `test.use` (see `e2e/helpers.ts`) and its game state by name from `e2e/scenarios.ts`; the way through the screens is in `e2e/screens.ts`, for the benchmark too.
 - `src/main.ts`: owns the current station and what the player is doing (tool, selection, overlay), draws each frame and applies every command. The fixed-tick loop runs on a Web Worker (`ui/sim.worker.ts`, with the clock itself in `ui/simCore.ts`), which hands the station back as ticks run; `ui/simThread.ts` falls back to running it on the page. The camera (`ui/camera.ts`) and speed, pause and Skip to next (`ui/timeControls.ts`) are its own modules. Panels, banners, keyboard shortcuts and saves live in `src/ui/`, one file per campaign window. The UI asks the sim for every number and rule; `ui/simRules.test.ts` stops it restating them.
 
 Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. CI runs on every pull request.
@@ -49,3 +49,5 @@ Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. C
 ## Credits
 
 Earth behind the station in the Illustrated look is NASA's Blue Marble and Black Marble imagery (public domain). Its clouds are Solar System Scope's 8K cloud map ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via Wikimedia Commons), made greyscale, compressed and, for Low Earth detail, halved in size. The stars beyond it are the Yale Bright Star Catalogue's. Its sources are listed in [src/assets/earth](src/assets/earth/README.md).
+
+The logo and the menus are lettered in [Chakra Petch](src/assets/fonts/README.md), under the [SIL Open Font License](src/assets/fonts/OFL.txt).

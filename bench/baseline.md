@@ -350,3 +350,18 @@ On a laptop: still to be measured.
 It opens in about 3.5 s here. After ten openings and closings the page held 0.9 MB more (15.9 MB, then 16.8); a browser test fails at 3.
 
 On a laptop: still to be measured.
+
+## #363: the Title screen
+
+`npm run bench:fps -- title` opens it five times at 1440×900, then watches it run while Earth drifts: on a first visit, with the ready-made station behind it, and with the 100-module station to carry on with. Nothing is kept from one opening to the next, but it all comes from the same computer, so downloading takes next to no time. Drawn in software in the container, so its 8 frames a second mean nothing; the rest is mostly the page's own work. Median, and range:
+
+| | First visit | 100 modules |
+|---|---|---|
+| Can be used: Continue or New game answers | 147 ms (133 to 150) | 126 ms (118 to 139) |
+| The station shows | 1,574 ms (1,375 to 1,710) | 1,263 ms (1,197 to 1,378) |
+| Earth is behind it | 2,784 ms (2,689 to 3,220) | 2,418 ms (2,275 to 2,686) |
+| The page's script while it runs | 6 ms a second | 5 ms a second |
+
+Continue showed this soon before #363 too, but did nothing until the graphics had started.
+
+On a laptop: still to be measured.

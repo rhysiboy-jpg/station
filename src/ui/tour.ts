@@ -1,5 +1,5 @@
 // The first-play tour: a short guided build, shown once, skippable, and
-// restartable from Settings. Each step completes on its own when the station
+// restartable from This game. Each step completes on its own when the station
 // shows the player has done it, so the tour never blocks play.
 // Progress is a per-browser convenience, kept in local storage.
 import { OVERLAYS } from "../view/overlays";

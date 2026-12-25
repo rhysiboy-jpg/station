@@ -1,0 +1,191 @@
+/* The screens over the game (#354): the Title screen and what opens from it. Their own lettering, and sizes in rem. */
+@font-face { font-family: "Chakra Petch"; font-weight: 500; font-display: swap; src: url("./assets/fonts/chakra-petch-500.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url("./assets/fonts/chakra-petch-600.woff2") format("woff2"); }
+@font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url("./assets/fonts/chakra-petch-700.woff2") format("woff2"); }
+
+:root {
+  --lettering: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  /* What's chosen is warm yellow, and always marked by more than its colour. */
+  --chosen: #ffd98a;
+  --quiet: #a9bedb;
+  --card: rgba(9, 20, 36, 0.9);
+  --card-line: #34557f;
+  --button-line: #5d7ba3;
+  /* The space down each side of a screen. */
+  --side: clamp(1.5rem, 5vw, 4.5rem);
+}
+
+/* At the title no game is being played: there's nothing to show panels for. */
+.at-title > :not(#view, #screens, #message, dialog) { display: none !important; }
+
+.screens { position: fixed; inset: 0; z-index: 8; }
+.screens, .dialog { font: 500 1rem/1.4 var(--lettering); color: #e6efff; }
+.screens[hidden], .screen[hidden] { display: none; }
+:where(.screens, .dialog) button { font: inherit; color: inherit; cursor: pointer; }
+:is(.screens, .dialog) :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* A message can come while a screen is open. */
+#message { z-index: 9; }
+.at-title #message { bottom: 12px; font: 500 1rem/1.4 var(--lettering); }
+
+.screen { position: absolute; inset: 0; overflow-y: auto; }
+.screen h1 { margin: 0; font-weight: 700; font-size: 2.375rem; line-height: 1.2; }
+.screen small { font: 500 0.9375rem/1.4 var(--lettering); color: var(--quiet); }
+.screen .patch svg { display: block; width: 100%; height: 100%; }
+
+/* The Title screen: the logo and the menu down the left, over the station and Earth. */
+.title-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.75rem, 10vh, 5.5rem) var(--side) clamp(1rem, 4vh, 2.25rem);
+  background: linear-gradient(90deg, rgba(4, 10, 20, 0.94) 0, rgba(4, 10, 20, 0.8) 30%, rgba(4, 10, 20, 0) 58%);
+}
+.title-column { flex: none; width: min(31.25rem, 40vw); min-width: 17rem; }
+.title-screen .logo { margin-bottom: clamp(1.25rem, 9vh, 5rem); line-height: 0; }
+.logo svg { display: block; width: 100%; height: auto; }
+.menu-keys { margin: auto 0 0; padding-top: 1rem; font-size: 0.9375rem; color: var(--quiet); }
+.screens kbd { display: inline-block; padding: 0 0.45em; border: 1px solid var(--button-line); border-radius: 4px; font: 600 0.875rem/1.5 var(--lettering); color: #cfe0f8; }
+.menu-keys kbd + kbd, .menu-keys kbd:not(:first-child) { margin-left: 0.6em; }
+
+/* A menu: a column of big choices, one of them chosen. */
+.menu { display: grid; gap: 0.375rem; max-width: 27rem; }
+.screens .menu-item {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.6rem 1.25rem;
+  border: 0;
+  border-left: 4px solid transparent;
+  background: none;
+  font: 600 1.4375rem/1.35 var(--lettering);
+  color: #cfe0f8;
+  text-align: left;
+}
+.menu-item small { display: block; }
+.menu-item .patch { flex: none; width: 3.5rem; height: 3.5rem; }
+.menu-item.chosen { border-left-color: var(--chosen); background: linear-gradient(90deg, rgba(127, 212, 255, 0.26), rgba(127, 212, 255, 0.05)); color: #fff; }
+.menu-item.chosen small { color: #dbe8fb; }
+.menu-item:focus-visible { outline: none; }
+
+/* The Pause screen (#360): a card over the stopped game, which shows round it. */
+.pause-screen { display: grid; padding: 1rem; background: rgba(4, 10, 20, 0.66); }
+.pause-card { align-self: center; justify-self: center; box-sizing: border-box; width: min(27.5rem, 100%); padding: 1.5rem; background: rgba(7, 16, 30, 0.96); }
+.pause-card header, .game-line { display: flex; align-items: center; gap: 1.1rem; }
+.pause-card header { margin-bottom: 1.1rem; }
+.pause-card h1 { font-size: 1.875rem; }
+:is(.pause-card header, .game-line) .patch { flex: none; width: 4.5rem; height: 4.5rem; }
+.pause-card .menu-keys { margin-top: 0; }
+
+/* A screen of its own: the station shows only faintly behind it. Its title and its buttons stay put; what's between them scrolls. */
+.full-screen { background: linear-gradient(90deg, rgba(4, 10, 20, 0.95), rgba(4, 10, 20, 0.88)); }
+.screen-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(0.75rem, 2.5vh, 2rem); box-sizing: border-box; height: 100%; min-height: 24rem; padding: clamp(1rem, 5.5vh, 3.25rem) var(--side) clamp(1rem, 4vh, 2.75rem); }
+:where(.screen) fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.screen-button { padding: 0.5rem 1.5rem; border: 1px solid var(--button-line); border-radius: 6px; background: rgba(9, 20, 36, 0.85); font: 600 1.125rem/1.4 var(--lettering); }
+.screen-button:hover:not(:disabled) { border-color: var(--accent); }
+.screen-button:disabled { opacity: 0.45; cursor: default; }
+.screen-button.primary { border-color: var(--chosen); background: var(--chosen); color: #14202f; }
+.screen-button.primary:hover:not(:disabled) { background: #ffe6b3; }
+.screen-button.danger { border-color: #ff8a96; color: #ffb3bb; }
+.screen-button.small { padding: 0.3rem 1.1rem; font-size: 1rem; }
+.screen-foot, .button-row { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.screen-foot .primary { margin-left: auto; }
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* A choice: a radio button drawn as a card, a row or a small button. The chosen one has a thicker border, or a bar, as well as its colour. */
+.choice { position: relative; cursor: pointer; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.choice:has(input:disabled) { opacity: 0.5; cursor: default; }
+.choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+.card { border: 1px solid var(--card-line); border-radius: 10px; background: var(--card); }
+.card.choice:hover { border-color: var(--accent); }
+.card.choice:has(input:checked), .pick:has(input:checked) { border-color: var(--chosen); box-shadow: inset 0 0 0 1px var(--chosen); }
+.row { display: block; padding: 0.4rem 1rem; border-left: 4px solid transparent; font-weight: 600; font-size: 1.0625rem; }
+.row:has(input:checked) { border-left-color: var(--chosen); background: linear-gradient(90deg, rgba(127, 212, 255, 0.26), rgba(127, 212, 255, 0.05)); color: #fff; }
+.picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.25rem; font-size: 1rem; color: var(--quiet); }
+.picks > span { margin-right: 0.25rem; }
+.pick { padding: 0.15rem 0.7rem; border: 1px solid var(--button-line); border-radius: 6px; font-weight: 600; color: #dbe8fb; }
+.pick:hover { border-color: var(--accent); }
+.pick:has(input:checked) { color: var(--chosen); }
+
+/* A choice's card, in full: a tick and "Chosen", or a padlock, in its corner. */
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: clamp(0.75rem, 1.6vw, 1.75rem); align-content: start; }
+.choices[hidden] { display: none; }
+.choices > legend:not(.unseen) { margin-bottom: 0.35rem; padding: 0; font: 600 1.25rem/1.3 var(--lettering); }
+.choices .card { display: flex; flex-direction: column; overflow: hidden; }
+.choices .card-body { flex: 1; align-content: start; gap: 0.35rem; padding: clamp(0.6rem, 2vh, 1.25rem) clamp(0.9rem, 1.6vw, 1.5rem) clamp(0.75rem, 2.5vh, 1.5rem); }
+.choices .card-body h2 { padding-right: 6rem; }
+.choices p, .choices ul { margin: 0; font-size: 0.9375rem; }
+.choices p + p { margin-top: 0.5rem; }
+.choices ul { padding-left: 1rem; }
+.choices .card:has(input:disabled) { opacity: 1; }
+.choices .card:has(input:disabled) h2 { color: var(--quiet); }
+.mark { display: none; position: absolute; right: clamp(0.9rem, 1.6vw, 1.5rem); align-items: center; gap: 0.45rem; margin-top: 0.2rem; font-weight: 600; color: var(--chosen); }
+.card:has(input:checked) .mark, .mark.locked { display: flex; }
+.mark:not(.locked)::before { content: ""; width: 0.3em; height: 0.65em; margin-top: -0.2em; border: solid; border-width: 0 0.15em 0.15em 0; transform: rotate(45deg); }
+.mark.locked { color: var(--quiet); }
+.mark svg { width: 0.75rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.mark svg rect { fill: currentColor; stroke: none; }
+
+/* New game (#358): three steps, the one showing underlined. */
+.steps { display: flex; flex-wrap: wrap; margin: 0 0 0.25rem; padding: 0; list-style: none; font-weight: 600; color: var(--quiet); }
+.steps li + li::before { content: "›"; display: inline-block; margin: 0 0.7em; color: var(--quiet); }
+.steps [aria-current] { color: var(--chosen); text-decoration: underline 2px; text-underline-offset: 0.3em; }
+.steps [aria-current]::before { text-decoration: none; }
+.screen-body { display: grid; align-content: start; gap: clamp(0.6rem, 2vh, 1.75rem); min-height: 0; overflow-y: auto; }
+/* What scrolls would cut off the ring round a chosen card. */
+.screen-form > .choices, .screen-body { padding: 6px; margin: -6px; }
+.screen-form > .choices { min-height: 0; max-width: 72rem; overflow-y: auto; }
+.picture-card .card-picture { flex: 0 1 auto; height: clamp(8rem, 40vh, 26rem); }
+
+/* Designing a mission's name and patch (#296), in a step of its own or in a dialog. */
+.patch-designer { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1.25rem; align-items: center; }
+.patch-preview { display: grid; gap: 0.75rem; }
+.patch-choices { display: grid; gap: 0.5rem; }
+.field { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: center; gap: 0.75rem; }
+.field input, .field select { width: 100%; box-sizing: border-box; padding: 0.3rem 0.6rem; border: 1px solid var(--button-line); border-radius: 6px; font: inherit; color: inherit; background: #050d18; color-scheme: dark; }
+.dialog .patch-designer { margin-bottom: 1.25rem; }
+.screen-form .patch-designer { grid-template-columns: minmax(9rem, min(20rem, 45vh)) minmax(0, 30rem); gap: clamp(1.5rem, 5vw, 5rem); align-content: center; }
+.screen-form .patch-choices { gap: clamp(0.5rem, 1.8vh, 1rem); }
+
+/* Load game (#357): the saved games on the left, the chosen one on the right. */
+.load-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(1rem, 3vw, 2.5rem); min-height: 0; }
+.saved-games { display: grid; align-content: start; gap: 0.75rem; overflow-y: auto; padding: 6px; margin: -6px; }
+.saved-game { display: flex; align-items: center; gap: 1rem; padding: 0.7rem 1.25rem; }
+.saved-game .patch { flex: none; width: 3.75rem; height: 3.75rem; }
+.saved-game-name { flex: 1; min-width: 0; font: 600 1.25rem/1.35 var(--lettering); overflow-wrap: anywhere; }
+.saved-game-name small { display: block; }
+.load-details { display: flex; flex-direction: column; align-self: start; max-height: 100%; overflow: hidden; }
+/* Where there's little room, the picture gives way to the words. */
+.card-picture { display: block; flex: 0 1000 36vh; width: 100%; min-height: 4rem; object-fit: cover; background: #050b16; }
+.card-body { flex: 0 1 auto; display: grid; gap: 0.75rem; overflow-y: auto; padding: 1rem 1.5rem 1.25rem; }
+.card-body h2 { margin: 0; font: 600 1.5rem/1.3 var(--lettering); overflow-wrap: anywhere; }
+.note { margin: 0; color: var(--quiet); text-wrap: pretty; }
+button.pick { background: none; }
+/* This game's Earlier points, in two lined-up rows. */
+#earlier-points .picks > span { min-width: 8rem; }
+.start-from { display: grid; gap: 0.5rem; }
+.start-from legend { margin-bottom: 0.35rem; padding: 0; color: var(--quiet); }
+
+/* Settings (#359): a card for each group, and each setting's choices beside its name. */
+.settings-groups { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: clamp(1rem, 2vw, 1.75rem); }
+.settings-group { display: grid; align-content: start; gap: 1.25rem; padding: 1rem 1.5rem 1.4rem; }
+.settings-group h2 { margin: 0; font: 600 1.5rem/1.3 var(--lettering); }
+.setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 1rem; }
+.setting-row h3 { margin: 0; font: 600 1.0625rem/1.35 var(--lettering); }
+.settings-group .picks { padding: 0; }
+.setting-row .note { flex: 1 0 100%; font-size: 0.9375rem; }
+
+/* Credits (#359). */
+.credits { gap: clamp(0.75rem, 2.5vh, 1.5rem); max-width: 54rem; }
+.credits > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 1rem; }
+.credits dt { font-weight: 600; color: var(--quiet); }
+.credits dd { margin: 0; }
+.credits a { color: var(--accent); white-space: nowrap; }
+
+/* A question over everything, or the mission's name and patch. */
+.dialog { width: min(30rem, calc(100vw - 32px)); box-sizing: border-box; max-height: calc(100vh - 32px); overflow-y: auto; padding: 1.5rem 1.75rem; border: 1px solid var(--button-line); border-radius: 12px; background: #0b182b; color: #e6efff; font: 500 1rem/1.45 var(--lettering); }
+.dialog::backdrop { background: rgba(4, 10, 20, 0.7); }
+.dialog h2 { margin: 0 0 0.5rem; font: 700 1.5rem/1.25 var(--lettering); overflow-wrap: anywhere; }
+.dialog p { margin: 0 0 1.25rem; color: #cfe0f8; }
+.dialog .button-row { justify-content: flex-end; }

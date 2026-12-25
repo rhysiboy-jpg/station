@@ -1,16 +1,10 @@
 // Hints: a small popup beside whatever the player just tried, saying why it
 // can't be done and what to do instead. On by default for first plays; the
-// "Show hints" setting turns them off (the message bar still says why).
-// The setting is a per-browser convenience, so it lives in local storage.
+// Hints setting turns them off (the message bar still says why).
 import { MODULE_TYPES } from "../sim";
-import { readOn, writeOn } from "./browserStore";
+import { HINTS, isOn } from "./settings";
 
-const SETTING_KEY = "orbitwright.hints";
 const SHOW_MS = 6000;
-
-export const hintsEnabled = (): boolean => readOn(SETTING_KEY);
-
-export const setHintsEnabled = (on: boolean): boolean => writeOn(SETTING_KEY, on);
 
 let popup: HTMLElement | undefined;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -20,7 +14,7 @@ export type HintAnchor = Element | { x: number; y: number };
 
 /** Shows a hint popup if hints are on. Returns whether it showed. */
 export function showHint(anchor: HintAnchor, text: string): boolean {
-  if (!hintsEnabled() || !text) return false;
+  if (!isOn(HINTS) || !text) return false;
   hideHint();
   const el = document.createElement("div");
   el.className = "hint";
@@ -81,5 +75,5 @@ export const NEXT_STEP: Partial<Record<string, string>> = {
   "wrong-mount": "Internal equipment goes in a slot (click the module); external goes on a hardpoint (point at the empty cell beside it).",
   occupied: "Remove what's there first, from the inspector.",
   "nothing-to-undo": "",
-  abandoned: "Start a new station from the Station section.",
+  abandoned: "Open the menu and quit to the title: a new game starts from there.",
 };

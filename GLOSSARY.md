@@ -58,6 +58,14 @@ _Avoid_: Logo, module icon
 A paused view of the player's own **Station** in 3D, for taking pictures. The camera, Earth, the sun and the stars can all be changed, and none of it affects the game.
 _Avoid_: Photo mode, 3D mode
 
+**Title screen**:
+What the game opens on: the logo and the main choices, over the player's latest **Station**. No time passes there.
+_Avoid_: Main menu, home screen, start screen
+
+**Pause screen**:
+The menu over a stopped game, opened with Esc. Not to be confused with pausing time, which leaves the **Station** open to build on.
+_Avoid_: Game menu, station menu, options
+
 **Truss joint**:
 A **Connection** involving an unpressurised **Module** (**Truss**): it carries power, heat and data, but no crew or air. Drawn as one solid bar.
 _Avoid_: Strut, mount
@@ -155,8 +163,16 @@ A free-building mode with no economy pressure. The prototype is a sandbox.
 The long mode that grows one **Station** in a chosen starting **Orbit** type, through **Chapters** ending in self-sufficiency. It shares the **Sandbox**'s simulation and adds money, **Launches**, **Contracts** and **Installing**.
 
 **Mission patch**:
-The emblem the player's game flies under: a shape, a symbol and two or three colours, with the mission's name. Chosen when a game starts, from a ready-made one, and changed in Settings. It's for looks only, and changes no rule. Not to be confused with patching a **Leak**, which is crew work.
+The emblem the player's game flies under: a shape, a symbol and two or three colours, with the mission's name. Chosen when a game starts, from a ready-made one, and changed from the **Pause screen**. It's for looks only, and changes no rule. Not to be confused with patching a **Leak**, which is crew work.
 _Avoid_: Logo, badge, "patch" alone
+
+**Saved game**:
+One **Station** kept from visit to visit, with its **Mission patch**, its latest state and its **Earlier points**. It saves itself as it's played. A player can have several.
+_Avoid_: Slot (that's for equipment), profile, save file (for the game itself)
+
+**Earlier point**:
+A moment a **Campaign**'s **Saved game** can go back to: the start of a **Chapter**, or one of the last few **Orbits**. Hard keeps none.
+_Avoid_: Backup, checkpoint, restore point
 
 **Chapter**:
 A stage of the **Campaign**, completed by reaching its **Milestones**, such as "first crew" or "a working science station". The last is a self-sufficient station; after it comes **Campaign complete** and **Free play**.

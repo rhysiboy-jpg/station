@@ -12,10 +12,10 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { closeBriefing, expect, importSave, load, pressed, test, win } from "./helpers";
+import { closeBriefing, expect, importSave, load, newGame, pressed, test, win } from "./helpers";
 import { atContractLimit, complicationSoon, sleepStudyRunning, twoComplicationsSoon, warmHabitatContract } from "./scenarios";
 
-test.use({ start: "start screen" });
+test.use({ start: "title" });
 
 test("in a campaign, runs a research contract's experiment in a lab rack", async ({ page }) => {
   // A lab below the life support module with two lab racks and both crew, and a research contract on the board.
@@ -388,7 +388,7 @@ test("in a campaign, a complication can be refused from the contracts window, ca
 // Contracts generated from templates (#76).
 
 test("in a campaign, a generated offer reads properly and can be accepted", async ({ page }) => {
-  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Campaign/ }).click();
+  await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
   // The first board: the starter, and generated offers beside it.

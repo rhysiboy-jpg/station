@@ -13,4 +13,4 @@ Laid on the globe behind the station in the Illustrated look (`src/view/backdrop
 
 The stars aren't a picture: `src/view/sky.ts` places each one where it is in the sky.
 
-NASA's imagery, Solar System Scope's clouds and the star catalogue are credited in the game's Settings, and in the README.
+NASA's imagery, Solar System Scope's clouds and the star catalogue are credited on the game's Credits screen, and in the README.

@@ -1,6 +1,6 @@
-// The mission's name and patch in the panels (#296): the designer on the New
-// game screen and in Settings, and the patch shown in the game menu and on
-// mission control's briefing. The patch lives in the station (sim/mission.ts).
+// The mission's name and patch on the page (#296): the designer on the New game
+// screens and in a dialog of its own, and the two shown in the corner during play, on the Pause
+// screen and on mission control's briefing. The patch lives in the station (sim/mission.ts).
 import {
   MISSION_NAME_MAX,
   PATCH_COLOURS,
@@ -16,9 +16,10 @@ import {
   type PatchSymbol,
 } from "../sim";
 import { patchSvg } from "../view/patchArt";
+import { answered } from "./dialogs";
 
 const options = (named: Record<string, string>) => Object.entries(named).map(([id, name]) => `<option value="${id}">${name}</option>`).join("");
-const choice = (label: string, id: string, inside: string) => `<label class="setting">${label}<select data-choice="${id}">${inside}</select></label>`;
+const choice = (label: string, id: string, inside: string) => `<label class="field">${label}<select data-choice="${id}">${inside}</select></label>`;
 
 /** Another ready-made mission, never the patch showing now. */
 export function surprise(now: MissionPatch, random: () => number = Math.random): MissionPatch {
@@ -40,9 +41,9 @@ export interface PatchDesigner {
 export function patchDesigner(host: HTMLElement): PatchDesigner {
   host.classList.add("patch-designer");
   host.innerHTML =
-    `<div class="patch-preview"><div class="patch" data-preview></div><button type="button" data-surprise title="Another ready-made patch. A name you've typed stays.">Surprise me</button></div>` +
+    `<div class="patch-preview"><div class="patch" data-preview></div><button type="button" class="screen-button small" data-surprise title="Another ready-made patch. A name you've typed stays.">Surprise me</button></div>` +
     `<div class="patch-choices">` +
-    `<label class="setting">Mission name<input type="text" maxlength="${MISSION_NAME_MAX}" autocomplete="off" spellcheck="false" data-choice="name" /></label>` +
+    `<label class="field">Mission name<input type="text" maxlength="${MISSION_NAME_MAX}" autocomplete="off" spellcheck="false" data-choice="name" data-first /></label>` +
     choice("Shape", "shape", options(PATCH_SHAPES)) +
     choice("Symbol", "symbol", options(PATCH_SYMBOLS)) +
     choice("Background", "ground", options(PATCH_COLOURS)) +
@@ -65,6 +66,8 @@ export function patchDesigner(host: HTMLElement): PatchDesigner {
     named = byPlayer;
     name.value = next.name;
     name.placeholder = next.name;
+    // Typing replaces a name that came ready-made.
+    if (!byPlayer) name.select();
     draw();
   };
 
@@ -89,61 +92,21 @@ export function patchDesigner(host: HTMLElement): PatchDesigner {
   return { read, show, focus: () => name.focus() };
 }
 
-/** The game menu's patch and name, and the dialog in Settings that changes them. */
-export function bindMissionPatch(actions: { current(): MissionPatch; change(mission: MissionPatch): void; opened(): void; closed(): void }): {
-  /** Shows this mission in the menu. */
-  render(mission: MissionPatch): void;
-  close(): void;
-} {
-  const shown = document.getElementById("mission") as HTMLElement;
-  const dialog = document.getElementById("patch-dialog") as HTMLElement;
-  const open = document.getElementById("edit-patch") as HTMLElement;
-  const designer = patchDesigner(document.getElementById("patch-dialog-designer") as HTMLElement);
-  let drawn: MissionPatch | undefined;
+let designer: PatchDesigner | undefined;
 
-  const close = (): void => {
-    if (dialog.hidden) return;
-    dialog.hidden = true;
-    actions.closed();
-  };
-  /** Back to the menu button, folded away with its menu: its summary takes the focus. */
-  const leave = (): void => {
-    close();
-    open.closest("details")?.querySelector("summary")?.focus();
-  };
-  open.addEventListener("click", () => {
-    designer.show(actions.current(), true);
-    dialog.hidden = false;
-    actions.opened();
-    designer.focus();
-  });
-  document.getElementById("patch-save")?.addEventListener("click", () => {
-    actions.change(designer.read());
-    leave();
-  });
-  document.getElementById("patch-cancel")?.addEventListener("click", leave);
-  // The game's own keys (Space, N, X…) stay out of the dialog.
-  dialog.addEventListener("keydown", (e) => {
-    e.stopPropagation();
-    if (e.key === "Escape") leave();
-  });
-
-  return {
-    render(mission) {
-      if (mission === drawn) return;
-      drawn = mission;
-      showMission(shown, mission);
-    },
-    close,
-  };
+/** Lets the player change a mission's name and patch. Null if they leave it as it is. */
+export async function changeMission(mission: MissionPatch): Promise<MissionPatch | null> {
+  designer ??= patchDesigner(document.getElementById("patch-dialog-designer") as HTMLElement);
+  designer.show(mission, true);
+  const closing = answered(document.getElementById("patch-dialog") as HTMLDialogElement);
+  designer.focus();
+  return (await closing) === "save" ? designer.read() : null;
 }
 
-/** A patch beside its mission's name, as plain text. */
+/** Shows a mission's patch and its name in the places `host` has for them. */
 export function showMission(host: HTMLElement, mission: MissionPatch): void {
-  const patch = document.createElement("div");
-  patch.className = "patch";
-  patch.innerHTML = patchSvg(mission);
-  host.replaceChildren(patch, Object.assign(document.createElement("span"), { className: "mission-name", textContent: mission.name }));
+  (host.querySelector("[data-patch]") as HTMLElement).innerHTML = patchSvg(mission);
+  (host.querySelector("[data-name]") as HTMLElement).textContent = mission.name;
 }
 
 /** What a mission's exported save, or a picture of it, is called: its name in letters and digits, and the orbit. */

@@ -6,24 +6,18 @@ import { Application, Container, type FederatedPointerEvent } from "pixi.js";
 import {
   applyCommand,
   equipmentName,
-  createCampaign,
   createStation,
   EQUIPMENT_TYPES,
   footprintOf,
   isSpacecraft,
-  loadStation,
   moduleWaitsOf,
   DOCKING_TICKS,
   MODULE_TYPES,
   partReadout,
   orbitOf,
+  readyMadeStation,
   type Command,
   wearRuns,
-  DIFFICULTIES,
-  keepsOneSave,
-  ORBITS,
-  type OrbitType,
-  type Difficulty,
   type EquipmentTypeId,
   type GridCell,
   type ModuleTypeId,
@@ -39,6 +33,7 @@ import {
   envelopePreview,
   launchStorms,
   withMission,
+  type MissionPatch,
   TICKS_PER_SECOND_AT_1X,
 } from "./sim";
 import { createBanners } from "./ui/banners";
@@ -50,31 +45,44 @@ import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
-import { bindTimeControls, pauseSettingOn, setPauseSetting } from "./ui/timeControls";
+import { bindTimeControls } from "./ui/timeControls";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
 import { bindRolesPopup } from "./ui/rolesPopup";
-import { bindCampaignComplete, geostationaryOpen } from "./ui/campaignComplete";
+import { bindCampaignComplete } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
-import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
-import { earthDetailSetting, lookSetting, namesSetting, setEarthDetailSetting, setLookSetting, setNamesSetting, type EarthDetail, type Look } from "./ui/look";
+import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
+import { EARTH_DETAIL, HINTS, isOn, LOOK, MOTION, NAMES, PAUSE_FOR_DECISIONS, settingNow, TEXT_SIZE } from "./ui/settings";
+import { bindSettings } from "./ui/settingsScreen";
+import { bindPauseScreens } from "./ui/pauseScreens";
+import { kindWords } from "./ui/gameWords";
 import { backdropOf } from "./view/backdrop";
 import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
 import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
-import { createBackdropView } from "./view/backdropView";
+import { createBackdropView, type BackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
-import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
+import { showMission } from "./ui/missionPatch";
 import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
-import { bindSaveControls, readAutosave, showSaveControls } from "./ui/saves";
+import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
+import { keepSaving, saveWords } from "./ui/saves";
+import { bindMenus } from "./ui/menus";
+import { escDoes } from "./ui/screens";
+import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
+import { bindLoadScreen } from "./ui/loadScreen";
+import { bindNewGame } from "./ui/newGameScreens";
+import { ask } from "./ui/dialogs";
+import { iconSvg } from "./view/logo";
+import { DRIFT } from "./view/portrait";
+import { createPortraitView, type PortraitView } from "./view/portraitView";
 import {
   CELL,
   drawApproaches,
@@ -100,11 +108,19 @@ import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
 import { esc } from "./ui/html";
 import { orbitsLong } from "./ui/words";
+import fontLicence from "./assets/fonts/OFL.txt?url";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
+/** What the device asks for (#361). */
+const deviceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let lessMotion = false;
+/** Whether as little as possible moves by itself: chosen in Settings, or asked for by the device. */
+const reducedMotion = (): boolean => lessMotion || (deviceMotion?.matches ?? false);
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
 let station: Station = createStation();
+/** The saved game being played (#355): the station is kept there as it changes. None until one is started or opened. */
+let gameId: string | null = null;
 /**
  * The clock, on its own thread (#263): it runs the ticks and hands the station
  * back. Every command is applied here, to the station on screen, and handed
@@ -137,7 +153,7 @@ const sim = simThread(station, (ran) => {
   time.setSpeed(0);
   sentSpeed = null;
   dirty = true;
-  sayTrouble("The simulation hit an error, so the game is paused. Export your station from the station menu to keep a copy.");
+  sayTrouble("The simulation hit an error, so the game is paused. Export your station from This game, in the menu, to keep a copy.");
 });
 document.body.dataset.clock = sim.where;
 /** When the last ticks arrived. */
@@ -204,10 +220,20 @@ document.addEventListener("pointerover", (e) => {
   }
 });
 let overlay: OverlayKind | null = null;
-/** The Look settings (#267): how the game is drawn, and whether names always show (#330). */
-let look: Look = lookSetting();
-let showNames = namesSetting();
-let earthDetail: EarthDetail = earthDetailSetting();
+/** The settings the view is drawn by, as they are now (#267). */
+let look = settingNow(LOOK);
+let showNames = isOn(NAMES);
+let earthDetail = settingNow(EARTH_DETAIL);
+/** The settings that make the game easier to see and to sit with (#361): the page's styles go by them too. */
+function setAccessibility(): void {
+  lessMotion = settingNow(MOTION) === "reduced";
+  const page = document.documentElement.dataset;
+  page.textSize = settingNow(TEXT_SIZE);
+  page.motion = settingNow(MOTION);
+}
+setAccessibility();
+// With nothing moving, nothing is drawn (#317), so a change on the device asks for it.
+deviceMotion?.addEventListener("change", () => (dirty = true));
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
 /** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
@@ -230,22 +256,27 @@ const removeButton = document.getElementById("remove") as HTMLButtonElement;
 const overlaysEl = document.getElementById("overlays") as HTMLElement;
 
 let stickyUntil = 0;
-/** Until then, starting or loading a game doesn't clear the message: it's about something that went wrong. */
+/** Until then, ordinary messages wait their turn: the one showing is about something that went wrong with the game. */
 let troubleUntil = 0;
 
 /** Says that the game itself went wrong, for long enough to notice and read (#316). */
 function sayTrouble(text: string): void {
   const forMs = 15_000;
+  troubleUntil = 0;
   say(text, true, forMs);
   troubleUntil = performance.now() + forMs;
 }
+let hushing = 0;
 /** Shows the result of an action for a few seconds. */
 function say(text: string, bad = false, forMs = 3000): void {
-  if (!text && performance.now() < troubleUntil) return;
+  if (!bad && performance.now() < troubleUntil) return;
   message.textContent = text;
   message.classList.toggle("bad", bad);
   stickyUntil = text ? performance.now() + forMs : 0;
   placeMessage();
+  // In play a hint takes its place in time; on a screen there are none, so it goes by itself, once it can have been read.
+  clearTimeout(hushing);
+  if (text) hushing = window.setTimeout(() => menus.showing() !== null && (message.textContent = ""), Math.max(forMs, 6000));
 }
 
 /**
@@ -304,65 +335,78 @@ document.addEventListener(
   true,
 );
 
-const startScreen = document.getElementById("start") as HTMLElement;
-/** The new game's name and patch (#296), ready-made each time the screen opens. */
-const startPatch = patchDesigner(document.getElementById("start-patch") as HTMLElement);
-
-/**
- * Shows the start screen: a new sandbox station or a new campaign. On a first
- * visit there's nothing to go back to, so it can't be cancelled.
- */
-function showStart(firstVisit: boolean): void {
-  (document.getElementById("start-cancel") as HTMLElement).hidden = firstVisit;
-  (document.getElementById("start-warning") as HTMLElement).hidden = firstVisit;
-  // Geostationary opens with a first Campaign complete (#245); until then it says what opens it.
-  const geoOpen = geostationaryOpen();
-  const geo = document.querySelector<HTMLInputElement>('#start-geo input') as HTMLInputElement;
-  geo.disabled = !geoOpen;
-  if (!geoOpen && geo.checked) (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"][value="LEO"]') as HTMLInputElement).checked = true;
-  (document.getElementById("start-geo-locked") as HTMLElement).hidden = geoOpen;
-  showHardSave();
-  startPatch.show(surprise(station.mission), false);
-  startScreen.hidden = false;
-  document.body.classList.add("starting");
-  (document.getElementById("start-sandbox") as HTMLElement).focus();
+/** Starts the game chosen on the New game screens, as a saved game of its own. */
+function launch(next: Station): void {
+  play(next, newGameId());
+  say(next.campaign ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
-/** On Hard, New campaign says it keeps one save (#248). */
-function showHardSave(): void {
-  const chosen = document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value;
-  (document.getElementById("start-hard-save") as HTMLElement).hidden = chosen === undefined || !DIFFICULTIES[chosen as Difficulty].singleSave;
-}
-for (const input of document.querySelectorAll<HTMLInputElement>('input[name="campaign-difficulty"]')) input.addEventListener("change", showHardSave);
-
-function closeStart(): void {
-  startScreen.hidden = true;
-  document.body.classList.remove("starting");
+/** Opens a saved game, as it was left or at an Earlier point. Returns why, if it can't be read. */
+function playSaved(id: string, point?: EarlierPoint): string | null {
+  // The one being played is kept as it is now first, in case it's the same one.
+  saveNow();
+  const opened = openGame(id, point);
+  if (opened.ok) play(opened.station, id);
+  return opened.ok ? null : opened.message;
 }
 
-/** A new sandbox station keeps the chosen difficulty; a campaign gets a fresh seed. */
-function startGame(mode: "sandbox" | "campaign"): void {
-  closeStart();
-  const difficulty = station.campaign ? "standard" : station.difficulty;
-  const chosen = (document.querySelector<HTMLInputElement>('input[name="campaign-difficulty"]:checked')?.value ?? "standard") as Difficulty;
-  const where = (document.querySelector<HTMLInputElement>('input[name="campaign-orbit"]:checked:not(:disabled)')?.value ?? "LEO") as OrbitType;
-  const next =
-    mode === "campaign"
-      ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
-      : { ...createStation(), difficulty };
-  replaceStation(withMission(next, startPatch.read()));
-  say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
+/** Plays a saved game chosen on a screen, or says why it can't. */
+function playChosen(id: string): void {
+  const why = playSaved(id);
+  if (why !== null) say(`That game couldn't be opened: ${why}`, true);
 }
 
-/** Swaps in a different station (new, loaded or imported) and resets the view around it. */
-function replaceStation(next: Station): void {
+/** Plays this station as this saved game, whatever was showing before. From the title, a game starts at 1×. */
+function play(next: Station, id: string): void {
+  if (menus.atTitle()) time.setSpeed(1);
+  menus.close();
+  replaceStation(next, id);
+}
+
+/** The Earlier points of the game being played. */
+const pointsNow = (): EarlierPoint[] => (gameId === null ? [] : earlierPoints(gameId));
+
+/** Goes back to an Earlier point of the game being played. It waits there, so there's time to see what to do differently. */
+function goBack(point: EarlierPoint): void {
+  const why = gameId === null ? null : playSaved(gameId, point);
+  if (why !== null) return say(`That Earlier point couldn't be loaded: ${why}`, true);
+  time.setSpeed(0);
+  say(`Back to orbit ${orbitOf(station).orbit}, and paused. Good luck.`);
+}
+
+/** Leaves the game being played for the Title screen, saved; asks first if it can't be. */
+async function quitToTitle(): Promise<void> {
+  const kept = saveNow();
+  if (kept === "full" || kept === "blocked") {
+    const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
+    if (!(await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Don't quit" }))) return;
+  }
+  gameId = null;
+  menus.open("title");
+}
+
+/** Whether something waits for the player's answer: a Decision they haven't put off, or the pop-up of one. Nothing does once the station is abandoned. */
+const asked = (): boolean =>
+  !station.abandoned &&
+  (["attitude", "roles", "shelter", "complete"].some((popup) => time.waiting(popup)) || dockPopup.isOpen() || crewPopup.isOpen() || time.decisions.facing(waitingDecisions(station)).length > 0);
+
+/** Stops the game and opens the Pause screen (#360), but not over something that waits for an answer. */
+function openPause(): void {
+  if (asked()) return say("Can't open the menu: something is waiting for your answer.", true);
+  menus.open("pause");
+}
+
+/** Leaves the station being played, saved, for this one, kept as this saved game, and resets the view around it. */
+function replaceStation(next: Station, id: string): void {
+  saveNow();
+  gameId = id;
   station = next;
   lastShown = null;
   sim.adopt(next);
+  // Its clock waits until it has been drawn.
+  sim.setSpeed(0, false);
+  sentSpeed = null;
   document.body.classList.toggle("campaign", next.campaign !== null);
-  (document.getElementById("mode-label") as HTMLElement).textContent = next.campaign
-    ? `Campaign · ${ORBITS[next.orbit].name}${next.difficulty === "standard" ? "" : ` · ${DIFFICULTIES[next.difficulty].name}`}${keepsOneSave(next) ? " · one save" : ""}`
-    : "Sandbox";
   banners.reset(next);
   notices.reset(next);
   time.reset();
@@ -373,14 +417,11 @@ function replaceStation(next: Station): void {
   // pop-ups, an overlay left on, and the camera panned away from it.
   campaignPanels.reset();
   dockPopup.close();
-  missionPatch.close();
   crewPopup.reset();
   shelterPopup.reset();
   if (overlay) toggleOverlay(overlay);
   camera.centre();
-  const difficulty = document.getElementById("difficulty") as HTMLSelectElement | null;
-  if (difficulty) difficulty.value = station.difficulty;
-  saves.saveNow();
+  saveNow();
   dirty = true;
 }
 
@@ -503,6 +544,8 @@ function click(): void {
 
 /** The map: the canvas's layers, drawn again only as far as something in them has changed. */
 interface MapView {
+  /** What's drawn over the backdrop. */
+  layer: Container;
   /** Draws the grid, the station and what follows the pointer, as they are now. */
   render(): void;
   /** Moves what pulses, flies or burns, on the drawing already made. */
@@ -513,24 +556,20 @@ interface MapView {
   paint(): void;
 }
 
-function createMapView(app: Application, origin: () => { x: number; y: number }): MapView {
+function createMapView(app: Application, backdrop: BackdropView, origin: () => { x: number; y: number }): MapView {
   /** Something in the scene has changed since it was last drawn. */
   let sceneChanged = true;
-  const scene = new Container();
-  app.stage.addChild(scene);
   // The view in layers (#186): the grid, redrawn only when the screen, camera
   // or zoom move; the station, redrawn only when something it shows changes;
   // and on top what follows the pointer, redrawn each time. Pulses animate
   // the station's drawing in place.
-  const backdrop = createBackdropView(app.renderer, () => {
-    dirty = true;
-  });
+  const layer = new Container();
   const gridLayer = new Container();
   const world = new Container();
   const top = new Container();
   // Spacecraft flying off after they've undocked (#271): the station no longer holds them.
   const departures = createDepartures();
-  scene.addChild(backdrop.layer, gridLayer, world, departures.layer);
+  layer.addChild(gridLayer, world, departures.layer);
   let gridKey = "";
   type Drawn = { key: string; drawing: StationDrawing; illustrated: boolean; detail: Detail };
   let drawn: Drawn | null = null;
@@ -551,7 +590,8 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
   // Turning an overlay on or off crossfades between the two looks (#268); the old drawing fades out over the new.
   let fading: { from: Drawn; start: number; ms: number } | null = null;
   const CROSSFADE_MS = 150;
-  const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+  /** How far out a free docking port's ring stands, of its way out as it pulses, when motion is reduced (#361). */
+  const STEADY_RING = 0.35;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
   /** What each piece of equipment is doing (#269), worked out once for each state of the station. */
@@ -592,10 +632,11 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
     const now = performance.now();
     if (time.speed() > 0) flameClock += Math.min(250, now - flameAt) / 100;
     flameAt = now;
+    const steady = reducedMotion();
     drawn?.drawing.animate({
-      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
-      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady: reducedMotion(), night, damage: damageShown(), clock: flameClock } : undefined,
+      redPulse: anyRed(station) && !steady ? (now % 1400) / 1400 : undefined,
+      pulse: spacecraftWaiting() ? (steady ? STEADY_RING : (now % 1200) / 1200) : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady, night, damage: damageShown(), clock: flameClock } : undefined,
     });
   };
 
@@ -769,16 +810,71 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
   };
 
   return {
+    layer,
     render: renderView,
     animate: animateView,
     // Free docking ports and red modules pulse, looks crossfade, and spacecraft, flames and strikes move with the clock.
     moving: () =>
-      spacecraftWaiting() || anyRed(station) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (drawn?.illustrated === true && damageShown().strike !== undefined))),
+      ((spacecraftWaiting() || anyRed(station)) && !reducedMotion()) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (drawn?.illustrated === true && damageShown().strike !== undefined))),
     paint: () => {
       if (sceneChanged) app.render();
       sceneChanged = false;
     },
   };
+}
+
+/** The station behind the Title screen (#356): the last one played, or one to look forward to. */
+let pictured: Station = createStation();
+/** That one, once it has been needed (#362). */
+let readyMade: Station | null = null;
+/** Orbits Earth has drifted behind it. */
+let drifted = 0;
+
+/**
+ * Behind the Title screen: Earth drifts, no time passes, and nothing is drawn again that hasn't moved. Under another
+ * screen it can hardly be seen, so it waits.
+ */
+function showPortrait(app: Application, portrait: PortraitView, ms: number): void {
+  if (menus.showing() === "title" && !reducedMotion()) drifted += (Math.min(ms, 100) / 1000) * DRIFT;
+  const { width, height } = app.screen;
+  try {
+    if (portrait.show({ station: pictured, width, height, room: roomForStation(), drifted, earthDetail }) || dirty) app.render();
+    // For tests: whose station it is, and whether Earth is behind it.
+    view.dataset.portrait = pictured.mission.name;
+    if (portrait.ready()) view.dataset.portraitEarth = "ready";
+  } catch (error) {
+    // The picture is only that: without it the menu still works.
+    console.error(error);
+    pictured = createStation();
+  }
+  dirty = false;
+}
+
+/** Stations a screen wants pictures of on its cards (#357). */
+const stills = new Map<HTMLCanvasElement, Station>();
+
+/** Asks for a station's picture on this canvas, or none. */
+function picture(canvas: HTMLCanvasElement, of: Station | null): void {
+  if (of) stills.set(canvas, of);
+  else {
+    stills.delete(canvas);
+    canvas.width = 0;
+  }
+}
+
+/** Draws the pictures asked for, once Earth's own have loaded. */
+function drawStills(portrait: PortraitView): void {
+  for (const [canvas, of] of stills) {
+    try {
+      if (!portrait.still(canvas, of, earthDetail)) return;
+    } catch (error) {
+      // The card still says all there is to know.
+      console.error(error);
+    }
+    stills.delete(canvas);
+    // The backdrop was the picture's for a moment.
+    dirty = true;
+  }
 }
 
 /** What the module inspector's buttons do. */
@@ -828,11 +924,29 @@ const inspectorActions: InspectorActions = {
   },
 };
 
+/** The name and patch in the corner of the screen. */
+let missionShown: MissionPatch | null = null;
+const modeLabel = document.getElementById("mode-label") as HTMLElement;
+
+const corner = document.getElementById("panel") as HTMLElement;
+/** Tells the page's styles how far down this comes, for what opens under it. */
+function tellBottom(name: string, el: HTMLElement): void {
+  new ResizeObserver(() => document.documentElement.style.setProperty(name, `${Math.ceil(el.getBoundingClientRect().bottom)}px`)).observe(el);
+}
+// A long name takes two lines.
+tellBottom("--corner", corner);
+
+/** The corner of the screen: whose station this is, and what kind of game. */
+function renderCorner(): void {
+  if (station.mission !== missionShown) showMission(document.getElementById("mission") as HTMLElement, (missionShown = station.mission));
+  const words = kindWords(station);
+  if (modeLabel.textContent !== words) modeLabel.textContent = words;
+}
+
 /** The HUD, panels, pop-ups and banners. */
 function renderPanels(): void {
   placeMessage();
-  showSaveControls(station);
-  missionPatch.render(station.mission);
+  renderCorner();
   renderStatus(station);
   systems.render(station);
   renderEconomy(station);
@@ -981,21 +1095,16 @@ function bindButtons(): void {
   }
   document.getElementById("skip-next")?.addEventListener("click", () => time.skipToNext());
 
-  const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
-  difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
-  document.getElementById("new-station")?.addEventListener("click", () => showStart(false));
-  // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
-  const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
-  stationMenu.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour, #edit-patch")) stationMenu.open = false;
+  const menuButton = document.getElementById("open-pause");
+  menuButton?.addEventListener("click", openPause);
+  // Pressed with the mouse it doesn't take the focus, or Space would press it again after Resume instead of pausing time.
+  menuButton?.addEventListener("mousedown", (e) => e.preventDefault());
+  document.getElementById("abandoned-new")?.addEventListener("click", () => menus.open("new game"));
+  // A saved game chosen on any screen: Continue, or one from the list.
+  document.getElementById("screens")?.addEventListener("click", (e) => {
+    const id = (e.target as Element).closest<HTMLElement>("[data-play]")?.dataset.play;
+    if (id) playChosen(id);
   });
-  document.addEventListener("pointerdown", (e) => {
-    if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
-  });
-  document.getElementById("abandoned-new")?.addEventListener("click", () => showStart(false));
-  document.getElementById("start-sandbox")?.addEventListener("click", () => startGame("sandbox"));
-  document.getElementById("start-campaign")?.addEventListener("click", () => startGame("campaign"));
-  document.getElementById("start-cancel")?.addEventListener("click", closeStart);
 }
 
 async function start(): Promise<void> {
@@ -1024,10 +1133,14 @@ async function start(): Promise<void> {
   });
 
   makePicturesWith(app.renderer);
-  const map = createMapView(app, origin);
+  const backdrop = createBackdropView(app.renderer, () => {
+    dirty = true;
+  });
+  const map = createMapView(app, backdrop, origin);
+  const portrait = createPortraitView(app.renderer, backdrop);
+  app.stage.addChild(backdrop.layer, map.layer, portrait.layer);
   drawPartPictures(app.renderer);
   bindPointer(app, host, origin);
-  bindButtons();
   const render = (): void => {
     map.render();
     renderPanels();
@@ -1039,6 +1152,17 @@ async function start(): Promise<void> {
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
+    if (stills.size > 0) drawStills(portrait);
+    portrait.layer.visible = menus.atTitle();
+    map.layer.visible = !portrait.layer.visible;
+    if (portrait.layer.visible) {
+      // No time passes at the title, for the game just left either.
+      syncSpeed();
+      return showPortrait(app, portrait, ticker.deltaMS);
+    }
+    portrait.clear();
+    // A game just opened is drawn, and the briefing it opens on, before its clock starts.
+    if (lastShown === null) render();
     syncSpeed();
     sim.frame(ticker.deltaMS);
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
@@ -1061,6 +1185,7 @@ async function start(): Promise<void> {
   });
   // The browser gave the graphics card's memory back: what was on screen has gone.
   app.canvas.addEventListener("webglcontextrestored", () => {
+    portrait.clear();
     dirty = true;
   });
   app.renderer.on("resize", () => {
@@ -1080,6 +1205,8 @@ const chapterPanel = bindChapterPanel({
     dirty = true;
   },
 });
+// The guide takes as many lines as its step has to say.
+tellBottom("--guide", chapterPanel.guide);
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
@@ -1099,8 +1226,13 @@ function placeWindow(): void {
   const box = view.getBoundingClientRect();
   const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * camera.zoom;
   const span = [screenX(Math.min(...xs)), screenX(Math.max(...xs) + 1)] as const;
-  const width = Math.max(300, Math.min(380, window.innerWidth - 640));
-  const sides = { left: [16, 16 + width], right: [window.innerWidth - 352 - width, window.innerWidth - 352] } as const;
+  /** From where to where it is on a side. */
+  const onSide = (right: boolean): [number, number] => {
+    win.classList.toggle("window-right", right);
+    const r = win.getBoundingClientRect();
+    return [r.left, r.right];
+  };
+  const sides = { left: onSide(false), right: onSide(true) };
   const overlap = (a: readonly [number, number], b: readonly [number, number]) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
   const popups = [...document.querySelectorAll<HTMLElement>(".dock-popup")].filter((p) => !p.hidden).map((p) => p.getBoundingClientRect());
   const blocked = (side: keyof typeof sides) => popups.some((r) => overlap([r.left, r.right], sides[side]) > 0);
@@ -1166,7 +1298,7 @@ const crewPopup = bindCrewPopup({
 });
 const attitudePopup = bindAttitudePopup({
   current: () => station,
-  pause: () => time.popupOpened("attitude", pauseSettingOn()),
+  pause: () => time.popupOpened("attitude", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("attitude"),
   choose: (attitude) => {
     const first = station.campaign?.attitude === undefined;
@@ -1177,7 +1309,7 @@ const attitudePopup = bindAttitudePopup({
 });
 const rolesPopup = bindRolesPopup({
   waiting: () => shelterPopup.isOpen(),
-  pause: () => time.popupOpened("roles", pauseSettingOn()),
+  pause: () => time.popupOpened("roles", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("roles"),
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
@@ -1186,7 +1318,7 @@ const rolesPopup = bindRolesPopup({
   },
 });
 const completeScreen = bindCampaignComplete({
-  pause: () => time.popupOpened("complete", pauseSettingOn()),
+  pause: () => time.popupOpened("complete", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("complete"),
   carryOn: () => {
     if (!run({ type: "carry-on" })) return false;
@@ -1195,7 +1327,7 @@ const completeScreen = bindCampaignComplete({
   },
 });
 const shelterPopup = bindShelterPopup({
-  pause: () => time.popupOpened("shelter", pauseSettingOn()),
+  pause: () => time.popupOpened("shelter", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("shelter"),
   shelter: () => {
     if (!run({ type: "shelter" })) return false;
@@ -1248,31 +1380,12 @@ const banners = createBanners({
   pause: (by) => time.popupOpened(by),
   resume: (by) => time.popupClosed(by),
   changed: () => (dirty = true),
-  restore: (save) => {
-    const loaded = loadStation(save);
-    if (!loaded.ok) return say(`That backup couldn't be loaded: ${loaded.message}`, true);
-    // The same campaign, so the name and patch it has now (#296).
-    replaceStation({ ...loaded.station, mission: station.mission });
-    say(`Back to orbit ${orbitOf(loaded.station).orbit}. Good luck.`);
-  },
-});
-const missionPatch = bindMissionPatch({
-  current: () => station.mission,
-  change: (mission) => {
-    station = withMission(station, mission);
-    sim.adopt(station);
-    dirty = true;
-  },
-  opened: () => time.popupOpened("patch"),
-  closed: () => time.popupClosed("patch"),
+  earlierPoints: pointsNow,
+  goBack,
 });
 const cameraMode = bindCameraMode({
   current: () => station,
   earthDetail: () => earthDetail,
-  refusal: () => {
-    const asked = time.waiting() || dockPopup.isOpen() || crewPopup.isOpen() || time.decisions.facing(waitingDecisions(station)).length > 0;
-    return asked ? "something is waiting for your answer. Answer it, or put it off, first." : null;
-  },
   opened: () => {
     time.popupOpened("camera");
     syncSpeed();
@@ -1283,7 +1396,65 @@ const cameraMode = bindCameraMode({
   },
   say,
 });
-const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });
+const saveNow = keepSaving(
+  () => station,
+  () => gameId,
+  sayTrouble,
+);
+const settings = bindSettings(() => {
+  look = settingNow(LOOK);
+  showNames = isOn(NAMES);
+  earthDetail = settingNow(EARTH_DETAIL);
+  setAccessibility();
+  if (!isOn(HINTS)) hideHint();
+  dirty = true;
+});
+(document.getElementById("font-licence") as HTMLAnchorElement).href = fontLicence;
+const pauseScreens = bindPauseScreens({
+  current: () => station,
+  save: saveNow,
+  earlierPoints: pointsNow,
+  goBack,
+  rename: (mission) => {
+    station = withMission(station, mission);
+    sim.adopt(station);
+    dirty = true;
+  },
+  setDifficulty: (difficulty) => run({ type: "difficulty", difficulty }),
+  restartTour: () => {
+    tour.restart();
+    menus.close();
+  },
+  quit: () => void quitToTitle(),
+  say,
+});
+const newGame = bindNewGame({ launch, picture, open: (screen) => menus.open(screen) });
+const loadScreen = bindLoadScreen({
+  play: (id, next) => play(next, id),
+  picture,
+  empty: () => menus.open("title"),
+  say,
+});
+const menus = bindMenus({
+  fill: {
+    title: () => {
+      const { offer, station: last } = readTitle();
+      fillTitle(offer);
+      pictured = last ?? (readyMade ??= readyMadeStation());
+    },
+    ...newGame,
+    ...pauseScreens,
+    settings,
+    credits: () => undefined,
+    "load game": loadScreen.fill,
+  },
+  // Time waits while one is open.
+  changed: () => {
+    if (menus.showing() === null) time.popupClosed("menu");
+    else time.popupOpened("menu");
+    dirty = true;
+  },
+});
 
 buildPanel({
   pickModule: (id) => setTool(tool?.kind === "place" && tool.module === id ? null : { kind: "place", module: id }),
@@ -1292,6 +1463,7 @@ buildPanel({
 });
 
 bindKeyboard({
+  playing: () => menus.showing() === null,
   undo: () => run({ type: "undo" }),
   togglePause: () => time.togglePause(),
   skipToNext: () => time.skipToNext(),
@@ -1299,10 +1471,16 @@ bindKeyboard({
   toggleOverlay,
   toggleRemove: () => setTool(tool?.kind === "remove" ? null : { kind: "remove" }),
   cancel: () => {
-    // Esc closes an open window first, then stops building.
-    if (toolbar.isOpen()) return toolbar.close();
-    setTool(null);
-    selectedId = null;
+    // A briefing or a challenge's result is in front of any window, and has only the one button.
+    const read = document.querySelector<HTMLButtonElement>("#briefing:not([hidden]) #briefing-close, #challenge-result:not([hidden]) #challenge-result-close");
+    const does = escDoes([], { window: read !== null || toolbar.isOpen(), tool: tool !== null, selection: selectedId !== null, asked: asked() });
+    if (does === "close window") {
+      if (read) read.click();
+      else toolbar.close();
+    } else if (does === "put down") {
+      setTool(null);
+      selectedId = null;
+    } else openPause();
   },
   selectModule: (step) => {
     const order = [...station.modules].sort((a, b) => a.position.y - b.position.y || a.position.x - b.position.x);
@@ -1319,53 +1497,16 @@ bindKeyboard({
 });
 
 const tour = createTour();
-document.getElementById("restart-tour")?.addEventListener("click", () => {
-  tour.restart();
-  dirty = true;
-});
-
-const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
-pauseSetting.checked = pauseSettingOn();
-pauseSetting.addEventListener("change", () => setPauseSetting(pauseSetting.checked));
-
-const lookChoice = document.getElementById("look") as HTMLSelectElement;
-lookChoice.value = look;
-lookChoice.addEventListener("change", () => {
-  look = lookChoice.value === "schematic" ? "schematic" : "illustrated";
-  setLookSetting(look);
-  dirty = true;
-});
-
-const earthDetailChoice = document.getElementById("earth-detail") as HTMLSelectElement;
-earthDetailChoice.value = earthDetail;
-earthDetailChoice.addEventListener("change", () => {
-  earthDetail = earthDetailChoice.value === "low" ? "low" : "high";
-  setEarthDetailSetting(earthDetail);
-  dirty = true;
-});
-
-const namesChoice = document.getElementById("show-names") as HTMLInputElement;
-namesChoice.checked = showNames;
-namesChoice.addEventListener("change", () => {
-  showNames = namesChoice.checked;
-  setNamesSetting(showNames);
-  dirty = true;
-});
-
-const showHints = document.getElementById("show-hints") as HTMLInputElement;
-showHints.checked = hintsEnabled();
-showHints.addEventListener("change", () => {
-  setHintsEnabled(showHints.checked);
-  if (!showHints.checked) hideHint();
-});
 
 time.setSpeed(1);
+// Before the graphics start, which takes a moment: a choice made as soon as the title shows counts (#363).
+bindButtons();
 {
-  const restored = readAutosave();
-  if (restored.station) replaceStation(restored.station);
-  else showStart(true);
-  if (restored.message) say(restored.message, !restored.station);
+  const { message } = bringInFormerGames();
+  menus.open("title");
+  if (message) sayTrouble(message);
 }
+(document.getElementById("icon") as HTMLLinkElement).href = `data:image/svg+xml,${encodeURIComponent(iconSvg())}`;
 start().catch((error: unknown) => {
   console.error(error);
   say("Could not start the renderer.", true);

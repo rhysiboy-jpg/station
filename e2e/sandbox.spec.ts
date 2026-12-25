@@ -1,5 +1,6 @@
 // Building in the sandbox: placing, crew, hints, cancelling, the camera.
-import { clickCell, expect, menu, pointAt, test } from "./helpers";
+import { CHALLENGES, createStation } from "../src/sim";
+import { carryOn, chooseSettings, clickCell, expect, importSave, pointAt, test } from "./helpers";
 import { screenPoint } from "./pixels";
 
 test("loads, places a module, runs time and toggles an overlay", async ({ page }) => {
@@ -38,9 +39,8 @@ test("keeps the station across a reload", async ({ page }) => {
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
 
   // Autosave happens when the tab is hidden; a reload triggers it via pagehide.
-  await page.reload();
+  await carryOn(page);
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
-  await expect(page.locator("#message")).toContainText("restored");
 });
 
 test("a refused action explains itself in a hint, until hints are turned off", async ({ page }) => {
@@ -51,7 +51,7 @@ test("a refused action explains itself in a hint, until hints are turned off", a
   await expect(page.locator(".hint")).toContainText("build a habitat");
 
   await page.locator(".hint-close").click();
-  await (await menu(page)).getByLabel("Show hints").uncheck();
+  await chooseSettings(page, { Hints: "Off" });
   await plus.click();
   await expect(page.locator(".hint")).toHaveCount(0);
   await expect(page.locator("#message")).toContainText("build a habitat");
@@ -148,7 +148,7 @@ test("zooms with the wheel about the pointer, and with + and − keys, within li
   await expect.poll(zoom).toBe(0.25);
   await page.keyboard.press("+");
   await expect.poll(zoom).toBeCloseTo(0.3125, 4);
-  await page.reload();
+  await carryOn(page);
   await expect.poll(zoom).toBeCloseTo(0.3125, 4);
 });
 
@@ -255,6 +255,23 @@ test("keys (#225): E does nothing before wear runs, Space presses a focused butt
   await page.keyboard.press(" ");
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
   await expect(page.locator(`[data-speed="${speed}"]`)).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a challenge's result is read out over the game, and Enter puts it away (#363)", async ({ page }) => {
+  // One that has gone without what it asks for as long as it can.
+  const { id, holds } = CHALLENGES[0]!;
+  await importSave(page, { ...createStation(), challenge: { id, startTick: 0, downlinkedAtStart: 0, lapses: holds.map(() => 1000), outcome: "running", endedTick: null, failedBecause: null } });
+  const result = page.getByRole("alertdialog", { name: "Challenge failed" });
+  await expect(result).toBeFocused();
+  // A key meant for the game doesn't put it away unread.
+  await page.keyboard.press(" ");
+  await expect(result).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(result).toBeHidden();
+  // And time goes on.
+  const tick = () => page.locator("#view").getAttribute("data-tick").then(Number);
+  const read = await tick();
+  await expect.poll(tick).toBeGreaterThan(read);
 });
 
 test("the part readout follows the view when it pans, and keeps on screen (#225)", async ({ page }) => {
