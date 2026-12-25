@@ -1,18 +1,18 @@
 // The Settings and Credits screens (#359), from the title and over the game.
-import { carryOn, chooseSettings, creditsScreen, expect, newGame, openSettings, pauseScreen, pressed, setting, settingsScreen, test, title } from "./helpers";
+import { carryOn, chooseSettings, creditsScreen, expect, newGame, openSettings, outOfReach, pauseScreen, pressed, setting, settingsScreen, test, title } from "./helpers";
 
 test.use({ start: "title", look: "illustrated" });
 
-const chosen = { Look: "Schematic", "Earth detail": "Low", "Always show names": "On", Hints: "Off", "Pause for decisions": "Off" };
+const usual = { Look: "Illustrated", "Earth detail": "High", "Always show names": "Off", Hints: "On", "Pause for decisions": "On", "Text size": "Normal", Motion: "Same as device" };
+const chosen = { Look: "Schematic", "Earth detail": "Low", "Always show names": "On", Hints: "Off", "Pause for decisions": "Off", "Text size": "Large", Motion: "Reduced" };
 
 test("every setting applies at once, and is kept for every game", async ({ page }) => {
   const screen = await openSettings(page);
   // What they are until chosen, in their groups.
-  for (const [name, usual] of Object.entries({ Look: "Illustrated", "Earth detail": "High", "Always show names": "Off", Hints: "On", "Pause for decisions": "On" })) {
-    await expect(setting(page, name, usual)).toBeChecked();
+  for (const [name, choice] of Object.entries(usual)) await expect(setting(page, name, choice), name).toBeChecked();
+  for (const [group, settings] of [["Display", 3], ["Play", 2], ["Accessibility", 2]] as const) {
+    await expect(screen.getByRole("group", { name: group, exact: true }).getByRole("radiogroup")).toHaveCount(settings);
   }
-  await expect(screen.getByRole("group", { name: "Display", exact: true }).getByRole("radiogroup")).toHaveCount(3);
-  await expect(screen.getByRole("group", { name: "Play", exact: true }).getByRole("radiogroup")).toHaveCount(2);
   await expect(screen.getByRole("radiogroup", { name: "Look" })).toHaveAccessibleDescription(/^Illustrated: Earth behind the station/);
   await page.keyboard.press("Escape");
   await expect(title(page).getByRole("button", { name: "Settings" })).toBeFocused();
@@ -66,13 +66,14 @@ test("the credits name every maker, with the licence", async ({ page }) => {
 });
 
 for (const [width, height] of [[1280, 800], [1024, 600]] as const) {
-  test(`both screens fit at ${width}×${height}`, async ({ page }) => {
+  test(`every choice can be reached, with Back always in sight, at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const cutOff = () => page.locator("[data-screen]:not([hidden]) .screen-body").evaluate((body) => body.scrollHeight > body.clientHeight + 1);
-    await openSettings(page);
-    expect(await cutOff()).toBe(false);
+    const settings = await openSettings(page);
+    await expect(settings.getByRole("button", { name: "Back" })).toBeInViewport({ ratio: 1 });
+    expect(await outOfReach(page)).toEqual([]);
+    await expect(settings.getByRole("button", { name: "Back" })).toBeInViewport({ ratio: 1 });
     await page.keyboard.press("Escape");
     await title(page).getByRole("button", { name: "Credits" }).click();
-    expect(await cutOff()).toBe(false);
+    expect(await outOfReach(page)).toEqual([]);
   });
 }

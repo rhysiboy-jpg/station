@@ -1,0 +1,169 @@
+// The settings that make the game easier to see and to sit with (#361): larger text, with everything still within
+// reach, and as little moving by itself as there can be.
+import type { Page } from "@playwright/test";
+import { createCampaign, createStation, TICKS_PER_ORBIT, type Station } from "../src/sim";
+import {
+  carryOn,
+  chooseSettings,
+  clickCell,
+  closeBriefing,
+  creditsScreen,
+  difficultyScreen,
+  expect,
+  load,
+  loadGameScreen,
+  missionScreen,
+  named,
+  newGame,
+  openLoadGame,
+  openNewGame,
+  openPause,
+  openSettings,
+  openThisGame,
+  outOfReach,
+  setting,
+  test,
+  title,
+  win,
+  withGames,
+} from "./helpers";
+import { cargoArrivingSoon, newCrewDocked } from "./scenarios";
+
+test.use({ start: "title" });
+
+const px = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+
+test("Text size grows the menus and the panels alike, at once, and is kept for every game", async ({ page }) => {
+  await openSettings(page);
+  const sizes = async () => ({ title: await px(page, "#settings-title"), words: await px(page, "#settings-groups .note") });
+  const normal = await sizes();
+  for (const [size, grows] of [["Large", 1.15], ["Larger", 1.3]] as const) {
+    await setting(page, "Text size", size).check();
+    const now = await sizes();
+    expect(now.title / normal.title).toBeCloseTo(grows, 2);
+    expect(now.words / normal.words).toBeCloseTo(grows, 2);
+  }
+  await page.keyboard.press("Escape");
+  await newGame(page, "Sandbox");
+  expect(await px(page, ".panel.status")).toBeCloseTo(12 * 1.3, 1);
+  // What holds the words has grown too.
+  expect((await page.locator(".right-column").boundingBox())!.width).toBeCloseTo(320 * 1.3, 0);
+  await carryOn(page);
+  expect(await px(page, ".panel.status")).toBeCloseTo(12 * 1.3, 1);
+  await chooseSettings(page, { "Text size": "Normal" });
+  expect(await px(page, ".panel.status")).toBe(12);
+});
+
+test("with motion reduced, the news doesn't slide in", async ({ page }) => {
+  const news = page.locator("#ticker-text");
+  const slides = () => news.evaluate((el) => getComputedStyle(el).animationName);
+  await load(page, cargoArrivingSoon(), "soon.json");
+  await page.locator('[data-speed="10"]').click();
+  await page.getByRole("dialog", { name: "Dock the cargo ship" }).getByRole("button", { name: "Later" }).click();
+  await expect(news).toContainText(/cargo/i);
+  expect(await slides()).toBe("ticker-in");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await slides()).toBe("none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await chooseSettings(page, { Motion: "Reduced" });
+  expect(await slides()).toBe("none");
+});
+
+test.describe("at the largest text size, every control can be reached", () => {
+  test.use({ textSize: "larger" });
+
+  const start = named(createCampaign(5), "The Very Long Way Round the World");
+  const at = (orbit: number): Station => ({ ...start, tick: orbit * TICKS_PER_ORBIT });
+  const points = Object.fromEntries([...[1, 2, 3, 4, 5, 6].map((n) => `chapter.${n}`), ...[318, 319, 320].map((n) => `orbit.${n}`)].map((point) => [point, at(3)]));
+
+  for (const [width, height] of [
+    [1280, 800],
+    [1024, 600],
+  ] as const) {
+    test(`on every screen, at ${width}×${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await withGames(page, { station: at(320), points }, { ...at(9), abandoned: true, abandonedBecause: "co2" }, named(createStation(), "Bright Lantern"));
+      expect(await outOfReach(page)).toEqual([]);
+
+      const games = await openLoadGame(page);
+      for (const radio of await games.locator(".saved-game").getByRole("radio").all()) {
+        await radio.check();
+        expect(await outOfReach(page)).toEqual([]);
+      }
+      await games.getByRole("button", { name: "Rename…" }).click();
+      expect(await outOfReach(page, "dialog[open]")).toEqual([]);
+      await page.keyboard.press("Escape");
+      await games.getByRole("button", { name: "Delete…" }).click();
+      expect(await outOfReach(page, "dialog[open]")).toEqual([]);
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(loadGameScreen(page)).toBeHidden();
+
+      const first = await openNewGame(page);
+      expect(await outOfReach(page)).toEqual([]);
+      await first.getByRole("button", { name: "Next" }).click();
+      expect(await outOfReach(page)).toEqual([]);
+      await difficultyScreen(page).getByRole("button", { name: "Next" }).click();
+      expect(await outOfReach(page)).toEqual([]);
+      for (const screen of [missionScreen(page), difficultyScreen(page), first]) {
+        await page.keyboard.press("Escape");
+        await expect(screen).toBeHidden();
+      }
+
+      await openSettings(page);
+      expect(await outOfReach(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+      await title(page).getByRole("button", { name: "Credits" }).click();
+      await expect(creditsScreen(page)).toBeVisible();
+      expect(await outOfReach(page)).toEqual([]);
+      await page.keyboard.press("Escape");
+
+      await title(page).getByRole("button", { name: /^Continue/ }).click();
+      expect(await outOfReach(page, "#briefing")).toEqual([]);
+      await closeBriefing(page);
+      await openPause(page);
+      expect(await outOfReach(page)).toEqual([]);
+      await openThisGame(page);
+      expect(await outOfReach(page)).toEqual([]);
+    });
+  }
+
+  test("in every campaign window and pop-up, at 1280×800", async ({ page }) => {
+    await newGame(page, "Campaign");
+    expect(await outOfReach(page, "#briefing")).toEqual([]);
+    await closeBriefing(page);
+    await page.locator('[data-speed="0"]').click();
+    expect(await outOfReach(page), "with the guide").toEqual([]);
+    for (const id of ["chapter", "contracts", "launches", "jobs", "development", "cargo", "money"] as const) {
+      const page_ = await win(page, id);
+      if (id === "contracts") await page_.locator(".offer").first().click();
+      if (id === "launches") await page_.getByRole("combobox").first().selectOption({ index: 1 });
+      expect(await outOfReach(page), id).toEqual([]);
+      if (id === "contracts") await page.keyboard.press("Escape");
+    }
+    if (await page.locator("#window").isVisible()) await page.keyboard.press("Escape");
+    for (const system of ["power", "heat", "air", "water", "data", "crew", "food"]) {
+      await page.locator(`.chip[data-system="${system}"]`).click();
+      expect(await outOfReach(page), system).toEqual([]);
+      await page.locator(`.chip[data-system="${system}"]`).click();
+    }
+    await clickCell(page, 0, 2);
+    await expect(page.locator("#inspector")).toBeVisible();
+    expect(await outOfReach(page), "the inspector").toEqual([]);
+
+    await load(page, newCrewDocked(), "crew.json");
+    await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeVisible();
+    expect(await outOfReach(page), "a pop-up").toEqual([]);
+  });
+
+  test("in the Sandbox and in Camera mode, at 1280×800", async ({ page }) => {
+    await newGame(page, "Sandbox");
+    await page.locator('[data-speed="0"]').click();
+    await clickCell(page, 0, 0);
+    await expect(page.locator("#inspector")).toBeVisible();
+    expect(await outOfReach(page)).toEqual([]);
+    await (await openPause(page)).getByRole("button", { name: "Camera mode" }).click();
+    await expect(page.locator("#camera-mode canvas")).toBeVisible({ timeout: 30_000 });
+    expect(await outOfReach(page)).toEqual([]);
+  });
+});

@@ -75,11 +75,17 @@ test("an overlay crossfades to the schematic, at once when motion is reduced (#2
   await page.keyboard.press("h");
   await expect.poll(async () => near(await station(page), hardware.blanket, 30)).toBe(true);
 
-  // Asking for reduced motion makes the change instant.
+  // Asking for reduced motion makes the change instant, on the device or in Settings (#361).
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.keyboard.press("h");
   await expect(view(page)).toHaveAttribute("data-crossfade", "0");
   expect(near(await station(page), hardware.blanket, 30)).toBe(false);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.keyboard.press("h");
+  await expect(view(page)).toHaveAttribute("data-crossfade", "150");
+  await chooseSettings(page, { Motion: "Reduced" });
+  await page.keyboard.press("h");
+  await expect(view(page)).toHaveAttribute("data-crossfade", "0");
 });
 
 test("a part's preview is a schematic outline, with the grid showing (#268)", async ({ page }) => {

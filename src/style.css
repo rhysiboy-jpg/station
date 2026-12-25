@@ -22,6 +22,10 @@
   --bad: var(--danger);
 }
 
+/* The text size chosen (#361). Every size on the page is in rem, so what holds the words grows with them. */
+:root[data-text-size="large"] { font-size: 115%; }
+:root[data-text-size="larger"] { font-size: 130%; }
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -38,21 +42,21 @@ html, body {
 .panel {
   position: fixed;
   z-index: 1;
-  padding: 12px 14px;
+  padding: 0.75rem 0.875rem;
   background: var(--panel);
   -webkit-backdrop-filter: blur(6px);
   backdrop-filter: blur(6px);
   border: 1px solid var(--steel);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   box-shadow: inset 0 1px 0 rgba(200, 215, 235, 0.08);
-  font-size: 12px;
+  font-size: 0.75rem;
 }
 
 .build {
-  top: 16px;
-  left: 16px;
-  width: 260px;
-  max-height: calc(100vh - 32px);
+  top: 1rem;
+  left: 1rem;
+  width: 16.25rem;
+  max-height: calc(100vh - 2rem);
   overflow-y: auto;
 }
 
@@ -60,13 +64,13 @@ html, body {
 .right-column {
   position: fixed;
   z-index: 1;
-  top: 16px;
-  right: 16px;
-  width: 320px;
-  max-height: calc(100vh - 32px);
+  top: 1rem;
+  right: 1rem;
+  width: 20rem;
+  max-height: calc(100vh - 2rem);
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 0.75rem;
   overflow-y: auto;
   pointer-events: none;
 }
@@ -76,24 +80,24 @@ html, body {
 /* The inspector takes what height is left in the column and scrolls inside it (#192). */
 .right-column .inspector {
   flex-shrink: 1;
-  min-height: 120px;
+  min-height: 7.5rem;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
 .panel h1 {
   margin: 0;
-  font-size: 16px;
+  font-size: 1rem;
   font-weight: 600;
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
 
-.subtitle { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
+.subtitle { margin: 0.25rem 0 0; font-size: 0.6875rem; color: var(--muted); }
 
 .panel h2, .panel h3 {
-  margin: 14px 0 6px;
-  font-size: 10px;
+  margin: 0.875rem 0 0.375rem;
+  font-size: 0.625rem;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -101,9 +105,9 @@ html, body {
 }
 
 .panel h2:first-child { margin-top: 0; }
-#equipment h2:first-child { margin-top: 14px; }
+#equipment h2:first-child { margin-top: 0.875rem; }
 
-.list { display: grid; gap: 4px; }
+.list { display: grid; gap: 0.25rem; }
 
 .panel button,
 .toolbar button,
@@ -111,15 +115,15 @@ html, body {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 0.375rem;
   width: 100%;
-  padding: 5px 8px;
+  padding: 0.3125rem 0.5rem;
   font: inherit;
-  font-size: 12px;
+  font-size: 0.75rem;
   color: var(--ink);
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 0.25rem;
   cursor: pointer;
   text-align: left;
 }
@@ -130,52 +134,52 @@ html, body {
 .ticker:hover { border-color: var(--accent); }
 .panel button[aria-pressed="true"] { border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
 /* The Control centre setting (#240): three buttons in a row, the one chosen pressed. */
-.segmented { display: flex; gap: 4px; }
+.segmented { display: flex; gap: 0.25rem; }
 
-.panel small, kbd { font-size: 10px; color: var(--muted); font-family: inherit; }
+.panel small, kbd { font-size: 0.625rem; color: var(--muted); font-family: inherit; }
 
 /* A part in the build menu (#340): its picture, and what it does beside it. */
-.panel button.part { justify-content: flex-start; align-items: center; gap: 8px; padding: 2px 6px 2px 3px; }
-.part-picture { flex: none; width: 44px; height: 44px; }
-.part-picture img { display: block; width: 44px; height: 44px; }
+.panel button.part { justify-content: flex-start; align-items: center; gap: 0.5rem; padding: 0.125rem 0.375rem 0.125rem 0.1875rem; }
+.part-picture { flex: none; width: 2.75rem; height: 2.75rem; }
+.part-picture img { display: block; width: 2.75rem; height: 2.75rem; }
 .part-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
-.part-does { font-size: 11px; color: var(--muted); }
+.part-does { font-size: 0.6875rem; color: var(--muted); }
 .part kbd { align-self: flex-start; }
 
-.help { margin: 12px 0 0; font-size: 10px; line-height: 1.5; color: var(--muted); }
+.help { margin: 0.75rem 0 0; font-size: 0.625rem; line-height: 1.5; color: var(--muted); }
 
-.speeds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.speeds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; }
 .speeds button { justify-content: center; }
 
-.orbit { margin-top: 10px; }
+.orbit { margin-top: 0.625rem; }
 .orbit-line { display: flex; justify-content: space-between; }
-.muted { color: var(--muted); font-size: 11px; }
+.muted { color: var(--muted); font-size: 0.6875rem; }
 
 .orbit-bar {
   position: relative;
-  height: 8px;
-  margin: 6px 0 4px;
+  height: 0.5rem;
+  margin: 0.375rem 0 0.25rem;
   background: #050d18;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 0.25rem;
   overflow: hidden;
 }
 
 .orbit-bar .day { position: absolute; inset: 0 40% 0 0; background: rgba(255, 217, 138, 0.3); }
-.orbit-bar .marker { position: absolute; top: -1px; bottom: -1px; width: 2px; background: var(--ink); }
+.orbit-bar .marker { position: absolute; top: -0.0625rem; bottom: -0.0625rem; width: 0.125rem; background: var(--ink); }
 
 .battery-bar {
   position: relative;
-  height: 8px;
-  margin: -4px 0 10px;
+  height: 0.5rem;
+  margin: -0.25rem 0 0.625rem;
   background: #050d18;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 0.25rem;
   overflow: hidden;
 }
 .battery-bar[hidden] { display: none; }
 .battery-bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--power); opacity: 0.55; }
-.battery-bar .floor { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--ink); opacity: 0.7; }
+.battery-bar .floor { position: absolute; top: 0; bottom: 0; width: 0.0625rem; background: var(--ink); opacity: 0.7; }
 
 #phase-label.eclipse { color: var(--accent); }
 #phase-label.day { color: var(--sun); }
@@ -183,8 +187,8 @@ html, body {
 .totals {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 3px 10px;
-  margin: 10px 0;
+  gap: 0.1875rem 0.625rem;
+  margin: 0.625rem 0;
 }
 
 .totals dt { color: var(--muted); }
@@ -195,23 +199,23 @@ html, body {
 .status .totals dt { white-space: nowrap; }
 .status .totals dd { text-wrap: balance; }
 .status .totals dd .together { white-space: nowrap; }
-.status .totals dd:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 6px; }
-.status .totals dd .aside { font-size: 10px; color: var(--muted); }
+.status .totals dd:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 0.375rem; }
+.status .totals dd .aside { font-size: 0.625rem; color: var(--muted); }
 
 .good { color: var(--good); }
 .warn { color: var(--warning); }
 .bad { color: var(--bad); }
 
-.overlays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.overlays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; }
 
 /* Network marks: a small swatch before anything that belongs to one network. */
 .net::before {
   content: "";
   display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 6px;
-  border-radius: 2px;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  margin-right: 0.375rem;
+  border-radius: 0.125rem;
   background: var(--net);
   vertical-align: 1px;
 }
@@ -224,18 +228,18 @@ html, body {
 /* Wear (#164) is drawn in warning levels, so its swatch is the warning yellow (#227). */
 .net.wear { --net: var(--warning); }
 .overlays button[aria-pressed="true"].net { border-color: var(--net); }
-.overlays button { justify-content: center; gap: 4px; }
+.overlays button { justify-content: center; gap: 0.25rem; }
 .overlays button[hidden] { display: none; }
 .overlays button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
 
-.crew-control { display: flex; align-items: center; gap: 6px; }
-.crew-control button { width: auto; padding: 2px 8px; }
+.crew-control { display: flex; align-items: center; gap: 0.375rem; }
+.crew-control button { width: auto; padding: 0.125rem 0.5rem; }
 
-.build { max-height: calc(100vh - 32px); overflow-y: auto; }
+.build { max-height: calc(100vh - 2rem); overflow-y: auto; }
 /* The corner (#360): the mission's patch and name, and the way to the Pause screen. In the campaign it's all there is to the panel. */
 .corner { align-items: flex-start; }
-.corner .mission-name { font: 600 16px/1.2 var(--lettering); letter-spacing: normal; text-transform: none; }
-.panel .menu-button { width: auto; margin-top: 7px; padding: 2px 10px; }
+.corner .mission-name { font: 600 1rem/1.2 var(--lettering); letter-spacing: normal; text-transform: none; }
+.panel .menu-button { width: auto; margin-top: 0.4375rem; padding: 0.125rem 0.625rem; }
 .menu-button::before { content: "☰"; content: "☰" / ""; }
 
 /* While a challenge runs, the design is locked; crew controls in the inspector stay live. */
@@ -249,41 +253,41 @@ html, body {
   pointer-events: none;
 }
 
-.challenge p { margin: 0; font-size: 11px; line-height: 1.45; }
+.challenge p { margin: 0; font-size: 0.6875rem; line-height: 1.45; }
 .challenge .progress {
   position: relative;
-  height: 8px;
+  height: 0.5rem;
   background: #050d18;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 0.25rem;
   overflow: hidden;
 }
 .challenge .progress .fill { position: absolute; inset: 0 auto 0 0; background: var(--good); opacity: 0.6; }
-.challenge ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 11px; }
-.challenge li { display: flex; justify-content: space-between; gap: 6px; }
+.challenge ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1875rem; font-size: 0.6875rem; }
+.challenge li { display: flex; justify-content: space-between; gap: 0.375rem; }
 .banner.won { border-color: var(--good); }
 .banner.won h2 { color: var(--good); }
 
-.setting { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .setting select,
 .contract select {
   font: inherit;
   color: var(--ink);
   background: #050d18;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 4px;
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.25rem;
 }
 
-.alerts { max-height: 180px; overflow-y: auto; flex-shrink: 0; }
-.alerts h2 { margin: 0 0 6px; }
-.alerts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.alerts { max-height: 11.25rem; overflow-y: auto; flex-shrink: 0; }
+.alerts h2 { margin: 0 0 0.375rem; }
+.alerts ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.125rem; }
 .alerts li button {
   width: 100%;
   display: flex;
   justify-content: space-between;
-  gap: 6px;
-  padding: 3px 6px;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.375rem;
   border-left: 3px solid var(--warning);
   text-align: left;
 }
@@ -296,84 +300,81 @@ html, body {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: min(360px, calc(100vw - 32px));
-  padding: 18px 20px;
+  width: min(22.5rem, calc(100vw - 2rem));
+  padding: 1.125rem 1.25rem;
   background: #0d1f36;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
   border: 1px solid var(--bad);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   text-align: center;
 }
 .banner[hidden] { display: none; }
-.banner h2 { margin: 0 0 8px; color: var(--bad); font-size: 14px; letter-spacing: 2px; text-transform: uppercase; }
-.banner p { margin: 0 0 14px; font-size: 12px; }
-.banner-actions { display: flex; gap: 8px; justify-content: center; }
+.banner h2 { margin: 0 0 0.5rem; color: var(--bad); font-size: 0.875rem; letter-spacing: 0.125rem; text-transform: uppercase; }
+.banner p { margin: 0 0 0.875rem; font-size: 0.75rem; }
+.banner-actions { display: flex; gap: 0.5rem; justify-content: center; }
 .banner-actions button { width: auto; }
 
-/* The first-play tour: a card at the top, out of the way of building. */
+/* The first-play tour: a card at the top, out of the way of building. It's in the middle where that clears the status column, else between the panels (#225). */
 .tour {
-  top: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(420px, calc(100vw - 32px));
-  z-index: 2;
+  --wide: min(26.25rem, 100vw - 40rem);
+  top: 1rem;
+  left: min(50vw - var(--wide) / 2, 100vw - 22rem - var(--wide));
+  width: var(--wide);
   border-color: var(--accent);
 }
 .tour[hidden] { display: none; }
-/* Where the centred guide would reach the status column (#225), it sits between the panels instead. */
-@media (max-width: 1240px) { .tour { left: 288px; transform: none; width: min(420px, calc(100vw - 288px - 352px)); } }
-.tour-count { margin: 0 0 4px; font-size: 10px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
-.tour-title { margin: 0 0 6px; font-size: 13px; color: var(--ink); text-transform: none; letter-spacing: 0; }
-.tour-text { margin: 0 0 10px; line-height: 1.5; }
-.tour-actions { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
+.tour-count { margin: 0 0 0.25rem; font-size: 0.625rem; color: var(--muted); letter-spacing: 0.0625rem; text-transform: uppercase; }
+.tour-title { margin: 0 0 0.375rem; font-size: 0.8125rem; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.tour-text { margin: 0 0 0.625rem; line-height: 1.5; }
+.tour-actions { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-end; }
 .tour-actions button { width: auto; }
 
 /* Hint popups: why something can't be done, beside the control tried. */
 .hint {
   position: fixed;
   z-index: 4;
-  max-width: 280px;
+  max-width: 17.5rem;
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: flex-start;
-  padding: 8px 10px;
+  padding: 0.5rem 0.625rem;
   background: #0d1f36;
   border: 1px solid var(--warning);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  font-size: 11px;
+  font-size: 0.6875rem;
   line-height: 1.45;
   color: var(--ink);
 }
-.hint-close { flex: none; padding: 0 4px; background: none; border: none; color: var(--muted); cursor: pointer; font: inherit; }
+.hint-close { flex: none; padding: 0 0.25rem; background: none; border: none; color: var(--muted); cursor: pointer; font: inherit; }
 
 /* Controls that can't act right now stay clickable so they can say why. */
 .panel button.unavailable { opacity: 0.4; cursor: help; }
 
-.crew-move { display: inline-flex; gap: 4px; align-items: center; }
-.crew-move select { font: inherit; font-size: 11px; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 4px; }
-.crew-move button { width: auto; padding: 2px 8px; }
+.crew-move { display: inline-flex; gap: 0.25rem; align-items: center; }
+.crew-move select { font: inherit; font-size: 0.6875rem; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 0.25rem; }
+.crew-move button { width: auto; padding: 0.125rem 0.5rem; }
 [data-crew-roster] .fatigued, #crew-going-home .fatigued { color: var(--warning, #e0b040); }
 
-.inspector ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-.inspector li { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-.inspector li button { width: auto; padding: 2px 6px; font-size: 10px; }
-.inspector .close { position: absolute; top: 8px; right: 8px; width: auto; padding: 2px 6px; }
+.inspector ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
+.inspector li { display: flex; justify-content: space-between; align-items: center; gap: 0.375rem; }
+.inspector li button { width: auto; padding: 0.125rem 0.375rem; font-size: 0.625rem; }
+.inspector .close { position: absolute; top: 0.5rem; right: 0.5rem; width: auto; padding: 0.125rem 0.375rem; }
 
 .message {
   position: fixed;
   left: 50%;
-  bottom: 16px;
+  bottom: 1rem;
   transform: translateX(-50%);
   z-index: 2;
   margin: 0;
-  padding: 6px 12px;
-  font-size: 12px;
+  padding: 0.375rem 0.75rem;
+  font-size: 0.75rem;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: 0.25rem;
   pointer-events: none;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 2rem);
 }
 
 .message:empty { display: none; }
@@ -383,71 +384,71 @@ html, body {
 body:not(.campaign) .campaign-only,
 .campaign .sandbox-only { display: none; }
 
-.briefing { max-height: calc(100vh - 16px); overflow-y: auto; }
+.briefing { max-height: calc(100vh - 1rem); overflow-y: auto; }
 .patch svg { display: block; width: 100%; height: 100%; }
-.mission { display: flex; align-items: center; gap: 10px; }
-.mission .patch { flex: none; width: 46px; height: 46px; }
+.mission { display: flex; align-items: center; gap: 0.625rem; }
+.mission .patch { flex: none; width: 2.875rem; height: 2.875rem; }
 .mission-name { min-width: 0; overflow-wrap: anywhere; }
-.briefing .mission { margin: 0 0 12px; font-size: 14px; }
-.briefing .mission .patch { width: 56px; height: 56px; }
+.briefing .mission { margin: 0 0 0.75rem; font-size: 0.875rem; }
+.briefing .mission .patch { width: 3.5rem; height: 3.5rem; }
 
 /* The campaign's ledger and news. */
-.economy h2 { margin: 0 0 6px; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
-.economy h2 + * { margin-bottom: 12px; }
-.economy p { margin: 0 0 12px; font-size: 11px; line-height: 1.4; }
-.ledger { width: 100%; border-collapse: collapse; font-size: 11px; }
-.ledger th { text-align: right; font-weight: normal; color: var(--muted); padding: 0 0 4px; }
-.ledger td { text-align: right; padding: 1px 0; }
+.economy h2 { margin: 0 0 0.375rem; font-size: 0.6875rem; letter-spacing: 0.125rem; text-transform: uppercase; color: var(--muted); }
+.economy h2 + * { margin-bottom: 0.75rem; }
+.economy p { margin: 0 0 0.75rem; font-size: 0.6875rem; line-height: 1.4; }
+.ledger { width: 100%; border-collapse: collapse; font-size: 0.6875rem; }
+.ledger th { text-align: right; font-weight: normal; color: var(--muted); padding: 0 0 0.25rem; }
+.ledger td { text-align: right; padding: 0.0625rem 0; }
 .ledger th:first-child, .ledger td:first-child { text-align: left; }
-.ledger + .ledger { margin-top: 8px; }
-.ledger caption { text-align: left; font-weight: 600; padding-bottom: 2px; }
+.ledger + .ledger { margin-top: 0.5rem; }
+.ledger caption { text-align: left; font-weight: 600; padding-bottom: 0.125rem; }
 .ledger caption span { font-weight: normal; }
-.ledger tfoot th, .ledger tfoot td { border-top: 1px solid var(--line); padding-top: 2px; font-weight: 600; color: inherit; }
+.ledger tfoot th, .ledger tfoot td { border-top: 1px solid var(--line); padding-top: 0.125rem; font-weight: 600; color: inherit; }
 .ledger tfoot th { text-align: left; }
-.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 11px; line-height: 1.4; }
-.small { margin: 4px 0 0; font-size: 11px; }
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 0.6875rem; line-height: 1.4; }
+.small { margin: 0.25rem 0 0; font-size: 0.6875rem; }
 
 /* Launches, the launch planner and the job queue (campaign). */
-.launch, .job { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; font-size: 11px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+.launch, .job { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: center; font-size: 0.6875rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
 .launch small, .job small { color: var(--muted); }
-.launch-actions, .job-actions { display: flex; gap: 4px; }
-.launch-actions button, .job-actions button { width: auto; padding: 2px 6px; }
-.job-bar { grid-column: 1 / -1; height: 4px; background: #050d18; border-radius: 2px; overflow: hidden; }
+.launch-actions, .job-actions { display: flex; gap: 0.25rem; }
+.launch-actions button, .job-actions button { width: auto; padding: 0.125rem 0.375rem; }
+.job-bar { grid-column: 1 / -1; height: 0.25rem; background: #050d18; border-radius: 0.125rem; overflow: hidden; }
 .job-bar span { display: block; height: 100%; background: var(--accent); }
 .job.waiting .job-bar span { background: var(--muted); }
 .job.paused .job-bar span { background: var(--warning); }
 /* The launch planner, in the Launches window below the launch list (#125). */
-.planner { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); text-align: left; }
-.planner h3 { margin: 0 0 4px; font-size: 12px; }
-.planner h4 { margin: 8px 0 2px; font-size: 10px; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-.planner .setting { margin-bottom: 6px; }
-.planner .manifest { margin: 2px 0; }
-.planner-actions { display: flex; gap: 6px; margin-top: 8px; }
+.planner { margin-top: 0.625rem; padding-top: 0.5rem; border-top: 1px solid var(--line); text-align: left; }
+.planner h3 { margin: 0 0 0.25rem; font-size: 0.75rem; }
+.planner h4 { margin: 0.5rem 0 0.125rem; font-size: 0.625rem; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.planner .setting { margin-bottom: 0.375rem; }
+.planner .manifest { margin: 0.125rem 0; }
+.planner-actions { display: flex; gap: 0.375rem; margin-top: 0.5rem; }
 /* The window's column holds to its width: long notes wrap, long dropdowns shrink. */
 #launches { grid-template-columns: minmax(0, 1fr); }
 .planner .manifest li > span:first-child { min-width: 0; }
 .planner select { min-width: 0; max-width: 70%; }
-#planner-blockers { margin: 4px 0 0; }
-.manifest { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 2px; font-size: 11px; }
-.manifest li { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#planner-blockers { margin: 0.25rem 0 0; }
+.manifest { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.125rem; font-size: 0.6875rem; }
+.manifest li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .manifest small { color: var(--muted); }
-.stepper { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
-.stepper button { width: 22px; padding: 0; }
-button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px; }
+.stepper { display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; }
+.stepper button { width: 1.375rem; padding: 0; }
+button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem; font-size: 0.625rem; }
 
 /* Contracts (campaign). */
-.contract { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: start; font-size: 11px; padding: 6px 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.contract { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: start; font-size: 0.6875rem; padding: 0.375rem 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
 .contract small { color: var(--muted); }
 /* A small line's state colour wins over the quiet default (#197): "✓ Ready" is green, a warning yellow. */
 .contract small.good { color: var(--good); }
 .contract small.warn { color: var(--warning); }
 .contract small.bad { color: var(--bad); }
-.contract button { width: auto; padding: 2px 8px; }
+.contract button { width: auto; padding: 0.125rem 0.5rem; }
 .contract .conditions { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
-.contract select { width: 100%; font-size: 11px; margin: 2px 0; }
+.contract select { width: 100%; font-size: 0.6875rem; margin: 0.125rem 0; }
 /* A choice of reward: one button per reward, in a row under the offer. */
-.contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
-.contract .complication { grid-column: 1 / -1; display: grid; gap: 4px; padding: 4px 6px; border-left: 2px solid var(--warning); }
+.contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.25rem; }
+.contract .complication { grid-column: 1 / -1; display: grid; gap: 0.25rem; padding: 0.25rem 0.375rem; border-left: 2px solid var(--warning); }
 /*
  * Standing with a sponsor and the sponsor's bloc are both a sponsor's tags, so they share one
  * style (#197): a small outlined chip in its colour. New standing is quiet; trusted and favoured
@@ -455,91 +456,92 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
  */
 .contract .standing, .offer-detail .standing, .contract .bloc, .offer-detail .bloc {
   text-transform: uppercase;
-  letter-spacing: 1px;
-  font-size: 9px;
+  letter-spacing: 0.0625rem;
+  font-size: 0.5625rem;
   border: 1px solid currentColor;
-  border-radius: 3px;
-  padding: 0 3px;
+  border-radius: 0.1875rem;
+  padding: 0 0.1875rem;
   white-space: nowrap;
 }
 .contract .standing-0, .offer-detail .standing-0 { color: var(--muted); }
 .contract .standing-1, .offer-detail .standing-1 { color: var(--good); }
 .contract .standing-2, .offer-detail .standing-2 { color: var(--sun); }
 .contract .bloc, .offer-detail .bloc { color: var(--accent); }
-.contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
-.contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
-.offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
+.contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
+.offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
 .contract .rivalry, .offer-detail .rivalry, .contract .scrutiny, .offer .scrutiny { font-style: italic; }
 .offer-detail .pitch { font-style: italic; color: var(--muted); }
 .offer-detail .bonus { color: var(--good); }
 /* The Contracts window's tabs: the board, and the sponsors met (#145). */
-.tabs { display: flex; gap: 4px; margin-bottom: 6px; }
-.tabs button { width: auto; padding: 2px 10px; }
+.tabs { display: flex; gap: 0.25rem; margin-bottom: 0.375rem; }
+.tabs button { width: auto; padding: 0.125rem 0.625rem; }
 .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
-.contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
 /* Contract shapes (#149): a rush offer, a retainer, a programme's step. */
-.contract .controversial { color: var(--bad); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; font-weight: bold; }
-.contract .rush { color: var(--warning); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; font-weight: bold; }
-.contract .retainer, .contract .programme { color: var(--accent); text-transform: uppercase; letter-spacing: 1px; font-size: 9px; }
+.contract .controversial { color: var(--bad); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; font-weight: bold; }
+.contract .rush { color: var(--warning); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; font-weight: bold; }
+.contract .retainer, .contract .programme { color: var(--accent); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
 .offer-detail .withdraw { color: var(--warning); }
 
 /* The campaign's chapter: milestones and mission control's briefing. */
-.chapter-title { margin: 0 0 4px; font-size: 12px; font-weight: bold; }
-.milestones { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 2px; font-size: 11px; line-height: 1.4; }
-.briefing { width: min(460px, calc(100vw - 32px)); border-color: var(--line); text-align: left; }
+.chapter-title { margin: 0 0 0.25rem; font-size: 0.75rem; font-weight: bold; }
+.milestones { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.125rem; font-size: 0.6875rem; line-height: 1.4; }
+.briefing { width: min(28.75rem, calc(100vw - 2rem)); border-color: var(--line); text-align: left; }
 .briefing h2 { color: inherit; text-align: left; }
 .briefing p { line-height: 1.5; }
 
 /* The launch planner's timeline: waiting for the window, then in transit. */
-.timeline { margin: 10px 0 4px; font-size: 10px; }
-.timeline-bar { position: relative; height: 8px; background: #050d18; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+.timeline { margin: 0.625rem 0 0.25rem; font-size: 0.625rem; }
+.timeline-bar { position: relative; height: 0.5rem; background: #050d18; border: 1px solid var(--line); border-radius: 0.25rem; overflow: hidden; }
 .timeline-bar .wait { position: absolute; left: 0; top: 0; bottom: 0; background: var(--line); }
 .timeline-bar .transit { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: 0.7; }
-.timeline-labels { position: relative; height: 28px; margin-top: 3px; color: var(--muted); }
+.timeline-labels { position: relative; height: 1.75rem; margin-top: 0.1875rem; color: var(--muted); }
 .timeline-labels span { position: absolute; white-space: nowrap; }
 .timeline-labels span:first-child { left: 0; }
-.timeline-labels span:nth-child(2) { top: 14px; transform: translateX(-50%); color: var(--ink); }
+.timeline-labels span:nth-child(2) { top: 0.875rem; transform: translateX(-50%); color: var(--ink); }
 .timeline-labels span:last-child { right: 0; }
 
 /* The campaign's bottom bar: icon buttons, each opening one window, and the news ticker. */
 .bottom-bar {
   position: fixed;
   z-index: 2;
-  left: 292px;
-  right: 352px;
-  bottom: 16px;
+  left: 18.25rem;
+  right: 22rem;
+  bottom: 1rem;
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: stretch;
 }
 /* In the campaign the build panel is only a header, so the bar starts at the left edge (#225). */
-.campaign .bottom-bar { left: 16px; }
-.toolbar { flex: none; display: flex; gap: 4px; padding: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.campaign .bottom-bar { left: 1rem; }
+.toolbar { flex: none; display: flex; gap: 0.25rem; padding: 0.25rem; background: var(--panel); border: 1px solid var(--line); border-radius: 0.5rem; }
 .toolbar .tool {
   position: relative;
-  width: 76px;
+  /* Seven of them: narrower where the news beside them needs the room to be read (#225). */
+  width: clamp(3.75rem, (100vw - 40.5rem) / 7, 4.75rem);
   display: grid;
   place-items: center;
   justify-content: center;
   justify-items: center;
-  gap: 2px;
-  padding: 6px 2px 4px;
-  font-size: 10px;
+  gap: 0.125rem;
+  padding: 0.375rem 0.125rem 0.25rem;
+  font-size: 0.625rem;
   text-align: center;
 }
-.tool svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.tool svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .toolbar .tool[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); background: rgba(127, 212, 255, 0.12); }
 .tool-badge {
   position: absolute;
-  top: -6px;
-  right: -4px;
-  min-width: 16px;
-  padding: 0 4px;
-  border-radius: 8px;
+  top: -0.375rem;
+  right: -0.25rem;
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  border-radius: 0.5rem;
   background: var(--line);
   color: var(--ink);
-  font-size: 9px;
-  line-height: 16px;
+  font-size: 0.5625rem;
+  line-height: 1rem;
 }
 .tool-badge.alert { background: var(--danger); color: #fff; }
 .tool-badge[hidden] { display: none; }
@@ -550,44 +552,45 @@ button.inline { width: auto; padding: 1px 6px; margin-left: 6px; font-size: 10px
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 0 12px;
+  gap: 0.625rem;
+  padding: 0 0.75rem;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 0.5rem;
   text-align: left;
-  font-size: 11px;
+  font-size: 0.6875rem;
   cursor: pointer;
 }
 .ticker[hidden] { display: none; }
-/* Narrower windows (#225): smaller tool buttons leave the ticker room to read. */
-@media (max-width: 1180px) { .toolbar .tool { width: 60px; } }
-.ticker-label { color: var(--muted); letter-spacing: 2px; text-transform: uppercase; font-size: 10px; }
+.ticker-label { color: var(--muted); letter-spacing: 0.125rem; text-transform: uppercase; font-size: 0.625rem; }
 .ticker-window { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #ticker-text { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 #ticker-text.fresh { animation: ticker-in 0.6s ease-out; }
-@keyframes ticker-in { from { transform: translateX(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #ticker-text.fresh { animation: none; } }
+:root[data-motion="reduced"] #ticker-text.fresh { animation: none; }
+@keyframes ticker-in { from { transform: translateX(2.5rem); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* One campaign window at a time, above the bar. */
 .window {
-  left: 292px;
-  bottom: 92px;
-  width: min(380px, calc(100vw - 640px));
-  min-width: 300px;
-  max-height: calc(100vh - 124px);
+  left: 18.25rem;
+  bottom: 5.75rem;
+  /* Clear of the notices, which come up beside it. */
+  width: min(23.75rem, calc(100vw - 42.25rem));
+  min-width: 18.75rem;
+  max-height: calc(100vh - 7.75rem);
   display: flex;
   flex-direction: column;
   z-index: 2;
 }
 .window[hidden] { display: none; }
 /* The window opens on the side away from the station (#196): on the left under the corner panel, however tall that is, or beside the status column. */
-.campaign .window { left: 16px; max-height: calc(100vh - 92px - 8px - var(--corner, 104px)); }
-.campaign .window.window-right { left: auto; right: 352px; max-height: calc(100vh - 124px); }
-/* While the guide shows, a window stops short of it (and scrolls), so the guide never covers a button. */
-body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); }
-.window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.campaign .window { left: 1rem; max-height: calc(100vh - 5.75rem - 0.5rem - var(--corner, 6.5rem)); }
+.campaign .window.window-right { left: auto; right: 22rem; max-height: calc(100vh - 7.75rem); }
+/* While the guide shows, a window stops short of it (and scrolls), so neither covers the other. Where that leaves next to nothing, the window goes over the guide. */
+body:has(.tour:not([hidden])) .window { max-height: max(10rem, calc(100vh - 5.75rem - 0.5rem - max(var(--corner, 6.5rem), var(--guide, 12rem)))); }
+.window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
 .window-header h2 { margin: 0; }
-.window-header button { width: auto; padding: 2px 8px; }
+.window-header button { width: auto; padding: 0.125rem 0.5rem; }
 .window-body { overflow-y: auto; }
 .window-body > [hidden] { display: none; }
 
@@ -598,48 +601,48 @@ body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); 
 .notices {
   position: fixed;
   z-index: 3;
-  bottom: 92px;
-  right: 352px;
-  width: 300px;
+  bottom: 5.75rem;
+  right: 22rem;
+  width: 18.75rem;
   display: grid;
-  gap: 8px;
+  gap: 0.5rem;
   pointer-events: none;
 }
 .notice {
   pointer-events: auto;
   display: flex;
-  gap: 8px;
+  gap: 0.5rem;
   align-items: center;
-  padding: 8px 10px;
+  padding: 0.5rem 0.625rem;
   background: var(--panel);
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  font-size: 11px;
+  border-radius: 0.5rem;
+  font-size: 0.6875rem;
   line-height: 1.4;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 }
 .notice span { flex: 1; }
-.notice button { width: auto; padding: 2px 8px; }
+.notice button { width: auto; padding: 0.125rem 0.5rem; }
 .notice .notice-close { border: none; background: none; color: var(--muted); }
 
 /* In the campaign the message sits above the bottom bar. */
-.campaign .message { bottom: 80px; }
+.campaign .message { bottom: 5rem; }
 
 /* While something is being placed: what, and how to stop. */
 .tool-chip {
   position: fixed;
   z-index: 3;
   left: 50%;
-  bottom: 120px;
+  bottom: 7.5rem;
   transform: translateX(-50%);
   display: flex;
-  gap: 10px;
+  gap: 0.625rem;
   align-items: center;
-  padding: 6px 8px 6px 12px;
+  padding: 0.375rem 0.5rem 0.375rem 0.75rem;
   background: var(--panel);
   border: 1px solid var(--accent);
-  border-radius: 8px;
-  font-size: 12px;
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
 }
 .tool-chip[hidden] { display: none; }
 .tool-chip button {
@@ -647,51 +650,51 @@ body:has(.tour:not([hidden])) .window { max-height: calc(100vh - 92px - 200px); 
   color: var(--ink);
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: 4px;
-  padding: 2px 10px;
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.625rem;
   cursor: pointer;
 }
 .tool-chip button:hover { border-color: var(--accent); }
-body:not(.campaign) .tool-chip { bottom: 56px; }
+body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 
 /* The systems strip: one chip per system, coloured by its state. */
-.systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 8px 0; }
+.systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin: 0.5rem 0; }
 /* Equipment about to be shed (#194), under the tiles. */
-.shed-soon { margin: -4px 0 8px; padding: 3px 6px; border: 1px solid currentColor; border-radius: 4px; font-size: 11px; }
+.shed-soon { margin: -0.25rem 0 0.5rem; padding: 0.1875rem 0.375rem; border: 1px solid currentColor; border-radius: 0.25rem; font-size: 0.6875rem; }
 .shed-soon[hidden] { display: none; }
 /* In the campaign, water and food say how many orbits they last: their tiles are two wide, and seven tiles fill three rows (#193). */
 .campaign .systems .chip[data-system="water"], .campaign .systems .chip[data-system="food"] { grid-column: span 2; }
 .panel .chip {
   display: grid;
   grid-template-rows: auto auto auto;
-  gap: 1px;
-  padding: 5px 6px;
+  gap: 0.0625rem;
+  padding: 0.3125rem 0.375rem;
   border-left: 3px solid var(--net, var(--line));
   text-align: left;
 }
-.chip-label { font-size: 10px; color: var(--muted); }
+.chip-label { font-size: 0.625rem; color: var(--muted); }
 .panel .chip.net::before { display: none; }
-.chip-label kbd { font-size: 9px; }
-.chip-value { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-label kbd { font-size: 0.5625rem; }
+.chip-value { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel .chip.alert { border-color: var(--warning); border-left-color: var(--net, var(--line)); }
 .panel .chip.alert:has(.bad) { border-color: var(--danger); border-left-color: var(--net, var(--line)); }
 .panel .chip[aria-pressed="true"] { background: rgba(127, 212, 255, 0.12); }
-.system-detail { margin-bottom: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; }
+.system-detail { margin-bottom: 0.5rem; padding: 0.375rem 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; }
 .system-detail[hidden], .system-detail [hidden] { display: none; }
 
 /* The docking pop-up: free docking ports for an arriving spacecraft. */
 .dock-popup {
   position: fixed;
   z-index: 4;
-  bottom: 92px;
-  right: 352px;
-  width: 320px;
+  bottom: 5.75rem;
+  right: 22rem;
+  width: 20rem;
   /* A short window (#225): it scrolls rather than running off the top. */
-  max-height: calc(100vh - 108px);
+  max-height: calc(100vh - 6.75rem);
   overflow-y: auto;
 }
 .dock-popup h2 { margin-top: 0; }
-.dock-ports { display: grid; gap: 6px; margin: 8px 0; }
+.dock-ports { display: grid; gap: 0.375rem; margin: 0.5rem 0; }
 .dock-popup-actions { display: flex; justify-content: flex-end; }
 .dock-popup[hidden] { display: none; }
 
@@ -701,118 +704,117 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .contract .withdrawn { color: var(--muted); }
 /* An offer's face (#144): a click opens the detail; the one being shown is marked. */
 .contract.offer { cursor: pointer; }
-.contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 6px; }
+.contract.offer.detailed { box-shadow: inset 2px 0 0 var(--accent); padding-left: 0.375rem; }
 /* An offer the chapter guide points at (#191): pinned to the top, and outlined. */
-.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 4px; padding-left: 6px; padding-right: 6px; }
-.contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+.contract.offer.guided { outline: 1px solid var(--accent); outline-offset: -1px; border-radius: 0.25rem; padding-left: 0.375rem; padding-right: 0.375rem; }
+.contract.offer .face-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; justify-content: flex-end; }
 /* A choice of reward: its buttons take a row of their own under the face. */
 .contract.offer .face-actions:has(.reward-choices) { grid-column: 1 / -1; justify-content: flex-start; }
 /* On a touchscreen, accepting is deliberate: Accept is in the detail a tap opens. */
 @media (hover: none) { .contract.offer .face-actions { display: none; } }
 /* An offer's detail, beside the contracts window. */
-.offer-detail { width: 280px; max-height: calc(100vh - 108px); overflow-y: auto; z-index: 3; font-size: 11px; line-height: 1.4; }
+.offer-detail { width: 17.5rem; max-height: calc(100vh - 6.75rem); overflow-y: auto; z-index: 3; font-size: 0.6875rem; line-height: 1.4; }
 .offer-detail[hidden] { display: none; }
-.offer-detail h2 { margin: 0; font-size: 12px; }
-.offer-detail h3 { margin: 6px 0 2px; font-size: 10px; font-weight: normal; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
-.offer-detail p { margin: 4px 0; }
+.offer-detail h2 { margin: 0; font-size: 0.75rem; }
+.offer-detail h3 { margin: 0.375rem 0 0.125rem; font-size: 0.625rem; font-weight: normal; letter-spacing: 0.0625rem; text-transform: uppercase; color: var(--muted); }
+.offer-detail p { margin: 0.25rem 0; }
 .offer-detail small { color: var(--muted); }
 .offer-detail .needs-list { list-style: none; margin: 0; padding: 0; }
-.offer-detail .detail-actions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.offer-detail .detail-actions button { width: auto; padding: 2px 8px; }
+.offer-detail .detail-actions { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-top: 0.375rem; }
+.offer-detail .detail-actions button { width: auto; padding: 0.125rem 0.5rem; }
 .contract .new { color: var(--good); }
 .contract.teaser .needs { color: var(--warning); }
 .needs-line .need { white-space: nowrap; }
 
 /* Contract progress: time used, a light per hold, goals as bars. */
-.contract-bar { margin-top: 4px; }
-.goal-bar { display: block; margin-top: 2px; }
-.conditions .light, .pop-lights .light { display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; vertical-align: middle; }
+.contract-bar { margin-top: 0.25rem; }
+.goal-bar { display: block; margin-top: 0.125rem; }
+.conditions .light, .pop-lights .light { display: inline-block; width: 0.4375rem; height: 0.4375rem; margin-right: 0.375rem; border-radius: 50%; vertical-align: middle; }
 .conditions .light.good, .pop-lights .light.good { background: var(--good, #8be08b); }
 .conditions .light.bad, .pop-lights .light.bad { background: var(--danger); }
 /* An outcome notice: met in green, failed in red; a failure stays until dismissed. */
 .notice.outcome.met { border-color: var(--good, #8be08b); }
 .notice.outcome.failed { border-color: var(--danger); }
 /* A complication: new terms, waiting for the player. */
-.notice.outcome.complication { border-color: var(--warning); flex-wrap: wrap; position: relative; padding-right: 28px; }
+.notice.outcome.complication { border-color: var(--warning); flex-wrap: wrap; position: relative; padding-right: 1.75rem; }
 .notice.complication span { flex-basis: 100%; }
-.notice.complication .notice-close { position: absolute; top: 4px; right: 4px; }
+.notice.complication .notice-close { position: absolute; top: 0.25rem; right: 0.25rem; }
 
 /* The part readout: what's under the pointer, in words. */
 .readout {
   position: fixed;
   z-index: 5;
-  max-width: 260px;
-  padding: 6px 8px;
+  max-width: 16.25rem;
+  padding: 0.375rem 0.5rem;
   display: grid;
-  gap: 2px;
-  font-size: 11px;
+  gap: 0.125rem;
+  font-size: 0.6875rem;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   pointer-events: none;
 }
 .readout[hidden] { display: none; }
-.readout strong { font-size: 12px; }
-.readout .net::before { margin-right: 6px; }
+.readout strong { font-size: 0.75rem; }
+.readout .net::before { margin-right: 0.375rem; }
 
 /* Progress on the Contracts and Launches buttons, and their lists on hover (#121). */
 .tool { position: relative; }
-.tool-fill { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--power); border-radius: 0 2px 2px 0; pointer-events: none; }
+.tool-fill { position: absolute; left: 0; bottom: 0; height: 0.1875rem; background: var(--power); border-radius: 0 0.125rem 0.125rem 0; pointer-events: none; }
 .tool-fill.alert { background: var(--danger); }
 .tool-fill[hidden], .tool-pop[hidden] { display: none; }
 .tool-pop {
   position: absolute;
-  bottom: calc(100% + 8px);
+  bottom: calc(100% + 0.5rem);
   left: 0;
   z-index: 4;
   display: none;
-  width: 240px;
-  padding: 6px 8px;
+  width: 15rem;
+  padding: 0.375rem 0.5rem;
   background: var(--panel, #0b1a2c);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 0.375rem;
   text-align: left;
-  font-size: 11px;
+  font-size: 0.6875rem;
   pointer-events: none;
 }
-.tool:hover .tool-pop:not([hidden]), .tool:focus-visible .tool-pop:not([hidden]) { display: grid; gap: 6px; }
+.tool:hover .tool-pop:not([hidden]), .tool:focus-visible .tool-pop:not([hidden]) { display: grid; gap: 0.375rem; }
 /* Its window open, a button's summary would only cover it (#190). */
 .tool[aria-pressed="true"] .tool-pop { display: none !important; }
-.pop-item { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; }
+.pop-item { display: grid; grid-template-columns: 1fr auto; gap: 0.125rem 0.375rem; align-items: center; }
 .pop-title { color: var(--ink); }
-.pop-lights { display: flex; gap: 3px; justify-content: end; }
+.pop-lights { display: flex; gap: 0.1875rem; justify-content: end; }
 .pop-detail { grid-column: 1 / -1; color: var(--muted); }
 .pop-item .job-bar { grid-column: 1 / -1; }
 
 /* The Power chip's charge: a thin bar under its number, coloured by what it has shed (#119). */
-.chip-bar { display: block; height: 3px; margin-top: 2px; background: #050d18; border-radius: 2px; overflow: hidden; }
+.chip-bar { display: block; height: 0.1875rem; margin-top: 0.125rem; background: #050d18; border-radius: 0.125rem; overflow: hidden; }
 .chip-bar[hidden] { display: none; }
 .chip-bar-fill { display: block; height: 100%; background: var(--power); }
 .chip-bar.warn .chip-bar-fill { background: var(--warning); }
 .chip-bar.bad .chip-bar-fill { background: var(--danger); }
-.floor-labels { margin: -6px 0 8px; padding: 0; list-style: none; font-size: 10px; color: var(--muted); }
+.floor-labels { margin: -0.375rem 0 0.5rem; padding: 0; list-style: none; font-size: 0.625rem; color: var(--muted); }
 .floor-labels[hidden] { display: none; }
 .pop-lights .light { margin-right: 0; }
 
 /* The attitude pop-up (#157): a small plan per choice, shaded by exposure. */
-.attitude-choices { grid-template-columns: 1fr 1fr; }
-.attitude-popup { width: min(460px, calc(100vw - 32px)); right: auto; left: 16px; }
-.attitude-choice { display: flex; flex-direction: column; gap: 6px; align-items: center; text-align: center; padding: 8px; }
-.attitude-plan { width: 100%; height: 96px; flex: none; }
+.attitude-choices { grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr)); }
+.attitude-popup { width: min(28.75rem, calc(100vw - 2rem)); right: auto; left: 1rem; }
+.attitude-choice { display: flex; flex-direction: column; gap: 0.375rem; align-items: center; text-align: center; padding: 0.5rem; }
+.attitude-plan { width: 100%; height: 6rem; flex: none; }
 .attitude-plan rect.exposure-front, .attitude-key .exposure-front { fill: var(--danger, #ff4d5e); background: var(--danger, #ff4d5e); }
 .attitude-plan rect.exposure-flank, .attitude-key .exposure-flank { fill: var(--warning, #ffe14d); background: var(--warning, #ffe14d); }
 .attitude-plan rect.exposure-rear, .attitude-key .exposure-rear { fill: #4f78a8; background: #4f78a8; }
 .attitude-plan rect.exposure-covered, .attitude-key .exposure-covered { fill: #2a4a70; background: #2a4a70; }
 .attitude-arrow { fill: none; stroke: #cfe3ff; stroke-width: 0.12; stroke-linecap: round; }
-.attitude-key .key { display: inline-block; width: 10px; height: 10px; vertical-align: middle; margin-left: 6px; }
-@media (max-width: 480px) { .attitude-choices { grid-template-columns: 1fr; } }
+.attitude-key .key { display: inline-block; width: 0.625rem; height: 0.625rem; vertical-align: middle; margin-left: 0.375rem; }
 
 /* Campaign complete (#243): the run's record, label beside value. */
 .complete-record {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 2px 12px;
-  margin: 8px 0;
+  gap: 0.125rem 0.75rem;
+  margin: 0.5rem 0;
 }
 .complete-record dt {
   color: var(--muted, inherit);
@@ -826,18 +828,19 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .camera-mode[hidden] { display: none; }
 .camera-mode canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .camera-mode canvas:active { cursor: grabbing; }
-.camera-panel { top: 16px; right: 16px; width: 256px; max-height: calc(100vh - 32px); overflow-y: auto; color-scheme: dark; accent-color: var(--accent); }
-.camera-panel h2 { margin: 0 0 6px; }
-.camera-moves { display: grid; grid-template-columns: 44px repeat(4, 1fr); gap: 4px; align-items: center; margin: 8px 0; }
-.camera-moves button { display: block; text-align: center; padding: 4px 0; }
+/* What the keyboard scrolls to stops clear of the buttons that stay at the foot. */
+.camera-panel { top: 1rem; right: 1rem; width: 16rem; max-height: calc(100vh - 2rem); overflow-y: auto; scroll-padding-bottom: 7rem; color-scheme: dark; accent-color: var(--accent); }
+.camera-panel h2 { margin: 0 0 0.375rem; }
+.camera-moves { display: grid; grid-template-columns: 2.75rem repeat(4, 1fr); gap: 0.25rem; align-items: center; margin: 0.5rem 0; }
+.camera-moves button { display: block; text-align: center; padding: 0.25rem 0; }
 .camera-moves span:not(:first-child) { grid-column: 1; }
-.camera-loading { position: absolute; left: 16px; bottom: 16px; margin: 0; font-size: 12px; }
-.camera-panel h3 { margin: 12px 0 6px; font-size: 12px; }
-.camera-choice { display: grid; grid-template-columns: 76px 1fr; gap: 4px; align-items: center; margin: 4px 0; font-size: 12px; }
-.camera-choice select, .camera-choice input { min-width: 0; width: 100%; }
-.camera-moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; }
-.camera-moods button { display: block; text-align: center; padding: 4px 0; font-size: 11px; }
+.camera-loading { position: absolute; left: 1rem; bottom: 1rem; margin: 0; font-size: 0.75rem; }
+.camera-panel h3 { margin: 0.75rem 0 0.375rem; font-size: 0.75rem; }
+.camera-choice { display: grid; grid-template-columns: 4.75rem 1fr; gap: 0.25rem; align-items: center; margin: 0.25rem 0; font-size: 0.75rem; }
+.camera-choice select, .camera-choice input { min-width: 0; width: 100%; font: inherit; }
+.camera-moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; margin-bottom: 0.375rem; }
+.camera-moods button { display: block; text-align: center; padding: 0.25rem 0; font-size: 0.6875rem; }
 .camera-moods button:disabled { opacity: 0.45; }
-.camera-tick { display: flex; gap: 6px; align-items: center; margin: 4px 0; font-size: 12px; }
-.camera-end { grid-template-columns: 1fr 1fr; position: sticky; bottom: -12px; margin: 12px -12px -12px; padding: 8px 12px 12px; background: #091424; border-top: 1px solid var(--line); }
+.camera-tick { display: flex; gap: 0.375rem; align-items: center; margin: 0.25rem 0; font-size: 0.75rem; }
+.camera-end { grid-template-columns: 1fr 1fr; position: sticky; bottom: -0.75rem; margin: 0.75rem -0.75rem -0.75rem; padding: 0.5rem 0.75rem 0.75rem; background: #091424; border-top: 1px solid var(--line); }
 .camera-end .camera-tick { grid-column: 1 / -1; }

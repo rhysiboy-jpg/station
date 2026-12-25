@@ -56,7 +56,7 @@ import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
 import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
-import { EARTH_DETAIL, HINTS, isOn, LOOK, NAMES, PAUSE_FOR_DECISIONS, settingNow } from "./ui/settings";
+import { EARTH_DETAIL, HINTS, isOn, LOOK, MOTION, NAMES, PAUSE_FOR_DECISIONS, settingNow, TEXT_SIZE } from "./ui/settings";
 import { bindSettings } from "./ui/settingsScreen";
 import { bindPauseScreens } from "./ui/pauseScreens";
 import { kindWords } from "./ui/gameWords";
@@ -111,7 +111,11 @@ import { orbitsLong } from "./ui/words";
 import fontLicence from "./assets/fonts/OFL.txt?url";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
-const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
+/** What the device asks for (#361). */
+const deviceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+let lessMotion = false;
+/** Whether as little as possible moves by itself: chosen in Settings, or asked for by the device. */
+const reducedMotion = (): boolean => lessMotion || (deviceMotion?.matches ?? false);
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
 let station: Station = createStation();
@@ -220,6 +224,16 @@ let overlay: OverlayKind | null = null;
 let look = settingNow(LOOK);
 let showNames = isOn(NAMES);
 let earthDetail = settingNow(EARTH_DETAIL);
+/** The settings that make the game easier to see and to sit with (#361): the page's styles go by them too. */
+function setAccessibility(): void {
+  lessMotion = settingNow(MOTION) === "reduced";
+  const page = document.documentElement.dataset;
+  page.textSize = settingNow(TEXT_SIZE);
+  page.motion = settingNow(MOTION);
+}
+setAccessibility();
+// With nothing moving, nothing is drawn (#317), so a change on the device asks for it.
+deviceMotion?.addEventListener("change", () => (dirty = true));
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
 /** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
@@ -576,6 +590,8 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
   // Turning an overlay on or off crossfades between the two looks (#268); the old drawing fades out over the new.
   let fading: { from: Drawn; start: number; ms: number } | null = null;
   const CROSSFADE_MS = 150;
+  /** How far out a free docking port's ring stands, of its way out as it pulses, when motion is reduced (#361). */
+  const STEADY_RING = 0.35;
   const clear = (layer: Container) => layer.removeChildren().forEach((child) => child.destroy({ children: true }));
 
   /** What each piece of equipment is doing (#269), worked out once for each state of the station. */
@@ -616,10 +632,11 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     const now = performance.now();
     if (time.speed() > 0) flameClock += Math.min(250, now - flameAt) / 100;
     flameAt = now;
+    const steady = reducedMotion();
     drawn?.drawing.animate({
-      redPulse: anyRed(station) ? (performance.now() % 1400) / 1400 : undefined,
-      pulse: spacecraftWaiting() ? (performance.now() % 1200) / 1200 : undefined,
-      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady: reducedMotion(), night, damage: damageShown(), clock: flameClock } : undefined,
+      redPulse: anyRed(station) && !steady ? (now % 1400) / 1400 : undefined,
+      pulse: spacecraftWaiting() ? (steady ? STEADY_RING : (now % 1200) / 1200) : undefined,
+      equipment: drawn.illustrated ? { states: equipmentNow(), tick: station.tick, moment: station.tick + part, steady, night, damage: damageShown(), clock: flameClock } : undefined,
     });
   };
 
@@ -798,7 +815,7 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     animate: animateView,
     // Free docking ports and red modules pulse, looks crossfade, and spacecraft, flames and strikes move with the clock.
     moving: () =>
-      spacecraftWaiting() || anyRed(station) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (drawn?.illustrated === true && damageShown().strike !== undefined))),
+      ((spacecraftWaiting() || anyRed(station)) && !reducedMotion()) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (drawn?.illustrated === true && damageShown().strike !== undefined))),
     paint: () => {
       if (sceneChanged) app.render();
       sceneChanged = false;
@@ -911,8 +928,12 @@ let missionShown: MissionPatch | null = null;
 const modeLabel = document.getElementById("mode-label") as HTMLElement;
 
 const corner = document.getElementById("panel") as HTMLElement;
-// What opens under it needs to know how far down it comes: a long name takes two lines.
-new ResizeObserver(() => document.documentElement.style.setProperty("--corner", `${Math.ceil(corner.getBoundingClientRect().bottom)}px`)).observe(corner);
+/** Tells the page's styles how far down this comes, for what opens under it. */
+function tellBottom(name: string, el: HTMLElement): void {
+  new ResizeObserver(() => document.documentElement.style.setProperty(name, `${Math.ceil(el.getBoundingClientRect().bottom)}px`)).observe(el);
+}
+// A long name takes two lines.
+tellBottom("--corner", corner);
 
 /** The corner of the screen: whose station this is, and what kind of game. */
 function renderCorner(): void {
@@ -1184,6 +1205,8 @@ const chapterPanel = bindChapterPanel({
     dirty = true;
   },
 });
+// The guide takes as many lines as its step has to say.
+tellBottom("--guide", chapterPanel.guide);
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
@@ -1203,8 +1226,13 @@ function placeWindow(): void {
   const box = view.getBoundingClientRect();
   const screenX = (gx: number) => box.left + box.width / 2 + camera.x + gx * CELL * camera.zoom;
   const span = [screenX(Math.min(...xs)), screenX(Math.max(...xs) + 1)] as const;
-  const width = Math.max(300, Math.min(380, window.innerWidth - 640));
-  const sides = { left: [16, 16 + width], right: [window.innerWidth - 352 - width, window.innerWidth - 352] } as const;
+  /** From where to where it is on a side. */
+  const onSide = (right: boolean): [number, number] => {
+    win.classList.toggle("window-right", right);
+    const r = win.getBoundingClientRect();
+    return [r.left, r.right];
+  };
+  const sides = { left: onSide(false), right: onSide(true) };
   const overlap = (a: readonly [number, number], b: readonly [number, number]) => Math.max(0, Math.min(a[1], b[1]) - Math.max(a[0], b[0]));
   const popups = [...document.querySelectorAll<HTMLElement>(".dock-popup")].filter((p) => !p.hidden).map((p) => p.getBoundingClientRect());
   const blocked = (side: keyof typeof sides) => popups.some((r) => overlap([r.left, r.right], sides[side]) > 0);
@@ -1377,6 +1405,7 @@ const settings = bindSettings(() => {
   look = settingNow(LOOK);
   showNames = isOn(NAMES);
   earthDetail = settingNow(EARTH_DETAIL);
+  setAccessibility();
   if (!isOn(HINTS)) hideHint();
   dirty = true;
 });

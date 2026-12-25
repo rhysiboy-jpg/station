@@ -70,6 +70,8 @@ export function currentGuideStep(station: Station): GuideStep | null {
 
 export interface ChapterPanel {
   render(station: Station): void;
+  /** The card with the chapter's guided first steps. */
+  guide: HTMLElement;
 }
 
 export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(): void; openContracts(): void }): ChapterPanel {
@@ -116,6 +118,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
   });
 
   return {
+    guide: card,
     render(station) {
       current = station;
       const c = stationReadings(station).campaign;

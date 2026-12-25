@@ -59,10 +59,28 @@ export const PAUSE_FOR_DECISIONS: Setting<OnOff> = {
   usual: "on",
 };
 
+/** How big the words are in the menus and panels (#361). */
+export const TEXT_SIZE: Setting<"normal" | "large" | "larger"> = {
+  key: "orbitwright.textSize",
+  name: "Text size",
+  what: "How big the words are, in the menus and in the panels round the station.",
+  choices: { normal: "Normal", large: "Large", larger: "Larger" },
+  usual: "normal",
+};
+/** How much moves by itself: what the device asks for, or as little as there can be (#361). */
+export const MOTION: Setting<"device" | "reduced"> = {
+  key: "orbitwright.motion",
+  name: "Motion",
+  what: "Reduced: lights don't blink or flash, crew and spacecraft don't drift or glide, and Earth holds still behind the title.",
+  choices: { device: "Same as device", reduced: "Reduced" },
+  usual: "device",
+};
+
 /** The groups on the Settings screen. */
 export const SETTINGS: Record<string, readonly Setting[]> = {
   Display: [LOOK, EARTH_DETAIL, NAMES],
   Play: [HINTS, PAUSE_FOR_DECISIONS],
+  Accessibility: [TEXT_SIZE, MOTION],
 };
 
 export function settingNow<T extends string>({ key, choices, usual }: Setting<T>): T {

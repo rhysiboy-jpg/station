@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { advance, createCampaign, createStation, loadStation, type Station } from "../src/sim";
-import { closeBriefing, expect, loadGameScreen, named, newGame, openLoadGame, playSaved, pressed, test, title, withGames } from "./helpers";
+import { chooseSettings, closeBriefing, expect, loadGameScreen, named, newGame, openLoadGame, playSaved, pressed, test, title, withGames } from "./helpers";
 
 test.use({ start: "title" });
 
@@ -89,11 +89,18 @@ test("Earth drifts by behind the station, which holds still; with reduced motion
   await page.waitForTimeout(1000);
   expect(apart(first, await picture(), Math.round(width * 0.45), width)).toBeGreaterThan(500);
 
+  const holdsStill = async () => {
+    await page.waitForTimeout(100);
+    const still = await picture();
+    await page.waitForTimeout(1000);
+    expect(apart(still, await picture(), 0, width)).toBe(0);
+  };
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.waitForTimeout(100);
-  const still = await picture();
-  await page.waitForTimeout(1000);
-  expect(apart(still, await picture(), 0, width)).toBe(0);
+  await holdsStill();
+  // Or as chosen in Settings, whatever the device asks for (#361).
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await chooseSettings(page, { Motion: "Reduced" });
+  await holdsStill();
 });
 
 test("the keyboard alone goes round the screens, and Back goes to the choice it came from", async ({ page }) => {

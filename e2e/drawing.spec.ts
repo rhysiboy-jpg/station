@@ -2,8 +2,8 @@
 // left alone, the game asks the graphics card for nothing.
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { createStation, saveStation } from "../src/sim";
-import { carryOn, chooseSettings, expect, importSave, newGame, openPause, resume, test } from "./helpers";
+import { createCampaign, createStation, saveStation, type Station } from "../src/sim";
+import { carryOn, chooseSettings, expect, importSave, load, newGame, openPause, resume, test } from "./helpers";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -66,6 +66,24 @@ for (const look of ["schematic", "illustrated"] as const) {
     });
   });
 }
+
+test("with motion reduced, what blinks holds steady and isn't drawn over and over (#361)", async ({ page }) => {
+  // A module in red, and a spacecraft waiting, so the free docking ports are ringed.
+  const base = createCampaign(7);
+  const lifeSupport = base.modules.find((m) => m.type === "life-support") as Station["modules"][number];
+  const campaign = { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "crew-vehicle" as const, crew: 1 }], nextArrivalId: 2 };
+  await load(page, { ...base, campaign, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "blinking.json");
+  await page.getByRole("dialog", { name: "Dock the new crew's escape vehicle" }).getByRole("button", { name: "Later" }).click();
+  await page.locator('[data-speed="0"]').click();
+  const settles = () => expect.poll(() => over30Frames(page), { timeout: 15_000 });
+  await settles().toBeGreaterThan(0);
+  await chooseSettings(page, { Motion: "Reduced" });
+  await settles().toBe(0);
+  await chooseSettings(page, { Motion: "Same as device" });
+  await settles().toBeGreaterThan(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await settles().toBe(0);
+});
 
 test.describe("Earth's pictures", () => {
   const PICTURES = /\/assets\/(day|night|clouds|water)(-low)?-[^/]*\.(jpg|png)$/;

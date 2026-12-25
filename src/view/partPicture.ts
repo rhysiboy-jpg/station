@@ -31,6 +31,9 @@ function drawPart(id: ModuleTypeId | EquipmentTypeId): Container {
   return g;
 }
 
+/** The most the text size chosen makes a picture grow (#361), so it's still sharp then. */
+const GROWS = 1.3;
+
 /** A part's picture, `size` px square, as sharp as the screen. */
 export function partPicture(renderer: Renderer, id: ModuleTypeId | EquipmentTypeId, size: number): HTMLImageElement {
   const part = drawPart(id);
@@ -55,7 +58,7 @@ export function partPicture(renderer: Renderer, id: ModuleTypeId | EquipmentType
     badge.x += Math.max(0, -b.x) / scale;
     badge.y += Math.max(0, -b.y) / scale;
   }
-  const canvas = renderer.extract.canvas({ target: frame, frame: new Rectangle(0, 0, size, size), resolution: Math.max(2, window.devicePixelRatio || 1), antialias: true }) as HTMLCanvasElement;
+  const canvas = renderer.extract.canvas({ target: frame, frame: new Rectangle(0, 0, size, size), resolution: Math.max(2, (window.devicePixelRatio || 1) * GROWS), antialias: true }) as HTMLCanvasElement;
   frame.destroy({ children: true });
   // A plain image: a page full of canvases costs the browser a little every frame.
   const image = new Image(size, size);

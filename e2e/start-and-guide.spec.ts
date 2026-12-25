@@ -236,10 +236,13 @@ test("another station starts clean: no overlay left on, and a crew Decision put 
   await expect(page.locator('[data-overlay="heat"]')).toHaveAttribute("aria-pressed", "false");
 });
 
-for (const [width, height] of [
-  [1280, 800],
-  [1024, 600],
-] as const) {
+for (const [width, height, textSize] of [
+  [1280, 800, "normal"],
+  [1024, 600, "normal"],
+  // And with the largest text (#361).
+  [1280, 800, "larger"],
+] as const) test.describe(`with ${textSize} text`, () => {
+  test.use({ textSize });
   test(`at ${width}×${height} the bottom bar, news, pop-ups, corner and guide fit (#225)`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     // As long a name as there can be, in the corner (#360).
@@ -265,9 +268,11 @@ for (const [width, height] of [
     // A campaign window opens under the corner, not over it.
     await page.getByRole("dialog", { name: "New crew aboard" }).getByRole("button", { name: "Later" }).click();
     await page.locator('#toolbar [data-window="contracts"]').click();
-    expect((await box("#window")).y).toBeGreaterThanOrEqual(corner.y + corner.height);
+    const contracts = await box("#window");
+    expect(contracts.y).toBeGreaterThanOrEqual(corner.y + corner.height);
+    expect(contracts.y + contracts.height).toBeLessThanOrEqual(bar.y);
   });
-}
+});
 
 test("a new game comes with a Mission patch to keep or change (#296), shown in the corner and on the briefing", async ({ page }) => {
   const dialog = await toMission(page, "Campaign");
