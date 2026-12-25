@@ -1,8 +1,8 @@
-// Saving the game being played as it goes (#355), and stations as files: exported to one, and imported from one as
-// another saved game. What's kept, and where, is savedGames.ts's.
+// Saving the game being played as it goes (#355), and stations as files, to export and import. What's kept, and where,
+// is savedGames.ts's.
 import { canExport, keepsOneSave, loadStation, orbitOf, saveStation, type LoadResult, type Station } from "../sim";
 import { exportName } from "./missionPatch";
-import { keepGame, newGameId, type Kept } from "./savedGames";
+import { keepGame, type Kept } from "./savedGames";
 
 /** Downloads the station as a file. */
 export function exportStation(station: Station): void {
@@ -75,8 +75,6 @@ export interface SaveControlActions {
   current(): Station;
   /** The saved game being played; none before one is started. */
   game(): string | null;
-  /** Leave the game being played, and play this station as another saved game. */
-  open(station: Station, id: string): void;
   say(text: string, bad?: boolean): void;
   /** Say that something is wrong with the game itself, for longer. */
   sayTrouble(text: string): void;
@@ -111,20 +109,7 @@ export function bindSaveControls(actions: SaveControlActions): { saveNow(): Kept
     exportStation(actions.current());
     actions.say("Station exported.");
   });
-  const file = document.getElementById("import-file") as HTMLInputElement;
-  document.getElementById("import-station")?.addEventListener("click", () => file.click());
-  file.addEventListener("change", async () => {
-    const chosen = file.files?.[0];
-    file.value = "";
-    if (!chosen) return;
-    const result = await importStation(chosen);
-    if (!result.ok) {
-      actions.say(`Couldn't import ${chosen.name}: ${result.message}`, true);
-      return;
-    }
-    actions.open(result.station, newGameId());
-    actions.say(`Imported ${chosen.name}.`);
-  });
+  document.getElementById("import-station")?.addEventListener("click", () => document.getElementById("import-file")?.click());
 
   setInterval(saveNow, 5000);
   document.addEventListener("visibilitychange", () => {

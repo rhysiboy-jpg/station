@@ -36,13 +36,32 @@ export function portraitBackdrop(orbit: OrbitType, tick: number, drifted: number
 /** The closest a small station is shown: any closer and it would look like a drawing of parts, not a station in space. */
 export const PORTRAIT_ZOOM_MAX = 1.6;
 
-/** Fits what's drawn into its room on the screen, in the middle of it: the zoom, and where the drawing's own (0, 0) goes. */
-export function framed(drawn: Area, room: Area): { zoom: number; x: number; y: number } {
-  const [width, height] = [Math.max(1, drawn.right - drawn.left), Math.max(1, drawn.bottom - drawn.top)];
-  const zoom = Math.min(PORTRAIT_ZOOM_MAX, Math.max(1, room.right - room.left) / width, Math.max(1, room.bottom - room.top) / height);
-  return {
-    zoom,
-    x: Math.round((room.left + room.right) / 2 - ((drawn.left + drawn.right) / 2) * zoom),
-    y: Math.round((room.top + room.bottom) / 2 - ((drawn.top + drawn.bottom) / 2) * zoom),
-  };
+/** How big a drawing is shown, and where its own (0, 0) goes. */
+export interface Framed {
+  zoom: number;
+  x: number;
+  y: number;
+}
+
+/** Puts the middle of what's drawn at the middle of its room, at this zoom. */
+const centred = (drawn: Area, room: Area, zoom: number): Framed => ({
+  zoom,
+  x: Math.round((room.left + room.right) / 2 - ((drawn.left + drawn.right) / 2) * zoom),
+  y: Math.round((room.top + room.bottom) / 2 - ((drawn.top + drawn.bottom) / 2) * zoom),
+});
+
+/** The zoom that just fits it all in this much room. */
+const fits = (drawn: Area, width: number, height: number): number =>
+  Math.min(Math.max(1, width) / Math.max(1, drawn.right - drawn.left), Math.max(1, height) / Math.max(1, drawn.bottom - drawn.top));
+
+/** Fits what's drawn into its room on the screen, in the middle of it. */
+export const framed = (drawn: Area, room: Area): Framed => centred(drawn, room, Math.min(PORTRAIT_ZOOM_MAX, fits(drawn, room.right - room.left, room.bottom - room.top)));
+
+/** On a card's picture a station is never shown smaller than this, so that it can be made out: the edges cut off the rest. */
+export const STILL_ZOOM_MIN = 0.5;
+
+/** Frames what's drawn for a card's picture, this many pixels across and down, with a little room round it. */
+export function cropped(drawn: Area, width: number, height: number): Framed {
+  const zoom = Math.max(STILL_ZOOM_MIN, Math.min(PORTRAIT_ZOOM_MAX, fits(drawn, width * 0.92, height * 0.88)));
+  return centred(drawn, { left: 0, top: 0, right: width, bottom: height }, zoom);
 }

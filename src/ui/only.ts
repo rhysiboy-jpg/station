@@ -2,10 +2,10 @@
 
 /**
  * Nothing but this layer takes a click, a key or the focus, until it's let go. A layer opened over another leaves what
- * was already waiting as it was. The message line stays: it's only read, and it must be heard.
+ * was already waiting as it was. The message line stays: it's only read, and it must be heard. Dialogs open over any.
  */
 export function onlyThis(layer: HTMLElement): () => void {
-  const others = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== layer && el.id !== "message" && !el.inert);
+  const others = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== layer && el.id !== "message" && !(el instanceof HTMLDialogElement) && !el.inert);
   for (const el of others) el.inert = true;
   return () => others.forEach((el) => (el.inert = false));
 }

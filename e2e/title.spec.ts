@@ -1,27 +1,15 @@
 // The Title screen (#356): what it offers, the station and Earth behind it, and the way round the screens by keyboard.
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { advance, createCampaign, createStation, loadStation, saveStation, summaryOf, type Station } from "../src/sim";
-import { closeBriefing, expect, newGame, pressed, test, title } from "./helpers";
+import { advance, createCampaign, createStation, loadStation, type Station } from "../src/sim";
+import { closeBriefing, expect, loadGameScreen, named, newGame, playSaved, pressed, test, title, withGames } from "./helpers";
 
 test.use({ start: "title" });
 
-const named = (station: Station, name: string): Station => ({ ...station, mission: { ...station.mission, name } });
 /** A campaign some way in. */
 const running = named(advance(createCampaign(3), 3 * 1200 + 400), "Long Haul");
 const abandoned: Station = { ...named(createCampaign(4), "Lost Cause"), abandoned: true, abandonedBecause: "co2" };
 
-/** Opens the game with these saved games in the browser, the last played first. */
-async function withGames(page: Page, ...stations: Station[]): Promise<void> {
-  const games = stations.map((station, i) => ({ line: { id: `g${i}`, ...summaryOf(station), playedAt: 1_000_000 - i }, save: saveStation(station) }));
-  await page.evaluate((games) => {
-    for (const key of Object.keys(localStorage)) if (key.startsWith("orbitwright.game")) localStorage.removeItem(key);
-    localStorage.setItem("orbitwright.games", JSON.stringify(games.map((g) => g.line)));
-    for (const g of games) localStorage.setItem(`orbitwright.game.${g.line.id}`, g.save);
-  }, games);
-  await page.reload();
-  await expect(title(page)).toBeVisible();
-}
 const choices = (page: Page) => title(page).getByRole("navigation", { name: "Main menu" }).getByRole("button");
 
 test("a first visit offers a new game, over a station to look forward to, with nothing of the game's own showing", async ({ page }) => {
@@ -67,8 +55,7 @@ test("Continue passes over an abandoned game, which can still be loaded", async 
   await withGames(page, abandoned);
   await expect(choices(page)).toHaveText(["New game", "Load game"]);
   await expect(choices(page).first()).toBeFocused();
-  await choices(page).last().click();
-  await page.getByRole("dialog", { name: "Load game" }).getByRole("button", { name: /^Lost Cause.*Abandoned/ }).click();
+  await playSaved(page, "Lost Cause");
   await expect(page.getByRole("alertdialog", { name: "Station abandoned" })).toBeVisible();
 });
 
@@ -110,8 +97,7 @@ test("the keyboard alone goes round the screens, and Back goes to the choice it 
   await expect(carryOn).toBeFocused();
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Enter");
-  const list = page.getByRole("dialog", { name: "Load game" });
-  await expect(list.getByRole("button").first()).toBeFocused();
+  await expect(loadGameScreen(page).getByRole("radio").first()).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(load).toBeFocused();
 

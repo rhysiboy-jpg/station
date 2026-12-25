@@ -1,11 +1,11 @@
 // Shared browser test helpers (#109): the fixture that sets each test up, and
 // ways to click, load a game state, and open a campaign window.
 import { expect as baseExpect, test as base, type Page } from "@playwright/test";
-import { saveStation, type Station } from "../src/sim";
+import { saveStation, summaryOf, type Station } from "../src/sim";
 import { screenPoint } from "./pixels";
 import { newGame, title } from "./screens";
 
-export { carryOn, menu, newGame, openNewGame, playFromTitle, title } from "./screens";
+export { carryOn, loadGameScreen, menu, newGame, openLoadGame, openNewGame, playSaved, title } from "./screens";
 
 const expect = baseExpect;
 
@@ -73,6 +73,36 @@ export async function importSave(page: Page, station: Station | string, name = "
   const save = typeof station === "string" ? station : saveStation(station);
   await page.locator("#import-file").setInputFiles({ name, mimeType: "application/json", buffer: Buffer.from(save) });
 }
+
+/** A game to find in the browser: a station, and with it any Earlier points, by their names in storage ("orbit.3"). */
+export interface KeptGame {
+  station: Station;
+  points?: Record<string, Station>;
+  unreadable?: true;
+}
+
+/** Opens the page at the title with only these saved games in the browser, named g0, g1 and so on, the last played first. */
+export async function withGames(page: Page, ...games: (Station | KeptGame)[]): Promise<void> {
+  const kept = games.map((game) => ("station" in game ? game : { station: game }));
+  const lines = kept.map(({ station, unreadable }, i) => ({ id: `g${i}`, ...summaryOf(station), playedAt: Date.now() - i * 26 * 3_600_000, ...(unreadable ? { unreadable } : {}) }));
+  const saves = kept.flatMap(({ station, points, unreadable }, i) => [
+    [`g${i}`, unreadable ? "{}" : saveStation(station)],
+    ...Object.entries(points ?? {}).map(([point, at]) => [`g${i}.${point}`, saveStation(at)]),
+  ]) as [string, string][];
+  await page.evaluate(
+    ({ lines, saves }) => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith("orbitwright.game")) localStorage.removeItem(key);
+      localStorage.setItem("orbitwright.games", JSON.stringify(lines));
+      for (const [id, save] of saves) localStorage.setItem(`orbitwright.game.${id}`, save);
+    },
+    { lines, saves },
+  );
+  await page.reload();
+  await expect(title(page)).toBeVisible();
+}
+
+/** This station under another mission's name. */
+export const named = (station: Station, name: string): Station => ({ ...station, mission: { ...station.mission, name } });
 
 /** Starts a campaign from the title, then opens this one over it, paused with its briefing read. */
 export async function load(page: Page, station: Station | string, name: string): Promise<void> {

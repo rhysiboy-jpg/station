@@ -38,7 +38,6 @@
             <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
             <button type="button" id="import-station" title="Add a station file to your saved games, and play it">Import</button>
           </div>
-          <input type="file" id="import-file" accept=".json,application/json" hidden />
           <p class="muted" id="save-state">Saves itself in this browser.</p>
         </div>
         <h2>Settings</h2>
@@ -276,14 +275,6 @@
         <button type="button" id="briefing-close">Begin</button>
       </div>
     </div>
-    <div class="panel banner start" id="patch-dialog" hidden role="dialog" aria-labelledby="patch-dialog-title">
-      <h2 id="patch-dialog-title">Mission patch</h2>
-      <div id="patch-dialog-designer"></div>
-      <div class="banner-actions">
-        <button type="button" id="patch-save">Save</button>
-        <button type="button" id="patch-cancel">Cancel</button>
-      </div>
-    </div>
     <!-- The screens over the game (#354): the Title screen, and what opens from it or over play. One shows at a time. -->
     <div class="screens" id="screens" hidden>
       <section class="screen title-screen" data-screen="title" role="dialog" aria-modal="true" aria-labelledby="title-name" hidden>
@@ -324,11 +315,54 @@
         </div>
       </section>
       <section class="screen full-screen" data-screen="load game" role="dialog" aria-modal="true" aria-labelledby="load-title" hidden>
-        <h1 id="load-title">Load game</h1>
-        <div class="saved-games" id="load-list"></div>
-        <div class="screen-foot"><button type="button" class="screen-button" data-back>Back</button></div>
+        <form class="screen-form" id="load-form">
+          <h1 id="load-title">Load game</h1>
+          <div class="load-columns">
+            <fieldset class="saved-games" id="load-list"></fieldset>
+            <div class="card load-details">
+              <canvas class="card-picture" id="load-picture" aria-hidden="true"></canvas>
+              <div class="card-body">
+                <h2 id="load-name"></h2>
+                <p class="note" id="load-note"></p>
+                <fieldset class="start-from" id="load-from"></fieldset>
+                <div class="button-row">
+                  <button type="button" class="screen-button small" id="load-rename">Rename…</button>
+                  <button type="button" class="screen-button small" id="load-export">Export</button>
+                  <button type="button" class="screen-button small danger" id="load-delete">Delete…</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="button" class="screen-button" id="load-import">Import a file…</button>
+            <button type="submit" class="screen-button primary">Load</button>
+          </div>
+        </form>
       </section>
     </div>
+    <!-- Dialogs over any of it (#357): a question before something is lost, and the mission's name and patch. -->
+    <dialog class="dialog" id="ask" role="alertdialog" aria-labelledby="ask-title" aria-describedby="ask-text">
+      <form method="dialog">
+        <h2 id="ask-title"></h2>
+        <p id="ask-text"></p>
+        <div class="button-row">
+          <button class="screen-button" value="no" autofocus></button>
+          <button class="screen-button danger" value="yes"></button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="dialog" id="patch-dialog" aria-labelledby="patch-dialog-title">
+      <form method="dialog">
+        <h2 id="patch-dialog-title">Mission patch</h2>
+        <div id="patch-dialog-designer"></div>
+        <div class="button-row">
+          <button class="screen-button primary" value="save">Save</button>
+          <button class="screen-button" value="cancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <input type="file" id="import-file" accept=".json,application/json" hidden />
     <!-- Camera mode (#342): the station in 3D, over everything else. Its canvas is added when it opens. -->
     <section class="camera-mode" id="camera-mode" role="dialog" aria-modal="true" aria-labelledby="camera-title" hidden>
       <p class="camera-loading" id="camera-loading" role="status"></p>

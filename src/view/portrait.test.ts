@@ -3,7 +3,7 @@ import { createCampaign, type PlacedModule, stationReadings, TICKS_PER_ORBIT, ty
 import { DAY_DIM } from "./backdrop";
 import { damageLook } from "./damageLook";
 import { equipmentStates } from "./equipmentState";
-import { framed, portraitBackdrop, portraitOf, PORTRAIT_ZOOM_MAX } from "./portrait";
+import { cropped, framed, portraitBackdrop, portraitOf, PORTRAIT_ZOOM_MAX, STILL_ZOOM_MIN } from "./portrait";
 import { drawStation } from "./stationView";
 
 const start = createCampaign(1);
@@ -68,5 +68,15 @@ describe("the station's portrait (#356)", () => {
     expect(framed({ left: 0, top: 0, right: 64, bottom: 64 }, room).zoom).toBe(PORTRAIT_ZOOM_MAX);
     // A window with no room to speak of doesn't turn it inside out.
     expect(framed({ left: 0, top: 0, right: 64, bottom: 64 }, { left: 500, top: 0, right: 400, bottom: 0 }).zoom).toBeGreaterThan(0);
+  });
+
+  it("fills a card's picture, big enough to make out, whatever its shape", () => {
+    // A small station whole, in the middle.
+    expect(cropped({ left: -100, top: -50, right: 100, bottom: 50 }, 500, 200)).toEqual({ zoom: PORTRAIT_ZOOM_MAX, x: 250, y: 100 });
+    // One that just needs shrinking a little keeps some room round it.
+    const some = cropped({ left: 0, top: 0, right: 200, bottom: 250 }, 500, 200);
+    expect(some.zoom).toBeCloseTo((200 * 0.88) / 250);
+    // A great tall one is cut off above and below, its middle in the middle.
+    expect(cropped({ left: 0, top: -2000, right: 400, bottom: 1000 }, 500, 200)).toEqual({ zoom: STILL_ZOOM_MIN, x: 150, y: 350 });
   });
 });

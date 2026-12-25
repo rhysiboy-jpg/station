@@ -38,6 +38,7 @@ import {
   envelopePreview,
   launchStorms,
   withMission,
+  type MissionPatch,
   TICKS_PER_SECOND_AT_1X,
 } from "./sim";
 import { createBanners } from "./ui/banners";
@@ -68,17 +69,18 @@ import type { EquipmentState } from "./view/equipmentLook";
 import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView, type BackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
-import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
+import { changeMission, patchDesigner, showMission, surprise } from "./ui/missionPatch";
 import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
 import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
-import { bindSaveControls, showSaveControls } from "./ui/saves";
+import { bindSaveControls, saveWords, showSaveControls } from "./ui/saves";
 import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
 import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
-import { fillLoad } from "./ui/loadScreen";
+import { bindLoadScreen } from "./ui/loadScreen";
+import { ask } from "./ui/dialogs";
 import { iconSvg } from "./view/logo";
 import { DRIFT } from "./view/portrait";
 import { createPortraitView, type PortraitView } from "./view/portraitView";
@@ -250,6 +252,7 @@ function sayTrouble(text: string): void {
   say(text, true, forMs);
   troubleUntil = performance.now() + forMs;
 }
+let hushing = 0;
 /** Shows the result of an action for a few seconds. */
 function say(text: string, bad = false, forMs = 3000): void {
   if (!bad && performance.now() < troubleUntil) return;
@@ -257,6 +260,9 @@ function say(text: string, bad = false, forMs = 3000): void {
   message.classList.toggle("bad", bad);
   stickyUntil = text ? performance.now() + forMs : 0;
   placeMessage();
+  // In play a hint takes its place in time; on a screen there are none, so it goes by itself, once it can have been read.
+  clearTimeout(hushing);
+  if (text) hushing = window.setTimeout(() => menus.showing() !== null && (message.textContent = ""), Math.max(forMs, 6000));
 }
 
 /**
@@ -372,6 +378,18 @@ function play(next: Station, id: string): void {
   replaceStation(next, id);
 }
 
+/** Leaves the game being played for the Title screen, saved; asks first if it can't be. Says whether it did. */
+async function quitToTitle(): Promise<boolean> {
+  const kept = saves.saveNow();
+  if (kept === "full" || kept === "blocked") {
+    const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
+    if (!(await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Keep playing" }))) return false;
+  }
+  gameId = null;
+  menus.open("title");
+  return true;
+}
+
 /** Leaves the station being played, saved, for this one, kept as this saved game, and resets the view around it. */
 function replaceStation(next: Station, id: string): void {
   saves.saveNow();
@@ -393,7 +411,6 @@ function replaceStation(next: Station, id: string): void {
   // pop-ups, an overlay left on, and the camera panned away from it.
   campaignPanels.reset();
   dockPopup.close();
-  missionPatch.close();
   crewPopup.reset();
   shelterPopup.reset();
   if (overlay) toggleOverlay(overlay);
@@ -806,9 +823,12 @@ let welcome: Station | null = null;
 /** Orbits Earth has drifted behind it. */
 let drifted = 0;
 
-/** Behind the Title screen: Earth drifts, no time passes, and nothing is drawn again that hasn't moved. */
+/**
+ * Behind the Title screen: Earth drifts, no time passes, and nothing is drawn again that hasn't moved. Under another
+ * screen it can hardly be seen, so it waits.
+ */
 function showPortrait(app: Application, portrait: PortraitView, ms: number): void {
-  if (!reducedMotion()) drifted += (Math.min(ms, 100) / 1000) * DRIFT;
+  if (menus.showing() === "title" && !reducedMotion()) drifted += (Math.min(ms, 100) / 1000) * DRIFT;
   const { width, height } = app.screen;
   try {
     if (portrait.show({ station: pictured, width, height, room: roomForStation(), drifted, earthDetail }) || dirty) app.render();
@@ -820,6 +840,33 @@ function showPortrait(app: Application, portrait: PortraitView, ms: number): voi
     pictured = createStation();
   }
   dirty = false;
+}
+
+/** Stations a screen wants pictures of on its cards (#357). */
+const stills = new Map<HTMLCanvasElement, Station>();
+
+/** Asks for a station's picture on this canvas, or none. */
+function picture(canvas: HTMLCanvasElement, of: Station | null): void {
+  if (of) stills.set(canvas, of);
+  else {
+    stills.delete(canvas);
+    canvas.width = 0;
+  }
+}
+
+/** Draws the pictures asked for, once Earth's own have loaded. */
+function drawStills(portrait: PortraitView): void {
+  for (const [canvas, of] of stills) {
+    try {
+      if (!portrait.still(canvas, of, earthDetail)) return;
+    } catch (error) {
+      // The card still says all there is to know.
+      console.error(error);
+    }
+    stills.delete(canvas);
+    // The backdrop was the picture's for a moment.
+    dirty = true;
+  }
 }
 
 /** What the module inspector's buttons do. */
@@ -869,11 +916,25 @@ const inspectorActions: InspectorActions = {
   },
 };
 
+/** The name and patch the menu shows. */
+let missionShown: MissionPatch | null = null;
+
+/** Lets the player change the name and patch of the game being played (#296). */
+async function editMission(): Promise<void> {
+  time.popupOpened("patch");
+  const mission = await changeMission(station.mission);
+  time.popupClosed("patch");
+  if (!mission) return;
+  station = withMission(station, mission);
+  sim.adopt(station);
+  dirty = true;
+}
+
 /** The HUD, panels, pop-ups and banners. */
 function renderPanels(): void {
   placeMessage();
   showSaveControls(station);
-  missionPatch.render(station.mission);
+  if (station.mission !== missionShown) showMission(document.getElementById("mission") as HTMLElement, (missionShown = station.mission));
   renderStatus(station);
   systems.render(station);
   renderEconomy(station);
@@ -1025,7 +1086,11 @@ function bindButtons(): void {
   const difficulty = document.getElementById("difficulty") as HTMLSelectElement;
   difficulty.addEventListener("change", () => run({ type: "difficulty", difficulty: difficulty.value as Difficulty }));
   document.getElementById("new-station")?.addEventListener("click", () => menus.open("new game"));
-  document.getElementById("load-station")?.addEventListener("click", () => menus.open("load game"));
+  // From the title, so that the game being played isn't changed or deleted under itself.
+  document.getElementById("load-station")?.addEventListener("click", async () => {
+    if (await quitToTitle()) menus.open("load game");
+  });
+  document.getElementById("edit-patch")?.addEventListener("click", () => void editMission());
   // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
   const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
   stationMenu.addEventListener("click", (e) => {
@@ -1090,6 +1155,7 @@ async function start(): Promise<void> {
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
+    if (stills.size > 0) drawStills(portrait);
     portrait.layer.visible = menus.atTitle();
     map.layer.visible = !portrait.layer.visible;
     if (portrait.layer.visible) return showPortrait(app, portrait, ticker.deltaMS);
@@ -1311,16 +1377,6 @@ const banners = createBanners({
     say(`Back to orbit ${orbitOf(station).orbit}. Good luck.`);
   },
 });
-const missionPatch = bindMissionPatch({
-  current: () => station.mission,
-  change: (mission) => {
-    station = withMission(station, mission);
-    sim.adopt(station);
-    dirty = true;
-  },
-  opened: () => time.popupOpened("patch"),
-  closed: () => time.popupClosed("patch"),
-});
 const cameraMode = bindCameraMode({
   current: () => station,
   earthDetail: () => earthDetail,
@@ -1338,7 +1394,13 @@ const cameraMode = bindCameraMode({
   },
   say,
 });
-const saves = bindSaveControls({ current: () => station, game: () => gameId, open: play, say, sayTrouble });
+const saves = bindSaveControls({ current: () => station, game: () => gameId, say, sayTrouble });
+const loadScreen = bindLoadScreen({
+  play: (id, next) => play(next, id),
+  picture,
+  empty: () => menus.open("title"),
+  say,
+});
 const menus = bindMenus({
   fill: {
     title: () => {
@@ -1347,7 +1409,7 @@ const menus = bindMenus({
       pictured = last ?? (welcome ??= createCampaign(1));
     },
     "new game": fillNewGame,
-    "load game": fillLoad,
+    "load game": loadScreen.fill,
   },
   // Time waits while one is open.
   changed: () => {

@@ -6,7 +6,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { carryOn, closeBriefing, expect, importSave, load, menu, newGame, openNewGame, playFromTitle, test, win } from "./helpers";
+import { carryOn, closeBriefing, expect, importSave, load, menu, newGame, openLoadGame, openNewGame, playSaved, test, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "title" });
@@ -65,7 +65,7 @@ test("a Hard campaign keeps one save (#248): no Export, and an abandoned station
 
   // The one save is the abandoned station: opening it again doesn't go back.
   await page.reload();
-  await playFromTitle(page, abandoned.mission.name);
+  await playSaved(page, abandoned.mission.name);
   await expect(banner).toBeVisible();
   await expect(banner.locator("#abandoned-backups")).toBeHidden();
 });
@@ -79,10 +79,10 @@ test("games are kept side by side (#355): a new one or an imported one leaves th
   await expect(page.locator("#mission")).toContainText("Third Time");
 
   // All three are listed, and open as they were left.
-  await (await menu(page)).getByRole("button", { name: "Load game…" }).click();
-  const games = page.getByRole("dialog", { name: "Load game" }).locator(".saved-game");
-  await expect(games).toHaveText([/^Third TimeCampaign · /, /^Second WindCampaign · Standard · Chapter 1 · Orbit 1/, /^First LightSandbox · Standard · Orbit 1/]);
-  await games.filter({ hasText: "First Light" }).click();
+  const screen = await openLoadGame(page);
+  await expect(screen.locator(".saved-game")).toHaveText([/^Third TimeCampaign · /, /^Second WindCampaign · Standard · Chapter 1 · Orbit 1/, /^First LightSandbox · Standard · Orbit 1/]);
+  await page.keyboard.press("Escape");
+  await playSaved(page, "First Light");
   await expect(page.locator("#mode-label")).toHaveText("Sandbox");
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
 
@@ -90,7 +90,7 @@ test("games are kept side by side (#355): a new one or an imported one leaves th
   await carryOn(page);
   await expect(page.locator("#mission")).toContainText("First Light");
   await page.reload();
-  await playFromTitle(page, "Second Wind");
+  await playSaved(page, "Second Wind");
   await expect(page.locator("#money")).toHaveText("$100.0M");
 });
 
@@ -110,7 +110,7 @@ test("the game kept before there could be several (#355) is still there, with it
     },
   );
   await page.reload();
-  await playFromTitle(page, left.mission.name);
+  await playSaved(page, left.mission.name);
   await closeBriefing(page);
   const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
   await expect(banner.locator("#abandoned-backups").getByRole("button")).toHaveText(["Start of chapter 1", "Back to orbit 3", "Back to orbit 2"]);
@@ -121,8 +121,7 @@ test("the game kept before there could be several (#355) is still there, with it
   // The same game goes on from there: it isn't another one.
   await carryOn(page);
   await expect(page.locator("#orbit-label")).toHaveText("Orbit 3");
-  await (await menu(page)).getByRole("button", { name: "Load game…" }).click();
-  await expect(page.locator(".saved-game")).toHaveCount(1);
+  await expect((await openLoadGame(page)).locator(".saved-game")).toHaveCount(1);
   expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /autosave|campaign\.(chapters|backups)/.test(k)))).toEqual([]);
 });
 
