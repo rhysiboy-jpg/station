@@ -66,7 +66,3 @@ export function readList(key: string): unknown[] {
   const value = parsed(key);
   return Array.isArray(value) ? value : [];
 }
-
-/** A setting that's on unless it was turned off. */
-export const readOn = (key: string): boolean => readStored(key) !== "off";
-export const writeOn = (key: string, on: boolean): boolean => writeStored(key, on ? "on" : "off");

@@ -3,7 +3,7 @@
 import type { SavedGame } from "./savedGames";
 
 /** A new game is chosen in three steps (#358): "new game", "difficulty" and "mission". */
-export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game";
+export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game" | "settings" | "credits";
 
 /** The screens open, each over the one before; the last one shows. None: the game is being played. */
 export type Screens = readonly Screen[];
@@ -35,7 +35,7 @@ export function escDoes(screens: Screens, play: InPlay): EscDoes {
   return play.tool || play.selection ? "put down" : "nothing";
 }
 
-export type TitleChoice = "continue" | "new game" | "load game";
+export type TitleChoice = "continue" | "new game" | "load game" | "settings" | "credits";
 
 /** What the Title screen offers, the first already chosen, and the game Continue goes on with. */
 export interface TitleOffer {
@@ -50,7 +50,7 @@ export function titleOffer(games: readonly SavedGame[]): TitleOffer {
   const readable = games.filter((game) => !game.unreadable);
   const continues = readable.find((game) => !game.abandoned) ?? null;
   return {
-    choices: [...(continues ? (["continue"] as const) : []), "new game", ...(games.length > 0 ? (["load game"] as const) : [])],
+    choices: [...(continues ? (["continue"] as const) : []), "new game", ...(games.length > 0 ? (["load game"] as const) : []), "settings", "credits"],
     continues,
     pictures: continues ?? readable[0] ?? null,
   };

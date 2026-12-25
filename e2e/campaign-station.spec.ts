@@ -17,7 +17,7 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
-import { clickCell, closeBriefing, expect, importSave, load, newGame, pointAt, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
 
 test.use({ start: "title" });
@@ -896,9 +896,9 @@ test("every figure in the status panel shows in full, however long its line (#30
         return over > 0.5 ? [`${el.id || el.textContent}: ${over.toFixed(0)} px`] : [];
       });
     });
-  for (const look of ["schematic", "illustrated"]) {
-    await page.locator("#look").selectOption(look, { force: true });
-    await expect(page.locator("#view")).toHaveAttribute("data-look", look);
+  for (const look of ["Schematic", "Illustrated"]) {
+    await chooseSettings(page, { Look: look });
+    await expect(page.locator("#view")).toHaveAttribute("data-look", look.toLowerCase());
     expect(await outside(), look).toEqual([]);
   }
 });

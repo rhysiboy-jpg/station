@@ -40,20 +40,20 @@ describe("what the Title screen offers (#356)", () => {
   const game = (id: string, more: Partial<SavedGame> = {}): SavedGame => ({ id, playedAt: 1, ...summaryOf(createCampaign(1)), ...more });
 
   it("offers a new game first when there's nothing to go on with, and nothing that isn't there", () => {
-    expect(titleOffer([])).toEqual({ choices: ["new game"], continues: null, pictures: null });
+    expect(titleOffer([])).toEqual({ choices: ["new game", "settings", "credits"], continues: null, pictures: null });
   });
 
   it("puts Continue first, with the latest game", () => {
     const [latest, older] = [game("latest"), game("older")];
-    expect(titleOffer([latest, older])).toEqual({ choices: ["continue", "new game", "load game"], continues: latest, pictures: latest });
+    expect(titleOffer([latest, older])).toEqual({ choices: ["continue", "new game", "load game", "settings", "credits"], continues: latest, pictures: latest });
   });
 
   it("skips abandoned games and any that can't be read, which Load still has", () => {
     const [lost, broken, running] = [game("lost", { abandoned: true }), game("broken", { unreadable: true }), game("running")];
-    expect(titleOffer([lost, broken, running])).toMatchObject({ choices: ["continue", "new game", "load game"], continues: running, pictures: running });
+    expect(titleOffer([lost, broken, running])).toMatchObject({ choices: ["continue", "new game", "load game", "settings", "credits"], continues: running, pictures: running });
     // Nothing running: the player's own station is still the picture, if it can be read.
-    expect(titleOffer([broken, lost])).toEqual({ choices: ["new game", "load game"], continues: null, pictures: lost });
-    expect(titleOffer([broken])).toEqual({ choices: ["new game", "load game"], continues: null, pictures: null });
+    expect(titleOffer([broken, lost])).toEqual({ choices: ["new game", "load game", "settings", "credits"], continues: null, pictures: lost });
+    expect(titleOffer([broken])).toEqual({ choices: ["new game", "load game", "settings", "credits"], continues: null, pictures: null });
   });
 });
 

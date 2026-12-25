@@ -11,7 +11,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { clickCell, closeBriefing, expect, importSave, load, menu, newGame, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, test, win } from "./helpers";
 import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play, scrubbedIn } from "./scenarios";
 
 test.use({ start: "title" });
@@ -231,7 +231,7 @@ test("in a campaign, a decision pop-up pauses the game, and the earlier speed re
 
 test("in a campaign, with Pause for decisions off, a decision pop-up leaves the game running", async ({ page }) => {
   await load(page, cargoArrivingSoon(), "soon.json");
-  await (await menu(page)).locator("#pause-decisions").uncheck();
+  await chooseSettings(page, { "Pause for decisions": "Off" });
   await page.locator('[data-speed="3"]').click();
   await expect(page.getByRole("dialog", { name: "Dock the cargo ship" })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator('[data-speed="3"]')).toHaveAttribute("aria-pressed", "true");
@@ -240,7 +240,7 @@ test("in a campaign, with Pause for decisions off, a decision pop-up leaves the 
 test("Skip to next (#205): from a quiet station it runs ahead to the next arrival, then back to the speed it was at", async ({ page }) => {
   // The cargo ship is 900 ticks out: a minute and a half at 1×.
   await load(page, cargoArrivingIn(900), "skip.json");
-  await (await menu(page)).locator("#pause-decisions").uncheck();
+  await chooseSettings(page, { "Pause for decisions": "Off" });
   await page.locator('[data-speed="1"]').click();
   await page.keyboard.press("n");
   await expect(page.locator("#skip-next")).toHaveAttribute("aria-pressed", "true");

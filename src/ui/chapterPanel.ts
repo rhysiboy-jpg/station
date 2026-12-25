@@ -1,14 +1,14 @@
 // The campaign's chapter: its milestones in the build panel, mission
 // control's briefing (shown once when a chapter opens, and reopenable), and
 // the chapter's guided first steps, which reuse the tour's card and follow the
-// Show hints setting. Which briefings and steps have been seen is a
+// Hints setting. Which briefings and steps have been seen is a
 // per-browser convenience, keyed by campaign seed and chapter.
 import { CHAPTERS, guideProgress, type AmbitionProgress, type EraReport, type GuideStep, type Station, stationReadings } from "../sim";
 import { readRecord, writeStored } from "./browserStore";
 import { recordRows } from "./campaignComplete";
-import { hintsEnabled } from "./hints";
 import { showMission } from "./missionPatch";
 import { patch } from "./patch";
+import { HINTS, isOn } from "./settings";
 
 const SEEN_KEY = "orbitwright.briefings";
 const GUIDE_KEY = "orbitwright.guide";
@@ -63,7 +63,7 @@ function freePlayHtml(station: Station, ambitions: AmbitionProgress[], eras: Era
 
 /** The guided step showing now (#191): none with hints off, the guide skipped, its steps done, or waiting for its event. */
 export function currentGuideStep(station: Station): GuideStep | null {
-  if (!station.campaign || !hintsEnabled() || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
+  if (!station.campaign || !isOn(HINTS) || read(GUIDE_KEY)[guideKey(station)] === "done") return null;
   const { steps, step, waiting } = guideAt(station);
   return waiting ? null : (steps[step] ?? null);
 }
@@ -151,7 +151,7 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
       const left = c.milestones.filter((m) => !m.met);
       const met = c.milestones.length - left.length;
       const show =
-        !complete && hintsEnabled() && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden;
+        !complete && isOn(HINTS) && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden;
       card.hidden = !show;
       if (show) {
         // A step waiting for its event (#217) leaves the card showing what's left of the chapter.

@@ -350,9 +350,9 @@ function mapsAt(detail: EarthDetail) {
   ];
 }
 
-/** Lets go of these pictures, but not any that this level uses. */
-function letGo(pictures: string[], using: EarthDetail | null): void {
-  const kept = using ? mapsAt(using).map((m) => m.src) : [];
+/** Lets go of these pictures, but not any that these levels use: High and Low share two. */
+function letGo(pictures: string[], ...using: (EarthDetail | null)[]): void {
+  const kept = using.flatMap((detail) => (detail ? mapsAt(detail).map((m) => m.src) : []));
   for (const src of pictures) if (!kept.includes(src) && Assets.cache.has(src)) void Assets.unload(src);
 }
 
@@ -431,8 +431,8 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
     wanted = detail;
     const pictures = await Promise.all(mapsAt(detail).map(async (map) => ({ ...map, texture: await picture(map.from) })));
     const mine = pictures.filter((p) => p.texture).map((p) => p.src);
-    // The player has changed the setting again since.
-    if (wanted !== detail) return letGo(mine, showing);
+    // The player has changed the setting since: what's on the globe stays, and so does what's now being waited for.
+    if (wanted !== detail) return letGo(mine, showing, wanted);
     for (const { slot, without, texture } of pictures) {
       if (texture) {
         texture.source.addressMode = "repeat";

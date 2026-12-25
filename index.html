@@ -42,30 +42,7 @@
         </div>
         <h2>Settings</h2>
         <div class="list">
-          <label class="setting" title="Illustrated: Earth behind the station, and the grid only while building. Schematic: the plain grid, always.">
-            Look
-            <select id="look">
-              <option value="illustrated">Illustrated</option>
-              <option value="schematic">Schematic</option>
-            </select>
-          </label>
-          <label class="setting" title="High: Earth drawn at your screen's full sharpness. Low: at half size, for slower graphics.">
-            Earth detail
-            <select id="earth-detail">
-              <option value="high">High</option>
-              <option value="low">Low</option>
-            </select>
-          </label>
-          <p class="credit">Earth imagery: NASA Blue Marble and Black Marble. Clouds: Solar System Scope, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, adapted. Stars: the Yale Bright Star Catalogue.</p>
-          <label class="toggle" title="Every module's name on the station, when zoomed in far enough to read it. Off: a name shows when you point at a module or select it.">
-            <input type="checkbox" id="show-names" /> Always show names
-          </label>
-          <label class="toggle" title="Popups that explain why something can't be done. The message bar still says why when they're off.">
-            <input type="checkbox" id="show-hints" checked /> Show hints
-          </label>
-          <label class="toggle campaign-only" title="A pop-up that needs a choice (docking, crew) pauses the game; the earlier speed returns after you choose.">
-            <input type="checkbox" id="pause-decisions" checked /> Pause for decisions
-          </label>
+          <button type="button" id="open-settings">Settings…</button>
           <button type="button" id="edit-patch" title="Change the mission's name and its patch.">Mission patch…</button>
           <button type="button" id="restart-tour" class="sandbox-only">Restart the tour</button>
         </div>
@@ -380,6 +357,30 @@
             <button type="submit" class="screen-button primary">Load</button>
           </div>
         </form>
+      </section>
+      <section class="screen full-screen" data-screen="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+        <div class="screen-form">
+          <h1 id="settings-title">Settings</h1>
+          <div class="screen-body settings-groups" id="settings-groups"></div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+          </div>
+        </div>
+      </section>
+      <section class="screen full-screen" data-screen="credits" role="dialog" aria-modal="true" aria-labelledby="credits-title" hidden>
+        <div class="screen-form">
+          <h1 id="credits-title">Credits</h1>
+          <dl class="screen-body credits">
+            <div><dt>Earth</dt><dd>Blue Marble and Black Marble imagery by NASA. Public domain.</dd></div>
+            <div><dt>Clouds</dt><dd>Cloud map by Solar System Scope, based on NASA imagery and adapted for the game. <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></dd></div>
+            <div><dt>Stars</dt><dd>The Yale Bright Star Catalogue, 5th revised edition, by Dorrit Hoffleit and Wayne H. Warren Jr., from public-domain data.</dd></div>
+            <div><dt>Lettering</dt><dd>Chakra Petch, © 2018 The Chakra Petch Project Authors. <a id="font-licence" target="_blank" rel="noopener">SIL Open Font License</a></dd></div>
+            <div><dt>Drawing</dt><dd>PixiJS and Three.js, by their authors. <a href="https://opensource.org/license/mit" target="_blank" rel="noopener">MIT License</a></dd></div>
+          </dl>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back data-first>Back</button>
+          </div>
+        </div>
       </section>
     </div>
     <!-- Dialogs over any of it (#357): a question before something is lost, and the mission's name and patch. -->

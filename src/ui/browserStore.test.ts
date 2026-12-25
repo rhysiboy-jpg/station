@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgetStored, readList, readOn, readRecord, readStored, store, storedKeys, writeOn, writeStored } from "./browserStore";
+import { forgetStored, readList, readRecord, readStored, store, storedKeys, writeStored } from "./browserStore";
 
 /** A browser storage holding these values. */
 function storage(kept: Record<string, string> = {}) {
@@ -38,7 +38,6 @@ describe("this browser's storage", () => {
     expect(writeStored("a", "1")).toBe(false);
     expect(() => forgetStored("a")).not.toThrow();
     expect(readRecord("a")).toEqual({});
-    expect(readOn("a")).toBe(true);
     expect(store("a", "1")).toBe("blocked");
     expect(storedKeys()).toEqual([]);
   });
@@ -68,12 +67,5 @@ describe("this browser's storage", () => {
     }
     expect(readRecord("list")).toEqual({});
     expect(readList("record")).toEqual([]);
-  });
-
-  it("has a setting on unless it was turned off", () => {
-    storage();
-    expect(readOn("s")).toBe(true);
-    writeOn("s", false);
-    expect(readOn("s")).toBe(false);
   });
 });

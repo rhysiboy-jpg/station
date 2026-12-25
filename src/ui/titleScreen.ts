@@ -30,7 +30,7 @@ export function readTitle(): { offer: TitleOffer; station: Station | null } {
 const continueItem = (game: SavedGame): string =>
   `<button type="button" class="menu-item" data-play="${esc(game.id)}"><span class="patch" aria-hidden="true">${patchSvg(game.mission)}</span>` +
   `<span>Continue<small>${esc(game.mission.name)} · ${game.campaign ? "Campaign" : "Sandbox"} · Orbit ${game.orbit}</small></span></button>`;
-const ITEMS: Record<Exclude<TitleChoice, "continue">, string> = { "new game": "New game", "load game": "Load game" };
+const ITEMS: Record<Exclude<TitleChoice, "continue">, string> = { "new game": "New game", "load game": "Load game", settings: "Settings", credits: "Credits" };
 
 /** Fills the screen with what it offers. */
 export function fillTitle({ choices, continues }: TitleOffer): void {

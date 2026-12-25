@@ -11,6 +11,10 @@ export const missionScreen = (page: Page): Locator => page.getByRole("dialog", {
 /** The Load game screen. */
 export const loadGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Load game" });
 
+/** The Settings and Credits screens (#359). */
+export const settingsScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Settings" });
+export const creditsScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Credits" });
+
 /** Opens the station menu (#196), with New game, Export, Import and the settings, and returns it. */
 export async function menu(page: Page): Promise<Locator> {
   const details = page.locator("#station-menu");
@@ -81,5 +85,24 @@ export async function playSaved(page: Page, name: string): Promise<void> {
   const screen = await openLoadGame(page);
   await screen.getByRole("radio", { name: new RegExp(`^${name}`) }).check();
   await screen.getByRole("button", { name: "Load", exact: true }).click();
+  await expect(screen).toBeHidden();
+}
+
+/** Opens Settings, from the title or over the game being played. */
+export async function openSettings(page: Page): Promise<Locator> {
+  if (await atTitle(page)) await title(page).getByRole("button", { name: "Settings" }).click();
+  else await (await menu(page)).getByRole("button", { name: "Settings…" }).click();
+  await expect(settingsScreen(page)).toBeVisible();
+  return settingsScreen(page);
+}
+
+/** A setting's choice, by their names on the Settings screen. */
+export const setting = (page: Page, name: string, choice: string): Locator => settingsScreen(page).getByRole("radiogroup", { name, exact: true }).getByRole("radio", { name: choice, exact: true });
+
+/** Chooses settings by their names on the screen, `{ Look: "Schematic" }`, and goes back to where they were opened from. */
+export async function chooseSettings(page: Page, choices: Record<string, string>): Promise<void> {
+  const screen = await openSettings(page);
+  for (const [name, choice] of Object.entries(choices)) await setting(page, name, choice).check();
+  await screen.getByRole("button", { name: "Back" }).click();
   await expect(screen).toBeHidden();
 }

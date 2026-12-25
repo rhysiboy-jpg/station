@@ -49,7 +49,7 @@ import { renderEconomy } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
-import { bindTimeControls, pauseSettingOn, setPauseSetting } from "./ui/timeControls";
+import { bindTimeControls } from "./ui/timeControls";
 import { bindDockPopup } from "./ui/dockPopup";
 import { bindCrewPopup } from "./ui/crewPopup";
 import { bindAttitudePopup } from "./ui/attitudePopup";
@@ -59,8 +59,9 @@ import { bindShelterPopup } from "./ui/shelterPopup";
 import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
 import { bindSystems } from "./ui/systems";
-import { hideHint, hintsEnabled, NEXT_STEP, setHintsEnabled, showHint, type HintAnchor } from "./ui/hints";
-import { earthDetailSetting, lookSetting, namesSetting, setEarthDetailSetting, setLookSetting, setNamesSetting, type EarthDetail, type Look } from "./ui/look";
+import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
+import { EARTH_DETAIL, HINTS, isOn, LOOK, NAMES, PAUSE_FOR_DECISIONS, settingNow } from "./ui/settings";
+import { bindSettings } from "./ui/settingsScreen";
 import { backdropOf } from "./view/backdrop";
 import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
@@ -109,6 +110,7 @@ import { gestures, type PointerInput } from "./ui/gestures";
 import { palette } from "./view/palette";
 import { esc } from "./ui/html";
 import { orbitsLong } from "./ui/words";
+import fontLicence from "./assets/fonts/OFL.txt?url";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 const reducedMotion = (): boolean => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
@@ -216,10 +218,10 @@ document.addEventListener("pointerover", (e) => {
   }
 });
 let overlay: OverlayKind | null = null;
-/** The Look settings (#267): how the game is drawn, and whether names always show (#330). */
-let look: Look = lookSetting();
-let showNames = namesSetting();
-let earthDetail: EarthDetail = earthDetailSetting();
+/** The settings the view is drawn by, as they are now (#267). */
+let look = settingNow(LOOK);
+let showNames = isOn(NAMES);
+let earthDetail = settingNow(EARTH_DETAIL);
 /** Whether any overlay has been shown this visit (the tour asks for one). */
 let usedOverlay = false;
 /** The map's camera: pans, zooms (kept across a reload) and fits the station (#229). */
@@ -1064,11 +1066,12 @@ function bindButtons(): void {
   document.getElementById("load-station")?.addEventListener("click", async () => {
     if (await quitToTitle()) menus.open("load game");
   });
+  document.getElementById("open-settings")?.addEventListener("click", () => menus.open("settings"));
   document.getElementById("edit-patch")?.addEventListener("click", () => void editMission());
   // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
   const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
   stationMenu.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("#new-station, #load-station, #export-station, #import-station, #restart-tour, #edit-patch")) stationMenu.open = false;
+    if ((e.target as Element).closest("#new-station, #load-station, #export-station, #import-station, #restart-tour, #edit-patch, #open-settings")) stationMenu.open = false;
   });
   document.addEventListener("pointerdown", (e) => {
     if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
@@ -1266,7 +1269,7 @@ const crewPopup = bindCrewPopup({
 });
 const attitudePopup = bindAttitudePopup({
   current: () => station,
-  pause: () => time.popupOpened("attitude", pauseSettingOn()),
+  pause: () => time.popupOpened("attitude", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("attitude"),
   choose: (attitude) => {
     const first = station.campaign?.attitude === undefined;
@@ -1277,7 +1280,7 @@ const attitudePopup = bindAttitudePopup({
 });
 const rolesPopup = bindRolesPopup({
   waiting: () => shelterPopup.isOpen(),
-  pause: () => time.popupOpened("roles", pauseSettingOn()),
+  pause: () => time.popupOpened("roles", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("roles"),
   choose: (scientists) => {
     if (!run({ type: "set-roles", scientists })) return false;
@@ -1286,7 +1289,7 @@ const rolesPopup = bindRolesPopup({
   },
 });
 const completeScreen = bindCampaignComplete({
-  pause: () => time.popupOpened("complete", pauseSettingOn()),
+  pause: () => time.popupOpened("complete", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("complete"),
   carryOn: () => {
     if (!run({ type: "carry-on" })) return false;
@@ -1295,7 +1298,7 @@ const completeScreen = bindCampaignComplete({
   },
 });
 const shelterPopup = bindShelterPopup({
-  pause: () => time.popupOpened("shelter", pauseSettingOn()),
+  pause: () => time.popupOpened("shelter", isOn(PAUSE_FOR_DECISIONS)),
   resume: () => time.popupClosed("shelter"),
   shelter: () => {
     if (!run({ type: "shelter" })) return false;
@@ -1373,6 +1376,14 @@ const cameraMode = bindCameraMode({
   say,
 });
 const saves = bindSaveControls({ current: () => station, game: () => gameId, say, sayTrouble });
+const settings = bindSettings(() => {
+  look = settingNow(LOOK);
+  showNames = isOn(NAMES);
+  earthDetail = settingNow(EARTH_DETAIL);
+  if (!isOn(HINTS)) hideHint();
+  dirty = true;
+});
+(document.getElementById("font-licence") as HTMLAnchorElement).href = fontLicence;
 const newGame = bindNewGame({ launch, picture, open: (screen) => menus.open(screen) });
 const loadScreen = bindLoadScreen({
   play: (id, next) => play(next, id),
@@ -1388,6 +1399,8 @@ const menus = bindMenus({
       pictured = last ?? (readyMade ??= readyMadeStation());
     },
     ...newGame,
+    settings,
+    credits: () => undefined,
     "load game": loadScreen.fill,
   },
   // Time waits while one is open.
@@ -1438,41 +1451,6 @@ const tour = createTour();
 document.getElementById("restart-tour")?.addEventListener("click", () => {
   tour.restart();
   dirty = true;
-});
-
-const pauseSetting = document.getElementById("pause-decisions") as HTMLInputElement;
-pauseSetting.checked = pauseSettingOn();
-pauseSetting.addEventListener("change", () => setPauseSetting(pauseSetting.checked));
-
-const lookChoice = document.getElementById("look") as HTMLSelectElement;
-lookChoice.value = look;
-lookChoice.addEventListener("change", () => {
-  look = lookChoice.value === "schematic" ? "schematic" : "illustrated";
-  setLookSetting(look);
-  dirty = true;
-});
-
-const earthDetailChoice = document.getElementById("earth-detail") as HTMLSelectElement;
-earthDetailChoice.value = earthDetail;
-earthDetailChoice.addEventListener("change", () => {
-  earthDetail = earthDetailChoice.value === "low" ? "low" : "high";
-  setEarthDetailSetting(earthDetail);
-  dirty = true;
-});
-
-const namesChoice = document.getElementById("show-names") as HTMLInputElement;
-namesChoice.checked = showNames;
-namesChoice.addEventListener("change", () => {
-  showNames = namesChoice.checked;
-  setNamesSetting(showNames);
-  dirty = true;
-});
-
-const showHints = document.getElementById("show-hints") as HTMLInputElement;
-showHints.checked = hintsEnabled();
-showHints.addEventListener("change", () => {
-  setHintsEnabled(showHints.checked);
-  if (!showHints.checked) hideHint();
 });
 
 time.setSpeed(1);

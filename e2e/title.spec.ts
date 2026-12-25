@@ -13,7 +13,7 @@ const abandoned: Station = { ...named(createCampaign(4), "Lost Cause"), abandone
 const choices = (page: Page) => title(page).getByRole("navigation", { name: "Main menu" }).getByRole("button");
 
 test("a first visit offers a new game, over a station to look forward to, with nothing of the game's own showing", async ({ page }) => {
-  await expect(choices(page)).toHaveText(["New game"]);
+  await expect(choices(page)).toHaveText(["New game", "Settings", "Credits"]);
   await expect(choices(page).first()).toBeFocused();
   await expect(page.locator("#view")).toHaveAttribute("data-portrait", /./);
   for (const panel of ["#panel", ".right-column", ".bottom-bar", "#tour"]) await expect(page.locator(panel)).toBeHidden();
@@ -24,7 +24,7 @@ test("a first visit offers a new game, over a station to look forward to, with n
 
 test("it opens on Continue, already chosen: one press plays on from where the game was left", async ({ page }) => {
   await withGames(page, running, createStation());
-  await expect(choices(page)).toHaveText(["ContinueLong Haul · Campaign · Orbit 4", "New game", "Load game"]);
+  await expect(choices(page)).toHaveText(["ContinueLong Haul · Campaign · Orbit 4", "New game", "Load game", "Settings", "Credits"]);
   await expect(choices(page).first()).toBeFocused();
   await expect(page.locator("#view")).toHaveAttribute("data-portrait", "Long Haul");
   // No time passes at the title, and nothing is saved.
@@ -66,7 +66,7 @@ test("Continue passes over an abandoned game, which can still be loaded", async 
 
   // With nothing else to carry on, a new game comes first.
   await withGames(page, abandoned);
-  await expect(choices(page)).toHaveText(["New game", "Load game"]);
+  await expect(choices(page)).toHaveText(["New game", "Load game", "Settings", "Credits"]);
   await expect(choices(page).first()).toBeFocused();
   await playSaved(page, "Lost Cause");
   await expect(page.getByRole("alertdialog", { name: "Station abandoned" })).toBeVisible();
@@ -98,17 +98,17 @@ test("Earth drifts by behind the station, which holds still; with reduced motion
 
 test("the keyboard alone goes round the screens, and Back goes to the choice it came from", async ({ page }) => {
   await withGames(page, running, abandoned);
-  const [carryOn, newOne, load] = [choices(page).nth(0), choices(page).nth(1), choices(page).nth(2)];
+  const [carryOn, newOne, load, last] = [choices(page).nth(0), choices(page).nth(1), choices(page).nth(2), choices(page).last()];
   await expect(carryOn).toHaveClass(/chosen/);
   await page.keyboard.press("ArrowDown");
   await expect(newOne).toBeFocused();
   await expect(newOne).toHaveClass(/chosen/);
   await expect(carryOn).not.toHaveClass(/chosen/);
   await page.keyboard.press("End");
-  await expect(load).toBeFocused();
+  await expect(last).toBeFocused();
   await page.keyboard.press("ArrowDown");
   await expect(carryOn).toBeFocused();
-  await page.keyboard.press("ArrowUp");
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await expect(loadGameScreen(page).getByRole("radio").first()).toBeFocused();
   await page.keyboard.press("Escape");
@@ -153,7 +153,7 @@ for (const [width, height] of [
       }),
     }));
     expect(boxes.scrolls).toBe(false);
-    expect(boxes.parts).toHaveLength(5);
+    expect(boxes.parts).toHaveLength(7);
     boxes.parts.forEach((box, i) => {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(width * 0.6);

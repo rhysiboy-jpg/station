@@ -223,7 +223,7 @@ test("starting a sandbox closes a campaign's waiting crew pop-up", async ({ page
   await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
 });
 
-test("the station menu folds the panel's New game, Export, Import and settings away until opened (#196)", async ({ page }) => {
+test("the station menu folds the panel's New game, Export and Import away until opened (#196)", async ({ page }) => {
   await load(page, newCrewDocked(), "menu.json");
   const details = page.locator("#station-menu");
   await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
@@ -238,11 +238,10 @@ test("the station menu folds the panel's New game, Export, Import and settings a
   const chooser = page.waitForEvent("filechooser");
   await (await menu(page)).getByRole("button", { name: "Import" }).click();
   await chooser;
-  // The settings are there, and a click elsewhere folds it away.
-  await expect((await menu(page)).getByLabel("Show hints")).toBeChecked();
-  await expect(details.getByLabel("Pause for decisions")).toBeChecked();
+  // A click elsewhere folds it away.
+  await menu(page);
   await page.mouse.click(700, 300);
-  await expect(details.getByLabel("Show hints")).toBeHidden();
+  await expect(details.getByRole("button", { name: "Export" })).toBeHidden();
 });
 
 test("another station starts clean: no overlay left on, and a crew Decision put off with Later asks again (#225)", async ({ page }) => {
