@@ -275,11 +275,12 @@ test("if its files can't be downloaded, the player is told and the game carries 
   await page.route(/cameraView.*\.js/, (route) => route.abort());
   await page.locator('[data-speed="3"]').click();
   await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
-  await expect(page.locator("#message")).toContainText("Camera mode couldn't be downloaded");
+  await expect(page.locator("#message")).toContainText("Camera mode couldn't be downloaded. Check your connection, then reload the page.");
   await expect(camera(page)).toBeHidden();
   await pressed(page, 3);
-  // Back online, it opens.
+  // Back online, it opens once the page has reloaded: until then some browsers don't ask for it again.
   await page.unroute(/cameraView.*\.js/);
+  await page.reload();
   await open(page);
 });
 

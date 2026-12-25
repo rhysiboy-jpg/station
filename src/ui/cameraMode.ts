@@ -261,7 +261,8 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
       ({ openCameraView } = await import("../view/cameraView"));
     } catch (error) {
       console.error(error);
-      return giveUp("Camera mode couldn't be downloaded. Check your connection, then try again.");
+      // Not "try again": some browsers never ask twice for code that didn't come until the page reloads (Chrome 153, for one).
+      return giveUp("Camera mode couldn't be downloaded. Check your connection, then reload the page.");
     }
     if (open !== mine) return;
     try {
