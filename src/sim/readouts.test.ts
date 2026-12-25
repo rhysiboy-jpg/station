@@ -51,7 +51,7 @@ describe("time to shed", () => {
 
 describe("module waits", () => {
   it("reports docking, then the hook-up, as progress from 0 to 1", () => {
-    const docking = accepted(applyCommand(waiting("lab"), { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 0 }));
+    const docking = accepted(applyCommand(waiting("lab"), { type: "dock", arrivalId: 1, position: { x: 0, y: 6 }, rotation: 0 }));
     const half = advance(docking, DOCKING_TICKS / 2);
     const lab = half.modules.find((m) => m.type === "lab")?.id;
 

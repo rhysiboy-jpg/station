@@ -224,7 +224,7 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
   await expect(page.locator('#toolbar [data-window="launches"] .tool-badge')).toHaveClass(/alert/);
   await expect(page.locator("#ticker-text")).toContainText("arrived");
   await page.locator("#notices").getByRole("button", { name: "Dock…" }).click();
-  await clickCell(page, 1, 7);
+  await clickCell(page, 0, 7);
   await expect(page.locator("#message")).toContainText("is docking");
 });
 
@@ -405,7 +405,7 @@ test("the inspector of a module with a hidden leak offers Find leak (#156)", asy
   const leaking = withLeak(createCampaign(1), 4, "small");
   await load(page, leaking, "hidden-leak.json");
   await page.locator('[data-speed="0"]').click();
-  await clickCell(page, 1, 4);
+  await clickCell(page, 0, 4);
   await page.locator("#inspector").getByRole("button", { name: "Find leak" }).click();
   await expect(page.locator("#inspector")).toContainText("Crew are queued to search it.");
 });
@@ -415,7 +415,7 @@ test("once found, Patch says why it can't go ahead without spare parts (#156)", 
   const found: Station = { ...leaking, leaks: leaking.leaks.map((l) => ({ ...l, found: true })) };
   await load(page, found, "found-leak.json");
   await page.locator('[data-speed="0"]').click();
-  await clickCell(page, 1, 4);
+  await clickCell(page, 0, 4);
   const patch = page.locator("#inspector").getByRole("button", { name: "Patch" });
   await expect(patch).toHaveAttribute("data-why", /takes 20 kg of spare parts, and the hold has 0 kg/);
   await expect(page.locator("#inspector")).toContainText("A small leak is here.");
@@ -562,7 +562,7 @@ test("from chapter 4, the inspector shows wear with Service, and Jobs lists what
   await expect(jobs.locator(".job.due")).toContainText("Oxygen generator / CO2 scrubber in the life support module · wear 80%");
 
   // The inspector shows its wear; Service queues the job.
-  await clickCell(page, 1, 4);
+  await clickCell(page, 0, 4);
   const inspector = page.locator("#inspector");
   await expect(inspector).toContainText("Wear 80%: due for service");
   await inspector.locator('[data-service="4:s0"]').click();
@@ -618,7 +618,7 @@ test("a burnt-out module shows in the inspector, and Refit queues the crew work 
   };
   await load(page, burnt, "burnt.json");
 
-  await clickCell(page, 1, 4);
+  await clickCell(page, 0, 4);
   const inspector = page.locator("#inspector");
   await expect(inspector.locator("[data-burnt-out]")).toContainText("A refit takes 40 kg of spare parts (50 kg in the hold)");
   await inspector.getByRole("button", { name: "Refit" }).click();
@@ -669,7 +669,7 @@ test("chapter 4 opens with its briefing and a first fire that pauses the game; a
   await importSave(page, before, "worn.json");
   await page.locator('[data-speed="10"]').click();
   await expect(page.locator('[data-speed="1"]')).toHaveAttribute("aria-pressed", "true", { timeout: 30_000 });
-  await clickCell(page, 1, 4);
+  await clickCell(page, 0, 4);
   const inspector = page.locator("#inspector");
   await expect(inspector.locator('[data-repair="4:1"]')).toBeVisible();
   await expect(inspector.locator('[data-service="4:s1"]')).toBeVisible();
@@ -817,7 +817,7 @@ test("at 1440×900 the module inspector fits the window and scrolls to its last 
   await page.waitForTimeout(600);
   await expect(page.locator("#readout")).toBeHidden();
   // Another module still gets one.
-  await pointAt(page, 1, 4);
+  await pointAt(page, 0, 4);
   await expect(page.locator("#readout")).toBeVisible();
 });
 
@@ -1069,10 +1069,10 @@ test("in chapter 6, the inspector shows a Greenhouse's crop and its built-in gro
   const c = start.campaign as NonNullable<Station["campaign"]>;
   // A Greenhouse below the life support module, its first crop a quarter grown.
   const id = start.nextModuleId;
-  const greenhouse = newModule(id, { type: "greenhouse", position: { x: 1, y: 6 }, rotation: 0 });
+  const greenhouse = newModule(id, { type: "greenhouse", position: { x: 0, y: 6 }, rotation: 0 });
   const station: Station = { ...start, nextModuleId: id + 1, modules: [...start.modules, greenhouse], campaign: { ...c, chapter: 6, fatigueSince: 0, crops: { [id]: { grown: TICKS_PER_ORBIT, dry: 0 } } } };
   await load(page, station, "greenhouse.json");
-  await clickCell(page, 1, 6);
+  await clickCell(page, 0, 6);
   await expect(page.locator("#inspector h2")).toHaveText("Greenhouse");
   await expect(page.locator("#inspector [data-crop]")).toContainText("first food in 3 orbits");
   await expect(page.locator("#inspector")).toContainText("Grow lights");
@@ -1096,11 +1096,11 @@ test("in chapter 6, the inspector shows a Workshop at work, and queues an exting
   const c = start.campaign as NonNullable<Station["campaign"]>;
   // A Workshop below the life support module with a crew member from the habitat, ore and spare parts in the hold.
   const id = start.nextModuleId;
-  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 };
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 0, y: 6 }, rotation: 0 }), crew: 1 };
   const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m));
   const station: Station = { ...start, nextModuleId: id + 1, modules: [...modules, shop], campaign: { ...c, chapter: 6, fatigueSince: 0, cargo: { ...c.cargo, ore: 40, spares: 12 } } };
   await load(page, station, "workshop.json");
-  await clickCell(page, 1, 6);
+  await clickCell(page, 0, 6);
   await expect(page.locator("#inspector h2")).toHaveText("Workshop");
   await expect(page.locator("#inspector [data-workshop]")).toContainText("Making spare parts: 5 kg an orbit");
   await expect(page.locator("#inspector")).toContainText("40 kg in the hold");
@@ -1113,12 +1113,12 @@ test("in chapter 6, a Control centre lets a Workshop run at Boost, set in its in
   const c = start.campaign as NonNullable<Station["campaign"]>;
   // A Workshop below the life support module, and a Control centre below the Workshop.
   const id = start.nextModuleId;
-  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 };
-  const centre = newModule(id + 1, { type: "control-centre", position: { x: 2, y: 8 }, rotation: 0 });
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 0, y: 6 }, rotation: 0 }), crew: 1 };
+  const centre = newModule(id + 1, { type: "control-centre", position: { x: 0, y: 8 }, rotation: 0 });
   const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, crew: m.crew - 1 } : m));
   const station: Station = { ...start, nextModuleId: id + 2, modules: [...modules, shop, centre], campaign: { ...c, chapter: 6, fatigueSince: 0, cargo: { ...c.cargo, ore: 40 } } };
   await load(page, station, "control.json");
-  await clickCell(page, 1, 6);
+  await clickCell(page, 0, 6);
   await expect(page.locator("#inspector h2")).toHaveText("Workshop");
   await expect(page.locator("#inspector [data-mode-line]")).toContainText("Running at Normal");
   await page.locator('#inspector [data-mode="boost"]').click();
@@ -1249,9 +1249,9 @@ test("in Free play, a Spaceport joins above the truss, and Research offers it (#
   const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [], freePlayOrbits: 56 };
   const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras: { next: { id: "launch-boom" as const, at: 400 * TICKS_PER_ORBIT }, drawn: 1 } };
   // The Spaceport's south port on the truss's north port.
-  const port = { id: 10, type: "spaceport" as const, position: { x: -1, y: -5 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 };
+  const port = { id: 10, type: "spaceport" as const, position: { x: 0, y: -5 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 };
   await load(page, { ...start, tick, modules: [...start.modules, port], nextModuleId: 11, campaign: { ...c, chapter: 6, money: 500, complete, late } }, "spaceport.json");
-  await clickCell(page, -1, -5);
+  await clickCell(page, 0, -5);
   await expect(page.locator("#inspector h2")).toHaveText("Spaceport");
   const research = await win(page, "development");
   await expect(research).toContainText("Spaceport");

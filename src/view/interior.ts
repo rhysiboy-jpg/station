@@ -6,7 +6,7 @@
 // (0, 0) the hull's top-left corner), so a turned module turns its fittings with
 // it and they never stand in its doorways. The drawing and the crew's places
 // both read it, so nobody stands on the furniture. Pure: no Pixi.
-import { MODULE_TYPES, type ModuleTypeId, type Placement, type Side } from "../sim";
+import { MODULE_TYPES, portListOf, type ModuleTypeId, type Placement, type Side } from "../sim";
 import { CELL, hullBounds, hullInset, WALL, type Point, type Rect } from "./geometry";
 import { moduleLook } from "./moduleLook";
 
@@ -50,10 +50,10 @@ const BADGE_CORNER = 10;
 const meets = (a: Rect, b: Rect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
 /** Each doorway and the way in from it, which nothing hangs in. In a small room only the middle of the way is kept. */
-function waysIn(id: ModuleTypeId): Rect[] {
+function waysIn(id: ModuleTypeId, formerPorts?: true): Rect[] {
   const { w, h } = hullSize(id);
   const deep = Math.min(w, h) > CELL ? 11 : 0;
-  const ways: { side: Side; along: number; half: number; reach: number }[] = MODULE_TYPES[id].ports.flatMap((p) => {
+  const ways: { side: Side; along: number; half: number; reach: number }[] = portListOf({ type: id, ...(formerPorts && { formerPorts }) }).flatMap((p) => {
     const along = (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - hullInset(id);
     return [
       { side: p.side, along, half: 8, reach: WALL + deep },
@@ -67,20 +67,22 @@ function waysIn(id: ModuleTypeId): Rect[] {
   );
 }
 
-const layouts = new Map<ModuleTypeId, Fitting[]>();
+const layouts = new Map<string, Fitting[]>();
 
 /**
  * What stands in a module: its slots first, then what makes it the room it is,
  * each hung on the first stretch of wall with room for it, clear of the
  * doorways and the ways in from them, the badge's corner and the airlock's mark.
+ * One with its former ports (#351) keeps the arrangement that suits them.
  */
-export function fittingsOf(id: ModuleTypeId): Fitting[] {
-  let list = layouts.get(id);
-  if (!list) layouts.set(id, (list = layOut(id)));
+export function fittingsOf(id: ModuleTypeId, formerPorts?: true): Fitting[] {
+  const key = formerPorts ? `${id}:former` : id;
+  let list = layouts.get(key);
+  if (!list) layouts.set(key, (list = layOut(id, formerPorts)));
   return list;
 }
 
-function layOut(id: ModuleTypeId): Fitting[] {
+function layOut(id: ModuleTypeId, formerPorts?: true): Fitting[] {
   const type = MODULE_TYPES[id];
   const { silhouette, details } = moduleLook(id);
   const { w, h } = hullSize(id);
@@ -88,7 +90,7 @@ function layOut(id: ModuleTypeId): Fitting[] {
   const list: Fitting[] = [];
   const inset = silhouette === "expandable" ? WALL + 2 : WALL;
   const mark = airlockMarkSpot(id);
-  const kept: Rect[] = [...waysIn(id), { x: 0, y: 0, w: BADGE_CORNER, h: BADGE_CORNER }, ...(type.airlock ? [{ x: mark.x - 5, y: mark.y - 5, w: 10, h: 10 }] : [])];
+  const kept: Rect[] = [...waysIn(id, formerPorts), { x: 0, y: 0, w: BADGE_CORNER, h: BADGE_CORNER }, ...(type.airlock ? [{ x: mark.x - 5, y: mark.y - 5, w: 10, h: 10 }] : [])];
   /** Hangs something `long` along the wall and `deep` out from it on the first of these walls with room. */
   const hang = (kind: FittingKind, long: number, deep: number, walls: readonly Side[], more: Partial<Fitting> = {}): boolean => {
     for (const wall of walls) {
@@ -180,7 +182,7 @@ export function badgeSpot(placement: Placement): Rect {
   if (moduleLook(id).silhouette === "lattice") return spot({ x: (w - size) / 2, y: (h - size) / 2 });
   const [near, right, bottom] = [-BADGE_OVER, w - size + BADGE_OVER, h - size + BADGE_OVER];
   const mark = airlockMarkSpot(id);
-  const taken: Rect[] = [...fittingsOf(id), ...("airlock" in type && type.airlock ? [{ x: mark.x - 5, y: mark.y - 5, w: 10, h: 10 }] : [])];
+  const taken: Rect[] = [...fittingsOf(id, placement.formerPorts), ...("airlock" in type && type.airlock ? [{ x: mark.x - 5, y: mark.y - 5, w: 10, h: 10 }] : [])];
   const covers = (at: Point) => taken.some((r) => meets({ ...at, w: size, h: size }, r));
   // Clockwise from the top left as placed: each quarter turn moves the corners on by one.
   const corners: Point[] = [{ x: near, y: near }, { x: right, y: near }, { x: right, y: bottom }, { x: near, y: bottom }];
@@ -190,7 +192,7 @@ export function badgeSpot(placement: Placement): Rect {
 
 /** The middle of a slot's rack, in grid space. */
 export function rackCentre(placement: Placement, slot: number): Point {
-  const rack = fittingsOf(placement.type).find((f) => f.slot === slot);
+  const rack = fittingsOf(placement.type, placement.formerPorts).find((f) => f.slot === slot);
   return rack ? toGrid(placement, { x: rack.x + rack.w / 2, y: rack.y + rack.h / 2 }) : toGrid(placement, { x: hullSize(placement.type).w / 2, y: hullSize(placement.type).h / 2 });
 }
 

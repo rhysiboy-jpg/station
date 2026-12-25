@@ -44,9 +44,9 @@ const connection = (connections: ConnectionFlow[], a: number, b: number) =>
  */
 const corridor: Command = { type: "place", module: "corridor", position: { x: 1, y: 0 }, rotation: 90 };
 const truss: Command = { type: "place", module: "truss", position: { x: 4, y: 0 }, rotation: 90 };
-const lab: Command = { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 };
+const lab: Command = { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 };
 const habitat: Command = { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 };
-const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 1, y: 4 }, rotation: 0 };
+const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 0, y: 4 }, rotation: 0 };
 const panels = [hardpoint(3, 0, "solar-panel"), hardpoint(3, 1, "solar-panel")];
 const racks = [0, 1, 2, 3].map((i) => slot(4, i, "lab-rack"));
 
@@ -97,7 +97,7 @@ describe("power through a bottleneck", () => {
       { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 },
       hardpoint(2, 0, "solar-panel"),
       hardpoint(2, 1, "solar-panel"),
-      { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 },
+      { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 },
       ...[0, 1, 2, 3].map((i) => slot(3, i, "lab-rack")),
     );
 

@@ -76,6 +76,7 @@ import {
   type OrbitType,
   type Station,
 } from "./index";
+import { BLOC_IDS, blocOf, blocStanding } from "./blocs";
 
 const report = (station: Station) => {
   const c = campaignOf(station);
@@ -172,14 +173,16 @@ function findPort(station: Station, module: ModuleTypeId): { position: { x: numb
  * A truss of external equipment (#200, #202) docks where most of its hardpoints are free: the first port that fits
  * otherwise faces some of them into the station.
  */
-function trussPort(station: Station): { position: { x: number; y: number }; rotation: Rotation } | null {
+function trussPort(station: Station, reach = (station.campaign?.chapter ?? 1) >= 6 ? 14 : 8): { position: { x: number; y: number }; rotation: Rotation } | null {
   let best: { position: { x: number; y: number }; rotation: Rotation } | null = null;
   let most = -1;
-  const reach = (station.campaign?.chapter ?? 1) >= 6 ? 14 : 8;
   // On Hard, beyond the Workshop once it's in (#244).
   const nearType = station.difficulty === "hard" && station.modules.some((m) => m.type === "workshop") ? "workshop" : "greenhouse";
   const near = (station.campaign?.chapter ?? 1) >= 6 ? station.modules.find((m) => m.type === nearType)?.position : undefined;
-  const keepFor = station.difficulty === "hard" && (station.campaign?.chapter ?? 1) >= 6 && !station.modules.some((m) => m.type === "workshop") ? ("workshop" as const) : undefined;
+  // A truss mustn't take the last port the Greenhouse could join at, nor on Hard (#244), where the cooling truss can
+  // dock before it, the Workshop's.
+  const has = (type: ModuleTypeId) => station.modules.some((m) => m.type === type);
+  const keepFor = !has("greenhouse") ? ("greenhouse" as const) : station.difficulty === "hard" && (station.campaign?.chapter ?? 1) >= 6 && !has("workshop") ? ("workshop" as const) : undefined;
   for (let r = 1; r <= reach; r++) {
     for (let y = -r; y <= r; y++) {
       for (let x = -r; x <= r; x++) {
@@ -188,7 +191,6 @@ function trussPort(station: Station): { position: { x: number; y: number }; rota
           if (!checkPlacement(station, placement).ok) continue;
           const trial = { ...placement, id: -1, slots: [], hardpoints: MODULE_TYPES.truss.hardpoints.map(() => null), crew: 0 };
           const free = hardpointsOf({ ...station, modules: [...station.modules, trial] }, trial).filter((h) => !h.blocked && !h.taken && !h.approach).length;
-          // On Hard (#244) the cooling truss can dock before the Workshop: it mustn't take the Workshop's port.
           if (keepFor && !findPort({ ...station, modules: [...station.modules, trial] }, keepFor)) continue;
           // In chapter 6, as near the Greenhouse as it can, to carry its heat away (#242).
           const score = near ? free * 100 - Math.abs(x - near.x) - Math.abs(y - near.y) : free;
@@ -201,7 +203,8 @@ function trussPort(station: Station): { position: { x: number; y: number }; rota
     }
     if (!near && most === MODULE_TYPES.truss.hardpoints.length) break;
   }
-  return best;
+  // Nowhere near: further out, on the end of another truss.
+  return best ?? (reach < 14 ? trussPort(station, 14) : null);
 }
 
 /** From chapter 5, the index of a reward choice that pays in public interest, if the contract offers one. */
@@ -209,6 +212,23 @@ function interestChoice(station: Station, k: Contract): number | undefined {
   if (report(station).chapter < 5) return undefined;
   const i = k.rewardChoices?.findIndex((r) => r.kind === "interest") ?? -1;
   return i < 0 ? undefined : i;
+}
+
+/**
+ * In Free play (#258) the player goes for Even hand, both blocs trusting the station for 20 orbits: every contract met
+ * for one bloc strains the other's sponsors, so it works for whichever trusts it less, and once both do, only for
+ * sponsors in neither. Outside Free play, and once it's met, the board as it stands.
+ */
+function evenHanded<T extends { contract: Contract }>(station: Station, board: T[]): T[] {
+  const c = station.campaign;
+  if (!c?.complete?.freePlay || ambitionsMet(station).some((a) => a.id === "even-hand")) return board;
+  const trust = BLOC_IDS.map((bloc) => blocStanding(c, bloc));
+  // 1 is Trusted.
+  const least = Math.min(...trust);
+  return board.filter((o) => {
+    const bloc = blocOf(c, o.contract.sponsor);
+    return bloc === null || (least < 1 && blocStanding(c, bloc) === least);
+  });
 }
 
 /** Whether a contract's holds are met right now, and its goals reachable. */
@@ -266,7 +286,7 @@ function decide(station: Station, options = { launches: true }): Station {
 
   // Contracts it can meet.
   // From chapter 5, where interest is the goal and money piles up, it takes public interest where a reward offers the choice.
-  for (const offer of report(s).board) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId, reward: interestChoice(s, offer.contract) });
+  for (const offer of evenHanded(s, report(s).board)) if (canMeet(s, offer.contract)) s = tryRun(s, { type: "accept-contract", offerId: offer.offerId, reward: interestChoice(s, offer.contract) });
 
   // One launch at a time, for the soonest window.
   const window = report(s).windows[0] ?? 0;
@@ -280,7 +300,7 @@ function decide(station: Station, options = { launches: true }): Station {
       tryRun(s, { type: "order-launch", vehicle, window, manifest });
     // Geostationary (#245): radiators shed four fifths, so cooling comes first whenever a loop runs near its
     // capacity: radiators for free hardpoints, or a truss of them when there are none.
-    const hot = s.orbit === "GEO" && stationReadings(s).heat.networks.some((n) => n.load > n.capacity * 0.9);
+    const hot = runningHot(s);
     const free = s.modules.filter((m) => !m.attachment).reduce((n, m) => n + hardpointsOf(s, m).filter((h) => !h.equipment && !h.blocked && !h.taken).length, 0);
     const radiatorsWaiting = (c.cargo.equipment.radiator ?? 0) > 0 || c.jobs.some((j) => j.equipment === "radiator") || c.arrivals.some((a) => a.module === "truss");
     // An antenna lost to shielding (chapter 3 takes the front faces) comes back up, or experiments' results never reach Earth.
@@ -336,8 +356,11 @@ function decide(station: Station, options = { launches: true }): Station {
   // geostationary a station without an antenna fits one first (#245).
   const linkFirst = s.orbit === "GEO" && !s.modules.some((m) => m.hardpoints.includes("antenna"));
   // In geostationary a loop running hot fits radiators before anything else.
-  const coolFirst = s.orbit === "GEO" && stationReadings(s).heat.networks.some((n) => n.load > n.capacity * 0.9);
-  const installRank = (id: EquipmentTypeId) => (linkFirst && id === "antenna" ? -2 : coolFirst && id === "radiator" ? -1 : keepRank(id, s));
+  const coolFirst = runningHot(s);
+  // A second antenna goes up only once no power or cooling waits: makeRoomForPower takes it off for them, and it would
+  // come straight back.
+  const spareLink = !linkFirst && ((report(s).cargo.equipment["solar-panel"] ?? 0) > 0 || (report(s).cargo.equipment.radiator ?? 0) > 0);
+  const installRank = (id: EquipmentTypeId) => (id === "antenna" && linkFirst ? -2 : id === "antenna" && spareLink ? 9 : coolFirst && id === "radiator" ? -1 : keepRank(id, s));
   for (const [id, n] of held.sort(([a], [b]) => installRank(a) - installRank(b))) {
     // Shielding goes on the front, by the chapter 3 autopilot; exercise kits away from the labs, by Free play's.
     if (id === "shielding" || id === "exercise-kit") continue;
@@ -431,6 +454,26 @@ function makeRoomForPower(station: Station): Station {
   return spare ? tryRun(station, { type: "queue-removal", moduleId: spare.moduleId, mount: { kind: "hardpoint", index: spare.index } }) : station;
 }
 
+/** In geostationary (#245), a loop within a tenth of its capacity: anything more, and the lab is too hot to work in. */
+const runningHot = (station: Station): boolean => station.orbit === "GEO" && stationReadings(station).heat.networks.some((n) => n.load > n.capacity * 0.9);
+
+/**
+ * Once the crossing is through, a hot station with radiators in the hold and no hardpoint free takes one shield off
+ * for a radiator, as a player whose experiments keep failing for the heat would, rather than wait orbits to afford a truss.
+ */
+function shieldForRadiator(station: Station): Station {
+  const r = report(station);
+  if (r.chapter < 4 || !runningHot(station) || !(r.cargo.equipment.radiator ?? 0) || station.leaks.length > 0) return station;
+  if (r.jobs.some((j) => j.kind === "removal" || j.kind === "install") || r.arrivals.some((a) => a.module === "truss")) return station;
+  const spots = station.modules.filter((m) => !m.attachment).flatMap((m) => hardpointsOf(station, m).map((h) => ({ ...h, moduleId: m.id })));
+  if (spots.some((h) => !h.equipment && !h.blocked && !h.taken)) return station;
+  // The truss's first: nobody lives there, so a hole in it costs least.
+  const shields = spots.filter((h) => h.equipment === "shielding").sort((a, b) => Number(isPressurised(station, a.moduleId)) - Number(isPressurised(station, b.moduleId)));
+  return shields[0] ? tryRun(station, { type: "queue-removal", moduleId: shields[0].moduleId, mount: { kind: "hardpoint", index: shields[0].index } }) : station;
+}
+
+const isPressurised = (station: Station, id: number): boolean => MODULE_TYPES[station.modules.find((m) => m.id === id)?.type ?? "truss"].pressurised;
+
 /** A hardpoint on each open front face still unshielded: where shielding goes, once anything there is taken off. */
 function frontHardpoints(station: Station): { moduleId: number; index: number; occupied: boolean }[] {
   const attitude = station.campaign?.attitude;
@@ -515,17 +558,21 @@ function decide3(station: Station): Station {
     }
   }
   // Shielding in the hold goes on the front, taking off whatever's on a face with no hardpoint free.
+  // In geostationary, from chapter 4, only on faces with a hardpoint free that no radiator waits for (see shieldForRadiator).
   const shielding = report(s).cargo.equipment.shielding ?? 0;
-  for (const spot of frontHardpoints(s).slice(0, shielding)) {
+  const cooler = s.orbit === "GEO" && report(s).chapter >= 4;
+  const radiatorFirst = cooler && runningHot(s) && (report(s).cargo.equipment.radiator ?? 0) > 0;
+  for (const spot of frontHardpoints(s).filter((f) => !cooler || (!f.occupied && !radiatorFirst)).slice(0, shielding)) {
     s = spot.occupied
       ? tryRun(s, { type: "queue-removal", moduleId: spot.moduleId, mount: { kind: "hardpoint", index: spot.index } })
       : tryRun(s, { type: "queue-install", moduleId: spot.moduleId, mount: { kind: "hardpoint", index: spot.index }, equipment: "shielding" });
   }
   s = makeRoomForPower(s);
+  s = shieldForRadiator(s);
   // Spare parts and shielding on the next launch, as money allows.
   const r = report(s);
   if (r.launches.length === 0) {
-    const shields = Math.max(0, Math.min(4, frontHardpoints(s).length - (r.cargo.equipment.shielding ?? 0)));
+    const shields = Math.max(0, Math.min(4, (s.orbit === "GEO" && r.chapter >= 4 ? 0 : frontHardpoints(s).length) - (r.cargo.equipment.shielding ?? 0)));
     // Enough in hand for a large leak and two small ones at once, as a debris pass can leave (#204); until the
     // crossing is through, enough for two large and a small one, as a player who's read the forecast would (#207).
     const crossing = crossingStatus(s);
@@ -544,10 +591,12 @@ function decide4(station: Station): Station {
   let s = station;
   if (report(s).chapter < 4) return decide3(s);
   const queued = (kind: string, moduleId: number) => report(s).jobs.some((j) => j.kind === kind && j.moduleId === moduleId);
-  // Fires: extinguishers if the hold has them; otherwise seal the module off and let it starve.
+  // Fires: extinguishers if the hold has them; otherwise seal the module off and let it starve. One that has grown
+  // large with nobody free to fight it yet is sealed off too, before it spreads through the open hatches.
   for (const fire of s.fires) {
-    if (queued("fight-fire", fire.moduleId)) continue;
-    const next = tryRun(s, { type: "queue-fight-fire", moduleId: fire.moduleId });
+    const fight = report(s).jobs.find((j) => j.kind === "fight-fire" && j.moduleId === fire.moduleId);
+    if (fight && (fire.size === "small" || fight.state === "working")) continue;
+    const next = fight ? s : tryRun(s, { type: "queue-fight-fire", moduleId: fire.moduleId });
     if (next !== s) {
       tally.firesFought += 1;
       s = next;

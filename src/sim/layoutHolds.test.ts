@@ -99,7 +99,7 @@ describe("layout-based holds in a challenge", () => {
     { type: "fit", moduleId: 1, mount: { kind: "slot", index: 0 }, equipment: "battery" },
     { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 },
     { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
-    { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 },
+    { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 },
     out(2, 0, "solar-panel"),
     out(2, 1, "solar-panel"),
     out(4, 0, "antenna"),

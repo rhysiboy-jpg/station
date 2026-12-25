@@ -106,7 +106,7 @@ describe("the airlock module", () => {
     const base = createCampaign(1);
     const withAirlock = {
       ...base,
-      modules: [...base.modules, { id: 9, type: "airlock" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 }],
+      modules: [...base.modules, { id: 9, type: "airlock" as const, position: { x: 0, y: 6 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 }],
       nextModuleId: 10,
     };
 

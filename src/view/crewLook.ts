@@ -89,7 +89,7 @@ function rectToGrid(module: PlacedModule, r: Rect): Rect {
 export function keptClear(module: PlacedModule): Rect[] {
   const mark = airlockMarkSpot(module.type);
   return [
-    ...fittingsOf(module.type).map((f) => rectToGrid(module, f)),
+    ...fittingsOf(module.type, module.formerPorts).map((f) => rectToGrid(module, f)),
     ...(MODULE_TYPES[module.type].airlock ? [rectToGrid(module, { x: mark.x - 5, y: mark.y - 5, w: 10, h: 10 })] : []),
     badgeSpot(module),
   ];
@@ -101,13 +101,13 @@ const places = new Map<string, Place[]>();
 const stepIn = (type: ModuleTypeId): number => (Math.min(MODULE_TYPES[type].width, MODULE_TYPES[type].height) > 1 ? 3 : 1.5);
 
 /** Every place in a module where a figure this long has room, for a module at cell (0, 0). Worked out once a kind, turn and size. */
-function placesIn(type: ModuleTypeId, rotation: PlacedModule["rotation"], size: number): Place[] {
-  const key = `${type}:${rotation}:${size}`;
+function placesIn({ type, rotation, formerPorts }: PlacedModule, size: number): Place[] {
+  const key = `${type}:${rotation}:${size}${formerPorts ? ":former" : ""}`;
   const known = places.get(key);
   if (known) return known;
   const list: Place[] = [];
   places.set(key, list);
-  const module = { id: 0, type, rotation, position: { x: 0, y: 0 } } as PlacedModule;
+  const module = { id: 0, type, rotation, ...(formerPorts && { formerPorts }), position: { x: 0, y: 0 } } as PlacedModule;
   const { w, h } = hullSize(type);
   const inner = rectToGrid(module, { x: WALL, y: WALL, w: w - WALL * 2, h: h - WALL * 2 });
   const clear = keptClear(module);
@@ -132,7 +132,7 @@ function placesIn(type: ModuleTypeId, rotation: PlacedModule["rotation"], size: 
 
 /** The ring's beds, which its crew rest in: there's gravity there, and nowhere to float. */
 function bedsIn(module: PlacedModule): Place[] {
-  return fittingsOf(module.type)
+  return fittingsOf(module.type, module.formerPorts)
     .filter((f) => f.kind === "bed")
     .map((f) => {
       const r = rectToGrid(module, f);
@@ -168,7 +168,7 @@ export function crewPlaces(module: PlacedModule, people: { part?: Point | undefi
   const middle = { x: left + width / 2, y: top + height / 2 };
   let most: Place[] = [];
   for (const size of SIZES) {
-    const free = placesIn(module.type, module.rotation, size).map((p) => ({ ...p, x: p.x + ox, y: p.y + oy }));
+    const free = placesIn(module, size).map((p) => ({ ...p, x: p.x + ox, y: p.y + oy }));
     const settle = (choose: (spots: Place[], person: { part?: Point | undefined; lean?: number }, taken: Place[]) => Place | undefined): Place[] => {
       const taken: Place[] = [];
       const beds = bedsIn(module);

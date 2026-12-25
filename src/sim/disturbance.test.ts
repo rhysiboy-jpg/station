@@ -94,7 +94,7 @@ describe("a lab is disturbed", () => {
     // A second airlock below life support; the hub's airlock is nearer the truss, but the hub is shut off
     // and empty, so the crew go out from the new one.
     const base = createCampaign(1);
-    const airlock = { id: 9, type: "airlock" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 };
+    const airlock = { id: 9, type: "airlock" as const, position: { x: 0, y: 6 }, rotation: 0 as const, slots: [], hardpoints: [], crew: 0 };
     const withAirlock = { ...base, modules: [...base.modules, airlock], nextModuleId: 10 };
     const hatch = hatchesOf(withAirlock).find(({ connection: { a, b } }) => [a.moduleId, b.moduleId].includes(HUB) && [a.moduleId, b.moduleId].includes(HABITAT))?.key as string;
     const shut = { ...withAirlock, closedHatches: [hatch] };
@@ -119,7 +119,7 @@ function withExperiment(contract: Contract, labCrew: number): Station {
   const lab = {
     id: LAB,
     type: "lab" as const,
-    position: { x: 1, y: 6 },
+    position: { x: 0, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (EquipmentTypeId | null)[],
     hardpoints: [null, null] as (EquipmentTypeId | null)[],

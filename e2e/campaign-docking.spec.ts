@@ -26,7 +26,7 @@ test("in a campaign, docks a module that has arrived at the port the player pick
 
   // Dock it below the life support module, at its south port.
   await (await win(page, "launches")).getByRole("button", { name: "Dock…" }).click();
-  await clickCell(page, 1, 6);
+  await clickCell(page, 0, 6);
   await expect(page.locator("#message")).toContainText("is docking");
   await expect((await win(page, "launches"))).not.toContainText("waiting for a port");
 });
@@ -205,7 +205,7 @@ test("in a campaign, a docking node joins at a module port and offers two more d
 
   // A module docks by pointing at a port: below the life support module.
   await (await win(page, "launches")).locator(".launch", { hasText: "Docking node" }).getByRole("button", { name: "Dock…" }).click();
-  await clickCell(page, 1, 6);
+  await clickCell(page, 0, 6);
   await expect(page.locator("#message")).toContainText("docking node is docking");
   await page.locator('[data-speed="10"]').click();
   await expect(page.locator("#ticker-text")).toContainText("docking node has docked", { timeout: 20_000 });

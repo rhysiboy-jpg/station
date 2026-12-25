@@ -159,7 +159,7 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
   // Far out nothing inside a module shows, nor its crew (#273): changes there draw nothing again.
   const far = detail === "far";
   return JSON.stringify([
-    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, far ? null : m.slots, m.hardpoints, m.attachment?.stage ?? null]),
+    station.modules.map((m) => [m.id, m.type, m.position.x, m.position.y, m.rotation, m.formerPorts, far ? null : m.slots, m.hardpoints, m.attachment?.stage ?? null]),
     station.closedHatches,
     far ? station.damaged.filter((k) => !k.includes("s")) : station.damaged,
     station.burntOut,

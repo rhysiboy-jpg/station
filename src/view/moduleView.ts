@@ -5,7 +5,7 @@
 // from outside. All in the module's own frame, then turned to lie as it does,
 // so everything is drawn once whichever way it's turned.
 import { Container, Graphics, Sprite, Texture } from "pixi.js";
-import { MODULE_TYPES, type EquipmentTypeId, type ModuleTypeId, type Placement, type Side } from "../sim";
+import { MODULE_TYPES, portListOf, type EquipmentTypeId, type ModuleTypeId, type Placement, type Side } from "../sim";
 import { grimeTint, multiply } from "./damageLook";
 import type { Detail } from "./detail";
 import type { EquipmentState } from "./equipmentLook";
@@ -84,7 +84,7 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const up = upSide(placement.rotation);
   const shell = new Graphics();
   const lamps: ModuleDrawing["lamps"] = [];
-  const ports = type.ports.map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - gap, docking: "kind" in p && p.kind === "docking", doorway: options.doorways[i] }));
+  const ports = portListOf(placement).map((p, i) => ({ side: p.side, along: (p.side === "north" || p.side === "south" ? p.x : p.y) * CELL + CELL / 2 - gap, docking: p.kind === "docking", doorway: options.doorways[i] }));
   /** A rectangle at a port, from `from` to `to` outward of the hull's edge, `half` either side of its middle. */
   const atPort = (g: Graphics, p: (typeof ports)[number], from: number, to: number, half: number, off = 0): Graphics => {
     const [a, b] = [p.along + off - half, half * 2];
@@ -175,17 +175,17 @@ export function drawIllustratedModule(placement: Placement, look: ModuleLook, op
   const windows = near && look.details.includes("windows") ? new Graphics() : undefined;
   if (windows) drawDetails(new Graphics(), look, ports, w, h, windows);
   inside.addChild(
-    picture(`room:${placement.type}:${placement.rotation}`, 2, () => {
+    picture(`room:${placement.type}:${placement.rotation}${placement.formerPorts ? ":former" : ""}`, 2, () => {
       const g = new Graphics();
       drawDetails(g, look, ports, w, h);
-      for (const f of fittingsOf(placement.type)) if (f.kind !== "rack") drawFitting(g, f, placement.rotation);
+      for (const f of fittingsOf(placement.type, placement.formerPorts)) if (f.kind !== "rack") drawFitting(g, f, placement.rotation);
       return g;
     }),
   );
   // Wear and damage over the equipment.
   const marks = new Graphics();
   const rackLamps: Graphics[] = [];
-  for (const f of fittingsOf(placement.type)) {
+  for (const f of fittingsOf(placement.type, placement.formerPorts)) {
     if (f.kind !== "rack") continue;
     const slot = f.slot ?? 0;
     const equipment = options.slots[slot] ?? null;

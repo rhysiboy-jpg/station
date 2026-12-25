@@ -52,7 +52,7 @@ const crew = (moduleId: number, headcount: number): Command => ({ type: "crew", 
 // habitat (3) south of the core; life support module (4) south of the habitat.
 const truss: Command = { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 };
 const habitat: Command = { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 };
-const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 1, y: 4 }, rotation: 0 };
+const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 0, y: 4 }, rotation: 0 };
 const powered = [truss, onTruss(0, "solar-panel"), onTruss(1, "solar-panel"), slot(1, 0, "battery")];
 
 /** Life support module running hot: O2 unit and recycler, no radiators anywhere. */
@@ -93,7 +93,7 @@ describe("warnings", () => {
 
   it("show a dark module as a red power warning that never takes it offline", () => {
     // A lab with nothing to power it.
-    const station = run(createStation(), { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 });
+    const station = run(createStation(), { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 });
 
     expect(failureOf(station).warnings).toContainEqual(expect.objectContaining({ moduleId: 2, condition: "power", level: "red" }));
     expect(status(advance(station, OFFLINE_AFTER_TICKS * 2), 2)?.offline).toBe(false);

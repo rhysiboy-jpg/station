@@ -39,16 +39,16 @@ test("in a campaign, a docking module fills from its docking side, and its inspe
   // A lab half-way through docking below the life support module (joined at its north port).
   const base = createCampaign(7);
   const waiting = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), arrivals: [{ id: 1, module: "lab" as const }], nextArrivalId: 2 } };
-  await load(page, advance(play(waiting, { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 0 }), DOCKING_TICKS / 2), "halfdock.json");
+  await load(page, advance(play(waiting, { type: "dock", arrivalId: 1, position: { x: 0, y: 6 }, rotation: 0 }), DOCKING_TICKS / 2), "halfdock.json");
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450);
 
   // The top half (its docking side) is filled; the bottom half isn't.
-  const filled = await pixelAt(page, 1, 6, 10, -2);
-  const empty = await pixelAt(page, 1, 7, 10, 12);
+  const filled = await pixelAt(page, 0, 6, 10, -2);
+  const empty = await pixelAt(page, 0, 7, 10, 12);
   expect(filled[2] - empty[2], `filled ${hex(filled)} empty ${hex(empty)}`).toBeGreaterThan(30);
   expect(near(filled, palette.progressFill, 110), `filled ${hex(filled)}`).toBe(true);
 
-  await clickCell(page, 1, 6);
+  await clickCell(page, 0, 6);
   await expect(page.locator("#inspector")).toContainText(/Docking · 5\d% · \d+s left at 1×/);
 });

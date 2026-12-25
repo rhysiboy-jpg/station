@@ -31,13 +31,13 @@ import { bedsOf, newModule, type PlacedModule } from "./station";
 
 const ORBIT = TICKS_PER_ORBIT;
 const campaign = (s: Station) => s.campaign as NonNullable<Station["campaign"]>;
-// The starting station: docking hub (1), truss (2), habitat (3) at (0,1), life support (4) at (1,4) with its south port at (1,5).
+// The starting station: docking hub (1), truss (2), habitat (3) at (0,1), life support (4) at (0,4) with its south port at (0,5).
 const HABITAT = 3;
 const LIFE_SUPPORT = 4;
 const SPIN = 10;
 const RING = 11;
-const hubAt = { type: "spin-hub" as const, position: { x: 1, y: 6 }, rotation: 0 as const };
-const ringAt = { type: "centrifuge-ring" as const, position: { x: -2, y: 8 }, rotation: 0 as const };
+const hubAt = { type: "spin-hub" as const, position: { x: 0, y: 6 }, rotation: 0 as const };
+const ringAt = { type: "centrifuge-ring" as const, position: { x: -3, y: 8 }, rotation: 0 as const };
 
 /** Free play from orbit 300, Fatigue counting from orbit 260. */
 function freePlay(standing: Record<string, number> = {}): Station {
@@ -75,33 +75,33 @@ describe("the Centrifuge's envelope (#255)", () => {
   it("is the 9×3 cells around where the ring goes, the hub's own cell apart", () => {
     const cells = spinEnvelope(hubAt);
     expect(cells.size).toBe(26);
-    expect(cells.has("-3,7") && cells.has("5,9") && cells.has("1,8")).toBe(true);
-    expect(cells.has("1,7")).toBe(false);
-    expect(cells.has("6,8") || cells.has("1,10")).toBe(false);
+    expect(cells.has("-4,7") && cells.has("4,9") && cells.has("0,8")).toBe(true);
+    expect(cells.has("0,7")).toBe(false);
+    expect(cells.has("5,8") || cells.has("0,10")).toBe(false);
   });
 
   it("takes the ring at the hub's Spin port, and refuses anything else inside it, saying why", () => {
     const s = withCentrifuge(freePlay(), false);
     expect(reason(s, ringAt)).toBe("ok");
     // A corridor at the Spin port, or anywhere in the envelope.
-    expect(reason(s, { type: "corridor", position: { x: 1, y: 8 }, rotation: 0 })).toBe("in-spin-envelope");
-    const r = checkPlacement(s, { type: "truss", position: { x: 4, y: 7 }, rotation: 0 });
+    expect(reason(s, { type: "corridor", position: { x: 0, y: 8 }, rotation: 0 })).toBe("in-spin-envelope");
+    const r = checkPlacement(s, { type: "truss", position: { x: 3, y: 7 }, rotation: 0 });
     expect(!r.ok && r.message).toMatch(/spin envelope/);
   });
 
   it("joins the ring only to a Spin hub's Spin port", () => {
     const s = freePlay();
     // Across the life support module's south port: a module port.
-    const r = checkPlacement(s, { type: "centrifuge-ring", position: { x: -2, y: 6 }, rotation: 0 });
+    const r = checkPlacement(s, { type: "centrifuge-ring", position: { x: -3, y: 6 }, rotation: 0 });
     expect(r).toMatchObject({ ok: false, reason: "wrong-port" });
     expect(!r.ok && r.message).toMatch(/only a Spin hub's Spin port/);
-    const away = checkPlacement(s, { type: "centrifuge-ring", position: { x: 5, y: 12 }, rotation: 0 });
+    const away = checkPlacement(s, { type: "centrifuge-ring", position: { x: 4, y: 12 }, rotation: 0 });
     expect(!away.ok && away.message).toMatch(/only a Spin hub's Spin port/);
   });
 
   it("refuses a hub whose envelope isn't clear", () => {
     const s = freePlay();
-    const blocked = { ...s, modules: [...s.modules, newModule(20, { type: "core-node", position: { x: 4, y: 9 }, rotation: 0 })] };
+    const blocked = { ...s, modules: [...s.modules, newModule(20, { type: "core-node", position: { x: 3, y: 9 }, rotation: 0 })] };
     const r = checkPlacement(blocked, hubAt);
     expect(r).toMatchObject({ ok: false, reason: "in-spin-envelope" });
     expect(!r.ok && r.message).toMatch(/envelope isn't clear/);
@@ -110,8 +110,8 @@ describe("the Centrifuge's envelope (#255)", () => {
 
   it("keeps external equipment from hanging into it", () => {
     const s = withCentrifuge(freePlay());
-    // A corridor beside the envelope: its west hardpoint faces (5,8), inside it.
-    const corridor = newModule(30, { type: "corridor", position: { x: 6, y: 7 }, rotation: 0 });
+    // A corridor beside the envelope: its west hardpoint faces (4,8), inside it.
+    const corridor = newModule(30, { type: "corridor", position: { x: 5, y: 7 }, rotation: 0 });
     const t = { ...s, modules: [...s.modules, corridor] };
     const west = hardpointsOf(t, corridor).find((h) => h.side === "west");
     expect(west?.inEnvelope).toBe(true);

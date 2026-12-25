@@ -50,6 +50,8 @@ export interface ModuleType {
   /** Whether it can be ordered on a launch in the campaign. Spacecraft arrive by themselves; the hub is the start. */
   orderable: boolean;
   ports: Port[];
+  /** Where its ports were before #351 put them in line: modules placed before then keep these. */
+  formerPorts?: readonly Port[];
   /** Number of internal slots for equipment. */
   slots: number;
   /** Built-in equipment (#237, E12): fills its first slots from the start, and can't be taken out. */
@@ -182,6 +184,10 @@ export const MODULE_TYPES = {
     orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
+      { x: 0, y: 2, side: "south" },
+    ],
+    formerPorts: [
+      { x: 0, y: 0, side: "north" },
       { x: 1, y: 2, side: "south" },
     ],
     slots: 4,
@@ -238,6 +244,10 @@ export const MODULE_TYPES = {
     orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    formerPorts: [
+      { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
     ],
     slots: 4,
@@ -268,6 +278,10 @@ export const MODULE_TYPES = {
     orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    formerPorts: [
+      { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
     ],
     slots: 1,
@@ -294,6 +308,10 @@ export const MODULE_TYPES = {
     buildable: true,
     orderable: true,
     ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    formerPorts: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
     ],
@@ -488,6 +506,15 @@ export const MODULE_TYPES = {
     buildable: true,
     orderable: true,
     ports: [
+      // Module ports in line, north and south; the docking ports on the flanks, clear of both.
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+      { x: 0, y: 0, side: "west", kind: "docking" },
+      { x: 0, y: 1, side: "west", kind: "docking" },
+      { x: 1, y: 0, side: "east", kind: "docking" },
+      { x: 1, y: 1, side: "east", kind: "docking" },
+    ],
+    formerPorts: [
       // Module ports at opposite corners, north and south; the docking ports on the flanks, clear of both.
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },

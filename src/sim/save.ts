@@ -37,7 +37,7 @@ import {
   type Challenge,
   type ChallengeId,
   type EquipmentTypeId,
-  type ModuleTypeId,
+  type ModuleType, type ModuleTypeId,
 } from "./content";
 import type { CampaignState } from "./campaign";
 import type { Crop } from "./greenhouse";
@@ -92,8 +92,9 @@ import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Fire, type Attachment, t
  *    becomes `powerLoadsRunning` (a count of loads). Older files start with
  *    nothing recorded as shed, which settles within a tick.
  * 4: adds `campaign` (older files load as sandbox stations).
+ * 5: wide modules' ports are in line (#351). Modules in older files keep their former ports.
  */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 const GAME = "orbitwright";
 
 type SavedStation = Omit<Station, "history">;
@@ -149,7 +150,7 @@ function readFile(file: unknown): Station {
   if (version > SAVE_VERSION) fail("That file comes from a newer version of the game. Reload the page to update, then try again.");
   const s = object(top.station, "station");
 
-  const modules = array(s.modules, "modules").map((m, i) => readModule(m, i));
+  const modules = array(s.modules, "modules").map((m, i) => readModule(m, i, version < 5));
   // Files before version 4 predate the campaign.
   const campaign = version < 4 ? null : readCampaign(s.campaign);
   const station: Station = {
@@ -213,7 +214,7 @@ function withTouristShips(station: Station): Station {
   };
 }
 
-function readModule(value: unknown, index: number): PlacedModule {
+function readModule(value: unknown, index: number, beforePortsInLine: boolean): PlacedModule {
   const m = object(value, `modules.${index}`);
   const type = m.type;
   if (!names(MODULE_TYPES, type)) fail(`Module ${index + 1} has a module type the game doesn't know.`);
@@ -239,6 +240,7 @@ function readModule(value: unknown, index: number): PlacedModule {
     type: type as ModuleTypeId,
     position: { x: integer(position.x, `modules.${index}.position.x`), y: integer(position.y, `modules.${index}.position.y`) },
     rotation: rotation as Rotation,
+    ...((beforePortsInLine && (moduleType as ModuleType).formerPorts) || (m.formerPorts !== undefined && flag(m.formerPorts, `modules.${index}.formerPorts`)) ? { formerPorts: true as const } : {}),
     slots: mounts("slots", moduleType.slots, "internal"),
     hardpoints: mounts("hardpoints", moduleType.hardpoints.length, "external"),
     crew: wholeNumber(m.crew, `modules.${index}.crew`),

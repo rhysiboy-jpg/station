@@ -27,7 +27,7 @@ const RUN = CHAPTERS[5]?.milestones.findIndex((m) => m.kind === "selfSufficient"
 function ready(): Station {
   const s = createCampaign(1);
   const id = s.nextModuleId;
-  const shop = newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 });
+  const shop = newModule(id, { type: "workshop", position: { x: 0, y: 6 }, rotation: 0 });
   const c = campaign(s);
   return {
     ...s,

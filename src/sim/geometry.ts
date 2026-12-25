@@ -1,5 +1,5 @@
 // Grid geometry for placed modules: footprints and ports after rotation.
-import { MODULE_TYPES, type ModuleType, type ModuleTypeId, type PortDefinition, type PortKind, type Side } from "./content";
+import { MODULE_TYPES, type ModuleType, type ModuleTypeId, type Port, type PortDefinition, type PortKind, type Side } from "./content";
 
 export interface GridCell {
   x: number;
@@ -14,6 +14,8 @@ export interface Placement {
   /** Grid cell of the top-left corner of the module as placed (after rotation). */
   position: GridCell;
   rotation: Rotation;
+  /** Placed before its type's ports were put in line (#351): it keeps the ports it had. */
+  formerPorts?: true;
 }
 
 export interface PlacedPort {
@@ -77,10 +79,15 @@ export interface PlacedModulePort extends PlacedPort {
   kind: PortKind;
 }
 
+/** A placed module's ports as its type defines them, for rotation 0. */
+export function portListOf({ type, formerPorts }: Pick<Placement, "type" | "formerPorts">): readonly Port[] {
+  const { ports, formerPorts: former }: ModuleType = MODULE_TYPES[type];
+  return (formerPorts && former) || ports;
+}
+
 /** A placed module's ports, in grid coordinates. */
 export function portsOf(placement: Placement): PlacedModulePort[] {
-  const ports: readonly { x: number; y: number; side: Side; kind?: PortKind }[] = MODULE_TYPES[placement.type].ports;
-  return ports.map((point) => ({ ...placeEdgePoint(placement, point), kind: point.kind ?? "module" }));
+  return portListOf(placement).map((point) => ({ ...placeEdgePoint(placement, point), kind: point.kind ?? "module" }));
 }
 
 /** Where a placed module's hardpoints are, in grid coordinates, in data order. */

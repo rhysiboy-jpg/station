@@ -56,7 +56,7 @@ function play(station: Station, id: ChallengeId, settleOrbits = 0) {
 
 // Shared core: core node (1) with a battery; truss (2) east of it; habitat (3)
 // south of the core (it blocks truss hardpoint 2); lab (4) north of the core.
-const core = [slot(1, 0, "battery"), place("truss", 1, 0, 90), place("habitat", 0, 1), place("lab", -1, -2)];
+const core = [slot(1, 0, "battery"), place("truss", 1, 0, 90), place("habitat", 0, 1), place("lab", -1, -2, 180)];
 
 /** Each test plays a whole challenge (thousands of ticks); CI machines can be several times slower. */
 const WHOLE_GAME = { timeout: 60_000 };
@@ -95,7 +95,7 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
       createStation(),
       place("truss", 1, 0, 90),
       place("habitat", 0, 1),
-      place("lab", -1, -2),
+      place("lab", -1, -2, 180),
       outside(2, 0, "solar-panel"),
       outside(2, 1, "solar-panel"),
       outside(2, 3, "radiator"),
@@ -184,12 +184,12 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
       outside(2, 0, "solar-panel"),
       outside(2, 1, "solar-panel"),
       outside(2, 3, "radiator"),
-      place("life-support", 1, 4),
+      place("life-support", 0, 4),
       slot(4, 0, "oxygen-generator"),
       slot(4, 1, "water-recycler"),
       slot(4, 2, "battery"),
       outside(4, 0, "radiator"),
-      place("habitat", 1, 6),
+      place("habitat", 0, 6),
       crew(3, 3),
       crew(5, 3),
     );
@@ -210,9 +210,9 @@ describe("every challenge is winnable", WHOLE_GAME, () => {
       slot(1, 0, "battery"),
       place("truss", 1, 0, 90),
       place("habitat", 0, 1),
-      place("lab", -1, -2),
-      place("life-support", 1, 4),
-      place("habitat", 1, 6),
+      place("lab", -1, -2, 180),
+      place("life-support", 0, 4),
+      place("habitat", 0, 6),
       place("corridor", -3, 0, 90),
       place("lab", -5, 0, 90),
       outside(2, 0, "solar-panel"),

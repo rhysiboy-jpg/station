@@ -27,7 +27,7 @@ const run = (station: Station, ...commands: Command[]) => commands.reduce((s, c)
 
 // Core node (1); habitat (2) south of it; life support (3) south of the habitat; truss (4) east of the core.
 const habitat: Command = { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 };
-const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 1, y: 4 }, rotation: 0 };
+const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 0, y: 4 }, rotation: 0 };
 const truss: Command = { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 };
 const crew = (moduleId: number, headcount: number): Command => ({ type: "crew", moduleId, headcount });
 

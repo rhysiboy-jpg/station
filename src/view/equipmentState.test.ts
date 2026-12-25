@@ -23,7 +23,7 @@ const base: Command[] = [
   onTruss(0, "solar-panel"),
   onTruss(1, "solar-panel"),
   onTruss(3, "radiator"),
-  { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 },
+  { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 },
   ...[0, 1, 2, 3].map((i) => slot(3, i, "lab-rack")),
   { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
   { type: "fit", moduleId: 3, mount: { kind: "hardpoint", index: 0 }, equipment: "radiator" },

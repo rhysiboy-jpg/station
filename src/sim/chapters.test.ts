@@ -85,7 +85,7 @@ describe("chapter 2", () => {
 
   it("ticks off a docked and hooked-up lab, four experiments delivered (#204), and 4 crew, then is finished", () => {
     const base = inChapter2();
-    const lab = { id: 9, type: "lab" as const, position: { x: -1, y: -2 }, rotation: 0 as const, slots: [null, null, null, null], hardpoints: [null, null], crew: 2 };
+    const lab = { id: 9, type: "lab" as const, position: { x: -1, y: -2 }, rotation: 180 as const, slots: [null, null, null, null], hardpoints: [null, null], crew: 2 };
     // 4 crew: the 2 in the habitat and 2 in the lab; one experiment delivered so far.
     const station = withCampaign({ ...base, modules: [...base.modules, lab], nextModuleId: 10 }, { completed: [{ id: "cool-flames", kind: "research" as const }] });
     const later = advance(station, 1);
@@ -100,7 +100,7 @@ describe("chapter 2", () => {
 
   it("isn't finished by a lab still waiting for its hook-up", () => {
     const base = inChapter2();
-    const lab = { id: 9, type: "lab" as const, position: { x: -1, y: -2 }, rotation: 0 as const, slots: [null, null, null, null], hardpoints: [null, null], crew: 0, attachment: { stage: "hook-up" as const } };
+    const lab = { id: 9, type: "lab" as const, position: { x: -1, y: -2 }, rotation: 180 as const, slots: [null, null, null, null], hardpoints: [null, null], crew: 0, attachment: { stage: "hook-up" as const } };
 
     expect(milestones(advance({ ...base, modules: [...base.modules, lab], nextModuleId: 10 }, 1))[0]).toBe(false);
   });

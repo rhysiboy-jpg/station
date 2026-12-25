@@ -1,7 +1,7 @@
 // Camera mode's plan (#342): every module once, in its place and turned the right way.
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { createCampaign, createStation, EQUIPMENT_TYPES, footprintOf, hardpointsOf, isSpacecraft, loadStation, MODULE_TYPES, newModule, outward, portsOf, spanPartner, type ModuleTypeId, type Rotation, type Station } from "../sim";
+import { connectionsOf, createCampaign, createStation, EQUIPMENT_TYPES, footprintOf, hardpointsOf, isSpacecraft, loadStation, MODULE_TYPES, newModule, outward, portsOf, spanPartner, type ModuleTypeId, type PlacedPort, type Rotation, type Station } from "../sim";
 import { cameraPlan, equipmentCells, footprintSpan } from "./cameraPlan";
 import { panelState } from "./equipmentLook";
 import { equipmentStates, mountId } from "./equipmentState";
@@ -28,6 +28,28 @@ describe("camera mode's plan (#342)", () => {
       expect(span.x).toEqual([Math.min(...cells.map((c) => c.x)), Math.max(...cells.map((c) => c.x)) + 1]);
       expect(span.z).toEqual([Math.min(...cells.map((c) => c.y)), Math.max(...cells.map((c) => c.y)) + 1]);
     }
+  });
+
+  it("puts every Connection and open port where the game has them, in stations from before and after #351", () => {
+    const edge = (p: PlacedPort) => ({ x: p.x + 0.5 + outward(p.side)[0] / 2, z: p.y + 0.5 + outward(p.side)[1] / 2, side: p.side });
+    for (const station of [saved("sandbox100"), saved("freeplay"), saved("chapter5"), createCampaign(1)]) {
+      const plan = cameraPlan(station);
+      const connections = connectionsOf(station);
+      expect(plan.joins).toMatchObject(connections.map((c) => edge(c.a.port)));
+      const joined = new Set(connections.flatMap((c) => [c.a, c.b]).map((e) => `${e.port.x},${e.port.y},${e.port.side}`));
+      expect(plan.ports).toMatchObject(station.modules.flatMap(portsOf).filter((p) => !joined.has(`${p.x},${p.y},${p.side}`)).map(edge));
+    }
+  });
+
+  it("draws a chain of new wide modules straight (#351)", () => {
+    const chain = (["habitat", "lab", "greenhouse", "workshop", "spaceport"] as const).reduce<Station>((s, type, i) => {
+      const y = i === 0 ? 0 : 1 + i * 2;
+      return { ...s, modules: [...s.modules, newModule(i + 1, { type, position: { x: 0, y }, rotation: 0 })] };
+    }, { ...createStation(), modules: [] });
+    const plan = cameraPlan(chain);
+    expect(plan.joins).toHaveLength(4);
+    expect(new Set(plan.modules.map((m) => m.x)).size).toBe(1);
+    expect(new Set(plan.joins.map((j) => j.x)).size).toBe(1);
   });
 
   it.each(TYPES.flatMap((t) => ([0, 90, 180, 270] as const).map((r) => [t, r] as const)))("turns a %s at %s so that its ports are where the game has them", (type, rotation) => {
