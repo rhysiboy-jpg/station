@@ -23,11 +23,12 @@ async function changes(page: Page, act: () => Promise<unknown>): Promise<boolean
   await act();
   return (await shot(page)) !== before;
 }
-/** The game as it is now, saved the way leaving the page saves it: the autosave alone can be 5 seconds old. */
+/** The game as it is now, saved the way leaving the page saves it: by itself it can be 5 seconds old. */
 const saved = (page: Page) =>
   page.evaluate(() => {
     window.dispatchEvent(new Event("pagehide"));
-    return localStorage.getItem("orbitwright.autosave");
+    const [game] = JSON.parse(localStorage.getItem("orbitwright.games") ?? "[]") as { id: string }[];
+    return localStorage.getItem(`orbitwright.game.${game?.id}`);
   });
 
 test("it opens over the game, moves by mouse, keyboard and buttons, and leaves the game as it was", async ({ page }) => {

@@ -30,11 +30,13 @@
           <button type="button" id="new-station">New game…</button>
           <div class="list two">
             <button type="button" id="export-station" title="Download this station as a file to keep or share">Export</button>
-            <button type="button" id="import-station" title="Load a station file">Import</button>
+            <button type="button" id="import-station" title="Add a station file to your saved games, and play it">Import</button>
           </div>
           <input type="file" id="import-file" accept=".json,application/json" hidden />
-          <p class="muted" id="save-state">Autosaves in this browser.</p>
+          <p class="muted" id="save-state">Saves itself in this browser.</p>
         </div>
+        <h2 id="saved-games-title" hidden>Your other games</h2>
+        <div class="list" id="saved-games"></div>
         <h2>Settings</h2>
         <div class="list">
           <label class="setting" title="Illustrated: Earth behind the station, and the grid only while building. Schematic: the plain grid, always.">
@@ -294,7 +296,6 @@
         <legend>Mission patch</legend>
         <div id="start-patch"></div>
       </fieldset>
-      <p class="muted" id="start-warning" hidden>Your current game will be replaced. Export it first if you want to keep it.</p>
       <div class="banner-actions">
         <button type="button" id="start-cancel">Cancel</button>
       </div>

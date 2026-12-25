@@ -11,13 +11,30 @@ export function readStored(key: string): string | null {
   }
 }
 
-/** Keeps a value under a key. Returns false if storage is blocked or full: it lasts for this visit only. */
-export function writeStored(key: string, value: string): boolean {
+/** What became of a value: kept, or not because storage is full, or is blocked. */
+export type Stored = "kept" | "full" | "blocked";
+
+/** Keeps a value under a key, and says what became of it. When it isn't kept, what was there before still is. */
+export function store(key: string, value: string): Stored {
   try {
     localStorage.setItem(key, value);
-    return true;
+    return "kept";
+  } catch (error) {
+    // Firefox has a name of its own for it.
+    const name = (error as { name?: unknown } | null)?.name;
+    return name === "QuotaExceededError" || name === "NS_ERROR_DOM_QUOTA_REACHED" ? "full" : "blocked";
+  }
+}
+
+/** Keeps a value under a key. Returns false if storage is blocked or full: it lasts for this visit only. */
+export const writeStored = (key: string, value: string): boolean => store(key, value) === "kept";
+
+/** Every key something is kept under; none if storage is blocked. */
+export function storedKeys(): string[] {
+  try {
+    return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((key) => key !== null);
   } catch {
-    return false;
+    return [];
   }
 }
 

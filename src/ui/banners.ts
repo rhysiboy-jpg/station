@@ -2,7 +2,8 @@
 // over) and a challenge won or failed. Each shows once and pauses the game.
 import { keepsOneSave, orbitOf, type Station, stationReadings } from "../sim";
 import { recordScore, scoreBreakdown } from "./bests";
-import { readBackups, readChapterSaves } from "./saves";
+import { pointWords } from "./gameWords";
+import type { EarlierPoint } from "./savedGames";
 
 const ABANDONED_BECAUSE: Record<NonNullable<Station["abandonedBecause"]>, string> = {
   temperature: "the modules they could reach had overheated",
@@ -27,8 +28,17 @@ const resultKey = (station: Station) => {
   return run && run.outcome !== "running" ? `${run.id}@${run.startTick}` : null;
 };
 
-/** Each banner pauses through the clock while it shows, and lets it resume once closed (#224). */
-export function createBanners(actions: { pause(by: string): void; resume(by: string): void; changed(): void; restore(save: string, orbit: number): void }): Banners {
+export interface BannerActions {
+  /** Each banner pauses through the clock while it shows, and lets it resume once closed (#224). */
+  pause(by: string): void;
+  resume(by: string): void;
+  changed(): void;
+  /** The game's Earlier points (#355), and going back to one. */
+  earlierPoints(): EarlierPoint[];
+  goBack(point: EarlierPoint): void;
+}
+
+export function createBanners(actions: BannerActions): Banners {
   const abandoned = document.getElementById("abandoned") as HTMLElement;
   const result = document.getElementById("challenge-result") as HTMLElement;
   let abandonedSeen = false;
@@ -59,24 +69,20 @@ export function createBanners(actions: { pause(by: string): void; resume(by: str
               : `On orbit ${orbit} the crew left in their escape vehicles: ${why}. This campaign is over. Go back to a recent save, or start again.`
             : `On orbit ${orbit} the crew returned to Earth: ${why}. You can keep looking at what went wrong, or start again.`;
         }
-        // In a campaign, offer the backups from the last few orbits.
+        // In a campaign, offer the starts of its chapters and its last few orbits.
         const backups = document.getElementById("abandoned-backups");
         if (backups) {
           backups.replaceChildren();
           // A single-save campaign (#248) has nothing to go back to.
           if (station.campaign && !keepsOneSave(station)) {
-            for (const start of readChapterSaves(station.campaign.seed)) {
+            const points = actions.earlierPoints();
+            const chapters = points.filter((p) => p.kind === "chapter");
+            const orbits = points.filter((p) => p.kind === "orbit" && p.number < orbit).reverse();
+            for (const point of [...chapters, ...orbits]) {
               const button = document.createElement("button");
               button.type = "button";
-              button.textContent = `Start of chapter ${start.chapter}`;
-              button.addEventListener("click", () => actions.restore(start.save, 0));
-              backups.append(button);
-            }
-            for (const backup of readBackups(station.campaign.seed).filter((b) => b.orbit < orbit).reverse()) {
-              const button = document.createElement("button");
-              button.type = "button";
-              button.textContent = `Back to orbit ${backup.orbit}`;
-              button.addEventListener("click", () => actions.restore(backup.save, backup.orbit));
+              button.textContent = pointWords(point);
+              button.addEventListener("click", () => actions.goBack(point));
               backups.append(button);
             }
           }

@@ -2,6 +2,8 @@
 import {
   advance,
   createCampaign,
+  saveStation,
+  TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
 import { closeBriefing, expect, importSave, load, menu, test, win } from "./helpers";
@@ -53,10 +55,9 @@ test("a Hard campaign keeps one save (#248): no Export, and an abandoned station
   await expect(exportButton).toBeDisabled();
   await expect(exportButton).toHaveAttribute("title", "A Hard campaign keeps one save: Export opens once the campaign is complete.");
 
-  // The same campaign, abandoned a few orbits on: loading it over the running one asks first.
+  // One abandoned a few orbits on.
   const running = advance(createCampaign(1, "hard"), 200);
   const abandoned: Station = { ...running, abandoned: true, abandonedBecause: "co2" };
-  page.once("dialog", (d) => void d.accept());
   await importSave(page, abandoned, "hard.json");
   const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
   await expect(banner).toBeVisible();
@@ -67,6 +68,88 @@ test("a Hard campaign keeps one save (#248): no Export, and an abandoned station
   await page.reload();
   await expect(banner).toBeVisible();
   await expect(banner.locator("#abandoned-backups")).toBeHidden();
+});
+
+test("games are kept side by side (#355): a new one or an imported one leaves the others as they were", async ({ page }) => {
+  const dialog = page.getByRole("dialog", { name: "New game" });
+  await dialog.getByRole("textbox", { name: "Mission name" }).fill("First Light");
+  await dialog.getByRole("button", { name: /^Sandbox/ }).click();
+  await expect((await menu(page)).getByText("Your other games")).toBeHidden();
+  await (await menu(page)).getByRole("button", { name: "New game…" }).click();
+  await dialog.getByRole("textbox", { name: "Mission name" }).fill("Second Wind");
+  await dialog.getByRole("button", { name: /^Campaign/ }).click();
+  await closeBriefing(page);
+  await page.locator('[data-speed="0"]').click();
+  await importSave(page, { ...newCrewDocked(), mission: { ...createCampaign(9).mission, name: "Third Time" } }, "third.json");
+  await expect(page.locator("#mission")).toContainText("Third Time");
+
+  // The other two are listed, and open as they were left.
+  const games = (await menu(page)).locator("#saved-games").getByRole("button");
+  await expect(games).toHaveText([/^Second WindCampaign · Standard · Chapter 1 · Orbit 1$/, /^First LightSandbox · Standard · Orbit 1$/]);
+  await games.filter({ hasText: "First Light" }).click();
+  await expect(page.locator("#mode-label")).toHaveText("Sandbox");
+  await expect(page.getByRole("dialog", { name: "New crew aboard" })).toBeHidden();
+
+  // The one last played opens next time.
+  await page.reload();
+  await expect(page.locator("#mission")).toContainText("First Light");
+  await expect((await menu(page)).locator("#saved-games").getByRole("button")).toHaveText([/^Third Time/, /^Second Wind/]);
+  await (await menu(page)).getByRole("button", { name: /^Second Wind/ }).click();
+  await expect(page.locator("#money")).toHaveText("$100.0M");
+});
+
+test("the game kept before there could be several (#355) is still there, with its Earlier points to go back to", async ({ page }) => {
+  // As the game left them before: one autosave, the starts of its chapters, and its last orbits.
+  const start = createCampaign(5);
+  const at = (orbit: number): Station => ({ ...start, tick: (orbit - 1) * TICKS_PER_ORBIT });
+  const left: Station = { ...at(4), abandoned: true, abandonedBecause: "co2" };
+  await page.evaluate(
+    (kept) => {
+      for (const [key, value] of Object.entries(kept)) localStorage.setItem(key, value);
+    },
+    {
+      "orbitwright.autosave": saveStation(left),
+      "orbitwright.campaign.chapters": JSON.stringify([{ seed: 5, chapter: 1, save: saveStation(start) }]),
+      "orbitwright.campaign.backups": JSON.stringify([2, 3, 4].map((orbit) => ({ seed: 5, orbit, save: saveStation(at(orbit)) }))),
+    },
+  );
+  await page.reload();
+  await closeBriefing(page);
+  const banner = page.getByRole("alertdialog", { name: "Station abandoned" });
+  await expect(banner.locator("#abandoned-backups").getByRole("button")).toHaveText(["Start of chapter 1", "Back to orbit 3", "Back to orbit 2"]);
+  await banner.getByRole("button", { name: "Back to orbit 3" }).click();
+  await expect(banner).toBeHidden();
+  await expect(page.locator("#message")).toContainText("Back to orbit 3");
+  await expect(page.locator("#orbit-label")).toHaveText("Orbit 3");
+  // The same game goes on from there: it isn't another one.
+  await expect((await menu(page)).getByText("Your other games")).toBeHidden();
+  await page.reload();
+  await expect(page.locator("#orbit-label")).toHaveText("Orbit 3");
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((k) => /autosave|campaign\.(chapters|backups)/.test(k)))).toEqual([]);
+});
+
+test("a browser with no room left says so, and carries on (#355)", async ({ page }) => {
+  await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: /^Sandbox/ }).click();
+  await page.evaluate(() => {
+    const big = "x".repeat(1_000_000);
+    let filled = 0;
+    for (let size = big.length; size >= 1; size = Math.floor(size / 2)) {
+      try {
+        for (;;) localStorage.setItem(`filler.${filled++}`, big.slice(0, size));
+      } catch {
+        // Full at this size: smaller ones next.
+      }
+    }
+  });
+  await importSave(page, newCrewDocked(), "crew.json");
+  await expect(page.locator("#message")).toContainText("no room left, so your game isn't being saved");
+  await expect((await menu(page)).locator("#save-state")).toHaveText("Not being saved: this browser has no room left.");
+  // Room again: it's saved at the next chance, with nothing for the player to do.
+  await page.evaluate(() => {
+    for (const key of Object.keys(localStorage)) if (key.startsWith("filler.")) localStorage.removeItem(key);
+    window.dispatchEvent(new Event("pagehide"));
+  });
+  await expect((await menu(page)).locator("#save-state")).toHaveText("Saves itself in this browser.");
 });
 
 test("offers geostationary orbit once a campaign is complete (#245), and the HUD shows it", async ({ page }) => {

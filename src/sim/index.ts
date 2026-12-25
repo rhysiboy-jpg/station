@@ -33,6 +33,7 @@ export { dataOf } from "./data";
 export type { DataReport, ModuleData, DataNetwork } from "./data";
 export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
+export { readSummary, summaryOf, type StationSummary } from "./summary";
 export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
 export { failureOf, offlineAfterTicks, offlineWhy } from "./failure";

@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { forgetStored, readList, readOn, readRecord, readStored, writeOn, writeStored } from "./browserStore";
+import { forgetStored, readList, readOn, readRecord, readStored, store, storedKeys, writeOn, writeStored } from "./browserStore";
 
 /** A browser storage holding these values. */
 function storage(kept: Record<string, string> = {}) {
   vi.stubGlobal("localStorage", {
+    get length() {
+      return Object.keys(kept).length;
+    },
+    key: (i: number) => Object.keys(kept)[i] ?? null,
     getItem: (k: string) => kept[k] ?? null,
     setItem: (k: string, v: string) => void (kept[k] = v),
     removeItem: (k: string) => void delete kept[k],
@@ -12,6 +16,9 @@ function storage(kept: Record<string, string> = {}) {
 }
 const refuse = () => {
   throw new Error("blocked");
+};
+const full = (name: string) => () => {
+  throw Object.assign(new Error(name), { name });
 };
 afterEach(() => vi.unstubAllGlobals());
 
@@ -32,6 +39,23 @@ describe("this browser's storage", () => {
     expect(() => forgetStored("a")).not.toThrow();
     expect(readRecord("a")).toEqual({});
     expect(readOn("a")).toBe(true);
+    expect(store("a", "1")).toBe("blocked");
+    expect(storedKeys()).toEqual([]);
+  });
+
+  it("tells a full storage from a blocked one (#355), in Firefox's words too", () => {
+    storage();
+    expect(store("a", "1")).toBe("kept");
+    for (const name of ["QuotaExceededError", "NS_ERROR_DOM_QUOTA_REACHED"]) {
+      vi.stubGlobal("localStorage", { setItem: full(name) });
+      expect(store("a", "2"), name).toBe("full");
+      expect(writeStored("a", "2")).toBe(false);
+    }
+  });
+
+  it("lists what's kept in it", () => {
+    storage({ b: "2", a: "1" });
+    expect(storedKeys().sort()).toEqual(["a", "b"]);
   });
 
   it("reads records and lists, and nothing from what isn't one", () => {

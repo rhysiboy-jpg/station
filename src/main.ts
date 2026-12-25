@@ -11,7 +11,6 @@ import {
   EQUIPMENT_TYPES,
   footprintOf,
   isSpacecraft,
-  loadStation,
   moduleWaitsOf,
   DOCKING_TICKS,
   MODULE_TYPES,
@@ -74,7 +73,9 @@ import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
-import { bindSaveControls, readAutosave, showSaveControls } from "./ui/saves";
+import { bringInFormerGames, earlierPoints, newGameId, openGame, savedGames, type EarlierPoint } from "./ui/savedGames";
+import { bindSaveControls, showSaveControls } from "./ui/saves";
+import { gameWords } from "./ui/gameWords";
 import {
   CELL,
   drawApproaches,
@@ -105,6 +106,8 @@ const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** The map's element: the canvas fills it. */
 const view = document.getElementById("view") as HTMLElement;
 let station: Station = createStation();
+/** The saved game being played (#355): the station is kept there as it changes. None until one is started or opened. */
+let gameId: string | null = null;
 /**
  * The clock, on its own thread (#263): it runs the ticks and hands the station
  * back. Every command is applied here, to the station on screen, and handed
@@ -230,18 +233,19 @@ const removeButton = document.getElementById("remove") as HTMLButtonElement;
 const overlaysEl = document.getElementById("overlays") as HTMLElement;
 
 let stickyUntil = 0;
-/** Until then, starting or loading a game doesn't clear the message: it's about something that went wrong. */
+/** Until then, ordinary messages wait their turn: the one showing is about something that went wrong with the game. */
 let troubleUntil = 0;
 
 /** Says that the game itself went wrong, for long enough to notice and read (#316). */
 function sayTrouble(text: string): void {
   const forMs = 15_000;
+  troubleUntil = 0;
   say(text, true, forMs);
   troubleUntil = performance.now() + forMs;
 }
 /** Shows the result of an action for a few seconds. */
 function say(text: string, bad = false, forMs = 3000): void {
-  if (!text && performance.now() < troubleUntil) return;
+  if (!bad && performance.now() < troubleUntil) return;
   message.textContent = text;
   message.classList.toggle("bad", bad);
   stickyUntil = text ? performance.now() + forMs : 0;
@@ -314,7 +318,6 @@ const startPatch = patchDesigner(document.getElementById("start-patch") as HTMLE
  */
 function showStart(firstVisit: boolean): void {
   (document.getElementById("start-cancel") as HTMLElement).hidden = firstVisit;
-  (document.getElementById("start-warning") as HTMLElement).hidden = firstVisit;
   // Geostationary opens with a first Campaign complete (#245); until then it says what opens it.
   const geoOpen = geostationaryOpen();
   const geo = document.querySelector<HTMLInputElement>('#start-geo input') as HTMLInputElement;
@@ -350,12 +353,23 @@ function startGame(mode: "sandbox" | "campaign"): void {
     mode === "campaign"
       ? createCampaign(Math.floor(Math.random() * 2 ** 32), chosen in DIFFICULTIES ? chosen : "standard", where in ORBITS ? where : "LEO")
       : { ...createStation(), difficulty };
-  replaceStation(withMission(next, startPatch.read()));
+  replaceStation(withMission(next, startPatch.read()), newGameId());
   say(mode === "campaign" ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
-/** Swaps in a different station (new, loaded or imported) and resets the view around it. */
-function replaceStation(next: Station): void {
+/** Opens a saved game, as it was left or at an Earlier point. Returns why, if it can't be read. */
+function playSaved(id: string, point?: EarlierPoint): string | null {
+  // The one being played is kept as it is now first, in case it's the same one.
+  saves.saveNow();
+  const opened = openGame(id, point);
+  if (opened.ok) replaceStation(opened.station, id);
+  return opened.ok ? null : opened.message;
+}
+
+/** Leaves the station being played, saved, for this one, kept as this saved game, and resets the view around it. */
+function replaceStation(next: Station, id: string): void {
+  saves.saveNow();
+  gameId = id;
   station = next;
   lastShown = null;
   sim.adopt(next);
@@ -986,8 +1000,21 @@ function bindButtons(): void {
   document.getElementById("new-station")?.addEventListener("click", () => showStart(false));
   // The station menu (#196) folds away once something in it is chosen, or on a click elsewhere.
   const stationMenu = document.getElementById("station-menu") as HTMLDetailsElement;
+  // The other saved games (#355), to play instead.
+  const others = document.getElementById("saved-games") as HTMLElement;
+  stationMenu.addEventListener("toggle", () => {
+    if (!stationMenu.open) return;
+    const games = savedGames().filter((game) => game.id !== gameId);
+    others.innerHTML = games.map((game) => `<button type="button" data-game="${esc(game.id)}">${esc(game.mission.name)}<small>${esc(gameWords(game))}</small></button>`).join("");
+    (document.getElementById("saved-games-title") as HTMLElement).hidden = games.length === 0;
+  });
   stationMenu.addEventListener("click", (e) => {
-    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour, #edit-patch")) stationMenu.open = false;
+    const id = (e.target as Element).closest<HTMLElement>("[data-game]")?.dataset.game;
+    if (id) {
+      const why = playSaved(id);
+      if (why !== null) say(`That game couldn't be opened: ${why}`, true);
+    }
+    if ((e.target as Element).closest("#new-station, #export-station, #import-station, #restart-tour, #edit-patch, [data-game]")) stationMenu.open = false;
   });
   document.addEventListener("pointerdown", (e) => {
     if (stationMenu.open && !stationMenu.contains(e.target as Node)) stationMenu.open = false;
@@ -1248,12 +1275,11 @@ const banners = createBanners({
   pause: (by) => time.popupOpened(by),
   resume: (by) => time.popupClosed(by),
   changed: () => (dirty = true),
-  restore: (save) => {
-    const loaded = loadStation(save);
-    if (!loaded.ok) return say(`That backup couldn't be loaded: ${loaded.message}`, true);
-    // The same campaign, so the name and patch it has now (#296).
-    replaceStation({ ...loaded.station, mission: station.mission });
-    say(`Back to orbit ${orbitOf(loaded.station).orbit}. Good luck.`);
+  earlierPoints: () => (gameId === null ? [] : earlierPoints(gameId)),
+  goBack: (point) => {
+    const why = gameId === null ? null : playSaved(gameId, point);
+    if (why !== null) return say(`That Earlier point couldn't be loaded: ${why}`, true);
+    say(`Back to orbit ${orbitOf(station).orbit}. Good luck.`);
   },
 });
 const missionPatch = bindMissionPatch({
@@ -1283,7 +1309,7 @@ const cameraMode = bindCameraMode({
   },
   say,
 });
-const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });
+const saves = bindSaveControls({ current: () => station, game: () => gameId, open: replaceStation, say, sayTrouble });
 
 buildPanel({
   pickModule: (id) => setTool(tool?.kind === "place" && tool.module === id ? null : { kind: "place", module: id }),
@@ -1361,10 +1387,10 @@ showHints.addEventListener("change", () => {
 
 time.setSpeed(1);
 {
-  const restored = readAutosave();
-  if (restored.station) replaceStation(restored.station);
-  else showStart(true);
-  if (restored.message) say(restored.message, !restored.station);
+  const { message } = bringInFormerGames();
+  // The game last played, or the last that can be read.
+  if (!savedGames().some((game) => playSaved(game.id) === null)) showStart(true);
+  if (message) sayTrouble(message);
 }
 start().catch((error: unknown) => {
   console.error(error);
