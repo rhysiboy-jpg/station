@@ -331,3 +331,22 @@ The 100-module station at 10×, 1440×900, drawn in software in the container (`
 | Zoomed in, triangles and draw calls | 65,000 and 154 | 244,000 and 473 | 54,000 and 193 |
 
 On a laptop: still to be measured.
+
+## #349: Camera mode on the 100-module station
+
+`npm run bench:fps -- camera` changes something every frame, as nothing is drawn otherwise, at 1440×900. Drawn in software in the container, so only the rows against each other mean anything. Two runs each, median ms a frame:
+
+| | Median ms a frame |
+|---|---|
+| Looking round | 417, 417 |
+| Looking round, close up | 600, 650 |
+| Turning Earth | 333, 367 |
+| Moving the sun (shadows worked out each frame) | 400, 450 |
+| With a full nebula | 450, 467 |
+| With six astronauts | 383, 433 |
+| Screen twice as sharp | 817, 767 |
+| Nebula and astronauts, twice as sharp | 1,433, 1,200 |
+
+It opens in about 3.5 s here. After ten openings and closings the page held 0.9 MB more (15.9 MB, then 16.8); a browser test fails at 3.
+
+On a laptop: still to be measured.

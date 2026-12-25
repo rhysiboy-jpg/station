@@ -248,9 +248,23 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     // Everything else on the page waits: no clicks, no Tab into it.
     for (const other of document.body.children) if (other !== layer && other instanceof HTMLElement) other.inert = true;
     (panel.querySelector("button") as HTMLButtonElement).focus();
-    try {
-      const { openCameraView } = await import("../view/cameraView");
+    /** It can't go on: back to the game, which says why. */
+    const giveUp = (why: string): void => {
       if (open !== mine) return;
+      close();
+      actions.say(`${why} The game carries on.`, true);
+    };
+    // Too much for the graphics card, or the computer slept: the picture has gone for good.
+    canvas.addEventListener("webglcontextlost", () => giveUp("Camera mode had to close, as the graphics card stopped drawing it."));
+    let openCameraView: (typeof import("../view/cameraView"))["openCameraView"];
+    try {
+      ({ openCameraView } = await import("../view/cameraView"));
+    } catch (error) {
+      console.error(error);
+      return giveUp("Camera mode couldn't be downloaded. Check your connection, then try again.");
+    }
+    if (open !== mine) return;
+    try {
       mine.view = openCameraView(canvas, plan, station.orbit, actions.earthDetail());
       draw();
       loading.textContent = "Loading Earth…";
@@ -260,9 +274,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
       layer.dataset.earth = "ready";
     } catch (error) {
       console.error(error);
-      if (open !== mine) return;
-      close();
-      actions.say("Camera mode couldn't start on this device. The game carries on.", true);
+      giveUp("Camera mode couldn't start on this device.");
     }
   }
 

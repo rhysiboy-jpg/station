@@ -275,9 +275,56 @@ test("if its files can't be downloaded, the player is told and the game carries 
   await page.route(/cameraView.*\.js/, (route) => route.abort());
   await page.locator('[data-speed="3"]').click();
   await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
-  await expect(page.locator("#message")).toContainText("Camera mode couldn't start");
+  await expect(page.locator("#message")).toContainText("Camera mode couldn't be downloaded");
   await expect(camera(page)).toBeHidden();
   await pressed(page, 3);
+  // Back online, it opens.
+  await page.unroute(/cameraView.*\.js/);
+  await open(page);
+});
+
+test("if this device can't draw in 3D, the player is told and the game carries on", async ({ page }) => {
+  await page.locator('[data-speed="3"]').click();
+  // The game has its own drawing already: only what's asked for from now on fails.
+  await page.evaluate(() => (HTMLCanvasElement.prototype.getContext = () => null));
+  await (await menu(page)).getByRole("button", { name: /^Camera mode/ }).click();
+  await expect(page.locator("#message")).toContainText("Camera mode couldn't start on this device");
+  await expect(camera(page)).toBeHidden();
+  await expect(page.locator("#camera-mode canvas")).toHaveCount(0);
+  await pressed(page, 3);
+});
+
+test("if the graphics card gives up while it's open, it closes, says so and can be opened again", async ({ page }) => {
+  await open(page);
+  await page.evaluate(() => document.querySelector<HTMLCanvasElement>("#camera-mode canvas")!.getContext("webgl2")!.getExtension("WEBGL_lose_context")!.loseContext());
+  await expect(page.locator("#message")).toContainText("Camera mode had to close");
+  await expect(camera(page)).toBeHidden();
+  await open(page);
+});
+
+test("opening and closing it ten times doesn't keep using more memory (#349)", async ({ page }) => {
+  test.setTimeout(150_000);
+  const cdp = await page.context().newCDPSession(page);
+  /** What the page holds once everything it has let go of is gone, in MB. */
+  const held = async (): Promise<number> => {
+    await cdp.send("HeapProfiler.collectGarbage");
+    const { usedSize, backingStorageSize } = (await cdp.send("Runtime.getHeapUsage")) as { usedSize: number; backingStorageSize: number };
+    return (usedSize + backingStorageSize) / 2 ** 20;
+  };
+  const once = async (): Promise<void> => {
+    await open(page);
+    // Someone outside, picked, who has a line of another colour round them.
+    await camera(page).getByRole("button", { name: "Add" }).click();
+    await page.keyboard.press("Escape");
+    await expect(camera(page)).toBeHidden();
+  };
+  // What it downloads and works out stays, so the first openings don't count.
+  for (let i = 0; i < 2; i++) await once();
+  const before = await held();
+  for (let i = 0; i < 10; i++) await once();
+  const after = await held();
+  // About 1 MB when measured. One that keeps each closed picture adds over 30.
+  expect(after - before, `${before.toFixed(1)} MB after 2 openings, ${after.toFixed(1)} MB after 12`).toBeLessThan(3);
 });
 
 test.describe("on a touch screen", () => {

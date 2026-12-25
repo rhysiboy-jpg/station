@@ -35,9 +35,6 @@ const LOW = new THREE.Color(0xff8a48);
 const DAY_SHINE = [new THREE.Color(0x2a3a52), new THREE.Color(0x5d86c4)] as const;
 const NIGHT_SHINE = [new THREE.Color(0x5877a8), new THREE.Color(0x35507c)] as const;
 
-/** The line round an astronaut: another colour round the one the controls are for. */
-const INK = new THREE.MeshBasicMaterial({ color: hardware.ink, side: THREE.BackSide });
-const CHOSEN = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, side: THREE.BackSide });
 const lookOf = (a: Astronaut): string => `${a.pose}:${a.striped}`;
 
 /** Throws if the browser can't draw in 3D. */
@@ -79,6 +76,10 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
 
   const lines = built.getObjectByName("outlines");
   const suits = materials();
+  // The line round an astronaut: another colour round the one the controls are for. Made afresh for each view: a
+  // material kept from one to the next would keep the last one's renderer with it.
+  const ink = new THREE.MeshBasicMaterial({ color: hardware.ink, side: THREE.BackSide });
+  const marked = new THREE.MeshBasicMaterial({ color: 0x4fc3ff, side: THREE.BackSide });
   const figures = new Map<number, { look: string; group: THREE.Group }>();
   let outside: Pick<CameraScene, "astronauts" | "chosen" | "outlines"> | null = null;
   /** Puts the scene's astronauts outside. */
@@ -108,7 +109,7 @@ export function openCameraView(canvas: HTMLCanvasElement, plan: CameraPlan, orbi
       group.rotation.set(-a.lean, a.round, -a.tip, "YXZ");
       const outline = group.getObjectByName("outlines");
       if (outline instanceof THREE.Mesh) {
-        outline.material = a.id === now.chosen ? CHOSEN : INK;
+        outline.material = a.id === now.chosen ? marked : ink;
         outline.visible = now.outlines || a.id === now.chosen;
       }
     }

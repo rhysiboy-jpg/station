@@ -374,6 +374,18 @@ A pause-and-pose mode for taking pictures of the player's own station in 3D ([sp
 - **In the picture:** closed hulls with lit windows, external equipment, docked spacecraft, the **Mission patch**, and up to six astronauts placed outside. Interiors, fires, leaks and wear aren't drawn at first.
 - **Later ideas:** filters, background blur, video.
 
+**Settled while building** (#342 to #349, #351 and #352):
+
+- **The picture matches the game.** Where they didn't match, the game changed too, so the picture is always the station the player built: wide modules' ports are in line (#351), and solar panels are three cells long (#352).
+- In **Geostationary orbit** the first view is from high up, so that Earth, much further off there, is in it.
+- A named place is put ahead of the station, where the camera sees it, not straight below, where the station would hide it.
+- The stars have two buttons, **Real** and **Vivid**, and sliders for anything between.
+- At night a little moonlight picks out the station, and radiators glow more dimly, so windows and lamps are what's bright.
+- Astronauts are the size they are in the game against the modules.
+- A saved picture has every pixel the screen has. While the camera moves, it's drawn at most twice as sharp as the page.
+- Nothing is drawn unless something changes.
+- If it can't be downloaded, can't start, or the graphics card gives up part way through, it closes, says which, and the game carries on.
+
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
 - **Stable Orbit** (2017): the closest game to ours, a realistic station above Earth. Its look was its strength: animated radiators, turning solar panels, a station "floating convincingly above Earth". Players left after 1 to 3 hours for want of content. Earth below and working hardware make a station feel real; our depth is what it lacked.
