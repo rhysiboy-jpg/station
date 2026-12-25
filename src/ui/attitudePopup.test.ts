@@ -9,7 +9,7 @@ function built(): Station {
   let s = createStation();
   for (const c of [
     { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
-    { type: "place", module: "life-support", position: { x: 1, y: 4 }, rotation: 0 },
+    { type: "place", module: "life-support", position: { x: 0, y: 4 }, rotation: 0 },
   ] as const) {
     const r = applyCommand(s, c);
     if (!r.ok) throw new Error(r.message);
@@ -23,7 +23,7 @@ describe("the attitude preview", () => {
     const p = attitudePreview(built(), "south");
     expect(p.cells).toHaveLength(1 + 6 + 2);
     expect(p.cells.find((c) => c.x === 0 && c.y === 0)?.exposure).toBe("flank");
-    expect(p.cells.find((c) => c.x === 1 && c.y === 5)?.exposure).toBe("front");
+    expect(p.cells.find((c) => c.x === 0 && c.y === 5)?.exposure).toBe("front");
     expect(p.counts).toEqual({ front: 2, flank: 1, rear: 0, covered: 0 });
     expect(p.summary).toBe("2 modules face debris head-on, 1 from the side.");
   });
@@ -37,7 +37,7 @@ describe("the attitude preview", () => {
     // North forward: only the core node's north face is head-on... and the habitat's beside it.
     const north = attitudePreview(built(), "north");
     expect(north.counts.front).toBe(2);
-    expect(north.cells.find((c) => c.x === 1 && c.y === 5)?.exposure).toBe("flank");
+    expect(north.cells.find((c) => c.x === 0 && c.y === 5)?.exposure).toBe("flank");
   });
 
   it("draws a plan with a square per cell and an arrow", () => {

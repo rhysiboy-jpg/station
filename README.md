@@ -38,7 +38,7 @@ The benchmark's stations and its recorded results are in [`bench/`](bench/baseli
 
 - `src/sim/`: the simulation core. Plain TypeScript with no rendering or browser dependencies ([ADR 0001](docs/adr/0001-typescript-sim-core-separate-from-rendering.md)). Its public interface is `src/sim/index.ts`; the view imports only from there. This is enforced twice: `tsconfig.sim.json` type-checks the core without DOM types, and `src/sim/boundary.test.ts` fails if the core imports any package.
 - `src/sim/content.ts`: module types as data, so balancing is editing numbers.
-- `src/view/`: the PixiJS 2D view. It reads simulation state and draws it.
+- `src/view/`: the PixiJS 2D view, and Camera mode's 3D one in Three.js (`camera*.ts`). They read simulation state and draw it.
 - `src/ui/`: HTML panels (status, alerts, inspector, challenge) and browser saves (autosave, export, import).
 - `bench/`: the performance benchmark, its stations and [results](bench/baseline.md).
 - `e2e/`: browser tests (Playwright), one file per area, run in CI after the unit tests. Each test chooses its start with `test.use` (see `e2e/helpers.ts`) and its game state by name from `e2e/scenarios.ts`.

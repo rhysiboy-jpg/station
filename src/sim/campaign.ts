@@ -542,7 +542,7 @@ const STARTING_LAYOUT: Fitted[] = [
   { type: "docking-hub", position: { x: 0, y: 0 }, rotation: 0, slots: ["battery"] },
   { type: "truss", position: { x: 0, y: -3 }, rotation: 0, hardpoints: ["solar-panel", "solar-panel", null, "radiator"] },
   { type: "habitat", position: { x: 0, y: 1 }, rotation: 0, crew: CAMPAIGN_START.crew },
-  { type: "life-support", position: { x: 1, y: 4 }, rotation: 0, slots: ["oxygen-generator", "water-recycler"], hardpoints: [null, "radiator"] },
+  { type: "life-support", position: { x: 0, y: 4 }, rotation: 0, slots: ["oxygen-generator", "water-recycler"], hardpoints: [null, "radiator"] },
   { type: "crew-vehicle", position: { x: -1, y: 0 }, rotation: 0 },
 ];
 

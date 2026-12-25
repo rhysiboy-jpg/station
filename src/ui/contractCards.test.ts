@@ -227,7 +227,7 @@ describe("a hot Breakthrough step (#200)", () => {
   /** Chapter 5 with a lab of two racks, both crew in it, and no radiator of its own. */
   const withLab = (contract: Contract) => {
     const base = offering({ offerId: 30, contract });
-    const lab = { id: 6, type: "lab" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: ["lab-rack", "lab-rack", null, null] as Station["modules"][number]["slots"], hardpoints: [null, null], crew: 2 };
+    const lab = { id: 6, type: "lab" as const, position: { x: 0, y: 6 }, rotation: 0 as const, slots: ["lab-rack", "lab-rack", null, null] as Station["modules"][number]["slots"], hardpoints: [null, null], crew: 2 };
     const modules = [...base.modules.map((m) => (m.id === 3 ? { ...m, crew: 0 } : m)), lab];
     return { ...base, modules, nextModuleId: 7, campaign: { ...campaign(base), chapter: 5, breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } };
   };
@@ -249,7 +249,7 @@ describe("a hot Breakthrough step (#200)", () => {
 describe("the rack picker (#225)", () => {
   it("lists only racks in a lab, and locks once the Long run has started", () => {
     const base = offering({ offerId: 30, contract: breakthroughContract(1, "aster", 2) });
-    const lab = { id: 6, type: "lab" as const, position: { x: 1, y: 6 }, rotation: 0 as const, slots: ["lab-rack", null, null, null] as Station["modules"][number]["slots"], hardpoints: [null, null], crew: 2 };
+    const lab = { id: 6, type: "lab" as const, position: { x: 0, y: 6 }, rotation: 0 as const, slots: ["lab-rack", null, null, null] as Station["modules"][number]["slots"], hardpoints: [null, null], crew: 2 };
     // A lab rack in the habitat's slot can't run an experiment: the sim refuses it.
     const modules = [...base.modules.map((m) => (m.id === 3 ? { ...m, crew: 0, slots: m.slots.map((x, i) => (i === 0 ? "lab-rack" : x)) } : m)), lab];
     const ready = { ...base, modules, nextModuleId: 7, campaign: { ...campaign(base), chapter: 5, breakthrough: { rest: {}, delivered: [], running: { bloc: "aster" as const, step: 2 } } } } as Station;

@@ -17,20 +17,12 @@
 // Earth detail setting says (#288), only when the clock has moved it, and
 // that texture is shown. Paused, it costs one sprite.
 import { Assets, Container, Geometry, Mesh, RenderTexture, Shader, Sprite, Texture, type Renderer } from "pixi.js";
-import dayUrl from "../assets/earth/day.jpg";
-import dayLowUrl from "../assets/earth/day-low.jpg";
-import nightUrl from "../assets/earth/night.jpg";
-import cloudsUrl from "../assets/earth/clouds.jpg";
-import cloudsLowUrl from "../assets/earth/clouds-low.jpg";
-import waterUrl from "../assets/earth/water.png";
+import { earthPictures, type EarthDetail } from "./earthPictures";
 import { ALTITUDE, GEO_LONGITUDE, orbitFrame, pitchFor, skyFrame, TAN_HALF, type Backdrop } from "./backdrop";
 import { GALACTIC_CENTRE, GALACTIC_POLE, starsInView } from "./sky";
 import { backdropColours as colours } from "./palette";
 import { TICKS_PER_ORBIT } from "../sim";
 import { DRIFT_ORBITS, WIND } from "./weather";
-
-/** How finely Earth is drawn (#288), and which of its pictures are used (#319). */
-export type EarthDetail = "high" | "low";
 
 export interface BackdropView {
   layer: Container;
@@ -342,22 +334,18 @@ function stormsInView(b: Backdrop): [number, number, number, number][] {
   return [...bySite.values()].slice(0, MAX_SITE_STORMS);
 }
 
-/** What stands in for a picture that wouldn't load (#316): open ocean for the day's; no lights, cloud or glint for the others. */
-const OCEAN = [12, 34, 66];
-const NOTHING = [0, 0, 0];
+/** A picture of one colour, for one that wouldn't load. */
 const plain = ([r, g, b]: number[]): Texture => Texture.from({ resource: new Uint8Array([r!, g!, b!, 255]), width: 1, height: 1 });
 
-/** Earth's pictures at this level: Low has the two big ones at half the size, a quarter of the pixels. */
+/** Earth's pictures at this level, as the shader takes them. */
 function mapsAt(detail: EarthDetail) {
-  const low = detail === "low";
-  const day = low ? dayLowUrl : dayUrl;
-  const clouds = low ? cloudsLowUrl : cloudsUrl;
+  const { day, night, clouds, water } = earthPictures(detail);
   return [
-    { slot: "uDay", src: day, from: day, without: OCEAN },
-    { slot: "uNight", src: nightUrl, from: nightUrl, without: NOTHING },
+    { slot: "uDay", ...day, from: day.src },
+    { slot: "uNight", ...night, from: night.src },
     // The cloud map is grey: kept as one channel, a quarter of the graphics memory.
-    { slot: "uClouds", src: clouds, from: { src: clouds, data: { format: "r8unorm" } }, without: NOTHING },
-    { slot: "uWater", src: waterUrl, from: waterUrl, without: NOTHING },
+    { slot: "uClouds", ...clouds, from: { src: clouds.src, data: { format: "r8unorm" } } },
+    { slot: "uWater", ...water, from: water.src },
   ];
 }
 

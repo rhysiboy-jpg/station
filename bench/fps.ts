@@ -6,6 +6,7 @@
 // zoomed-in view without one of its parts at a time (#307), to find what costs the time,
 // or without just the ones named: `npm run bench:fps -- near "room light" crew`. And Skip to next five times
 // over on the big sandbox stations (#262); `npm run bench:fps -- skip`.
+// Camera mode on the 100-module station while the camera and what's round it move (#349); `npm run bench:fps -- camera`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
@@ -290,6 +291,73 @@ async function measureSkips(browser: Browser): Promise<void> {
   }
 }
 
+/**
+ * Camera mode on the 100-module station (#349), changing something every frame, as nothing is drawn between changes:
+ * the camera, Earth, or the sun, whose shadows are worked out again each time. Then with a nebula, with six astronauts,
+ * and on a screen twice as sharp. All of it a second time in reverse, as a laptop slows as it warms up.
+ */
+async function measureCamera(browser: Browser): Promise<void> {
+  const b = BENCH_STATIONS.find((s) => s.name === "sandbox 100")!;
+  type Run = { name: string; key?: string; sun?: boolean; zoom?: number; nebula?: boolean; people?: number; sharp?: number };
+  const pass: Run[] = [
+    { name: "looking round" },
+    { name: "looking round, close up", zoom: 8 },
+    { name: "turning Earth", key: "l" },
+    { name: "moving the sun", sun: true },
+    { name: "with a nebula", nebula: true },
+    { name: "with six astronauts", people: 6 },
+    { name: "screen twice as sharp", sharp: 2 },
+    { name: "all of it, twice as sharp", sharp: 2, nebula: true, people: 6 },
+  ];
+  const results = new Map<string, string[]>();
+  for (const { name, key = "ArrowRight", sun = false, zoom = 0, nebula = false, people = 0, sharp = 1 } of [...pass, ...[...pass].reverse()]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: sharp });
+    await page.addInitScript("globalThis.__name ??= (f) => f");
+    await page.goto(URL);
+    await page.getByRole("dialog", { name: "New game" }).getByRole("button", { name: new RegExp(`^${b.mode}`) }).click();
+    await dismiss(page);
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+    await dismiss(page);
+    await page.waitForTimeout(500);
+    const opened = await page.evaluate(async () => {
+      const from = performance.now();
+      (document.getElementById("open-camera") as HTMLElement).click();
+      const layer = document.getElementById("camera-mode") as HTMLElement;
+      while (layer.dataset.earth !== "ready") {
+        if (layer.hidden) throw new Error(`Camera mode closed: ${document.getElementById("message")?.textContent}`);
+        await new Promise((done) => setTimeout(done, 20));
+      }
+      return performance.now() - from;
+    });
+    for (let i = 0; i < people; i++) await page.keyboard.press("n");
+    for (let i = 0; i < zoom; i++) await page.keyboard.press("+");
+    if (nebula) await page.locator("#camera-nebula").fill("100");
+    await page.waitForTimeout(500);
+    // Changes something each frame while the frames are timed.
+    await page.evaluate(({ key, sun }) => {
+      const slider = document.getElementById("camera-sun-round") as HTMLInputElement;
+      const move = () => {
+        if (sun) {
+          slider.value = String((Number(slider.value) + 2) % 360);
+          slider.dispatchEvent(new Event("input"));
+        } else window.dispatchEvent(new KeyboardEvent("keydown", { key }));
+        requestAnimationFrame(move);
+      };
+      requestAnimationFrame(move);
+    }, { key, sun });
+    await page.waitForTimeout(500);
+    const times = (await frames(page)).sort((a, z) => a - z);
+    await page.close();
+    const at = (q: number) => (times[Math.floor(times.length * q)] as number).toFixed(1).padStart(5);
+    const line = `${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(3)} fps  median ${at(0.5)} ms  p95 ${at(0.95)} ms  opened in ${(opened / 1000).toFixed(1)} s`;
+    console.log(`  ${name.padEnd(26)} ${line}`);
+    results.set(name, [...(results.get(name) ?? []), line]);
+  }
+  console.log("\nCamera mode, 100 modules:");
+  for (const [name, lines] of results) for (const line of lines) console.log(`  ${name.padEnd(26)} ${line}`);
+}
+
 // Another server on the port would be measured in its place.
 if (await fetch(URL).then(() => true, () => false)) throw new Error(`port ${PORT} is in use: stop the server on it first`);
 // Its own process group, so stopping it stops vite too and not just npx: a server left
@@ -333,6 +401,7 @@ try {
   }
   if (only.length === 0 || only.includes("skip")) await measureSkips(browser);
   if (only.length === 0 || only.includes("looks")) await measureLooks(browser);
+  if (only.includes("camera")) await measureCamera(browser);
   // Asked for by name only: it takes several minutes, and answers one question.
   if (only.includes("near")) await measureNear(browser, only.filter((a) => a !== "near"));
   await browser.close();

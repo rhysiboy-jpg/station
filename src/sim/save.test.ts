@@ -3,6 +3,8 @@ import { UNREADABLE } from "./save";
 import {
   advance,
   breakthroughContract,
+  connectionsOf,
+  portsOf,
   applyCommand,
   createCampaign,
   createStation,
@@ -46,10 +48,10 @@ function buildBusyStation(): Station {
     slot(1, 0, "battery"),
     { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
     slot(3, 0, "data-storage"),
-    { type: "place", module: "life-support", position: { x: 1, y: 4 }, rotation: 0 },
+    { type: "place", module: "life-support", position: { x: 0, y: 4 }, rotation: 0 },
     slot(4, 0, "oxygen-generator"),
     slot(4, 1, "water-recycler"),
-    { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 },
+    { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 },
     slot(5, 0, "lab-rack"),
     slot(5, 1, "lab-rack"),
     { type: "crew", moduleId: 3, headcount: 2 },
@@ -94,9 +96,47 @@ describe("saving and loading", () => {
   });
 });
 
+/** The busy station as a file from before ports were in line (#351): its life support module is under the habitat's other corner. */
+function olderFile(): { game: string; version: number; station: Record<string, unknown> } {
+  const file = JSON.parse(saveStation(busyStation())) as ReturnType<typeof olderFile>;
+  const modules = file.station.modules as { type: string; position: { x: number } }[];
+  for (const m of modules) if (m.type === "life-support") m.position.x = 1;
+  return { ...file, version: 4 };
+}
+
+describe("version 4 saves, from before wide modules' ports were in line (#351)", () => {
+  const loaded = (): Station => {
+    const result = loadStation(JSON.stringify(olderFile()));
+    if (!result.ok) throw new Error(result.message);
+    return result.station;
+  };
+
+  it("load with every wide module's ports where they were, so nothing comes apart", () => {
+    const station = loaded();
+    expect(station.modules.filter((m) => m.formerPorts).map((m) => m.type)).toEqual(["habitat", "lab"]);
+    expect(connectionsOf(station)).toHaveLength(4);
+  });
+
+  it("keep them when saved again", () => {
+    const station = { ...loaded(), history: [] };
+    expect(loadStation(saveStation(station))).toEqual({ ok: true, station });
+  });
+
+  it("take new modules with their ports in line", () => {
+    const station = run(loaded(), { type: "place", module: "habitat", position: { x: 1, y: 6 }, rotation: 0 });
+    const added = station.modules.at(-1)!;
+    expect(added.formerPorts).toBeUndefined();
+    expect(portsOf(added).map((p) => p.x)).toEqual([1, 1]);
+  });
+
+  it("is refused when a newer file says its modules join where their ports don't", () => {
+    expect(loadStation(JSON.stringify({ ...olderFile(), version: SAVE_VERSION })).ok).toBe(false);
+  });
+});
+
 describe("older saves", () => {
   it("load version 1 files, from before challenges, in free play", () => {
-    const v2 = JSON.parse(saveStation(busyStation())) as { version: number; station: Record<string, unknown> };
+    const v2 = olderFile();
     delete v2.station.challenge;
     const result = loadStation(JSON.stringify({ ...v2, version: 1 }));
 
@@ -107,7 +147,7 @@ describe("older saves", () => {
 
 describe("version 2 saves", () => {
   it("load with no record of shedding, which settles within a tick", () => {
-    const v3 = JSON.parse(saveStation(busyStation())) as { version: number; station: Record<string, unknown> };
+    const v3 = olderFile();
     delete v3.station.powerLoadsRunning;
     v3.station.powerRunningUpTo = { 1: 4 };
     const result = loadStation(JSON.stringify({ ...v3, version: 2 }));

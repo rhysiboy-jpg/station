@@ -69,7 +69,7 @@ function placed(s: Station, type: PlacedModule["type"], near?: (p: { x: number; 
   throw new Error(`nowhere to place a ${type}`);
 }
 // Below the life support module (4), joined by its north port; its south port is free for a module of its own.
-const withSpaceport = (s: Station) => placed(s, "spaceport", (p) => p.x === 1 && p.y === 6);
+const withSpaceport = (s: Station) => placed(s, "spaceport", (p) => p.x === 0 && p.y === 6);
 const spaceport = (s: Station) => s.modules.find((m) => m.type === "spaceport") as PlacedModule;
 
 /** A Tourism contract for `n` tourists, accepted. */

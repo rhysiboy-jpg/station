@@ -210,6 +210,13 @@ describe.each(modules)("module %s", (id, type) => {
     expect(type.seats > 0 ? spacecraft : true).toBe(true);
   });
 
+  it("M12a: module ports at opposite ends are in line (#351)", () => {
+    const ports = (type.ports as ModuleType["ports"]).filter((p) => (p.kind ?? "module") === "module");
+    const at = (side: string) => ports.filter((p) => p.side === side);
+    if (at("north").length && at("south").length) expect(at("north").map((p) => p.x)).toEqual(at("south").map((p) => p.x));
+    if (at("west").length && at("east").length) expect(at("west").map((p) => p.y)).toEqual(at("east").map((p) => p.y));
+  });
+
   it("M13: orderable unless it's a spacecraft or the docking hub; in the sandbox palette unless it's the hub, a cargo ship, the tourists' ship or a visiting payload", () => {
     const spacecraft = type.ports.every((p) => "kind" in p && p.kind === "docking");
     expect(type.orderable).toBe(!spacecraft && !["Docking hub", "Expandable module"].includes(type.name));
@@ -224,6 +231,10 @@ describe.each(modules)("module %s", (id, type) => {
 });
 
 describe.each(equipment)("equipment %s", (_id, type) => {
+  it("E2b: three cells long if it makes power from sunlight, and one if it doesn't (#352)", () => {
+    expect((type as EquipmentType).length ?? 1).toBe((type as EquipmentType).solar === undefined ? 1 : 3);
+  });
+
   it("E13: has a hardware look, from its role and where it mounts, in no reserved colour", () => {
     const look = hardwareLook(_id as EquipmentTypeId);
     expect(look.shape).toBeTruthy();

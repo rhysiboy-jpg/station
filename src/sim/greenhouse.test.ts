@@ -29,7 +29,7 @@ const FOOD = EQUIPMENT_TYPES["grow-lights"].foodPerOrbit;
 function withGreenhouse(): { station: Station; id: number } {
   const s = createCampaign(1);
   const id = s.nextModuleId;
-  const greenhouse = newModule(id, { type: "greenhouse", position: { x: 1, y: 6 }, rotation: 0 });
+  const greenhouse = newModule(id, { type: "greenhouse", position: { x: 0, y: 6 }, rotation: 0 });
   const modules = s.modules.map((m) =>
     m.type === "truss" ? { ...m, hardpoints: m.hardpoints.map((e) => e ?? ("solar-panel" as const)) } : m.type === "habitat"
         ? { ...m, slots: m.slots.map(() => "battery" as const) }

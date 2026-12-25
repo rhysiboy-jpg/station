@@ -38,7 +38,7 @@ function withLab(far = false): Station {
   const lab: PlacedModule = {
     id: LAB,
     type: "lab",
-    position: { x: 1, y: 6 },
+    position: { x: 0, y: 6 },
     rotation: 0,
     slots: ["lab-rack", "lab-rack", null, null] as (EquipmentTypeId | null)[],
     hardpoints: far ? [null, null] : ["radiator", "radiator"],

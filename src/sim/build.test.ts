@@ -90,29 +90,29 @@ describe("rotating a module", () => {
   });
 
   it("turns its ports clockwise with it", () => {
-    // Unrotated: north port on the top-left cell, south port on the bottom-right cell.
+    // Unrotated: both ports in the left-hand column.
     expect(portsOf(habitat(0))).toEqual([
       { x: 0, y: 0, side: "north", kind: "module" },
-      { x: 1, y: 2, side: "south", kind: "module" },
+      { x: 0, y: 2, side: "south", kind: "module" },
     ]);
     expect(portsOf(habitat(90))).toEqual([
       { x: 2, y: 0, side: "east", kind: "module" },
-      { x: 0, y: 1, side: "west", kind: "module" },
+      { x: 0, y: 0, side: "west", kind: "module" },
     ]);
     expect(portsOf(habitat(180))).toEqual([
       { x: 1, y: 2, side: "south", kind: "module" },
-      { x: 0, y: 0, side: "north", kind: "module" },
+      { x: 1, y: 0, side: "north", kind: "module" },
     ]);
     expect(portsOf(habitat(270))).toEqual([
       { x: 0, y: 1, side: "west", kind: "module" },
-      { x: 2, y: 0, side: "east", kind: "module" },
+      { x: 2, y: 1, side: "east", kind: "module" },
     ]);
   });
 
   it("decides whether it can join", () => {
     // Below the core node, only a port facing north can join it.
     expect(place(createStation(), "habitat", 0, 1, 0)).toMatchObject({ ok: true });
-    expect(place(createStation(), "habitat", 0, 1, 180)).toMatchObject({ ok: true });
+    expect(place(createStation(), "habitat", -1, 1, 180)).toMatchObject({ ok: true });
     expect(place(createStation(), "habitat", 0, 1, 90)).toMatchObject({ ok: false, reason: "not-connected" });
   });
 });

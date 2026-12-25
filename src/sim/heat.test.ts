@@ -21,7 +21,7 @@ const run = (station: Station, ...commands: Command[]) => commands.reduce((s, c)
 // Core node (1), truss (2) east of it with solar on hardpoints 0 and 1 and
 // radiators on 2 and 3, lab (3) north of the core, habitat south of it.
 const truss: Command = { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 };
-const lab: Command = { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 };
+const lab: Command = { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 };
 const habitat: Command = { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 };
 const onTruss = (index: number, equipment: EquipmentTypeId): Command => ({
   type: "fit",

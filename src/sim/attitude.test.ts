@@ -38,7 +38,7 @@ const built = () =>
   run(
     createStation(),
     { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
-    { type: "place", module: "life-support", position: { x: 1, y: 4 }, rotation: 0 },
+    { type: "place", module: "life-support", position: { x: 0, y: 4 }, rotation: 0 },
   );
 const face = (station: Station, attitude: "north" | "east" | "south" | "west", id: number, side: string) =>
   facesOf(station, attitude).find((f) => f.moduleId === id && f.side === side);

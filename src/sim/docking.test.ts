@@ -58,7 +58,7 @@ const arrived = (...modules: ModuleTypeId[]): Station => {
 // The starting station: docking hub (1) at the origin, truss (2) north, habitat (3) south, life support (4)
 // below it, and the escape vehicle (5) at the hub's west docking port. A lab docked at (1, 6) joins at
 // the life support module's south port; a corridor at (0, -6) joins at the truss's north port.
-const labBelow = (arrivalId = 1): Command => ({ type: "dock", arrivalId, position: { x: 1, y: 6 }, rotation: 0 });
+const labBelow = (arrivalId = 1): Command => ({ type: "dock", arrivalId, position: { x: 0, y: 6 }, rotation: 0 });
 const CORRIDOR_NORTH = { x: 0, y: -6 };
 const lab = (station: Station) => station.modules.find((m) => m.type === "lab");
 const sharesNetwork = (station: Station, resource: "power" | "air" | "data", a: number, b: number) =>
@@ -93,7 +93,7 @@ describe("docking", () => {
       ok: false,
       reason: "overlaps",
     });
-    expect(applyCommand(arrived("lab"), { type: "dock", arrivalId: 7, position: { x: 1, y: 6 }, rotation: 0 })).toMatchObject({
+    expect(applyCommand(arrived("lab"), { type: "dock", arrivalId: 7, position: { x: 0, y: 6 }, rotation: 0 })).toMatchObject({
       ok: false,
       reason: "no-such-arrival",
     });
@@ -194,7 +194,7 @@ describe("ports of two kinds", () => {
     expect(at("crew-vehicle")).toEqual({ x: -1, y: 0 });
     expect(at("truss")).toEqual({ x: 0, y: -3 });
     expect(at("habitat")).toEqual({ x: 0, y: 1 });
-    expect(at("life-support")).toEqual({ x: 1, y: 4 });
+    expect(at("life-support")).toEqual({ x: 0, y: 4 });
     expect(station.modules.some((m) => m.position.x === 1 && m.position.y === 0)).toBe(false);
   });
 
@@ -209,7 +209,7 @@ describe("ports of two kinds", () => {
   it("docks spacecraft only at docking ports", () => {
     const spacecraft = arrived("crew-vehicle");
     // Facing up at the life support module's south port: a module port.
-    expect(applyCommand(spacecraft, { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 270 })).toMatchObject({
+    expect(applyCommand(spacecraft, { type: "dock", arrivalId: 1, position: { x: 0, y: 6 }, rotation: 270 })).toMatchObject({
       ok: false,
       reason: "wrong-port",
       message: expect.stringMatching(/only at docking ports/),
@@ -220,7 +220,7 @@ describe("ports of two kinds", () => {
 
   it("joins modules only at module ports", () => {
     // A lab whose west port would meet the hub's east docking port.
-    expect(applyCommand(arrived("lab"), { type: "dock", arrivalId: 1, position: { x: 1, y: -1 }, rotation: 90 })).toMatchObject({
+    expect(applyCommand(arrived("lab"), { type: "dock", arrivalId: 1, position: { x: 1, y: -1 }, rotation: 270 })).toMatchObject({
       ok: false,
       reason: "wrong-port",
       message: expect.stringMatching(/kept for spacecraft/),
@@ -392,7 +392,7 @@ describe("a pressurised module joined only through truss", () => {
 
     expect(checkPlacement(station, offTruss)).toEqual({ ok: true });
     expect(cutOffFromAir(station, offTruss)).toBe(true);
-    expect(cutOffFromAir(station, { type: "lab", position: { x: 1, y: 6 }, rotation: 0 })).toBe(false);
+    expect(cutOffFromAir(station, { type: "lab", position: { x: 0, y: 6 }, rotation: 0 })).toBe(false);
     expect(cutOffFromAir(station, { type: "truss", position: { x: 0, y: -6 }, rotation: 0 })).toBe(false);
   });
 
@@ -486,7 +486,7 @@ describe("the docking node", () => {
   });
 
   it("joins at a module port and offers two more docking ports", () => {
-    const docked = advance(run(arrived("docking-node"), { type: "dock", arrivalId: 1, position: { x: 1, y: 6 }, rotation: 0 }), DOCKING_TICKS);
+    const docked = advance(run(arrived("docking-node"), { type: "dock", arrivalId: 1, position: { x: 0, y: 6 }, rotation: 0 }), DOCKING_TICKS);
     const node = docked.modules.find((m) => m.type === "docking-node");
     const waiting = { ...docked, campaign: { ...campaign(docked), arrivals: [{ id: 9, module: "cargo-ship" as const }] } };
 
@@ -498,7 +498,7 @@ describe("the docking node", () => {
     ]);
     // A docking port can't take a module: not a corridor at the node's east port.
     const corridor = { ...docked, campaign: { ...campaign(docked), arrivals: [{ id: 8, module: "corridor" as const }] } };
-    expect(applyCommand(corridor, { type: "dock", arrivalId: 8, position: { x: 2, y: 6 }, rotation: 90 })).toMatchObject({
+    expect(applyCommand(corridor, { type: "dock", arrivalId: 8, position: { x: 1, y: 6 }, rotation: 90 })).toMatchObject({
       ok: false,
       reason: "wrong-port",
     });
@@ -524,7 +524,7 @@ describe("the docking node and escape vehicle in the sandbox", () => {
     const beds = run(
       withNode(),
       { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 },
-      { type: "place", module: "habitat", position: { x: 1, y: 4 }, rotation: 0 },
+      { type: "place", module: "habitat", position: { x: 0, y: 4 }, rotation: 0 },
     );
     const [first, second] = beds.modules.filter((m) => m.type === "habitat").map((m) => m.id);
     const fill = (s: Station) => run(s, { type: "crew", moduleId: first ?? 0, headcount: 4 });
@@ -546,7 +546,7 @@ describe("the docking node and escape vehicle in the sandbox", () => {
 // Rule E2a: external equipment takes the cell it faces, so nothing docks there (#213).
 describe("docking where equipment hangs", () => {
   // The truss's east solar panel hangs at (1, -3); its free east hardpoint at (0, -1) faces (1, -1).
-  const overPanel: Command = { type: "dock", arrivalId: 1, position: { x: 1, y: -3 }, rotation: 90 };
+  const overPanel: Command = { type: "dock", arrivalId: 1, position: { x: 1, y: -3 }, rotation: 270 };
   const panelInstall: Command = { type: "queue-install", moduleId: 2, equipment: "solar-panel", mount: { kind: "hardpoint", index: 2 } };
   const withPanel = (s: Station): Station => ({ ...s, campaign: { ...campaign(s), cargo: { ...campaign(s).cargo, equipment: { "solar-panel": 2 } } } });
 
@@ -567,17 +567,18 @@ describe("docking where equipment hangs", () => {
 
   it("can't take two installs into one cell, and an install whose cell was taken goes back to the hold", () => {
     // A second truss east of the first: its west hardpoint at (2, -1) faces the same cell, (1, -1).
-    const base = withPanel(createCampaign(1));
+    const start = createCampaign(1);
+    const base: Station = { ...start, campaign: { ...campaign(start), cargo: { ...campaign(start).cargo, equipment: { radiator: 2 } } } };
     const second = { ...(base.modules[1] as Station["modules"][number]), id: 9, position: { x: 2, y: -3 }, hardpoints: [null, null, null, null] };
     const twin: Station = { ...base, modules: [...base.modules, second], nextModuleId: 10 };
-    const queued = run(twin, panelInstall);
-    expect(applyCommand(queued, { type: "queue-install", moduleId: 9, equipment: "solar-panel", mount: { kind: "hardpoint", index: 3 } })).toMatchObject({ ok: false, reason: "blocked" });
+    const queued = run(twin, { ...panelInstall, equipment: "radiator" } as Command);
+    expect(applyCommand(queued, { type: "queue-install", moduleId: 9, equipment: "radiator", mount: { kind: "hardpoint", index: 3 } })).toMatchObject({ ok: false, reason: "blocked" });
 
     // As an older save might have it: the cell filled after the install was queued.
-    const taken = { ...queued, modules: queued.modules.map((m) => (m.id === 9 ? { ...m, hardpoints: [null, null, null, "solar-panel" as const] } : m)) };
+    const taken = { ...queued, modules: queued.modules.map((m) => (m.id === 9 ? { ...m, hardpoints: [null, null, null, "radiator" as const] } : m)) };
     const done = advance(taken, (campaign(taken).jobs[0]?.duration ?? 0) * 4 + 10);
     expect(done.modules.find((m) => m.id === 2)?.hardpoints[2]).toBeNull();
-    expect(campaign(done).cargo.equipment["solar-panel"]).toBe(2);
+    expect(campaign(done).cargo.equipment["radiator"]).toBe(2);
     expect(campaign(done).news.at(-1)?.text).toMatch(/back in the hold/);
   });
 });

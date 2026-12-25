@@ -57,7 +57,7 @@ export { applyCommand, crewButtons, type CrewButtons, crewSourceFor, lockedFor, 
 export type { Command, CommandResult, RejectionReason } from "./commands";
 export { approachPreview, checkPlacement, connectionsFor, connectionsOf, cutOffFromAir } from "./placement";
 export type { PlacementCheck, Connection, ConnectionEnd } from "./placement";
-export { facingCell, footprintOf, opposite, outward, portsOf, sizeOf, sizeText } from "./geometry";
+export { facingCell, footprintOf, opposite, outward, portListOf, portsOf, sizeOf, sizeText } from "./geometry";
 export { touristsFor } from "./spaceport";
 export type { GridCell, PlacedModulePort, PlacedPort, Placement, Rotation } from "./geometry";
 export { MODULE_TYPES, EQUIPMENT_TYPES, LOWEST_PRIORITY, MODULE_SYSTEMS_PRIORITY, BATTERY_FLOORS,
@@ -235,4 +235,4 @@ export { crewByRole, engineersIn, isUpkeep, rolesRun, scientistsIn, type CrewRol
 export { guideChecks, guideProgress } from "./guide";
 export { heldPieces } from "./hold";
 export { envelopePreview, hubOf, ringWorking, spinEnvelope, spinningUp, spinUpProgress, workingRings } from "./centrifuge";
-export { onFlank, spanPartner, wideIdleReason, wideMountProblem } from "./equipment";
+export { cellsOfPiece, lengthOnHardpoint, onFlank, pieceProblem, roomFor, type PieceCell, spanPartner, wideIdleReason, wideMountProblem } from "./equipment";

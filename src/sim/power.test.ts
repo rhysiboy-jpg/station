@@ -114,7 +114,7 @@ describe("load shedding (ADR 0004)", () => {
   // Core node (1), truss (2) with one 5.4 kW panel, a life support module (3)
   // south of the core and a lab (4) north of it.
   const lifeSupport: Command = { type: "place", module: "life-support", position: { x: 0, y: 1 }, rotation: 0 };
-  const lab: Command = { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 };
+  const lab: Command = { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 };
   const fit = (moduleId: number, index: number, equipment: "oxygen-generator" | "water-recycler" | "lab-rack" | "battery"): Command => ({
     type: "fit",
     moduleId,
@@ -273,7 +273,7 @@ describe("power readings (#215)", () => {
 
   it("reads powered while the modules' own systems run, though tier-1 equipment is shed", () => {
     // 6.9 kW asked of 5.4 kW of sun: every module's systems run, the lab's oxygen generator doesn't.
-    const short = run(withSun(), lifeSupport, oxygen(3, 0), oxygen(3, 1), oxygen(3, 2), { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 }, oxygen(4, 0));
+    const short = run(withSun(), lifeSupport, oxygen(3, 0), oxygen(3, 1), oxygen(3, 2), { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 }, oxygen(4, 0));
     const power = powerOf(short);
     expect(power.modules[4]?.running.slots[0]).toBe(false);
     expect(power.networks[0]?.powered).toBe(true);

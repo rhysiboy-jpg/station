@@ -44,7 +44,7 @@ import { randomStream } from "./random";
 import { tightenHold, warmestOf } from "./challenge";
 import { does } from "./equipmentRoles";
 import { freeDockingPorts } from "./docking";
-import { hardpointFree, hardpointsOf } from "./equipment";
+import { hardpointFree, hardpointsOf, pieceProblem, withMount } from "./equipment";
 import { bedsOf, crewOf, hasOrGetsLab, peopleOf, type Station } from "./station";
 import { SECONDS_PER_TICK, TICKS_PER_ORBIT } from "./time";
 import { CAST_TIERS, CONTRACTOR_VOICE, KIND_TIERS, CONTRACT_TEMPLATES, SPONSOR_VOICES, SPONSOR_WORDS, type ComplicationTemplate, type ContractTemplate, type Demand, type SponsorKind } from "./templates";
@@ -68,6 +68,8 @@ export interface Capability {
   fitted?: Partial<Record<EquipmentTypeId, number>>;
   /** Hardpoints free to fit something on. */
   freeHardpoints?: number;
+  /** How many more could be fitted of a piece longer than a cell (E2b, #352), by type: fewer than the hardpoints free. */
+  room?: Partial<Record<EquipmentTypeId, number>>;
   /** Joined modules, by type. */
   modules?: Partial<Record<ModuleTypeId, number>>;
   /** The warmest module of each joined type, in °C. */
@@ -120,6 +122,26 @@ export function capabilityOf(station: Station): Capability {
   };
 }
 
+/** How many more of a piece the station has room for, each taking its cells from the next. */
+function roomForMore(station: Station, equipment: EquipmentTypeId): number {
+  let trial = station;
+  let count = 0;
+  for (const { id, attachment, hardpoints } of station.modules) {
+    if (attachment) continue;
+    for (const index of hardpoints.keys()) {
+      const m = trial.modules.find((x) => x.id === id);
+      const h = m && hardpointsOf(trial, m)[index];
+      if (!h || !hardpointFree(h) || pieceProblem(trial, m, index, equipment)) continue;
+      trial = { ...trial, modules: trial.modules.map((x) => (x === m ? withMount(m, { kind: "hardpoint", index }, equipment) : x)) };
+      count += 1;
+    }
+  }
+  return count;
+}
+
+/** How many more of a piece could be fitted, where the station's hardpoints are free. */
+const spotsFor = (cap: Capability, equipment: EquipmentTypeId): number => cap.room?.[equipment] ?? cap.freeHardpoints ?? 0;
+
 /**
  * What the station's layout offers, for sizing layout-based demands. How warm
  * a module type runs and the ports free are the very readings its holds are
@@ -127,7 +149,7 @@ export function capabilityOf(station: Station): Capability {
  * hardpoints count room to fit more: sizing asks what the station could do,
  * where the hold judges what it does.
  */
-function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints" | "modules" | "warmest" | "freePorts"> {
+function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints" | "room" | "modules" | "warmest" | "freePorts"> {
   const joined = station.modules.filter((m) => !m.attachment);
   const fitted: Partial<Record<EquipmentTypeId, number>> = {};
   const modules: Partial<Record<ModuleTypeId, number>> = {};
@@ -139,7 +161,9 @@ function layoutOf(station: Station): Pick<Capability, "fitted" | "freeHardpoints
     modules[m.type] = (modules[m.type] ?? 0) + 1;
     warmest[m.type] = warmestOf(station, m.type);
   }
-  return { fitted, freeHardpoints, modules, warmest, freePorts: freeDockingPorts(station) };
+  const long = (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((e) => ((EQUIPMENT_TYPES[e] as EquipmentType).length ?? 1) > 1);
+  const room = Object.fromEntries(long.map((e) => [e, roomForMore(station, e)]));
+  return { fitted, freeHardpoints, room, modules, warmest, freePorts: freeDockingPorts(station) };
 }
 
 /**
@@ -293,7 +317,7 @@ const SIZE: { [K in Demand["kind"]]: (demand: DemandOf<K>, x: SizeContext) => Si
   fitted: (demand, { cap, step }) => {
     // What it has, and one or two more where it has free hardpoints; at least one.
     const have = cap.fitted?.[demand.equipment] ?? 0;
-    const n = Math.max(1, have + Math.min(cap.freeHardpoints ?? 0, 1 + step));
+    const n = Math.max(1, have + Math.min(spotsFor(cap, demand.equipment), 1 + step));
     const name = EQUIPMENT_TYPES[demand.equipment].name.toLowerCase();
     return {
       hold: { kind: "fitted", equipment: demand.equipment, atLeast: n },
@@ -623,7 +647,7 @@ export const openersFor = (chapter: number): Contract[] => CONTRACTS.filter((k) 
  */
 export function buildable(t: ContractTemplate, cap: Capability): boolean {
   if (t.work !== "build") return true;
-  return t.demands.every((d) => (d.kind === "crew" ? cap.crew < 8 : d.kind === "fitted" ? (cap.freeHardpoints ?? 0) > 0 : true));
+  return t.demands.every((d) => (d.kind === "crew" ? cap.crew < 8 : d.kind === "fitted" ? spotsFor(cap, d.equipment) > 0 : true));
 }
 
 /** Whether a template's contracts need a lab (an experiment). */

@@ -1,10 +1,10 @@
 // Equipment in slots and on hardpoints, and which hardpoints are blocked.
 import { remembered, rememberedByKey } from "./memo";
 import { EQUIPMENT_TYPES, MODULE_TYPES, type EquipmentType, type EquipmentTypeId } from "./content";
-import { facingCell, hardpointPositionsOf, heldCells, type GridCell, type PlacedPort } from "./geometry";
+import { facingCell, footprintOf, hardpointPositionsOf, heldCells, stepOut, type GridCell, type PlacedPort } from "./geometry";
 import type { ModuleId, PlacedModule, Station } from "./station";
 import { envelopeCells } from "./centrifuge";
-import { approachCells, approachHardpoint, type ApproachOwner } from "./approach";
+import { approachCells, approachHardpoint, approachName, type ApproachOwner } from "./approach";
 
 /** Why nothing hangs from a hardpoint facing into a Spin hub's envelope (#255, R31). */
 export const SPIN_ENVELOPE_HARDPOINT = "That hardpoint faces into a Spin hub's spin envelope: nothing may hang where the Centrifuge ring turns.";
@@ -44,7 +44,7 @@ export interface HardpointState extends PlacedPort {
   blocked: boolean;
   /**
    * The cell this hardpoint faces is already used by equipment on another
-   * module's hardpoint: external equipment takes up the cell it faces, so
+   * hardpoint (or, with a piece fitted here, one of the cells it takes up is):
    * nothing can be fitted here until that is removed.
    */
   taken: boolean;
@@ -92,10 +92,22 @@ export function spanPartner(module: PlacedModule, index: number): number | undef
   return others[0]?.i;
 }
 
-/** The cells a piece fitted on a hardpoint takes: the one it faces, and for a two-hardpoint piece its partner's too. */
-function cellsOfPiece(module: PlacedModule, index: number, equipment: EquipmentTypeId, position = hardpointPositionsOf(module)[index]): GridCell[] {
+/**
+ * How many cells out from its hardpoint a piece reaches (E2b, #352): its type's length, but for one fitted before
+ * pieces had a length, where there was no room for it.
+ */
+export function lengthOnHardpoint(module: PlacedModule, index: number, equipment: EquipmentTypeId): number {
+  const short = module.hardpoints[index] === equipment && module.shortened?.includes(index);
+  return short ? 1 : ((EQUIPMENT_TYPES[equipment] as EquipmentType).length ?? 1);
+}
+
+/**
+ * The cells a piece fitted on a hardpoint takes, or would: as many as it's long, straight out from there, nearest
+ * first; and for a two-hardpoint piece the one its partner faces too.
+ */
+export function cellsOfPiece(module: PlacedModule, index: number, equipment: EquipmentTypeId, position = hardpointPositionsOf(module)[index]): GridCell[] {
   if (!position) return [];
-  const cells = [facingCell(position)];
+  const cells = Array.from({ length: lengthOnHardpoint(module, index, equipment) }, (_, i) => stepOut(position, i + 1));
   if ((EQUIPMENT_TYPES[equipment] as EquipmentType).spans === 2) {
     const partner = spanPartner(module, index);
     const at = partner === undefined ? undefined : hardpointPositionsOf(module)[partner];
@@ -117,16 +129,18 @@ function occupiedCells(modules: PlacedModule[]): Set<string> {
 function hardpointStates(module: PlacedModule, occupied: Set<string>, inUse = new Map<string, CellUser>(), envelope = new Map<string, ModuleId>(), approaches = new Map<string, ApproachOwner>()): HardpointState[] {
   return hardpointPositionsOf(module).map((position, index) => {
     const facing = facingCell(position);
-    const user = inUse.get(`${facing.x},${facing.y}`);
     const equipment = module.hardpoints[index] ?? null;
-    // A two-hardpoint piece (#256) is blocked when a module covers either of its cells.
+    // A piece in several cells (#256, #352) is blocked when a module covers any of them.
     const cells = equipment ? cellsOfPiece(module, index, equipment, position) : [facing];
     return {
       ...position,
       index,
       equipment,
       blocked: cells.some((c) => occupied.has(`${c.x},${c.y}`)),
-      taken: user !== undefined && !(user.moduleId === module.id && user.index === index),
+      taken: cells.some((c) => {
+        const user = inUse.get(`${c.x},${c.y}`);
+        return user !== undefined && !(user.moduleId === module.id && user.index === index);
+      }),
       inEnvelope: envelope.has(`${facing.x},${facing.y}`),
       approach: approaches.get(`${facing.x},${facing.y}`) ?? null,
     };
@@ -141,7 +155,7 @@ export function hardpointsOf(station: Station, module: PlacedModule): HardpointS
 
 /** The cells modules take and those external equipment uses, worked out once per layout. */
 const cellsOf = rememberedByKey(
-  remembered((modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}:${m.hardpoints.join(",")}`).join("|")),
+  remembered((modules: PlacedModule[]) => modules.map((m) => `${m.id}:${m.type}:${m.position.x},${m.position.y}:${m.rotation}:${m.hardpoints.join(",")}:${m.shortened?.join(",") ?? ""}`).join("|")),
   (modules: PlacedModule[]) => ({ occupied: occupiedCells(modules), inUse: cellsInUse(modules) }),
 );
 
@@ -182,22 +196,16 @@ export function clearBlockedHardpoints(modules: PlacedModule[]): { modules: Plac
   const displaced: Displaced[] = [];
   const cleared = modules.map((module) => {
     const states = hardpointStates(module, occupied);
-    if (!states.some((h) => h.blocked && h.equipment)) return module;
-    return {
-      ...module,
-      hardpoints: states.map((h) => {
-        if (h.blocked && h.equipment) {
-          displaced.push({ moduleId: module.id, equipment: h.equipment });
-          return null;
-        }
-        return h.equipment;
-      }),
-    };
+    return states.reduce((m, h) => {
+      if (!h.blocked || !h.equipment) return m;
+      displaced.push({ moduleId: module.id, equipment: h.equipment });
+      return withMount(m, { kind: "hardpoint", index: h.index }, null);
+    }, module);
   });
   return { modules: cleared, displaced };
 }
 
-export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "in-approach" | "space-taken" | "empty" | "built-in";
+export type MountRejection = "no-such-mount" | "wrong-mount" | "occupied" | "blocked" | "in-approach" | "space-taken" | "no-space" | "empty" | "built-in";
 
 export function fitEquipment(
   station: Station,
@@ -246,6 +254,8 @@ export function fitEquipment(
       message: `That space is taken by the ${EQUIPMENT_TYPES[user.equipment].name.toLowerCase()} on the ${ownerName}. External equipment needs the cell it faces to itself.`,
     };
   }
+  const short = mount.kind === "hardpoint" ? lengthProblem(station, module, mount.index, equipment) : null;
+  if (short) return { ok: false, reason: "no-space", message: short };
   return { ok: true, module: withMount(module, mount, equipment) };
 }
 
@@ -265,11 +275,15 @@ export function unfitEquipment(
   return { ok: true, module: withMount(module, mount, null) };
 }
 
-function withMount(module: PlacedModule, mount: MountRef, equipment: EquipmentTypeId | null): PlacedModule {
+/** The module with a piece put on a mount, or taken off it. What goes on a hardpoint now is its full length (E2b). */
+export function withMount(module: PlacedModule, mount: MountRef, equipment: EquipmentTypeId | null): PlacedModule {
   const key = mount.kind === "slot" ? "slots" : "hardpoints";
   const list = [...module[key]];
   list[mount.index] = equipment;
-  return { ...module, [key]: list };
+  if (mount.kind === "slot" || !module.shortened) return { ...module, [key]: list };
+  const { shortened, ...rest } = module;
+  const still = shortened.filter((i) => i !== mount.index);
+  return { ...rest, [key]: list, ...(still.length > 0 ? { shortened: still } : {}) };
 }
 
 const FLANK_OF: Record<string, readonly string[]> = { north: ["east", "west"], south: ["east", "west"], east: ["north", "south"], west: ["north", "south"] };
@@ -280,6 +294,50 @@ export function onFlank(station: Station, module: PlacedModule, index: number): 
   const side = hardpointPositionsOf(module)[index]?.side;
   return attitude === undefined || side === undefined || (FLANK_OF[attitude] ?? []).includes(side);
 }
+
+/** A cell a piece needs, and what's in the way of it there, by name; null if it's clear. */
+export interface PieceCell extends GridCell {
+  inTheWay: string | null;
+}
+
+/**
+ * The cells a piece would take on this hardpoint (E2b, #352), nearest first, and what's in the way in each. With
+ * `queued`, an install already queued in the campaign is in the way too: equipment will hang there.
+ */
+export function roomFor(station: Station, module: PlacedModule, index: number, equipment: EquipmentTypeId, queued = false): PieceCell[] {
+  const key = (c: GridCell) => `${c.x},${c.y}`;
+  const used = queued ? claimedCells(station) : new Map([...cellsInUse(station.modules)].map(([k, user]) => [k, user.equipment]));
+  const envelope = envelopeCells(station.modules);
+  const approaches = approachCells(station.modules);
+  return cellsOfPiece(module, index, equipment).map((cell) => {
+    const at = key(cell);
+    const built = station.modules.find((m) => footprintOf(m).some((c) => key(c) === at));
+    const owner = approaches.get(at);
+    const piece = used.get(at);
+    const inTheWay = built
+      ? `the ${MODULE_TYPES[built.type].name.toLowerCase()}`
+      : used.has(at)
+        ? piece ? `the ${equipmentName(piece)} there` : "other equipment"
+        : envelope.has(at)
+          ? "a Spin hub's spin envelope"
+          : owner
+            ? approachName(owner)
+            : null;
+    return { ...cell, inTheWay };
+  });
+}
+
+/** Why a piece longer than a cell has no room on this hardpoint (E2b), or null if it has, or it isn't one. */
+export function lengthProblem(station: Station, module: PlacedModule, index: number, equipment: EquipmentTypeId, queued = false): string | null {
+  const { length, name } = EQUIPMENT_TYPES[equipment] as EquipmentType;
+  if (length === undefined || length === 1) return null;
+  const obstacle = roomFor(station, module, index, equipment, queued).find((c) => c.inTheWay !== null)?.inTheWay;
+  return obstacle ? `The ${name.toLowerCase()} needs ${length} clear cells straight out from its hardpoint: ${obstacle} is in the way.` : null;
+}
+
+/** Why this piece can't go on a hardpoint that's free (R32, E2b), or null if it can. */
+export const pieceProblem = (station: Station, module: PlacedModule, index: number, equipment: EquipmentTypeId, queued = false): string | null =>
+  wideMountProblem(station, module, index, equipment) ?? lengthProblem(station, module, index, equipment, queued);
 
 /**
  * Why the Deep-space dish (#256, R32), or another two-hardpoint or flank-only piece, can't be fitted on this

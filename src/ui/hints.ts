@@ -76,6 +76,7 @@ export const NEXT_STEP: Partial<Record<string, string>> = {
   offline: "Fix what took it offline (look at its warnings), and it recovers on its own.",
   "challenge-running": "Give up the challenge from the Challenge panel to build again. You can still move crew.",
   blocked: "Another module sits on that face. Use a hardpoint on an open face.",
+  "no-space": "Use a hardpoint with that much open space straight out from it. A truss holds panels clear of the modules.",
   "space-taken": "Remove that equipment, or use a hardpoint facing an empty cell.",
   "wrong-mount": "Internal equipment goes in a slot (click the module); external goes on a hardpoint (point at the empty cell beside it).",
   occupied: "Remove what's there first, from the inspector.",

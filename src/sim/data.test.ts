@@ -43,7 +43,7 @@ const base = [
   { type: "place", module: "truss", position: { x: 1, y: 0 }, rotation: 90 } as Command,
   onTruss(0, "solar-panel"),
   onTruss(1, "solar-panel"),
-  { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 } as Command,
+  { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 } as Command,
   ...[0, 1, 2, 3].map((i) => slot(3, i, "lab-rack")),
   { type: "place", module: "habitat", position: { x: 0, y: 1 }, rotation: 0 } as Command,
   slot(4, 0, "data-storage"),

@@ -70,6 +70,7 @@ import { equipmentStates } from "./view/equipmentState";
 import { createBackdropView } from "./view/backdropView";
 import { makePicturesWith } from "./view/pictures";
 import { bindMissionPatch, patchDesigner, surprise } from "./ui/missionPatch";
+import { bindCameraMode } from "./ui/cameraMode";
 import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
@@ -624,12 +625,12 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
   /** How the station is drawn now: what's picked out on it, its warnings and its overlay. */
   const drawOptions = (): StationDrawOptions => {
     const hovered = hover ? moduleAt(hover) : undefined;
-    const external = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external";
+    const fitting = tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external" ? tool.equipment : undefined;
     return {
       removing: tool?.kind === "remove" ? hovered?.id : undefined,
       selected: selectedId ?? undefined,
       pointedOut: pointedOut ?? undefined,
-      showFreeHardpoints: external,
+      fitting,
       markPorts: (tool !== null && tool.kind !== "remove") || dockPopup.isOpen(),
       overlay: overlay ? overlayFor(overlay, station) : undefined,
       status: failureOf(station).modules,
@@ -714,12 +715,12 @@ function createMapView(app: Application, origin: () => { x: number; y: number })
     const outside = tool?.kind === "place" || tool?.kind === "dock" || (tool?.kind === "equip" && EQUIPMENT_TYPES[tool.equipment].mount === "external");
     const approaches = outside || dockPopup.isOpen() ? approachPreview(station, placing) : [];
     // A piece pointed into one is what's in its way.
-    if (tool?.kind === "equip" && intent.hint?.bad) for (const c of approaches) if (c.x === hover?.x && c.y === hover?.y) c.obstructed = true;
+    if (tool?.kind === "equip" && intent.hint?.bad) for (const c of approaches) if ((c.x === hover?.x && c.y === hover?.y) || (ghost?.kind === "equipment" && ghost.cells.some((g) => g.x === c.x && g.y === c.y))) c.obstructed = true;
     if (approaches.length > 0) top.addChild(drawApproaches(approaches));
     // For tests: how many cells of approach show, and how many of them are obstructed.
     view.dataset.approach = `${approaches.length}:${approaches.filter((c) => c.obstructed).length}`;
     if (ghost?.kind === "module") top.addChild(drawGhost(ghost.placement, ghost.ok));
-    else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment));
+    else if (ghost?.kind === "equipment") top.addChild(drawEquipmentGhost(ghost.hardpoint, ghost.equipment, ghost.cells));
     else if (ghost?.kind === "outline") top.addChild(drawModuleOutline(ghost.module, ghost.ok ? palette.valid : palette.invalid));
     if (intent.hint) hint(intent.hint.text, intent.hint.bad ?? false);
     else if (!tool) hint("");
@@ -1043,6 +1044,8 @@ async function start(): Promise<void> {
     // Pause while a Decision waits that the player hasn't put off; resume once none does.
     time.frame(station);
     syncSpeed();
+    // Camera mode covers the game (#342): nothing under it needs drawing.
+    if (cameraMode.isOpen()) return;
     // A spacecraft still waiting, and not put off, gets the docking pop-up once it's free.
     const nextDock = time.decisions.facing(waitingDecisions(station)).find((d) => d.kind === "dock");
     if (nextDock && !dockPopup.isOpen() && station.campaign && !popupPlaceTaken("dock")) {
@@ -1262,6 +1265,23 @@ const missionPatch = bindMissionPatch({
   },
   opened: () => time.popupOpened("patch"),
   closed: () => time.popupClosed("patch"),
+});
+const cameraMode = bindCameraMode({
+  current: () => station,
+  earthDetail: () => earthDetail,
+  refusal: () => {
+    const asked = time.waiting() || dockPopup.isOpen() || crewPopup.isOpen() || time.decisions.facing(waitingDecisions(station)).length > 0;
+    return asked ? "something is waiting for your answer. Answer it, or put it off, first." : null;
+  },
+  opened: () => {
+    time.popupOpened("camera");
+    syncSpeed();
+  },
+  closed: () => {
+    time.popupClosed("camera");
+    dirty = true;
+  },
+  say,
 });
 const saves = bindSaveControls({ current: () => station, replace: replaceStation, say });
 

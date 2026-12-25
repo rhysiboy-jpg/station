@@ -3,7 +3,7 @@
 // is in jobs.ts.
 import type { CampaignState } from "./campaign";
 import { CARGO_SHIP, type EquipmentTypeId, FIRE, MODULE_TYPES } from "./content";
-import { equipmentName, hardpointsOf, mountKey, type MountRef, wideMountProblem } from "./equipment";
+import { equipmentName, hardpointsOf, mountKey, type MountRef, pieceProblem, withMount } from "./equipment";
 import { putPiece } from "./hold";
 import { givenBack, jobAssignments, type Job, type JobKind, patchedSize, workRate } from "./jobs";
 import { moneyMoved } from "./money";
@@ -177,23 +177,19 @@ function hookedUp(w: Work, job: Job): void {
 
 /** Puts a piece in a mount, or empties it. */
 function setMount(w: Work, moduleId: ModuleId, mount: MountRef, piece: EquipmentTypeId | null): void {
-  const fill = <T>(mounts: (T | EquipmentTypeId | null)[]) => mounts.map((e, i) => (i === mount.index ? piece : e)) as (EquipmentTypeId | null)[];
-  w.station = {
-    ...w.station,
-    modules: w.station.modules.map((m) => (m.id !== moduleId ? m : mount.kind === "slot" ? { ...m, slots: fill(m.slots) } : { ...m, hardpoints: fill(m.hardpoints) })),
-  };
+  w.station = { ...w.station, modules: w.station.modules.map((m) => (m.id === moduleId ? withMount(m, mount, piece) : m)) };
 }
 
 /**
  * Whether the layout has changed since an install was queued: equipment can't go on a blocked hardpoint or into a
  * taken cell (Rule E2a, #213). Not for an approach (#298): one can't be put over a queued install, so an install
- * facing into one was queued in an older save, and goes ahead.
+ * facing into one was queued in an older save, and goes ahead, unless the piece needs more room than that cell (E2b).
  */
 function noLongerFits(station: Station, job: Job): boolean {
   if (job.mount?.kind !== "hardpoint" || !job.equipment) return false;
   const module = station.modules.find((m) => m.id === job.moduleId);
   const h = module && hardpointsOf(station, module)[job.mount.index];
-  return !h || h.blocked || h.taken || h.inEnvelope === true || !!wideMountProblem(station, module, job.mount.index, job.equipment);
+  return !h || h.blocked || h.taken || h.inEnvelope === true || !!pieceProblem(station, module, job.mount.index, job.equipment);
 }
 
 /** Fitted, with the wear it had in the hold (#230); or back in the hold, if something now uses its space. */

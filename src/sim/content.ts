@@ -50,6 +50,8 @@ export interface ModuleType {
   /** Whether it can be ordered on a launch in the campaign. Spacecraft arrive by themselves; the hub is the start. */
   orderable: boolean;
   ports: Port[];
+  /** Where its ports were before #351 put them in line: modules placed before then keep these. */
+  formerPorts?: readonly Port[];
   /** Number of internal slots for equipment. */
   slots: number;
   /** Built-in equipment (#237, E12): fills its first slots from the start, and can't be taken out. */
@@ -182,6 +184,10 @@ export const MODULE_TYPES = {
     orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
+      { x: 0, y: 2, side: "south" },
+    ],
+    formerPorts: [
+      { x: 0, y: 0, side: "north" },
       { x: 1, y: 2, side: "south" },
     ],
     slots: 4,
@@ -238,6 +244,10 @@ export const MODULE_TYPES = {
     orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    formerPorts: [
+      { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
     ],
     slots: 4,
@@ -268,6 +278,10 @@ export const MODULE_TYPES = {
     orderable: true,
     ports: [
       { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    formerPorts: [
+      { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
     ],
     slots: 1,
@@ -294,6 +308,10 @@ export const MODULE_TYPES = {
     buildable: true,
     orderable: true,
     ports: [
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+    ],
+    formerPorts: [
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
     ],
@@ -488,6 +506,15 @@ export const MODULE_TYPES = {
     buildable: true,
     orderable: true,
     ports: [
+      // Module ports in line, north and south; the docking ports on the flanks, clear of both.
+      { x: 0, y: 0, side: "north" },
+      { x: 0, y: 1, side: "south" },
+      { x: 0, y: 0, side: "west", kind: "docking" },
+      { x: 0, y: 1, side: "west", kind: "docking" },
+      { x: 1, y: 0, side: "east", kind: "docking" },
+      { x: 1, y: 1, side: "east", kind: "docking" },
+    ],
+    formerPorts: [
       // Module ports at opposite corners, north and south; the docking ports on the flanks, clear of both.
       { x: 0, y: 0, side: "north" },
       { x: 1, y: 1, side: "south" },
@@ -722,6 +749,8 @@ export interface EquipmentType {
   exercisesCrew?: number;
   /** The Deep-space dish (#256, R32): it takes two hardpoints on one face, the one it's fitted on and the other beside it. */
   spans?: 2;
+  /** How many cells long it is, straight out from its hardpoint (E2b, #352). Absent is 1. */
+  length?: number;
   /** The Deep-space dish (#256, R32): once the station has an attitude, it fits and runs only on a flank face. */
   flankOnly?: true;
   /** Comes with a module and only with it (E12): never ordered, installed or taken out. */
@@ -736,7 +765,7 @@ export interface EquipmentType {
 // water, then cooling, and drop science and comms first.
 export const EQUIPMENT_TYPES = {
   // 20 m² of panel x 1,361 W/m² sunlight x 20% efficiency = 5.4 kW.
-  "solar-panel": { name: "Solar panel", short: "SOL", does: "Makes power in sunlight.", mount: "external", draw: 0, priority: 1, solar: 5.4 },
+  "solar-panel": { name: "Solar panel", short: "SOL", does: "Makes power in sunlight.", mount: "external", draw: 0, priority: 1, solar: 5.4, length: 3 },
   // Coolant pumps.
   // Far smaller than an ISS radiator wing (about 14 kW), to suit the prototype's scale.
   radiator: { name: "Radiator", short: "RAD", does: "Sheds the station's heat into space.", mount: "external", draw: 0.2, priority: 3, rejects: 3 },
@@ -747,7 +776,7 @@ export const EQUIPMENT_TYPES = {
   "open-data-antenna": { name: "Open-data antenna", short: "OPEN", does: "Publishes results, to answer disinformation.", mount: "external", draw: 0.3, priority: 4, answersDisinformation: 1, chapter: 5 },
   // Prototypes (#148), kept from a sponsor's payload. A roll-out array like
   // the ISS's iROSA makes half as much again; a deployable radiator sheds more.
-  "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", does: "Makes more power than a solar panel.", mount: "external", draw: 0, priority: 1, solar: 8, prototype: true },
+  "roll-out-solar": { name: "Roll-out solar array", short: "ROSA", does: "Makes more power than a solar panel.", mount: "external", draw: 0, priority: 1, solar: 8, length: 3, prototype: true },
   "deployable-radiator": { name: "Deployable radiator", short: "DRAD", does: "Sheds more heat than a radiator.", mount: "external", draw: 0.2, priority: 3, rejects: 4.5, prototype: true },
   // A lithium-ion battery pack, roughly the size of one ISS battery unit.
   battery: { name: "Battery", short: "BAT", does: "Stores power for the Eclipse.", mount: "internal", draw: 0, priority: 1, storage: 5 },

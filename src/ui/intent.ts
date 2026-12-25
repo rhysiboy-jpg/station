@@ -14,6 +14,9 @@ import {
   hardpointsOf,
   hatchAt,
   lockedFor,
+  type PieceCell,
+  pieceProblem,
+  roomFor,
   MODULE_TYPES,
   moduleOn,
   ROBOTIC_ARM,
@@ -50,7 +53,7 @@ export type ExternalMethod = "arm" | undefined;
 /** What to draw under the pointer. */
 export type Ghost =
   | { kind: "module"; placement: Placement; ok: boolean }
-  | { kind: "equipment"; hardpoint: HardpointState; equipment: EquipmentTypeId }
+  | { kind: "equipment"; hardpoint: HardpointState; equipment: EquipmentTypeId; /** The cells it would take, and what's in the way in each. */ cells: PieceCell[] }
   | { kind: "outline"; module: PlacedModule; ok: boolean };
 
 export interface Intent {
@@ -180,7 +183,10 @@ export function intentAt(station: Station, tool: Tool, cell: GridCell | null, ro
       return { refusal: "Point at the empty cell beside a free hardpoint." };
     }
     const mount = { kind: "hardpoint" as const, index: target.hardpoint.index };
-    const ghost: Ghost = { kind: "equipment", hardpoint: target.hardpoint, equipment };
+    const ghost: Ghost = { kind: "equipment", hardpoint: target.hardpoint, equipment, cells: roomFor(station, target.module, target.hardpoint.index, equipment, true) };
+    // No room for a piece longer than a cell (#352), or no second hardpoint for a dish: say so before the click.
+    const problem = pieceProblem(station, target.module, target.hardpoint.index, equipment, true);
+    if (problem) return { ghost, refusal: problem, hint: { text: problem, bad: true } };
     if (!station.campaign) return { ghost, click: { command: { type: "fit", moduleId: target.module.id, mount, equipment } } };
     const ticks = spacewalkTicks(station, target.module.id, target.hardpoint.index);
     const hint =

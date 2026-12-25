@@ -57,7 +57,7 @@ describe("a new campaign", () => {
 
 describe("in a campaign", () => {
   const refused: Command[] = [
-    { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 0 },
+    { type: "place", module: "lab", position: { x: -1, y: -2 }, rotation: 180 },
     { type: "remove", moduleId: 4 },
     { type: "fit", moduleId: 1, mount: { kind: "slot", index: 0 }, equipment: "battery" },
     { type: "unfit", moduleId: 1, mount: { kind: "slot", index: 0 } },

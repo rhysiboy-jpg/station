@@ -8,7 +8,7 @@ const outside = (Object.keys(EQUIPMENT_TYPES) as EquipmentTypeId[]).filter((id) 
 const OUT: Record<Side, [number, number]> = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] };
 
 describe("equipment outside a module (#333)", () => {
-  it.each(outside)("%s stays inside the cell it takes up, whichever way it faces, and fills most of it", (id) => {
+  it.each(outside)("%s stays inside the cells it takes up, whichever way it faces, and fills most of them", (id) => {
     for (const side of Object.keys(OUT) as Side[]) {
       const [dx, dy] = OUT[side];
       const hardpoint = { x: 2, y: 3, side } as PlacedPort;
@@ -22,7 +22,8 @@ describe("equipment outside a module (#333)", () => {
       // Its bracket reaches back over the gap to the hull it's on; its shadow falls a little outside.
       const spill = 3;
       const back = 9;
-      const cells = [hardpoint, ...(partner ? [partner] : [])].map((h) => ({ x: (h.x + dx) * CELL, y: (h.y + dy) * CELL }));
+      const long = (EQUIPMENT_TYPES[id] as EquipmentType).length ?? 1;
+      const cells = [...Array.from({ length: long }, (_, i) => ({ x: hardpoint.x + dx * i, y: hardpoint.y + dy * i })), ...(partner ? [partner] : [])].map((h) => ({ x: (h.x + dx) * CELL, y: (h.y + dy) * CELL }));
       const left = Math.min(...cells.map((c) => c.x)) - (dx > 0 ? back : spill);
       const top = Math.min(...cells.map((c) => c.y)) - (dy > 0 ? back : spill);
       const right = Math.max(...cells.map((c) => c.x)) + CELL + (dx < 0 ? back : spill);
@@ -31,7 +32,7 @@ describe("equipment outside a module (#333)", () => {
       expect(b.minY, `${side} top`).toBeGreaterThanOrEqual(top);
       expect(b.maxX, `${side} right`).toBeLessThanOrEqual(right);
       expect(b.maxY, `${side} bottom`).toBeLessThanOrEqual(bottom);
-      expect(Math.max(b.maxX - b.minX, b.maxY - b.minY)).toBeGreaterThan(CELL * 0.75);
+      expect(Math.max(b.maxX - b.minX, b.maxY - b.minY)).toBeGreaterThan(CELL * (long - 0.25));
     }
   });
 

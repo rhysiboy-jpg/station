@@ -19,6 +19,7 @@
         <div class="mission" id="mission"></div>
         <h2>Station</h2>
         <div class="list">
+          <button type="button" id="open-camera" title="Your station in 3D, for taking pictures. The game pauses, and nothing you change there affects it.">Camera mode…</button>
           <label class="setting sandbox-only" title="Standard: an offline module still passes power, heat, air and water through. Hard: it cuts every network it sits on.">
             Difficulty
             <select id="difficulty">
@@ -306,6 +307,94 @@
         <button type="button" id="patch-cancel">Cancel</button>
       </div>
     </div>
+    <!-- Camera mode (#342): the station in 3D, over everything else. Its canvas is added when it opens. -->
+    <section class="camera-mode" id="camera-mode" role="dialog" aria-modal="true" aria-labelledby="camera-title" hidden>
+      <p class="camera-loading" id="camera-loading" role="status"></p>
+      <div class="panel camera-panel" id="camera-panel">
+        <h2 id="camera-title">Camera mode</h2>
+        <p class="small">Drag to look round, right-drag to move, scroll to zoom. By touch: one finger looks round, two move, zoom and tilt.</p>
+        <div class="camera-moves" role="group" aria-label="Camera">
+          <span>Look</span>
+          <button type="button" data-camera="look-left" aria-label="Look from further left" title="Left arrow">←</button>
+          <button type="button" data-camera="look-right" aria-label="Look from further right" title="Right arrow">→</button>
+          <button type="button" data-camera="look-up" aria-label="Look from higher" title="Up arrow">↑</button>
+          <button type="button" data-camera="look-down" aria-label="Look from lower" title="Down arrow">↓</button>
+          <span>Move</span>
+          <button type="button" data-camera="move-left" aria-label="Move left" title="A">←</button>
+          <button type="button" data-camera="move-right" aria-label="Move right" title="D">→</button>
+          <button type="button" data-camera="move-up" aria-label="Move up" title="W">↑</button>
+          <button type="button" data-camera="move-down" aria-label="Move down" title="S">↓</button>
+          <span>Zoom</span>
+          <button type="button" data-camera="zoom-in" aria-label="Zoom in" title="+">+</button>
+          <button type="button" data-camera="zoom-out" aria-label="Zoom out" title="−">−</button>
+          <span class="camera-tilt">Tilt</span>
+          <button type="button" data-camera="tilt-left" aria-label="Tilt left" title="Q">↶</button>
+          <button type="button" data-camera="tilt-right" aria-label="Tilt right" title="E">↷</button>
+        </div>
+        <h3>Earth</h3>
+        <label class="camera-choice">Place <select id="camera-place"></select></label>
+        <div class="camera-moves" role="group" aria-label="Turn Earth">
+          <span>Turn</span>
+          <button type="button" data-camera="earth-left" aria-label="Turn Earth left" title="J">←</button>
+          <button type="button" data-camera="earth-right" aria-label="Turn Earth right" title="L">→</button>
+          <button type="button" data-camera="earth-up" aria-label="Turn Earth away" title="I">↑</button>
+          <button type="button" data-camera="earth-down" aria-label="Turn Earth nearer" title="K">↓</button>
+        </div>
+        <label class="camera-choice">Dragging <select id="camera-drag"><option value="camera">Looks round</option><option value="earth">Turns Earth</option></select></label>
+        <h3>Sun</h3>
+        <div class="camera-moods" role="group" aria-label="Light">
+          <button type="button" data-light="now" title="As it is at your station">Now</button>
+          <button type="button" data-light="midday">Midday</button>
+          <button type="button" data-light="sunrise">Sunrise</button>
+          <button type="button" data-light="night">Night</button>
+        </div>
+        <label class="camera-choice">Height <input type="range" id="camera-sun-height" min="-90" max="90" step="1"></label>
+        <label class="camera-choice">Direction <input type="range" id="camera-sun-round" min="0" max="360" step="1"></label>
+        <h3>Stars</h3>
+        <div class="camera-moods" role="group" aria-label="Stars">
+          <button type="button" data-camera="stars-real" title="The real sky, as bright as it would be">Real</button>
+          <button type="button" data-camera="stars-vivid" title="Brighter stars, and a nebula">Vivid</button>
+        </div>
+        <label class="camera-choice">Brightness <input type="range" id="camera-stars" min="0" max="200" step="1"></label>
+        <label class="camera-choice">Nebula <input type="range" id="camera-nebula" min="0" max="100" step="1"></label>
+        <label class="camera-choice">Colour <input type="range" id="camera-hue" min="0" max="100" step="1"></label>
+        <h3>Astronauts</h3>
+        <div class="camera-moods" role="group" aria-label="Astronauts">
+          <button type="button" data-camera="astronaut-add" title="N. Up to six, for the picture only. Drag one to move them.">Add</button>
+          <button type="button" data-camera="astronaut-remove" title="Delete">Remove</button>
+        </div>
+        <div id="camera-chosen" hidden>
+          <label class="camera-choice">Who <select id="camera-who"></select></label>
+          <label class="camera-choice">Pose <select id="camera-pose"></select></label>
+          <label class="camera-tick"><input type="checkbox" id="camera-stripes"> Red stripes</label>
+          <div class="camera-moves" role="group" aria-label="Move and turn the astronaut">
+            <span>Move</span>
+            <button type="button" data-camera="astronaut-left" aria-label="Move the astronaut left">←</button>
+            <button type="button" data-camera="astronaut-right" aria-label="Move the astronaut right">→</button>
+            <button type="button" data-camera="astronaut-up" aria-label="Move the astronaut up">↑</button>
+            <button type="button" data-camera="astronaut-down" aria-label="Move the astronaut down">↓</button>
+            <span>Nearer</span>
+            <button type="button" data-camera="astronaut-nearer" aria-label="Bring the astronaut nearer">+</button>
+            <button type="button" data-camera="astronaut-further" aria-label="Send the astronaut further off">−</button>
+            <span>Turn</span>
+            <button type="button" data-camera="astronaut-turn-left" aria-label="Turn the astronaut left">←</button>
+            <button type="button" data-camera="astronaut-turn-right" aria-label="Turn the astronaut right">→</button>
+            <button type="button" data-camera="astronaut-lean-back" aria-label="Lean the astronaut back">↑</button>
+            <button type="button" data-camera="astronaut-lean-forward" aria-label="Lean the astronaut forward">↓</button>
+            <span>Tip</span>
+            <button type="button" data-camera="astronaut-tip-left" aria-label="Tip the astronaut left">↶</button>
+            <button type="button" data-camera="astronaut-tip-right" aria-label="Tip the astronaut right">↷</button>
+          </div>
+        </div>
+        <div class="list camera-end">
+          <label class="camera-tick"><input type="checkbox" id="camera-outlines" checked> Outlines <kbd>O</kbd></label>
+          <button type="button" class="primary" data-camera="save">Save picture</button>
+          <button type="button" data-camera="hide">Hide panel <kbd>H</kbd></button>
+          <button type="button" data-camera="reset">Reset view <kbd>R</kbd></button>
+          <button type="button" data-camera="close">Exit <kbd>Esc</kbd></button>
+        </div>
+      </div>
+    </section>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

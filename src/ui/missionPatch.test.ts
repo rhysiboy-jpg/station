@@ -10,6 +10,7 @@ describe("the Mission patch in the panels (#296)", () => {
     expect(named("../..\\Kettle: & Sons?")).toBe("kettle-sons-orbit-12.json");
     expect(named("Étoile 9")).toBe("étoile-9-orbit-12.json");
     expect(named("🚀")).toBe("orbitwright-station-orbit-12.json");
+    expect(exportName({ ...readyMission(1), name: "Quiet Harbour" }, 12, "png")).toBe("quiet-harbour-orbit-12.png");
   });
 
   it("Surprise me never gives back the patch showing, even drawing the same number", () => {

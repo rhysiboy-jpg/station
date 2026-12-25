@@ -28,7 +28,7 @@ function withWorkshop(opts: { ore?: number; crew?: number; spares?: number } = {
   const s = createCampaign(1);
   const id = s.nextModuleId;
   const crew = opts.crew ?? 1;
-  const shop = { ...newModule(id, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew };
+  const shop = { ...newModule(id, { type: "workshop", position: { x: 0, y: 6 }, rotation: 0 }), crew };
   const modules = s.modules.map((m) =>
     m.type === "truss"
       ? { ...m, hardpoints: m.hardpoints.map((e) => e ?? ("solar-panel" as const)) }

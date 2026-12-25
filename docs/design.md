@@ -56,9 +56,10 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 
 ## Building
 
-- **Modules** are rectangles on a square grid (1x1 node, 1x3 corridor, 2x3 habitat and so on). Each has **ports** at fixed points on its edges, and two modules join only where their ports line up.
+- **Modules** are rectangles on a square grid (1x1 node, 1x3 corridor, 2x3 habitat and so on). Each has **ports** at fixed points on its edges, and two modules join only where their ports line up. The ports at a module's two ends are in line (#351, rule M12a), so modules joined end to end run straight; they used to be at opposite corners, which stepped every station sideways. A station built before then keeps the ports it had. The game and Camera mode draw one layout, so neither moves a module to look better than the other: a narrow module still joins a wide one half a cell off its middle, in both.
 - Inside, each module has **internal slots** for **equipment** (scrubbers, batteries, lab racks).
 - Outside, each module has **hardpoints** for external equipment (solar panels, radiators, antennas). A hardpoint is **blocked** if another module is attached on that face.
+- **Solar panels are three cells long** (#352, rule E2b), straight out from their hardpoint, in the game and in Camera mode. They used to fill one cell, several times too small for the power they make, and making them longer only in Camera mode would have shown a station the player hadn't built. The game shows the cells a panel needs before it's fitted, and what's in the way. So power now takes room, and a truss out in the open is worth more. A panel on an older station with no room to grow stays short, and still works.
 - **Truss** is unpressurised: it carries power, heat and data but not air or crew, and has many hardpoints. It's the cheap way to hang panels and radiators away from living space.
 
 ## Resources and networks
@@ -352,7 +353,7 @@ The Illustrated look was accurate but plain, and hard for a new player to read: 
 
 **Settled while building** (#328 to #341):
 
-- Equipment for hardpoints is bigger than its bracket and stays inside the one cell it takes up. A better version of a piece in a slot has a pale frame.
+- Equipment for hardpoints is bigger than its bracket and stays inside the cells it takes up (one, but for a solar panel: #352). A better version of a piece in a slot has a pale frame.
 - Crew shrink a little in the tightest one-cell rooms, so that a full crew still fits clear of everything. In the ring they rest in its beds.
 - A module's figure (OFFLINE, DOCKING) lies along the foot of its hull, and the number inside a crowded one over its top wall, so neither covers anyone. A hole never lands on a badge.
 - Wear dulls a piece's metal and never a radiator's glow. Smoke at its thickest still lets crew and equipment show. Warning rings are thicker from far out.
@@ -372,6 +373,18 @@ A pause-and-pose mode for taking pictures of the player's own station in 3D ([sp
 - **The player controls** the camera, Earth (dragged, or sent to a named place), the sun, the stars (real by default, with brightness, a nebula and its colour), and outlines on or off, then saves the image.
 - **In the picture:** closed hulls with lit windows, external equipment, docked spacecraft, the **Mission patch**, and up to six astronauts placed outside. Interiors, fires, leaks and wear aren't drawn at first.
 - **Later ideas:** filters, background blur, video.
+
+**Settled while building** (#342 to #349, #351 and #352):
+
+- **The picture matches the game.** Where they didn't match, the game changed too, so the picture is always the station the player built: wide modules' ports are in line (#351), and solar panels are three cells long (#352).
+- In **Geostationary orbit** the first view is from high up, so that Earth, much further off there, is in it.
+- A named place is put ahead of the station, where the camera sees it, not straight below, where the station would hide it.
+- The stars have two buttons, **Real** and **Vivid**, and sliders for anything between.
+- At night a little moonlight picks out the station, and radiators glow more dimly, so windows and lamps are what's bright.
+- Astronauts are the size they are in the game against the modules.
+- A saved picture has every pixel the screen has. While the camera moves, it's drawn at most twice as sharp as the page.
+- Nothing is drawn unless something changes.
+- If it can't be downloaded, can't start, or the graphics card gives up part way through, it closes, says which, and the game carries on.
 
 Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 
@@ -939,7 +952,7 @@ Built (#252 to #257), and decided while building:
 - **The Exercise kit** (#254, rule R30) is in Research from Free play's first orbit. A kit counts as in use while it serves crew, and its shaking disturbs a lab in or joined to its module.
 - **The Centrifuge** (#255, rule R31): spin-up is a wait, not offline, and the ring's beds and rest work only while its hub is online. The Talon Compact halves it while Favoured.
 - **The Deep-space dish** (#256, rule R32) goes on a flank face only. In the sandbox, or before an attitude is set, any face will do. A manoeuvre that turns it to the front or rear stops it, as does having no radiator on its module. The Aster Accord halves it. **Firehose** asks for 200 GB within 10 orbits, not 500: a dish alone sends about 300 GB in 10 orbits, and the station's other downlink can't make up the rest.
-- **The Spaceport** (#257, rule R33) has two module ports at opposite corners, north and south, with its four docking ports on its flanks. With one module port, only the one module it joined could hold its visitors' beds, and no module has 8. It sits in line: station, Spaceport, then a module of its own for its visitors. Tourists arrive in one spacecraft, up to 8 aboard.
+- **The Spaceport** (#257, rule R33) has two module ports in line (#351), north and south, with its four docking ports on its flanks. With one module port, only the one module it joined could hold its visitors' beds, and no module has 8. It sits in line: station, Spaceport, then a module of its own for its visitors. Tourists arrive in one spacecraft, up to 8 aboard.
 
 Built (#258): **Free play proven.** The playthrough carries on past Campaign complete until one era has ended and another begun and an Ambition is met, at most 140 orbits. The Free play autopilot keeps chapter 6's player and develops the Exercise kit. It buys spare parts from Earth only below 60 (a large patch's worth), and services nothing below that, keeping them for leaks. Without that, the self-sufficient station ran its parts down on services, a leak went unpatched, and it was abandoned about 70 orbits in. Easy, Hard and geostationary won seeds carry on through one era change too. Results as of 2026-12-24, with Even hand held for 20 orbits:
 

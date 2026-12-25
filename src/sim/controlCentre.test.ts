@@ -36,9 +36,9 @@ function withControl(opts: { centre?: boolean } = {}): { station: Station; shop:
           ? { ...m, hardpoints: m.hardpoints.map((e) => e ?? ("radiator" as const)) }
           : m,
   );
-  const added = [{ ...newModule(shop, { type: "workshop", position: { x: 1, y: 6 }, rotation: 0 }), crew: 1 }];
+  const added = [{ ...newModule(shop, { type: "workshop", position: { x: 0, y: 6 }, rotation: 0 }), crew: 1 }];
   // The Control centre hangs below the Workshop's south port.
-  if (opts.centre !== false) added.push(newModule(centre, { type: "control-centre", position: { x: 2, y: 8 }, rotation: 0 }));
+  if (opts.centre !== false) added.push(newModule(centre, { type: "control-centre", position: { x: 0, y: 8 }, rotation: 0 }));
   const batteries = Object.fromEntries(modules.flatMap((m) => m.slots.flatMap((e, i) => (e === "battery" ? [[batteryKey(m.id, i), EQUIPMENT_TYPES.battery.storage]] : []))));
   const c = campaign(s);
   return { shop, centre, station: { ...s, batteries, nextModuleId: centre + 1, modules: [...modules, ...added], campaign: { ...c, chapter: 6, cargo: { ...c.cargo, ore: 40, spares: 0 } } } };

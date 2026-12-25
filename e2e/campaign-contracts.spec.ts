@@ -24,7 +24,7 @@ test("in a campaign, runs a research contract's experiment in a lab rack", async
   const lab = {
     id: base.nextModuleId,
     type: "lab" as const,
-    position: { x: 1, y: 6 },
+    position: { x: 0, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
     hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
@@ -50,7 +50,7 @@ test("in a campaign, an experiment card names what's disturbing its lab (#146)",
   const lab = {
     id: base.nextModuleId,
     type: "lab" as const,
-    position: { x: 1, y: 6 },
+    position: { x: 0, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
     hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
@@ -528,7 +528,7 @@ test("from chapter 5 a Breakthrough programme's Long run counts down on its card
   const lab = {
     id: base.nextModuleId,
     type: "lab" as const,
-    position: { x: 1, y: 6 },
+    position: { x: 0, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
     hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],
@@ -609,7 +609,7 @@ test("a contract's title from a save shows as text, quotes and ampersands too, i
   const lab = {
     id: base.nextModuleId,
     type: "lab" as const,
-    position: { x: 1, y: 6 },
+    position: { x: 0, y: 6 },
     rotation: 0 as const,
     slots: ["lab-rack", "lab-rack", null, null] as (typeof base.modules)[number]["slots"],
     hardpoints: [null, null] as (typeof base.modules)[number]["hardpoints"],

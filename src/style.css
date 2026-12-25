@@ -863,3 +863,24 @@ body:not(.campaign) .tool-chip { bottom: 56px; }
 .complete-record dd {
   margin: 0;
 }
+
+/* Camera mode (#342): over everything, its picture as big as the page. */
+.camera-mode { position: fixed; inset: 0; z-index: 10; background: #000; }
+.camera-mode[hidden] { display: none; }
+.camera-mode canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.camera-mode canvas:active { cursor: grabbing; }
+.camera-panel { top: 16px; right: 16px; width: 256px; max-height: calc(100vh - 32px); overflow-y: auto; color-scheme: dark; accent-color: var(--accent); }
+.camera-panel h2 { margin: 0 0 6px; }
+.camera-moves { display: grid; grid-template-columns: 44px repeat(4, 1fr); gap: 4px; align-items: center; margin: 8px 0; }
+.camera-moves button { display: block; text-align: center; padding: 4px 0; }
+.camera-moves span:not(:first-child) { grid-column: 1; }
+.camera-loading { position: absolute; left: 16px; bottom: 16px; margin: 0; font-size: 12px; }
+.camera-panel h3 { margin: 12px 0 6px; font-size: 12px; }
+.camera-choice { display: grid; grid-template-columns: 76px 1fr; gap: 4px; align-items: center; margin: 4px 0; font-size: 12px; }
+.camera-choice select, .camera-choice input { min-width: 0; width: 100%; }
+.camera-moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; }
+.camera-moods button { display: block; text-align: center; padding: 4px 0; font-size: 11px; }
+.camera-moods button:disabled { opacity: 0.45; }
+.camera-tick { display: flex; gap: 6px; align-items: center; margin: 4px 0; font-size: 12px; }
+.camera-end { grid-template-columns: 1fr 1fr; position: sticky; bottom: -12px; margin: 12px -12px -12px; padding: 8px 12px 12px; background: #091424; border-top: 1px solid var(--line); }
+.camera-end .camera-tick { grid-column: 1 / -1; }
