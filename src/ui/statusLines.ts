@@ -1,7 +1,6 @@
 // The station's headline figures, each with its colour (#101): what the status
 // panel's rows say, worked out from the station's readings. The status panel
-// writes them to the page; the systems strip shows the same lines in its
-// chips, so it no longer reads them back from another panel's elements. Pure:
+// writes them to the page; the systems' lines show the same figures, so it no longer reads them back from another panel's elements. Pure:
 // no DOM.
 import {
   FOOD_LOW_ORBITS,
@@ -58,10 +57,10 @@ export function crossingLine(x: CrossingStatus): StatusLine {
 }
 
 /** Public interest (#171): out of 100, and how fast it fades once the fade is steeper than its base. */
-export function interestLine(interest: number, scale = 1): StatusLine {
+export function interestLine(interest: number, scale = 1): StatusLine & { fade: string } {
   const fade = interestFade(interest, scale);
   const steep = fade > scale * CAMPAIGN_ECONOMY.publicInterest.fade.base + 1e-9;
-  return { text: `${interest.toFixed(1)} / 100${steep ? ` · −${fade.toFixed(1)}/orbit` : ""}`, className: interest < 15 ? "warn" : "" };
+  return { text: interest.toFixed(1), fade: `of 100${steep ? ` · −${fade.toFixed(1)} an orbit` : ""}`, className: interest < 15 ? "warn" : "" };
 }
 
 const kept = new WeakMap<Station, Record<string, StatusLine>>();

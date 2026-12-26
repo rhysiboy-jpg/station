@@ -6,7 +6,7 @@ import { money, moneyChange } from "./words";
 export interface LedgerRow {
   label: string;
   amount: string;
-  className: "good" | "bad";
+  className: "money-in" | "money-out";
 }
 
 const plain = (m: number) => money(Math.abs(m));
@@ -51,17 +51,17 @@ function label(line: MoneyLine): string {
   }
 }
 
-const row = (text: string, amount: number): LedgerRow => ({ label: text, amount: moneyChange(amount), className: amount >= 0 ? "good" : "bad" });
+const row = (text: string, amount: number): LedgerRow => ({ label: text, amount: moneyChange(amount), className: amount >= 0 ? "money-in" : "money-out" });
 
 /** An orbit's lines, money in first, and its net. An older entry has only funding and operating cost. */
-export function ledgerRows(entry: LedgerEntry): { rows: LedgerRow[]; net: { amount: string; className: "good" | "bad" } } {
+export function ledgerRows(entry: LedgerEntry): { rows: LedgerRow[]; net: { amount: string; className: "money-in" | "money-out" } } {
   const lines = entry.lines;
   if (!lines) {
     const net = entry.funding - entry.operatingCost;
-    return { rows: [row("Funding", entry.funding), row("Operating cost", -entry.operatingCost)], net: { amount: moneyChange(net), className: net >= 0 ? "good" : "bad" } };
+    return { rows: [row("Funding", entry.funding), row("Operating cost", -entry.operatingCost)], net: { amount: moneyChange(net), className: net >= 0 ? "money-in" : "money-out" } };
   }
   const rank = (l: MoneyLine) => (l.amount >= 0 ? 0 : 100) + ORDER.indexOf(l.source);
   const rows = [...lines].sort((a, b) => rank(a) - rank(b)).map((l) => row(label(l), l.amount));
   const net = lines.reduce((sum, l) => sum + l.amount, 0);
-  return { rows, net: { amount: moneyChange(net), className: net >= 0 ? "good" : "bad" } };
+  return { rows, net: { amount: moneyChange(net), className: net >= 0 ? "money-in" : "money-out" } };
 }

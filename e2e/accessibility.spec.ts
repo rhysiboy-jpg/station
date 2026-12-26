@@ -48,13 +48,13 @@ test("Text size grows the menus and the panels alike, at once, and is kept for e
   }
   await page.keyboard.press("Escape");
   await newGame(page, "Sandbox");
-  expect(await px(page, ".panel.status")).toBeCloseTo(12 * 1.3, 1);
+  expect(await px(page, ".panel.status")).toBeCloseTo(14 * 1.3, 1);
   // What holds the words has grown too.
   expect((await page.locator(".right-column").boundingBox())!.width).toBeCloseTo(320 * 1.3, 0);
   await carryOn(page);
-  expect(await px(page, ".panel.status")).toBeCloseTo(12 * 1.3, 1);
+  expect(await px(page, ".panel.status")).toBeCloseTo(14 * 1.3, 1);
   await chooseSettings(page, { "Text size": "Normal" });
-  expect(await px(page, ".panel.status")).toBe(12);
+  expect(await px(page, ".panel.status")).toBe(14);
 });
 
 test("with motion reduced, the news doesn't slide in", async ({ page }) => {
@@ -175,16 +175,15 @@ test.describe("at the largest text size, every control can be reached", () => {
     expect(await outOfReach(page), "with the guide").toEqual([]);
     for (const id of ["chapter", "contracts", "launches", "jobs", "development", "cargo", "money"] as const) {
       const page_ = await win(page, id);
-      if (id === "contracts") await page_.locator(".offer").first().click();
+      if (id === "contracts") await page_.locator(".offer .entry-face").first().click();
       if (id === "launches") await page_.getByRole("combobox").first().selectOption({ index: 1 });
       expect(await outOfReach(page), id).toEqual([]);
-      if (id === "contracts") await page.keyboard.press("Escape");
     }
     if (await page.locator("#window").isVisible()) await page.keyboard.press("Escape");
     for (const system of ["power", "heat", "air", "water", "data", "crew", "food"]) {
-      await page.locator(`.chip[data-system="${system}"]`).click();
+      await page.locator(`.system[data-system="${system}"]`).click();
       expect(await outOfReach(page), system).toEqual([]);
-      await page.locator(`.chip[data-system="${system}"]`).click();
+      await page.locator(`.system[data-system="${system}"]`).click();
     }
     await clickCell(page, 0, 2);
     await expect(page.locator("#inspector")).toBeVisible();

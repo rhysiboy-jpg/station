@@ -3,7 +3,9 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: "e2e",
-  timeout: 60_000,
+  // How long to wait before calling a page stuck. CI's machines can be half as fast as each other; a test that passes never waits this out.
+  timeout: 90_000,
+  expect: { timeout: 15_000 },
   use: { baseURL: "http://localhost:4173/", viewport: { width: 1400, height: 900 } },
   webServer: {
     command: "npm run build && npx vite preview --port 4173 --strictPort",

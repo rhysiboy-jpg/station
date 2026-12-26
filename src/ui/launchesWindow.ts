@@ -23,12 +23,14 @@ import {
 } from "../sim";
 import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanItem, type PlanRow } from "./launchPlan";
 import { runWarningFor } from "./runText";
+import { foldedGroup } from "./foldedGroup";
+import { createFold } from "./folding";
 import { esc } from "./html";
 import { harvesterLine } from "./harvesterText";
 import { renderHtml as render } from "./renderHtml";
 import { shown } from "./shown";
 import type { CampaignActions } from "./campaignPanels";
-import { money, orbitAt, orbitsLong } from "./words";
+import { money, orbitAt } from "./words";
 
 
 /**
@@ -50,11 +52,35 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
   // The launch plan (#125): kept here while the window is closed or another is open, until ordered or cleared.
   const listEl = document.getElementById("launches-list") as HTMLElement;
   const plannerEl = document.getElementById("planner") as HTMLElement;
+  // The vehicle, its load and Order: under what scrolls, so they stay in view (#371).
+  const orderEl = document.getElementById("planner-order") as HTMLElement;
+  const scroller = document.getElementById("launches-scroll") as HTMLElement;
+  const fold = createFold();
   let plan: Plan = emptyPlan();
   let orderCommand: Command | null = null;
   const replan = (next: Plan) => {
     plan = next;
     actions.changed();
+  };
+  const keyed = (key: string | undefined) => [...plannerEl.querySelectorAll<HTMLElement>("[data-key]")].find((el) => el.dataset.key === key);
+  /**
+   * Does what a button in the planner asks, and keeps that button where it was: a first piece added puts a line at
+   * the top, which would otherwise push the next click onto another row. Where its row has gone, the focus goes on
+   * to what's left on the launch, or to the groups.
+   */
+  let settle: (() => void) | null = null;
+  const inPlace = (button: HTMLElement, act: () => void) => {
+    const key = button.dataset.key;
+    const before = button.getBoundingClientRect().top;
+    const focused = button === document.activeElement;
+    act();
+    // Once it's drawn, at the next frame.
+    settle = () => {
+      const now = keyed(key);
+      if (now) scroller.scrollTop += now.getBoundingClientRect().top - before;
+      else if (focused) (plannerEl.querySelector<HTMLElement>(".on-launch button") ?? plannerEl.querySelector<HTMLElement>(".group-face"))?.focus({ preventScroll: true });
+      if (button.dataset.fold !== undefined) plannerEl.querySelector(".group.open")?.scrollIntoView({ block: "nearest" });
+    };
   };
 
   listEl.addEventListener("click", (e) => {
@@ -78,12 +104,23 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
   plannerEl.addEventListener("click", (e) => {
     const button = (e.target as Element).closest<HTMLButtonElement>("button");
     if (!button) return;
-    if (button.dataset.item !== undefined) replan(stepItem(plan, button.dataset.item as PlanItem, Number(button.dataset.step)));
-    // Ordered: the plan empties for the next one.
-    if (button.dataset.order !== undefined && orderCommand && actions.run(orderCommand)) replan(emptyPlan());
-    if (button.dataset.clear !== undefined) replan(emptyPlan());
+    const { item, step, fold: group } = button.dataset;
+    if (item !== undefined) inPlace(button, () => replan(stepItem(plan, item as PlanItem, Number(step))));
+    if (button.dataset.offModule !== undefined) inPlace(button, () => replan(setModule(plan, null)));
+    if (group !== undefined) {
+      inPlace(button, () => {
+        fold.toggle(group);
+        actions.changed();
+      });
+    }
   });
-  plannerEl.addEventListener("change", (e) => {
+  orderEl.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    // Ordered: the plan empties for the next one.
+    if (button?.dataset.order !== undefined && orderCommand && actions.run(orderCommand)) replan(emptyPlan());
+    if (button?.dataset.clear !== undefined) replan(emptyPlan());
+  });
+  for (const el of [plannerEl, orderEl]) el.addEventListener("change", (e) => {
     const select = e.target as HTMLSelectElement;
     if (select.dataset.field === "vehicle") replan(chooseVehicle(plan, select.value ? (select.value as LaunchVehicleId) : null));
     if (select.dataset.field === "window") replan(chooseWindow(plan, Number(select.value)));
@@ -91,10 +128,10 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     if (select.dataset.field === "rotation") replan(setRotation(plan, (e.target as HTMLInputElement).checked));
   });
 
-
   return {
     reset() {
       plan = emptyPlan();
+      fold.set(null);
     },
     render(station, c) {
       if (shown(listEl)) renderLaunches(station, c);
@@ -106,75 +143,91 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     plan = currentPlan(station, plan);
     const view = planView(station, plan);
     orderCommand = view.command;
-    const row = (r: PlanRow) =>
-      `<li><span>${r.name} <small>${r.note}</small></span><span class="stepper">` +
-      `<button type="button" data-item="${r.item}" data-step="-1" aria-label="Fewer: ${esc(r.name)}">−</button>${r.count}` +
-      `<button type="button" data-item="${r.item}" data-step="1" aria-label="More: ${esc(r.name)}">+</button></span></li>`;
-    const section = (title: string, body: string) => `<h4>${title}</h4>${body}`;
-    const html: string[] = [
-      `<h3 id="planner-title">${view.title}</h3>`,
-      section(
-        "Crew",
-        `<ul class="manifest">${row(view.crew)}${view.scientists ? row(view.scientists) : ""}</ul>` +
-          // Crew rotation, offered once Fatigue gives crew a reason to go home (#236).
-          (fatigueRuns(station) && (plan.manifest.crew ?? 0) > 0
-            ? `<label class="setting rotation" title="The new crew replace as many old crew, who go home in an old escape vehicle after a quarter-orbit handover, freeing its docking port. You pick who goes when it docks.">` +
-              `<input type="checkbox" data-field="rotation"${plan.manifest.rotation ? " checked" : ""} /> Crew rotation: as many old crew go home</label>`
-            : ""),
-      ),
-      section(
-        "Module",
+    // The same row can show twice, on the launch and in its group: `where` tells their buttons apart.
+    const row = (where: string) => (r: PlanRow) =>
+      `<li><span>${esc(r.name)} <small>${esc(r.note)}</small></span><span class="stepper">` +
+      `<button type="button" data-key="${where}-fewer-${r.item}" data-item="${r.item}" data-step="-1" aria-label="Fewer: ${esc(r.name)}">−</button><span class="count">${r.count}</span>` +
+      `<button type="button" data-key="${where}-more-${r.item}" data-item="${r.item}" data-step="1" aria-label="More: ${esc(r.name)}">+</button></span></li>`;
+    const manifest = (where: string, rows: PlanRow[]) => `<ul class="manifest">${rows.map(row(where)).join("")}</ul>`;
+    const arrives = arrivalTick(view.window);
+
+    const module = view.module.options.find((o) => o.id === view.module.current);
+    const nothing = !module && view.onLaunch.length === 0;
+
+    // What to know before ordering: a run it sets back, or no docking port free when it arrives.
+    const warnings: string[] = [];
+    // The self-sufficient run (#242): supplies from Earth set it back to zero when they lift off.
+    if (resetsRun(station, plan.manifest)) warnings.push(`<p class="warn small" id="planner-run">${esc(runWarningFor(runOrbits(station), runMilestone(station)?.orbits ?? 0))}</p>`);
+    const ports = needsDockingPort(plan.manifest) ? dockingPortsFreeAt(station, arrives, plan.launchId ?? undefined) : null;
+    if (ports === 0 && !nothing) warnings.push(`<p class="warn small">No docking port will be free: it will wait in orbit, cargo safe, until one is. Send a cargo ship home, or keep fewer escape vehicles, to free one.</p>`);
+
+    const bodies: Record<string, () => string> = {
+      module: () =>
         `<label class="setting">Module <select data-field="module">` +
-          `<option value=""${view.module.current ? "" : " selected"}>None</option>` +
-          view.module.options.map((o) => `<option value="${o.id}"${o.id === view.module.current ? " selected" : ""}${o.unlocked ? "" : " disabled"}>${o.label}</option>`).join("") +
-          `</select></label>`,
-      ),
-      ...view.equipment.map((g) => section(g.title, `<ul class="manifest">${g.rows.map(row).join("")}</ul>`)),
-      section("Supplies", `<ul class="manifest">${view.supplies.map(row).join("")}</ul>`),
-      section(
-        "Vehicle and window",
-        `<label class="setting">Vehicle <select data-field="vehicle">` +
-          `<option value=""${view.chosen ? "" : " selected"}>Cheapest that fits</option>` +
-          view.vehicles
-            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${esc(v.cannot)}"` : ""}>${v.label}${v.grounded ? " (grounded)" : v.cannot ? " (can't carry this)" : ""}</option>`)
-            .join("") +
-          `</select></label>` +
-          `<p class="small" id="planner-vehicle">${view.vehicleWhy}</p>` +
-          (view.note ? `<p class="hint" role="status">${view.note}</p>` : "") +
-          `<label class="setting">Window <select data-field="window">` +
+        `<option value=""${view.module.current ? "" : " selected"}>None</option>` +
+        view.module.options.map((o) => `<option value="${o.id}"${o.id === view.module.current ? " selected" : ""}${o.unlocked ? "" : " disabled"}>${esc(o.label)}</option>`).join("") +
+        `</select></label>`,
+      crew: () =>
+        manifest("add", [view.crew, ...(view.scientists ? [view.scientists] : [])]) +
+        // Crew rotation, offered once Fatigue gives crew a reason to go home (#236).
+        (fatigueRuns(station) && (plan.manifest.crew ?? 0) > 0
+          ? `<label class="setting rotation" title="The new crew replace as many old crew, who go home in an old escape vehicle after a quarter-orbit handover, freeing its docking port. You pick who goes when it docks.">` +
+            `<input type="checkbox" data-field="rotation"${plan.manifest.rotation ? " checked" : ""} /> Crew rotation: as many old crew go home</label>`
+          : ""),
+    };
+    render(
+      plannerEl,
+      [
+        `<h3 id="planner-title">${view.title}</h3>`,
+        `<div class="planner-when"><label>Window <select data-field="window">` +
           (stationReadings(station).campaign?.windows ?? []).map((w) => `<option value="${w}"${w === view.window ? " selected" : ""}>Orbit ${orbitAt(w)}</option>`).join("") +
-          `</select></label>`,
-      ),
-      `<dl class="totals">`,
-      `<dt>Mass</dt><dd class="${view.massLimit !== null && view.mass > view.massLimit ? "bad" : ""}">${Math.round(view.mass)}${view.massLimit === null ? "" : ` / ${view.massLimit}`} kg</dd>`,
-      `<dt>Price</dt><dd>${money(view.price)}${view.credit > 0 ? ` <small>(${money(view.credit)} launch credit off)</small>` : ""}${view.paid > 0 ? ` <small>(${money(view.paid)} already paid)</small>` : ""}</dd>`,
-      `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
-      `<dt>Arrives</dt><dd>orbit ${orbitAt(arrivalTick(view.window))}</dd>`,
-      // Scrubs (#234): said up front, so a margin before a deadline is the player's choice.
-      ...(scrubsPossible(station) ? [`<dt></dt><dd class="small muted" id="planner-scrubs">Weather or a fault can hold a launch to the next window.</dd>`] : []),
-      // The self-sufficient run (#242): supplies from Earth set it back to zero when they lift off.
-      ...(resetsRun(station, plan.manifest) ? [`<dt></dt><dd class="warn small" id="planner-run">${esc(runWarningFor(runOrbits(station), runMilestone(station)?.orbits ?? 0))}</dd>`] : []),
-      ...(needsDockingPort(plan.manifest)
-        ? (() => {
-            const free = dockingPortsFreeAt(station, arrivalTick(view.window), plan.launchId ?? undefined);
-            return [
-              `<dt>Docking ports free then</dt><dd class="${free === 0 ? "warn" : ""}" id="planner-ports">${free}</dd>`,
-              ...(free === 0
-                ? [`<dt></dt><dd class="warn small">None will be free: it will wait in orbit, cargo safe, until one is. Send a cargo ship home, or keep fewer escape vehicles, to free one.</dd>`]
-                : []),
-            ];
-          })()
-        : []),
-      `</dl>`,
-      timeline(station.tick, view.window, arrivalTick(view.window)),
-      // Why it can't go, next to the button that would send it.
-      `<div class="planner-actions">` +
-        `<button type="button" data-order${view.command ? "" : " disabled"}>${view.orderLabel}</button>` +
-        `<button type="button" data-clear>${plan.launchId === null ? "Clear" : "Stop changing"}</button>` +
-        `</div>`,
-      ...(view.blockers.length > 0 ? [`<p class="bad small" id="planner-blockers">${view.blockers.join(" ")}</p>`] : []),
-    ];
-    render(plannerEl, html.join(""));
+          `</select></label><span class="muted">arrives orbit ${orbitAt(arrives)}</span></div>`,
+        warnings.length > 0 ? `<div class="planner-warnings">${warnings.join("")}</div>` : "",
+        `<section class="on-launch" aria-label="On this launch"><h4>On this launch</h4>`,
+        nothing
+          ? `<p class="muted small">Nothing yet. Add to it below.</p>`
+          : `<ul class="manifest">` +
+            (module ? `<li><span>${esc(MODULE_TYPES[module.id].name)} <small>${esc(module.label.split(" · ").slice(1).join(" · "))}</small></span><button type="button" class="inline" data-key="off-module" data-off-module>Take off</button></li>` : "") +
+            view.onLaunch.map(row("on")).join("") +
+            `</ul>`,
+        `</section>`,
+        `<h4 class="add-to-it">Add to it</h4>`,
+        ...view.groups.map((g) => foldedGroup(g, fold.open === g.key, bodies[g.key] ?? (() => manifest("add", g.rows)))),
+        `<dl class="totals">`,
+        `<dt>Money after</dt><dd class="${view.moneyAfter < 0 ? "bad" : ""}">${money(view.moneyAfter)}</dd>`,
+        view.credit > 0 ? `<dt>Launch credit</dt><dd>${money(view.credit)} off</dd>` : "",
+        view.paid > 0 ? `<dt>Already paid</dt><dd>${money(view.paid)}</dd>` : "",
+        ports !== null ? `<dt>Docking ports free then</dt><dd class="${ports === 0 ? "warn" : ""}" id="planner-ports">${ports}</dd>` : "",
+        `</dl>`,
+        timeline(station.tick, view.window, arrives),
+        // Scrubs (#234): said up front, so a margin before a deadline is the player's choice.
+        scrubsPossible(station) ? `<p class="small muted" id="planner-scrubs">Weather or a fault can hold a launch to the next window.</p>` : "",
+      ].join(""),
+    );
+
+    const filled = view.massLimit === null ? 0 : Math.min(100, (view.mass / view.massLimit) * 100);
+    render(
+      orderEl,
+      [
+        `<div class="load-line"><select data-field="vehicle" aria-label="Vehicle" title="The vehicle it flies on">` +
+          `<option value=""${view.chosen ? "" : " selected"}>${view.vehicle && !view.chosen ? `${esc(LAUNCH_VEHICLES[view.vehicle].name)} (cheapest)` : "Cheapest that fits"}</option>` +
+          view.vehicles
+            .map((v) => `<option value="${v.id}"${view.chosen && v.id === view.vehicle ? " selected" : ""}${v.cannot ? ` disabled title="${esc(v.cannot)}"` : ""}>${esc(v.label)}${v.grounded ? " (grounded)" : v.cannot ? " (can't carry this)" : ""}</option>`)
+            .join("") +
+          `</select>` +
+          `<span class="load${view.overloaded ? " bad" : ""}">${Math.round(view.mass).toLocaleString("en")}${view.massLimit === null ? "" : ` of ${view.massLimit.toLocaleString("en")}`} kg</span></div>`,
+        `<div class="load-bar${view.overloaded ? " bad" : ""}" aria-hidden="true"><span style="width:${filled.toFixed(1)}%"></span></div>`,
+        view.note ? `<p class="small" role="status">${esc(view.note)}</p>` : "",
+        view.vehicle && !view.chosen ? `<p class="muted small" id="planner-vehicle">${esc(view.vehicleWhy)}</p>` : "",
+        // Why it can't go, next to the button that would send it.
+        view.blockers.length > 0 ? `<p class="${nothing ? "muted" : "bad"} small" id="planner-blockers">${esc(view.blockers.join(" "))}</p>` : "",
+        `<div class="planner-actions">` +
+          `<button type="button" class="primary" data-order${view.command ? "" : " disabled"}>${view.orderLabel}</button>` +
+          `<button type="button" data-clear>${plan.launchId === null ? "Clear" : "Stop changing"}</button></div>`,
+      ].join(""),
+    );
+    settle?.();
+    settle = null;
   }
 
   function renderLaunches(station: Station, c: CampaignReport): void {
@@ -182,7 +235,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     for (const l of c.launches) {
       const when = (l.status === "ordered" ? `lifts off orbit ${orbitAt(l.window)}` : `in flight, arrives orbit ${orbitAt(l.arrives)}`) + (l.scrubbed ? " · scrubbed once" : "");
       launches.push(
-        `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
+        `<div class="launch list-row"><span><strong>${LAUNCH_VEHICLES[l.vehicle].name}</strong><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
           (l.status === "ordered"
             ? `<span class="launch-actions"><button type="button" data-change data-launch="${l.id}">Change</button><button type="button" data-cancel data-launch="${l.id}">Cancel</button></span>`
             : "") +
@@ -194,24 +247,23 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     if (harvester) {
       const line = harvesterLine(harvester);
       launches.push(
-        `<div class="launch" data-harvester><span>Harvester<br /><small>${esc(line.text)}</small>${line.warn ? `<br /><small class="warn">${esc(line.warn)}</small>` : ""}</span></div>`,
+        `<div class="launch list-row" data-harvester><span><strong>Harvester</strong><small>${esc(line.text)}</small>${line.warn ? `<small class="warn">${esc(line.warn)}</small>` : ""}</span></div>`,
       );
     }
     for (const a of c.arrivals) {
       launches.push(
-        `<div class="launch arrived"><span>${a.harvester ? "Harvester" : MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
+        `<div class="launch list-row arrived"><span><strong>${a.harvester ? "Harvester" : MODULE_TYPES[a.module].name}</strong><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
           `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
       );
     }
     for (const d of c.decisions) {
       launches.push(
-        `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
+        `<div class="launch list-row arrived"><span><strong>${d.rotation ? "Crew rotation" : "New crew aboard"}</strong><small>${
           d.rotation ? `handover until orbit ${orbitAt(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
         }</small></span>` +
           `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,
       );
     }
-    if (c.launches.length === 0) launches.push(`<p class="muted">Next window: orbit ${orbitAt(c.windows[0] ?? 0)}. Launches arrive ${orbitsLong(arrivalTick(0))} later.</p>`);
     render(listEl, launches.join(""));
   }
 }

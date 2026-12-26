@@ -56,7 +56,10 @@ export function bindDockPopup(actions: DockPopupActions): DockPopup {
   };
   ports.addEventListener("pointerover", hover);
   ports.addEventListener("focusin", hover);
-  ports.addEventListener("pointerleave", () => arrivalId !== null && actions.preview(arrivalId, null));
+  // The pointer gone, it shows the port that has the focus again, as when it opened.
+  ports.addEventListener("pointerleave", () => {
+    if (arrivalId !== null) actions.preview(arrivalId, ports.contains(document.activeElement) ? (spotAt(document.activeElement) ?? null) : null);
+  });
   const later = () => {
     if (arrivalId !== null) actions.putOff?.(arrivalId);
     close();

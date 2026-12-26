@@ -1,6 +1,6 @@
 // Building in the sandbox: placing, crew, hints, cancelling, the camera.
 import { CHALLENGES, createStation } from "../src/sim";
-import { carryOn, chooseSettings, clickCell, expect, importSave, pointAt, test } from "./helpers";
+import { carryOn, chooseSettings, clickCell, expect, importSave, openGroup, pointAt, test } from "./helpers";
 import { screenPoint } from "./pixels";
 
 test("loads, places a module, runs time and toggles an overlay", async ({ page }) => {
@@ -12,6 +12,7 @@ test("loads, places a module, runs time and toggles an overlay", async ({ page }
   await page.keyboard.press("Escape");
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector h2")).toHaveText("Habitat");
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await page.getByRole("button", { name: "One more crew" }).click();
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
 
@@ -35,6 +36,7 @@ test("keeps the station across a reload", async ({ page }) => {
   await clickCell(page, 0, 2);
   await page.keyboard.press("Escape");
   await clickCell(page, 0, 2);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await page.getByRole("button", { name: "One more crew" }).click();
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");
 
@@ -46,6 +48,7 @@ test("keeps the station across a reload", async ({ page }) => {
 test("a refused action explains itself in a hint, until hints are turned off", async ({ page }) => {
   // No habitat yet, so the core node's + can't add crew.
   await clickCell(page, 0, 0);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   const plus = page.getByRole("button", { name: "One more crew" });
   await plus.click();
   await expect(page.locator(".hint")).toContainText("build a habitat");
@@ -62,12 +65,14 @@ test("+ moves crew in from elsewhere when every bed is taken", async ({ page }) 
   await clickCell(page, 0, 2);
   await page.keyboard.press("Escape");
   await clickCell(page, 0, 2);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   const plus = page.getByRole("button", { name: "One more crew" });
   for (let i = 0; i < 4; i++) await plus.click();
   await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
 
   // Select the core node: + now moves someone in from the habitat.
   await clickCell(page, 0, 0);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await page.getByRole("button", { name: "One more crew" }).click();
   await expect(page.locator(".crew-control")).toContainText("1 / 2");
   await expect(page.locator("#crew-total")).toHaveText("4 / 4 beds");
@@ -227,6 +232,7 @@ test("the inspector's buttons act on what they say now, after it updates in plac
   await page.keyboard.press("Escape");
   await clickCell(page, 0, 2);
   // Full, + only says why; once − frees a place, the same + adds someone again.
+  await openGroup(page.locator("#inspector"), "Crew and air");
   const plus = page.getByRole("button", { name: "One more crew" });
   for (let i = 1; i <= 4; i++) {
     await plus.click();
@@ -251,6 +257,7 @@ test("keys (#225): E does nothing before wear runs, Space presses a focused butt
   await page.keyboard.press("Escape");
   await clickCell(page, 0, 2);
   const speed = await page.locator('[data-speed][aria-pressed="true"]').getAttribute("data-speed");
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await page.getByRole("button", { name: "One more crew" }).focus();
   await page.keyboard.press(" ");
   await expect(page.locator("#crew-total")).toHaveText("1 / 4 beds");

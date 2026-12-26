@@ -1,7 +1,8 @@
 // The campaign's money, public interest and supplies: the figures in the status
 // panel, and a panel with the last few orbits' ledger, the cargo hold and the news.
 import { EQUIPMENT_TYPES, heldPieces, SERVICE_SPARES, type CampaignReport, type EquipmentTypeId, type Station, stationReadings, supplyOpen } from "../sim";
-import { patch } from "./patch";
+import { createFold } from "./folding";
+import { renderHtml } from "./renderHtml";
 import { setText } from "./setText";
 import { interestLine, statusLines } from "./statusLines";
 import { interestExplained, ledgerRows } from "./moneyBreakdown";
@@ -37,16 +38,18 @@ export function renderEconomy(station: Station): void {
   const c = stationReadings(station).campaign;
   if (!c) return;
   const net = c.fundingPerOrbit - c.operatingCostPerOrbit;
-  text("money", money(c.money), c.money < 0 ? "bad" : "");
+  text("money", money(c.money), c.money < 0 ? "figure bad" : "figure");
   // Money in and out, each with its sign: out is always a red negative.
   const flow = document.getElementById("money-flow");
   if (flow) {
-    const html = `<span class="good">+${money(c.fundingPerOrbit)}</span> / <span class="bad">−${money(c.operatingCostPerOrbit)}</span>`;
+    const html = `<span class="money-in">+${money(c.fundingPerOrbit)}</span> <span class="money-out">−${money(c.operatingCostPerOrbit)}</span>`;
+    const title = `Funding in and operating cost out at the end of each orbit: net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))}`;
     if (flow.innerHTML !== html) flow.innerHTML = html;
-    flow.title = `Net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))} per orbit`;
+    if (flow.title !== title) flow.title = title;
   }
   const interest = interestLine(c.publicInterest, c.fadeScale);
-  text("public-interest", interest.text, interest.className);
+  text("public-interest", interest.text, `figure ${interest.className}`.trim());
+  text("interest-fade", interest.fade);
   const lines = statusLines(station);
   for (const id of ["food", "water-left"]) {
     const line = lines[id];
@@ -55,7 +58,7 @@ export function renderEconomy(station: Station): void {
   text("water-hold", `${c.cargo.water.toFixed(1)} kg`);
   text("seats", `${c.seats} (crew cap ${c.crewCap})`);
   const debt = document.getElementById("debt-note");
-  if (debt) debt.hidden = c.canSpend;
+  if (debt && debt.hidden !== c.canSpend) debt.hidden = c.canSpend;
 
   // The Money and Cargo pages render only while they can be seen (#229).
   const panel = document.getElementById("economy");
@@ -64,53 +67,95 @@ export function renderEconomy(station: Station): void {
   if (hold && shown(hold)) renderCargoPage(hold, c);
 }
 
-/** The Money page: the ledger and the news. */
+/** The Money window's own state (#373): which tab shows, and which orbit's detail is open. */
+let moneyTab: "money" | "news" = "money";
+const orbitOpen = createFold();
+/** What the Money page showed last, to draw it again when a tab or an orbit is chosen. */
+let latest: CampaignReport | null = null;
+
+/** Opens the Money window's News tab: the news line along the bottom goes there. */
+export function showNewsTab(): void {
+  moneyTab = "news";
+}
+
+function bindMoneyPage(panel: HTMLElement): void {
+  if (panel.dataset.bound) return;
+  panel.dataset.bound = "1";
+  panel.addEventListener("click", (e) => {
+    const button = (e.target as Element).closest<HTMLButtonElement>("button");
+    const tab = button?.dataset.moneyTab;
+    if (tab === "money" || tab === "news") moneyTab = tab;
+    else if (button?.dataset.orbitFace !== undefined) orbitOpen.toggle(button.dataset.orbitFace);
+    else return;
+    if (latest) renderMoneyPage(panel, latest);
+  });
+}
+
+/** The Money page: a line for each orbit, opening to its detail, and the news in a tab of its own (#373). */
 function renderMoneyPage(panel: HTMLElement, c: CampaignReport): void {
-  const html: string[] = [`<h2>Ledger</h2>`];
-  if (c.ledger.length === 0) {
-    html.push(`<p class="muted">Funding and operating cost settle at the end of each orbit.</p>`);
-  } else {
-    // Each orbit's money line by line, newest first: in, then out, then the net (#122).
-    html.push(`<p class="muted interest-explained">${esc(interestExplained(c.fundingScale))}</p>`);
-    for (const e of [...c.ledger].reverse()) {
-      const { rows, net } = ledgerRows(e);
-      const interest = `<span class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : "muted"}">${signed(e.publicInterestChange)} interest</span>`;
-      html.push(`<table class="ledger" data-orbit="${e.orbit}"><caption>Orbit ${e.orbit} · ${interest}</caption><tbody>`);
-      for (const r of rows) html.push(`<tr><td>${esc(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`);
-      html.push(`</tbody><tfoot><tr><th>Net</th><td class="${net.className}">${net.amount}</td></tr></tfoot></table>`);
-    }
-  }
-  html.push(`<h2>News</h2>`);
-  if (c.news.length === 0) {
-    html.push(`<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`);
-  } else {
-    html.push(`<ul class="news">${newsHistory(c.news).join("")}</ul>`);
-  }
-  const next = document.createElement("div");
-  next.innerHTML = html.join("");
-  if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
+  bindMoneyPage(panel);
+  latest = c;
+  const tabs =
+    `<div class="tabs" role="tablist" aria-label="Money">` +
+    (["money", "news"] as const).map((t) => `<button type="button" role="tab" data-key="tab-${t}" data-money-tab="${t}" aria-selected="${moneyTab === t}">${t === "money" ? "Money" : "News"}</button>`).join("") +
+    `</div>`;
+  const news =
+    c.news.length === 0
+      ? `<p class="muted">Nothing yet. What happens on the station makes the news, and moves public interest.</p>`
+      : `<ul class="news">${newsHistory(c.news).join("")}</ul>`;
+  renderHtml(panel, tabs + (moneyTab === "news" ? news : ledgerHtml(c)));
+}
+
+/** Each orbit's net, newest first; opened, its money line by line: in, then out, then the net (#122). */
+function ledgerHtml(c: CampaignReport): string {
+  if (c.ledger.length === 0) return `<p class="muted">Funding and operating cost settle at the end of each orbit.</p>`;
+  orbitOpen.keep(c.ledger.map((e) => String(e.orbit)));
+  return (
+    `<p class="muted interest-explained">${esc(interestExplained(c.fundingScale))}</p>` +
+    `<div class="list">` +
+    [...c.ledger]
+      .reverse()
+      .map((e) => {
+        const { rows, net } = ledgerRows(e);
+        const open = orbitOpen.open === String(e.orbit);
+        const interest = `<small class="${e.publicInterestChange < 0 ? "warn" : e.publicInterestChange > 0 ? "good" : ""}">${signed(e.publicInterestChange)} interest</small>`;
+        return (
+          `<div class="entry orbit${open ? " open" : ""}" data-orbit="${e.orbit}">` +
+          `<button type="button" class="entry-face" data-key="orbit-${e.orbit}" data-orbit-face="${e.orbit}" aria-expanded="${open}">` +
+          `<span class="entry-line"><span>Orbit ${e.orbit} ${interest}</span><strong class="${net.className}">${net.amount}</strong></span></button>` +
+          (open
+            ? `<div class="entry-body"><table class="ledger"><tbody>${rows.map((r) => `<tr><td>${esc(r.label)}</td><td class="${r.className}">${r.amount}</td></tr>`).join("")}</tbody>` +
+              `<tfoot><tr><th>Net</th><td class="${net.className}">${net.amount}</td></tr></tfoot></table></div>`
+            : "") +
+          `</div>`
+        );
+      })
+      .join("") +
+    `</div>`
+  );
 }
 
 /** The Cargo page: equipment waiting to be installed, and supplies in the hold. */
 function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
-  const cargo: string[] = [`<h2>Equipment</h2>`];
+  const cargo: string[] = [`<h3 class="list-name">Equipment</h3>`];
   const equipment = (Object.entries(c.cargo.equipment) as [EquipmentTypeId, number][]).filter(([, n]) => n > 0);
   if (equipment.length === 0) cargo.push(`<p class="muted">No equipment waiting to be installed. Order some in Launches.</p>`);
   else {
-    cargo.push(`<dl class="totals cargo">`);
+    cargo.push(`<ul class="list-rows">`);
     for (const [id, n] of equipment) {
+      const name = EQUIPMENT_TYPES[id].name;
       // Each worn piece's wear (#230): installs take the least worn first, and a worn one can be serviced here.
       const wears = heldPieces(c.cargo, id).filter((w) => w > 0);
-      const worn = wears.length > 0 ? ` <small class="held-wear" data-held-wear="${id}">${wears.length === n ? "" : `${n - wears.length} unworn, `}wear ${wears.map((w) => `${Math.round(w * 100)}%`).join(", ")}</small>` : "";
+      const worn = wears.length > 0 ? `<small class="held-wear" data-held-wear="${id}">${wears.length === n ? "" : `${n - wears.length} unworn, `}wear ${wears.map((w) => `${Math.round(w * 100)}%`).join(", ")}</small>` : "";
       const service =
         wears.length > 0
-          ? ` <button type="button" class="inline" data-service-held="${id}" title="${esc(`Service the most worn one in the hold: ${SERVICE_SPARES} kg of spare parts and a little crew time, inside.`)}">Service</button>`
+          ? `<button type="button" data-key="service-${id}" data-service-held="${id}" aria-label="Service: ${esc(name)}" title="${esc(`Service the most worn one in the hold: ${SERVICE_SPARES} kg of spare parts and a little crew time, inside.`)}">Service</button>`
           : "";
-      cargo.push(`<dt>${EQUIPMENT_TYPES[id].name}</dt><dd>${n}${worn} <button type="button" class="inline" data-install="${id}">Install</button>${service}</dd>`);
+      cargo.push(`<li class="list-row"><span><strong>${esc(name)}${n > 1 ? ` × ${n}` : ""}</strong>${worn}</span><span class="job-actions">${service}<button type="button" data-key="install-${id}" data-install="${id}" aria-label="Install: ${esc(name)}">Install</button></span></li>`);
     }
-    cargo.push(`</dl>`);
+    cargo.push(`</ul>`);
   }
-  cargo.push(`<h2>Supplies</h2><dl class="totals cargo">`);
+  cargo.push(`<h3 class="list-name">Supplies</h3><dl class="totals cargo">`);
   cargo.push(`<dt>Food</dt><dd>${c.cargo.food.toFixed(1)} kg</dd><dt>Water</dt><dd>${c.cargo.water.toFixed(1)} kg</dd>`);
   if (supplyOpen(c.chapter, "spares") || (c.cargo.spares ?? 0) > 0) cargo.push(`<dt>Spare parts</dt><dd>${(c.cargo.spares ?? 0).toFixed(0)} kg</dd>`);
   // Extinguishers (#165) from chapter 4.
@@ -118,7 +163,5 @@ function renderCargoPage(hold: HTMLElement, c: CampaignReport): void {
   // Ore (#238), from the Harvester, for the Workshop.
   if ((c.cargo.ore ?? 0) > 0 || supplyOpen(c.chapter, "ore")) cargo.push(`<dt>Ore</dt><dd data-ore>${Math.floor(c.cargo.ore ?? 0)} kg</dd>`);
   cargo.push(`</dl>`);
-  const next = document.createElement("div");
-  next.innerHTML = cargo.join("");
-  if (!patch(hold, next)) hold.replaceChildren(...next.childNodes);
+  renderHtml(hold, cargo.join(""));
 }

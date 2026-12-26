@@ -2,6 +2,10 @@
 @font-face { font-family: "Chakra Petch"; font-weight: 500; font-display: swap; src: url("./assets/fonts/chakra-petch-500.woff2") format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url("./assets/fonts/chakra-petch-600.woff2") format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url("./assets/fonts/chakra-petch-700.woff2") format("woff2"); }
+/* The panels' digits, all as wide as each other (#368). */
+@font-face { font-family: "Chakra Petch Digits"; font-weight: 500; font-display: swap; src: url("./assets/fonts/chakra-petch-digits-500.woff2") format("woff2"); unicode-range: U+30-39; }
+@font-face { font-family: "Chakra Petch Digits"; font-weight: 600; font-display: swap; src: url("./assets/fonts/chakra-petch-digits-600.woff2") format("woff2"); unicode-range: U+30-39; }
+@font-face { font-family: "Chakra Petch Digits"; font-weight: 700; font-display: swap; src: url("./assets/fonts/chakra-petch-digits-700.woff2") format("woff2"); unicode-range: U+30-39; }
 
 :root {
   --lettering: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
@@ -189,3 +193,8 @@ button.pick { background: none; }
 .dialog h2 { margin: 0 0 0.5rem; font: 700 1.5rem/1.25 var(--lettering); overflow-wrap: anywhere; }
 .dialog p { margin: 0 0 1.25rem; color: #cfe0f8; }
 .dialog .button-row { justify-content: flex-end; }
+
+/* A volume (#374): the slider, and what it's at. */
+.slide { flex: 1 0 100%; display: flex; align-items: center; gap: 0.75rem; }
+.slide input { flex: 1; margin: 0; accent-color: var(--chosen); }
+.slide output { min-width: 3rem; text-align: right; font-weight: 600; }

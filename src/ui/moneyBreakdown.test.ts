@@ -28,16 +28,16 @@ describe("an orbit's money, in words", () => {
     };
     const { rows, net } = ledgerRows(entry);
     expect(rows).toEqual([
-      { label: "Funding: $1.5M base, $1.5M from interest 30", amount: "+$3.0M", className: "good" },
-      { label: "Paid: Sleep study", amount: "+$4.0M", className: "good" },
-      { label: "Refund: Light cargo vehicle, cancelled", amount: "+$40.0M", className: "good" },
-      { label: "Fee: Earth imaging", amount: "−$1.0M", className: "bad" },
-      { label: "Launch: Light cargo vehicle", amount: "−$42.0M", className: "bad" },
-      { label: "Developing: Airlock module", amount: "−$15.0M", className: "bad" },
-      { label: "Crew", amount: "−$0.5M", className: "bad" },
-      { label: "Modules", amount: "−$0.3M", className: "bad" },
+      { label: "Funding: $1.5M base, $1.5M from interest 30", amount: "+$3.0M", className: "money-in" },
+      { label: "Paid: Sleep study", amount: "+$4.0M", className: "money-in" },
+      { label: "Refund: Light cargo vehicle, cancelled", amount: "+$40.0M", className: "money-in" },
+      { label: "Fee: Earth imaging", amount: "−$1.0M", className: "money-out" },
+      { label: "Launch: Light cargo vehicle", amount: "−$42.0M", className: "money-out" },
+      { label: "Developing: Airlock module", amount: "−$15.0M", className: "money-out" },
+      { label: "Crew", amount: "−$0.5M", className: "money-out" },
+      { label: "Modules", amount: "−$0.3M", className: "money-out" },
     ]);
-    expect(net).toEqual({ amount: "−$11.8M", className: "bad" });
+    expect(net).toEqual({ amount: "−$11.8M", className: "money-out" });
   });
 
   it("an older entry without lines shows funding and operating cost", () => {

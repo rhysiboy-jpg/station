@@ -327,7 +327,7 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 15. **Damage uses the warning colours.** A fire flickers red-orange inside its module; smoke fills it with grey haze; a leak vents a jet of white mist from the hole; a debris strike flashes and leaves a scorch mark until repaired; Burnt out equipment is blackened; an Offline module's lights go out (built with the cutaway, #270: its rooms go dark, and what holds no air dims). The red status rings stay, so a warning reads zoomed out. Built (#272): the flames flicker over a red glow on the room; smoke thickens with its reading, but is always thin enough to see the crew and equipment through; a jet weakens as the air runs out; the hole has a scorch mark round it until it is patched, and Damaged external equipment one at its mount until it is repaired; a Burnt out module is charred inside, its hull sooty, until a Refit; an Offline module's hull is as dim as in Eclipse. The drawing never says more than the news: a small leak shows nowhere until crew find it, and its strike flashes only at the side of the station the news names. Flames and mist move in real time whatever the speed, stop while the game is paused, and hold still when motion is reduced, when a strike's flash is a steady mark. The schematic keeps its own flames and crosses.
 16. **Wear.** Hulls and equipment grow slightly grimy and scuffed as they wear, and Service cleans them. It is subtle on purpose: the Wear overlay is where wear is read exactly. Built (#272): grime is a light brown-grey cast, in five steps from clean to worn out, with scuffs along a hull's walls. **Modules** don't wear, so a hull is as grimy as the equipment fitted on it is worn, on average.
 17. **Detail by zoom.** Zoomed out: silhouettes, colours and warning rings. Middle: module detail, equipment and crew. Zoomed in: panel lines, window glow and rack lights. Big late stations stay readable and within the frame budget. Built (#273): zoomed out (50% and below, where names are gone too), each module is a closed roof of thermal blanket in its own outline, so the station reads as one shape against Earth, with its equipment, docking ports, damage and rings; in the middle (up to 100%), the cutaway, with its fittings, equipment, crew and names; from 100%, deck lines, scuffs and rack lights too, and windows that glow in Eclipse. The levels crossfade, or change at once when motion is reduced. Each level's drawing is kept while what it shows stands, so zooming back and forth draws nothing again, and crew moving or racks changing inside draw nothing again while the roofs are closed.
-18. **The panels.** They keep their dark, monospaced blueprint style, gain a slightly translucent dark-glass background so the station shows through, and corners and borders matching the illustration's steel. Layout, text and sizes don't change.
+18. **The panels** _(lettering replaced 2026-12-26: [The panels in play](#the-panels-in-play-decided-2026-12-26))_**.** They keep their dark, monospaced blueprint style, gain a slightly translucent dark-glass background so the station shows through, and corners and borders matching the illustration's steel. Layout, text and sizes don't change.
 19. **Building previews stay schematic.** A part being placed is drawn as a schematic outline over the illustration, with the grid showing, so what is planned reads apart from what is built. A place it can't go keeps today's warning colour.
 20. **The Mission patch (#296).** The player names their mission and gives it a patch on the New game screen, in the **Campaign** or the **Sandbox**: a shape, a symbol, two or three colours and a name. A ready-made one is filled in, and Surprise me makes another, so starting a game never waits on it. It shows in the corner of the screen and on the briefing from Mission control, an exported game's file is named after the mission, and This game, on the **Pause screen**, changes it at any time. It's saved with the game, a save from before it gets a ready-made one, and no rule reads it. It is drawn in code from its data, like the rest of the look, with shapes and symbols of our own: no agency's or company's logo is copied or parodied. Its colours keep clear of the reserved ones. The station's own capsules carry it on their closed hulls (#271); the station's modules are cutaways, with no roof to put it on, and crew shoulders keep their role colours, because those carry information.
 
@@ -362,7 +362,7 @@ The Illustrated look was accurate but plain, and hard for a new player to read: 
 - Checked in greyscale and as protanopia, deuteranopia and tritanopia show it: a Greenhouse's and a Workshop's floors look alike to some players, and their badges and what's inside still tell them apart.
 - Each badge, person, piece of equipment in a slot and room's fittings is drawn once and shown as a picture wherever it appears. Drawn afresh each time, the new look took up to half as long again a frame as the old one ([measurements](../bench/baseline.md)). It's still all drawn in code, with no image files.
 
-The other panels' style and small text get their own design session next.
+The other panels' style and small text had their own design session: see [The panels in play](#the-panels-in-play-decided-2026-12-26).
 
 ### Camera mode (decided 2026-12-24)
 
@@ -407,7 +407,7 @@ The game should look like a game from its first screen ([spec](specs/title-scree
 - **The logo**: the O is a core node seen from above, a warm light inside, docked by its hatch to the R. Alone it is the game's icon.
 - **Lettering**: Chakra Petch for the logo, menus and headings. What's chosen is warm yellow, and always marked by more than colour.
 - **The name** Orbitwright is final, subject to a trademark check before Steam.
-- **Sound** gets its own design session.
+- **Sound** had its own design session: see [Sound and music](#sound-and-music-decided-2026-12-26).
 - **The whole flow was checked** (#363) by keyboard alone, from a first visit to deleting the last game. What that changed:
   - A key held down answers once. Holding Enter at the title went right through a new game and past its briefing, and holding Esc opened and closed the Pause screen over and over.
   - A briefing, a challenge's result and an abandoned station's notice take the focus as they come up, so they are read out, and Enter answers one with a single answer.
@@ -422,6 +422,40 @@ Look references, and what each teaches (Gamewise review analyses, 2026-12-19):
 - **Stable Orbit** (2017): the closest game to ours, a realistic station above Earth. Its look was its strength: animated radiators, turning solar panels, a station "floating convincingly above Earth". Players left after 1 to 3 hours for want of content. Earth below and working hardware make a station feel real; our depth is what it lacked.
 - **Space Haven** (2020; see **Inspirations**): pixel art seen at an angle, praised for atmosphere, faulted for hard-to-read colours and tiny text. Mood must not cost readability.
 - **Starmancer** (2021): 3D shapes with pixel art, praised for a charming look and a clean, readable interface. The two go together.
+
+### The panels in play (decided 2026-12-26)
+
+The panels had fallen behind the menus: 9 to 12 px monospaced text, boxed tags in small capitals, and most of what they knew shown at once. Three versions were drawn over a late campaign station; clean lists with bars won over cards with dials and over one-line rows that put problems first, because everything keeps its place.
+
+- **Scope**: style, text size and the layout inside each panel. Where each panel sits stays.
+- **Feel**: the calm dark glass of the menus, with a few mission control touches such as gauges and status lights. No bezels or physical equipment.
+- **Lettering**: Chakra Petch everywhere. Numbers that change keep a fixed width, so they don't jiggle. The font has no fixed-width digits of its own, so a small set of its digits was made with equal widths.
+- **Sizes at Normal**: 13 px or more for anything read, 12 px for short labels such as key letters. Text size grows both.
+- **Less at once**: each entry shows what a decision needs, and the rest opens when it's selected. No small capitals and no boxed tags: ordinary words in one quiet line.
+- **Colour**: blue for what's chosen (the menus keep warm yellow). White when all is well, yellow for a warning, red for danger, each with a symbol. Green is for money coming in and conditions met. Money going out stays red, from the campaign playtest: the one red that isn't danger.
+- **Status panel**: Money and Public interest in large figures, then one line per system, always in the same order. Only four have bars: Power (battery charge), Heat (cooling in use), Water and Food (how long they last, full at 10 orbits). Clicking a line shows its overlay; its key letter is at the end of the line. Limits and Wear are buttons below.
+- **Contracts**: one open at a time, inside the list. Problems show on closed ones too: a condition not met, little time left, a controversial offer.
+- **Launch planner**: what's on the launch first, then folded groups to add from, one open at a time. The vehicle, its load and the Order button always stay in view.
+- **Module details**: name and state, problems in plain words, then Equipment (open at first), Crew and air, Power and heat, and Connections. The game remembers which was last open. An equipment row shows its name, wear and Service; clicking it opens Remove and its shedding priority in words.
+- **Mission**: a bar for each ambition, the campaign record folded. **Research**: what can be developed first, finished items folded. **Money**: a line per orbit with its net, opening to the detail; News is a tab. **Crew** and **Cargo** take the same rows and buttons.
+- **Building tools, notices, hints and pop-ups** take the lettering, sizes and colours, and keep their content and place.
+- **When space is short** (1280×800, or larger text) and a module is selected, Money, Public interest and Reserve shrink to one line. The systems and warnings stay whole, and the module's details scroll.
+- **Steam Deck**: readable at 1280×800. Controller support is a later decision.
+- **Built** (#368 to #373), with these details added on the way: a module's problems sit at the top of its details, each with its fix; a Greenhouse's crop, a Workshop's order and a Control centre's settings come next, before the folded groups; data joins Power and heat. The news line along the bottom opens the News tab. Each window was worked with the keyboard alone at 1280×800 and at every Text size.
+
+### Sound and music (decided 2026-12-26)
+
+The game was silent. Chosen by ear from samples ([spec](specs/sound.md)).
+
+- **Heard from inside the station.** Close up, the rooms on screen; zoomed out, mostly music. Space is silent, so docking and debris strikes are thuds through the hull.
+- **The hum tells how the station is doing**: an offline module falls quiet, a known leak hisses, equipment due for Service rattles. It never says more than the game has, and nothing is told by sound alone.
+- **Three alarms, none looping**: danger, warning and notice, as chimes. The most serious wins.
+- **Buttons and building** are soft and mechanical. Moving the mouse is silent.
+- **Music** is calm and warm, a simple tune on soft keys, with quiet between pieces, and grows tense in a crisis. No radio stations or voices.
+- **Made in code, except the music**, which comes from a real composer under a licence that allows use in a game that's sold. Music made in code can set a mood, but isn't expected to hold up for hours.
+- **Pausing** fades the hum and keeps the music. Speeding up changes no pitch. Camera mode has music and a shutter click.
+- **Settings**: volumes for everything, music, the station, and alarms and buttons; silent in the background; M mutes.
+- **Built so far** (#374 to #376): everything but the music. Each sound is made on a thread of its own the first time it's needed, so opening a game waits for nothing. The hum is three voices shared by every module, fans, a pump and a whir, in a mix of its own for each kind, with a hiss for a known leak and a rattle for worn equipment. A module with no air in it is silent. A strike is felt 0.7 seconds before its warning. Volumes are sliders in steps of 10%, and the usual ones play each sound as it was made. The music is still to be chosen (#377).
 
 ## Decided after the prototype was built
 

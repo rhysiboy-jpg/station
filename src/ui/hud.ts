@@ -1,15 +1,13 @@
 // HTML panels: station status (time, orbit, totals) and the alerts list.
 import { patch } from "./patch";
 import { setText } from "./setText";
-import { statusLines, TIER_NAMES } from "./statusLines";
+import { statusLines } from "./statusLines";
 import { floorLabels } from "./powerGauge";
 import {
-  BATTERY_FLOORS,
   MODULE_TYPES,
   orbitOf,
   TICKS_PER_SECOND_AT_1X,
   type ModuleId,
-  type Priority,
   type Warning,
   type Station,
   stationReadings,
@@ -21,8 +19,6 @@ import {
 export function renderStatus(station: Station): void {
   const orbit = orbitOf(station);
 
-  const power = stationReadings(station).power;
-
   // Every headline row, from the one place that works them out.
   const lines = statusLines(station);
   for (const [id, line] of Object.entries(lines)) {
@@ -33,40 +29,28 @@ export function renderStatus(station: Station): void {
   for (const row of ["crossing", "reserve", "stand-down", "escalation", "scrutiny", "disinformation", "shed-soon"]) {
     for (const id of [row, `${row}-label`]) {
       const el = document.getElementById(id);
-      if (el) el.hidden = lines[row] === undefined;
+      if (el) hide(el, lines[row] === undefined);
     }
   }
   const phase = document.getElementById("phase-label");
-  if (phase) {
+  if (phase && phase.className !== orbit.phase) {
     phase.textContent = orbit.phase === "day" ? "Day" : "Eclipse";
     phase.className = orbit.phase;
   }
   const marker = document.getElementById("orbit-marker");
   if (marker) marker.style.left = `${orbit.progress * 100}%`;
-  const charge = power.capacity > 0 ? power.stored / power.capacity : 0;
-  const bar = document.getElementById("battery-bar");
-  if (bar) {
-    bar.hidden = power.capacity === 0;
-    if (!bar.querySelector(".floor")) {
-      for (const [tier, floor] of Object.entries(BATTERY_FLOORS)) {
-        if (floor === 0) continue;
-        const mark = document.createElement("span");
-        mark.className = "floor";
-        mark.style.left = `${floor * 100}%`;
-        mark.title = `${TIER_NAMES[Number(tier) as Priority]} (P${tier}) stop below ${Math.round(floor * 100)}%`;
-        bar.append(mark);
-      }
-    }
-    // What each floor sheds, in words (#119).
-    const labels = document.getElementById("floor-labels");
-    if (labels) {
-      labels.hidden = bar.hidden;
-      if (!labels.firstElementChild) labels.innerHTML = floorLabels().map((f) => `<li>${f.text}</li>`).join("");
-    }
-    const fill = bar.querySelector<HTMLElement>(".fill");
-    if (fill) fill.style.width = `${charge * 100}%`;
+  // What each shedding floor turns off, in words (#119).
+  const floors = document.getElementById("floor-labels");
+  if (floors) {
+    hide(floors, stationReadings(station).power.capacity === 0);
+    if (!floors.firstElementChild) floors.innerHTML = floorLabels().map((f) => `<li>${f.text}</li>`).join("");
   }
 }
+
+/** Shows or hides, touching the page only when that changes. */
+const hide = (el: HTMLElement, hidden: boolean): void => {
+  if (el.hidden !== hidden) el.hidden = hidden;
+};
 
 /** A length of time in seconds at 1×. */
 export const seconds = (ticks: number) => `${Math.ceil(ticks / TICKS_PER_SECOND_AT_1X)}s`;
@@ -139,7 +123,7 @@ export function renderAlerts(station: Station, actions: AlertActions): void {
       `<li class="${w.level}"><button type="button" data-module="${w.moduleId}"><span>${name(w.moduleId)}</span><span>${detail}</span></button></li>`,
     );
   }
-  panel.hidden = rows.length === 0;
+  hide(panel, rows.length === 0);
   const markup = rows.length === 0 ? "" : `<h2>Alerts (${rows.length})</h2><ul>${rows.join("")}</ul>`;
   if (panel.dataset.markup === markup) return;
   panel.dataset.markup = markup;

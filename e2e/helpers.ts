@@ -1,6 +1,6 @@
 // Shared browser test helpers (#109): the fixture that sets each test up, and
 // ways to click, load a game state, and open a campaign window.
-import { expect as baseExpect, test as base, type Page } from "@playwright/test";
+import { expect as baseExpect, test as base, type Locator, type Page } from "@playwright/test";
 import { saveStation, summaryOf, type Station } from "../src/sim";
 import { screenPoint } from "./pixels";
 import { newGame, title } from "./screens";
@@ -125,6 +125,29 @@ export async function withGames(page: Page, ...games: (Station | KeptGame)[]): P
   );
   await page.reload();
   await expect(title(page)).toBeVisible();
+}
+
+/** Opens an entry of a list, if it isn't open already, and returns it. */
+export async function openEntry(entry: Locator): Promise<Locator> {
+  const face = entry.locator(".entry-face");
+  if ((await face.getAttribute("aria-expanded")) !== "true") await face.click();
+  await expect(face).toHaveAttribute("aria-expanded", "true");
+  return entry;
+}
+
+/** Opens one of a panel's folded groups by its name, if it isn't open already, and returns it. */
+export async function openGroup(panel: Locator, name: string): Promise<Locator> {
+  const face = panel.locator(".group-face", { hasText: new RegExp(`^${name}`) });
+  if ((await face.getAttribute("aria-expanded")) !== "true") await face.click();
+  await expect(face).toHaveAttribute("aria-expanded", "true");
+  return panel.locator(".group.open");
+}
+
+/** Opens one of a module's pieces of equipment, in its details, and returns its row. */
+export async function openPiece(page: Page, name: string): Promise<Locator> {
+  const row = (await openGroup(page.locator("#inspector"), "Equipment")).locator(".piece", { hasText: name }).first();
+  if ((await row.locator(".piece-face").getAttribute("aria-expanded")) !== "true") await row.locator(".piece-face").click();
+  return page.locator("#inspector .piece.open");
 }
 
 /** This station under another mission's name. */

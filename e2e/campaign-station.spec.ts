@@ -17,18 +17,18 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
-import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, pointAt, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, openEntry, openGroup, openPiece, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
 
 test.use({ start: "title" });
 
-test("in a campaign, the systems strip shows each system's state; a chip opens its detail and overlay", async ({ page }) => {
+test("in a campaign, each system has a line with its state; clicking it opens its detail and overlay", async ({ page }) => {
   await newGame(page, "Campaign");
   await closeBriefing(page);
   const strip = page.getByRole("group", { name: "Station systems" });
   for (const name of ["Power", "Heat", "Air", "Water", "Data", "Crew", "Food"]) await expect(strip.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
-  await expect(strip.locator('[data-system="crew"] .chip-value')).toHaveText("2 / 4");
-  await expect(strip.locator('[data-system="air"] .chip-value')).toHaveClass(/good/);
+  await expect(strip.locator('[data-system="crew"] .system-value')).toHaveText("2 / 4");
+  await expect(strip.locator('[data-system="air"] .system-value')).toHaveClass(/good/);
   const detail = page.locator("#system-detail");
   await expect(detail).toBeHidden();
 
@@ -60,10 +60,10 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await page.locator("[data-speed=\"0\"]").click();
 
   // Plan a launch with a lab rack and some food, and order it.
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Lab rack" }).click();
-  await planner.getByRole("button", { name: "More: Food" }).click();
-  await expect(planner).toContainText("510 / 3000 kg");
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Science and comms")).getByRole("button", { name: "More: Lab rack" }).click();
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
+  await expect(planner).toContainText("510 of 3,000 kg");
   await expect(planner.locator("#planner-vehicle")).toHaveText("Light cargo vehicle: the cheapest that can carry it.");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
@@ -77,7 +77,7 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
 
   // Take the battery out of the docking hub: a job for the crew.
   await clickCell(page, 0, 0);
-  await page.locator("#inspector").getByRole("button", { name: "Remove" }).first().click();
+  await (await openPiece(page, "Battery")).getByRole("button", { name: "Remove" }).click();
   await expect((await win(page, "jobs"))).toContainText("Remove battery");
 });
 
@@ -89,7 +89,7 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await load(page, stocked, "stocked.json");
   
   // The starter contract is on the board: take it.
-  await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await (await openEntry((await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }))).getByRole("button", { name: "Accept" }).click();
   await expect((await win(page, "contracts")).locator(".running")).toContainText("Sleep study");
 
   // Install the antenna on the habitat's first hardpoint: a spacewalk for two crew.
@@ -116,6 +116,7 @@ test("the inspector counts both spacewalkers from one module: none left to tend 
   await page.locator('[data-speed="0"]').click();
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector h2")).toHaveText("Habitat");
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await expect(page.locator("#inspector")).toContainText("spacewalk: installing antenna");
   await expect(page.locator("#inspector")).not.toContainText("free to tend racks");
 });
@@ -126,11 +127,10 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await page.locator('[data-speed="0"]').click();
   await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
 
-  const planner = (await win(page, "launches")).locator("#planner");
-  // Crew first in the planner; the crew spacecraft is picked for them.
-  await expect(planner.locator("h4").first()).toHaveText("Crew");
-  await planner.getByRole("button", { name: "More: Crew" }).click();
-  await planner.getByRole("button", { name: "More: Crew" }).click();
+  const planner = await win(page, "launches");
+  // The crew spacecraft is picked for them.
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
   await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
@@ -144,9 +144,10 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
   await load(page, rich, "rich.json");
   await page.locator('[data-speed="0"]').click();
 
-  const planner = (await win(page, "launches")).locator("#planner");
+  const planner = await win(page, "launches");
   const vehicle = planner.locator('select[data-field="vehicle"]');
   const module = planner.locator('select[data-field="module"]');
+  await openGroup(planner, "Module");
   // A module is chosen directly; the module carrier is picked for it.
   await module.selectOption("core-node");
   await expect(planner.locator("#planner-vehicle")).toHaveText(/^Module carrier: carries the /);
@@ -181,7 +182,7 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
   await module.selectOption("");
   await module.selectOption("core-node");
   await expect(module).toHaveValue("core-node");
-  await expect(planner.locator("#planner-vehicle")).toHaveText("Module carrier: as chosen.");
+  await expect(vehicle).toHaveValue("module-carrier");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect(await win(page, "launches")).toContainText("Module carrier");
   await expect(module).toHaveValue("");
@@ -193,7 +194,7 @@ test("in a campaign, develops the airlock module", async ({ page }) => {
   await page.locator('[data-speed="0"]').click();
   const development = (await win(page, "development"));
   await expect(development).toContainText("Robotic arm");
-  await development.locator(".contract", { hasText: "Airlock module" }).getByRole("button", { name: "Develop" }).click();
+  await development.locator(".unlock", { hasText: "Airlock module" }).getByRole("button", { name: "Develop" }).click();
   await expect(page.locator("#money")).toHaveText("$85.0M");
   await expect(development).toContainText("ready at orbit 6");
 });
@@ -209,10 +210,10 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
 
   // Take the starter contract, then order a corridor on a module carrier for the coming window.
   // (Its first accept button: Accept, or the first reward if it offers a choice.)
-  await (await win(page, "contracts")).locator(".offer").first().locator("button[data-accept]").first().click();
+  await (await openEntry((await win(page, "contracts")).locator(".offer").first())).locator("button[data-accept]").first().click();
   await expect((await win(page, "contracts")).locator(".running")).toHaveCount(1);
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.locator('select[data-field="module"]').selectOption("corridor");
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Module")).locator("select").selectOption("corridor");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect((await win(page, "launches"))).toContainText("Module carrier");
 
@@ -236,7 +237,7 @@ test("in a campaign, water in the cargo hold counts: the Water chip says how muc
   await load(page, { ...base, campaign: { ...c, cargo: { ...c.cargo, water: 120 } } }, "water.json");
 
   const chip = page.locator('[data-system="water"]');
-  await expect(chip.locator(".chip-value")).toHaveText("135 kg");
+  await expect(chip.locator(".system-value")).toHaveText("135 kg");
   await chip.click();
   await expect(page.locator("#water-total")).toHaveText("15.0 / 15 kg");
   await expect(page.locator("#water-hold")).toHaveText("120.0 kg");
@@ -262,22 +263,21 @@ test("in a campaign, hovering a part reads it out: a module, a hatch, a docking 
   await expect(readout).toBeHidden();
 });
 
-test("in a campaign, the Power chip shows the batteries' charge as a bar under its number, and the detail labels the floors (#119)", async ({ page }) => {
+test("in a campaign, the Power line has a bar of the batteries' charge with the shedding floors marked, and the detail labels them (#119)", async ({ page }) => {
   const base = createCampaign(7);
   await load(page, { ...base, batteries: { "1:0": 4 } }, "charged.json");
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450);
   const chip = page.locator('[data-system="power"]');
-  const bar = chip.locator(".chip-bar");
-  // Nothing is drawn through the number: no floor marks on the chip, the charge is a bar under it.
+  const bar = chip.locator(".system-bar");
   // The batteries hold 80% when loaded; a few ticks may run before the pause takes, so anything in the 80s
   // (none do since closing the briefing keeps the pause, #224).
-  await expect(chip.locator(".floor")).toHaveCount(0);
+  await expect(bar.locator(".floor")).toHaveCount(3);
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveClass(/good/);
-  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 8\d(\.\d)?%/);
-  await expect(chip.locator(".chip-value")).toHaveClass(/good/);
-  await expect(chip).toHaveAttribute("title", /Batteries at 8\d%: nothing shed/);
+  await expect(bar).not.toHaveClass(/warn|bad/);
+  await expect(bar.locator(".system-fill")).toHaveAttribute("style", /width: 8\d(\.\d)?%/);
+  await expect(chip.locator(".system-value")).toHaveClass(/good/);
+  await expect(chip.getByRole("img")).toHaveAttribute("aria-label", /Batteries at 8\d%: nothing shed/);
 
   // The power detail labels each floor with what goes off there.
   await chip.click();
@@ -294,10 +294,10 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
     await page.locator('[data-speed="0"]').click();
   };
   await reload({ ...base, batteries: { "1:0": 1.5 } }, "low.json");
-  await expect(chip.locator(".chip-value")).toHaveClass(/warn/);
+  await expect(chip.locator(".system-value")).toHaveClass(/warn/);
   await expect(bar).toHaveClass(/warn/);
   await reload({ ...base, batteries: { "1:0": 0.3 } }, "flat.json");
-  await expect(chip.locator(".chip-value")).toHaveClass(/bad/);
+  await expect(chip.locator(".system-value")).toHaveClass(/bad/);
   await expect(bar).toHaveClass(/bad/);
 });
 
@@ -326,7 +326,7 @@ test("smoke turns the Air chip red and names itself; a closed docking-port hatch
   if (!hab || !air) throw new Error("no habitat air");
   await load(page, { ...base, air: { ...base.air, [hab.id]: { ...air, smoke: 0.24 } } }, "smoky.json");
   await page.locator('[data-speed="0"]').click();
-  const chip = page.locator('[data-system="air"] .chip-value');
+  const chip = page.locator('[data-system="air"] .system-value');
   await expect(chip).toHaveText("Smoky");
   await expect(chip).toHaveClass(/bad/);
 
@@ -385,7 +385,7 @@ test("with no water left the Water chip says so, in red (#225)", async ({ page }
   const dry = { ...s, water: Object.fromEntries(s.modules.map((m) => [m.id, 0])), campaign: { ...c, cargo: { ...c.cargo, water: 0 } } };
   await load(page, dry, "dry.json");
   await page.locator('[data-speed="0"]').click();
-  const chip = page.locator('[data-system="water"] .chip-value');
+  const chip = page.locator('[data-system="water"] .system-value');
   await expect(chip).toHaveText("none left");
   await expect(chip).toHaveClass(/bad/);
 });
@@ -396,8 +396,9 @@ test("a leak shows in the alerts with its time to red, and in the module's press
   const alerts = page.locator("#alerts");
   await expect(alerts).toContainText("Air is being lost: 4 modules");
   await expect(alerts).toContainText(/red in about \d\.\d orbits?/);
-  await expect(page.locator('[data-system="air"] .chip-value')).toHaveText("Leaking");
+  await expect(page.locator('[data-system="air"] .system-value')).toHaveText("Leaking");
   await clickCell(page, 0, 2);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await expect(page.locator("#inspector")).toContainText(/Pressure\s*\d+\.\d kPa/);
 });
 
@@ -468,7 +469,7 @@ test("damaged equipment shows in the inspector, with a Repair button that queues
   await clickCell(page, 0, -2);
   const inspector = page.locator("#inspector");
   await expect(inspector).toContainText("Damaged: does nothing until repaired (20 kg of spare parts, a spacewalk)");
-  await inspector.getByRole("button", { name: "Repair" }).click();
+  await inspector.getByRole("button", { name: "Repair:" }).click();
   await expect(page.locator("#message")).toContainText("crew will repair it on a spacewalk");
   await expect(inspector).toContainText("Repair queued");
   const jobs = await win(page, "jobs");
@@ -725,6 +726,7 @@ test("chapter 5 opens with its briefing, then the roles pop-up; the inspector sh
   await roles.getByRole("button", { name: "Assign roles" }).click();
   await expect(roles).toBeHidden();
   await clickCell(page, 0, 2);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await expect(page.locator("#inspector [data-roles]")).toHaveText("1 scientist, 1 engineer");
   // Move here picks a crew member by module and role (#229: the role rides on the option, not in its value).
   await clickCell(page, 0, 0);
@@ -764,7 +766,7 @@ test("in chapter 5, the Escalation grounds a bloc's launch vehicles: the planner
   await load(page, grounded, "escalation.json");
   await expect(page.locator("#escalation-label")).toBeVisible();
   await expect(page.locator("#escalation")).toHaveText(/^Talon Compact vehicles fly in \d+\.\d orbits$/);
-  const planner = (await win(page, "launches")).locator("#planner");
+  const planner = await win(page, "launches");
   const carrier = planner.locator('select[data-field="vehicle"] option[value="module-carrier"]');
   await expect(carrier).toHaveAttribute("disabled", "");
   await expect(carrier).toHaveAttribute("title", /^The Talon Compact has grounded its launch vehicles as tensions escalate/);
@@ -821,20 +823,20 @@ test("at 1440×900 the module inspector fits the window and scrolls to its last 
   await expect(page.locator("#readout")).toBeVisible();
 });
 
-test("on the chapter 5 save no system tile cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
+test("on the chapter 5 save no system cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const save = readFileSync("bench/fixtures/chapter5.json", "utf8");
   await load(page, save, "chapter5.json");
-  await expect(page.locator('[data-system="food"] .chip-value')).toHaveText(/orbits?$/);
-  // Every tile's value fits whole.
-  const cut = await page.locator("#systems .chip-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+  await expect(page.locator('[data-system="food"] .system-value')).toHaveText(/orbits?$/);
+  // Every value fits whole.
+  const cut = await page.locator("#systems .system-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   expect(cut).toEqual([]);
   // Each figure is one line high, its rate or what runs out first beside it.
   for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
     const box = await page.locator(`#${id}`).boundingBox();
-    expect(box?.height, id).toBeLessThan(20);
+    expect(box?.height, id).toBeLessThan(28);
   }
-  await expect(page.locator("#public-interest .aside")).toHaveText(/\/orbit$/);
+  await expect(page.locator("#interest-fade")).toHaveText(/an orbit$/);
   // And none of them runs past the panel's edge.
   const edge = (await page.locator(".status").boundingBox()) as { x: number; width: number };
   for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
@@ -887,7 +889,7 @@ test("every figure in the status panel shows in full, however long its line (#30
 
   // How far each figure's text reaches past the edges of the panel's list, in pixels: none does.
   const outside = () =>
-    page.locator(".status .totals.campaign-only").evaluate((list) => {
+    page.locator(".status .events").evaluate((list) => {
       const edge = list.getBoundingClientRect();
       return [...list.querySelectorAll<HTMLElement>("dt:not([hidden]), dd:not([hidden])")].flatMap((el) => {
         const text = document.createRange();
@@ -954,6 +956,7 @@ test("the Money window shows the whole news history, and the Wear mark has its s
   await expect(line).toHaveText("Story 12");
   await expect(line).not.toHaveClass(/fresh/);
   const money = await win(page, "money");
+  await money.getByRole("tab", { name: "News" }).click();
   await expect(money.locator(".news li")).toHaveCount(12);
   await expect(money.locator(".news li").first()).toContainText("Story 12");
 
@@ -974,7 +977,7 @@ test("a module in red doesn't redraw the whole station every frame while its rea
   // Hot and getting hotter: a red warning whose reading and time to offline change every tick.
   await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "warning.json");
   await page.locator('[data-speed="10"]').click();
-  await expect(page.locator(`[data-system="heat"] .chip-value`)).toHaveClass(/bad/);
+  await expect(page.locator(`[data-system="heat"] .system-value`)).toHaveClass(/bad/);
   const draws = async () => Number(await page.locator("#view").getAttribute("data-draws"));
   const before = await draws();
   await page.waitForTimeout(1000);
@@ -1025,7 +1028,7 @@ test("the Money and Cargo pages draw only while they're open (#229)", async ({ p
   await expect(page.locator("#economy")).toBeEmpty();
   await expect(page.locator("#cargo")).toBeEmpty();
   // Open, they're drawn at once; the status bar's money was kept up all along.
-  await expect(await win(page, "money")).toContainText("Ledger");
+  await expect(await win(page, "money")).toContainText("Public interest sets funding");
   await expect(await win(page, "cargo")).toContainText("Supplies");
   await expect(page.locator("#money")).toHaveText(/^\$\d/);
 });
@@ -1058,12 +1061,13 @@ test("in chapter 6, the inspector shows who is fatigued, and the planner offers 
   const members = c.members.map((p, i) => (i === 0 ? { ...p, arrived: 31 * TICKS_PER_ORBIT } : p));
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, members } }, "ch6.json");
   await clickCell(page, 0, 2);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   const roster = page.locator("#inspector [data-crew-roster] > div");
   await expect(roster).toHaveText(["Crew member · 41 orbits aboard · fatigued", "Crew member · 10 orbits aboard"]);
   // Crew rotation comes back to the planner once there's crew on the launch.
   const planner = await win(page, "launches");
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
-  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toBeChecked();
 });
@@ -1146,8 +1150,8 @@ test("in chapter 6, the planner warns that a launch with supplies sets the self-
   // The run has counted 12 orbits.
   const tick = 20 * TICKS_PER_ORBIT;
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, runSince: 8 * TICKS_PER_ORBIT } }, "run.json");
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Food" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-run")).toContainText("the self-sufficient run goes back to zero (12 of 30 orbits so far)");
 });
 
@@ -1176,10 +1180,12 @@ test("a Free play save lists the Ambitions with their progress and the record ke
   const complete = { orbits: 244, difficulty: "standard" as const, seed: 1, money: 108, peakInterest: 99, contracts: 41, breakthroughs: [], favoured: [], freePlay: true as const, ambitions: [{ id: "cut-the-cord" as const, orbit: 290 }], freePlayOrbits: 56 };
   const late = { since: 244 * TICKS_PER_ORBIT, met: [{ id: "cut-the-cord" as const, tick: 290 * TICKS_PER_ORBIT }] };
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, complete, late } }, "free-play.json");
-  const chapter = page.locator("#chapter");
+  const chapter = await win(page, "chapter");
   await expect(chapter.locator("[data-ambitions-count]")).toHaveText("Ambitions: 1 of 8 met");
-  await expect(chapter.locator('[data-ambition="full-house"]')).toContainText("Full house: 12 crew aboard at once. (2 of 12 crew aboard)");
-  await expect(chapter.locator('[data-ambition="cut-the-cord"]')).toContainText("✓ Cut the cord: met in orbit 290.");
+  await expect(chapter.locator('[data-ambition="full-house"]')).toContainText(/Full house.*12 crew aboard at once\..*2 of 12 crew aboard/);
+  await expect(chapter.locator('[data-ambition="cut-the-cord"]')).toContainText(/✓ Cut the cord.*met in orbit 290/);
+  await expect(chapter.locator("[data-record]")).toHaveCount(0);
+  await openGroup(chapter, "Campaign record");
   await expect(chapter.locator("[data-record]")).toContainText("Ambitions metCut the cord (orbit 290)");
 });
 
@@ -1193,8 +1199,8 @@ test("in Free play, Mission shows the era and the planner refuses a cargo launch
   const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras };
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "strike.json");
   await expect(page.locator("#chapter [data-eras]")).toContainText("Era: Supply strike. No cargo launches fly for 8 orbits mid-era. 29 orbits left.");
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Food" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-blockers")).toContainText("Cargo launch crews are on strike from orbit 321 to orbit 328");
 });
 
@@ -1208,6 +1214,7 @@ test("in Free play, Research offers the Exercise kit, and the inspector says whe
   const modules = start.modules.map((m) => (m.type === "habitat" ? { ...m, slots: m.slots.map((s, i) => (i === 0 ? ("exercise-kit" as const) : s)) } : m));
   await load(page, { ...start, tick, modules, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "gym.json");
   await clickCell(page, 0, 2);
+  await openGroup(page.locator("#inspector"), "Crew and air");
   await expect(page.locator("#inspector [data-exercise]")).toHaveText("Fatigue comes at 0.75×: 1 exercise kit keeps all 2 crew fit.");
   const research = await win(page, "development");
   await expect(research).toContainText("Exercise kit");

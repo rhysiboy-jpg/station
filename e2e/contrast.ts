@@ -17,6 +17,10 @@ export interface Words {
   contrast: number;
   /** What the guidelines ask for (AA): less for large words. */
   needs: number;
+  /** How tall the letters are set, in pixels. */
+  size: number;
+  /** A key hint or a badge, which may be smaller than what's read. */
+  label: boolean;
 }
 
 /** Every piece of text in sight in this part of the page, what turned off aside, the hardest to read first. */
@@ -32,9 +36,9 @@ export async function wordsIn(page: Page, within: string): Promise<Words[]> {
       }
       return box;
     };
-    const texts: { words: string; colour: string; opacity: number; size: number; weight: number; box: [number, number, number, number] }[] = [];
+    const texts: { words: string; colour: string; opacity: number; size: number; label: boolean; weight: number; box: [number, number, number, number] }[] = [];
     const add = (el: Element, words: string, rects: Iterable<DOMRect>) => {
-      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest(":disabled")) return;
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) || el.closest(":disabled, .unavailable")) return;
       const style = getComputedStyle(el);
       let opacity = 1;
       for (let e: Element | null = el; e; e = e.parentElement) opacity *= Number(getComputedStyle(e).opacity);
@@ -43,7 +47,7 @@ export async function wordsIn(page: Page, within: string): Promise<Words[]> {
         const [left, top] = [Math.max(r.left, seen.left), Math.max(r.top, seen.top)];
         const [right, bottom] = [Math.min(r.right, seen.right), Math.min(r.bottom, seen.bottom)];
         if (right - left < 4 || bottom - top < 4) continue;
-        texts.push({ words: words.trim().replace(/\s+/g, " ").slice(0, 60), colour: style.color, opacity, size: parseFloat(style.fontSize), weight: Number(style.fontWeight), box: [left, top, right, bottom] });
+        texts.push({ words: words.trim().replace(/\s+/g, " ").slice(0, 60), colour: style.color, opacity, size: parseFloat(style.fontSize), label: !!el.closest("kbd, .tool-badge"), weight: Number(style.fontWeight), box: [left, top, right, bottom] });
       }
     };
     for (const root of document.querySelectorAll(within)) {
@@ -64,7 +68,7 @@ export async function wordsIn(page: Page, within: string): Promise<Words[]> {
   await hide.evaluate((el) => (el as unknown as HTMLElement).remove());
 
   return found
-    .map(({ words, colour, opacity, size, weight, box: [left, top, right, bottom] }): Words => {
+    .map(({ words, colour, opacity, size, label, weight, box: [left, top, right, bottom] }): Words => {
       const [r = 0, g = 0, b = 0, a = 1] = (colour.match(/[\d.]+/g) ?? []).map(Number);
       let least = Infinity;
       for (let y = Math.ceil(top) + 1; y < Math.floor(bottom) - 1; y++) {
@@ -75,7 +79,7 @@ export async function wordsIn(page: Page, within: string): Promise<Words[]> {
           least = Math.min(least, contrast(luminance([mix(r, back[0]), mix(g, back[1]), mix(b, back[2])]), luminance(back)));
         }
       }
-      return { words, contrast: Math.round(least * 100) / 100, needs: size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5 };
+      return { words, contrast: Math.round(least * 100) / 100, needs: size >= 24 || (size >= 18.66 && weight >= 700) ? 3 : 4.5, size, label };
     })
     .sort((x, y) => x.contrast / x.needs - y.contrast / y.needs);
 }

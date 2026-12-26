@@ -45,7 +45,8 @@ test("in a campaign, a docking module fills from its docking side, and its inspe
 
   // The top half (its docking side) is filled; the bottom half isn't.
   const filled = await pixelAt(page, 0, 6, 10, -2);
-  const empty = await pixelAt(page, 0, 7, 10, 12);
+  // Beside its "Docking 50%", and clear of the message below it.
+  const empty = await pixelAt(page, 0, 7, 60, -11);
   expect(filled[2] - empty[2], `filled ${hex(filled)} empty ${hex(empty)}`).toBeGreaterThan(30);
   expect(near(filled, palette.progressFill, 110), `filled ${hex(filled)}`).toBe(true);
 

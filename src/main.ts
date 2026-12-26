@@ -41,7 +41,7 @@ import { buildPanel, drawPartPictures } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderStatus } from "./ui/hud";
 import { renderInspector, repairOf, type InspectorActions } from "./ui/inspector";
-import { renderEconomy } from "./ui/economyPanel";
+import { renderEconomy, showNewsTab } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
@@ -54,9 +54,12 @@ import { bindCampaignComplete } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
+import { bindStatusRoom } from "./ui/statusRoom";
 import { bindSystems } from "./ui/systems";
 import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
 import { EARTH_DETAIL, HINTS, isOn, LOOK, MOTION, NAMES, PAUSE_FOR_DECISIONS, settingNow, TEXT_SIZE } from "./ui/settings";
+import type { Looking } from "./sound/heard";
+import { bindSound } from "./ui/sound";
 import { bindSettings } from "./ui/settingsScreen";
 import { bindPauseScreens } from "./ui/pauseScreens";
 import { kindWords } from "./ui/gameWords";
@@ -137,6 +140,7 @@ const sim = simThread(station, (ran) => {
     time.endSkip(ran.stopped);
     dirty = true;
   }
+  sound.ticked(before, station, { speed: time.speed(), skipping: time.skipping(), stopped: Boolean(ran.stopped) });
   // Something went wrong at speed (#164): drop to 1×, never unpausing.
   time.ticked(before, station);
   // The clock waits after a stop until it's told the speed again.
@@ -284,14 +288,14 @@ function say(text: string, bad = false, forMs = 3000): void {
  * beside it (#190): it moves into the room to their right, above the bar.
  */
 function placeMessage(): void {
-  const open = [document.getElementById("window"), document.getElementById("offer-detail")].filter((el): el is HTMLElement => !!el && !el.hidden && el.getClientRects().length > 0);
-  if (open.length === 0 || !message.textContent) {
+  const open = document.getElementById("window");
+  if (!open || open.hidden || open.getClientRects().length === 0 || !message.textContent) {
     message.style.removeProperty("left");
     message.style.removeProperty("transform");
     message.style.removeProperty("max-width");
     return;
   }
-  const left = Math.max(...open.map((el) => el.getBoundingClientRect().right)) + 8;
+  const left = open.getBoundingClientRect().right + 8;
   const systems = document.querySelector<HTMLElement>(".right-column")?.getBoundingClientRect().left ?? window.innerWidth - 16;
   message.style.left = `${Math.round(left)}px`;
   message.style.transform = "none";
@@ -307,6 +311,7 @@ function hint(text: string, bad = false): void {
 
 function run(command: Command): boolean {
   const result = applyCommand(station, command);
+  sound.ran(command, result.ok);
   if (result.ok) {
     station = result.station;
     sim.adopt(station);
@@ -968,7 +973,7 @@ function renderPanels(): void {
   attitudePopup.render(station);
   // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
   const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
-  if (wearButton) wearButton.hidden = !wearRuns(station);
+  if (wearButton && wearButton.hidden === wearRuns(station)) wearButton.hidden = !wearRuns(station);
   renderAlerts(station, {
     select: (moduleId) => {
       setTool(null);
@@ -1112,6 +1117,9 @@ async function start(): Promise<void> {
   if (!host) throw new Error("#view element missing");
 
   const app = new Application();
+  // The names on the station are drawn once, so their lettering is ready first (#373); if it won't come, the next font does.
+  const lettering = Promise.all([500, 700].map((weight) => document.fonts.load(`${weight} 12px "Chakra Petch"`))).catch(() => []);
+  const letteringOrLate = Promise.race([lettering, new Promise((done) => setTimeout(done, 1000))]);
   await app.init({
     resizeTo: host,
     background: palette.background,
@@ -1119,6 +1127,7 @@ async function start(): Promise<void> {
     autoDensity: true,
     resolution: window.devicePixelRatio || 1,
   });
+  await letteringOrLate;
   host.appendChild(app.canvas);
   // Pixi draws the scene every frame by itself. The ticker below draws it only when it has changed (#317).
   app.ticker.remove(app.render, app);
@@ -1153,6 +1162,7 @@ async function start(): Promise<void> {
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
     if (stills.size > 0) drawStills(portrait);
+    sound.frame(station, looking());
     portrait.layer.visible = menus.atTitle();
     map.layer.visible = !portrait.layer.visible;
     if (portrait.layer.visible) {
@@ -1207,6 +1217,7 @@ const chapterPanel = bindChapterPanel({
 });
 // The guide takes as many lines as its step has to say.
 tellBottom("--guide", chapterPanel.guide);
+bindStatusRoom();
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);
@@ -1343,7 +1354,11 @@ const notices = bindNotices({
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
     return true;
   },
-  openMoney: () => toolbar.open("money"),
+  openMoney: () => {
+    showNewsTab();
+    toolbar.open("money");
+    dirty = true;
+  },
   openContracts: () => toolbar.open("contracts"),
   decideComplication: (contractId, take) => void run({ type: "decide-complication", contractId, take }),
   putOffComplication: (id) => time.decisions.putOff({ kind: "complication", id }),
@@ -1383,7 +1398,19 @@ const banners = createBanners({
   earlierPoints: pointsNow,
   goBack,
 });
+const sound = bindSound((muted) => {
+  settings();
+  say(muted ? "Sound off. M turns it on again." : "Sound on.");
+});
+/** What the player hears the rooms of (#376): the cells on screen, and how close. Null while no time passes, or something covers the station. */
+function looking(): Looking | null {
+  if (menus.showing() !== null || cameraMode.isOpen() || time.speed() === 0 || station.abandoned) return null;
+  const size = CELL * camera.zoom;
+  const [x, y] = [view.clientWidth / 2 + camera.x, view.clientHeight / 2 + camera.y];
+  return { left: -x / size, top: -y / size, right: (view.clientWidth - x) / size, bottom: (view.clientHeight - y) / size, close: Math.max(0, Math.min(1, (camera.zoom - 0.5) * 2)) };
+}
 const cameraMode = bindCameraMode({
+  saved: () => sound.play("shutter"),
   current: () => station,
   earthDetail: () => earthDetail,
   opened: () => {
@@ -1406,6 +1433,7 @@ const settings = bindSettings(() => {
   showNames = isOn(NAMES);
   earthDetail = settingNow(EARTH_DETAIL);
   setAccessibility();
+  sound.changed();
   if (!isOn(HINTS)) hideHint();
   dirty = true;
 });

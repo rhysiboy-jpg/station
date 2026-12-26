@@ -47,7 +47,7 @@ const STEPS: Step[] = [
   },
   {
     title: "Crew aboard",
-    text: "Press Esc, click the habitat to open the inspector, and press + to add crew.",
+    text: "Press Esc, click the habitat to open its details, open Crew and air, and press + to add crew.",
     done: (c) => c.station.modules.some((m) => m.crew > 0),
   },
   {

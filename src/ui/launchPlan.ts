@@ -60,16 +60,16 @@ const MOST_CREW = Math.max(...Object.values(LAUNCH_VEHICLES).map((v) => v.seats)
 
 /** The planner's group for each role a piece of equipment can mainly have (#107). */
 const ROLE_GROUP: Record<EquipmentRole, string> = {
-  "makes-power": "Power",
-  "stores-power": "Power",
-  "rejects-heat": "Cooling",
+  "makes-power": "Power and cooling",
+  "stores-power": "Power and cooling",
+  "rejects-heat": "Power and cooling",
   "makes-air": "Life support",
   "recycles-water": "Life support",
-  "makes-data": "Science",
-  "sends-data": "Comms",
+  "makes-data": "Science and comms",
+  "sends-data": "Science and comms",
   // An antenna for the public (#202): with the comms.
-  "answers-disinformation": "Comms",
-  "stores-data": "Records",
+  "answers-disinformation": "Science and comms",
+  "stores-data": "Science and comms",
   protects: "Protection",
   // Grow lights (#237) are built in, never ordered: listed only to name a group.
   "grows-food": "Life support",
@@ -78,7 +78,7 @@ const ROLE_GROUP: Record<EquipmentRole, string> = {
   // The Exercise kit (#254) keeps the crew going, like life support.
   "keeps-fit": "Life support",
 };
-const GROUP_ORDER = ["Power", "Cooling", "Life support", "Science", "Comms", "Records", "Protection"];
+const GROUP_ORDER = ["Power and cooling", "Life support", "Science and comms", "Protection"];
 
 /**
  * Equipment by what it mainly does, in the order the planner lists it; empty
@@ -210,6 +210,14 @@ export interface PlanRow {
   note: string;
 }
 
+/** A group to add from (#371), and what it comes to while it's folded. */
+export interface PlanGroup {
+  key: string;
+  title: string;
+  figure: string;
+  rows: PlanRow[];
+}
+
 export interface VehicleOption {
   id: LaunchVehicleId;
   label: string;
@@ -221,12 +229,14 @@ export interface VehicleOption {
 
 export interface PlanView {
   title: string;
+  /** What's on the launch already (#371): crew, equipment and supplies. Its module is in `module`. */
+  onLaunch: PlanRow[];
+  /** What can be added, folded: the module and the crew are groups of their own. */
+  groups: PlanGroup[];
   crew: PlanRow;
   /** How many of the new crew are scientists (#172): from chapter 5, with crew on the launch. */
   scientists: PlanRow | null;
   module: { current: ModuleTypeId | null; options: { id: ModuleTypeId; label: string; unlocked: boolean }[] };
-  equipment: { title: string; rows: PlanRow[] }[];
-  supplies: PlanRow[];
   /** The vehicle it flies on, and why; null when nothing can carry it. */
   vehicle: LaunchVehicleId | null;
   vehicleWhy: string;
@@ -235,7 +245,10 @@ export interface PlanView {
   vehicles: VehicleOption[];
   window: number;
   mass: number;
+  /** What the vehicle carries; where nothing carries the plan, the most any vehicle would. Null when mass isn't the reason. */
   massLimit: number | null;
+  /** More on it than anything carries. */
+  overloaded: boolean;
   /** What it costs, less any launch credit. */
   price: number;
   /** Launch credit coming off it, won as a contract reward (#148). */
@@ -282,9 +295,42 @@ export function planView(station: Station, plan: Plan): PlanView {
   const tried = command ? applyCommand(station, command) : null;
   const blockers = !command ? [pick.ok ? "" : pick.message].filter(Boolean) : tried && !tried.ok ? [tried.message] : [];
   const row = (item: PlanItem, name: string, count: string, note: string): PlanRow => ({ item, name, count, note });
+  const crew = row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew vehicle that stays as their escape vehicle`);
+  const equipment = EQUIPMENT_GROUPS.map((g) => ({
+    title: g.title,
+    // Equipment that comes with a later chapter (E11), or that an unlock gates until developed (#202), is left out until then.
+    rows: g.items.filter((id) => (((EQUIPMENT_TYPES[id] as { chapter?: number }).chapter ?? 1) <= (c?.chapter ?? 1) && equipmentUnlocked(station, id)) || (m.equipment[id] ?? 0) > 0).map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)} each`)),
+  })).filter((g) => g.rows.length > 0);
+  const supplies: PlanRow[] = [
+    row("food", "Food", `${m.food} kg`, `${SUPPLY_STEP} kg at a time`),
+    row("water", "Water", `${m.water} kg`, `${SUPPLY_STEP} kg at a time`),
+    // Spare parts (#156) from chapter 3, when leaks begin.
+    ...(supplyOpen(c?.chapter ?? 0, "spares") || (m.spares ?? 0) > 0 ? [row("spares", "Spare parts", `${m.spares ?? 0} kg`, `${SUPPLY_STEP} kg at a time · ${money(SUPPLY_STEP * SUPPLY_COSTS.spares.pricePerKg)}`)] : []),
+    // Extinguishers (#165) from chapter 4, when fires begin.
+    ...(supplyOpen(c?.chapter ?? 0, "extinguishers") || (m.extinguishers ?? 0) > 0 ? [row("extinguishers", "Extinguishers", String(m.extinguishers ?? 0), `${EXTINGUISHER.mass} kg · ${money(EXTINGUISHER.price)} each`)] : []),
+  ];
+  const on = (r: PlanRow) => parseInt(r.count, 10) > 0;
+  const module = m.module ? MODULE_TYPES[m.module].name : null;
+  const kinds = (rows: PlanRow[]) => {
+    const chosen = rows.reduce((n, r) => n + parseInt(r.count, 10), 0);
+    return chosen > 0 ? `${chosen} chosen` : `${rows.length} ${rows.length === 1 ? "kind" : "kinds"}`;
+  };
+  const [first, ...others] = equipment.map((g) => ({ key: g.title.toLowerCase().replaceAll(" ", "-"), title: g.title, figure: kinds(g.rows), rows: g.rows }));
+  const groups: PlanGroup[] = [
+    ...(first ? [first] : []),
+    { key: "module", title: "Module", figure: module ?? "none chosen", rows: [] },
+    { key: "crew", title: "Crew", figure: m.crew ? `${m.crew} aboard` : `up to ${MOST_CREW}`, rows: [crew] },
+    ...others,
+    { key: "supplies", title: "Supplies", figure: supplies.filter(on).map((r) => `${r.count} ${r.name.toLowerCase()}`).join(", ") || "none", rows: supplies },
+  ];
+  // Too heavy for everything that flies this kind of load: measured against the most any of them carries.
+  const tooHeavy = vehicle ? [] : (Object.keys(LAUNCH_VEHICLES) as LaunchVehicleId[]).filter((id) => vehicleCannotCarry(id, m)?.reason === "too-heavy" && !pick.ok && pick.reason === "nothing-fits");
+  const massLimit = vehicle ? LAUNCH_VEHICLES[vehicle].massLimit : tooHeavy.length > 0 ? Math.max(...tooHeavy.map((id) => LAUNCH_VEHICLES[id].massLimit)) : null;
   return {
     title: plan.launchId === null ? "Plan a launch" : "Change a launch",
-    crew: row("crew", "Crew", String(m.crew ?? 0), `up to ${MOST_CREW}, in a crew vehicle that stays as their escape vehicle`),
+    onLaunch: [crew, ...equipment.flatMap((g) => g.rows), ...supplies].filter(on),
+    groups,
+    crew,
     scientists:
       station.campaign?.roles && m.crew
         ? row("scientists", "Scientists", String(m.scientists ?? 0), `of them; ${m.crew - (m.scientists ?? 0)} engineer${m.crew - (m.scientists ?? 0) === 1 ? "" : "s"}`)
@@ -298,19 +344,6 @@ export function planView(station: Station, plan: Plan): PlanView {
           return { id, unlocked, label: `${MODULE_TYPES[id].name}${unlocked ? ` · ${MODULE_COSTS[id].mass} kg · ${money(MODULE_COSTS[id].price)}` : " (not unlocked)"}` };
         }),
     },
-    equipment: EQUIPMENT_GROUPS.map((g) => ({
-      title: g.title,
-      // Equipment that comes with a later chapter (E11), or that an unlock gates until developed (#202), is left out until then.
-      rows: g.items.filter((id) => (((EQUIPMENT_TYPES[id] as { chapter?: number }).chapter ?? 1) <= (c?.chapter ?? 1) && equipmentUnlocked(station, id)) || (m.equipment[id] ?? 0) > 0).map((id) => row(id, EQUIPMENT_TYPES[id].name, String(m.equipment[id] ?? 0), `${EQUIPMENT_COSTS[id].mass} kg · ${money(EQUIPMENT_COSTS[id].price)}`)),
-    })).filter((g) => g.rows.length > 0),
-    supplies: [
-      row("food", "Food", `${m.food} kg`, `±${SUPPLY_STEP} kg`),
-      row("water", "Water", `${m.water} kg`, `±${SUPPLY_STEP} kg`),
-      // Spare parts (#156) from chapter 3, when leaks begin.
-      ...(supplyOpen(c?.chapter ?? 0, "spares") || (m.spares ?? 0) > 0 ? [row("spares", "Spare parts", `${m.spares ?? 0} kg`, `±${SUPPLY_STEP} kg · ${money(SUPPLY_STEP * SUPPLY_COSTS.spares.pricePerKg)}`)] : []),
-      // Extinguishers (#165) from chapter 4, when fires begin.
-      ...(supplyOpen(c?.chapter ?? 0, "extinguishers") || (m.extinguishers ?? 0) > 0 ? [row("extinguishers", "Extinguishers", String(m.extinguishers ?? 0), `${EXTINGUISHER.mass} kg · ${money(EXTINGUISHER.price)}`)] : []),
-    ],
     vehicle,
     vehicleWhy,
     chosen: plan.vehicle !== null,
@@ -328,7 +361,8 @@ export function planView(station: Station, plan: Plan): PlanView {
     }),
     window,
     mass,
-    massLimit: vehicle ? LAUNCH_VEHICLES[vehicle].massLimit : null,
+    massLimit,
+    overloaded: massLimit !== null && mass > massLimit,
     price,
     credit,
     paid,

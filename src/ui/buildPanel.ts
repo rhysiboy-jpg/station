@@ -33,12 +33,11 @@ export function buildPanel(actions: BuildPanelActions): void {
   const onHardpoints = document.getElementById("equipment-hardpoints") as HTMLElement;
   const overlays = document.getElementById("overlays") as HTMLElement;
 
-  // The systems strip's chips toggle the network overlays; Limits and Wear keep their own buttons.
+  // The systems' lines toggle the network overlays; Limits and Wear keep their own buttons.
   for (const { kind, name, key } of OVERLAYS.filter((o) => o.kind === "bottlenecks" || o.kind === "wear")) {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.overlay = kind;
-    button.className = `net ${kind}`;
     button.setAttribute("aria-pressed", "false");
     button.innerHTML = `${name} <kbd>${key.toUpperCase()}</kbd>`;
     button.addEventListener("click", () => actions.toggleOverlay(kind));

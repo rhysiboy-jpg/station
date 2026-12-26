@@ -1,7 +1,10 @@
 // The module inspector: one module's readings, and what can be done to it.
-import { patch } from "./patch";
+import { createFold } from "./folding";
+import { foldedGroup, type FoldedGroup } from "./foldedGroup";
+import { renderHtml } from "./renderHtml";
+import { canShed, connectionsFigure, connectionsOf, crewFigure, equipmentFigure, moduleProblems, moduleState, powerFigure, shedOrder, shedText } from "./moduleDetails";
 import { heatWhy } from "./contractCards";
-import { LEVEL_CLASS,  } from "./statusLines";
+import { LEVEL_CLASS } from "./statusLines";
 import { crewLine, exerciseLine } from "./fatigueText";
 import { cropLines } from "./cropText";
 import { workshopLines } from "./workshopText";
@@ -14,21 +17,14 @@ import {
   parseMountKey,
   co2Level,
   temperatureLevel,
-  moduleWaitsOf,
   wideIdleReason,
-  cutOffFromAirOf,
-  sealedOff,
-  BATTERY_FLOORS,
-  offlineWhy,
   cargoSupplies,
   inWords,
   EQUIPMENT_TYPES,
-  LOWEST_PRIORITY,
   RACKS_PER_CREW,
   hardpointsOf,
   MODULE_TYPES,
   crewButtons,
-  foundLeakIn,
   refusalOf,
   pieceWear,
   JOB_TICKS,
@@ -38,20 +34,15 @@ import {
   type ModuleId,
   type ModulePower,
   type MountRef,
-  type ShedReason,
   type PlacedModule,
   type Station,
   stationReadings,
   pressureLevel,
   pressureOf,
-  PATCH_SPARES,
   REPAIR_SPARES,
   SERVICE_SPARES,
   isDamaged,
   equipmentName,
-  fireIn,
-  FIRE,
-  REFIT_SPARES,
   smokeLevel,
   engineersIn,
   rolesRun,
@@ -68,7 +59,7 @@ import {
 import { esc } from "./html";
 import { orbitsLong, plural } from "./words";
 
-import { seconds, warningText } from "./hud";
+import { seconds } from "./hud";
 
 const kw = (n: number) => `${n.toFixed(1)} kW`;
 const sideName = { north: "N", east: "E", south: "S", west: "W" } as const;
@@ -98,27 +89,23 @@ export interface InspectorActions {
   close(): void;
 }
 
-/** Its name and size. */
-function heading(_station: Station, module: PlacedModule): string {
-  const type = MODULE_TYPES[module.type];
-  const html: string[] = [];
-  html.push(`<h2>${type.name}</h2>`);
-  html.push(`<p class="muted">${sizeText(module.type)} · ${type.pressurised ? "pressurised" : "unpressurised"}</p>`);
-  return html.join("");
+/** Its name and its state. */
+function heading(station: Station, module: PlacedModule): string {
+  const state = moduleState(station, module);
+  return `<header class="module-name"><h2>${MODULE_TYPES[module.type].name}</h2><span class="state ${state.tone}">${state.text}</span></header>`;
 }
 
-/** A timed wait: how far along, and how long is left. */
-function waitSection(station: Station, module: PlacedModule): string {
-  const html: string[] = [];
-  const wait = moduleWaitsOf(station).find((w) => w.moduleId === module.id);
-  if (wait) {
-    const left = seconds(wait.ticksLeft);
-    const what = { docking: "Docking", "hook-up": "Hook-up", unloading: "Unloading", handover: "Handover", "spin-up": "Spinning up" }[wait.kind];
-    const crewWork = wait.kind === "hook-up" || wait.kind === "unloading";
-    html.push(`<p class="small wait"${wait.kind === "spin-up" ? " data-spin-up" : ""}>${what} · ${Math.floor(wait.progress * 100)}% · ${crewWork ? `about ${left} of crew work left` : `${left} left`} at 1×</p>`);
-    if (wait.kind === "spin-up") html.push(`<p class="small muted">Its beds can be used once it's spun up.</p>`);
-  }
-  return html.join("");
+/** What's wrong and what fixes it, first; then what it's waiting for (#372). */
+function problemsSection(station: Station, module: PlacedModule): string {
+  return moduleProblems(station, module)
+    .map(
+      (p) =>
+        `<div class="problem ${p.tone}" data-${p.mark}><p><strong class="${p.tone}">${esc(p.title)}</strong>${p.text ? ` <span>${esc(p.text)}</span>` : ""}</p>` +
+        (p.queued ? `<p class="muted">${esc(p.queued)}</p>` : "") +
+        (p.action ? `<button type="button" data-key="fix-${p.mark}" ${Object.entries(p.action.data).map(([k, v]) => `data-${k}="${esc(v)}"`).join(" ")} ${ifRefused(station, p.action.command)}>${esc(p.action.label)}</button>` : "") +
+        `</div>`,
+    )
+    .join("");
 }
 
 /** A Greenhouse's crop (#237). */
@@ -166,102 +153,6 @@ function controlSection(station: Station, module: PlacedModule): string {
   return html.join("");
 }
 
-/** What's wrong here, and how long until it's Offline. */
-function statusSection(station: Station, module: PlacedModule): string {
-  const failure = stationReadings(station).failure.modules[module.id];
-  const html: string[] = [];
-  if (failure && (failure.offline || failure.level !== "ok")) {
-    html.push(`<h3>Status</h3><dl class="totals">`);
-    if (failure.offline) {
-      html.push(`<dt>State</dt><dd class="bad">Offline</dd>`);
-      html.push(`<dt></dt><dd class="muted">${esc(offlineWhy(station, module))}</dd>`);
-    } else if (failure.ticksToOffline !== null) {
-      html.push(`<dt>State</dt><dd class="bad">Offline in ${seconds(failure.ticksToOffline)} at 1×</dd>`);
-    }
-    for (const w of failure.warnings) {
-      html.push(`<dt>${w.level === "red" ? "Red" : "Yellow"}</dt><dd class="${w.level === "red" ? "bad" : "warn"}">${warningText(w)}</dd>`);
-    }
-    html.push(`</dl>`);
-  }
-  return html.join("");
-}
-
-/** Why it doesn't share the station's air, if it doesn't. */
-function cutOffNote(station: Station, module: PlacedModule): string {
-  const html: string[] = [];
-  if (sealedOff(station, module.id)) {
-    html.push(`<p class="warn small">Sealed off from the station's air by a closed hatch. Click the hatch to open it.</p>`);
-  } else if (cutOffFromAirOf(station).includes(module.id)) {
-    html.push(
-      `<p class="warn small">Cut off from the station's air: it's joined only through truss, which carries no air. Join it to a pressurised module.</p>`,
-    );
-  }
-  return html.join("");
-}
-
-/** Leaks (#156): a found leak can be patched; while any leak is still hidden, any module can be searched. */
-function leakSection(station: Station, module: PlacedModule): string {
-  const html: string[] = [];
-  const campaign = station.campaign;
-  if (campaign && MODULE_TYPES[module.type].pressurised && station.leaks.length > 0) {
-    const found = foundLeakIn(station, module.id);
-    const queued = (kind: string) => campaign.jobs.some((j) => j.moduleId === module.id && j.kind === kind);
-    html.push(`<h3>Leak</h3>`);
-    if (found) {
-      const needed = PATCH_SPARES[found.size];
-      const held = campaign.cargo.spares ?? 0;
-      html.push(`<p class="bad small">A ${found.size} leak is here. Patching it takes ${needed} kg of spare parts (${Math.floor(held)} kg in the hold).</p>`);
-      html.push(
-        queued("patch")
-          ? `<p class="small">Crew are queued to patch it.</p>`
-          : `<button type="button" data-leak-job="patch" ${ifRefused(station, { type: "queue-patch", moduleId: module.id })}>Patch</button>`,
-      );
-    } else if (station.leaks.some((l) => !l.found)) {
-      html.push(`<p class="small">Air is being lost somewhere. Crew can search this module: about ${orbitsLong(JOB_TICKS["find-leak"])}.</p>`);
-      html.push(queued("find-leak") ? `<p class="small">Crew are queued to search it.</p>` : `<button type="button" data-leak-job="find-leak" ${ifRefused(station, { type: "queue-find-leak", moduleId: module.id })}>Find leak</button>`);
-    } else html.pop();
-  }
-  return html.join("");
-}
-
-/** A fire (#165): fight it with extinguishers, or seal it off. */
-function fireSection(station: Station, module: PlacedModule): string {
-  const campaign = station.campaign;
-  const html: string[] = [];
-  const fire = campaign ? fireIn(station, module.id) : undefined;
-  if (campaign && fire) {
-    const needed = FIRE.extinguishers[fire.size];
-    const held = campaign.cargo.extinguishers ?? 0;
-    const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "fight-fire");
-    html.push(`<h3 class="bad">Fire</h3>`);
-    html.push(`<p class="bad small" data-fire="${fire.size}">A ${fire.size} fire is burning here${fire.size === "small" ? ": it will grow" : ": it will spread through open hatches"}. Fighting it takes ${needed} ${needed === 1 ? "extinguisher" : "extinguishers"} (${held} in the hold).</p>`);
-    html.push(
-      queued
-        ? `<p class="small">Crew are queued to fight it.</p>`
-        : `<button type="button" data-fight-fire ${ifRefused(station, { type: "queue-fight-fire", moduleId: module.id })}>Fight fire</button>`,
-    );
-  }
-  return html.join("");
-}
-
-/** Burnt out (#166): offline, everything inside damaged, until crew refit it. */
-function burntOutSection(station: Station, module: PlacedModule): string {
-  const campaign = station.campaign;
-  const html: string[] = [];
-  if (campaign && station.burntOut.includes(module.id) && !fireIn(station, module.id)) {
-    const held = campaign.cargo.spares ?? 0;
-    const queued = campaign.jobs.some((j) => j.moduleId === module.id && j.kind === "refit");
-    html.push(`<h3 class="bad">Burnt out</h3>`);
-    html.push(`<p class="bad small" data-burnt-out>A fire burnt itself out here. The module is offline and everything inside is damaged. A refit takes ${REFIT_SPARES} kg of spare parts (${Math.floor(held)} kg in the hold) and ${orbitsLong(JOB_TICKS.refit)} of crew work.</p>`);
-    html.push(
-      queued
-        ? `<p class="small">Crew are queued to refit it.</p>`
-        : `<button type="button" data-refit ${ifRefused(station, { type: "queue-refit", moduleId: module.id })}>Refit</button>`,
-    );
-  }
-  return html.join("");
-}
-
 /** A cargo ship's load, and sending it home. */
 function cargoSection(station: Station, module: PlacedModule): string {
   const html: string[] = [];
@@ -295,13 +186,13 @@ function powerSection(station: Station, module: PlacedModule): string {
   const power = stationReadings(station).power.modules[module.id];
   const html: string[] = [];
   if (power) {
-    html.push(`<h3 class="net power">Power</h3><dl class="totals">`);
+    html.push(`<h5>Power</h5><dl class="totals">`);
     const status = power.offline
       ? `<dd class="bad">Offline</dd>`
       : !power.powered
       ? `<dd class="bad">Dark: ${shedText(power.shed[1])}</dd>`
       : power.draw < power.demand
-        ? `<dd class="warn">Shedding P${power.runningUpTo + 1}+</dd>`
+        ? `<dd class="warn">Some equipment shed</dd>`
         : `<dd class="good">Powered</dd>`;
     html.push(`<dt>Status</dt>${status}`);
     html.push(`<dt>Uses</dt><dd>${kw(power.draw)}${power.draw < power.demand ? ` of ${kw(power.demand)}` : ""}</dd>`);
@@ -333,7 +224,7 @@ function crewSection(station: Station, module: PlacedModule): string {
           ? attrs({ moveFrom: String(buttons.plus.from), title: `${station.campaign ? "" : "All beds are taken: "}+ moves one crew member here from the ${nameOf(buttons.plus.from)}.` })
           : attrs({ why: buttons.plus.why });
     const minus = buttons.minus.does === "remove" ? attrs({ crew: "-1" }) : attrs({ why: buttons.minus.why });
-    html.push(`<h3 class="net air">Crew and air</h3><dl class="totals">`);
+    html.push(`<dl class="totals">`);
     html.push(
       `<dt>Crew</dt><dd><span class="crew-control">` +
         `<button type="button" ${minus} aria-label="One fewer crew">−</button>` +
@@ -419,7 +310,7 @@ function heatSection(station: Station, module: PlacedModule): string {
   const heatReport = stationReadings(station).heat;
   const heat = heatReport.modules[module.id];
   if (heat) {
-    html.push(`<h3 class="net heat">Heat</h3><dl class="totals">`);
+    html.push(`<h5>Heat</h5><dl class="totals">`);
     html.push(
       `<dt>Temperature</dt><dd class="${LEVEL_CLASS[temperatureLevel(heat.temperature)]}">${heat.temperature.toFixed(1)} °C</dd>`,
     );
@@ -435,29 +326,22 @@ function heatSection(station: Station, module: PlacedModule): string {
   return html.join("");
 }
 
-/** What each connection to a neighbour carries, against its capacity. */
+/** What each connection to a neighbour carries, against its capacity; and its size. */
 function connectionsSection(station: Station, module: PlacedModule): string {
-  const heatReport = stationReadings(station).heat;
-  const html: string[] = [];
-  const powerConnections = stationReadings(station).power.connections.filter((j) => j.a === module.id || j.b === module.id);
-  if (powerConnections.length > 0) {
-    html.push(`<h3>Connections</h3><dl class="totals">`);
-    for (const pj of powerConnections) {
-      const other = pj.a === module.id ? pj.b : pj.a;
-      const otherModule = station.modules.find((m) => m.id === other);
-      const hj = heatReport.connections.find((h) => (h.a === pj.a && h.b === pj.b) || (h.a === pj.b && h.b === pj.a));
-      const part = (flow: number, capacity: number, bottleneck: boolean, unit: string) =>
-        `<span class="${bottleneck ? "bad" : Math.abs(flow) >= capacity * 0.75 ? "warn" : ""}">${Math.abs(flow).toFixed(1)}/${capacity} ${unit}</span>`;
-      html.push(
-        `<dt>${otherModule ? MODULE_TYPES[otherModule.type].short : "?"}</dt><dd>` +
-          `power ${part(pj.flow, pj.capacity, pj.bottleneck, "kW")}` +
-          (hj ? ` · heat ${part(hj.flow, hj.capacity, hj.bottleneck, "kW")}` : "") +
-          `</dd>`,
-      );
-    }
-    html.push(`</dl>`);
-  }
-  return html.join("");
+  const part = (flow: number, capacity: number, bottleneck: boolean) =>
+    `<span class="${bottleneck ? "bad" : Math.abs(flow) >= capacity * 0.75 ? "warn" : ""}">${Math.abs(flow).toFixed(1)} of ${capacity} kW</span>`;
+  const rows = connectionsOf(station, module).map(({ other, pj, hj }) => {
+    const neighbour = station.modules.find((m) => m.id === other);
+    return (
+      `<li><h5>${neighbour ? MODULE_TYPES[neighbour.type].name : "Module"}</h5><dl class="totals"><dt>Power</dt><dd>${part(pj.flow, pj.capacity, pj.bottleneck)}</dd>` +
+      (hj ? `<dt>Heat</dt><dd>${part(hj.flow, hj.capacity, hj.bottleneck)}</dd>` : "") +
+      `</dl></li>`
+    );
+  });
+  return (
+    (rows.length > 0 ? `<ul class="connections">${rows.join("")}</ul>` : `<p class="muted">Joined to nothing.</p>`) +
+    `<p class="muted small">${sizeText(module.type)} · ${MODULE_TYPES[module.type].pressurised ? "pressurised" : "unpressurised"}</p>`
+  );
 }
 
 /** The data it makes, stores and sends. */
@@ -465,7 +349,7 @@ function dataSection(station: Station, module: PlacedModule): string {
   const html: string[] = [];
   const data = stationReadings(station).data.modules[module.id];
   if (data && (data.produced > 0 || data.racksUntended > 0 || data.capacity > 0 || data.downlink > 0)) {
-    html.push(`<h3 class="net data">Data</h3><dl class="totals">`);
+    html.push(`<h5>Data</h5><dl class="totals">`);
     if (data.racksWorking + data.racksUntended > 0) {
       html.push(`<dt>Racks</dt><dd class="${data.racksUntended > 0 ? "warn" : ""}">${data.racksWorking} of ${data.racksWorking + data.racksUntended} tended</dd>`);
       if (data.racksUntended > 0) {
@@ -485,9 +369,8 @@ function slotsSection(station: Station, module: PlacedModule): string {
   const power = stationReadings(station).power.modules[module.id];
   const data = stationReadings(station).data.modules[module.id];
   const html: string[] = [];
-  html.push(`<h3>Slots (${module.slots.length})</h3>`);
-  if (module.slots.length === 0) html.push(`<p class="muted">No internal slots.</p>`);
-  else {
+  if (module.slots.length > 0) {
+    html.push(`<h5>Slots</h5>`);
     html.push("<ul>");
     // Racks are tended in slot order; running racks past the crew's reach idle.
     let tendable = (data?.racksWorking ?? 0);
@@ -495,11 +378,11 @@ function slotsSection(station: Station, module: PlacedModule): string {
       let idle = "";
       if (equipment && (EQUIPMENT_TYPES[equipment] as EquipmentType).dataPerHour && power?.running.slots[index]) {
         if (tendable > 0) tendable--;
-        else idle = `<br><small class="warn">Idle: needs crew to tend it</small>`;
+        else idle = `<small class="warn">Idle: needs crew to tend it</small>`;
       }
       html.push(
         equipment
-          ? pieceRow(station, module.id, { kind: "slot", index }, equipment, `${equipmentNote(equipment, power, power?.running.slots[index])}${idle}`, "")
+          ? pieceRow(station, module.id, { kind: "slot", index }, equipment, `${offNote(equipment, power, power?.running.slots[index])}${idle}`, "")
           : `<li class="muted"><span>Empty</span></li>`,
       );
     });
@@ -513,9 +396,8 @@ function hardpointsSection(station: Station, module: PlacedModule): string {
   const power = stationReadings(station).power.modules[module.id];
   const html: string[] = [];
   const hardpoints = hardpointsOf(station, module);
-  html.push(`<h3>Hardpoints (${hardpoints.length})</h3>`);
-  if (hardpoints.length === 0) html.push(`<p class="muted">No hardpoints.</p>`);
-  else {
+  if (hardpoints.length > 0) {
+    html.push(`<h5>Hardpoints</h5>`);
     html.push("<ul>");
     for (const h of hardpoints) {
       const where = `${sideName[h.side]} face`;
@@ -523,8 +405,8 @@ function hardpointsSection(station: Station, module: PlacedModule): string {
         const running = power?.running.hardpoints[h.index];
         // The Deep-space dish (#256): off a flank face, or with no radiator beside it, it doesn't run.
         const idle = wideIdleReason(station, module, h.index);
-        const note = idle ? ` <br><small class="bad" data-dish-idle>Off: ${esc(idle)}</small>` : equipmentNote(h.equipment, power, running);
-        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, note, ` <small>${where}</small>`));
+        const note = idle ? `<small class="bad" data-dish-idle>Off: ${esc(idle)}</small>` : offNote(h.equipment, power, running);
+        html.push(pieceRow(station, module.id, { kind: "hardpoint", index: h.index }, h.equipment, note, where));
       } else if (h.blocked) {
         html.push(`<li class="bad"><span>Blocked <small>${where}</small></span></li>`);
       } else if (h.inEnvelope) {
@@ -542,27 +424,24 @@ function hardpointsSection(station: Station, module: PlacedModule): string {
   return html.join("");
 }
 
-/** The inspector's sections, in order: each gives its markup, or nothing. */
-const SECTIONS: readonly ((station: Station, module: PlacedModule) => string)[] = [
-  heading,
-  waitSection,
-  cropSection,
-  workshopSection,
-  controlSection,
-  statusSection,
-  cutOffNote,
-  leakSection,
-  fireSection,
-  burntOutSection,
-  cargoSection,
-  powerSection,
-  crewSection,
-  heatSection,
-  connectionsSection,
-  dataSection,
-  slotsSection,
-  hardpointsSection,
-];
+/** The folded groups, in order, with what's in each: only those this module has. */
+function groups(station: Station, module: PlacedModule): { group: FoldedGroup; body: () => string }[] {
+  const crew = crewFigure(station, module);
+  const power = powerFigure(station, module);
+  const fitted = module.slots.length + module.hardpoints.length > 0;
+  return [
+    ...(fitted ? [{ group: { key: "equipment", title: "Equipment", ...equipmentFigure(station, module) }, body: () => slotsSection(station, module) + hardpointsSection(station, module) }] : []),
+    ...(crew ? [{ group: { key: "crew", title: "Crew and air", ...crew }, body: () => crewSection(station, module) }] : []),
+    ...(power ? [{ group: { key: "power", title: "Power and heat", ...power }, body: () => powerSection(station, module) + heatSection(station, module) + dataSection(station, module) }] : []),
+    { group: { key: "connections", title: "Connections", ...connectionsFigure(station, module) }, body: () => connectionsSection(station, module) },
+  ];
+}
+
+/** The group that's open; the one last opened, which opens on the next module; and the piece of equipment that's open. */
+const group = createFold("equipment");
+let lastGroup = "equipment";
+const piece = createFold();
+let shown: { station: Station; module: PlacedModule } | null = null;
 
 export function renderInspector(station: Station, module: PlacedModule | undefined, actions: InspectorActions): void {
   const panel = document.getElementById("inspector");
@@ -570,23 +449,38 @@ export function renderInspector(station: Station, module: PlacedModule | undefin
   if (!module) {
     panel.hidden = true;
     panel.replaceChildren();
+    delete panel.dataset.module;
+    shown = null;
     return;
   }
   panel.hidden = false;
-  const markup = `${SECTIONS.map((section) => section(station, module)).join("")}<button type="button" class="close" aria-label="Close inspector">✕</button>`;
-  if (panel.dataset.markup === markup) return;
-  panel.dataset.markup = markup;
-  // While time runs the figures change every tick. Patch them in place when the
-  // structure is unchanged, so buttons survive long enough to be clicked.
-  const next = document.createElement("template");
-  next.innerHTML = markup;
-  if (panel.dataset.module === String(module.id) && patch(panel, next.content)) {
-    inspectorActions = actions;
-    return;
-  }
-  panel.dataset.module = String(module.id);
-  panel.replaceChildren(next.content);
   inspectorActions = actions;
+  shown = { station, module };
+  const all = groups(station, module);
+  const same = panel.dataset.module === String(module.id);
+  if (!same) {
+    group.set(all.some((g) => g.group.key === lastGroup) ? lastGroup : (all[0]?.group.key ?? null));
+    piece.set(null);
+  }
+  const markup =
+    heading(station, module) +
+    problemsSection(station, module) +
+    cargoSection(station, module) +
+    cropSection(station, module) +
+    workshopSection(station, module) +
+    controlSection(station, module) +
+    all.map((g) => foldedGroup(g.group, group.open === g.group.key, g.body)).join("") +
+    `<button type="button" class="close" aria-label="Close inspector">✕</button>`;
+  if (same && panel.dataset.markup === markup) return;
+  panel.dataset.markup = markup;
+  // While time runs the figures change every tick. They're patched in place while the
+  // structure is unchanged, so buttons survive long enough to be clicked.
+  if (same) renderHtml(panel, markup);
+  else {
+    panel.dataset.module = String(module.id);
+    panel.innerHTML = markup;
+    panel.scrollTop = 0;
+  }
   if (!panel.dataset.bound) {
     panel.dataset.bound = "1";
     panel.addEventListener("click", (e) => inspectorClick(panel, e));
@@ -610,6 +504,16 @@ function inspectorClick(panel: HTMLElement, e: Event): void {
   // Buttons name their piece by its mount key, which the sim reads back (#229).
   const mountIn = (value: string | undefined): MountRef => parseMountKey(value ?? "")?.mount ?? { kind: "slot", index: -1 };
   if (button.classList.contains("close")) return actions.close();
+  // Folding is the panel's own: it's drawn again at once.
+  if (d.fold !== undefined || d.piece !== undefined) {
+    if (d.fold !== undefined) {
+      group.toggle(d.fold);
+      lastGroup = d.fold;
+    } else if (d.piece !== undefined) piece.toggle(d.piece);
+    if (shown) renderInspector(shown.station, shown.module, actions);
+    panel.querySelector(d.piece !== undefined ? ".piece.open" : ".group.open")?.scrollIntoView({ block: "nearest" });
+    return;
+  }
   // Buttons that can't act say why when clicked (data-why), rather than being disabled.
   if (d.why !== undefined) return actions.explain(button, d.why);
   if (d.moveFrom !== undefined) return actions.moveCrew(Number(d.moveFrom), moduleId);
@@ -636,62 +540,45 @@ export const repairOf = (moduleId: ModuleId, mount: MountRef): Command =>
   mount.kind === "slot" ? { type: "queue-repair", moduleId, slot: mount.index } : { type: "queue-repair", moduleId, hardpoint: mount.index };
 
 /**
- * One fitted piece in the inspector: its name and notes, then what can be done.
- * Damaged (#158, #164): Repair, with spare parts, or take it off (scrapped).
- * Worn (#164, from chapter 4): its wear, and Service.
+ * One fitted piece in the inspector (#372): its name and Wear, with Service beside it, or Repair if it's
+ * damaged (#158, #164). Selected, it opens: where it is, when it's shed, and Remove.
  */
 function pieceRow(station: Station, moduleId: ModuleId, mount: MountRef, equipment: EquipmentTypeId, notes: string, where: string): string {
   const name = EQUIPMENT_TYPES[equipment].name;
   const key = mountKey(moduleId, mount);
+  const open = piece.open === key;
   const queued = (kind: string) => station.campaign?.jobs.some((j) => j.kind === kind && j.moduleId === moduleId && j.mount?.kind === mount.kind && j.mount.index === mount.index);
   const how = mount.kind === "hardpoint" ? "a spacewalk" : "inside work";
-  if (isDamaged(station, moduleId, mount.index, mount.kind)) {
-    const needed = REPAIR_SPARES[equipment] ?? 0;
-    return (
-      `<li class="bad"><span>${name}<br><small class="bad">Damaged: does nothing until repaired (${needed} kg of spare parts, ${how})</small>${where}</span>` +
-      (queued("repair") ? `<small>Repair queued</small>` : `<button type="button" data-repair="${key}" ${ifRefused(station, repairOf(moduleId, mount))}>Repair</button>`) +
-      `</li>`
-    );
+  const damaged = isDamaged(station, moduleId, mount.index, mount.kind);
+  const worn = damaged ? null : pieceWear(station, moduleId, mount, equipment);
+  let note = notes;
+  let beside = "";
+  if (damaged) {
+    note = `<small class="bad">Damaged: does nothing until repaired (${REPAIR_SPARES[equipment] ?? 0} kg of spare parts, ${how})</small>`;
+    beside = queued("repair") ? `<small>Repair queued</small>` : `<button type="button" data-key="repair-${key}" data-repair="${key}" aria-label="Repair: ${esc(name)}" ${ifRefused(station, repairOf(moduleId, mount))}>Repair</button>`;
+  } else if (worn) {
+    note += `<small class="${worn.due ? "warn" : "muted"}" data-wear="${key}">Wear ${Math.round(worn.wear * 100)}%${worn.due ? ": due for service" : ""}</small>`;
+    if (queued("service")) beside = `<small>Service queued</small>`;
+    else if (worn.wear > 0) {
+      beside = `<button type="button" data-key="service-${key}" data-service="${key}" aria-label="Service: ${esc(name)}" ${ifRefused(station, { type: "queue-service", moduleId, mount }) || attrs({ title: `Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.` })}>Service</button>`;
+    }
   }
   // Built-in pieces (#237, E12) stay: Remove says why.
   const remove = (EQUIPMENT_TYPES[equipment] as EquipmentType).builtIn
     ? `<button type="button" ${attrs({ why: `The ${name.toLowerCase()} are built in: they come with the module and can't be taken out.` })}>Remove</button>`
     : `<button type="button" data-unfit="${key}">Remove</button>`;
-  const worn = pieceWear(station, moduleId, mount, equipment);
-  if (worn === null) return `<li><span>${name}${notes}${where}</span>${remove}</li>`;
-  const wearNote = `<br><small class="${worn.due ? "warn" : "muted"}" data-wear="${key}">Wear ${Math.round(worn.wear * 100)}%${worn.due ? ": due for service" : ""}</small>`;
-  const service = queued("service")
-    ? `<small>Service queued</small>`
-    : worn.wear > 0
-      ? `<button type="button" data-service="${key}" ${ifRefused(station, { type: "queue-service", moduleId, mount }) || attrs({ title: `Clears its wear: ${SERVICE_SPARES} kg of spare parts, ${how}.` })}>Service</button>`
-      : "";
-  return `<li><span>${name}${notes}${wearNote}${where}</span>${service}${remove}</li>`;
+  return (
+    `<li class="piece${open ? " open" : ""}"><div class="piece-line"><button type="button" class="piece-face" data-key="piece-${key}" data-piece="${key}" aria-expanded="${open}">` +
+    `<span>${esc(name)}${where ? ` <small class="muted">${esc(where)}</small>` : ""}</span>${note}</button>${beside}</div>` +
+    (open ? `<div class="piece-body">${canShed(equipment) ? `<p>${esc(shedOrder(EQUIPMENT_TYPES[equipment].priority))}</p>` : `<p>It uses no power.</p>`}${remove}</div>` : "") +
+    `</li>`
+  );
 }
 
-/** Priority tier and, when shed, why it has stopped. Zero-draw equipment never needs power. */
-function equipmentNote(equipment: EquipmentTypeId, power: ModulePower | undefined, running: boolean | undefined): string {
-  const type = EQUIPMENT_TYPES[equipment];
-  if (type.draw === 0) return "";
-  const floor = BATTERY_FLOORS[type.priority];
-  const tip = `Priority ${type.priority} of ${LOWEST_PRIORITY} (${LOWEST_PRIORITY} is shed first). Runs on batteries down to ${Math.round(floor * 100)}% charge.`;
-  const stopped = running === false ? `<br><small class="bad">Off: ${shedText(power?.shed[type.priority])}</small>` : "";
-  return ` <small title="${esc(tip)}">P${type.priority}</small>${stopped}`;
-}
-
-/** Why a tier is shed, in player terms. */
-function shedText(reason: ShedReason | undefined): string {
-  switch (reason?.kind) {
-    case "no-supply":
-      return "not enough power";
-    case "battery-floor":
-      return reason.floor > 0 ? `battery below ${Math.round(reason.floor * 100)}%` : "battery empty";
-    case "waiting-for-full-battery":
-      return "waiting for full battery";
-    case "bottleneck":
-      return "a connection on the way is full";
-    default:
-      return "no power";
-  }
+/** Why a piece has stopped, if it was shed. Equipment that draws nothing never needs power. */
+function offNote(equipment: EquipmentTypeId, power: ModulePower | undefined, running: boolean | undefined): string {
+  if (!canShed(equipment) || running !== false) return "";
+  return `<small class="bad">Off: ${shedText(power?.shed[EQUIPMENT_TYPES[equipment].priority])}</small>`;
 }
 
 /** Greys a button out with the game's own reason, if its command would be refused now (#321). */

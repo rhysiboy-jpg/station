@@ -6,7 +6,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { carryOn, closeBriefing, expect, importSave, load, named, newGame, openLoadGame, openPause, openThisGame, pauseScreen, playSaved, resume, test, toMission, win } from "./helpers";
+import { carryOn, closeBriefing, expect, importSave, load, named, newGame, openEntry, openLoadGame, openPause, openThisGame, pauseScreen, playSaved, resume, test, toMission, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "title" });
@@ -170,7 +170,7 @@ test("starts a campaign from the title, with money and no build tools", async ({
   await expect(page.locator("#mode-label")).toHaveText(/Campaign/);
   await expect(page.locator("#money")).toHaveText("$100.0M");
   await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
-  await expect(page.locator("#public-interest")).toHaveText("30.0 / 100");
+  await expect(page.locator("#public-interest")).toHaveText("30.0");
   await expect(page.locator("#food")).toHaveText(/^6\d orbits$/);
   await expect(await win(page, "money")).toContainText("settle at the end of each orbit");
   await expect(await win(page, "cargo")).toContainText("Supplies");
@@ -196,7 +196,7 @@ test("a campaign opens with chapter 1's briefing, milestones and guided first st
   await expect((await win(page, "chapter"))).toContainText("Keep the 2 crew safe for 3 orbits");
   const guide = page.getByRole("region", { name: "Chapter guide" });
   await expect(guide).toContainText("Take a contract");
-  await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await (await openEntry((await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }))).getByRole("button", { name: "Accept" }).click();
   await expect(guide).toContainText("Plan a launch");
 
   // The briefing can be read again, and stays read across a reload.
