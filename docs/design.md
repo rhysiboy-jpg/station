@@ -455,6 +455,7 @@ The game was silent. Chosen by ear from samples ([spec](specs/sound.md)).
 - **Made in code, except the music**, which comes from a real composer under a licence that allows use in a game that's sold. Music made in code can set a mood, but isn't expected to hold up for hours.
 - **Pausing** fades the hum and keeps the music. Speeding up changes no pitch. Camera mode has music and a shutter click.
 - **Settings**: volumes for everything, music, the station, and alarms and buttons; silent in the background; M mutes.
+- **Built so far** (#374 to #376): everything but the music. Each sound is made on a thread of its own the first time it's needed, so opening a game waits for nothing. The hum is three voices shared by every module, fans, a pump and a whir, in a mix of its own for each kind, with a hiss for a known leak and a rattle for worn equipment. A module with no air in it is silent. A strike is felt 0.7 seconds before its warning. Volumes are sliders in steps of 10%, and the usual ones play each sound as it was made. The music is still to be chosen (#377).
 
 ## Decided after the prototype was built
 

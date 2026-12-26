@@ -13,6 +13,8 @@ import { download } from "./saves";
 import { firstView, lookedRound, moved, tilted, zoomed, type Viewpoint } from "../view/viewpoint";
 
 export interface CameraModeActions {
+  /** A picture was saved: the shutter is heard. */
+  saved(): void;
   current(): Station;
   earthDetail(): EarthDetail;
   /** It's opening: the game pauses and stops drawing. */
@@ -217,6 +219,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     const { view, at, scene, station } = open;
     try {
       download(await view.picture(at, scene), exportName(station.mission, orbitOf(station).orbit, "png"));
+      actions.saved();
     } catch (error) {
       console.error(error);
       loading.textContent = "The picture couldn't be saved.";

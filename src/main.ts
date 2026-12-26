@@ -58,6 +58,8 @@ import { bindStatusRoom } from "./ui/statusRoom";
 import { bindSystems } from "./ui/systems";
 import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
 import { EARTH_DETAIL, HINTS, isOn, LOOK, MOTION, NAMES, PAUSE_FOR_DECISIONS, settingNow, TEXT_SIZE } from "./ui/settings";
+import type { Looking } from "./sound/heard";
+import { bindSound } from "./ui/sound";
 import { bindSettings } from "./ui/settingsScreen";
 import { bindPauseScreens } from "./ui/pauseScreens";
 import { kindWords } from "./ui/gameWords";
@@ -138,6 +140,7 @@ const sim = simThread(station, (ran) => {
     time.endSkip(ran.stopped);
     dirty = true;
   }
+  sound.ticked(before, station, { speed: time.speed(), skipping: time.skipping(), stopped: Boolean(ran.stopped) });
   // Something went wrong at speed (#164): drop to 1×, never unpausing.
   time.ticked(before, station);
   // The clock waits after a stop until it's told the speed again.
@@ -308,6 +311,7 @@ function hint(text: string, bad = false): void {
 
 function run(command: Command): boolean {
   const result = applyCommand(station, command);
+  sound.ran(command, result.ok);
   if (result.ok) {
     station = result.station;
     sim.adopt(station);
@@ -1157,6 +1161,7 @@ async function start(): Promise<void> {
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
   app.ticker.add((ticker) => {
     if (stills.size > 0) drawStills(portrait);
+    sound.frame(station, looking());
     portrait.layer.visible = menus.atTitle();
     map.layer.visible = !portrait.layer.visible;
     if (portrait.layer.visible) {
@@ -1392,7 +1397,19 @@ const banners = createBanners({
   earlierPoints: pointsNow,
   goBack,
 });
+const sound = bindSound((muted) => {
+  settings();
+  say(muted ? "Sound off. M turns it on again." : "Sound on.");
+});
+/** What the player hears the rooms of (#376): the cells on screen, and how close. Null while no time passes, or something covers the station. */
+function looking(): Looking | null {
+  if (menus.showing() !== null || cameraMode.isOpen() || time.speed() === 0 || station.abandoned) return null;
+  const size = CELL * camera.zoom;
+  const [x, y] = [view.clientWidth / 2 + camera.x, view.clientHeight / 2 + camera.y];
+  return { left: -x / size, top: -y / size, right: (view.clientWidth - x) / size, bottom: (view.clientHeight - y) / size, close: Math.max(0, Math.min(1, (camera.zoom - 0.5) * 2)) };
+}
 const cameraMode = bindCameraMode({
+  saved: () => sound.play("shutter"),
   current: () => station,
   earthDetail: () => earthDetail,
   opened: () => {
@@ -1415,6 +1432,7 @@ const settings = bindSettings(() => {
   showNames = isOn(NAMES);
   earthDetail = settingNow(EARTH_DETAIL);
   setAccessibility();
+  sound.changed();
   if (!isOn(HINTS)) hideHint();
   dirty = true;
 });

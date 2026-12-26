@@ -15,7 +15,7 @@ function uiSources(): string[] {
       if (entry.name === "words.ts") return [];
       return entry.name.endsWith(".ts") && !/\.(test|testkit)\.ts$/.test(entry.name) ? [path] : [];
     });
-  return [...walk(join(srcDir, "ui")), ...walk(join(srcDir, "view")), join(srcDir, "main.ts")];
+  return [...walk(join(srcDir, "ui")), ...walk(join(srcDir, "view")), ...walk(join(srcDir, "sound")), join(srcDir, "main.ts")];
 }
 
 const RESTATED: [RegExp, string][] = [

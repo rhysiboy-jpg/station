@@ -171,6 +171,11 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 
 .speeds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; }
 .speeds button { justify-content: center; }
+/* Muted (#374): a crossed-out speaker joins the row, and leaves it again. */
+.speeds:has(#unmute:not([hidden])) { grid-template-columns: repeat(6, 1fr); }
+#unmute[hidden] { display: none; }
+#unmute { color: var(--warning); }
+#unmute svg { width: 1.125rem; height: 1.125rem; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
 
 .orbit { margin-top: 0.625rem; }
 .orbit-line { display: flex; justify-content: space-between; }

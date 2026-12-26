@@ -13,6 +13,8 @@ export interface Setting<T extends string = string> {
   choices: Record<T, string>;
   /** What it is until the player chooses. */
   usual: T;
+  /** Set on a slider, whose choices run evenly from the least to the most, instead of side by side. */
+  slides?: true;
 }
 
 export type OnOff = "on" | "off";
@@ -76,10 +78,35 @@ export const MOTION: Setting<"device" | "reduced"> = {
   usual: "device",
 };
 
+/** How loud a kind of sound is (#374), in per cent. */
+const LOUDNESS: Record<string, string> = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i * 10), i === 0 ? "Off" : `${i * 10}%`]));
+const volume = (id: string, name: string, what: string, usual: string): Setting => ({ key: `orbitwright.volume${id}`, name, what, choices: LOUDNESS, usual, slides: true });
+export const VOLUMES = {
+  everything: volume("Everything", "Everything", "How loud the whole game is.", "80"),
+  music: volume("Music", "Music", "Music in the game and at the title.", "60"),
+  station: volume("Station", "Station", "The rooms on screen when you zoom in, docking, and debris hitting the hull.", "60"),
+  signals: volume("Signals", "Alarms and buttons", "The chimes for danger, warnings and news, and the sounds of buttons and building.", "80"),
+};
+export const MUTE: Setting<OnOff> = {
+  key: "orbitwright.mute",
+  name: "Mute",
+  what: "On: no sound at all. M turns it on and off at any time.",
+  choices: ON_OFF,
+  usual: "off",
+};
+export const QUIET_AWAY: Setting<OnOff> = {
+  key: "orbitwright.quietAway",
+  name: "Silent in the background",
+  what: "No sound while you're in another window or tab.",
+  choices: ON_OFF,
+  usual: "on",
+};
+
 /** The groups on the Settings screen. */
 export const SETTINGS: Record<string, readonly Setting[]> = {
   Display: [LOOK, EARTH_DETAIL, NAMES],
   Play: [HINTS, PAUSE_FOR_DECISIONS],
+  Sound: [VOLUMES.everything, VOLUMES.music, VOLUMES.station, VOLUMES.signals, MUTE, QUIET_AWAY],
   Accessibility: [TEXT_SIZE, MOTION],
 };
 
