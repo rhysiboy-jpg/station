@@ -42,7 +42,7 @@ export function renderChallenge(station: Station, actions: ChallengeActions): vo
     html.push("<ul>");
     for (const h of progress.holds) {
       const value = holdValueText(h.kind, h.value);
-      const state = h.met ? `<span class="good">✓ ${value}</span>` : `<span class="bad">✗ ${value}${h.ticksToFail !== null ? ` · ${seconds(h.ticksToFail)}` : ""}</span>`;
+      const state = h.met ? `<span class="good">✓ ${value}</span>` : `<span class="bad marked">✗ ${value}${h.ticksToFail !== null ? ` · ${seconds(h.ticksToFail)}` : ""}</span>`;
       html.push(`<li><span>${h.label}</span>${state}</li>`);
     }
     for (const g of progress.goals) {

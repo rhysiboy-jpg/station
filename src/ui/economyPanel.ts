@@ -41,7 +41,7 @@ export function renderEconomy(station: Station): void {
   // Money in and out, each with its sign: out is always a red negative.
   const flow = document.getElementById("money-flow");
   if (flow) {
-    const html = `<span class="good">+${money(c.fundingPerOrbit)}</span> / <span class="bad">−${money(c.operatingCostPerOrbit)}</span>`;
+    const html = `<span class="money-in">+${money(c.fundingPerOrbit)}</span> / <span class="money-out">−${money(c.operatingCostPerOrbit)}</span>`;
     if (flow.innerHTML !== html) flow.innerHTML = html;
     flow.title = `Net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))} per orbit`;
   }

@@ -249,11 +249,11 @@ export function longRunLines(station: Station, e: NonNullable<ContractProgress["
   if (!e.rack) return lines;
   const t = e.conditions.temperature;
   if (t.met && (t.value - t.min < 0.5 || t.max - t.value < 0.5)) {
-    lines.push({ text: `⚠ The lab is near the edge of its band, at ${t.value.toFixed(1)} °C: ${t.max - t.value < 0.5 ? "cool it" : "warm it"} before quality is lost`, tone: "warn", kind: "check" });
+    lines.push({ text: `The lab is near the edge of its band, at ${t.value.toFixed(1)} °C: ${t.max - t.value < 0.5 ? "cool it" : "warm it"} before quality is lost`, tone: "warn", kind: "check" });
   }
   const c = station.campaign;
   if ((c?.arrivals.length ?? 0) > 0 || station.modules.some((m) => m.attachment?.stage === "docking")) {
-    lines.push({ text: "⚠ A spacecraft is docking or waiting to dock: dock it away from the lab, or it will disturb the Long run", tone: "warn", kind: "check" });
+    lines.push({ text: "A spacecraft is docking or waiting to dock: dock it away from the lab, or it will disturb the Long run", tone: "warn", kind: "check" });
   }
   return lines;
 }
@@ -361,7 +361,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
       // A hot experiment (#200): where its lab's heat can't get out.
       if (k.contract.experiment?.heatKw && e.rack) {
         const why = heatWhy(station, e.rack.moduleId);
-        if (why) lines.push({ text: `⚠ Its rack runs ${k.contract.experiment.heatKw} kW hot, and ${why}`, tone: "warn", kind: "check" });
+        if (why) lines.push({ text: `Its rack runs ${k.contract.experiment.heatKw} kW hot, and ${why}`, tone: "warn", kind: "check" });
       }
       if (e.rack) {
         const t = e.conditions.temperature;

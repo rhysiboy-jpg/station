@@ -2,6 +2,10 @@
 @font-face { font-family: "Chakra Petch"; font-weight: 500; font-display: swap; src: url("./assets/fonts/chakra-petch-500.woff2") format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 600; font-display: swap; src: url("./assets/fonts/chakra-petch-600.woff2") format("woff2"); }
 @font-face { font-family: "Chakra Petch"; font-weight: 700; font-display: swap; src: url("./assets/fonts/chakra-petch-700.woff2") format("woff2"); }
+/* The panels' digits, all as wide as each other (#368). */
+@font-face { font-family: "Chakra Petch Digits"; font-weight: 500; font-display: swap; src: url("./assets/fonts/chakra-petch-digits-500.woff2") format("woff2"); unicode-range: U+30-39; }
+@font-face { font-family: "Chakra Petch Digits"; font-weight: 600; font-display: swap; src: url("./assets/fonts/chakra-petch-digits-600.woff2") format("woff2"); unicode-range: U+30-39; }
+@font-face { font-family: "Chakra Petch Digits"; font-weight: 700; font-display: swap; src: url("./assets/fonts/chakra-petch-digits-700.woff2") format("woff2"); unicode-range: U+30-39; }
 
 :root {
   --lettering: "Chakra Petch", "Segoe UI", system-ui, sans-serif;

@@ -227,9 +227,9 @@ test("in a campaign, the Money window breaks each orbit's money down, a payout a
   await expect(money.locator(".interest-explained")).toContainText("Public interest sets funding: $1.5M an orbit");
   const paid = money.locator("table.ledger", { hasText: "Paid: Sleep study" });
   await expect(paid).toHaveCount(1);
-  await expect(paid.locator("tr", { hasText: "Paid: Sleep study" }).locator("td.good")).toHaveText(/^\+\$\d+\.\dM$/);
+  await expect(paid.locator("tr", { hasText: "Paid: Sleep study" }).locator("td.money-in")).toHaveText(/^\+\$\d+\.\dM$/);
   await expect(paid.locator("tr", { hasText: /^Funding: \$1\.5M base, \$\d+\.\dM from interest \d+/ })).toHaveCount(1);
-  await expect(paid.locator("tr", { hasText: "Crew" }).locator("td.bad")).toHaveText(/^−\$/);
+  await expect(paid.locator("tr", { hasText: "Crew" }).locator("td.money-out")).toHaveText(/^−\$/);
   await expect(paid.locator("tfoot")).toContainText("Net");
   await expect(paid.locator("caption")).toContainText(/Orbit \d+ · [+−±]\d\.\d interest/);
 });
@@ -589,7 +589,7 @@ test("Standing words and Bloc tags share one style, a ready offer's verdict keep
   // A small line's state colour isn't lost to the quiet default.
   // Its verdict is green (ready) or red (not yet): never the quiet default.
   const verdict = await offer.locator(".verdict").evaluate((el) => [el.classList.contains("good") ? "good" : "bad", getComputedStyle(el).color]);
-  expect(verdict[1]).toBe(verdict[0] === "good" ? "rgb(139, 224, 139)" : "rgb(255, 77, 94)");
+  expect(verdict[1]).toBe(verdict[0] === "good" ? "rgb(139, 224, 139)" : "rgb(255, 122, 134)");
   // Muted text on the panel's navy: at least 4.5:1.
   const ratio = await page.evaluate(() => {
     const css = getComputedStyle(document.documentElement);

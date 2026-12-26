@@ -48,13 +48,13 @@ test("Text size grows the menus and the panels alike, at once, and is kept for e
   }
   await page.keyboard.press("Escape");
   await newGame(page, "Sandbox");
-  expect(await px(page, ".panel.status")).toBeCloseTo(12 * 1.3, 1);
+  expect(await px(page, ".panel.status")).toBeCloseTo(14 * 1.3, 1);
   // What holds the words has grown too.
   expect((await page.locator(".right-column").boundingBox())!.width).toBeCloseTo(320 * 1.3, 0);
   await carryOn(page);
-  expect(await px(page, ".panel.status")).toBeCloseTo(12 * 1.3, 1);
+  expect(await px(page, ".panel.status")).toBeCloseTo(14 * 1.3, 1);
   await chooseSettings(page, { "Text size": "Normal" });
-  expect(await px(page, ".panel.status")).toBe(12);
+  expect(await px(page, ".panel.status")).toBe(14);
 });
 
 test("with motion reduced, the news doesn't slide in", async ({ page }) => {

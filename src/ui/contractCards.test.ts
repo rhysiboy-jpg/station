@@ -242,7 +242,7 @@ describe("a hot Breakthrough step (#200)", () => {
     const id = campaign(taken).contracts[0]?.id ?? -1;
     const placed = ok(applyCommand(taken, { type: "assign-experiment", contractId: id, rack: { moduleId: 6, slot: 0 } }));
     const card = cardsOf(placed).cards.find((c) => c.state === "running");
-    expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/⚠ Its rack runs 3 kW hot, and the radiators on its cooling loop can't take it all: fit more radiators/);
+    expect(card?.lines.map((l) => l.text).join("\n")).toMatch(/Its rack runs 3 kW hot, and the radiators on its cooling loop can't take it all: fit more radiators/);
   });
 });
 

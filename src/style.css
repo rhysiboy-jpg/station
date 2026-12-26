@@ -1,11 +1,17 @@
 :root {
   --bg: #0b1a2e;
   /* Panels are dark glass with steel edges (#267). */
-  --panel: rgba(9, 20, 36, 0.84);
+  --panel: rgba(9, 20, 36, 0.9);
   --line: #1f4470;
-  --steel: #5d6f86;
-  --ink: #cfe3ff;
-  --muted: #6f8db3;
+  --steel: #34557f;
+  --ink: #e6efff;
+  --muted: #a9bedb;
+  /* The panels in play (#368): 14 px to read, 13 px at the least, and 12 px for key hints and badges alone. */
+  --words: 0.875rem;
+  --small: 0.8125rem;
+  --label: 0.75rem;
+  /* The menus' lettering, with every digit as wide as the next so that a figure stays still as it changes. */
+  --panel-lettering: "Chakra Petch Digits", var(--lettering);
   --accent: #7fd4ff;
   /* One colour per network; keep in step with src/view/palette.ts. */
   --power: #3fd2ff;
@@ -18,8 +24,8 @@
   --danger: #ff4d5e;
   --good: #8be08b;
   --sun: #ffd98a;
-  /* Older names. */
-  --bad: var(--danger);
+  /* Danger in words: lighter, so it can be read over the brightest part of Earth. */
+  --bad: #ff7a86;
 }
 
 /* The text size chosen (#361). Every size on the page is in rem, so what holds the words grows with them. */
@@ -33,9 +39,10 @@ html, body {
   height: 100%;
   background: var(--bg);
   color: var(--ink);
-  font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   overflow: hidden;
 }
+/* Not on the root as well: its size is what every rem is measured by. */
+body { font: 500 var(--words) / 1.4 var(--panel-lettering); }
 
 #view { position: fixed; inset: 0; }
 
@@ -49,7 +56,7 @@ html, body {
   border: 1px solid var(--steel);
   border-radius: 0.5rem;
   box-shadow: inset 0 1px 0 rgba(200, 215, 235, 0.08);
-  font-size: 0.75rem;
+  font-size: var(--words);
 }
 
 .build {
@@ -85,22 +92,20 @@ html, body {
   overscroll-behavior: contain;
 }
 
+.inspector h2:first-child { font-size: 1.125rem; color: var(--ink); }
+
 .panel h1 {
   margin: 0;
-  font-size: 1rem;
+  font-size: 1.125rem;
   font-weight: 600;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
 }
 
-.subtitle { margin: 0.25rem 0 0; font-size: 0.6875rem; color: var(--muted); }
+.subtitle { margin: 0.25rem 0 0; font-size: var(--small); color: var(--muted); }
 
 .panel h2, .panel h3 {
   margin: 0.875rem 0 0.375rem;
-  font-size: 0.625rem;
+  font-size: var(--small);
   font-weight: 600;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 
@@ -119,7 +124,7 @@ html, body {
   width: 100%;
   padding: 0.3125rem 0.5rem;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--words);
   color: var(--ink);
   background: transparent;
   border: 1px solid var(--line);
@@ -136,24 +141,25 @@ html, body {
 /* The Control centre setting (#240): three buttons in a row, the one chosen pressed. */
 .segmented { display: flex; gap: 0.25rem; }
 
-.panel small, kbd { font-size: 0.625rem; color: var(--muted); font-family: inherit; }
+.panel small { font-size: var(--small); color: var(--muted); }
+kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 
 /* A part in the build menu (#340): its picture, and what it does beside it. */
 .panel button.part { justify-content: flex-start; align-items: center; gap: 0.5rem; padding: 0.125rem 0.375rem 0.125rem 0.1875rem; }
 .part-picture { flex: none; width: 2.75rem; height: 2.75rem; }
 .part-picture img { display: block; width: 2.75rem; height: 2.75rem; }
 .part-text { flex: 1; min-width: 0; display: grid; line-height: 1.25; }
-.part-does { font-size: 0.6875rem; color: var(--muted); }
+.part-does { font-size: var(--small); color: var(--muted); }
 .part kbd { align-self: flex-start; }
 
-.help { margin: 0.75rem 0 0; font-size: 0.625rem; line-height: 1.5; color: var(--muted); }
+.help { margin: 0.75rem 0 0; font-size: var(--small); line-height: 1.5; color: var(--muted); }
 
 .speeds { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.25rem; }
 .speeds button { justify-content: center; }
 
 .orbit { margin-top: 0.625rem; }
 .orbit-line { display: flex; justify-content: space-between; }
-.muted { color: var(--muted); font-size: 0.6875rem; }
+.muted { color: var(--muted); font-size: var(--small); }
 
 .orbit-bar {
   position: relative;
@@ -200,11 +206,34 @@ html, body {
 .status .totals dd { text-wrap: balance; }
 .status .totals dd .together { white-space: nowrap; }
 .status .totals dd:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 0.375rem; }
-.status .totals dd .aside { font-size: 0.625rem; color: var(--muted); }
+/* Its symbol stays on the line it marks. */
+.status .totals dd:is(.warn, .bad):not([hidden]) { flex-wrap: nowrap; }
+.status .totals dd .aside { font-size: var(--small); color: var(--muted); }
 
 .good { color: var(--good); }
 .warn { color: var(--warning); }
 .bad { color: var(--bad); }
+/* All is well in plain white: green is for what's earned or met, so that yellow and red stand out (#368). */
+:is(.status, .inspector) .good { color: var(--ink); }
+.money-in { color: var(--good); }
+/* Money going out is the one red that isn't danger, and has no symbol. */
+.money-out { color: var(--bad); }
+/* A warning or a danger is never told by its colour alone: a triangle, or an octagon, stands before the words, unless they start with a mark of their own. */
+:is(.panel, .readout, .notice) :is(.warn, .bad):not(:has(.warn, .bad), :empty, .marked, .chip-bar, .light)::before {
+  content: "";
+  content: "" / "";
+  display: inline-block;
+  flex: none;
+  width: 0.875em;
+  height: 0.875em;
+  margin-right: 0.3125em;
+  vertical-align: -0.0625em;
+  background: currentColor;
+  -webkit-mask: var(--sign) center / contain no-repeat;
+  mask: var(--sign) center / contain no-repeat;
+}
+.warn { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1 16 15H0zM7 6h2v4H7zM7 11.5h2v2H7z'/%3E%3C/svg%3E"); }
+.bad { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M5 0h6l5 5v6l-5 5H5l-5-5V5zM7 3.5h2v6H7zM7 11h2v2H7z'/%3E%3C/svg%3E"); }
 
 .overlays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; }
 
@@ -238,7 +267,7 @@ html, body {
 .build { max-height: calc(100vh - 2rem); overflow-y: auto; }
 /* The corner (#360): the mission's patch and name, and the way to the Pause screen. In the campaign it's all there is to the panel. */
 .corner { align-items: flex-start; }
-.corner .mission-name { font: 600 1rem/1.2 var(--lettering); letter-spacing: normal; text-transform: none; }
+.corner .mission-name { font-size: 1.0625rem; line-height: 1.2; }
 .panel .menu-button { width: auto; margin-top: 0.4375rem; padding: 0.125rem 0.625rem; }
 .menu-button::before { content: "☰"; content: "☰" / ""; }
 
@@ -253,7 +282,7 @@ html, body {
   pointer-events: none;
 }
 
-.challenge p { margin: 0; font-size: 0.6875rem; line-height: 1.45; }
+.challenge p { margin: 0; font-size: var(--small); line-height: 1.45; }
 .challenge .progress {
   position: relative;
   height: 0.5rem;
@@ -263,7 +292,7 @@ html, body {
   overflow: hidden;
 }
 .challenge .progress .fill { position: absolute; inset: 0 auto 0 0; background: var(--good); opacity: 0.6; }
-.challenge ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1875rem; font-size: 0.6875rem; }
+.challenge ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.1875rem; font-size: var(--small); }
 .challenge li { display: flex; justify-content: space-between; gap: 0.375rem; }
 .banner.won { border-color: var(--good); }
 .banner.won h2 { color: var(--good); }
@@ -311,8 +340,8 @@ html, body {
 .banner[hidden] { display: none; }
 /* It has the focus so as to be read out (#363). There's nothing on it to press but its buttons, which show theirs. */
 .banner:focus { outline: none; }
-.banner h2 { margin: 0 0 0.5rem; color: var(--bad); font-size: 0.875rem; letter-spacing: 0.125rem; text-transform: uppercase; }
-.banner p { margin: 0 0 0.875rem; font-size: 0.75rem; }
+.banner h2 { margin: 0 0 0.5rem; color: var(--bad); font-size: 1rem; }
+.banner p { margin: 0 0 0.875rem; font-size: var(--words); }
 .banner-actions { display: flex; gap: 0.5rem; justify-content: center; }
 .banner-actions button { width: auto; }
 
@@ -325,8 +354,8 @@ html, body {
   border-color: var(--accent);
 }
 .tour[hidden] { display: none; }
-.tour-count { margin: 0 0 0.25rem; font-size: 0.625rem; color: var(--muted); letter-spacing: 0.0625rem; text-transform: uppercase; }
-.tour-title { margin: 0 0 0.375rem; font-size: 0.8125rem; color: var(--ink); text-transform: none; letter-spacing: 0; }
+.tour-count { margin: 0 0 0.25rem; font-size: var(--small); color: var(--muted); }
+.tour-title { margin: 0 0 0.375rem; font-size: 1rem; color: var(--ink); }
 .tour-text { margin: 0 0 0.625rem; line-height: 1.5; }
 .tour-actions { display: flex; gap: 0.5rem; align-items: center; justify-content: flex-end; }
 .tour-actions button { width: auto; }
@@ -344,7 +373,7 @@ html, body {
   border: 1px solid var(--warning);
   border-radius: 0.375rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
-  font-size: 0.6875rem;
+  font-size: var(--small);
   line-height: 1.45;
   color: var(--ink);
 }
@@ -354,13 +383,13 @@ html, body {
 .panel button.unavailable { opacity: 0.4; cursor: help; }
 
 .crew-move { display: inline-flex; gap: 0.25rem; align-items: center; }
-.crew-move select { font: inherit; font-size: 0.6875rem; color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 0.25rem; }
+.crew-move select { font: inherit; font-size: var(--small); color: var(--ink); background: #050d18; border: 1px solid var(--line); border-radius: 0.25rem; }
 .crew-move button { width: auto; padding: 0.125rem 0.5rem; }
 [data-crew-roster] .fatigued, #crew-going-home .fatigued { color: var(--warning, #e0b040); }
 
 .inspector ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 .inspector li { display: flex; justify-content: space-between; align-items: center; gap: 0.375rem; }
-.inspector li button { width: auto; padding: 0.125rem 0.375rem; font-size: 0.625rem; }
+.inspector li button { width: auto; padding: 0.125rem 0.375rem; font-size: var(--small); }
 .inspector .close { position: absolute; top: 0.5rem; right: 0.5rem; width: auto; padding: 0.125rem 0.375rem; }
 
 .message {
@@ -371,7 +400,7 @@ html, body {
   z-index: 2;
   margin: 0;
   padding: 0.375rem 0.75rem;
-  font-size: 0.75rem;
+  font-size: var(--words);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 0.25rem;
@@ -391,14 +420,14 @@ body:not(.campaign) .campaign-only,
 .mission { display: flex; align-items: center; gap: 0.625rem; }
 .mission .patch { flex: none; width: 2.875rem; height: 2.875rem; }
 .mission-name { min-width: 0; overflow-wrap: anywhere; }
-.briefing .mission { margin: 0 0 0.75rem; font-size: 0.875rem; }
+.briefing .mission { margin: 0 0 0.75rem; font-size: 1rem; }
 .briefing .mission .patch { width: 3.5rem; height: 3.5rem; }
 
 /* The campaign's ledger and news. */
-.economy h2 { margin: 0 0 0.375rem; font-size: 0.6875rem; letter-spacing: 0.125rem; text-transform: uppercase; color: var(--muted); }
+.economy h2 { margin: 0 0 0.375rem; font-size: var(--small); color: var(--muted); }
 .economy h2 + * { margin-bottom: 0.75rem; }
-.economy p { margin: 0 0 0.75rem; font-size: 0.6875rem; line-height: 1.4; }
-.ledger { width: 100%; border-collapse: collapse; font-size: 0.6875rem; }
+.economy p { margin: 0 0 0.75rem; font-size: var(--small); line-height: 1.4; }
+.ledger { width: 100%; border-collapse: collapse; font-size: var(--small); }
 .ledger th { text-align: right; font-weight: normal; color: var(--muted); padding: 0 0 0.25rem; }
 .ledger td { text-align: right; padding: 0.0625rem 0; }
 .ledger th:first-child, .ledger td:first-child { text-align: left; }
@@ -407,11 +436,11 @@ body:not(.campaign) .campaign-only,
 .ledger caption span { font-weight: normal; }
 .ledger tfoot th, .ledger tfoot td { border-top: 1px solid var(--line); padding-top: 0.125rem; font-weight: 600; color: inherit; }
 .ledger tfoot th { text-align: left; }
-.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 0.6875rem; line-height: 1.4; }
-.small { margin: 0.25rem 0 0; font-size: 0.6875rem; }
+.news { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: var(--small); line-height: 1.4; }
+.small { margin: 0.25rem 0 0; font-size: var(--small); }
 
 /* Launches, the launch planner and the job queue (campaign). */
-.launch, .job { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: center; font-size: 0.6875rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.launch, .job { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: center; font-size: var(--small); padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
 .launch small, .job small { color: var(--muted); }
 .launch-actions, .job-actions { display: flex; gap: 0.25rem; }
 .launch-actions button, .job-actions button { width: auto; padding: 0.125rem 0.375rem; }
@@ -421,8 +450,8 @@ body:not(.campaign) .campaign-only,
 .job.paused .job-bar span { background: var(--warning); }
 /* The launch planner, in the Launches window below the launch list (#125). */
 .planner { margin-top: 0.625rem; padding-top: 0.5rem; border-top: 1px solid var(--line); text-align: left; }
-.planner h3 { margin: 0 0 0.25rem; font-size: 0.75rem; }
-.planner h4 { margin: 0.5rem 0 0.125rem; font-size: 0.625rem; font-weight: normal; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.planner h3 { margin: 0 0 0.25rem; font-size: var(--words); }
+.planner h4 { margin: 0.5rem 0 0.125rem; font-size: var(--small); font-weight: normal; color: var(--muted); }
 .planner .setting { margin-bottom: 0.375rem; }
 .planner .manifest { margin: 0.125rem 0; }
 .planner-actions { display: flex; gap: 0.375rem; margin-top: 0.5rem; }
@@ -431,15 +460,15 @@ body:not(.campaign) .campaign-only,
 .planner .manifest li > span:first-child { min-width: 0; }
 .planner select { min-width: 0; max-width: 70%; }
 #planner-blockers { margin: 0.25rem 0 0; }
-.manifest { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.125rem; font-size: 0.6875rem; }
+.manifest { list-style: none; margin: 0.5rem 0; padding: 0; display: grid; gap: 0.125rem; font-size: var(--small); }
 .manifest li { display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; }
 .manifest small { color: var(--muted); }
 .stepper { display: inline-flex; align-items: center; gap: 0.375rem; white-space: nowrap; }
-.stepper button { width: 1.375rem; padding: 0; }
-button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem; font-size: 0.625rem; }
+.panel .stepper button { width: 1.625rem; padding: 0; justify-content: center; }
+button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem; font-size: var(--small); }
 
 /* Contracts (campaign). */
-.contract { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: start; font-size: 0.6875rem; padding: 0.375rem 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
+.contract { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: start; font-size: var(--small); padding: 0.375rem 0; border-bottom: 1px solid var(--line); line-height: 1.4; }
 .contract small { color: var(--muted); }
 /* A small line's state colour wins over the quiet default (#197): "✓ Ready" is green, a warning yellow. */
 .contract small.good { color: var(--good); }
@@ -447,54 +476,30 @@ button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem;
 .contract small.bad { color: var(--bad); }
 .contract button { width: auto; padding: 0.125rem 0.5rem; }
 .contract .conditions { grid-column: 1 / -1; list-style: none; margin: 0; padding: 0; }
-.contract select { width: 100%; font-size: 0.6875rem; margin: 0.125rem 0; }
+.contract select { width: 100%; font-size: var(--small); margin: 0.125rem 0; }
 /* A choice of reward: one button per reward, in a row under the offer. */
 .contract .reward-choices { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.25rem; }
 .contract .complication { grid-column: 1 / -1; display: grid; gap: 0.25rem; padding: 0.25rem 0.375rem; border-left: 2px solid var(--warning); }
-/*
- * Standing with a sponsor and the sponsor's bloc are both a sponsor's tags, so they share one
- * style (#197): a small outlined chip in its colour. New standing is quiet; trusted and favoured
- * stand out; a bloc is in the accent colour.
- */
-.contract .standing, .offer-detail .standing, .contract .bloc, .offer-detail .bloc {
-  text-transform: uppercase;
-  letter-spacing: 0.0625rem;
-  font-size: 0.5625rem;
-  border: 1px solid currentColor;
-  border-radius: 0.1875rem;
-  padding: 0 0.1875rem;
-  white-space: nowrap;
-}
-.contract .standing-0, .offer-detail .standing-0 { color: var(--muted); }
-.contract .standing-1, .offer-detail .standing-1 { color: var(--good); }
-.contract .standing-2, .offer-detail .standing-2 { color: var(--sun); }
-.contract .bloc, .offer-detail .bloc { color: var(--accent); }
-.contract .work { color: var(--muted); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
-.contract .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
-.offer-detail .tier { color: var(--ink); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
-.contract .rivalry, .offer-detail .rivalry, .contract .scrutiny, .offer .scrutiny { font-style: italic; }
-.offer-detail .pitch { font-style: italic; color: var(--muted); }
+/* What a sponsor is to us, and what kind of contract it is, are quiet words in a line (#368). */
+.offer-detail .pitch { color: var(--muted); }
 .offer-detail .bonus { color: var(--good); }
 /* The Contracts window's tabs: the board, and the sponsors met (#145). */
 .tabs { display: flex; gap: 0.25rem; margin-bottom: 0.375rem; }
 .tabs button { width: auto; padding: 0.125rem 0.625rem; }
 .tabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); }
-.contract .story { color: var(--accent); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
-/* Contract shapes (#149): a rush offer, a retainer, a programme's step. */
-.contract .controversial { color: var(--bad); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; font-weight: bold; }
-.contract .rush { color: var(--warning); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; font-weight: bold; }
-.contract .retainer, .contract .programme { color: var(--accent); text-transform: uppercase; letter-spacing: 0.0625rem; font-size: 0.5625rem; }
+/* A rush, or a controversial offer (#149), stands out from the rest of its line. */
+.contract small:is(.controversial, .rush) { color: var(--warning); font-weight: 600; }
 .offer-detail .withdraw { color: var(--warning); }
 
 /* The campaign's chapter: milestones and mission control's briefing. */
-.chapter-title { margin: 0 0 0.25rem; font-size: 0.75rem; font-weight: bold; }
-.milestones { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.125rem; font-size: 0.6875rem; line-height: 1.4; }
+.chapter-title { margin: 0 0 0.25rem; font-size: var(--words); font-weight: bold; }
+.milestones { list-style: none; margin: 0 0 0.5rem; padding: 0; display: grid; gap: 0.125rem; font-size: var(--small); line-height: 1.4; }
 .briefing { width: min(28.75rem, calc(100vw - 2rem)); border-color: var(--line); text-align: left; }
 .briefing h2 { color: inherit; text-align: left; }
 .briefing p { line-height: 1.5; }
 
 /* The launch planner's timeline: waiting for the window, then in transit. */
-.timeline { margin: 0.625rem 0 0.25rem; font-size: 0.625rem; }
+.timeline { margin: 0.625rem 0 0.25rem; font-size: var(--small); }
 .timeline-bar { position: relative; height: 0.5rem; background: #050d18; border: 1px solid var(--line); border-radius: 0.25rem; overflow: hidden; }
 .timeline-bar .wait { position: absolute; left: 0; top: 0; bottom: 0; background: var(--line); }
 .timeline-bar .transit { position: absolute; top: 0; bottom: 0; background: var(--accent); opacity: 0.7; }
@@ -528,7 +533,7 @@ button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem;
   justify-items: center;
   gap: 0.125rem;
   padding: 0.375rem 0.125rem 0.25rem;
-  font-size: 0.625rem;
+  font-size: var(--small);
   text-align: center;
 }
 .tool svg { width: 1.375rem; height: 1.375rem; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
@@ -542,10 +547,10 @@ button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem;
   border-radius: 0.5rem;
   background: var(--line);
   color: var(--ink);
-  font-size: 0.5625rem;
+  font-size: var(--label);
   line-height: 1rem;
 }
-.tool-badge.alert { background: var(--danger); color: #fff; }
+.tool-badge.alert { background: #b81f33; color: #fff; }
 .tool-badge[hidden] { display: none; }
 .ticker {
   font: inherit;
@@ -560,11 +565,11 @@ button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem;
   border: 1px solid var(--line);
   border-radius: 0.5rem;
   text-align: left;
-  font-size: 0.6875rem;
+  font-size: var(--small);
   cursor: pointer;
 }
 .ticker[hidden] { display: none; }
-.ticker-label { color: var(--muted); letter-spacing: 0.125rem; text-transform: uppercase; font-size: 0.625rem; }
+.ticker-label { color: var(--muted); font-size: var(--small); }
 .ticker-window { flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 #ticker-text { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 #ticker-text.fresh { animation: ticker-in 0.6s ease-out; }
@@ -591,7 +596,7 @@ button.inline { width: auto; padding: 0.0625rem 0.375rem; margin-left: 0.375rem;
 /* While the guide shows, a window stops short of it (and scrolls), so neither covers the other. Where that leaves next to nothing, the window goes over the guide. */
 body:has(.tour:not([hidden])) .window { max-height: max(10rem, calc(100vh - 5.75rem - 0.5rem - max(var(--corner, 6.5rem), var(--guide, 12rem)))); }
 .window-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; }
-.window-header h2 { margin: 0; }
+.window-header h2 { margin: 0; font-size: 1.125rem; color: var(--ink); }
 .window-header button { width: auto; padding: 0.125rem 0.5rem; }
 .window-body { overflow-y: auto; }
 .window-body > [hidden] { display: none; }
@@ -619,7 +624,7 @@ body:has(.tour:not([hidden])) .window { max-height: max(10rem, calc(100vh - 5.75
   background: var(--panel);
   border: 1px solid var(--accent);
   border-radius: 0.5rem;
-  font-size: 0.6875rem;
+  font-size: var(--small);
   line-height: 1.4;
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
 }
@@ -644,7 +649,7 @@ body:has(.tour:not([hidden])) .window { max-height: max(10rem, calc(100vh - 5.75
   background: var(--panel);
   border: 1px solid var(--accent);
   border-radius: 0.5rem;
-  font-size: 0.75rem;
+  font-size: var(--words);
 }
 .tool-chip[hidden] { display: none; }
 .tool-chip button {
@@ -662,7 +667,7 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 /* The systems strip: one chip per system, coloured by its state. */
 .systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin: 0.5rem 0; }
 /* Equipment about to be shed (#194), under the tiles. */
-.shed-soon { margin: -0.25rem 0 0.5rem; padding: 0.1875rem 0.375rem; border: 1px solid currentColor; border-radius: 0.25rem; font-size: 0.6875rem; }
+.shed-soon { margin: -0.25rem 0 0.5rem; padding: 0.1875rem 0.375rem; border: 1px solid currentColor; border-radius: 0.25rem; font-size: var(--small); }
 .shed-soon[hidden] { display: none; }
 /* In the campaign, water and food say how many orbits they last: their tiles are two wide, and seven tiles fill three rows (#193). */
 .campaign .systems .chip[data-system="water"], .campaign .systems .chip[data-system="food"] { grid-column: span 2; }
@@ -674,10 +679,9 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
   border-left: 3px solid var(--net, var(--line));
   text-align: left;
 }
-.chip-label { font-size: 0.625rem; color: var(--muted); }
+.chip-label { font-size: var(--small); color: var(--muted); }
 .panel .chip.net::before { display: none; }
-.chip-label kbd { font-size: 0.5625rem; }
-.chip-value { font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip-value { font-size: var(--words); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .panel .chip.alert { border-color: var(--warning); border-left-color: var(--net, var(--line)); }
 .panel .chip.alert:has(.bad) { border-color: var(--danger); border-left-color: var(--net, var(--line)); }
 .panel .chip[aria-pressed="true"] { background: rgba(127, 212, 255, 0.12); }
@@ -701,8 +705,8 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 .dock-popup[hidden] { display: none; }
 
 /* A contract the station can't meet yet: shown greyed, to say what it opens up. */
-.contract.teaser { opacity: 0.55; }
-.contract.withdrawn { opacity: 0.5; }
+.contract:is(.teaser, .withdrawn) strong { color: var(--muted); }
+.contract.withdrawn strong { text-decoration: line-through; }
 .contract .withdrawn { color: var(--muted); }
 /* An offer's face (#144): a click opens the detail; the one being shown is marked. */
 .contract.offer { cursor: pointer; }
@@ -715,10 +719,10 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 /* On a touchscreen, accepting is deliberate: Accept is in the detail a tap opens. */
 @media (hover: none) { .contract.offer .face-actions { display: none; } }
 /* An offer's detail, beside the contracts window. */
-.offer-detail { width: 17.5rem; max-height: calc(100vh - 6.75rem); overflow-y: auto; z-index: 3; font-size: 0.6875rem; line-height: 1.4; }
+.offer-detail { width: 17.5rem; max-height: calc(100vh - 6.75rem); overflow-y: auto; z-index: 3; font-size: var(--small); line-height: 1.4; }
 .offer-detail[hidden] { display: none; }
-.offer-detail h2 { margin: 0; font-size: 0.75rem; }
-.offer-detail h3 { margin: 0.375rem 0 0.125rem; font-size: 0.625rem; font-weight: normal; letter-spacing: 0.0625rem; text-transform: uppercase; color: var(--muted); }
+.offer-detail h2 { margin: 0; font-size: 1rem; }
+.offer-detail h3 { margin: 0.375rem 0 0.125rem; font-size: var(--small); font-weight: normal; color: var(--muted); }
 .offer-detail p { margin: 0.25rem 0; }
 .offer-detail small { color: var(--muted); }
 .offer-detail .needs-list { list-style: none; margin: 0; padding: 0; }
@@ -733,7 +737,8 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 .goal-bar { display: block; margin-top: 0.125rem; }
 .conditions .light, .pop-lights .light { display: inline-block; width: 0.4375rem; height: 0.4375rem; margin-right: 0.375rem; border-radius: 50%; vertical-align: middle; }
 .conditions .light.good, .pop-lights .light.good { background: var(--good, #8be08b); }
-.conditions .light.bad, .pop-lights .light.bad { background: var(--danger); }
+/* A condition not met is a diamond, so it isn't told by its colour alone. */
+.conditions .light.bad, .pop-lights .light.bad { background: var(--danger); border-radius: 0; rotate: 45deg; }
 /* An outcome notice: met in green, failed in red; a failure stays until dismissed. */
 .notice.outcome.met { border-color: var(--good, #8be08b); }
 .notice.outcome.failed { border-color: var(--danger); }
@@ -750,14 +755,14 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
   padding: 0.375rem 0.5rem;
   display: grid;
   gap: 0.125rem;
-  font-size: 0.6875rem;
+  font-size: var(--small);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 0.375rem;
   pointer-events: none;
 }
 .readout[hidden] { display: none; }
-.readout strong { font-size: 0.75rem; }
+.readout strong { font-size: var(--words); }
 .readout .net::before { margin-right: 0.375rem; }
 
 /* Progress on the Contracts and Launches buttons, and their lists on hover (#121). */
@@ -777,7 +782,7 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
   border: 1px solid var(--line);
   border-radius: 0.375rem;
   text-align: left;
-  font-size: 0.6875rem;
+  font-size: var(--small);
   pointer-events: none;
 }
 .tool:hover .tool-pop:not([hidden]), .tool:focus-visible .tool-pop:not([hidden]) { display: grid; gap: 0.375rem; }
@@ -795,7 +800,7 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 .chip-bar-fill { display: block; height: 100%; background: var(--power); }
 .chip-bar.warn .chip-bar-fill { background: var(--warning); }
 .chip-bar.bad .chip-bar-fill { background: var(--danger); }
-.floor-labels { margin: -0.375rem 0 0.5rem; padding: 0; list-style: none; font-size: 0.625rem; color: var(--muted); }
+.floor-labels { margin: -0.375rem 0 0.5rem; padding: 0; list-style: none; font-size: var(--small); color: var(--muted); }
 .floor-labels[hidden] { display: none; }
 .pop-lights .light { margin-right: 0; }
 
@@ -836,13 +841,13 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 .camera-moves { display: grid; grid-template-columns: 2.75rem repeat(4, 1fr); gap: 0.25rem; align-items: center; margin: 0.5rem 0; }
 .camera-moves button { display: block; text-align: center; padding: 0.25rem 0; }
 .camera-moves span:not(:first-child) { grid-column: 1; }
-.camera-loading { position: absolute; left: 1rem; bottom: 1rem; margin: 0; font-size: 0.75rem; }
-.camera-panel h3 { margin: 0.75rem 0 0.375rem; font-size: 0.75rem; }
-.camera-choice { display: grid; grid-template-columns: 4.75rem 1fr; gap: 0.25rem; align-items: center; margin: 0.25rem 0; font-size: 0.75rem; }
+.camera-loading { position: absolute; left: 1rem; bottom: 1rem; margin: 0; font-size: var(--words); }
+.camera-panel h3 { margin: 0.75rem 0 0.375rem; font-size: var(--words); }
+.camera-choice { display: grid; grid-template-columns: 4.75rem 1fr; gap: 0.25rem; align-items: center; margin: 0.25rem 0; font-size: var(--words); }
 .camera-choice select, .camera-choice input { min-width: 0; width: 100%; font: inherit; }
 .camera-moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.25rem; margin-bottom: 0.375rem; }
-.camera-moods button { display: block; text-align: center; padding: 0.25rem 0; font-size: 0.6875rem; }
+.camera-moods button { display: block; text-align: center; padding: 0.25rem 0; font-size: var(--small); }
 .camera-moods button:disabled { opacity: 0.45; }
-.camera-tick { display: flex; gap: 0.375rem; align-items: center; margin: 0.25rem 0; font-size: 0.75rem; }
+.camera-tick { display: flex; gap: 0.375rem; align-items: center; margin: 0.25rem 0; font-size: var(--words); }
 .camera-end { grid-template-columns: 1fr 1fr; position: sticky; bottom: -0.75rem; margin: 0.75rem -0.75rem -0.75rem; padding: 0.5rem 0.75rem 0.75rem; background: #091424; border-top: 1px solid var(--line); }
 .camera-end .camera-tick { grid-column: 1 / -1; }

@@ -174,12 +174,14 @@ export function bindContractsWindow(actions: CampaignActions): { render(station:
   }
 }
 
+const SEP = "<small> · </small>";
+
 /** The Sponsors tab (#145): each sponsor met, and the public interest each tier needs. */
 function sponsorsHtml(report: Parameters<typeof sponsorsPage>[0]): string {
   const page = sponsorsPage(report);
   const cards = page.cards.map(
     (s) =>
-      `<div class="contract sponsor"><span><strong>${esc(s.name)}</strong> <small class="tier">${esc(s.tier)}</small> ${s.bloc ? `<small class="bloc">${esc(s.bloc)}</small> ` : ""}` +
+      `<div class="contract sponsor"><span><strong>${esc(s.name)}</strong><br /><small class="tier">${esc(s.tier)}</small>${SEP}${s.bloc ? `<small class="bloc">${esc(s.bloc)}</small>${SEP}` : ""}` +
       `<small class="standing standing-${s.standing.level}" title="${esc(s.standing.title)}">${esc(s.standing.word)}</small><br />` +
       `<small>${s.progress}</small><br /><small>${s.leaning}</small><br /><small>${s.offers}</small></span></div>`,
   );
@@ -196,8 +198,14 @@ const actionsHtml = (card: ContractCard, command: (c: Command) => number) =>
   card.actions.length > 1
     ? `<span class="reward-choices">${card.actions.map((a) => buttonHtml(a, command)).join("")}</span>`
     : card.actions.map((a) => buttonHtml(a, command)).join("");
+/** Who offers it, what they are to us and what kind of contract it is: ordinary words in one line (#368). */
 const sponsorHtml = (card: ContractCard) =>
-  `<small>${esc(card.sponsor)}</small>${card.tier ? ` <small class="tier">${esc(card.tier)}</small>` : ""}${card.bloc ? ` <small class="bloc">${esc(card.bloc)}</small>` : ""} <small class="standing standing-${card.standing.level}" title="${esc(card.standing.title)}">${esc(card.standing.word)}</small>`;
+  [
+    `<small>${esc(card.sponsor)}</small>`,
+    ...(card.tier ? [`<small class="tier">${esc(card.tier)}</small>`] : []),
+    ...(card.bloc ? [`<small class="bloc">${esc(card.bloc)}</small>`] : []),
+    `<small class="standing standing-${card.standing.level}" title="${esc(card.standing.title)}">${esc(card.standing.word)}</small>`,
+  ].join(SEP);
 
 /**
  * An offer's detail (#144): its brief, every Need ticked or crossed against
@@ -208,7 +216,7 @@ function detailHtml(card: ContractCard, command: (c: Command) => number, pinned:
   if (!d) return "";
   const needs = d.needs.map(
     (n) =>
-      `<li class="need ${n.met ? "good" : "bad"}" title="${esc(n.met ? "The station has this now" : "The station doesn't have this yet")}">${n.met ? "✓" : "✗"} ${esc(n.text)}` +
+      `<li class="need marked ${n.met ? "good" : "bad"}" title="${esc(n.met ? "The station has this now" : "The station doesn't have this yet")}">${n.met ? "✓" : "✗"} ${esc(n.text)}` +
       // What would meet it, and how soon it pays for itself (#147).
       (n.payback ? `<br /><small class="payback">${esc(n.payback)}</small>` : "") +
       `</li>`,
@@ -232,23 +240,23 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
   const button = (a: CardAction) => buttonHtml(a, command);
   const buttons = actionsHtml(card, command);
   const sponsor = sponsorHtml(card);
-  const tags = card.tags.map((t) => ` <small class="${t.className}">${esc(t.text)}</small>`).join("");
+  const tags = card.tags.map((t) => `${SEP}<small class="${t.className}">${esc(t.text)}</small>`).join("");
   if (card.state !== "running") {
     // The face (#144): title, sponsor and standing, flags, pay and one Needs verdict. A click or tap opens the detail.
     const f = card.face;
-    const verdict = f ? `<small class="verdict ${f.verdict.ready ? "good" : "bad"}">${esc(f.verdict.text)}</small>` : "";
+    const verdict = f ? `<small class="verdict marked ${f.verdict.ready ? "good" : "bad"}">${esc(f.verdict.text)}</small>` : "";
     return (
       `<div class="contract offer${card.state === "teaser" ? " teaser" : ""}${card.guided ? " guided" : ""}${card.held ? ` ${card.held}` : ""}${detailed ? " detailed" : ""}" data-offer="${card.offerId}" tabindex="0" aria-expanded="${detailed && pinned}" title="Click for the detail">` +
-      `<span><strong>${esc(card.title)}</strong> ${sponsor}${tags}<br /><small class="pay">${esc(f?.pay ?? "")}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${esc(card.rivalry)}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${esc(card.scrutiny)}</small>` : ""}</span>` +
+      `<span><strong>${esc(card.title)}</strong><br />${sponsor}${tags}<br /><small class="pay">${esc(f?.pay ?? "")}</small><br />${verdict}${card.rivalry ? `<br /><small class="rivalry warn">${esc(card.rivalry)}</small>` : ""}${card.scrutiny ? `<br /><small class="scrutiny warn">${esc(card.scrutiny)}</small>` : ""}</span>` +
       `<span class="face-actions">${buttons}</span></div>`
     );
   }
   const line = (l: CardLine) =>
     l.kind === "hold"
-      ? `<li class="${l.tone} hold"${l.moduleId === undefined ? "" : ` data-point-out="${l.moduleId}" title="Hover to see where"`}><span class="light ${l.tone}"></span>${esc(l.text)}</li>`
+      ? `<li class="${l.tone} marked hold"${l.moduleId === undefined ? "" : ` data-point-out="${l.moduleId}" title="Hover to see where"`}><span class="light ${l.tone}"></span>${esc(l.text)}</li>`
       : l.kind === "goal"
         ? `<li class="${l.tone}">${esc(l.text)}<span class="job-bar goal-bar"><span style="width:${Math.round((l.progress ?? 0) * 100)}%"></span></span></li>`
-        : `<li class="${l.tone}">${esc(l.text)}</li>`;
+        : `<li class="${l.tone}${/^[✓✗]/.test(l.text) ? " marked" : ""}">${esc(l.text)}</li>`;
   const tracked = card.lines.filter((l) => l.kind === "hold" || l.kind === "goal").map(line);
   const p = card.rackPicker;
   const picker = p
@@ -264,7 +272,7 @@ function cardHtml(card: ContractCard, command: (c: Command) => number, detailed 
     ? `<div class="complication"><small>${esc(card.complication.text)}</small><span class="reward-choices">${card.complication.actions.map(button).join("")}</span></div>`
     : "";
   return (
-    `<div class="contract running"><span><strong>${esc(card.title)}</strong> ${sponsor}${tags}<br /><small>${esc(card.terms)}</small></span>${buttons}` +
+    `<div class="contract running"><span><strong>${esc(card.title)}</strong><br />${sponsor}${tags}<br /><small>${esc(card.terms)}</small></span>${buttons}` +
     `<span class="job-bar contract-bar" title="${esc(card.elapsed?.title ?? "")}"><span style="width:${share}%"></span></span>` +
     `<ul class="conditions">${[...tracked, ...picker, ...rest].join("")}</ul>${comp}</div>`
   );
