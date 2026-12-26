@@ -1,9 +1,9 @@
 // How the panels in play read (#368): their lettering, how large it is, and how well it stands out.
 import { readFileSync } from "node:fs";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { createCampaign, type Station } from "../src/sim";
 import { wordsIn } from "./contrast";
-import { clickCell, closeBriefing, expect, load, named, newGame, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, load, named, newGame, openEntry, openGroup, test, win } from "./helpers";
 import { complicationSoon, newCrewDocked } from "./scenarios";
 
 const PANELS = ".panel, .toolbar, .ticker, .notice, .hint, .readout, .tool-chip, .message";
@@ -29,8 +29,9 @@ async function everyPanel(page: Page, look: (what: string) => Promise<void>): Pr
     const window = await win(page, id);
     await look(id);
     if (id === "contracts") {
-      await window.locator(".offer strong").first().click();
-      await expect(page.locator("#offer-detail [data-close-detail]")).toBeVisible();
+      await openEntry(window.locator(".running").first());
+      await look("a running contract");
+      await openEntry(window.locator(".offer").first());
       await look("an offer");
       await window.getByRole("tab", { name: "Sponsors" }).click();
       await look("sponsors");
@@ -144,4 +145,74 @@ test("a tick touches only the figures it changes in the status panel", async ({ 
   );
   expect(idle.touched).toBeGreaterThan(0);
   expect(idle.idle).toEqual([]);
+});
+
+/** A campaign with money for anything, its Launches window open. */
+async function planning(page: Page): Promise<Locator> {
+  const base = createCampaign(3);
+  await load(page, { ...base, campaign: { ...base.campaign!, money: 300 } }, "rich.json");
+  await page.locator('[data-speed="0"]').click();
+  return win(page, "launches");
+}
+
+test("a launch plan starts with what's on it, and a piece can be added, changed and taken off by keyboard (#371)", async ({ page }) => {
+  const launches = await planning(page);
+  const on = launches.getByRole("region", { name: "On this launch" });
+  await expect(on).toContainText("Nothing yet");
+  // One group open at a time.
+  await openGroup(launches, "Power and cooling");
+  const supplies = await openGroup(launches, "Supplies");
+  await expect(launches.locator(".group.open")).toHaveCount(1);
+
+  // Added in its group, it's listed at the top; the button pressed stays where it was, and keeps the focus.
+  const more = supplies.getByRole("button", { name: "More: Food" });
+  await more.focus();
+  const before = (await more.boundingBox())!.y;
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
+  await expect(on).toContainText("30 kg");
+  await expect(more).toBeFocused();
+  expect(Math.abs((await more.boundingBox())!.y - before), "pixels the button moved").toBeLessThan(2);
+  await expect(launches.locator(".group-face", { hasText: "Supplies" })).toContainText("30 kg food");
+  await expect(launches.locator(".load")).toHaveText("30 of 3,000 kg");
+
+  // Taken off at the top, the focus goes on to what's left.
+  await on.getByRole("button", { name: "Fewer: Food" }).focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Enter");
+  await expect(on).toContainText("Nothing yet");
+  await expect(launches.locator(".group-face").first()).toBeFocused();
+
+  // A module goes the same way.
+  await (await openGroup(launches, "Module")).locator("select").selectOption("core-node");
+  await expect(on).toContainText("Core node");
+  await on.getByRole("button", { name: "Take off" }).click();
+  await expect(on).toContainText("Nothing yet");
+});
+
+test("a launch too heavy for any vehicle says so in red words, against the most one carries (#371)", async ({ page }) => {
+  const launches = await planning(page);
+  const racks = (await openGroup(launches, "Science and comms")).getByRole("button", { name: "More: Lab rack" });
+  for (let i = 0; i < 40 && !(await launches.locator(".load.bad").count()); i++) await racks.click();
+  await expect(launches.locator(".load.bad")).toHaveText(/^[\d,]+ of [\d,]+ kg$/);
+  await expect(launches.locator(".load.bad")).toHaveCSS("color", "rgb(255, 122, 134)");
+  await expect(launches.locator("#planner-blockers")).toContainText("Split it into two launches");
+  await expect(launches.getByRole("button", { name: "Order" })).toBeDisabled();
+});
+
+test("Order stays in view at 1280×800 and every Text size, whatever is open (#371)", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const launches = await planning(page);
+  await (await openGroup(launches, "Science and comms")).getByRole("button", { name: "More: Lab rack" }).click();
+  for (const size of ["Normal", "Large", "Larger"]) {
+    if (size !== "Normal") {
+      await chooseSettings(page, { "Text size": size });
+      await win(page, "launches");
+    }
+    for (const at of [0, 10_000]) {
+      await page.locator("#launches-scroll").evaluate((el, top) => el.scrollTo(0, top), at);
+      await expect(launches.getByRole("button", { name: /^Order for/ }), size).toBeInViewport({ ratio: 1 });
+      await expect(launches.locator(".load"), size).toBeInViewport({ ratio: 1 });
+    }
+    // Something of the plan shows above it.
+    expect((await page.locator("#launches-scroll").boundingBox())!.height, size).toBeGreaterThan(100);
+  }
 });

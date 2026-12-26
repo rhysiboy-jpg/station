@@ -25,7 +25,7 @@ const cardsOf = (station: Station) => {
   if (!report) throw new Error("not a campaign");
   return contractCards(station, report);
 };
-const offering = (...board: { offerId: number; contract: Contract; teaser?: true }[]): Station => {
+const offering = (...board: { offerId: number; contract: Contract; teaser?: true; withdrawAt?: number }[]): Station => {
   const base = createCampaign(1);
   return { ...base, campaign: { ...campaign(base), board, standing: { "Halden Biomedical": 1 } } };
 };
@@ -43,7 +43,7 @@ describe("contract cards", () => {
         { text: "Story", className: "story" },
       ],
       offerId: 5,
-      face: { pay: "pays $4.0M", verdict: { text: "✓ Ready", ready: true } },
+      face: { pay: "pays $4.0M", verdict: { text: "✓ Ready", short: "✓ Ready", ready: true } },
       actions: [{ label: "Accept", command: { type: "accept-contract", offerId: 5 } }],
     });
   });
@@ -76,6 +76,30 @@ describe("contract cards", () => {
       actions: [{ label: "Abandon", command: { type: "abandon-contract", contractId: id } }],
     });
     expect(card?.elapsed?.title).toMatch(/of its 6 orbits used/);
+  });
+
+  it("a closed entry says what it pays and how long is left, short once something's still to finish (#370)", () => {
+    const withGoal: Contract = { ...contractById("sleep-study"), goals: [{ kind: "downlinked", atLeast: 50 }] };
+    const left = (contract: Contract, orbits: number) => {
+      const s = ok(applyCommand(offering({ offerId: 5, contract }), { type: "accept-contract", offerId: 5 }));
+      const c = campaign(s);
+      const later = { ...s, campaign: { ...c, contracts: c.contracts.map((k) => ({ ...k, acceptedTick: s.tick - (contract.orbits - orbits) * TICKS_PER_ORBIT })) } };
+      return cardsOf(later).cards[0];
+    };
+    expect(left(contractById("sleep-study"), 5)).toMatchObject({ pay: "$4.0M", left: { text: "5 orbits left", short: false } });
+    // Nothing left to do but hold on: the end is no worry.
+    expect(left(contractById("sleep-study"), 1)?.left).toEqual({ text: "1 orbit left", short: false });
+    expect(left(withGoal, 5)?.left?.short).toBe(false);
+    expect(left(withGoal, 1)?.left?.short).toBe(true);
+  });
+
+  it("a closed offer warns of what it costs besides work (#370)", () => {
+    const plain = contractById("sleep-study");
+    const [quiet, loud] = cardsOf(
+      offering({ offerId: 5, contract: plain }, { offerId: 6, contract: { ...plain, controversial: { publicInterest: 6 }, rush: true }, withdrawAt: 2 * TICKS_PER_ORBIT }),
+    ).cards;
+    expect(quiet?.warnings).toEqual([]);
+    expect(loud?.warnings).toEqual(["Controversial: costs 6 interest", "Rush: withdrawn in 2 orbits"]);
   });
 
   it("a waiting complication: its new terms, and both answers", () => {
@@ -118,9 +142,9 @@ describe("contract cards", () => {
     const crewy = { ...contractById("sleep-study"), id: "c", title: "Crewy", holds: [{ kind: "crew" as const, atLeast: 4 }] };
     const teaser = { ...contractById("cool-flames"), holds: [{ kind: "crew" as const, atLeast: 2 }] };
     const cards = cardsOf(offering({ offerId: 1, contract: crewy }, { offerId: 2, contract: teaser, teaser: true })).cards;
-    expect(cards[0]?.face?.verdict).toEqual({ text: "✗ 1 to sort: 4 crew", ready: false });
-    expect(cards[1]?.face?.verdict).toEqual({ text: "✗ 3 to sort: a lab", ready: false });
-    expect(verdictOf([])).toEqual({ text: "✓ Ready", ready: true });
+    expect(cards[0]?.face?.verdict).toEqual({ text: "✗ 1 to sort: 4 crew", short: "✗ 1 to sort", ready: false });
+    expect(cards[1]?.face?.verdict).toEqual({ text: "✗ 3 to sort: a lab", short: "✗ 3 to sort", ready: false });
+    expect(verdictOf([])).toEqual({ text: "✓ Ready", short: "✓ Ready", ready: true });
   });
 
   it("an offer's detail: its brief, every Need, its length and what's at risk (#144)", () => {

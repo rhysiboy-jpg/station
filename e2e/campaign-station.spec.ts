@@ -17,7 +17,7 @@ import {
 import { stepChapters } from "../src/sim/chapters";
 import { newModule } from "../src/sim/station";
 import { statusLines } from "../src/ui/statusLines";
-import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, pointAt, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, openEntry, openGroup, pointAt, test, win } from "./helpers";
 import { pixelAt } from "./pixels";
 
 test.use({ start: "title" });
@@ -60,10 +60,10 @@ test("in a campaign, orders a launch, cancels it, and queues a removal job", asy
   await page.locator("[data-speed=\"0\"]").click();
 
   // Plan a launch with a lab rack and some food, and order it.
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Lab rack" }).click();
-  await planner.getByRole("button", { name: "More: Food" }).click();
-  await expect(planner).toContainText("510 / 3000 kg");
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Science and comms")).getByRole("button", { name: "More: Lab rack" }).click();
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
+  await expect(planner).toContainText("510 of 3,000 kg");
   await expect(planner.locator("#planner-vehicle")).toHaveText("Light cargo vehicle: the cheapest that can carry it.");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
@@ -89,7 +89,7 @@ test("in a campaign, accepts a contract, and queues a spacewalk to fit an antenn
   await load(page, stocked, "stocked.json");
   
   // The starter contract is on the board: take it.
-  await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await (await openEntry((await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }))).getByRole("button", { name: "Accept" }).click();
   await expect((await win(page, "contracts")).locator(".running")).toContainText("Sleep study");
 
   // Install the antenna on the habitat's first hardpoint: a spacewalk for two crew.
@@ -126,11 +126,10 @@ test("in a campaign, orders a crew launch, within the room the station has", asy
   await page.locator('[data-speed="0"]').click();
   await expect(page.locator("#seats")).toHaveText("4 (crew cap 4)");
 
-  const planner = (await win(page, "launches")).locator("#planner");
-  // Crew first in the planner; the crew spacecraft is picked for them.
-  await expect(planner.locator("h4").first()).toHaveText("Crew");
-  await planner.getByRole("button", { name: "More: Crew" }).click();
-  await planner.getByRole("button", { name: "More: Crew" }).click();
+  const planner = await win(page, "launches");
+  // The crew spacecraft is picked for them.
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
   await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
   await planner.getByRole("button", { name: /^Order for/ }).click();
   // Ordered: the plan empties for the next one.
@@ -144,9 +143,10 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
   await load(page, rich, "rich.json");
   await page.locator('[data-speed="0"]').click();
 
-  const planner = (await win(page, "launches")).locator("#planner");
+  const planner = await win(page, "launches");
   const vehicle = planner.locator('select[data-field="vehicle"]');
   const module = planner.locator('select[data-field="module"]');
+  await openGroup(planner, "Module");
   // A module is chosen directly; the module carrier is picked for it.
   await module.selectOption("core-node");
   await expect(planner.locator("#planner-vehicle")).toHaveText(/^Module carrier: carries the /);
@@ -181,7 +181,7 @@ test("in a campaign, the launch plan stays while Contracts is open or the window
   await module.selectOption("");
   await module.selectOption("core-node");
   await expect(module).toHaveValue("core-node");
-  await expect(planner.locator("#planner-vehicle")).toHaveText("Module carrier: as chosen.");
+  await expect(vehicle).toHaveValue("module-carrier");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect(await win(page, "launches")).toContainText("Module carrier");
   await expect(module).toHaveValue("");
@@ -209,10 +209,10 @@ test("in a campaign, accepts a contract, orders a launch, waits for it to arrive
 
   // Take the starter contract, then order a corridor on a module carrier for the coming window.
   // (Its first accept button: Accept, or the first reward if it offers a choice.)
-  await (await win(page, "contracts")).locator(".offer").first().locator("button[data-accept]").first().click();
+  await (await openEntry((await win(page, "contracts")).locator(".offer").first())).locator("button[data-accept]").first().click();
   await expect((await win(page, "contracts")).locator(".running")).toHaveCount(1);
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.locator('select[data-field="module"]').selectOption("corridor");
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Module")).locator("select").selectOption("corridor");
   await planner.getByRole("button", { name: /^Order for/ }).click();
   await expect((await win(page, "launches"))).toContainText("Module carrier");
 
@@ -763,7 +763,7 @@ test("in chapter 5, the Escalation grounds a bloc's launch vehicles: the planner
   await load(page, grounded, "escalation.json");
   await expect(page.locator("#escalation-label")).toBeVisible();
   await expect(page.locator("#escalation")).toHaveText(/^Talon Compact vehicles fly in \d+\.\d orbits$/);
-  const planner = (await win(page, "launches")).locator("#planner");
+  const planner = await win(page, "launches");
   const carrier = planner.locator('select[data-field="vehicle"] option[value="module-carrier"]');
   await expect(carrier).toHaveAttribute("disabled", "");
   await expect(carrier).toHaveAttribute("title", /^The Talon Compact has grounded its launch vehicles as tensions escalate/);
@@ -886,7 +886,7 @@ test("every figure in the status panel shows in full, however long its line (#30
 
   // How far each figure's text reaches past the edges of the panel's list, in pixels: none does.
   const outside = () =>
-    page.locator(".status .totals.campaign-only").evaluate((list) => {
+    page.locator(".status .events").evaluate((list) => {
       const edge = list.getBoundingClientRect();
       return [...list.querySelectorAll<HTMLElement>("dt:not([hidden]), dd:not([hidden])")].flatMap((el) => {
         const text = document.createRange();
@@ -1062,7 +1062,7 @@ test("in chapter 6, the inspector shows who is fatigued, and the planner offers 
   // Crew rotation comes back to the planner once there's crew on the launch.
   const planner = await win(page, "launches");
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
-  await planner.getByRole("button", { name: "More: Crew" }).click();
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
   await planner.getByRole("checkbox", { name: /Crew rotation/ }).check();
   await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toBeChecked();
 });
@@ -1145,8 +1145,8 @@ test("in chapter 6, the planner warns that a launch with supplies sets the self-
   // The run has counted 12 orbits.
   const tick = 20 * TICKS_PER_ORBIT;
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 0, runSince: 8 * TICKS_PER_ORBIT } }, "run.json");
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Food" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-run")).toContainText("the self-sufficient run goes back to zero (12 of 30 orbits so far)");
 });
 
@@ -1192,8 +1192,8 @@ test("in Free play, Mission shows the era and the planner refuses a cargo launch
   const late = { since: 244 * TICKS_PER_ORBIT, met: [], eras };
   await load(page, { ...start, tick, campaign: { ...c, chapter: 6, fatigueSince: 200 * TICKS_PER_ORBIT, money: 500, complete, late } }, "strike.json");
   await expect(page.locator("#chapter [data-eras]")).toContainText("Era: Supply strike. No cargo launches fly for 8 orbits mid-era. 29 orbits left.");
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Food" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-blockers")).toContainText("Cargo launch crews are on strike from orbit 321 to orbit 328");
 });
 

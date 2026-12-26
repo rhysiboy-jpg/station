@@ -84,7 +84,8 @@ export interface RackPicker {
  */
 export interface OfferFace {
   pay: string;
-  verdict: { text: string; ready: boolean };
+  /** In full, and in a word or two for a closed entry (#370). */
+  verdict: { text: string; short: string; ready: boolean };
 }
 
 /** A Need in an offer's detail, with its payback in words where a known purchase would meet it (#147). */
@@ -113,6 +114,14 @@ export interface OfferDetail {
 
 export interface ContractCard {
   state: "running" | "offer" | "teaser";
+  /** Which entry it is, so the one open stays open while its numbers change (#370). */
+  key: string;
+  /** What it pays, in a word or two, beside its title. */
+  pay: string;
+  /** Running only: its time left, and whether that's little for what's still to do. */
+  left?: { text: string; short: boolean };
+  /** Offers only: what to know before opening it (#370): controversial, a rush, its bloc's rival or scrutiny. */
+  warnings: string[];
   /** Offers only: which offer it is, so its detail can follow it. */
   offerId?: number;
   /** Offers only: the face and the detail (#144). */
@@ -312,6 +321,9 @@ function hostLines(k: ContractProgress): CardLine[] {
   return [state, ...wish];
 }
 
+/** Time left with something still to finish is short from here, in orbits (#370). */
+const SHORT_ORBITS = 2;
+
 function runningCard(station: Station, report: CampaignReport, k: ContractProgress): ContractCard {
   const build = k.contract.work === "build";
   const lines: CardLine[] = [
@@ -363,6 +375,7 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
         const why = heatWhy(station, e.rack.moduleId);
         if (why) lines.push({ text: `Its rack runs ${k.contract.experiment.heatKw} kW hot, and ${why}`, tone: "warn", kind: "check" });
       }
+      if (!e.rack) lines.push({ text: racks.length === 0 ? "Not running: it needs a lab rack in a lab" : "Not running: choose its rack", tone: "warn", kind: "check" });
       if (e.rack) {
         const t = e.conditions.temperature;
         const d = e.conditions.disturbed;
@@ -386,6 +399,8 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
   const left = Math.ceil(k.orbitsLeft);
   const comp = k.contract.complication;
   const r = k.retainer;
+  // Little time left is a problem only while there's something still to finish.
+  const unfinished = k.goals.some((g) => !g.met) || (build && k.holds.some((h) => !h.met)) || (e !== null && e !== undefined);
   // A Retainer (#149): paid each orbit, free to end once its minimum term is done; 2 lapses end it.
   if (r) {
     lines.push({
@@ -396,6 +411,10 @@ function runningCard(station: Station, report: CampaignReport, k: ContractProgre
   }
   return {
     state: "running",
+    key: `c${k.id}`,
+    pay: r ? `${money(r.perOrbit)} an orbit` : k.contract.kind === "research" ? `up to ${money(k.contract.reward.money)}` : chosen ? rewardWords(chosen) : payShort(k.contract),
+    left: r ? { text: r.free ? "free to end" : "retainer", short: false } : { text: `${left} orbit${left === 1 ? "" : "s"} left`, short: unfinished && k.orbitsLeft <= SHORT_ORBITS },
+    warnings: [],
     title: k.contract.title,
     sponsor: k.contract.sponsor,
     standing: standingOf(k.contract.sponsor, report.standing),
@@ -459,6 +478,27 @@ function payWords(k: Contract): string {
   return `pays ${money(k.reward.money)}`;
 }
 
+/** What a contract pays in a word or two, beside its title (#370). */
+function payShort(k: Contract): string {
+  if (k.kind === "research") return `up to ${money(k.reward.money)}`;
+  if (k.rewardChoices) return `a choice of ${k.rewardChoices.length}`;
+  if (k.retainer) return `${money(k.retainer.perOrbit)} an orbit`;
+  return k.reward.money > 0 || k.reward.publicInterest === 0 ? money(k.reward.money) : `+${k.reward.publicInterest} interest`;
+}
+
+/** What to know about an offer before opening it (#370), each in a few words: the rest is in its detail. */
+function offerWarnings(report: Pick<CampaignReport, "blocs" | "world">, offer: ShownOffer, tick: number): string[] {
+  const k = offer.contract;
+  const bloc = report.blocs.of[k.sponsor];
+  const orbits = offer.withdrawAt === undefined ? 0 : Math.max(1, Math.ceil((offer.withdrawAt - tick) / TICKS_PER_ORBIT));
+  return [
+    ...(k.controversial ? [`Controversial: costs ${k.controversial.publicInterest} interest`] : []),
+    ...(k.rush && orbits > 0 ? [`Rush: withdrawn in ${orbits} orbit${orbits === 1 ? "" : "s"}`] : []),
+    ...(bloc && report.world.scrutiny?.bloc === bloc ? [`${BLOCS[bloc].short} is under scrutiny`] : []),
+    ...(bloc ? [`Costs Standing with the ${BLOCS[BLOCS[bloc].rival].short}`] : []),
+  ];
+}
+
 /** A leaning's bonus, in words: what it pays, and what for. */
 function bonusWords(b: NonNullable<Contract["bonus"]>): string {
   const paid = [b.money > 0 ? money(b.money) : "", b.publicInterest > 0 ? `+${b.publicInterest} interest` : ""].filter((w) => w).join(" and ");
@@ -488,8 +528,8 @@ function hostWords(k: Contract, held: ReturnType<typeof offerHeld>): string[] {
 export function verdictOf(needs: readonly Need[]): OfferFace["verdict"] {
   const unmet = needs.filter((n) => !n.met);
   const [first] = unmet;
-  if (!first) return { text: "✓ Ready", ready: true };
-  return { text: `✗ ${unmet.length} to sort: ${first.text}`, ready: false };
+  if (!first) return { text: "✓ Ready", short: "✓ Ready", ready: true };
+  return { text: `✗ ${unmet.length} to sort: ${first.text}`, short: `✗ ${unmet.length} to sort`, ready: false };
 }
 
 /** An offer's length and what's at risk, in words; a Retainer's terms (#149). */
@@ -527,6 +567,9 @@ function offerCard(report: CampaignReport, offer: ShownOffer, needs: Need[], tic
       : [{ label: "Accept", command: { type: "accept-contract", offerId: offer.offerId } }];
   return {
     state: offer.teaser ? "teaser" : "offer",
+    key: `o${offer.offerId}`,
+    pay: payShort(k),
+    warnings: offerWarnings(report, offer, tick),
     title: k.title,
     sponsor: k.sponsor,
     standing: standingOf(k.sponsor, report.standing),

@@ -2749,8 +2749,8 @@ export const CHAPTERS: Chapter[] = [
     ],
     publicInterest: 10,
     guide: [
-      { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Accept one your crew already meet, such as Sleep study on the first board." },
-      { title: "Plan a launch", text: "Open Launches and use the planner below the launch list: pick a piece of equipment and order it for the next window. It arrives 2 orbits later." },
+      { title: "Take a contract", text: "Open Contracts in the bar at the bottom: it holds work for the station. Select one your crew already meet, such as Sleep study on the first board, and accept it." },
+      { title: "Plan a launch", text: "Open Launches and open a group in the planner, such as Power and cooling: add a piece of equipment and order it for the next window. It arrives 2 orbits later." },
       { title: "Install it", text: "It arrives as a cargo ship: pick the free docking port when the game asks. Once crew have unloaded it, open Cargo, press Install, then click a module." },
     ],
   },

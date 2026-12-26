@@ -1,7 +1,7 @@
 // The launch plan (#125, #126), worked out without a browser.
 import { describe, expect, it } from "vitest";
-import { applyCommand, blocFavoured, blocOf, createCampaign, DIFFICULTIES, ERAS, sponsorName, sponsorsFor, EQUIPMENT_TYPES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Difficulty, type EraId, type OrbitType, type Station } from "../sim";
-import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, setRotation, stepItem, type Plan } from "./launchPlan";
+import { applyCommand, blocFavoured, blocOf, createCampaign, DIFFICULTIES, ERAS, sponsorName, sponsorsFor, EQUIPMENT_TYPES, LAUNCH_VEHICLES, LAUNCH_WINDOW_ORBITS, TICKS_PER_ORBIT, type CommandResult, type Difficulty, type EraId, type OrbitType, type Station } from "../sim";
+import { chooseVehicle, chooseWindow, currentPlan, emptyPlan, EQUIPMENT_GROUPS, planFor, planView, setModule, setRotation, stepItem, type Plan, type PlanView } from "./launchPlan";
 
 const station = createCampaign(1);
 const campaign = (s: Station) => s.campaign as NonNullable<Station["campaign"]>;
@@ -9,17 +9,50 @@ const ok = (result: CommandResult): Station => {
   if (!result.ok) throw new Error(result.message);
   return result.station;
 };
+const rows = (view: PlanView, key: string) => view.groups.find((g) => g.key === key)?.rows.map((r) => r.item);
 const withBattery = (plan = emptyPlan()) => stepItem(plan, "battery", 1);
 
 describe("the planner's sections", () => {
-  it("lists crew first, then a module, then equipment by role, then supplies", () => {
+  it("folds into groups by what they do, each with what it comes to (#371)", () => {
     const view = planView(station, emptyPlan());
     expect(view.crew).toMatchObject({ item: "crew", name: "Crew", count: "0" });
     expect(view.module.current).toBeNull();
     expect(view.module.options.find((o) => o.id === "core-node")).toMatchObject({ unlocked: true });
     expect(view.module.options.find((o) => o.id === "lab")).toMatchObject({ unlocked: false, label: "Lab (not unlocked)" });
-    expect(view.equipment.map((g) => g.title)).toEqual(["Power", "Cooling", "Life support", "Science", "Comms", "Records"]);
-    expect(view.supplies.map((r) => r.item)).toEqual(["food", "water"]);
+    expect(view.groups.map((g) => [g.title, g.figure])).toEqual([
+      ["Power and cooling", "3 kinds"],
+      ["Module", "none chosen"],
+      ["Crew", "up to 4"],
+      ["Life support", expect.stringMatching(/^\d kinds$/)],
+      ["Science and comms", expect.stringMatching(/^\d kinds$/)],
+      ["Supplies", "none"],
+    ]);
+    expect(rows(view, "supplies")).toEqual(["food", "water"]);
+  });
+
+  it("lists what's on the launch first, and each group says what it adds (#371)", () => {
+    const plan = stepItem(stepItem(stepItem(emptyPlan(), "food", 4), "solar-panel", 2), "battery", 1);
+    const view = planView(station, plan);
+    expect(view.onLaunch.map((r) => [r.name, r.count])).toEqual([["Solar panel", "2"], ["Battery", "1"], ["Food", "40 kg"]]);
+    const figure = (key: string) => view.groups.find((g) => g.key === key)?.figure;
+    expect([figure("power-and-cooling"), figure("supplies")]).toEqual(["3 chosen", "40 kg food"]);
+    // Taken off, it goes from the top; its group still offers it.
+    const off = planView(station, stepItem(plan, "battery", -1));
+    expect(off.onLaunch.map((r) => r.item)).toEqual(["solar-panel", "food"]);
+    expect(rows(off, "power-and-cooling")).toContain("battery");
+    expect(planView(station, setModule(emptyPlan(), "core-node")).groups.find((g) => g.key === "module")?.figure).toBe("Core node");
+    expect(planView(station, emptyPlan()).onLaunch).toEqual([]);
+  });
+
+  it("measures the load against its vehicle, and against the most any carries when it's too heavy for all (#371)", () => {
+    expect(planView(station, withBattery())).toMatchObject({ massLimit: LAUNCH_VEHICLES["light-cargo"].massLimit, overloaded: false });
+    const most = Math.max(...Object.values(LAUNCH_VEHICLES).filter((v) => v.seats === 0).map((v) => v.massLimit));
+    const heavy = planView(station, { ...emptyPlan(), manifest: { equipment: {}, food: most + 10, water: 0 } });
+    expect(heavy).toMatchObject({ massLimit: most, overloaded: true, command: null });
+    expect(heavy.blockers[0]).toContain("Split it into two launches");
+    // Mass isn't why these can't fly.
+    expect(planView(station, emptyPlan())).toMatchObject({ massLimit: null, overloaded: false });
+    expect(planView(station, setModule(stepItem(emptyPlan(), "crew", 1), "core-node"))).toMatchObject({ massLimit: null, overloaded: false });
   });
 
   it("puts every kind of equipment that can be ordered in exactly one group, and no Prototype (#148) or built-in piece (#237)", () => {
@@ -31,13 +64,13 @@ describe("the planner's sections", () => {
   it("groups equipment by what it mainly does, not by name (#134)", () => {
     const group = (id: string) => EQUIPMENT_GROUPS.find((g) => (g.items as string[]).includes(id))?.title;
     expect([group("solar-panel"), group("battery"), group("radiator"), group("water-recycler"), group("lab-rack"), group("antenna"), group("data-storage")]).toEqual([
-      "Power",
-      "Power",
-      "Cooling",
+      "Power and cooling",
+      "Power and cooling",
+      "Power and cooling",
       "Life support",
-      "Science",
-      "Comms",
-      "Records",
+      "Science and comms",
+      "Science and comms",
+      "Science and comms",
     ]);
   });
 });
@@ -45,7 +78,7 @@ describe("the planner's sections", () => {
 describe("extinguishers in the planner (#165)", () => {
   it("show from chapter 4, by the unit, and go on the launch", () => {
     const four: Station = { ...station, campaign: { ...campaign(station), chapter: 4 } };
-    expect(planView(four, emptyPlan()).supplies.map((r) => r.item)).toEqual(["food", "water", "spares", "extinguishers"]);
+    expect(rows(planView(four, emptyPlan()), "supplies")).toEqual(["food", "water", "spares", "extinguishers"]);
     const plan = stepItem(stepItem(emptyPlan(), "extinguishers", 1), "extinguishers", 1);
     expect(plan.manifest.extinguishers).toBe(2);
     expect(stepItem(plan, "extinguishers", -2).manifest.extinguishers).toBeUndefined();

@@ -285,14 +285,14 @@ function say(text: string, bad = false, forMs = 3000): void {
  * beside it (#190): it moves into the room to their right, above the bar.
  */
 function placeMessage(): void {
-  const open = [document.getElementById("window"), document.getElementById("offer-detail")].filter((el): el is HTMLElement => !!el && !el.hidden && el.getClientRects().length > 0);
-  if (open.length === 0 || !message.textContent) {
+  const open = document.getElementById("window");
+  if (!open || open.hidden || open.getClientRects().length === 0 || !message.textContent) {
     message.style.removeProperty("left");
     message.style.removeProperty("transform");
     message.style.removeProperty("max-width");
     return;
   }
-  const left = Math.max(...open.map((el) => el.getBoundingClientRect().right)) + 8;
+  const left = open.getBoundingClientRect().right + 8;
   const systems = document.querySelector<HTMLElement>(".right-column")?.getBoundingClientRect().left ?? window.innerWidth - 16;
   message.style.left = `${Math.round(left)}px`;
   message.style.transform = "none";

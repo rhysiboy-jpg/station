@@ -6,7 +6,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { carryOn, closeBriefing, expect, importSave, load, named, newGame, openLoadGame, openPause, openThisGame, pauseScreen, playSaved, resume, test, toMission, win } from "./helpers";
+import { carryOn, closeBriefing, expect, importSave, load, named, newGame, openEntry, openLoadGame, openPause, openThisGame, pauseScreen, playSaved, resume, test, toMission, win } from "./helpers";
 import { newCrewDocked, play } from "./scenarios";
 
 test.use({ start: "title" });
@@ -196,7 +196,7 @@ test("a campaign opens with chapter 1's briefing, milestones and guided first st
   await expect((await win(page, "chapter"))).toContainText("Keep the 2 crew safe for 3 orbits");
   const guide = page.getByRole("region", { name: "Chapter guide" });
   await expect(guide).toContainText("Take a contract");
-  await (await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }).getByRole("button", { name: "Accept" }).click();
+  await (await openEntry((await win(page, "contracts")).locator(".offer", { hasText: "Sleep study" }))).getByRole("button", { name: "Accept" }).click();
   await expect(guide).toContainText("Plan a launch");
 
   // The briefing can be read again, and stays read across a reload.

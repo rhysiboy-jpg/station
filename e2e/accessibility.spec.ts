@@ -175,10 +175,9 @@ test.describe("at the largest text size, every control can be reached", () => {
     expect(await outOfReach(page), "with the guide").toEqual([]);
     for (const id of ["chapter", "contracts", "launches", "jobs", "development", "cargo", "money"] as const) {
       const page_ = await win(page, id);
-      if (id === "contracts") await page_.locator(".offer").first().click();
+      if (id === "contracts") await page_.locator(".offer .entry-face").first().click();
       if (id === "launches") await page_.getByRole("combobox").first().selectOption({ index: 1 });
       expect(await outOfReach(page), id).toEqual([]);
-      if (id === "contracts") await page.keyboard.press("Escape");
     }
     if (await page.locator("#window").isVisible()) await page.keyboard.press("Escape");
     for (const system of ["power", "heat", "air", "water", "data", "crew", "food"]) {

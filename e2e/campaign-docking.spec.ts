@@ -11,7 +11,7 @@ import {
   TICKS_PER_ORBIT,
   type Station,
 } from "../src/sim";
-import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, importSave, load, newGame, openGroup, test, win } from "./helpers";
 import { cargoArrivingIn, cargoArrivingSoon, newCrewDocked, play, scrubbedIn } from "./scenarios";
 
 test.use({ start: "title" });
@@ -124,10 +124,10 @@ test("in a campaign, with every docking port taken: the planner warns, and a car
   await expect(popup).toContainText("No docking port is free");
   await popup.getByRole("button", { name: "Later" }).click();
 
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Food" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-ports")).toHaveText("0");
-  await expect(planner).toContainText("None will be free");
+  await expect(planner).toContainText("No docking port will be free");
 });
 
 test("in a campaign, a docked cargo ship can be sent home from its inspector", async ({ page }) => {
@@ -153,10 +153,10 @@ test("in a campaign, a crew rotation already ordered still docks, hands over, an
   await newGame(page, "Campaign");
   await closeBriefing(page);
   await page.locator('[data-speed="0"]').click();
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Crew" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Crew")).getByRole("button", { name: "More: Crew" }).click();
   await expect(planner.locator("#planner-vehicle")).toContainText(/^Crew vehicle: carries \d crew\.$/);
-  await expect(planner.getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
+  await expect((await openGroup(planner, "Crew")).getByRole("checkbox", { name: /Crew rotation/ })).toHaveCount(0);
   await planner.getByRole("button", { name: "Clear" }).click();
 
   // A rotation launch moments from arriving.
@@ -266,9 +266,9 @@ test("in a campaign, the planner never picks a vehicle the Escalation grounds, a
   const base = createCampaign(7);
   const escalating = { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), escalation: { bloc: "aster" as const, at: 0, length: 100_000, began: true } } };
   await load(page, escalating, "escalating.json");
-  const planner = (await win(page, "launches")).locator("#planner");
+  const planner = await win(page, "launches");
   // Seven lab racks: 3,500 kg, too heavy for the light cargo vehicle; the medium one is grounded.
-  for (let i = 0; i < 7; i++) await planner.getByRole("button", { name: "More: Lab rack" }).click();
+  for (let i = 0; i < 7; i++) await (await openGroup(planner, "Science and comms")).getByRole("button", { name: "More: Lab rack" }).click();
   await expect(planner.locator("#planner-vehicle")).toHaveText("Module carrier: the medium cargo vehicle is grounded by the Escalation.");
 });
 
@@ -281,7 +281,7 @@ test("in a campaign, changing a launch ends once it has lifted off", async ({ pa
   await expect(launches.locator("#planner-title")).toHaveText("Change a launch");
   await page.locator('[data-speed="1"]').click();
   await expect(launches.locator("#planner-title")).toHaveText("Plan a launch", { timeout: 15_000 });
-  await expect(launches.locator("#planner")).toContainText("That launch has lifted off: there's nothing left to change.");
+  await expect(launches).toContainText("That launch has lifted off: there's nothing left to change.");
 });
 
 test("in a campaign, the planner counts a Host contract's visitors or payload on their way against the docking ports", async ({ page }) => {
@@ -291,8 +291,8 @@ test("in a campaign, the planner counts a Host contract's visitors or payload on
   const host = contractById("beam-test");
   const offered = { ...base, campaign: { ...c, board: [{ offerId: 9, contract: host }] } };
   await load(page, play(offered, { type: "accept-contract", offerId: 9 }), "hosting.json");
-  const planner = (await win(page, "launches")).locator("#planner");
-  await planner.getByRole("button", { name: "More: Food" }).click();
+  const planner = await win(page, "launches");
+  await (await openGroup(planner, "Supplies")).getByRole("button", { name: "More: Food" }).click();
   await expect(planner.locator("#planner-ports")).toHaveText("0");
 });
 
