@@ -149,6 +149,11 @@ test.describe("music (#378)", () => {
     expect(fetched).toHaveLength(2);
   });
 
+  test("a fire brings the tense piece", async ({ page }) => {
+    await load(page, withFire(createCampaign(1), 3), "fire.json");
+    await playing(page, /^insistent$/);
+  });
+
   test("a browser that can't play the first copy of a piece gets the second", async ({ page }) => {
     await page.route(/\.ogg/, (route) => route.fulfill({ body: "not music" }));
     await page.mouse.click(5, 5);

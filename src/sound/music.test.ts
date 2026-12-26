@@ -3,16 +3,15 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createCampaign, createStation, withFire, type Station } from "../sim";
-import { ARRIVING, CALM_AFTER, conductor, CRISIS_AFTER, HUSHED, inCrisis, LASTS, PAUSED, PIECES, QUIET, type Piece, type PieceId, type Scene } from "./music";
+import { ARRIVING, CALM_AFTER, conductor, CRISIS_AFTER, HUSHED, inCrisis, LASTS, PAUSED, PIECES, QUIET, type PieceId, type Scene } from "./music";
 
 const title: Scene = { at: "title", paused: false, crisis: false };
 const play: Scene = { ...title, at: "play" };
 const trouble: Scene = { ...play, crisis: true };
-const withCrisis: Partial<Record<PieceId, Piece>> = { ...PIECES, oasis: { for: "crisis", level: 1 } };
 
 /** Listens a second at a time, each piece starting as soon as it's asked for; gives what changed and when. */
-function listen(scenes: (at: number) => Scene, seconds: number, { pieces = PIECES as Partial<Record<PieceId, Piece>>, random = Math.random, gone = [] as PieceId[] } = {}) {
-  const leads = conductor(random, pieces);
+function listen(scenes: (at: number) => Scene, seconds: number, { gone = [] as PieceId[] } = {}) {
+  const leads = conductor(Math.random);
   for (const id of gone) leads.missing(id);
   const heard: { at: number; piece: PieceId | null }[] = [];
   let playing: PieceId | null = null;
@@ -71,30 +70,28 @@ describe("music at the title and in play", () => {
 
 describe("music in a crisis", () => {
   it("changes once trouble has lasted, goes on without quiet, and eases after half a minute of calm", () => {
-    const heard = listen((at) => (at >= 100 && at < 1000 ? trouble : play), 1300, { pieces: withCrisis });
+    const heard = listen((at) => (at >= 100 && at < 1000 ? trouble : play), 1300);
     const during = heard.filter((h) => h.at >= 100 && h.at < 1000 + CALM_AFTER);
-    expect(during[0]).toEqual({ at: 100 + CRISIS_AFTER, piece: "oasis" });
-    expect(during.every((h) => h.piece === "oasis")).toBe(true);
+    expect(during[0]).toEqual({ at: 100 + CRISIS_AFTER, piece: "insistent" });
+    expect(during.every((h) => h.piece === "insistent")).toBe(true);
     const calm = heard.filter((h) => h.at >= 1000);
     expect(calm[0]).toEqual({ at: 1000 + CALM_AFTER, piece: null });
     expect(calm[1]!.at).toBe(1000 + CALM_AFTER + QUIET);
   });
 
   it("isn't changed by a moment's trouble, nor ended by a moment's calm", () => {
-    expect(listen((at) => (at % 50 === 0 ? trouble : play), 150, { pieces: withCrisis }).some((h) => h.piece === "oasis")).toBe(false);
-    const heard = listen((at) => (at % 50 < CALM_AFTER - 1 ? play : trouble), 600, { pieces: withCrisis }).filter((h) => h.at > 60);
+    expect(listen((at) => (at % 50 === 0 ? trouble : play), 150).some((h) => h.piece === "insistent")).toBe(false);
+    const heard = listen((at) => (at % 50 < CALM_AFTER - 1 ? play : trouble), 600).filter((h) => h.at > 60);
     expect(heard).toEqual([]);
   });
 
-  it("with no piece of its own, or one that can't be had, hushes the calm music", () => {
-    for (const leads of [conductor(() => 0), conductor(() => 0, withCrisis)]) {
-      leads.missing("oasis");
-      expect(leads.cue(0, trouble).loud).toBe(1);
-      const cue = leads.cue(ARRIVING, trouble);
-      expect(cue).toEqual({ piece: "grassland", loud: HUSHED });
-      expect(leads.cue(ARRIVING + 1, play).loud).toBe(HUSHED);
-      expect(leads.cue(ARRIVING + 1 + CALM_AFTER, play)).toEqual({ piece: "grassland", loud: 1 });
-    }
+  it("hushes the calm music if its own piece can't be had", () => {
+    const leads = conductor(() => 0);
+    leads.missing("insistent");
+    expect(leads.cue(0, trouble).loud).toBe(1);
+    expect(leads.cue(ARRIVING, trouble)).toEqual({ piece: "grassland", loud: HUSHED });
+    expect(leads.cue(ARRIVING + 1, play).loud).toBe(HUSHED);
+    expect(leads.cue(ARRIVING + 1 + CALM_AFTER, play)).toEqual({ piece: "grassland", loud: 1 });
   });
 
   it("is a fire, a leak the crew know of or a module in red, and never a leak they don't", () => {

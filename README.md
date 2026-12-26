@@ -51,6 +51,6 @@ Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. C
 
 Earth behind the station in the Illustrated look is NASA's Blue Marble and Black Marble imagery (public domain). Its clouds are Solar System Scope's 8K cloud map ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via Wikimedia Commons), made greyscale, compressed and, for Low Earth detail, halved in size. The stars beyond it are the Yale Bright Star Catalogue's. Its sources are listed in [src/assets/earth](src/assets/earth/README.md).
 
-The music is from [Indie Meditations](https://yannz41.itch.io/indie-meditations-free-music-pack) by YannZ ([yannz.itch.io](https://yannz.itch.io), [Spotify](https://open.spotify.com/intl-it/artist/76CUcHd0t0XViSm9YBbHBw)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), faded and evened in loudness. Its pieces are listed in [src/assets/music](src/assets/music/README.md).
+The music is from [Indie Meditations](https://yannz41.itch.io/indie-meditations-free-music-pack) by YannZ ([yannz.itch.io](https://yannz.itch.io), [Spotify](https://open.spotify.com/intl-it/artist/76CUcHd0t0XViSm9YBbHBw)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), faded and evened in loudness, and in a crisis [Insistent](https://opengameart.org/content/insistent-background-loop) by yd (CC0). The pieces are listed in [src/assets/music](src/assets/music/README.md).
 
 The logo and the menus are lettered in [Chakra Petch](src/assets/fonts/README.md), under the [SIL Open Font License](src/assets/fonts/OFL.txt).

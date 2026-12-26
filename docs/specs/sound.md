@@ -1,6 +1,6 @@
 # Sound and music
 
-_Status: built except a piece for a crisis ([issue #367](https://github.com/rhysiboy-jpg/station/issues/367)), as tickets #374 to #378. From the sound design session (2026-12-26). Vocabulary follows GLOSSARY.md._
+_Status: built ([issue #367](https://github.com/rhysiboy-jpg/station/issues/367)), as tickets #374 to #378. From the sound design session (2026-12-26). Vocabulary follows GLOSSARY.md._
 
 ## Problem Statement
 
@@ -89,4 +89,4 @@ Good tests check what would be heard and when, not how it's made.
 
 - On the real station fans and pumps never stop, and [a change in the noise can mean a fault or a leak](https://www.smithsonianmag.com/ask-astronaut/ask-astronaut-it-quiet-onboard-space-station-180958932/). That is where the telling hum comes from.
 - Twenty samples were made for the session. Chosen: warm and gentle music (B), fans and pumps (B), chimes (A) and mechanical buttons (A). [The script that made them](sound/samples.py) holds the exact sounds agreed; its music is only a sketch of the mood.
-- To hear first: [Indie Meditations](https://opengameart.org/content/indie-meditations-free-music-pack) and [Gentle Exploration](https://ppeak.itch.io/gentle-exploration), both listed as CC BY 4.0. The user chose five pieces of Indie Meditations: the royal palace for the title, and the grassland, the desert, the oasis and the volcanic ascent for play. None of those heard suits a crisis. [Their licence](../../src/assets/music/README.md) has been read.
+- To hear first: [Indie Meditations](https://opengameart.org/content/indie-meditations-free-music-pack) and [Gentle Exploration](https://ppeak.itch.io/gentle-exploration), both listed as CC BY 4.0. The user chose five pieces of Indie Meditations: the royal palace for the title, and the grassland, the desert, the oasis and the volcanic ascent for play. For a crisis they chose Insistent by yd, listed as CC0. [The licences](../../src/assets/music/README.md) are noted with the pieces.

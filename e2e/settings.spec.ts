@@ -55,7 +55,7 @@ test("the keyboard alone changes a setting", async ({ page }) => {
 test("the credits name every maker, with the licence", async ({ page }) => {
   await title(page).getByRole("button", { name: "Credits" }).click();
   const credits = creditsScreen(page);
-  for (const maker of ["NASA", "Solar System Scope", "Yale Bright Star Catalogue", "YannZ", "The Chakra Petch Project Authors", "PixiJS and Three.js"]) await expect(credits).toContainText(maker);
+  for (const maker of ["NASA", "Solar System Scope", "Yale Bright Star Catalogue", "YannZ", "Insistent by yd", "The Chakra Petch Project Authors", "PixiJS and Three.js"]) await expect(credits).toContainText(maker);
   const licences = credits.getByRole("link", { name: "CC BY 4.0" });
   await expect(licences).toHaveCount(2);
   for (const licence of await licences.all()) await expect(licence).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
