@@ -351,17 +351,22 @@ The 100-module station at 10×, 1440×900, drawn in software in the container (`
 | middle | 266, 274 | 311, 276 | 283 |
 | near | 253, 258 | 283, 266 | 271 |
 
-**On battery it isn't settled.** The same runs in "Balanced", battery 62 to 54%, in the order now, old, new, old, new. Paused, everything held 60 fps. At 10×:
+**On battery it's as fast too, unless the laptop slows its processor down. Then both looks miss frames, the new one a little more.** The same laptop on 26 December, "Balanced", battery 78 to 72%: the game as it is now (5c1cc62) and the old look (9eb83e8), six runs in the order now, old, old, now, now, old, with the processor's speed read every 5 seconds. Partway through, the processor slowed down: from the fourth run on it sat at about 36% of its base speed while the game was being built, before anything was drawn, against 57 to 72% in the first three, and building took about twice as long. So compare runs in the same state. Paused, everything held 60 fps. Illustrated at 10×:
 
-| Battery, 10× | Now | Old look | New look |
-|---|---|---|---|
-| Illustrated far, fps | 60 | 60, 60 | 45, 46 |
-| Illustrated middle, fps | 59 | 60, 60 | 38, 38 |
-| Illustrated near, fps | 60 | 60, 60 | 43, 40 |
-| Illustrated middle, page script | 658 ms/s | 663, 655 ms/s | 886, 870 ms/s |
-| Schematic middle, page script | 282 ms/s | 365, 249 ms/s | 381, 380 ms/s |
+| | Usual speed: now | Usual speed: old look | Slowed down: now | Slowed down: old look |
+|---|---|---|---|---|
+| Runs | 1 | 2 | 2 | 1 |
+| Processor, average over each run | 56% | 56%, 55% | 46%, 44% | 45% |
+| far, fps | 60 | 60, 60 | 46, 45 | 54 |
+| middle, fps | 59 | 59, 60 | 38, 39 | 42 |
+| near, fps | 60 | 60, 60 | 43, 44 | 47 |
+| far, page script | 557 ms/s | 579, 523 ms/s | 811, 799 ms/s | 824 ms/s |
+| middle, page script | 635 ms/s | 685, 716 ms/s | 891, 898 ms/s | 952 ms/s |
+| near, page script | 676 ms/s | 629, 632 ms/s | 924, 917 ms/s | 928 ms/s |
 
-The game as it is now has the new look and held 59 to 60 fps, but in one run only, and the first. The new look's own commit missed frames in both of its runs. The laptop was slower for at least some of that: the schematic took about half as long again in the second new run as in the old one just before it, and plugged in the two differ by only a few per cent. Slow spells like that have come up before (see #273). But the schematic was as slow in the first old run, which still held 60, so the spells may not be all of it. It needs the game as it is now and the old look taking turns on battery.
+An earlier set on 25 December (battery 62 to 54%) fits. The game as it is now held 59 to 60 fps at a processor average of 57%. The commit that brought in the new look (5c27ba7) ran at 38 to 46 fps in both its runs, at 50 and 45%, the second with the same slow build, while the old look's two runs held 60 at 52 and 56%. What sets the slowing off isn't known (see also #273). It's the 100-module station at 10×, the hardest case there is.
+
+The page's own work hasn't grown: old and now taking turns in the container, three runs each at 10× on a 480×300 page, took 119 and 115 ms/s of script in the schematic, and 144 and 138 in the Illustrated look. The new look does put more on the screen (1,833 display objects against 1,433 at middle), which fits it missing a few more frames when the processor is slow. The largest single piece of that work in the Illustrated look is working out the heat flows again on the page every tick, to light the equipment: about a fifth.
 
 ## #349: Camera mode on the 100-module station
 
