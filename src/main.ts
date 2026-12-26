@@ -59,6 +59,7 @@ import { bindSystems } from "./ui/systems";
 import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
 import { EARTH_DETAIL, HINTS, isOn, LOOK, MOTION, NAMES, PAUSE_FOR_DECISIONS, settingNow, TEXT_SIZE } from "./ui/settings";
 import type { Looking } from "./sound/heard";
+import { inCrisis } from "./sound/music";
 import { bindSound } from "./ui/sound";
 import { bindSettings } from "./ui/settingsScreen";
 import { bindPauseScreens } from "./ui/pauseScreens";
@@ -1398,10 +1399,13 @@ const banners = createBanners({
   earlierPoints: pointsNow,
   goBack,
 });
-const sound = bindSound((muted) => {
-  settings();
-  say(muted ? "Sound off. M turns it on again." : "Sound on.");
-});
+const sound = bindSound(
+  (muted) => {
+    settings();
+    say(muted ? "Sound off. M turns it on again." : "Sound on.");
+  },
+  () => ({ at: menus.atTitle() ? "title" : cameraMode.isOpen() ? "camera" : "play", paused: time.speed() === 0 || menus.showing() !== null, crisis: inCrisis(station) }),
+);
 /** What the player hears the rooms of (#376): the cells on screen, and how close. Null while no time passes, or something covers the station. */
 function looking(): Looking | null {
   if (menus.showing() !== null || cameraMode.isOpen() || time.speed() === 0 || station.abandoned) return null;

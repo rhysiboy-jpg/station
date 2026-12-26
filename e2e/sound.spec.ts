@@ -130,3 +130,43 @@ for (const slow of [false, true]) {
     await expect(heard(page)).toHaveAttribute("data-heard", "dock", { timeout: 20_000 });
   });
 }
+
+test.describe("music (#378)", () => {
+  test.use({ start: "title" });
+  const playing = (page: Parameters<typeof load>[0], piece: RegExp) => expect(page.locator("body")).toHaveAttribute("data-music", piece, { timeout: 40_000 });
+  const inPlay = /^(grassland|desert|oasis|volcanic-ascent)$/;
+
+  test("plays at the title once the player has clicked, then another in play, and is fetched only then", async ({ page }) => {
+    const fetched: string[] = [];
+    page.on("request", (r) => /\.(ogg|mp3)/.test(r.url()) && fetched.push(r.url()));
+    await page.waitForTimeout(1500);
+    expect(fetched).toEqual([]);
+    await page.mouse.click(5, 5);
+    await playing(page, /^royal-palace$/);
+    expect(fetched).toHaveLength(1);
+    await newGame(page, "Sandbox");
+    await playing(page, inPlay);
+    expect(fetched).toHaveLength(2);
+  });
+
+  test("a browser that can't play the first copy of a piece gets the second", async ({ page }) => {
+    await page.route(/\.ogg/, (route) => route.fulfill({ body: "not music" }));
+    await page.mouse.click(5, 5);
+    await playing(page, /^royal-palace$/);
+  });
+
+  test("music that can't be fetched does no harm", async ({ page }) => {
+    let refused = 0;
+    await page.route(/\.(ogg|mp3)/, (route) => {
+      refused++;
+      return route.abort();
+    });
+    await page.mouse.click(5, 5);
+    await expect.poll(() => refused, { timeout: 20_000 }).toBe(2);
+    await newGame(page, "Sandbox");
+    await page.getByRole("button", { name: /^Habitat/ }).click();
+    await clickCell(page, 0, 2);
+    await expect(heard(page)).toHaveAttribute("data-heard", "clunk");
+    await expect(heard(page)).not.toHaveAttribute("data-music", /./);
+  });
+});
