@@ -2,7 +2,7 @@
 // may have none at all: the game plays on either way, and says nothing.
 import { GROUP, SILENT, type Group, type Hum, type Play } from "./heard";
 import type { Made } from "./make.worker";
-import { LOOPS, ONCE, RATE, type Loop, type Once, type SoundName } from "./make";
+import { LOOPS, RATE, type Loop, type Once, type SoundName } from "./make";
 
 export interface Player {
   /** The player clicked or pressed something, so sound may start. */
@@ -15,8 +15,6 @@ export interface Player {
 /** How long a change of volume, and of the hum, takes to settle, in seconds. */
 const SETTLE = 0.05;
 const HUM_SETTLE = 0.4;
-/** Buttons are made first; the other sounds heard once this long after, in milliseconds, unless one is needed sooner. */
-const REST_AFTER = 5000;
 /** A sound that was still being made is played late by this much at most, in seconds. */
 const LATE = 1;
 
@@ -106,8 +104,8 @@ export function player(): Player {
       if (at !== undefined && context.currentTime - at < LATE) sounds(name as Once, buffer, at);
       if ((LOOPS as readonly SoundName[]).includes(name)) apply();
     };
+    // Buttons are ready before they're pressed. Any other sound is made the first time it's needed, in a fraction of a second.
     need(["click", "clunk", "refused"]);
-    setTimeout(() => need(ONCE), REST_AFTER);
   }
 
   return {

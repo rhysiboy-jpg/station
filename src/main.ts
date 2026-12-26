@@ -1119,7 +1119,7 @@ async function start(): Promise<void> {
   const app = new Application();
   // The names on the station are drawn once, so their lettering is ready first (#373); if it won't come, the next font does.
   const lettering = Promise.all([500, 700].map((weight) => document.fonts.load(`${weight} 12px "Chakra Petch"`))).catch(() => []);
-  await Promise.race([lettering, new Promise((done) => setTimeout(done, 1000))]);
+  const letteringOrLate = Promise.race([lettering, new Promise((done) => setTimeout(done, 1000))]);
   await app.init({
     resizeTo: host,
     background: palette.background,
@@ -1127,6 +1127,7 @@ async function start(): Promise<void> {
     autoDensity: true,
     resolution: window.devicePixelRatio || 1,
   });
+  await letteringOrLate;
   host.appendChild(app.canvas);
   // Pixi draws the scene every frame by itself. The ticker below draws it only when it has changed (#317).
   app.ticker.remove(app.render, app);

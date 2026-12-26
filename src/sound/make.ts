@@ -23,7 +23,13 @@ const LOUDNESS: Record<SoundName, number> = {
 const TAU = 2 * Math.PI;
 const samples = (seconds: number): number => Math.round(seconds * RATE);
 /** A sound worked out moment by moment. */
-const over = (seconds: number, at: (t: number) => number): Float64Array => Float64Array.from({ length: samples(seconds) }, (_, i) => at(i / RATE));
+const over = (seconds: number, at: (t: number) => number): Float64Array => filled(samples(seconds), (i) => at(i / RATE));
+/** Numbers worked out one by one. A plain loop: there are millions, and the array's own ways to do it take several times as long. */
+function filled(length: number, at: (i: number) => number): Float64Array {
+  const all = new Float64Array(length);
+  for (let i = 0; i < length; i++) all[i] = at(i);
+  return all;
+}
 
 /** The same noise every time. */
 function noise(seed: number): () => number {
@@ -38,12 +44,22 @@ function noise(seed: number): () => number {
   return () => even() * 2 - 1;
 }
 
-/** Each length's turns, worked out once. */
+/** Each length's turns, worked out once: for each half length the transform goes through, that many side by side. */
 const turns = new Map<number, [Float64Array, Float64Array]>();
 function turnsFor(n: number): [Float64Array, Float64Array] {
   let found = turns.get(n);
   if (!found) {
-    found = [Float64Array.from({ length: n / 2 }, (_, k) => Math.cos((TAU * k) / n)), Float64Array.from({ length: n / 2 }, (_, k) => -Math.sin((TAU * k) / n))];
+    const [cos, sin] = [new Float64Array(n), new Float64Array(n)];
+    for (let k = 0; k < n / 2; k++) {
+      cos[n / 2 + k] = Math.cos((TAU * k) / n);
+      sin[n / 2 + k] = -Math.sin((TAU * k) / n);
+    }
+    // A shorter one's turns are every other one of the next.
+    for (let i = n / 2 - 1; i > 0; i--) {
+      cos[i] = cos[i * 2]!;
+      sin[i] = sin[i * 2]!;
+    }
+    found = [cos, sin];
     turns.set(n, found);
   }
   return found;
@@ -67,11 +83,10 @@ function transform(re: Float64Array, im: Float64Array, back = false): void {
   }
   const [cos, sin] = turnsFor(n);
   for (let half = 1; half < n; half *= 2) {
-    const step = n / (half * 2);
     for (let start = 0; start < n; start += half * 2) {
       for (let k = 0; k < half; k++) {
-        const c = cos[k * step]!;
-        const s = back ? -sin[k * step]! : sin[k * step]!;
+        const c = cos[half + k]!;
+        const s = back ? -sin[half + k]! : sin[half + k]!;
         const i = start + k;
         const j = i + half;
         const x = re[j]! * c - im[j]! * s;
@@ -92,31 +107,59 @@ function transform(re: Float64Array, im: Float64Array, back = false): void {
 }
 
 const powerOfTwo = (n: number): number => 2 ** Math.ceil(Math.log2(n));
-const average = (x: Float64Array): number => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length);
+const power = (x: Float64Array): number => {
+  let sum = 0;
+  for (let i = 0; i < x.length; i++) sum += x[i]! * x[i]!;
+  return sum;
+};
+const average = (x: Float64Array): number => Math.sqrt(power(x) / x.length);
 
-/** Noise between two pitches. A power of two long, it joins up end to end, so it can go on for ever. */
+/**
+ * Two noises between two pitches, one for each side. Powers of two long, they join up end to end, so they can go on for ever.
+ * Both are plain numbers, so one transform does for the two of them.
+ */
+function bands(random: () => number, length: number, low: number, high: number, slope = 0): [Float64Array, Float64Array] {
+  const n = powerOfTwo(length);
+  const re = filled(n, random);
+  const im = filled(n, random);
+  shape(re, im, low, high, slope);
+  return [steady(re, length), steady(im, length)];
+}
+
+/** One noise between two pitches. */
 function band(random: () => number, length: number, low: number, high: number, slope = 0): Float64Array {
   const n = powerOfTwo(length);
-  const re = Float64Array.from({ length: n }, random);
-  const im = new Float64Array(n);
+  const re = filled(n, random);
+  shape(re, new Float64Array(n), low, high, slope);
+  return steady(re, length);
+}
+
+/** Keeps what's between two pitches, in each of two sounds. */
+function shape(re: Float64Array, im: Float64Array, low: number, high: number, slope: number): void {
+  const n = re.length;
   transform(re, im);
   const edge = 3 / 0.35;
+  const [from, to] = [Math.log2(low), Math.log2(high)];
   for (let i = 0; i <= n / 2; i++) {
     const f = (i * RATE) / n + 1e-9;
     const octave = Math.log2(f);
-    const gain = (1 / (1 + Math.exp(-(octave - Math.log2(low)) * edge))) * (1 / (1 + Math.exp((octave - Math.log2(high)) * edge))) * (f / 200) ** slope;
+    const gain = (1 / (1 + Math.exp(-(octave - from) * edge))) * (1 / (1 + Math.exp((octave - to) * edge))) * (slope ? (f / 200) ** slope : 1);
     re[i] = re[i]! * gain;
     im[i] = im[i]! * gain;
-    // Its mirror, for a sound made of ordinary numbers.
     if (i > 0 && i < n / 2) {
-      re[n - i] = re[i]!;
-      im[n - i] = -im[i]!;
+      re[n - i] = re[n - i]! * gain;
+      im[n - i] = im[n - i]! * gain;
     }
   }
   transform(re, im, true);
-  const cut = re.slice(0, length);
+}
+
+/** This much of a sound, at an average loudness of one. */
+function steady(sound: Float64Array, length: number): Float64Array {
+  const cut = sound.slice(0, length);
   const loud = average(cut);
-  return cut.map((v) => v / loud);
+  for (let i = 0; i < length; i++) cut[i]! /= loud;
+  return cut;
 }
 
 /** Adds one sound to another from a moment on. */
@@ -129,28 +172,27 @@ function put(into: Float64Array, sound: Float64Array, at: number, gain = 1): voi
 function room(random: () => number, dry: Float64Array, seconds: number, wet: number, low: number, high: number): [Float64Array, Float64Array] {
   const tail = samples(seconds);
   const n = powerOfTwo(dry.length + tail);
-  const side = (): Float64Array => {
-    const echo = band(random, tail, low, high).map((v, i) => v * Math.exp((-i / RATE / seconds) * 5));
-    const power = Math.sqrt(echo.reduce((sum, v) => sum + v * v, 0));
-    // Both are real, so one transform does for the two of them.
-    const [re, im] = [new Float64Array(n), new Float64Array(n)];
-    re.set(dry);
-    im.set(echo.map((v) => v / power));
-    transform(re, im);
-    const [outRe, outIm] = [new Float64Array(n), new Float64Array(n)];
-    for (let i = 0; i < n; i++) {
-      const j = (n - i) % n;
-      const ar = (re[i]! + re[j]!) / 2;
-      const ai = (im[i]! - im[j]!) / 2;
-      const br = (im[i]! + im[j]!) / 2;
-      const bi = (re[j]! - re[i]!) / 2;
-      outRe[i] = ar * br - ai * bi;
-      outIm[i] = ar * bi + ai * br;
-    }
-    transform(outRe, outIm, true);
-    return outRe.slice(0, dry.length + tail).map((v, i) => v * wet + (dry[i] ?? 0) * (1 - wet / 2));
-  };
-  return [side(), side()];
+  const echoes = bands(random, tail, low, high).map((side) => {
+    const echo = filled(tail, (i) => side[i]! * Math.exp((-i / RATE / seconds) * 5));
+    const strength = Math.sqrt(power(echo));
+    return filled(tail, (i) => echo[i]! / strength);
+  });
+  const [soundRe, soundIm] = [new Float64Array(n), new Float64Array(n)];
+  soundRe.set(dry);
+  transform(soundRe, soundIm);
+  // The left echo and the right go through together.
+  const [re, im] = [new Float64Array(n), new Float64Array(n)];
+  re.set(echoes[0]!);
+  im.set(echoes[1]!);
+  transform(re, im);
+  for (let i = 0; i < n; i++) {
+    const [a, b, c, d] = [soundRe[i]!, soundIm[i]!, re[i]!, im[i]!];
+    re[i] = a * c - b * d;
+    im[i] = a * d + b * c;
+  }
+  transform(re, im, true);
+  const heard = (side: Float64Array): Float64Array => filled(dry.length + tail, (i) => side[i]! * wet + (i < dry.length ? dry[i]! * (1 - wet / 2) : 0));
+  return [heard(re), heard(im)];
 }
 
 const swell = (t: number, rise: number, fall: number): number => Math.min(t / rise, 1) * Math.exp(-Math.max(t - rise, 0) / fall);
@@ -233,8 +275,8 @@ const turning = (pitch: number, i: number): number => Math.sin((TAU * fits(pitch
 
 function loop(random: () => number, name: Loop): [Float64Array, Float64Array] {
   const both = (at: (i: number, noise: number) => number, low: number, high: number, slope = 0): [Float64Array, Float64Array] => {
-    const [a, b] = [band(random, LOOP, low, high, slope), band(random, LOOP, low, high, slope)];
-    return [a.map((v, i) => at(i, v * 0.8 + b[i]! * 0.2)), b.map((v, i) => at(i, v * 0.8 + a[i]! * 0.2))];
+    const [a, b] = bands(random, LOOP, low, high, slope);
+    return [filled(LOOP, (i) => at(i, a[i]! * 0.8 + b[i]! * 0.2)), filled(LOOP, (i) => at(i, b[i]! * 0.8 + a[i]! * 0.2))];
   };
   switch (name) {
     case "fans":
@@ -284,5 +326,11 @@ export function make(name: SoundName): Wave {
   const gain = LOUDNESS[name] / loudest;
   // One heard once ends in quiet, so it never stops with a tick.
   const last = goesOn ? 0 : samples(0.01);
-  return wave.map((side) => Float32Array.from(side, (v, i) => v * gain * (last ? Math.min(1, (side.length - 1 - i) / last) : 1))) as Wave;
+  const finished = (side: Float64Array): Wave[0] => {
+    const out = new Float32Array(side.length);
+    for (let i = 0; i < side.length; i++) out[i] = side[i]! * gain * (last ? Math.min(1, (side.length - 1 - i) / last) : 1);
+    return out;
+  };
+  const left = finished(wave[0]);
+  return [left, wave[1] === wave[0] ? left : finished(wave[1])];
 }
