@@ -1,6 +1,6 @@
 # Sound and music
 
-_Status: built except the music ([issue #367](https://github.com/rhysiboy-jpg/station/issues/367)), as tickets #374 to #378. From the sound design session (2026-12-26). Vocabulary follows GLOSSARY.md._
+_Status: built ([issue #367](https://github.com/rhysiboy-jpg/station/issues/367)), as tickets #374 to #378. From the sound design session (2026-12-26). Vocabulary follows GLOSSARY.md._
 
 ## Problem Statement
 
@@ -61,7 +61,7 @@ The player hears the **Station** from inside: the hum of its fans and pumps clos
 - **What's heard about trouble follows what's shown**: an undiscovered leak makes no sound.
 - **Alarms** follow what the game already does. Danger: a fire starting, which pauses. Warning: new damage or a leak, which slows to 1×. Notice: an arrival, a contract met or failed. The most serious wins, and the same one waits about 5 seconds before it can play again. Real time decides, not game time.
 - **A strike's thud** comes just before its warning. A danger or warning chime lowers the music for a moment.
-- **Music**: about six pieces of 3 to 5 minutes, one for the title, four for play and one for a crisis, with 1 to 2 minutes of quiet between. The same piece never plays twice running. A crisis is a **Fire**, a known leak or a module in red; its music comes in slowly, and leaves once things have been calm for about half a minute.
+- **Music**: about six pieces, each about 3 minutes as played, one for the title, four for play and one for a crisis, with 1 to 2 minutes of quiet between. The same piece never plays twice running. A crisis is a **Fire**, a known leak or a module in red; its music comes in slowly, and leaves once things have been calm for about half a minute.
 - **Where music comes from**: finished pieces by a real composer. Each licence must allow use in a game that's sold and allow editing, is checked for automatic copyright claims, and is kept with the game. The user chooses from a shortlist. Original music may replace it before Steam.
 - **Loading**: music is fetched a piece at a time once the game is open and playing. If one can't be fetched, the game carries on without it and says nothing.
 - **Settings** gain a Sound group: Everything 80%, Music 60%, Station 60%, Alarms and buttons 80%, and Silent in the background, on. A volume change is heard at once.
@@ -89,4 +89,4 @@ Good tests check what would be heard and when, not how it's made.
 
 - On the real station fans and pumps never stop, and [a change in the noise can mean a fault or a leak](https://www.smithsonianmag.com/ask-astronaut/ask-astronaut-it-quiet-onboard-space-station-180958932/). That is where the telling hum comes from.
 - Twenty samples were made for the session. Chosen: warm and gentle music (B), fans and pumps (B), chimes (A) and mechanical buttons (A). [The script that made them](sound/samples.py) holds the exact sounds agreed; its music is only a sketch of the mood.
-- To hear first: [Indie Meditations](https://opengameart.org/content/indie-meditations-free-music-pack) and [Gentle Exploration](https://ppeak.itch.io/gentle-exploration), both listed as CC BY 4.0. Neither has been listened to, nor its licence file read.
+- To hear first: [Indie Meditations](https://opengameart.org/content/indie-meditations-free-music-pack) and [Gentle Exploration](https://ppeak.itch.io/gentle-exploration), both listed as CC BY 4.0. The user chose five pieces of Indie Meditations: the royal palace for the title, and the grassland, the desert, the oasis and the volcanic ascent for play. For a crisis they chose Insistent by yd, listed as CC0. [The licences](../../src/assets/music/README.md) are noted with the pieces.

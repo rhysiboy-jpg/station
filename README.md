@@ -42,7 +42,7 @@ The benchmark's stations and its recorded results are in [`bench/`](bench/baseli
 - `src/ui/`: HTML panels (status, alerts, inspector, challenge); the screens over the game, from the Title screen on (`screens.ts` decides which shows and where Back goes, `menus.ts` puts it on the page, styled by `src/screens.css`); and saves: the saved games kept in the browser (`savedGames.ts`), and files exported and imported (`saves.ts`).
 - `bench/`: the performance benchmark, its stations and [results](bench/baseline.md).
 - `e2e/`: browser tests (Playwright), one file per area, run in CI after the unit tests. Each test chooses its start with `test.use` (see `e2e/helpers.ts`) and its game state by name from `e2e/scenarios.ts`; the way through the screens is in `e2e/screens.ts`, for the benchmark too.
-- `src/sound/`: what's heard. `heard.ts` decides from the station before and after, the view and the settings; `make.ts` makes each sound in code, on a thread of its own; `player.ts` plays them. `ui/sound.ts` ties it to the page.
+- `src/sound/`: what's heard. `heard.ts` decides from the station before and after, the view and the settings; `make.ts` makes each sound in code, on a thread of its own; `player.ts` plays them. `music.ts` decides which piece of music plays and how loud, and `jukebox.ts` fetches and plays it. `ui/sound.ts` ties it to the page.
 - `src/main.ts`: owns the current station and what the player is doing (tool, selection, overlay), draws each frame and applies every command. The fixed-tick loop runs on a Web Worker (`ui/sim.worker.ts`, with the clock itself in `ui/simCore.ts`), which hands the station back as ticks run; `ui/simThread.ts` falls back to running it on the page. The camera (`ui/camera.ts`) and speed, pause and Skip to next (`ui/timeControls.ts`) are its own modules. Panels, banners, keyboard shortcuts and saves live in `src/ui/`, one file per campaign window. The UI asks the sim for every number and rule; `ui/simRules.test.ts` stops it restating them.
 
 Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. CI runs on every pull request.
@@ -50,5 +50,7 @@ Pushes to `main` deploy to GitHub Pages through `.github/workflows/pages.yml`. C
 ## Credits
 
 Earth behind the station in the Illustrated look is NASA's Blue Marble and Black Marble imagery (public domain). Its clouds are Solar System Scope's 8K cloud map ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), via Wikimedia Commons), made greyscale, compressed and, for Low Earth detail, halved in size. The stars beyond it are the Yale Bright Star Catalogue's. Its sources are listed in [src/assets/earth](src/assets/earth/README.md).
+
+The music is from [Indie Meditations](https://yannz41.itch.io/indie-meditations-free-music-pack) by YannZ ([yannz.itch.io](https://yannz.itch.io), [Spotify](https://open.spotify.com/intl-it/artist/76CUcHd0t0XViSm9YBbHBw)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), faded and evened in loudness, and in a crisis [Insistent](https://opengameart.org/content/insistent-background-loop) by yd (CC0). The pieces are listed in [src/assets/music](src/assets/music/README.md).
 
 The logo and the menus are lettered in [Chakra Petch](src/assets/fonts/README.md), under the [SIL Open Font License](src/assets/fonts/OFL.txt).

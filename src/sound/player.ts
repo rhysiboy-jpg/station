@@ -1,8 +1,10 @@
 // Plays what heard.ts decides (#374), through the browser. Browsers allow no sound before the first click or key, and
 // may have none at all: the game plays on either way, and says nothing.
 import { GROUP, SILENT, type Group, type Hum, type Play } from "./heard";
+import { jukebox } from "./jukebox";
 import type { Made } from "./make.worker";
 import { LOOPS, RATE, type Loop, type Once, type SoundName } from "./make";
+import type { Scene } from "./music";
 
 export interface Player {
   /** The player clicked or pressed something, so sound may start. */
@@ -23,12 +25,18 @@ const AHEAD: readonly Once[] = ["danger", "warning", "strike", "notice", "dock"]
 const AHEAD_EVERY = 3000;
 /** A sound that was still being made is played late by this much at most, in seconds: an alarm is better late than lost. */
 const LATE = 3;
+/** An alarm lowers the music to this much for this long, in seconds, so it's heard. */
+const UNDER = 0.35;
+const UNDER_FOR = 2.5;
 
-export function player(): Player {
+/** `scene` says what the player is doing, for the music. */
+export function player(scene: () => Scene): Player {
   const made = new Map<SoundName, AudioBuffer>();
   let context: AudioContext | null = null;
   const groups = new Map<Group, GainNode>();
   const voices = new Map<Loop, GainNode>();
+  /** What an alarm lowers: the music alone. */
+  let under: GainNode | null = null;
   let wanted: Record<Group, number> = { music: 0, station: 0, signals: 0 };
   let humming: Hum = SILENT;
   let tried = false;
@@ -51,7 +59,13 @@ export function player(): Player {
     const source = context.createBufferSource();
     source.buffer = buffer;
     source.connect(groups.get(group)!);
-    source.start(Math.max(at, context.currentTime));
+    const from = Math.max(at, context.currentTime);
+    source.start(from);
+    if (under && (sound === "danger" || sound === "warning")) {
+      under.gain.cancelScheduledValues(context.currentTime);
+      under.gain.setTargetAtTime(UNDER, from, 0.1);
+      under.gain.setTargetAtTime(1, from + UNDER_FOR, 0.6);
+    }
     // The last one heard, for the browser tests.
     document.body.dataset.heard = sound;
   }
@@ -100,6 +114,9 @@ export function player(): Player {
       node.connect(limit);
       groups.set(group, node);
     }
+    under = context.createGain();
+    under.connect(groups.get("music")!);
+    jukebox(context, under, scene, () => wanted.music > 0);
     maker = new Worker(new URL("./make.worker.ts", import.meta.url), { type: "module" });
     maker.onmessage = ({ data: { name, wave } }: MessageEvent<Made>) => {
       if (!context) return;

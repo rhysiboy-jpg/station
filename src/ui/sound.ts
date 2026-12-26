@@ -4,6 +4,7 @@ import type { Command, Station } from "../sim";
 import { ear, gains, heardBetween, heardSoon, humOf, SILENT, type Group, type Looking } from "../sound/heard";
 import { player } from "../sound/player";
 import type { Once } from "../sound/make";
+import type { Scene } from "../sound/music";
 import { choose, isOn, MUTE, QUIET_AWAY, settingNow, VOLUMES } from "./settings";
 
 export interface Sound {
@@ -27,10 +28,10 @@ const HUM_EVERY = 150;
 const typing = (at: EventTarget | null): boolean =>
   at instanceof HTMLTextAreaElement || at instanceof HTMLSelectElement || (at instanceof HTMLInputElement && !["radio", "checkbox", "button", "range"].includes(at.type));
 
-/** `muted` runs when M or the speaker mutes the game or brings sound back. */
-export function bindSound(muted: (on: boolean) => void): Sound {
+/** `muted` runs when M or the speaker mutes the game or brings sound back; `scene` says what the player is doing, for the music. */
+export function bindSound(muted: (on: boolean) => void, scene: () => Scene): Sound {
   const speaker = document.getElementById("unmute") as HTMLButtonElement;
-  const out = player();
+  const out = player(scene);
   const listening = ear();
   const seconds = () => performance.now() / 1000;
   let hummedAt = 0;

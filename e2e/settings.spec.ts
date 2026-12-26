@@ -55,8 +55,10 @@ test("the keyboard alone changes a setting", async ({ page }) => {
 test("the credits name every maker, with the licence", async ({ page }) => {
   await title(page).getByRole("button", { name: "Credits" }).click();
   const credits = creditsScreen(page);
-  for (const maker of ["NASA", "Solar System Scope", "Yale Bright Star Catalogue", "The Chakra Petch Project Authors", "PixiJS and Three.js"]) await expect(credits).toContainText(maker);
-  await expect(credits.getByRole("link", { name: "CC BY 4.0" })).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
+  for (const maker of ["NASA", "Solar System Scope", "Yale Bright Star Catalogue", "YannZ", "Insistent by yd", "The Chakra Petch Project Authors", "PixiJS and Three.js"]) await expect(credits).toContainText(maker);
+  const licences = credits.getByRole("link", { name: "CC BY 4.0" });
+  await expect(licences).toHaveCount(2);
+  for (const licence of await licences.all()) await expect(licence).toHaveAttribute("href", "https://creativecommons.org/licenses/by/4.0/");
   // The typeface's licence ships with the game.
   const licence = await credits.getByRole("link", { name: "SIL Open Font License" }).evaluate((a: HTMLAnchorElement) => a.href);
   expect(await (await page.request.get(licence)).text()).toContain("SIL OPEN FONT LICENSE Version 1.1");
