@@ -56,13 +56,18 @@ for (const look of ["schematic", "illustrated"] as const) {
       await draws("the overlay going", () => page.locator('[data-overlay="power"]').click());
       await draws("resizing", () => page.setViewportSize({ width: 1300, height: 850 }));
       await draws("the look", () => chooseSettings(page, { Look: look === "schematic" ? "Illustrated" : "Schematic" }));
+      // Running, it's drawn again: one frame shows it, and 30 of the whole Earth take a slow machine most of a minute.
+      const goesOn = async (what: string) => {
+        const before = await drawCalls(page);
+        await expect.poll(() => drawCalls(page), { message: what, timeout: 15_000 }).toBeGreaterThan(before);
+      };
       await page.locator('[data-speed="1"]').click();
-      expect(await over30Frames(page)).toBeGreaterThan(0);
+      await goesOn("running");
       // Nor is anything drawn under the Pause screen (#360), and the game goes on after it.
       await openPause(page);
       await expect.poll(() => over30Frames(page), { message: "under the Pause screen", timeout: 15_000 }).toBe(0);
       await resume(page);
-      expect(await over30Frames(page)).toBeGreaterThan(0);
+      await goesOn("running again");
     });
   });
 }
