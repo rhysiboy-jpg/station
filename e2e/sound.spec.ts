@@ -108,10 +108,25 @@ test("trouble is heard as it's shown: a fire breaking out is danger (#375)", asy
   await expect(heard(page)).toHaveAttribute("data-heard", "danger");
 });
 
-test("a spacecraft docking is felt through the hull (#375)", async ({ page }) => {
-  const base = createCampaign(1);
-  const modules = base.modules.map((m) => (m.type === "crew-vehicle" ? { ...m, attachment: { stage: "docking" as const, until: base.tick + 60 } } : m));
-  await load(page, { ...base, modules }, "docking.json");
-  await page.locator('[data-speed="1"]').click();
-  await expect(heard(page)).toHaveAttribute("data-heard", "dock", { timeout: 20_000 });
-});
+/** A computer that takes 2.5 seconds over each sound it makes. */
+const slowly = () => {
+  const post = Worker.prototype.postMessage as (...args: unknown[]) => void;
+  Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
+    if (Array.isArray(args[0]) && typeof args[0][0] === "string") setTimeout(() => post.apply(this, args), 2500);
+    else post.apply(this, args);
+  };
+};
+
+for (const slow of [false, true]) {
+  test(`a spacecraft docking is felt through the hull${slow ? ", the first time too on a slow computer" : ""} (#375)`, async ({ page }) => {
+    if (slow) {
+      await page.addInitScript(slowly);
+      await page.reload();
+    }
+    const base = createCampaign(1);
+    const modules = base.modules.map((m) => (m.type === "crew-vehicle" ? { ...m, attachment: { stage: "docking" as const, until: base.tick + 60 } } : m));
+    await load(page, { ...base, modules }, "docking.json");
+    await page.locator('[data-speed="1"]').click();
+    await expect(heard(page)).toHaveAttribute("data-heard", "dock", { timeout: 20_000 });
+  });
+}

@@ -9,14 +9,20 @@ export interface Player {
   wake(): void;
   play(plays: readonly Play[]): void;
   hum(now: Hum): void;
+  /** These are about to be heard: have them ready. */
+  expect(sounds: readonly Once[]): void;
   gains(now: Record<Group, number>): void;
 }
 
 /** How long a change of volume, and of the hum, takes to settle, in seconds. */
 const SETTLE = 0.05;
 const HUM_SETTLE = 0.4;
-/** A sound that was still being made is played late by this much at most, in seconds. */
-const LATE = 1;
+/** Sounds worth having ready before they're needed, the most serious first. */
+const AHEAD: readonly Once[] = ["danger", "warning", "strike", "notice", "dock"];
+/** They're made one at a time, this far apart in milliseconds, so the game never feels it. */
+const AHEAD_EVERY = 3000;
+/** A sound that was still being made is played late by this much at most, in seconds: an alarm is better late than lost. */
+const LATE = 3;
 
 export function player(): Player {
   const made = new Map<SoundName, AudioBuffer>();
@@ -104,8 +110,13 @@ export function player(): Player {
       if (at !== undefined && context.currentTime - at < LATE) sounds(name as Once, buffer, at);
       if ((LOOPS as readonly SoundName[]).includes(name)) apply();
     };
-    // Buttons are ready before they're pressed. Any other sound is made the first time it's needed, in a fraction of a second.
     need(["click", "clunk", "refused"]);
+    const ahead = window.setInterval(() => {
+      if (silent()) return;
+      const next = AHEAD.find((name) => !asked.has(name));
+      if (next) need([next]);
+      else clearInterval(ahead);
+    }, AHEAD_EVERY);
   }
 
   return {
@@ -134,6 +145,7 @@ export function player(): Player {
         }
       }
     },
+    expect: need,
     hum(now) {
       if (LOOPS.every((loop) => now[loop] === humming[loop])) return;
       humming = now;

@@ -74,6 +74,9 @@ export function heardBetween(before: Station, after: Station): Once[] {
   ];
 }
 
+/** What will be heard soon, as far as can be told: something on its way in will dock. */
+export const heardSoon = (station: Station): Once[] => (station.modules.some((m) => m.attachment?.stage === "docking") ? ["dock"] : []);
+
 /** A sound to play, and how many seconds from now. */
 export interface Play {
   sound: Once;
