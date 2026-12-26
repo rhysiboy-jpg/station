@@ -254,7 +254,8 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   // The schematic draws no figures in its modules.
   await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
-  const inside = figures.find((f) => !f.outside)!;
+  // One of the crew, in the habitat: the visitors stood where the hub's letters are.
+  const inside = figures.find((f) => !f.outside && f.wears !== "civilian")!;
   await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
 });
 
