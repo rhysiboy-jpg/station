@@ -22,13 +22,13 @@ import { pixelAt } from "./pixels";
 
 test.use({ start: "title" });
 
-test("in a campaign, the systems strip shows each system's state; a chip opens its detail and overlay", async ({ page }) => {
+test("in a campaign, each system has a line with its state; clicking it opens its detail and overlay", async ({ page }) => {
   await newGame(page, "Campaign");
   await closeBriefing(page);
   const strip = page.getByRole("group", { name: "Station systems" });
   for (const name of ["Power", "Heat", "Air", "Water", "Data", "Crew", "Food"]) await expect(strip.getByRole("button", { name: new RegExp(`^${name}`) })).toBeVisible();
-  await expect(strip.locator('[data-system="crew"] .chip-value')).toHaveText("2 / 4");
-  await expect(strip.locator('[data-system="air"] .chip-value')).toHaveClass(/good/);
+  await expect(strip.locator('[data-system="crew"] .system-value')).toHaveText("2 / 4");
+  await expect(strip.locator('[data-system="air"] .system-value')).toHaveClass(/good/);
   const detail = page.locator("#system-detail");
   await expect(detail).toBeHidden();
 
@@ -236,7 +236,7 @@ test("in a campaign, water in the cargo hold counts: the Water chip says how muc
   await load(page, { ...base, campaign: { ...c, cargo: { ...c.cargo, water: 120 } } }, "water.json");
 
   const chip = page.locator('[data-system="water"]');
-  await expect(chip.locator(".chip-value")).toHaveText("135 kg");
+  await expect(chip.locator(".system-value")).toHaveText("135 kg");
   await chip.click();
   await expect(page.locator("#water-total")).toHaveText("15.0 / 15 kg");
   await expect(page.locator("#water-hold")).toHaveText("120.0 kg");
@@ -262,22 +262,21 @@ test("in a campaign, hovering a part reads it out: a module, a hatch, a docking 
   await expect(readout).toBeHidden();
 });
 
-test("in a campaign, the Power chip shows the batteries' charge as a bar under its number, and the detail labels the floors (#119)", async ({ page }) => {
+test("in a campaign, the Power line has a bar of the batteries' charge with the shedding floors marked, and the detail labels them (#119)", async ({ page }) => {
   const base = createCampaign(7);
   await load(page, { ...base, batteries: { "1:0": 4 } }, "charged.json");
   await page.locator('[data-speed="0"]').click();
   await page.mouse.move(5, 450);
   const chip = page.locator('[data-system="power"]');
-  const bar = chip.locator(".chip-bar");
-  // Nothing is drawn through the number: no floor marks on the chip, the charge is a bar under it.
+  const bar = chip.locator(".system-bar");
   // The batteries hold 80% when loaded; a few ticks may run before the pause takes, so anything in the 80s
   // (none do since closing the briefing keeps the pause, #224).
-  await expect(chip.locator(".floor")).toHaveCount(0);
+  await expect(bar.locator(".floor")).toHaveCount(3);
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveClass(/good/);
-  await expect(bar.locator(".chip-bar-fill")).toHaveAttribute("style", /width: 8\d(\.\d)?%/);
-  await expect(chip.locator(".chip-value")).toHaveClass(/good/);
-  await expect(chip).toHaveAttribute("title", /Batteries at 8\d%: nothing shed/);
+  await expect(bar).not.toHaveClass(/warn|bad/);
+  await expect(bar.locator(".system-fill")).toHaveAttribute("style", /width: 8\d(\.\d)?%/);
+  await expect(chip.locator(".system-value")).toHaveClass(/good/);
+  await expect(chip.getByRole("img")).toHaveAttribute("aria-label", /Batteries at 8\d%: nothing shed/);
 
   // The power detail labels each floor with what goes off there.
   await chip.click();
@@ -294,10 +293,10 @@ test("in a campaign, the Power chip shows the batteries' charge as a bar under i
     await page.locator('[data-speed="0"]').click();
   };
   await reload({ ...base, batteries: { "1:0": 1.5 } }, "low.json");
-  await expect(chip.locator(".chip-value")).toHaveClass(/warn/);
+  await expect(chip.locator(".system-value")).toHaveClass(/warn/);
   await expect(bar).toHaveClass(/warn/);
   await reload({ ...base, batteries: { "1:0": 0.3 } }, "flat.json");
-  await expect(chip.locator(".chip-value")).toHaveClass(/bad/);
+  await expect(chip.locator(".system-value")).toHaveClass(/bad/);
   await expect(bar).toHaveClass(/bad/);
 });
 
@@ -326,7 +325,7 @@ test("smoke turns the Air chip red and names itself; a closed docking-port hatch
   if (!hab || !air) throw new Error("no habitat air");
   await load(page, { ...base, air: { ...base.air, [hab.id]: { ...air, smoke: 0.24 } } }, "smoky.json");
   await page.locator('[data-speed="0"]').click();
-  const chip = page.locator('[data-system="air"] .chip-value');
+  const chip = page.locator('[data-system="air"] .system-value');
   await expect(chip).toHaveText("Smoky");
   await expect(chip).toHaveClass(/bad/);
 
@@ -385,7 +384,7 @@ test("with no water left the Water chip says so, in red (#225)", async ({ page }
   const dry = { ...s, water: Object.fromEntries(s.modules.map((m) => [m.id, 0])), campaign: { ...c, cargo: { ...c.cargo, water: 0 } } };
   await load(page, dry, "dry.json");
   await page.locator('[data-speed="0"]').click();
-  const chip = page.locator('[data-system="water"] .chip-value');
+  const chip = page.locator('[data-system="water"] .system-value');
   await expect(chip).toHaveText("none left");
   await expect(chip).toHaveClass(/bad/);
 });
@@ -396,7 +395,7 @@ test("a leak shows in the alerts with its time to red, and in the module's press
   const alerts = page.locator("#alerts");
   await expect(alerts).toContainText("Air is being lost: 4 modules");
   await expect(alerts).toContainText(/red in about \d\.\d orbits?/);
-  await expect(page.locator('[data-system="air"] .chip-value')).toHaveText("Leaking");
+  await expect(page.locator('[data-system="air"] .system-value')).toHaveText("Leaking");
   await clickCell(page, 0, 2);
   await expect(page.locator("#inspector")).toContainText(/Pressure\s*\d+\.\d kPa/);
 });
@@ -821,20 +820,20 @@ test("at 1440×900 the module inspector fits the window and scrolls to its last 
   await expect(page.locator("#readout")).toBeVisible();
 });
 
-test("on the chapter 5 save no system tile cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
+test("on the chapter 5 save no system cuts off its value, and money, interest and reserve keep to one line (#193)", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const save = readFileSync("bench/fixtures/chapter5.json", "utf8");
   await load(page, save, "chapter5.json");
-  await expect(page.locator('[data-system="food"] .chip-value')).toHaveText(/orbits?$/);
-  // Every tile's value fits whole.
-  const cut = await page.locator("#systems .chip-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
+  await expect(page.locator('[data-system="food"] .system-value')).toHaveText(/orbits?$/);
+  // Every value fits whole.
+  const cut = await page.locator("#systems .system-value").evaluateAll((els) => els.filter((el) => el.scrollWidth > el.clientWidth).map((el) => el.textContent));
   expect(cut).toEqual([]);
   // Each figure is one line high, its rate or what runs out first beside it.
   for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
     const box = await page.locator(`#${id}`).boundingBox();
-    expect(box?.height, id).toBeLessThan(20);
+    expect(box?.height, id).toBeLessThan(28);
   }
-  await expect(page.locator("#public-interest .aside")).toHaveText(/\/orbit$/);
+  await expect(page.locator("#interest-fade")).toHaveText(/an orbit$/);
   // And none of them runs past the panel's edge.
   const edge = (await page.locator(".status").boundingBox()) as { x: number; width: number };
   for (const id of ["money", "money-flow", "public-interest", "reserve"]) {
@@ -974,7 +973,7 @@ test("a module in red doesn't redraw the whole station every frame while its rea
   // Hot and getting hotter: a red warning whose reading and time to offline change every tick.
   await load(page, { ...base, temperature: { ...base.temperature, [lifeSupport.id]: 33 } }, "warning.json");
   await page.locator('[data-speed="10"]').click();
-  await expect(page.locator(`[data-system="heat"] .chip-value`)).toHaveClass(/bad/);
+  await expect(page.locator(`[data-system="heat"] .system-value`)).toHaveClass(/bad/);
   const draws = async () => Number(await page.locator("#view").getAttribute("data-draws"));
   const before = await draws();
   await page.waitForTimeout(1000);

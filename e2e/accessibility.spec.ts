@@ -182,9 +182,9 @@ test.describe("at the largest text size, every control can be reached", () => {
     }
     if (await page.locator("#window").isVisible()) await page.keyboard.press("Escape");
     for (const system of ["power", "heat", "air", "water", "data", "crew", "food"]) {
-      await page.locator(`.chip[data-system="${system}"]`).click();
+      await page.locator(`.system[data-system="${system}"]`).click();
       expect(await outOfReach(page), system).toEqual([]);
-      await page.locator(`.chip[data-system="${system}"]`).click();
+      await page.locator(`.system[data-system="${system}"]`).click();
     }
     await clickCell(page, 0, 2);
     await expect(page.locator("#inspector")).toBeVisible();

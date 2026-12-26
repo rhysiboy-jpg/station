@@ -54,6 +54,7 @@ import { bindCampaignComplete } from "./ui/campaignComplete";
 import { bindShelterPopup } from "./ui/shelterPopup";
 import { SKIP_SPEED } from "./ui/skip";
 import { bindToolbar } from "./ui/toolbar";
+import { bindStatusRoom } from "./ui/statusRoom";
 import { bindSystems } from "./ui/systems";
 import { hideHint, NEXT_STEP, showHint, type HintAnchor } from "./ui/hints";
 import { EARTH_DETAIL, HINTS, isOn, LOOK, MOTION, NAMES, PAUSE_FOR_DECISIONS, settingNow, TEXT_SIZE } from "./ui/settings";
@@ -968,7 +969,7 @@ function renderPanels(): void {
   attitudePopup.render(station);
   // The Wear overlay's button shows once wear runs, from chapter 4 (#164).
   const wearButton = overlaysEl.querySelector<HTMLButtonElement>('[data-overlay="wear"]');
-  if (wearButton) wearButton.hidden = !wearRuns(station);
+  if (wearButton && wearButton.hidden === wearRuns(station)) wearButton.hidden = !wearRuns(station);
   renderAlerts(station, {
     select: (moduleId) => {
       setTool(null);
@@ -1207,6 +1208,7 @@ const chapterPanel = bindChapterPanel({
 });
 // The guide takes as many lines as its step has to say.
 tellBottom("--guide", chapterPanel.guide);
+bindStatusRoom();
 const systems = bindSystems({ toggleOverlay, overlay: () => overlay, changed: () => (dirty = true) });
 const toolbar = bindToolbar(() => {
   if (tool) setTool(null);

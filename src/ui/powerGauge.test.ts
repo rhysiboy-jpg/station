@@ -1,10 +1,10 @@
-// The Power chip's charge bar and the shedding floors' labels (#119).
+// The Power line's charge bar and the shedding floors' labels (#119).
 import { describe, expect, it } from "vitest";
 import { floorLabels, powerGauge } from "./powerGauge";
 
 const battery = (stored: number, capacity = 10) => ({ stored, capacity });
 
-describe("the Power chip's charge bar", () => {
+describe("the Power line's charge bar", () => {
   it("fills to the charge, green while nothing is shed", () => {
     expect(powerGauge(battery(8))).toMatchObject({ charge: 0.8, level: "good", shed: 0 });
   });

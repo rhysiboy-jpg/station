@@ -37,16 +37,18 @@ export function renderEconomy(station: Station): void {
   const c = stationReadings(station).campaign;
   if (!c) return;
   const net = c.fundingPerOrbit - c.operatingCostPerOrbit;
-  text("money", money(c.money), c.money < 0 ? "bad" : "");
+  text("money", money(c.money), c.money < 0 ? "figure bad" : "figure");
   // Money in and out, each with its sign: out is always a red negative.
   const flow = document.getElementById("money-flow");
   if (flow) {
-    const html = `<span class="money-in">+${money(c.fundingPerOrbit)}</span> / <span class="money-out">−${money(c.operatingCostPerOrbit)}</span>`;
+    const html = `<span class="money-in">+${money(c.fundingPerOrbit)}</span> <span class="money-out">−${money(c.operatingCostPerOrbit)}</span>`;
+    const title = `Funding in and operating cost out at the end of each orbit: net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))}`;
     if (flow.innerHTML !== html) flow.innerHTML = html;
-    flow.title = `Net ${net >= 0 ? "+" : "−"}${money(Math.abs(net))} per orbit`;
+    if (flow.title !== title) flow.title = title;
   }
   const interest = interestLine(c.publicInterest, c.fadeScale);
-  text("public-interest", interest.text, interest.className);
+  text("public-interest", interest.text, `figure ${interest.className}`.trim());
+  text("interest-fade", interest.fade);
   const lines = statusLines(station);
   for (const id of ["food", "water-left"]) {
     const line = lines[id];
@@ -55,7 +57,7 @@ export function renderEconomy(station: Station): void {
   text("water-hold", `${c.cargo.water.toFixed(1)} kg`);
   text("seats", `${c.seats} (crew cap ${c.crewCap})`);
   const debt = document.getElementById("debt-note");
-  if (debt) debt.hidden = c.canSpend;
+  if (debt && debt.hidden !== c.canSpend) debt.hidden = c.canSpend;
 
   // The Money and Cargo pages render only while they can be seen (#229).
   const panel = document.getElementById("economy");

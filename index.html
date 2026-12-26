@@ -62,53 +62,52 @@
           <div class="orbit-bar"><div class="day"></div><div class="marker" id="orbit-marker"></div></div>
           <div class="orbit-line muted"><span id="phase-countdown"></span></div>
         </div>
-        <dl class="totals campaign-only">
-          <dt>Money</dt><dd id="money">–</dd>
-          <dt title="Funding paid, and operating cost taken, at the end of each orbit">In / out per orbit</dt><dd id="money-flow">–</dd>
-          <dt title="Sets funding. Fades slowly; rises with results, falls with failures">Public interest</dt><dd id="public-interest" data-aside>–</dd>
+        <!-- Money and Public interest large; the Reserve on a line under them. All three share one line where a module's details need the room (#369). -->
+        <dl class="figures campaign-only">
+          <div><dt>Money</dt><dd id="money" class="figure">–</dd><dd id="money-flow" class="beside">–</dd></div>
+          <div title="Sets funding. Fades slowly; rises with results, falls with failures"><dt><span class="in-full">Public interest</span><span class="in-brief" aria-hidden="true">Interest</span></dt><dd id="public-interest" class="figure">–</dd><dd id="interest-fade" class="beside">–</dd></div>
+          <div class="reserve" title="How many orbits the station could last with no launches: the shortest of food, water, spare parts and extinguishers, allowing for expected wear"><dt id="reserve-label" hidden>Reserve</dt><dd id="reserve" data-aside hidden>–</dd></div>
+        </dl>
+        <dl class="events campaign-only">
           <dt id="crossing-label" title="Mission control's forecast: three passes through a debris cloud, each a quarter orbit of strikes" hidden>Debris crossing</dt><dd id="crossing" hidden>–</dd>
-          <dt id="reserve-label" title="How many orbits the station could last with no launches: the shortest of food, water, spare parts and extinguishers, allowing for expected wear" hidden>Reserve</dt><dd id="reserve" data-aside hidden>–</dd>
           <dt id="stand-down-label" title="A launch failed: every launch is grounded while it's investigated. What's in flight still arrives" hidden>Launch stand-down</dt><dd id="stand-down" hidden>–</dd>
           <dt id="escalation-label" title="Tensions have escalated: one bloc has grounded its launch vehicles. Commercial vehicles still fly, at a premium, and what's in flight still arrives" hidden>Escalation</dt><dd id="escalation" hidden>–</dd>
           <dt id="scrutiny-label" title="A bloc is under scrutiny: each of its contracts you run costs interest an orbit, and abandoning one costs no Standing" hidden>Scrutiny</dt><dd id="scrutiny" hidden>–</dd>
           <dt id="disinformation-label" title="A bloc that has lost its trust in the station is spreading lies about it, draining interest. A research result cuts it short" hidden>Disinformation</dt><dd id="disinformation" hidden>–</dd>
         </dl>
         <p class="campaign-only bad small" id="debt-note" hidden>In debt: no purchases until money is back above zero.</p>
-        <!-- One chip per system, coloured by its state; the selected one's detail below. -->
+        <!-- One line per system, always in the same order; the chosen one's detail below. -->
         <div class="systems" id="systems" role="group" aria-label="Station systems"></div>
         <!-- Equipment about to be shed (#194): in the HUD itself, not only the power detail. -->
         <p class="shed-soon" id="shed-soon" role="status" hidden></p>
         <div class="system-detail" id="system-detail" hidden>
           <div data-detail="power">
             <dl class="totals">
-              <dt class="net power">Balance</dt><dd id="power-balance">–</dd>
-              <dt class="net power">Makes / uses</dt><dd id="power-flow">–</dd>
-              <dt class="net power">Batteries</dt><dd id="power-stored">–</dd>
-              <dt class="net power" title="At the current draw, when the batteries fall to the next shedding floor">Sheds next</dt><dd id="power-shed">–</dd>
+              <dt>Balance</dt><dd id="power-balance">–</dd>
+              <dt>Makes / uses</dt><dd id="power-flow">–</dd>
+              <dt>Batteries</dt><dd id="power-stored">–</dd>
+              <dt title="At the current draw, when the batteries fall to the next shedding floor">Sheds next</dt><dd id="power-shed">–</dd>
             </dl>
-            <div class="battery-bar" id="battery-bar" hidden title="Battery floors: below each mark that priority tier is shed">
-              <div class="fill"></div>
-            </div>
             <ul class="floor-labels" id="floor-labels" hidden aria-label="Shedding floors"></ul>
           </div>
           <dl class="totals" data-detail="heat">
-            <dt class="net heat">Hottest</dt><dd id="heat-worst">–</dd>
-            <dt class="net heat">Heat / cooling</dt><dd id="heat-loop">–</dd>
+            <dt>Hottest</dt><dd id="heat-worst">–</dd>
+            <dt>Heat / cooling</dt><dd id="heat-loop">–</dd>
           </dl>
           <dl class="totals" data-detail="air">
-            <dt class="net air">Air (kPa)</dt><dd id="air-worst">–</dd>
-            <dt class="net air">Oxygen aboard</dt><dd id="air-oxygen">–</dd>
+            <dt>Air (kPa)</dt><dd id="air-worst">–</dd>
+            <dt>Oxygen aboard</dt><dd id="air-oxygen">–</dd>
           </dl>
           <dl class="totals" data-detail="water">
-            <dt class="net water">In the tanks</dt><dd id="water-total">–</dd>
-            <dt class="net water campaign-only" title="Water in the cargo hold: it tops the tanks up as they empty">In the hold</dt><dd class="campaign-only" id="water-hold">–</dd>
-            <dt class="net water campaign-only" title="Water in the tanks and the cargo hold, at the last orbit's rate of use">Lasts</dt><dd class="campaign-only" id="water-left">–</dd>
+            <dt>In the tanks</dt><dd id="water-total">–</dd>
+            <dt class="campaign-only" title="Water in the cargo hold: it tops the tanks up as they empty">In the hold</dt><dd class="campaign-only" id="water-hold">–</dd>
+            <dt class="campaign-only" title="Water in the tanks and the cargo hold, at the last orbit's rate of use">Lasts</dt><dd class="campaign-only" id="water-left">–</dd>
           </dl>
           <dl class="totals" data-detail="data">
-            <dt class="net data">Made / sent</dt><dd id="data-flow">–</dd>
-            <dt class="net data">Stored</dt><dd id="data-stored">–</dd>
-            <dt class="net data">Sent to Earth</dt><dd id="data-sent">–</dd>
-            <dt class="net data">Ground contact</dt><dd id="data-contact" title="Constant in the prototype; contact windows come later">–</dd>
+            <dt>Made / sent</dt><dd id="data-flow">–</dd>
+            <dt>Stored</dt><dd id="data-stored">–</dd>
+            <dt>Sent to Earth</dt><dd id="data-sent">–</dd>
+            <dt>Ground contact</dt><dd id="data-contact" title="Constant in the prototype; contact windows come later">–</dd>
           </dl>
           <dl class="totals" data-detail="crew">
             <dt>Crew / beds</dt><dd id="crew-total">–</dd>

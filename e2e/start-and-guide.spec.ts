@@ -170,7 +170,7 @@ test("starts a campaign from the title, with money and no build tools", async ({
   await expect(page.locator("#mode-label")).toHaveText(/Campaign/);
   await expect(page.locator("#money")).toHaveText("$100.0M");
   await expect(page.locator("#crew-total")).toHaveText("2 / 4 beds");
-  await expect(page.locator("#public-interest")).toHaveText("30.0 / 100");
+  await expect(page.locator("#public-interest")).toHaveText("30.0");
   await expect(page.locator("#food")).toHaveText(/^6\d orbits$/);
   await expect(await win(page, "money")).toContainText("settle at the end of each orbit");
   await expect(await win(page, "cargo")).toContainText("Supplies");

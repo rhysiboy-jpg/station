@@ -1,4 +1,5 @@
 // How the panels in play read (#368): their lettering, how large it is, and how well it stands out.
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { createCampaign, type Station } from "../src/sim";
 import { wordsIn } from "./contrast";
@@ -98,4 +99,49 @@ test("a figure keeps its width as it changes, and trouble has a symbol as well a
   expect(danger).not.toBe(warning);
   // Money going out is red and not a danger.
   expect(await symbol("money-out")).toBe("");
+});
+
+test("short of room for a module's details, money, interest and the Reserve share a line, and the systems and warnings stay whole", async ({ page }) => {
+  await load(page, readFileSync("bench/fixtures/chapter5.json", "utf8"), "chapter5.json");
+  const height = async (selector: string) => (await page.locator(selector).boundingBox())!.height;
+  const whole = { figures: await height(".figures"), systems: await height("#systems"), warning: await height("#shed-soon") };
+  await clickCell(page, 0, 1);
+  await expect(page.locator("#inspector")).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(page.locator(".status")).toHaveClass(/brief/);
+  expect(await height(".figures")).toBeLessThan(24);
+  for (const id of ["money", "public-interest", "reserve"]) await expect(page.locator(`#${id}`)).toBeVisible();
+  expect(await height("#systems")).toBe(whole.systems);
+  expect(await height("#shed-soon")).toBe(whole.warning);
+  // Room again, once the module's details close.
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".status")).not.toHaveClass(/brief/);
+  expect(await height(".figures")).toBe(whole.figures);
+});
+
+test("a tick touches only the figures it changes in the status panel", async ({ page }) => {
+  await load(page, named(createCampaign(7), "Quiet Harbour"), "game.json");
+  await page.locator('[data-speed="1"]').click();
+  const idle = await page.evaluate(
+    () =>
+      new Promise<{ idle: string[]; touched: number }>((done) => {
+        const status = document.querySelector(".status")!;
+        const idle: string[] = [];
+        let touched = 0;
+        const read = (records: MutationRecord[]) => {
+          for (const r of records) {
+            touched++;
+            const el = r.target instanceof Element ? r.target : r.target.parentElement!;
+            const now = r.type === "attributes" ? el.getAttribute(r.attributeName!) : r.type === "characterData" ? r.target.textContent : [...r.addedNodes].map((n) => n.textContent).join("");
+            const was = r.type === "childList" ? [...r.removedNodes].map((n) => n.textContent).join("") : r.oldValue;
+            if (now === was) idle.push(`${el.id || el.className} ${r.type} ${r.attributeName ?? ""}`);
+          }
+        };
+        const watch = new MutationObserver(read);
+        watch.observe(status, { subtree: true, childList: true, characterData: true, characterDataOldValue: true, attributes: true, attributeOldValue: true });
+        setTimeout(() => (read(watch.takeRecords()), watch.disconnect(), done({ idle: [...new Set(idle)], touched })), 2000);
+      }),
+  );
+  expect(idle.touched).toBeGreaterThan(0);
+  expect(idle.idle).toEqual([]);
 });

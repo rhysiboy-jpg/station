@@ -174,19 +174,6 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 .orbit-bar .day { position: absolute; inset: 0 40% 0 0; background: rgba(255, 217, 138, 0.3); }
 .orbit-bar .marker { position: absolute; top: -0.0625rem; bottom: -0.0625rem; width: 0.125rem; background: var(--ink); }
 
-.battery-bar {
-  position: relative;
-  height: 0.5rem;
-  margin: -0.25rem 0 0.625rem;
-  background: #050d18;
-  border: 1px solid var(--line);
-  border-radius: 0.25rem;
-  overflow: hidden;
-}
-.battery-bar[hidden] { display: none; }
-.battery-bar .fill { position: absolute; inset: 0 auto 0 0; background: var(--power); opacity: 0.55; }
-.battery-bar .floor { position: absolute; top: 0; bottom: 0; width: 0.0625rem; background: var(--ink); opacity: 0.7; }
-
 #phase-label.eclipse { color: var(--accent); }
 #phase-label.day { color: var(--sun); }
 
@@ -199,16 +186,33 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 
 .totals dt { color: var(--muted); }
 .totals dd { margin: 0; text-align: right; }
-/* The status panel's labels keep to one line, and so do its figures while they fit; a rate or what runs out first
-   sits beside, smaller (#193). A figure too long for its column wraps, and leaves the others where they are (#308). */
-.status .totals { grid-template-columns: auto minmax(0, 1fr); }
-.status .totals dt { white-space: nowrap; }
-.status .totals dd { text-wrap: balance; }
-.status .totals dd .together { white-space: nowrap; }
-.status .totals dd:not([hidden]) { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: baseline; gap: 0 0.375rem; }
-/* Its symbol stays on the line it marks. */
-.status .totals dd:is(.warn, .bad):not([hidden]) { flex-wrap: nowrap; }
-.status .totals dd .aside { font-size: var(--small); color: var(--muted); }
+/* Money and Public interest in large figures, what moves them beside; the Reserve on its own line (#369). */
+.figures { display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem; margin: 0.625rem 0 0; }
+.figures dd { margin: 0; }
+.figures dt { font-size: var(--small); color: var(--muted); }
+.figure { font-size: 1.375rem; line-height: 1.2; font-weight: 600; }
+.figures .beside { font-size: var(--small); color: var(--muted); white-space: nowrap; }
+.figures .reserve { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; }
+.figures .reserve dt { font-size: inherit; }
+.figures .reserve:not(:has(> :not([hidden]))) { display: none; }
+.figures .aside { font-size: var(--small); color: var(--muted); }
+.in-brief { display: none; }
+/* Short of space with a module selected: all three on one line. */
+.brief .figures { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.5rem; }
+.brief .figures > div { display: flex; align-items: baseline; gap: 0.3125rem; }
+.brief .figures :is(.beside, .aside, .in-full, div:first-child dt) { display: none; }
+.brief .in-brief { display: inline; }
+.brief .figures :is(dt, .figure, #reserve) { font-size: var(--small); }
+
+/* What's happening to the station from outside, named in its own colour, with its symbol first. */
+.events { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.125rem 0.625rem; margin: 0.25rem 0 0; }
+.events dt { color: var(--muted); white-space: nowrap; }
+.events dd { margin: 0; text-align: right; text-wrap: balance; }
+.events .together { white-space: nowrap; }
+.events :is(dt, dd)[hidden] { display: none; }
+.events dt:has(+ .warn) { color: var(--warning); }
+.events dt:has(+ .bad) { color: var(--bad); }
+.right-column .status .events dd:is(.warn, .bad)::before { content: none; }
 
 .good { color: var(--good); }
 .warn { color: var(--warning); }
@@ -219,7 +223,8 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 /* Money going out is the one red that isn't danger, and has no symbol. */
 .money-out { color: var(--bad); }
 /* A warning or a danger is never told by its colour alone: a triangle, or an octagon, stands before the words, unless they start with a mark of their own. */
-:is(.panel, .readout, .notice) :is(.warn, .bad):not(:has(.warn, .bad), :empty, .marked, .chip-bar, .light)::before {
+:is(.panel, .readout, .notice) :is(.warn, .bad):not(:has(.warn, .bad), :empty, .marked, .system-bar, .light)::before,
+.events dt:has(+ :is(.warn, .bad))::before {
   content: "";
   content: "" / "";
   display: inline-block;
@@ -232,10 +237,10 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
   -webkit-mask: var(--sign) center / contain no-repeat;
   mask: var(--sign) center / contain no-repeat;
 }
-.warn { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1 16 15H0zM7 6h2v4H7zM7 11.5h2v2H7z'/%3E%3C/svg%3E"); }
-.bad { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M5 0h6l5 5v6l-5 5H5l-5-5V5zM7 3.5h2v6H7zM7 11h2v2H7z'/%3E%3C/svg%3E"); }
+.warn, dt:has(+ .warn) { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M8 1 16 15H0zM7 6h2v4H7zM7 11.5h2v2H7z'/%3E%3C/svg%3E"); }
+.bad, dt:has(+ .bad) { --sign: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill-rule='evenodd' d='M5 0h6l5 5v6l-5 5H5l-5-5V5zM7 3.5h2v6H7zM7 11h2v2H7z'/%3E%3C/svg%3E"); }
 
-.overlays { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; }
+.overlays { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.375rem; }
 
 /* Network marks: a small swatch before anything that belongs to one network. */
 .net::before {
@@ -253,13 +258,8 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 .net.air { --net: var(--air); }
 .net.water { --net: var(--water); }
 .net.data { --net: var(--data); }
-.net.bottlenecks { --net: var(--ink); }
-/* Wear (#164) is drawn in warning levels, so its swatch is the warning yellow (#227). */
-.net.wear { --net: var(--warning); }
-.overlays button[aria-pressed="true"].net { border-color: var(--net); }
 .overlays button { justify-content: center; gap: 0.25rem; }
 .overlays button[hidden] { display: none; }
-.overlays button[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
 
 .crew-control { display: flex; align-items: center; gap: 0.375rem; }
 .crew-control button { width: auto; padding: 0.125rem 0.5rem; }
@@ -664,28 +664,32 @@ body:has(.tour:not([hidden])) .window { max-height: max(10rem, calc(100vh - 5.75
 .tool-chip button:hover { border-color: var(--accent); }
 body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 
-/* The systems strip: one chip per system, coloured by its state. */
-.systems { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.25rem; margin: 0.5rem 0; }
-/* Equipment about to be shed (#194), under the tiles. */
-.shed-soon { margin: -0.25rem 0 0.5rem; padding: 0.1875rem 0.375rem; border: 1px solid currentColor; border-radius: 0.25rem; font-size: var(--small); }
-.shed-soon[hidden] { display: none; }
-/* In the campaign, water and food say how many orbits they last: their tiles are two wide, and seven tiles fill three rows (#193). */
-.campaign .systems .chip[data-system="water"], .campaign .systems .chip[data-system="food"] { grid-column: span 2; }
-.panel .chip {
+/* The systems (#369): a line each, its icon in its network's colour, a bar where a level means something. */
+.systems { display: grid; margin: 0.375rem -0.375rem; }
+.panel .system {
   display: grid;
-  grid-template-rows: auto auto auto;
-  gap: 0.0625rem;
-  padding: 0.3125rem 0.375rem;
-  border-left: 3px solid var(--net, var(--line));
-  text-align: left;
+  grid-template-columns: 1.25rem auto minmax(1.5rem, 1fr) minmax(5.75rem, auto) 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.125rem 0.375rem;
+  border-color: transparent;
 }
-.chip-label { font-size: var(--small); color: var(--muted); }
-.panel .chip.net::before { display: none; }
-.chip-value { font-size: var(--words); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.panel .chip.alert { border-color: var(--warning); border-left-color: var(--net, var(--line)); }
-.panel .chip.alert:has(.bad) { border-color: var(--danger); border-left-color: var(--net, var(--line)); }
-.panel .chip[aria-pressed="true"] { background: rgba(127, 212, 255, 0.12); }
+.panel .system.net::before { display: none; }
+.system svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: var(--net, var(--ink)); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.system-label { min-width: 2.75rem; }
+.system-bar { grid-column: 3; position: relative; height: 0.25rem; background: #1a3152; border-radius: 0.125rem; }
+.system-bar[hidden] { display: none; }
+.system-fill { display: block; height: 100%; background: var(--muted); border-radius: inherit; }
+.system-bar.warn .system-fill { background: var(--warning); }
+.system-bar.bad .system-fill { background: var(--danger); }
+.system-bar .floor { position: absolute; top: -0.125rem; bottom: -0.125rem; width: 0.0625rem; background: var(--ink); }
+.system-value { grid-column: 4; white-space: nowrap; text-align: right; }
+.system kbd { grid-column: 5; text-align: right; }
+/* Equipment about to be shed (#194), under the tiles. */
+.shed-soon { margin: 0 0 0.5rem; }
+.shed-soon[hidden] { display: none; }
 .system-detail { margin-bottom: 0.5rem; padding: 0.375rem 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; }
+.system-detail .totals { margin: 0; }
 .system-detail[hidden], .system-detail [hidden] { display: none; }
 
 /* The docking pop-up: free docking ports for an arriving spacecraft. */
@@ -794,13 +798,7 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 .pop-detail { grid-column: 1 / -1; color: var(--muted); }
 .pop-item .job-bar { grid-column: 1 / -1; }
 
-/* The Power chip's charge: a thin bar under its number, coloured by what it has shed (#119). */
-.chip-bar { display: block; height: 0.1875rem; margin-top: 0.125rem; background: #050d18; border-radius: 0.125rem; overflow: hidden; }
-.chip-bar[hidden] { display: none; }
-.chip-bar-fill { display: block; height: 100%; background: var(--power); }
-.chip-bar.warn .chip-bar-fill { background: var(--warning); }
-.chip-bar.bad .chip-bar-fill { background: var(--danger); }
-.floor-labels { margin: -0.375rem 0 0.5rem; padding: 0; list-style: none; font-size: var(--small); color: var(--muted); }
+.floor-labels { margin: 0.375rem 0 0; padding: 0; list-style: none; font-size: var(--small); color: var(--muted); }
 .floor-labels[hidden] { display: none; }
 .pop-lights .light { margin-right: 0; }
 
@@ -836,7 +834,7 @@ body:not(.campaign) .tool-chip { bottom: 3.5rem; }
 .camera-mode canvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 .camera-mode canvas:active { cursor: grabbing; }
 /* What the keyboard scrolls to stops clear of the buttons that stay at the foot. */
-.camera-panel { top: 1rem; right: 1rem; width: 16rem; max-height: calc(100vh - 2rem); overflow-y: auto; scroll-padding-bottom: 7rem; color-scheme: dark; accent-color: var(--accent); }
+.camera-panel { top: 1rem; right: 1rem; width: 16rem; max-height: calc(100vh - 2rem); overflow-y: auto; scroll-padding-bottom: 9.5rem; color-scheme: dark; accent-color: var(--accent); }
 .camera-panel h2 { margin: 0 0 0.375rem; }
 .camera-moves { display: grid; grid-template-columns: 2.75rem repeat(4, 1fr); gap: 0.25rem; align-items: center; margin: 0.5rem 0; }
 .camera-moves button { display: block; text-align: center; padding: 0.25rem 0; }

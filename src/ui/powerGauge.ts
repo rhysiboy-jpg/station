@@ -1,6 +1,6 @@
-// The Power chip's charge bar and the shedding floors' labels (#119). The
-// chip's number (the net gain or draw) stays clear; the batteries' charge is a
-// thin bar under it, coloured by how much the low charge has shed. The floors
+// The Power line's charge bar and the shedding floors' labels (#119). The
+// line's number (the net gain or draw) stays clear; the batteries' charge is a
+// bar beside it, coloured by how much the low charge has shed. The floors
 // themselves are labelled in the power detail. Pure: no DOM, so it's tested directly.
 import { BATTERY_FLOORS, type Priority } from "../sim";
 import { TIER_NAMES } from "./statusLines";
