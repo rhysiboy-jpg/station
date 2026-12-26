@@ -419,3 +419,19 @@ Continue showed this soon before #363 too, but did nothing until the graphics ha
 | While it runs | 60 fps, p95 17.2 ms | 60 fps, p95 17.0 ms | 60 fps, p95 16.9 ms | 60 fps, p95 17.0 ms |
 | The card, a frame | 3.0 ms | 2.9 ms | 3.2 ms | 2.4 ms |
 | The page's script | 54 ms a second | 52 ms a second | 29 ms a second | 24 ms a second |
+
+## #373: the panels in play, and sound
+
+**On a laptop on battery everything still holds 60 fps while the processor runs at its usual speed.** Windows 11, Intel Core i7-1165G7, Intel Iris Xe graphics, 1440×900, 26 December 2026, "Balanced", battery 73 to 64%: `npm run bench:fps -- --window` before (a826b60) and after (dea826d), taking turns, two runs each, with the processor's speed read every 5 seconds. The first two runs match, at 62 and 63% of its base speed. The processor slowed down during the other two, for about two minutes before and four after, so those two can't be compared. The 100-module station at 10×, page script in ms a second, from the first two:
+
+| | Before | After |
+|---|---|---|
+| The stations' own measure (Schematic) | 635, 59 fps | 586, 60 fps |
+| Schematic: far, middle, near | 306, 301, 298 | 274, 297, 295 |
+| Illustrated: far, middle, near | 432, 547, 490 | 557, 658, 604 |
+| Paused, any look | 10 to 13 | 12 to 14 |
+| Title, first visit: can be used, station shows, Earth behind it | 451, 1,404, 2,457 ms | 432, 1,403, 2,446 ms |
+
+The Illustrated look's page script is 20 to 30% higher after, still at 60 fps. An earlier set that day, not a fair one (standby, and the charger in for a moment), leans the same way at far and near: 457, 583 and 544 before, 570, 572 and 602 after. No cause was found in the game. With the painting itself left out, in the container, the same station, look and zoom (far) took 302 and 319 ms/s before and 287 and 288 after, of which sound took about 2. The laptop also varies this much by itself: its runs for #341, at its usual speed on battery, took 523 to 579 at far. So it's noted, not explained.
+
+Slowed down, the Illustrated look ran at 42, 37 and 42 fps after, where #341's runs of the game before had 45, 38 and 43. Only on battery so far, not plugged in.

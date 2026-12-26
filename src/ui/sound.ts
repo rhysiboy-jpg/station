@@ -1,7 +1,7 @@
 // Ties sound to the page (#374): the player's clicks and building, the Sound settings, M and the crossed-out speaker.
 // What's heard is heard.ts's to decide, and player.ts plays it.
 import type { Command, Station } from "../sim";
-import { ear, gains, heardBetween, humOf, SILENT, type Group, type Looking } from "../sound/heard";
+import { ear, gains, heardBetween, heardSoon, humOf, SILENT, type Group, type Looking } from "../sound/heard";
 import { player } from "../sound/player";
 import type { Once } from "../sound/make";
 import { choose, isOn, MUTE, QUIET_AWAY, settingNow, VOLUMES } from "./settings";
@@ -71,7 +71,10 @@ export function bindSound(muted: (on: boolean) => void): Sound {
   return {
     changed,
     play,
-    ticked: (before, after, how) => out.play(listening.hear(before === after ? [] : heardBetween(before, after), seconds(), how)),
+    ticked(before, after, how) {
+      out.expect(heardSoon(after));
+      out.play(listening.hear(before === after ? [] : heardBetween(before, after), seconds(), how));
+    },
     ran(command, ok) {
       if (PLACING.has(command.type)) play(ok ? "clunk" : "refused");
     },

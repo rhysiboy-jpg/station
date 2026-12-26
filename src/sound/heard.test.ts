@@ -1,7 +1,7 @@
 // What's heard and when (#374 to #376), decided without a browser.
 import { describe, expect, it } from "vitest";
 import { createCampaign, createStation, mountKey, withFire, type Station } from "../sim";
-import { ear, gains, GROUP, heardBetween, humOf, SHOWN_BY, SILENT, USUAL_VOLUME, type Ear, type Volumes } from "./heard";
+import { ear, gains, GROUP, heardBetween, heardSoon, humOf, SHOWN_BY, SILENT, USUAL_VOLUME, type Ear, type Volumes } from "./heard";
 import { LOOPS, ONCE } from "./make";
 
 const usual: Volumes = { ...USUAL_VOLUME, muted: false, quietAway: true };
@@ -76,6 +76,9 @@ describe("what the station gives to hear", () => {
   it("docking as it finishes, and not a spacecraft that left", () => {
     const dockedLater = (stage: "docking" | "docked"): Station => ({ ...base, modules: base.modules.map((m, i) => (i === 0 ? { ...m, attachment: { stage } as never } : m)) });
     expect(heardBetween(dockedLater("docking"), dockedLater("docked"))).toEqual(["dock"]);
+    // Known before it's heard, so the sound can be ready.
+    expect(heardSoon(dockedLater("docking"))).toEqual(["dock"]);
+    expect(heardSoon(dockedLater("docked"))).toEqual([]);
     expect(heardBetween(dockedLater("docking"), { ...base, modules: base.modules.slice(1) })).toEqual([]);
   });
 });
