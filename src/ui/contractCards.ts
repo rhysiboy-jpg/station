@@ -234,7 +234,7 @@ export function scrutinyWords(report: Pick<CampaignReport, "blocs" | "world">, s
 }
 
 /** Why a module's heat can't all get out, in words, or null when its cooling keeps up (#200). */
-export function heatWhy(station: Station, moduleId: number): string | null {
+export function heatWhy(station: Station, moduleId: number, what: "lab" | "module" = "lab"): string | null {
   const held = heatHeldBack(stationReadings(station).heat, moduleId);
   if (!held.short) return null;
   const at = held.at;
@@ -243,7 +243,7 @@ export function heatWhy(station: Station, moduleId: number): string | null {
     const m = station.modules.find((x) => x.id === id);
     return m ? MODULE_TYPES[m.type].name.toLowerCase() : "module";
   };
-  return `heat can't get out past the full ${name(at.a)}–${name(at.b)} connection (${at.capacity} kW): put radiators on the lab's side of it, or move the lab`;
+  return `heat can't get out past the full ${name(at.a)}–${name(at.b)} connection (${at.capacity} kW): put radiators on the ${what}'s side of it, or move the ${what}`;
 }
 
 /**

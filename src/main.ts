@@ -41,7 +41,7 @@ import { buildPanel, drawPartPictures } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
 import { renderAlerts, renderStatus } from "./ui/hud";
 import { renderInspector, repairOf, type InspectorActions } from "./ui/inspector";
-import { renderEconomy } from "./ui/economyPanel";
+import { renderEconomy, showNewsTab } from "./ui/economyPanel";
 import { bindCampaignPanels, externalMethod } from "./ui/campaignPanels";
 import { bindChapterPanel } from "./ui/chapterPanel";
 import { bindNotices } from "./ui/notices";
@@ -1113,6 +1113,9 @@ async function start(): Promise<void> {
   if (!host) throw new Error("#view element missing");
 
   const app = new Application();
+  // The names on the station are drawn once, so their lettering is ready first (#373); if it won't come, the next font does.
+  const lettering = Promise.all([500, 700].map((weight) => document.fonts.load(`${weight} 12px "Chakra Petch"`))).catch(() => []);
+  await Promise.race([lettering, new Promise((done) => setTimeout(done, 1000))]);
   await app.init({
     resizeTo: host,
     background: palette.background,
@@ -1345,7 +1348,11 @@ const notices = bindNotices({
     if (!dockPopup.isOpen()) dockPopup.open(arrivalId);
     return true;
   },
-  openMoney: () => toolbar.open("money"),
+  openMoney: () => {
+    showNewsTab();
+    toolbar.open("money");
+    dirty = true;
+  },
   openContracts: () => toolbar.open("contracts"),
   decideComplication: (contractId, take) => void run({ type: "decide-complication", contractId, take }),
   putOffComplication: (id) => time.decisions.putOff({ kind: "complication", id }),

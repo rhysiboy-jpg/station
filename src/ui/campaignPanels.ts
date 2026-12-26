@@ -13,13 +13,16 @@ import {
   type JobReport,
   type MountRef,
   type UnlockId,
+  type UnlockReport,
   type ModuleTypeId,
   type Station,
   stationReadings,
   SPACEWALK,
 } from "../sim";
 import { remember, remembered } from "./browserStore";
-import { costText, listed, lockedText } from "./developmentText";
+import { costText, lockedText, researchLists } from "./developmentText";
+import { createFold } from "./folding";
+import { foldedGroup } from "./foldedGroup";
 import { bindContractsWindow } from "./contractsWindow";
 import { bindLaunchesWindow } from "./launchesWindow";
 import { esc } from "./html";
@@ -98,6 +101,11 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   developmentEl.addEventListener("click", (e) => {
     const id = (e.target as Element).closest<HTMLButtonElement>("[data-develop]")?.dataset.develop;
     if (id) actions.run({ type: "develop", unlock: id as UnlockId });
+    const fold = (e.target as Element).closest<HTMLElement>("[data-fold]")?.dataset.fold;
+    if (fold !== undefined) {
+      research.toggle(fold);
+      actions.changed();
+    }
   });
   jobsEl.addEventListener("change", (e) => {
     const select = e.target as HTMLSelectElement;
@@ -105,6 +113,8 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
     setExternalMethod(select.value === "arm" ? "arm" : "spacewalk");
     actions.changed();
   });
+  /** What's finished is folded away until it's asked for (#373). */
+  const research = createFold();
   const contracts = bindContractsWindow(actions);
   const launches = bindLaunchesWindow(actions);
 
@@ -148,23 +158,23 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
       const state =
         j.state === "working" ? (j.fatigued ? "working: crew fatigued, slower" : j.engineerSpeed ? "working: an engineer, a quarter faster" : "working") : j.state === "paused" ? "paused: module offline" : j.method === "arm" ? "waiting for the arm" : j.behindHatch ? "waiting: a closed hatch is in the way" : "waiting for crew";
       jobs.push(
-        `<div class="job ${j.state}"><span>${what}<br /><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
+        `<div class="job list-row ${j.state}"><span><strong>${what}</strong><small>${j.method === "arm" ? "robotic arm · " : j.spacewalk ? "spacewalk · " : ""}${name(j.moduleId)} · ${state}</small></span>` +
           `<span class="job-actions">` +
-          `<button type="button" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${esc(what)}">↑</button>` +
-          `<button type="button" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${esc(what)}">↓</button>` +
+          `<button type="button" data-key="sooner-${j.id}" data-job="${j.id}" data-to="${Math.max(0, i - 1)}" aria-label="Sooner: ${esc(what)}">↑</button>` +
+          `<button type="button" data-key="later-${j.id}" data-job="${j.id}" data-to="${i + 1}" aria-label="Later: ${esc(what)}">↓</button>` +
           (j.kind === "hook-up" || j.kind === "unload" ? "" : `<button type="button" data-job="${j.id}" data-cancel-job aria-label="Cancel: ${esc(what)}">✕</button>`) +
           `</span>` +
           `<span class="job-bar"><span style="width:${Math.round((j.progress / j.duration) * 100)}%"></span></span></div>`,
       );
     });
-    if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's inspector.</p>`);
+    if (c.jobs.length === 0) jobs.push(`<p class="muted">No jobs. Install equipment from the cargo hold, or remove it from a module's details.</p>`);
     // Due for service (#164): everything past half worn, most worn first.
     const due = serviceRows(station);
     if (due.length > 0) {
-      jobs.push(`<h3 class="due">Due for service</h3>`);
+      jobs.push(`<h3 class="due list-name">Due for service</h3>`);
       for (const row of due) {
         jobs.push(
-          `<div class="job due"><span>${row.text}</span><span class="job-actions">` +
+          `<div class="job list-row due"><span>${row.text}</span><span class="job-actions">` +
             (row.queued ? `<small>queued</small>` : `<button type="button" data-service="${mountKey(row.moduleId, row.mount)}">Service</button>`) +
             `</span></div>`,
         );
@@ -182,21 +192,28 @@ export function bindCampaignPanels(actions: CampaignActions): { render(station: 
   }
 
   function renderDevelopment(c: CampaignReport): void {
-    const development = c.unlocks
-      .filter((u) => listed(u, c.chapter))
-      .map((u) => {
-        const state =
-          u.status === "developed"
-            ? `<span class="good">Ready</span>`
-            : u.status === "developing"
-              ? `<small>ready at orbit ${orbitAt(u.readyAt ?? 0)}</small>`
-              : u.status === "locked"
-                ? `<small${u.bloc ? " data-exclusive" : ""}>${lockedText(u, c.chapter)}</small>`
-                : `<button type="button" data-develop="${u.id}">Develop</button>`;
-        const line = costText(u);
-        const cost = line ? ` · ${line}` : "";
-        return `<div class="contract"><span><strong>${u.name}</strong><br /><small>${u.description}${cost}</small></span>${state}</div>`;
-      });
-    render(developmentEl, development.join("") || `<p class="muted">Nothing to develop yet.</p>`);
+    const row = (u: UnlockReport) => {
+      const cost = costText(u);
+      const state =
+        u.status === "developing"
+          ? `<small>ready at orbit ${orbitAt(u.readyAt ?? 0)}</small>`
+          : u.status === "locked"
+            ? `<small${u.bloc ? " data-exclusive" : ""}>${esc(lockedText(u, c.chapter))}</small>`
+            : u.status === "available"
+              ? `<button type="button" data-key="develop-${u.id}" data-develop="${u.id}" aria-label="Develop: ${esc(u.name)}">Develop</button>`
+              : "";
+      return (
+        `<li class="list-row unlock"><span><strong>${esc(u.name)}</strong><small>${esc(u.description)}</small>` +
+        (cost && u.status !== "developed" ? `<span class="cost">${esc(cost)}</span>` : "") +
+        `</span>${state}</li>`
+      );
+    };
+    const { lists, finished } = researchLists(c.unlocks, c.chapter);
+    render(
+      developmentEl,
+      lists.map((l) => `<h3 class="list-name">${l.title}</h3><ul class="list-rows">${l.unlocks.map(row).join("")}</ul>`).join("") +
+        (finished.length > 0 ? foldedGroup({ key: "finished", title: "Finished", figure: String(finished.length) }, research.open === "finished", () => `<ul class="list-rows">${finished.map(row).join("")}</ul>`) : "") ||
+        `<p class="muted">Nothing to develop yet.</p>`,
+    );
   }
 }

@@ -92,7 +92,22 @@ body { font: 500 var(--words) / 1.4 var(--panel-lettering); }
   overscroll-behavior: contain;
 }
 
-.inspector h2:first-child { font-size: 1.125rem; color: var(--ink); }
+/* A module's details (#372): its name and state, its problems with what fixes them, then folded groups. */
+.panel .module-name { display: flex; justify-content: space-between; align-items: baseline; gap: 0.75rem; margin: 0 1.875rem 0.5rem 0; }
+.inspector .module-name h2 { margin: 0; font-size: 1.125rem; color: var(--ink); }
+.module-name .state { font-size: var(--small); text-align: right; }
+.module-name .state:not(.warn, .bad) { color: var(--muted); }
+.problem { margin: 0 0 0.375rem; padding: 0.3125rem 0.5rem; border-left: 3px solid var(--line); background: rgba(127, 212, 255, 0.06); font-size: var(--small); line-height: 1.4; }
+.problem::before { content: none !important; }
+.problem.warn { border-color: var(--warning); background: rgba(255, 225, 77, 0.08); color: inherit; }
+.problem.bad { border-color: var(--danger); background: rgba(255, 107, 122, 0.1); color: inherit; }
+.problem p { margin: 0; }
+.problem strong { display: block; font-weight: 600; }
+.panel .problem button { width: auto; margin-top: 0.3125rem; padding: 0.1875rem 0.625rem; }
+.inspector h3 { margin: 0.5rem 0 0.25rem; }
+.inspector h5 { margin: 0.375rem 0 0.125rem; font-size: var(--small); font-weight: 500; color: var(--muted); }
+.inspector .totals { margin: 0.125rem 0 0.25rem; font-size: var(--small); }
+.inspector .group-body p { margin: 0.25rem 0; font-size: var(--small); }
 
 .panel h1 {
   margin: 0;
@@ -393,8 +408,14 @@ kbd { font: 600 var(--label) var(--panel-lettering); color: var(--muted); }
 [data-crew-roster] .fatigued, #crew-going-home .fatigued { color: var(--warning, #e0b040); }
 
 .inspector ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
-.inspector li { display: flex; justify-content: space-between; align-items: center; gap: 0.375rem; }
-.inspector li button { width: auto; padding: 0.125rem 0.375rem; font-size: var(--small); }
+.inspector li { font-size: var(--small); }
+.piece-line { display: flex; justify-content: space-between; align-items: center; gap: 0.375rem; }
+.panel .piece-line > button:not(.piece-face), .panel .piece-body button { flex: none; width: auto; padding: 0.1875rem 0.5rem; font-size: var(--small); }
+.panel .piece-face { display: grid; flex: 1; gap: 0; min-width: 0; padding: 0.1875rem 0.25rem; border-color: transparent; background: none; font-size: var(--small); line-height: 1.4; text-align: left; }
+.panel .piece-face:hover { border-color: transparent; background: rgba(127, 212, 255, 0.06); }
+.piece.open { background: rgba(127, 212, 255, 0.09); box-shadow: inset 3px 0 0 var(--accent); }
+.panel .piece.open .piece-face, .piece-body { padding-left: 0.625rem; }
+.piece-body { padding-bottom: 0.375rem; color: var(--muted); }
 .inspector .close { position: absolute; top: 0.5rem; right: 0.5rem; width: auto; padding: 0.125rem 0.375rem; }
 
 .message {
@@ -445,10 +466,22 @@ body:not(.campaign) .campaign-only,
 .small { margin: 0.25rem 0 0; font-size: var(--small); }
 
 /* Launches, the launch planner and the job queue (campaign). */
-.launch, .job { display: grid; grid-template-columns: 1fr auto; gap: 0.25rem 0.5rem; align-items: center; font-size: var(--small); padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
-.launch small, .job small { color: var(--muted); }
+/* A row in any window's list (#373): its name and what there is to say on the left, its state or buttons on the right. */
+.list-rows { list-style: none; margin: 0; padding: 0; }
+.list-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.25rem 0.625rem; align-items: center; padding: 0.4375rem 0; border-top: 1px solid var(--line); font-size: var(--small); line-height: 1.4; }
+.list-row strong { font-size: var(--words); font-weight: 500; }
+.list-row > span:first-child { display: grid; }
+.list-row small { color: var(--muted); }
+.list-row small.warn { color: var(--warning); }
+.list-row small.good { color: var(--good); }
+.panel .list-row button { width: auto; padding: 0.1875rem 0.5rem; font-size: var(--small); }
+.list-row .job-bar { grid-column: 1 / -1; }
+.unlock { align-items: start; }
+.unlock .cost { margin-top: 0.125rem; }
+[data-ambition] { grid-template-columns: minmax(0, 1fr); gap: 0.1875rem; }
+[data-ambition] .stands { color: var(--ink); }
+[data-ambition].met .job-bar span { background: var(--good); }
 .launch-actions, .job-actions { display: flex; gap: 0.25rem; }
-.launch-actions button, .job-actions button { width: auto; padding: 0.125rem 0.375rem; }
 .job-bar { grid-column: 1 / -1; height: 0.25rem; background: #1a3152; border-radius: 0.125rem; overflow: hidden; }
 .job-bar span { display: block; height: 100%; background: var(--accent); }
 .job.waiting .job-bar span { background: var(--muted); }

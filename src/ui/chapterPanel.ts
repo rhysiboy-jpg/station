@@ -7,7 +7,11 @@ import { CHAPTERS, guideProgress, type AmbitionProgress, type EraReport, type Gu
 import { readRecord, remember } from "./browserStore";
 import { recordRows } from "./campaignComplete";
 import { showMission } from "./missionPatch";
+import { createFold } from "./folding";
+import { foldedGroup } from "./foldedGroup";
+import { esc } from "./html";
 import { patch } from "./patch";
+import { renderHtml } from "./renderHtml";
 import { bindReadOut } from "./readOut";
 import { HINTS, isOn } from "./settings";
 
@@ -29,9 +33,20 @@ function guideAt(station: Station): { steps: readonly GuideStep[]; step: number;
 export const freePlayText = (orbits: number) =>
   `The campaign is complete, in ${orbits} orbits. The station carries on: contracts, wear, damage and Fatigue still run, with no more milestones.`;
 
-/** An Ambition's line in Mission (#252): met, with its orbit, or its goal and how close it is. */
-export const ambitionLine = (a: AmbitionProgress): string =>
-  a.metOrbit !== null ? `${a.name}: met in orbit ${a.metOrbit}.` : `${a.name}: ${a.goal} (${a.progress ?? ""})`;
+/** Where an Ambition stands, beside its name in Mission (#252): when it was met, or how close it is. */
+export const ambitionStands = (a: AmbitionProgress): string => (a.metOrbit !== null ? `met in orbit ${a.metOrbit}` : (a.progress ?? ""));
+
+/** An Ambition in Mission (#373): its name and goal, where it stands, and a bar for how close it is. */
+function ambitionHtml(a: AmbitionProgress): string {
+  const met = a.metOrbit !== null;
+  return (
+    `<li class="list-row${met ? " met" : ""}" data-ambition="${a.id}"><strong>${met ? "✓ " : ""}${esc(a.name)}</strong><small>${esc(a.goal)}</small>` +
+    `<span class="job-bar" aria-hidden="true"><span style="width:${Math.round(a.share * 100)}%"></span></span><small class="${met ? "good" : "stands"}">${esc(ambitionStands(a))}</small></li>`
+  );
+}
+
+/** The campaign record is folded away until it's asked for (#373). */
+const record = createFold();
 
 /** The eras in Mission (#253): the one running, with what it changes and the orbits left, and the next once announced. */
 export function eraLines(r: EraReport): string[] {
@@ -54,11 +69,11 @@ function freePlayHtml(station: Station, ambitions: AmbitionProgress[], eras: Era
     `<p class="chapter-title" data-free-play>Free play</p><p class="muted">${freePlayText(complete.orbits)}</p>` +
     (eras ? `<ul class="milestones" data-eras>${eraLines(eras).map((l) => `<li>${l}</li>`).join("")}</ul>` : "") +
     (ambitions.length > 0
-      ? `<p class="small" data-ambitions-count>Ambitions: ${met} of ${ambitions.length} met</p><ul class="milestones" data-ambitions>` +
-        ambitions.map((a) => `<li class="${a.metOrbit !== null ? "good" : ""}" data-ambition="${a.id}">${a.metOrbit !== null ? "✓" : "○"} ${ambitionLine(a)}</li>`).join("") +
+      ? `<p class="list-name" data-ambitions-count>Ambitions: ${met} of ${ambitions.length} met</p><ul class="list-rows" data-ambitions>` +
+        ambitions.map(ambitionHtml).join("") +
         `</ul>`
       : "") +
-    `<h3>Campaign record</h3><dl class="small complete-record" data-record>${rows}</dl>`
+    foldedGroup({ key: "record", title: "Campaign record", figure: `${complete.orbits} orbits` }, record.open === "record", () => `<dl class="small complete-record" data-record>${rows}</dl>`)
   );
 }
 
@@ -114,6 +129,11 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
   panel.addEventListener("click", (e) => {
     if ((e.target as Element).closest("[data-briefing]") && current) showBriefing(current);
     if ((e.target as Element).closest("[data-turn]")) actions.turn();
+    const fold = (e.target as Element).closest<HTMLElement>("[data-fold]")?.dataset.fold;
+    if (fold !== undefined && current) {
+      record.toggle(fold);
+      draw(current);
+    }
   });
   card.addEventListener("click", (e) => {
     if ((e.target as Element).closest("[data-guide-offers]")) actions.openContracts();
@@ -122,60 +142,56 @@ export function bindChapterPanel(actions: { pause(): void; resume(): void; turn(
     card.hidden = true;
   });
 
-  return {
-    guide: card,
-    render(station) {
-      current = station;
-      const c = stationReadings(station).campaign;
-      if (!c) {
-        card.hidden = true;
-        dialog.hidden = true;
-        return;
-      }
-      // The chapter and its milestones; in Free play (#243), the campaign's end.
-      const complete = station.campaign?.complete;
-      const html = (complete
-        ? freePlayHtml(station, c.ambitions, c.eras)
-        : c.chapterTitle
-        ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
-          c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small class="progress">(${m.progress})</small>` : ""}</li>`).join("") +
-          `</ul><button type="button" data-briefing>Briefing</button>`
-        : `<p class="muted">Every chapter in this build is complete. The station carries on: keep it running, and take contracts.</p>`) +
-        // Attitude (#157), once chosen: which side faces forward, and turning the station.
-        (station.campaign?.attitude
-          ? `<p class="small">Attitude: the ${station.campaign.attitude} side faces forward${(station.campaign.manoeuvreUntil ?? -1) > station.tick ? " (turning)" : ""}.</p><button type="button" data-turn>Turn the station…</button>`
-          : "");
+  const draw = (station: Station): void => {
+    current = station;
+    const c = stationReadings(station).campaign;
+    if (!c) {
+      card.hidden = true;
+      dialog.hidden = true;
+      return;
+    }
+    // The chapter and its milestones; in Free play (#243), the campaign's end.
+    const complete = station.campaign?.complete;
+    const html = (complete
+      ? freePlayHtml(station, c.ambitions, c.eras)
+      : c.chapterTitle
+      ? `<p class="chapter-title">Chapter ${c.chapter}: ${c.chapterTitle}</p><ul class="milestones">` +
+        c.milestones.map((m) => `<li class="${m.met ? "good" : ""}">${m.met ? "✓" : "○"} ${m.label}${m.progress ? ` <small class="progress">(${m.progress})</small>` : ""}</li>`).join("") +
+        `</ul><button type="button" data-briefing>Briefing</button>`
+      : `<p class="muted">Every chapter in this build is complete. The station carries on: keep it running, and take contracts.</p>`) +
+      // Attitude (#157), once chosen: which side faces forward, and turning the station.
+      (station.campaign?.attitude
+        ? `<p class="small">Attitude: the ${station.campaign.attitude} side faces forward${(station.campaign.manoeuvreUntil ?? -1) > station.tick ? " (turning)" : ""}.</p><button type="button" data-turn>Turn the station…</button>`
+        : "");
+    renderHtml(panel, html);
+
+    // A new chapter's briefing, once.
+    if (c.chapterTitle && dialog.hidden && !read(SEEN_KEY)[key(station)]) showBriefing(station);
+
+    // Guided first steps, while hints are on.
+    const { steps, step, waiting } = guideAt(station);
+    const skipped = read(GUIDE_KEY)[key(station)] === "done";
+    // Once the first steps are done, the card carries on with what's left of the chapter.
+    const left = c.milestones.filter((m) => !m.met);
+    const met = c.milestones.length - left.length;
+    const show =
+      !complete && isOn(HINTS) && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden;
+    card.hidden = !show;
+    if (show) {
+      // A step waiting for its event (#217) leaves the card showing what's left of the chapter.
+      const s = waiting ? undefined : steps[step];
+      const progress = `${met} of ${c.milestones.length} milestones done`;
+      const inner = s
+        ? `<p class="tour-count">Chapter ${c.chapter} · first step ${step + 1} of ${steps.length} · ${progress}</p>` +
+          `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
+          `<div class="tour-actions">${s.offers ? `<button type="button" data-guide-offers>Open Contracts</button>` : `<span class="muted">Do this to carry on</span>`}<button type="button" data-skip>Skip guide</button></div>`
+        : `<p class="tour-count">Chapter ${c.chapter} · ${progress}</p>` +
+          `<h2 class="tour-title">Still to do</h2><ul class="tour-text milestones">${left.map((m) => `<li>○ ${m.label}${m.progress ? ` <small>(${m.progress})</small>` : ""}</li>`).join("")}</ul>` +
+          `<div class="tour-actions"><span class="muted">Mission has the details</span><button type="button" data-skip>Hide</button></div>`;
       const next = document.createElement("div");
-      next.innerHTML = html;
-      if (!patch(panel, next)) panel.replaceChildren(...next.childNodes);
-
-      // A new chapter's briefing, once.
-      if (c.chapterTitle && dialog.hidden && !read(SEEN_KEY)[key(station)]) showBriefing(station);
-
-      // Guided first steps, while hints are on.
-      const { steps, step, waiting } = guideAt(station);
-      const skipped = read(GUIDE_KEY)[key(station)] === "done";
-      // Once the first steps are done, the card carries on with what's left of the chapter.
-      const left = c.milestones.filter((m) => !m.met);
-      const met = c.milestones.length - left.length;
-      const show =
-        !complete && isOn(HINTS) && !skipped && (step !== -1 || (c.chapterTitle !== null && left.length > 0)) && dialog.hidden;
-      card.hidden = !show;
-      if (show) {
-        // A step waiting for its event (#217) leaves the card showing what's left of the chapter.
-        const s = waiting ? undefined : steps[step];
-        const progress = `${met} of ${c.milestones.length} milestones done`;
-        const inner = s
-          ? `<p class="tour-count">Chapter ${c.chapter} · first step ${step + 1} of ${steps.length} · ${progress}</p>` +
-            `<h2 class="tour-title">${s.title}</h2><p class="tour-text">${s.text}</p>` +
-            `<div class="tour-actions">${s.offers ? `<button type="button" data-guide-offers>Open Contracts</button>` : `<span class="muted">Do this to carry on</span>`}<button type="button" data-skip>Skip guide</button></div>`
-          : `<p class="tour-count">Chapter ${c.chapter} · ${progress}</p>` +
-            `<h2 class="tour-title">Still to do</h2><ul class="tour-text milestones">${left.map((m) => `<li>○ ${m.label}${m.progress ? ` <small>(${m.progress})</small>` : ""}</li>`).join("")}</ul>` +
-            `<div class="tour-actions"><span class="muted">Mission has the details</span><button type="button" data-skip>Hide</button></div>`;
-        const next = document.createElement("div");
-        next.innerHTML = inner;
-        if (!patch(card, next)) card.replaceChildren(...next.childNodes);
-      }
-    },
+      next.innerHTML = inner;
+      if (!patch(card, next)) card.replaceChildren(...next.childNodes);
+    }
   };
+  return { guide: card, render: draw };
 }

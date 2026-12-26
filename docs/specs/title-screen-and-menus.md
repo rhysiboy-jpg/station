@@ -102,8 +102,8 @@ Good tests here check what the player can see and what is kept, not how the scre
 
 ## Out of Scope
 
-- Sound and music, which get their own design session; volume settings come with them.
-- Redesigning the other panels.
+- Sound and music, which have [their own spec](sound.md); volume settings come with them.
+- Redesigning the other panels: see [The panels in play](panels-in-play.md).
 - Saves kept online or shared between computers.
 - Controller support.
 - Steam's own pictures and features.

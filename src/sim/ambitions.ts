@@ -35,6 +35,8 @@ export interface AmbitionProgress {
   metOrbit: number | null;
   /** How close it is, in words, while it's still to do. */
   progress: string | null;
+  /** How close it is, 0 to 1: towards its target, or towards the orbits it has to be held for. */
+  share: number;
 }
 
 /** The late game from now: on carrying on in Free play, or on loading a station already in it. */
@@ -115,6 +117,12 @@ function progressWords(station: Station, power: PowerReport, a: Ambition): strin
   }
 }
 
+function shareOf(station: Station, power: PowerReport, a: Ambition): number {
+  const value = reading(station, power, a.reading);
+  if (a.heldOrbits) return value < a.target ? 0 : Math.min(1, heldOrbits(station, a) / a.heldOrbits);
+  return Math.min(1, value / a.target);
+}
+
 /** Every Ambition and how it stands, in Mission's order; empty before Free play. */
 export function ambitionProgress(station: Station, power: PowerReport): AmbitionProgress[] {
   const late = station.campaign?.late;
@@ -127,6 +135,7 @@ export function ambitionProgress(station: Station, power: PowerReport): Ambition
       goal: a.goal,
       metOrbit: met ? Math.floor(met.tick / TICKS_PER_ORBIT) : null,
       progress: met ? null : progressWords(station, power, a),
+      share: met ? 1 : shareOf(station, power, a),
     };
   });
 }

@@ -143,6 +143,13 @@ export async function openGroup(panel: Locator, name: string): Promise<Locator> 
   return panel.locator(".group.open");
 }
 
+/** Opens one of a module's pieces of equipment, in its details, and returns its row. */
+export async function openPiece(page: Page, name: string): Promise<Locator> {
+  const row = (await openGroup(page.locator("#inspector"), "Equipment")).locator(".piece", { hasText: name }).first();
+  if ((await row.locator(".piece-face").getAttribute("aria-expanded")) !== "true") await row.locator(".piece-face").click();
+  return page.locator("#inspector .piece.open");
+}
+
 /** This station under another mission's name. */
 export const named = (station: Station, name: string): Station => ({ ...station, mission: { ...station.mission, name } });
 

@@ -226,13 +226,20 @@ test("in a campaign, the Money window breaks each orbit's money down, a payout a
   await load(page, sleepStudyRunning(7 * TICKS_PER_ORBIT + 10), "paid.json");
   const money = await win(page, "money");
   await expect(money.locator(".interest-explained")).toContainText("Public interest sets funding: $1.5M an orbit");
-  const paid = money.locator("table.ledger", { hasText: "Paid: Sleep study" });
+  // A line for each orbit with its net, opening to its detail (#373).
+  const orbit = money.locator('[data-orbit="6"]');
+  await expect(orbit.locator(".entry-face strong")).toHaveText(/^[+−]\$\d+\.\dM$/);
+  await expect(orbit.locator("table")).toHaveCount(0);
+  await orbit.locator(".entry-face").focus();
+  await page.keyboard.press("Enter");
+  await expect(orbit.locator(".entry-face")).toBeFocused();
+  const paid = orbit.locator("table.ledger", { hasText: "Paid: Sleep study" });
   await expect(paid).toHaveCount(1);
   await expect(paid.locator("tr", { hasText: "Paid: Sleep study" }).locator("td.money-in")).toHaveText(/^\+\$\d+\.\dM$/);
   await expect(paid.locator("tr", { hasText: /^Funding: \$1\.5M base, \$\d+\.\dM from interest \d+/ })).toHaveCount(1);
   await expect(paid.locator("tr", { hasText: "Crew" }).locator("td.money-out")).toHaveText(/^−\$/);
   await expect(paid.locator("tfoot")).toContainText("Net");
-  await expect(paid.locator("caption")).toContainText(/Orbit \d+ · [+−±]\d\.\d interest/);
+  await expect(orbit.locator(".entry-face")).toContainText(/Orbit \d+ [+−±]\d\.\d interest/);
 });
 
 test("in a campaign, the Contracts button fills for the contract closest to finishing, lists them on hover, and alerts on a failure (#121)", async ({ page }) => {

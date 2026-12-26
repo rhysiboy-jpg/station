@@ -190,9 +190,9 @@ test("in a campaign, develops the docking node in chapter 2", async ({ page }) =
   const base = createCampaign(7);
   await load(page, { ...base, campaign: { ...(base.campaign as NonNullable<Station["campaign"]>), chapter: 2 } }, "chapter2.json");
   const development = await win(page, "development");
-  await development.locator(".contract", { hasText: "Docking node" }).getByRole("button", { name: "Develop" }).click();
+  await development.locator(".unlock", { hasText: "Docking node" }).getByRole("button", { name: "Develop" }).click();
   await expect(page.locator("#money")).toHaveText("$80.0M");
-  await expect(development.locator(".contract", { hasText: "Docking node" })).toContainText("ready at orbit");
+  await expect(development.locator(".unlock", { hasText: "Docking node" })).toContainText("ready at orbit");
 });
 
 test("in a campaign, a docking node joins at a module port and offers two more docking ports", async ({ page }) => {

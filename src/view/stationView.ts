@@ -53,7 +53,8 @@ const PORT_DEPTH = 5;
 /** Radius of a docking port's ring, which stands just out from the edge. */
 const DOCKING_RING = 6;
 const MAJOR_EVERY = 4;
-const FONT = "ui-monospace, Menlo, Consolas, monospace";
+/** The panels' lettering (#373). The page loads it before the station is first drawn: letters drawn earlier would keep another font. */
+const FONT = '"Chakra Petch", "Segoe UI", system-ui, sans-serif';
 
 /** Grid lines across the screen, given where grid cell (0, 0)'s corner is on screen. */
 export function drawGrid(width: number, height: number, originX: number, originY: number, zoom = 1): Graphics {

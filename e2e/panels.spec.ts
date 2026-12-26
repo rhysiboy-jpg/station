@@ -1,9 +1,9 @@
 // How the panels in play read (#368): their lettering, how large it is, and how well it stands out.
 import { readFileSync } from "node:fs";
 import type { Locator, Page } from "@playwright/test";
-import { createCampaign, type Station } from "../src/sim";
+import { createCampaign, type Station, withFire } from "../src/sim";
 import { wordsIn } from "./contrast";
-import { chooseSettings, clickCell, closeBriefing, expect, load, named, newGame, openEntry, openGroup, test, win } from "./helpers";
+import { chooseSettings, clickCell, closeBriefing, expect, load, named, newGame, openEntry, openGroup, openPiece, test, win } from "./helpers";
 import { complicationSoon, newCrewDocked } from "./scenarios";
 
 const PANELS = ".panel, .toolbar, .ticker, .notice, .hint, .readout, .tool-chip, .message";
@@ -28,6 +28,10 @@ async function everyPanel(page: Page, look: (what: string) => Promise<void>): Pr
   for (const id of ["chapter", "contracts", "launches", "jobs", "development", "cargo", "money"] as const) {
     const window = await win(page, id);
     await look(id);
+    if (id === "launches") {
+      await openGroup(window, "Supplies");
+      await look("a group in the planner");
+    }
     if (id === "contracts") {
       await openEntry(window.locator(".running").first());
       await look("a running contract");
@@ -47,6 +51,12 @@ async function everyPanel(page: Page, look: (what: string) => Promise<void>): Pr
   await clickCell(page, 0, 0);
   await expect(page.locator("#inspector")).toBeVisible();
   await look("a module");
+  await openPiece(page, "Battery");
+  await look("a piece of equipment");
+  for (const group of ["Crew and air", "Power and heat", "Connections"]) {
+    await openGroup(page.locator("#inspector"), group);
+    await look(group);
+  }
 }
 
 /** The words in sight are large enough to read, and stand out from what's behind them. */
@@ -216,3 +226,118 @@ test("Order stays in view at 1280×800 and every Text size, whatever is open (#3
     expect((await page.locator("#launches-scroll").boundingBox())!.height, size).toBeGreaterThan(100);
   }
 });
+
+test("a module's details fold: Equipment is open, one at a time, and the group last opened is open on the next module (#372)", async ({ page }) => {
+  await open(page, named(complicationSoon(), "Quiet Harbour"), "game.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 0, 0);
+  const details = page.locator("#inspector");
+  const face = (name: string) => details.locator(".group-face", { hasText: name });
+  await expect(face("Equipment")).toHaveAttribute("aria-expanded", "true");
+  // Folded, each still shows its main figure.
+  await expect(face("Crew and air")).toContainText(/\d of \d · \w+ air/);
+  await expect(face("Power and heat")).toContainText(/\d\.\d kW · \d+\.\d °C/);
+  await expect(face("Connections")).toContainText(/\d/);
+
+  // A piece opens to Remove, and says in words when it's shed; by keyboard, the focus stays on it.
+  await details.locator(".piece-face", { hasText: "Battery" }).first().focus();
+  await page.keyboard.press("Enter");
+  const battery = details.locator(".piece.open");
+  await expect(battery.locator(".piece-face")).toBeFocused();
+  await expect(battery.getByRole("button", { name: "Remove" })).toBeVisible();
+
+  await face("Power and heat").focus();
+  await page.keyboard.press("Enter");
+  await expect(details.locator(".group.open")).toHaveCount(1);
+  await expect(face("Power and heat")).toBeFocused();
+  // It stays open while its figures change...
+  await page.locator('[data-speed="10"]').click();
+  await page.waitForTimeout(500);
+  await expect(face("Power and heat")).toHaveAttribute("aria-expanded", "true");
+  await page.locator('[data-speed="0"]').click();
+  // ...and on the next module.
+  await clickCell(page, 0, 2);
+  await expect(details.locator("h2")).not.toHaveText("Docking hub");
+  await expect(face("Power and heat")).toHaveAttribute("aria-expanded", "true");
+});
+
+test("a fire shows at the top of a module's details, in words with what fights it, whatever is open (#372)", async ({ page }) => {
+  const base = createCampaign(1);
+  const burning = withFire({ ...base, campaign: { ...base.campaign!, cargo: { ...base.campaign!.cargo, extinguishers: 2 } } }, 3);
+  await open(page, burning, "fire.json");
+  await page.locator('[data-speed="0"]').click();
+  await clickCell(page, 0, 2);
+  const details = page.locator("#inspector");
+  const fire = details.locator(".problem").first();
+  await expect(fire).toContainText("Fire");
+  await fire.getByRole("button", { name: "Fight fire" }).click();
+  await expect(fire).toContainText("Crew are queued to fight it.");
+});
+
+/**
+ * Every control of a window, reached with Tab from its first one: each is in sight when it has the
+ * focus, not scrolled away or behind something else.
+ */
+async function byKeyboard(page: Page, root: string): Promise<{ missed: string[]; hidden: string[] }> {
+  const controls = await page.evaluate((selector) => {
+    const all = [...document.querySelector(selector)!.querySelectorAll<HTMLElement>("button, select, input, summary")];
+    const usable = all.filter((el) => !(el as HTMLButtonElement).disabled && el.checkVisibility());
+    usable.forEach((el, i) => el.setAttribute("data-stop", String(i)));
+    usable[0]?.focus();
+    return usable.map((el) => (el.getAttribute("aria-label") ?? el.textContent ?? "").trim().slice(0, 50));
+  }, root);
+  const reached = new Set<number>();
+  const hidden: string[] = [];
+  for (let i = 0; i < controls.length + 2; i++) {
+    const at = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      const stop = el?.getAttribute("data-stop");
+      if (!el || stop === null || stop === undefined) return null;
+      const r = el.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return { stop: Number(stop), seen: top !== null && (el === top || el.contains(top)) };
+    });
+    if (at) {
+      reached.add(at.stop);
+      if (!at.seen) hidden.push(controls[at.stop] ?? "");
+    }
+    await page.keyboard.press("Tab");
+  }
+  return { missed: controls.filter((_, i) => !reached.has(i)), hidden };
+}
+
+for (const size of ["Normal", "Large", "Larger"]) {
+  test(`every window is worked with the keyboard alone at 1280×800, with ${size} text (#373)`, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, named(complicationSoon(), "Quiet Harbour"), "game.json");
+    if (size !== "Normal") await chooseSettings(page, { "Text size": size });
+    await page.locator('[data-speed="0"]').click();
+    const nothing = { missed: [], hidden: [] };
+    for (const id of ["chapter", "contracts", "launches", "jobs", "development", "cargo", "money"] as const) {
+      const button = page.locator(`#toolbar [data-window="${id}"]`);
+      await button.focus();
+      await page.keyboard.press("Enter");
+      await expect(button).toHaveAttribute("aria-pressed", "true");
+      await page.waitForTimeout(150);
+      expect(await byKeyboard(page, "#window"), id).toEqual(nothing);
+      // A folded line opens with Enter and keeps the focus.
+      const fold = page.locator("#window [data-key][aria-expanded='false']:visible").first();
+      if ((await fold.count()) > 0) {
+        const key = await fold.getAttribute("data-key");
+        await fold.focus();
+        await page.keyboard.press("Enter");
+        const opened = page.locator(`#window [data-key="${key}"]`);
+        await expect(opened, id).toHaveAttribute("aria-expanded", "true");
+        await expect(opened, id).toBeFocused();
+        expect(await byKeyboard(page, "#window"), `${id}, ${key} open`).toEqual(nothing);
+      }
+    }
+    await page.keyboard.press("Escape");
+    await clickCell(page, 0, 0);
+    for (const group of ["Equipment", "Crew and air", "Power and heat", "Connections"]) {
+      await openGroup(page.locator("#inspector"), group);
+      await page.waitForTimeout(150);
+      expect(await byKeyboard(page, "#inspector"), group).toEqual(nothing);
+    }
+  });
+}

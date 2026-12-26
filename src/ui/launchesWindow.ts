@@ -235,7 +235,7 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     for (const l of c.launches) {
       const when = (l.status === "ordered" ? `lifts off orbit ${orbitAt(l.window)}` : `in flight, arrives orbit ${orbitAt(l.arrives)}`) + (l.scrubbed ? " · scrubbed once" : "");
       launches.push(
-        `<div class="launch"><span>${LAUNCH_VEHICLES[l.vehicle].name}<br /><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
+        `<div class="launch list-row"><span><strong>${LAUNCH_VEHICLES[l.vehicle].name}</strong><small>${when} · ${Math.round(l.mass)} kg</small></span>` +
           (l.status === "ordered"
             ? `<span class="launch-actions"><button type="button" data-change data-launch="${l.id}">Change</button><button type="button" data-cancel data-launch="${l.id}">Cancel</button></span>`
             : "") +
@@ -247,18 +247,18 @@ export function bindLaunchesWindow(actions: CampaignActions): { render(station: 
     if (harvester) {
       const line = harvesterLine(harvester);
       launches.push(
-        `<div class="launch" data-harvester><span>Harvester<br /><small>${esc(line.text)}</small>${line.warn ? `<br /><small class="warn">${esc(line.warn)}</small>` : ""}</span></div>`,
+        `<div class="launch list-row" data-harvester><span><strong>Harvester</strong><small>${esc(line.text)}</small>${line.warn ? `<small class="warn">${esc(line.warn)}</small>` : ""}</span></div>`,
       );
     }
     for (const a of c.arrivals) {
       launches.push(
-        `<div class="launch arrived"><span>${a.harvester ? "Harvester" : MODULE_TYPES[a.module].name}<br /><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
+        `<div class="launch list-row arrived"><span><strong>${a.harvester ? "Harvester" : MODULE_TYPES[a.module].name}</strong><small>${a.crew ? `${a.crew} crew aboard · ` : ""}${a.visitors ? `${a.visitors} ${a.visitors === 1 ? "visitor" : "visitors"} aboard · ` : ""}arrived · waiting for a ${isSpacecraft(a.module) ? "docking " : ""}port</small></span>` +
           `<span class="launch-actions"><button type="button" data-dock="${a.id}">Dock…</button></span></div>`,
       );
     }
     for (const d of c.decisions) {
       launches.push(
-        `<div class="launch arrived"><span>${d.rotation ? "Crew rotation" : "New crew aboard"}<br /><small>${
+        `<div class="launch list-row arrived"><span><strong>${d.rotation ? "Crew rotation" : "New crew aboard"}</strong><small>${
           d.rotation ? `handover until orbit ${orbitAt(d.rotation.handoverUntil)}: pick the old crew's vehicle${station.campaign?.roles ? "; crew aboard it go first, then engineers" : ""}` : "keep the old escape vehicle, or send it home"
         }</small></span>` +
           `<span class="launch-actions"><button type="button" data-decide="${d.id}">Decide…</button></span></div>`,

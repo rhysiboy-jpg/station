@@ -28,3 +28,17 @@ export function costText(u: UnlockReport): string {
   ];
   return `${money(Math.max(0, u.price - partner - won))}${offs.length > 0 ? ` (${offs.join("; ")})` : ""}, ${u.orbits} orbits`;
 }
+
+/** Research's lists, in order (#373): what can be developed now first, then what's on its way and what's locked; finished ones apart. */
+export function researchLists(unlocks: readonly UnlockReport[], chapter: number): { lists: { title: string; unlocks: UnlockReport[] }[]; finished: UnlockReport[] } {
+  const seen = unlocks.filter((u) => listed(u, chapter));
+  const of = (status: UnlockReport["status"]) => seen.filter((u) => u.status === status);
+  return {
+    lists: [
+      { title: "Can be developed", unlocks: of("available") },
+      { title: "Being developed", unlocks: of("developing") },
+      { title: "Later", unlocks: of("locked") },
+    ].filter((l) => l.unlocks.length > 0),
+    finished: of("developed"),
+  };
+}
