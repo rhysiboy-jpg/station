@@ -1,6 +1,6 @@
 # Spec: The station look, take two
 
-_Status: ready to build ([issue #326](https://github.com/rhysiboy-jpg/station/issues/326)). From the visuals and station design session (2026-12-24). It replaces the Illustrated look's drawing style from #266; the Schematic look and the overlays stay as they are. Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built, with its speed on battery still to be settled (#341) ([issue #326](https://github.com/rhysiboy-jpg/station/issues/326)). From the visuals and station design session (2026-12-24). It replaces the Illustrated look's drawing style from #266; the Schematic look and the overlays stay as they are. Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 

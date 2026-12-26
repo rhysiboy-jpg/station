@@ -1,6 +1,6 @@
 # Title screen and menus
 
-_Status: built ([issue #354](https://github.com/rhysiboy-jpg/station/issues/354)), as tickets #355 to #363; what changed while building is in [design.md](../design.md#title-screen-and-menus-decided-2026-12-25). The Title screen's speed on a laptop is still to be measured (#363)._
+_Status: built ([issue #354](https://github.com/rhysiboy-jpg/station/issues/354)), as tickets #355 to #363; what changed while building is in [design.md](../design.md#title-screen-and-menus-decided-2026-12-25). [Its speed on a laptop](../../bench/baseline.md#363-the-title-screen) is measured._
 
 _From the start screen and menus design session (2026-12-25). Vocabulary follows GLOSSARY.md._
 

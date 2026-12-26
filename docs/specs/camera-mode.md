@@ -1,6 +1,6 @@
 # Spec: Camera mode
 
-_Status: ready to build ([issue #327](https://github.com/rhysiboy-jpg/station/issues/327)). From the visuals and station design session (2026-12-24). Built after the new station look, so its 3D shapes copy a finished design. Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
+_Status: built ([issue #327](https://github.com/rhysiboy-jpg/station/issues/327)). From the visuals and station design session (2026-12-24). Built after the new station look, so its 3D shapes copy a finished design. Vocabulary follows [GLOSSARY.md](../../GLOSSARY.md)._
 
 ## Problem Statement
 

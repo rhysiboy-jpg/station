@@ -312,6 +312,19 @@ The Illustrated look shows no clear change here: at 20 frames a second in softwa
 
 Power now comes from the simulation's thread with each station. Copying it across costs about 0.31 ms, against 0.90 ms to work it out again on the page; the station itself takes 0.16 ms.
 
+**On a laptop, plugged in** (Intel Iris Xe, "Best performance", 26 December 2026, `npm run bench:fps -- looks --window`): before both (7d72099), with #317 (d3982dd) and with #318 too (f276d13), taking turns, two runs each. Page script, ms a second. Everything held 60 fps:
+
+| | Before both | With #317 | With #318 too |
+|---|---|---|---|
+| Illustrated paused, all levels | 40 to 54 | 7 to 8 | 7 |
+| Schematic paused, all levels | 15 to 24 | 6 to 8 | 6 to 7 |
+| Schematic at 10×, all levels | 123 to 154 | 109 to 135 | 88 to 96 |
+| Illustrated at 10×, far | 253, 282 | 212, 251 | 193, 212 |
+| Illustrated at 10×, middle | 324, 347 | 273, 323 | 263, 285 |
+| Illustrated at 10×, near | 306, 331 | 264, 300 | 250, 270 |
+
+So a paused game does almost nothing (#317). #318 saves about a quarter in the schematic. In the Illustrated look it was lower both times, by about 6 and 12%, but the runs themselves differ by more.
+
 ## #323: shared helpers and shorter functions
 
 Meant to change nothing. Sim, ms/tick, fastest of each run's 5, averaged over 6 runs of each taking turns: chapter 5 0.24 before and 0.22 after, sandbox 100 1.77 and 1.77.
@@ -330,7 +343,25 @@ The 100-module station at 10×, 1440×900, drawn in software in the container (`
 | Middle, triangles and draw calls | 85,000 and 182 | 317,000 and 607 | 67,000 and 251 |
 | Zoomed in, triangles and draw calls | 65,000 and 154 | 244,000 and 473 | 54,000 and 193 |
 
-On a laptop: still to be measured.
+**On a laptop, plugged in, it's as smooth as the old look.** Windows 11, Intel Core i7-1165G7, Intel Iris Xe graphics, 1440×900, 25 and 26 December 2026: `npm run bench:fps -- looks --window` on the old look (9eb83e8) and the new (5c27ba7), taking turns, two runs each, and one run of the game as it is now (5c1cc62). "Best performance" power mode. Every level held 60 fps in every run, p95 at most 17.0 ms. Page script at 10×, ms a second:
+
+| Illustrated, plugged in, 10× | Old look | New look | Now |
+|---|---|---|---|
+| far | 213, 239 | 236, 206 | 221 |
+| middle | 266, 274 | 311, 276 | 283 |
+| near | 253, 258 | 283, 266 | 271 |
+
+**On battery it isn't settled.** The same runs in "Balanced", battery 62 to 54%, in the order now, old, new, old, new. Paused, everything held 60 fps. At 10×:
+
+| Battery, 10× | Now | Old look | New look |
+|---|---|---|---|
+| Illustrated far, fps | 60 | 60, 60 | 45, 46 |
+| Illustrated middle, fps | 59 | 60, 60 | 38, 38 |
+| Illustrated near, fps | 60 | 60, 60 | 43, 40 |
+| Illustrated middle, page script | 658 ms/s | 663, 655 ms/s | 886, 870 ms/s |
+| Schematic middle, page script | 282 ms/s | 365, 249 ms/s | 381, 380 ms/s |
+
+The game as it is now has the new look and held 59 to 60 fps, but in one run only, and the first. The new look's own commit missed frames in both of its runs. The laptop was slower for at least some of that: the schematic took about half as long again in the second new run as in the old one just before it, and plugged in the two differ by only a few per cent. Slow spells like that have come up before (see #273). But the schematic was as slow in the first old run, which still held 60, so the spells may not be all of it. It needs the game as it is now and the old look taking turns on battery.
 
 ## #349: Camera mode on the 100-module station
 
@@ -349,7 +380,16 @@ On a laptop: still to be measured.
 
 It opens in about 3.5 s here. After ten openings and closings the page held 0.9 MB more (15.9 MB, then 16.8); a browser test fails at 3.
 
-On a laptop: still to be measured.
+**On a laptop it's smooth.** Windows 11, Intel Core i7-1165G7, Intel Iris Xe graphics, 1440×900, 25 and 26 December 2026, commit 5c1cc62, `npm run bench:fps -- camera --window`, two readings each:
+
+| | Battery ("Balanced"): fps | p95 | Plugged in ("Best performance"): fps | p95 |
+|---|---|---|---|---|
+| Looking round, close up too; turning Earth; moving the sun; six astronauts | 60 | 16.9 to 17.3 ms | 60 | 16.8 to 16.9 ms |
+| With a full nebula | 58, 56 | 17.2, 33.2 ms | 60, 60 | 16.9 ms |
+| Screen twice as sharp | 56, 56 | 33.3, 33.4 ms | 60, 60 | 16.9 ms |
+| Nebula and astronauts, twice as sharp | 26, 27 | 50.6 ms | 43, 42 | 33.4, 50.0 ms |
+
+Only everything at once on a screen twice as sharp is slow. It opens in 3.4 to 5.0 s on battery and 1.7 to 2.1 s plugged in.
 
 ## #363: the Title screen
 
@@ -364,4 +404,13 @@ On a laptop: still to be measured.
 
 Continue showed this soon before #363 too, but did nothing until the graphics had started.
 
-On a laptop: still to be measured.
+**On a laptop it holds 60 fps.** Windows 11, Intel Core i7-1165G7, Intel Iris Xe graphics, 1440×900, 25 and 26 December 2026, commit 5c1cc62, `npm run bench:fps -- title --window`. Median, and range:
+
+| | Battery: first visit | Battery: 100 modules | Plugged in: first visit | Plugged in: 100 modules |
+|---|---|---|---|---|
+| Can be used | 425 ms (384 to 475) | 367 ms (346 to 388) | 144 ms (143 to 153) | 177 ms (163 to 182) |
+| The station shows | 1,399 ms (1,373 to 1,454) | 1,821 ms (1,744 to 1,932) | 641 ms (626 to 794) | 1,153 ms (1,132 to 1,197) |
+| Earth is behind it | 2,539 ms (2,434 to 2,585) | 2,960 ms (2,867 to 3,086) | 1,171 ms (1,161 to 1,318) | 1,716 ms (1,685 to 1,788) |
+| While it runs | 60 fps, p95 17.2 ms | 60 fps, p95 17.0 ms | 60 fps, p95 16.9 ms | 60 fps, p95 17.0 ms |
+| The card, a frame | 3.0 ms | 2.9 ms | 3.2 ms | 2.4 ms |
+| The page's script | 54 ms a second | 52 ms a second | 29 ms a second | 24 ms a second |
