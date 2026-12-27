@@ -138,10 +138,11 @@ function trunk(g: GraphicsContext, side: number, colour: number, k = 1): void {
 }
 const trunkEdge = (g: GraphicsContext, side: number, k = 1): void => void g.poly(outline(TRUNK.flatMap((r) => ring(r, k)).map(facing(side)).map(flat))).stroke({ width: LINE, color: INK, join: "round" });
 
-/** A role's patch: a disc before roles run, a flask for a scientist, a diamond for an engineer. As narrow as it's turned from us. */
+/** A role's patch, on their chest and between their shoulders: a disc before roles run, a flask for a scientist, a diamond for an engineer. As narrow as it's turned from us. */
 function patchOn(g: GraphicsContext, wears: CrewFigure["wears"], colour: number, side: number): void {
-  const [x, y] = facing(side)([-4.6, -12.5, 7.4]);
-  const n = Math.min(1, Math.cos(side) + 0.35 * Math.sin(side));
+  const back = Math.cos(side) < -0.2;
+  const [x, y] = facing(side)(back ? [0, -8, -7.8] : [-4.6, -12.5, 7.4]);
+  const n = back ? -Math.cos(side) : Math.min(1, Math.cos(side) + 0.35 * Math.sin(side));
   if (n < 0.25) return;
   if (wears === "scientist") g.poly([[-2.2, -7], [2.2, -7], [2.2, -2], [6.5, 6], [-6.5, 6], [-2.2, -2]].flatMap(([a, b]) => [x + a! * n, y + b!]));
   else if (wears === "engineer") g.poly([x, y - 7.5, x + 6.5 * n, y, x, y + 7.5, x - 6.5 * n, y]);
@@ -149,7 +150,7 @@ function patchOn(g: GraphicsContext, wears: CrewFigure["wears"], colour: number,
   g.fill(colour).stroke({ width: 2, color: INK, join: "bevel" });
 }
 
-/** Someone's chest, side or back, with their role's patch in front. */
+/** Someone's chest, side or back, with their role's patch. */
 function chest(g: GraphicsContext, wears: CrewFigure["wears"], side: number): void {
   const { top, patch } = WEAR[wears];
   trunk(g, side, top);
