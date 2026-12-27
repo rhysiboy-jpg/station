@@ -1,34 +1,15 @@
 // How the crew get about (#384 to #386): people who stay themselves, work only at what's running, move about their room,
 // and travel by open doorways when the game moves them. Always where the station says, once they've arrived.
 import { describe, expect, it } from "vitest";
-import { advance, applyCommand, connectionsOf, createCampaign, createStation, facingCell, footprintOf, hardpointsOf, hatchKey, isSpacecraft, MODULE_TYPES, readyMadeStation, stationReadings, type Command, type PlacedModule, type Station } from "../sim";
+import { advance, connectionsOf, createCampaign, createStation, facingCell, footprintOf, hardpointsOf, hatchKey, isSpacecraft, MODULE_TYPES, readyMadeStation, stationReadings, type PlacedModule, type Station } from "../sim";
 import { between, bodyOf, bodyWide, crewScene, keptClear, type Place } from "./crewLook";
 import { createCrewMotion, settledCrew, type CrewBody, type CrewMotion } from "./crewMotion";
+import { change, following, headcounts, idOf, run, watch } from "./crewMotion.testkit";
 import { holdNear, outsideOf, wayToAirlock } from "./crewOutside";
+import { seen } from "./crewPose";
 import { along, doorwaysOf, lengthOf, wayBetween } from "./crewWays";
 import { bounds, CELL, hullBounds, WALL, type Point } from "./geometry";
 
-const run = (station: Station, ...commands: Command[]): Station =>
-  commands.reduce((s, c) => {
-    const r = applyCommand(s, c);
-    if (!r.ok) throw new Error(`${r.reason}: ${r.message}`);
-    return r.station;
-  }, station);
-const change = (s: Station, id: number, m: Partial<PlacedModule>): Station => ({ ...s, modules: s.modules.map((x) => (x.id === id ? { ...x, ...m } : x)) });
-const idOf = (s: Station, type: PlacedModule["type"]) => s.modules.find((m) => m.type === type)!.id;
-const following = (s: Station): CrewMotion => {
-  const motion = createCrewMotion();
-  motion.follow(s, false);
-  return motion;
-};
-/** Lets time go by, looking at everyone every twentieth of a second. */
-const watch = (motion: CrewMotion, seconds: number, speed = 1, look: (bodies: CrewBody[], at: number) => void = () => {}): void => {
-  for (let i = 1; i <= Math.round(seconds * 20); i++) {
-    motion.pass(0.05, speed, false);
-    look(motion.bodies(false), i / 20);
-  }
-};
-const headcounts = (s: Station) => Object.fromEntries(s.modules.filter((m) => m.crew > 0 && !isSpacecraft(m.type)).map((m) => [m.id, m.crew]));
 /** Whether a point is on the floor of a room, or in the doorway between two. */
 const doors = new Map<string, Point[]>();
 const doorsOf = (s: Station): Point[] => {
@@ -71,9 +52,10 @@ describe("crew, moving (#384)", () => {
     for (const [i, b] of later.entries()) {
       expect(b.pose.arms).not.toEqual(first[i]!.pose.arms);
       expect(b.pose.legs).not.toEqual(first[i]!.pose.legs);
-      expect(b.pose.head).not.toBe(first[i]!.pose.head);
+      expect(b.pose.turn).not.toBe(first[i]!.pose.turn);
+      expect(b.pose.roll).not.toBe(first[i]!.pose.roll);
     }
-    expect(later[0]!.pose.head).not.toBeCloseTo(later[1]!.pose.head, 3);
+    expect(later[0]!.pose.turn).not.toBeCloseTo(later[1]!.pose.turn, 3);
   });
 
   it("hold still while no time passes, and with reduced motion, and in a picture", () => {
@@ -134,7 +116,8 @@ describe("crew, about their room (#385)", () => {
         if (travelling > 0) return;
         for (const b of bodies) {
           const m = station.modules.find((x) => b.x > bounds(x).left && b.x < bounds(x).left + bounds(x).width && b.y > bounds(x).top && b.y < bounds(x).top + bounds(x).height)!;
-          if (m.type === "centrifuge-ring") continue;
+          // In a bed, or a sleeping bag (#389): on it, as it should be.
+          if (m.type === "centrifuge-ring" || b.tucked) continue;
           for (const r of keptClear(m)) for (const p of bodyOf(b)) expect(Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h)), `${m.type}`).toBeGreaterThanOrEqual(bodyWide(b.size) - 1e-6);
           for (const other of bodies) if (other !== b) expect(between(b as unknown as Place, other as unknown as Place)).toBeGreaterThanOrEqual(-1e-6);
         }
@@ -389,11 +372,11 @@ describe("crew, on a spacewalk (#387)", () => {
     const motion = following(stocked);
     motion.follow(fitting, false);
     const hands = { climbing: new Set<string>(), working: new Set<string>() };
-    const ahead = (b: CrewBody) => b.pose.arms.map((a) => a[2][1]);
+    const ahead = (b: CrewBody) => seen(b.pose).arms.map((a) => a[2]![1]);
     watch(motion, 60, 1, (bodies, at) => {
       for (const b of bodies.filter((x) => x.outside && x.alpha === 1)) {
         const [l, r] = ahead(b) as [number, number];
-        if (at > 50) hands.working.add(`${l < -45 && r < -45}`);
+        if (at > 50) hands.working.add(`${l < -38 && r < -38}`);
         else if (Math.abs(l - r) > 20) hands.climbing.add("one hand ahead");
       }
     });

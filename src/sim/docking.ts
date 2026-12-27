@@ -469,7 +469,7 @@ const TRANSIT_TICKS = LAUNCH_TRANSIT_ORBITS * TICKS_PER_ORBIT;
 export const needsDockingPort = (manifest: { module?: ModuleTypeId; crew?: number }) => Boolean(manifest.crew) || !manifest.module;
 
 /** When a Host contract's visitors or payload at a port leave: once their stay is done, or when the contract's time is up (#223). */
-function hostedLeaves(station: Station, moduleId: ModuleId): number | null {
+export function hostedLeaves(station: Station, moduleId: ModuleId): number | null {
   const m = station.modules.find((x) => x.id === moduleId);
   const run = m?.hostFor === undefined ? undefined : station.campaign?.contracts.find((r) => r.id === m.hostFor);
   if (!m || !run?.host || !run.contract.host) return null;

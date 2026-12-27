@@ -43,3 +43,51 @@ export function picture(key: string, sharp: number, draw: () => Container): Cont
   holder.addChild(sprite);
   return holder;
 }
+
+/** One drawing of a sheet: put on a sprite as its texture, about the same (0, 0), at `scale` for its own size. */
+export interface Cut {
+  texture: Texture;
+  anchor: { x: number; y: number };
+  scale: number;
+}
+const sheets = new Map<string, Cut[]>();
+
+/**
+ * Several drawings side by side in one picture, kept under `key` (as in `picture`), and each cut out of it. A
+ * sprite can go from one to another without the graphics card noticing (#395). Each `frame` is as much room as
+ * its drawing takes.
+ */
+export function sheet(key: string, sharp: number, drawings: readonly { frame: Rectangle; draw: Container }[]): Cut[] {
+  if (!renderer) return drawings.map(() => ({ texture: Texture.EMPTY, anchor: { x: 0, y: 0 }, scale: 1 }));
+  let cuts = sheets.get(key);
+  if (!cuts) {
+    // In rows, with a gap so that nothing shows of the one beside it when it's shrunk.
+    const GAP = 6;
+    const wide = Math.max(...drawings.map((d) => d.frame.width), Math.sqrt(drawings.reduce((n, d) => n + (d.frame.width + GAP) * (d.frame.height + GAP), 0)) * 1.1);
+    const whole = new Container();
+    let [x, y, row, across] = [GAP, GAP, 0, 0];
+    const spots = drawings.map(({ frame, draw }) => {
+      if (x > GAP && x + frame.width > wide) [x, y, row] = [GAP, y + row + GAP, 0];
+      const spot = { x, y };
+      draw.position.set(x - frame.x, y - frame.y);
+      whole.addChild(draw);
+      [x, row] = [x + frame.width + GAP, Math.max(row, frame.height)];
+      across = Math.max(across, x);
+      return spot;
+    });
+    const resolution = sharp * Math.min(2, renderer.resolution);
+    const canvas = renderer.extract.canvas({ target: whole, frame: new Rectangle(0, 0, Math.ceil(across), Math.ceil(y + row + GAP)), resolution, antialias: true }) as HTMLCanvasElement;
+    whole.destroy({ children: true });
+    const { source } = Texture.from(canvas);
+    source.autoGenerateMipmaps = true;
+    source.style.mipmapFilter = "linear";
+    source.updateMipmaps();
+    cuts = drawings.map(({ frame }, i) => ({
+      texture: new Texture({ source, frame: new Rectangle(spots[i]!.x * resolution, spots[i]!.y * resolution, frame.width * resolution, frame.height * resolution) }),
+      anchor: { x: -frame.x / frame.width, y: -frame.y / frame.height },
+      scale: 1 / resolution,
+    }));
+    sheets.set(key, cuts);
+  }
+  return cuts;
+}

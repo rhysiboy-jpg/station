@@ -7,7 +7,7 @@
 // detail by zoom (#273), and what's off the screen left out (#307).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
+import { advance, applyCommand, checkPlacement, createCampaign, createStation, DOCKING_TICKS, dockingSpots, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
 import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { damageLook } from "../src/view/damageLook";
 import { bounds, CELL } from "../src/view/geometry";
@@ -238,10 +238,12 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await page.waitForTimeout(300);
 
-  // On each figure's chest, near its middle, clear of its patch and belt, or the box on a suit: they may have drifted a little (#337).
-  const clothes = (f: CrewFigure) =>
-    Promise.all([-1, 0, 1, 2].flatMap((up) => [-1.5, 0, 1.5].map((side) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.cos(f.heading) * up - Math.sin(f.heading) * side, f.y - CELL / 2 + Math.sin(f.heading) * up + Math.cos(f.heading) * side))));
-  const wearing = async (f: CrewFigure, colour: number) => (await clothes(f)).some((p) => near(p, colour, 40));
+  // Round the middle of each figure, whichever side of them is seen and wherever their arms are (#395): they may have drifted a little (#337).
+  const wearing = async (f: CrewFigure, colour: number) => {
+    const at = await screenPoint(page, 0, 0, f.x - CELL / 2, f.y - CELL / 2);
+    const { data } = PNG.sync.read(await page.screenshot({ clip: { x: Math.round(at.x) - 9, y: Math.round(at.y) - 9, width: 18, height: 18 } }));
+    return Array.from({ length: data.length / 4 }, (_, i): Rgb => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]).filter((p) => near(p, colour, 40)).length >= 2;
+  };
   const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
   const seen = { crew: 0, civilian: 0, suit: 0 };
   for (const f of figures) {
@@ -254,9 +256,10 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   // The schematic draws no figures in its modules.
   await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
-  // One of the crew, in the habitat: the visitors stood where the hub's letters are.
-  const inside = figures.find((f) => !f.outside && f.wears !== "civilian")!;
-  await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
+  // All but whoever was where the habitat's letters are.
+  const clear = figures.filter((f) => !f.outside && f.wears !== "engineer");
+  expect(clear).toHaveLength(3);
+  for (const f of clear) await expect.poll(async () => wearing(f, f.wears === "civilian" ? worn.civilian : worn.crew)).toBe(false);
 });
 
 test("someone called to another room travels there, and everyone holds still while paused (#386)", async ({ page }) => {
@@ -311,6 +314,33 @@ test("a spacewalking pair come out of the airlock and work at the part, then go 
   await page.locator('[data-speed="10"]').click();
   await expect.poll(outside, { timeout: 80_000 }).toBe("0");
   await expect.poll(async () => JSON.parse((await view(page).getAttribute("data-crew")) ?? "{}") as Record<string, number>, { timeout: 30_000 }).toEqual({ [habitat]: 2 });
+});
+
+test("Visitors come out to look round, and go back aboard when the module they're in catches fire (#388, #390)", async ({ page }) => {
+  await page.locator('[data-speed="0"]').click();
+  const start = createCampaign(1);
+  const c = start.campaign!;
+  // A sponsor's two Visitors, just docked at the hub, with most of their stay to come.
+  const contract = { ...c.board[0]!.contract, title: "Two Visitors", holds: [], orbits: 50, host: { kind: "visitors" as const, stay: 20, visitors: 2 } };
+  const taken = applyCommand({ ...start, campaign: { ...c, board: [{ offerId: 9, contract }] } }, { type: "accept-contract", offerId: 9 });
+  if (!taken.ok) throw new Error(taken.message);
+  const [run] = taken.station.campaign!.contracts;
+  const here = { ...run!, host: { ...run!.host!, arrived: true as const } };
+  const waiting: Station = { ...taken.station, campaign: { ...taken.station.campaign!, contracts: [here], arrivals: [{ id: 1, module: "crew-vehicle", visitors: 2, hostFor: run!.id }] } };
+  const spot = dockingSpots(waiting, 1)[0]!;
+  const docking = applyCommand(waiting, { type: "dock", arrivalId: 1, position: spot.position, rotation: spot.rotation });
+  if (!docking.ok) throw new Error(docking.message);
+  const docked = advance(docking.station, DOCKING_TICKS + 1);
+  const hub = docked.modules.find((m) => m.type === "docking-hub")!.id;
+  const out = crewScene(docked).figures.filter((f) => f.wears === "civilian").length;
+  expect(out).toBeGreaterThan(0);
+  await importSave(page, docked);
+  await closeBriefing(page);
+  await expect(view(page)).toHaveAttribute("data-visiting", String(out));
+  // They count aboard their own spacecraft, not where they're looking round.
+  expect(JSON.parse((await view(page).getAttribute("data-crew"))!)).not.toHaveProperty(String(hub));
+  await importSave(page, withFire(docked, hub));
+  await expect(view(page)).toHaveAttribute("data-visiting", "0");
 });
 
 test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {
