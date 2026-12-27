@@ -64,6 +64,8 @@ export interface JobReport extends Job {
   state: "working" | "waiting" | "paused";
   /** The modules the crew working on it came from, one entry per crew member. */
   workersFrom: ModuleId[];
+  /** The airlock a spacewalk being worked goes out from. */
+  airlock?: ModuleId;
   /** Waiting only because a closed hatch keeps crew from it (#154). */
   behindHatch: boolean;
   /** An engineer is on this upkeep job, doing it a quarter faster (#172). */
@@ -373,7 +375,7 @@ export function jobReports(station: Station): JobReport[] {
     const crew = workers.get(job.id);
     const stopped = (isOffline(station, job.moduleId) && !leakWork(job)) || (isSpacewalk(job) && airlocksFor(station, job).length === 0);
     const state = crew ? "working" : stopped ? "paused" : "waiting";
-    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], behindHatch: state === "waiting" && open.has(job.id), engineerSpeed: assignments.engineered.has(job.id) && isUpkeep(job.kind), fatigued: assignments.fatigued.has(job.id) };
+    return { ...job, spacewalk: isSpacewalk(job), state, workersFrom: crew ?? [], ...(assignments.airlocks.has(job.id) ? { airlock: assignments.airlocks.get(job.id)! } : {}), behindHatch: state === "waiting" && open.has(job.id), engineerSpeed: assignments.engineered.has(job.id) && isUpkeep(job.kind), fatigued: assignments.fatigued.has(job.id) };
   });
 }
 

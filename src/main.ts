@@ -657,8 +657,9 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
       crewSeen = drawn.drawing.showCrew(bodies);
       fading?.from.drawing.showCrew(bodies);
       // For tests: who has got where, and how many are on their way.
-      const { inside, travelling } = crew.whereabouts();
+      const { inside, outside, travelling } = crew.whereabouts();
       view.dataset.crew = JSON.stringify(inside);
+      view.dataset.outside = String(outside);
       view.dataset.travelling = String(travelling);
     } else {
       // Nobody was watching: they're where they belong when they're next seen.

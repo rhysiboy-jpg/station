@@ -290,6 +290,29 @@ test("someone called to another room travels there, and everyone holds still whi
   expect(await view(page).getAttribute("data-crew")).toBe(still);
 });
 
+test("a spacewalking pair come out of the airlock and work at the part, then go back in (#387)", async ({ page }) => {
+  await page.locator('[data-speed="0"]').click();
+  const start = createCampaign(1);
+  const habitat = start.modules.find((m) => m.type === "habitat")!.id;
+  const stocked: Station = { ...start, campaign: { ...start.campaign!, cargo: { ...start.campaign!.cargo, equipment: { antenna: 1 } } } };
+  const queued = applyCommand(stocked, { type: "queue-install", moduleId: habitat, mount: { kind: "hardpoint", index: 0 }, equipment: "antenna" });
+  if (!queued.ok) throw new Error(queued.message);
+  await importSave(page, queued.station);
+  await closeBriefing(page);
+  const outside = () => view(page).getAttribute("data-outside");
+  await expect.poll(outside).toBe("2");
+  // In their suits at the part: white, where the scene has them.
+  await page.mouse.move(5, 450);
+  await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
+  const [one] = crewScene(queued.station).figures.filter((f) => f.outside);
+  const near4 = () => Promise.all([-3, 0, 3].flatMap((dx) => [-3, 0, 3].map((dy) => pixelAt(page, 0, 0, one!.x - CELL / 2 + dx, one!.y - CELL / 2 + dy))));
+  await expect.poll(async () => (await near4()).some((p) => near(p, hardware.spacesuit, 40))).toBe(true);
+  // The job ends: they climb back, and go in without their suits.
+  await page.locator('[data-speed="10"]').click();
+  await expect.poll(outside, { timeout: 80_000 }).toBe("0");
+  await expect.poll(async () => JSON.parse((await view(page).getAttribute("data-crew")) ?? "{}") as Record<string, number>, { timeout: 30_000 }).toEqual({ [habitat]: 2 });
+});
+
 test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const start = createCampaign(1);

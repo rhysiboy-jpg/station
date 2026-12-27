@@ -57,3 +57,10 @@ export const floating = (way: number, seconds: number, own: number): Pose => ({ 
 export const working = (seconds: number, own: number): Pose => ({ ...blend(WORK[0], WORK[1], sway(seconds, 3.1, own)), head: Math.sin(seconds * 0.9 + own) * 0.18 });
 export const gliding = (seconds: number, own: number): Pose => blend(GLIDE[0], GLIDE[1], sway(seconds, 0.9, own));
 export const pushingOff = PUSH;
+/** Hand over hand along a rail, legs trailing: one reach for every so far gone, so the hands keep still on the hull while the body passes them. */
+const CLIMB = [
+  pose([[-17, -40], [-10, -59]], [[20, -22], [13, -33]], [[-8, 31], [-10, 50]], [[7, 32], [4, 51]]),
+  pose([[-20, -22], [-13, -33]], [[17, -40], [10, -59]], [[-7, 32], [-4, 51]], [[8, 31], [10, 50]]),
+] as const;
+const REACH = 13;
+export const climbing = (gone: number): Pose => blend(CLIMB[0], CLIMB[1], ease(Math.abs(((gone / REACH) % 2) - 1)));

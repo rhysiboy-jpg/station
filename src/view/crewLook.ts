@@ -3,8 +3,9 @@
 // work a job or tend a rack, or tethered out along the hull on a spacewalk.
 // How they get there is crewMotion.ts. Pure: read from the station's crew and
 // its job queue, with no Pixi.
-import { crewMembers, hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, RACKS_PER_CREW, rolesRun, scientistsIn, stationReadings, type CrewRole, type JobReport, type ModuleId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
+import { connectionsOf, crewMembers, hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, RACKS_PER_CREW, rolesRun, scientistsIn, stationReadings, type CrewRole, type JobReport, type ModuleId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { bounds, CELL, edgeFrame, MODULE_INSET, WALL, type Point, type Rect } from "./geometry";
+import { holdsBeside, outsideOf } from "./crewOutside";
 import { workingRacks } from "./equipmentState";
 import { airlockMarkSpot, badgeSpot, fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
 
@@ -43,6 +44,8 @@ export interface CrewFigure extends Place {
   striped?: boolean;
   /** Where their tether is fixed. */
   tether?: Point;
+  /** The airlock their spacewalk goes out from (#387). */
+  airlock?: ModuleId;
 }
 
 export interface CrewScene {
@@ -237,13 +240,22 @@ const SPACEWALK_REACH = 24;
 const SPACEWALK_APART = 17;
 const SPACEWALK_SIZE = 26;
 
-/** A pair out on a spacewalk: tethered one each side of the part, heads leaning in to it; or on the hull, for a hook-up. */
+/** A pair out on a spacewalk: tethered one each side of the part, heads leaning in to it; or by the port a new module is being hooked up at. */
 function spacewalkPlace(station: Station, module: PlacedModule, job: JobReport, i: number): Place & { tether: Point } {
   const side = i % 2 === 0 ? -1 : 1;
   const hardpoint = job.mount?.kind === "hardpoint" ? hardpointsOf(station, module)[job.mount.index] : undefined;
   if (!hardpoint) {
-    const at = { x: module.position.x * CELL + CELL / 2, y: module.position.y * CELL + CELL / 2 };
-    return { x: at.x + side * 12, y: at.y, heading: -Math.PI / 2 - side * 0.3, size: SPACEWALK_SIZE, drift: DRIFT, tether: at };
+    const joint = connectionsOf(station).find((c) => c.a.moduleId === module.id || c.b.moduleId === module.id);
+    const seam = joint && edgeFrame(joint.a.port);
+    const at = seam && { x: seam.x + seam.out[0] * MODULE_INSET, y: seam.y + seam.out[1] * MODULE_INSET };
+    const holds = at && holdsBeside(outsideOf(new Map(station.modules.map((m) => [m.id, m]))), at);
+    if (at && holds) {
+      const p = holds[i % 2]!;
+      return { ...p, heading: Math.atan2(at.y - p.y, at.x - p.x), size: SPACEWALK_SIZE, drift: DRIFT, tether: { x: at.x + (p.x - at.x) * 0.45, y: at.y + (p.y - at.y) * 0.45 } };
+    }
+    // Built in all round: on its hull.
+    const on = { x: module.position.x * CELL + CELL / 2, y: module.position.y * CELL + CELL / 2 };
+    return { x: on.x + side * 12, y: on.y, heading: -Math.PI / 2 - side * 0.3, size: SPACEWALK_SIZE, drift: DRIFT, tether: on };
   }
   const f = edgeFrame(hardpoint);
   const off = (out: number, along: number): Point => ({ x: f.x + f.out[0] * out + f.along[0] * along, y: f.y + f.out[1] * out + f.along[1] * along });
@@ -273,7 +285,7 @@ export function crewKey(station: Station): string {
     station.modules.map((m) => [m.crew, m.scientists ?? 0, m.visitors ?? 0]),
     // Who is where, since each keeps their own look (#336).
     station.campaign?.members.map((p) => [p.id, p.moduleId, p.role ?? null]) ?? null,
-    jobsOn(station).map((j) => [j.id, j.kind, j.moduleId, j.mount ?? null, j.workersFrom]),
+    jobsOn(station).map((j) => [j.id, j.kind, j.moduleId, j.mount ?? null, j.workersFrom, j.airlock ?? null]),
     // Racks being tended (#384).
     station.modules.map((m) => workingRacks(station, m)),
   ]);
@@ -346,7 +358,7 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
     job.workersFrom.forEach((from, i) => {
       const person = take(from, job.id);
       if (!person) return;
-      if (job.spacewalk) figures.push({ ...own(person), moduleId: site.id, jobId: job.id, doing: "job", outside: true, striped: i % 2 === 0, ...spacewalkPlace(station, site, job, i) });
+      if (job.spacewalk) figures.push({ ...own(person), moduleId: site.id, jobId: job.id, doing: "job", outside: true, striped: i % 2 === 0, ...(job.airlock === undefined ? {} : { airlock: job.airlock }), ...spacewalkPlace(station, site, job, i) });
       else workers.set(site.id, [...(workers.get(site.id) ?? []), { ...person, job }]);
     });
   }

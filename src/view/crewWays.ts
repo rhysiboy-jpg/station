@@ -7,8 +7,6 @@ import { CELL, edgeFrame, hullBounds, MODULE_INSET, WALL, type Point, type Rect 
 
 /** How far apart the points of a floor are. */
 const STEP = 2;
-/** How far a body in motion keeps from a wall, to its middle. */
-const WIDE = bodyWide(26);
 /** What a step costs beside a fitting or over one, against one in the clear: gone past if there's another way, brushed past if not. */
 const BRUSHING = 4;
 const OVER = 14;
@@ -30,6 +28,8 @@ function floorOf(module: PlacedModule): Floor {
   let floor = floors.get(key);
   if (floor) return floor;
   const at = { ...module, position: { x: 0, y: 0 } };
+  // How far a body in motion keeps from a wall, to its middle.
+  const WIDE = bodyWide(26);
   const hull = hullBounds(at);
   const [left, top] = [hull.left + WALL + WIDE, hull.top + WALL + WIDE];
   const across = Math.floor((hull.width - (WALL + WIDE) * 2) / STEP) + 1;
@@ -175,6 +175,21 @@ export interface Way {
   far: number[];
   /** The modules it goes through, in order, and how far along it comes into each. */
   through: { id: ModuleId; from: number }[];
+}
+
+/** A way that's all in the open, beside one module: these points with their corners rounded. */
+export function openWay(id: ModuleId, points: Point[]): Way {
+  const line = points.length > 2 ? rounded(points) : points;
+  const far = [0];
+  for (let i = 1; i < line.length; i++) far.push(far[i - 1]! + long(line[i - 1]!, line[i]!));
+  return { line, far, through: [{ id, from: 0 }] };
+}
+
+/** The place on a room's floor nearest to a point, which may be outside it. */
+export function floorNear(module: PlacedModule, p: Point): Point {
+  const f = floorOf(module);
+  const [ox, oy] = [module.position.x * CELL + f.left, module.position.y * CELL + f.top];
+  return { x: ox + Math.max(0, Math.min(f.across - 1, Math.round((p.x - ox) / STEP))) * STEP, y: oy + Math.max(0, Math.min(f.down - 1, Math.round((p.y - oy) / STEP))) * STEP };
 }
 
 const long = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
