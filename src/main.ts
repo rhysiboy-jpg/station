@@ -660,6 +660,7 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
       const { inside, outside, travelling } = crew.whereabouts();
       view.dataset.crew = JSON.stringify(inside);
       view.dataset.outside = String(outside);
+      view.dataset.visiting = String(crew.visiting());
       view.dataset.travelling = String(travelling);
     } else {
       // Nobody was watching: they're where they belong when they're next seen.

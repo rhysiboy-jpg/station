@@ -227,6 +227,8 @@ export { launchStorms, scrubRoll, scrubsPossible, stepScrubs, type LaunchStorm }
 export { newWorld, scrutinyOn, underScrutiny, type WorldReport, type WorldState } from "./world";
 export { BLOC_IDS, blocFavoured, blocOf, blocsRun, blocStanding, makerName } from "./blocs";
 export { crewMembers, tidyCrew, type CrewMember, type CrewMemberReport } from "./crewRecords";
+export { isOffline } from "./station";
+export { leavingSoon, type LeavingSoon } from "./leaving";
 export { harvesterReading, stepHarvester, type HarvesterReading } from "./harvester";
 export { isWorkshop, sparesPerOrbitOf, stepWorkshops, whyNotMaking, workshopReading, type WorkshopReading } from "./workshop";
 export { carriesSupplies, resetsRun, runMilestone, runOrbits, runWaitsFor, stepRun } from "./selfSufficient";

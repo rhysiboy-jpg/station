@@ -1,34 +1,14 @@
 // How the crew get about (#384 to #386): people who stay themselves, work only at what's running, move about their room,
 // and travel by open doorways when the game moves them. Always where the station says, once they've arrived.
 import { describe, expect, it } from "vitest";
-import { advance, applyCommand, connectionsOf, createCampaign, createStation, facingCell, footprintOf, hardpointsOf, hatchKey, isSpacecraft, MODULE_TYPES, readyMadeStation, stationReadings, type Command, type PlacedModule, type Station } from "../sim";
+import { advance, connectionsOf, createCampaign, createStation, facingCell, footprintOf, hardpointsOf, hatchKey, isSpacecraft, MODULE_TYPES, readyMadeStation, stationReadings, type PlacedModule, type Station } from "../sim";
 import { between, bodyOf, bodyWide, crewScene, keptClear, type Place } from "./crewLook";
 import { createCrewMotion, settledCrew, type CrewBody, type CrewMotion } from "./crewMotion";
+import { change, following, headcounts, idOf, run, watch } from "./crewMotion.testkit";
 import { holdNear, outsideOf, wayToAirlock } from "./crewOutside";
 import { along, doorwaysOf, lengthOf, wayBetween } from "./crewWays";
 import { bounds, CELL, hullBounds, WALL, type Point } from "./geometry";
 
-const run = (station: Station, ...commands: Command[]): Station =>
-  commands.reduce((s, c) => {
-    const r = applyCommand(s, c);
-    if (!r.ok) throw new Error(`${r.reason}: ${r.message}`);
-    return r.station;
-  }, station);
-const change = (s: Station, id: number, m: Partial<PlacedModule>): Station => ({ ...s, modules: s.modules.map((x) => (x.id === id ? { ...x, ...m } : x)) });
-const idOf = (s: Station, type: PlacedModule["type"]) => s.modules.find((m) => m.type === type)!.id;
-const following = (s: Station): CrewMotion => {
-  const motion = createCrewMotion();
-  motion.follow(s, false);
-  return motion;
-};
-/** Lets time go by, looking at everyone every twentieth of a second. */
-const watch = (motion: CrewMotion, seconds: number, speed = 1, look: (bodies: CrewBody[], at: number) => void = () => {}): void => {
-  for (let i = 1; i <= Math.round(seconds * 20); i++) {
-    motion.pass(0.05, speed, false);
-    look(motion.bodies(false), i / 20);
-  }
-};
-const headcounts = (s: Station) => Object.fromEntries(s.modules.filter((m) => m.crew > 0 && !isSpacecraft(m.type)).map((m) => [m.id, m.crew]));
 /** Whether a point is on the floor of a room, or in the doorway between two. */
 const doors = new Map<string, Point[]>();
 const doorsOf = (s: Station): Point[] => {

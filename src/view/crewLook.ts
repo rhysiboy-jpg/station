@@ -3,9 +3,10 @@
 // work a job or tend a rack, or tethered out along the hull on a spacewalk.
 // How they get there is crewMotion.ts. Pure: read from the station's crew and
 // its job queue, with no Pixi.
-import { connectionsOf, crewMembers, hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, RACKS_PER_CREW, rolesRun, scientistsIn, stationReadings, type CrewRole, type JobReport, type ModuleId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
+import { airLevel, connectionsOf, crewMembers, fireIn, hardpointsOf, isOffline, isSpacecraft, leavingSoon, MODULE_TYPES, portsOf, RACKS_PER_CREW, rolesRun, scientistsIn, smokeLevel, stationReadings, type CrewRole, type JobReport, type ModuleId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { bounds, CELL, edgeFrame, MODULE_INSET, WALL, type Point, type Rect } from "./geometry";
 import { holdsBeside, outsideOf } from "./crewOutside";
+import { doorwaysOf } from "./crewWays";
 import { workingRacks } from "./equipmentState";
 import { airlockMarkSpot, badgeSpot, fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
 
@@ -27,7 +28,7 @@ export interface Place extends Point {
 }
 
 export interface CrewFigure extends Place {
-  /** Their crew record's id, in the campaign: whoever they are, wherever they go. */
+  /** Their crew record's id, in the campaign: whoever they are, wherever they go. Below zero for a Visitor out of their spacecraft (#388). */
   who?: number;
   /** Whether their hands are busy, on a job or tending a rack that's running, or they're off duty (#384). */
   doing: "job" | "rack" | "rest";
@@ -227,6 +228,34 @@ export function crewPlaces(module: PlacedModule, people: { part?: Point | undefi
   return most.map((p) => ({ ...p, drift: Math.max(0, Math.min(p.drift, ...most.filter((q) => q !== p).map((q) => between(p, q) / 2))) }));
 }
 
+/** Places for as many of this many guests as there's room for, clear of those already in a module. */
+function guestPlaces(module: PlacedModule, taken: readonly Place[], guests: number): Place[] {
+  let most: Place[] = [];
+  for (const size of SIZES) {
+    const all = [...taken];
+    let spots = roomIn(module, size);
+    const mine: Place[] = [];
+    while (mine.length < guests) {
+      let best: Place | undefined;
+      let most = -Infinity;
+      for (const s of spots) {
+        let room = s.drift;
+        for (const t of all) if (!apart(s, t)) room = Math.min(room, between(s, t) - t.drift);
+        if (room < 0.6) continue;
+        const clear = Math.min(ELBOW_ROOM, ...all.map((t) => distance(s, t))) + room;
+        if (clear > most) [best, most] = [{ ...s, drift: room }, clear];
+      }
+      if (!best) break;
+      mine.push(best);
+      all.push(best);
+      spots = spots.filter((s) => apart(s, best) || between(s, best) >= 0.6);
+    }
+    if (mine.length > most.length) most = mine;
+    if (most.length === guests) break;
+  }
+  return most;
+}
+
 /** The part an inside job is worked at: its slot's rack, the fire's flames, or the middle of the module. */
 function partOf(module: PlacedModule, job: JobReport): Point {
   if (job.mount?.kind === "slot") return rackCentre(module, job.mount.index);
@@ -274,6 +303,36 @@ function hatchPlace(module: PlacedModule, i: number, of: number): Place {
 /** The racks someone tends in a module now, as many as are working. */
 export const tendedRacks = (station: Station, module: PlacedModule): Point[] => workingRacks(station, module).map((slot) => rackCentre(module, slot));
 
+/** How long before their spacecraft leaves people set off for it, in ticks: a couple of seconds at 10×, and time to float there at 1×. */
+const SETS_OFF = 200;
+
+/** Whether this is a Visitor out of their spacecraft. */
+export const isVisitor = ({ who }: Pick<CrewFigure, "who">): boolean => who !== undefined && who < 0;
+/** Who a spacecraft's Visitors are, from one moment to the next: they have no crew records. */
+const visitorId = (craft: ModuleId, i: number): number => -(craft * 100 + i + 1);
+
+/** The module each spacecraft's Visitors may look around now: the one it's docked to, while its hatch is open, it's fit to be in and there's time. */
+function hostRooms(station: Station): Map<ModuleId, ModuleId> {
+  const rooms = new Map<ModuleId, ModuleId>();
+  const crafts = station.modules.filter((m) => isSpacecraft(m.type) && (m.visitors ?? 0) > 0 && !m.attachment);
+  if (crafts.length === 0) return rooms;
+  const { hosted } = leavingSoon(station, SETS_OFF);
+  const ways = doorwaysOf(station);
+  for (const craft of crafts) {
+    const room = station.modules.find((m) => m.id === ways.get(craft.id)?.[0]?.to);
+    if (!room || hosted.has(craft.id) || isSpacecraft(room.type) || isOffline(station, room.id) || inTrouble(station, room)) continue;
+    rooms.set(craft.id, room.id);
+  }
+  return rooms;
+}
+
+/** Whether a module is burning, or its air is smoky or in the red: only what the player is warned of. */
+export function inTrouble(station: Station, module: PlacedModule): boolean {
+  if (fireIn(station, module.id)) return true;
+  const air = stationReadings(station).lifeSupport.modules[module.id];
+  return air !== undefined && (smokeLevel(air.smoke) !== "ok" || airLevel(air) === "red");
+}
+
 /** The jobs being worked, by whom: what moves crew from where they live. */
 const jobsOn = (station: Station): JobReport[] => (stationReadings(station).campaign?.jobs ?? []).filter((j) => j.state === "working");
 
@@ -288,6 +347,9 @@ export function crewKey(station: Station): string {
     jobsOn(station).map((j) => [j.id, j.kind, j.moduleId, j.mount ?? null, j.workersFrom, j.airlock ?? null]),
     // Racks being tended (#384).
     station.modules.map((m) => workingRacks(station, m)),
+    // Whoever is about to go home, and where Visitors are out (#388).
+    [...leavingSoon(station, SETS_OFF).crew],
+    [...hostRooms(station)],
   ]);
   keyed = { station, key };
   return key;
@@ -363,6 +425,29 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
     });
   }
 
+  // Those about to go home float to their spacecraft, though they count where they were until it leaves.
+  const setOff = new Map<ModuleId, number>();
+  const { crew: goingHome } = leavingSoon(station, SETS_OFF);
+  for (const [id, people] of goingHome.size > 0 ? free : []) {
+    const going = people.filter((p) => p.who !== undefined && goingHome.has(p.who) && goingHome.get(p.who) !== id);
+    if (going.length === 0) continue;
+    free.set(id, people.filter((p) => !going.includes(p)));
+    setOff.set(id, going.length);
+    for (const p of going) {
+      const craft = modules.get(goingHome.get(p.who!)!)!;
+      hide([p], craft.id, hatchPlace(craft, 0, 1));
+    }
+  }
+  const rooms = hostRooms(station);
+  const guests = new Map<ModuleId, { craft: PlacedModule; person: Person }[]>();
+  for (const craft of station.modules) {
+    if (!isSpacecraft(craft.type)) continue;
+    const people = Array.from({ length: craft.visitors ?? 0 }, (_, i): Person => ({ wears: "civilian", look: personLook(craft.id + 1000, i), who: visitorId(craft.id, i) }));
+    const room = rooms.get(craft.id);
+    if (room === undefined) hide(people, craft.id, hatchPlace(craft, 0, 1));
+    else guests.set(room, [...(guests.get(room) ?? []), ...people.map((person) => ({ craft, person }))]);
+  }
+
   for (const m of station.modules) {
     const visitors = Array.from({ length: m.visitors ?? 0 }, (_, i): Person => ({ wears: "civilian", look: personLook(m.id + 1000, i) }));
     const working = workers.get(m.id) ?? [];
@@ -388,10 +473,18 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
       figures.push({ ...own(p), moduleId: m.id, ...(p.job ? { jobId: p.job.id } : {}), doing: p.doing, outside: false, ...spot });
     });
     if (spots.length < people.length) {
-      crowded.push({ moduleId: m.id, people: people.length });
+      crowded.push({ moduleId: m.id, people: people.length + (setOff.get(m.id) ?? 0) });
       const { left, top, width, height } = bounds(m);
       hide(people.slice(spots.length), m.id, { x: left + width / 2, y: top + height / 2, heading: 0, size: SIZES[SIZES.length - 1]!, drift: 0 });
     }
+    // Visitors look around where there's still room: the crew never make way for them.
+    const looking = guests.get(m.id) ?? [];
+    const spare = looking.length === 0 || spots.length < people.length ? [] : guestPlaces(m, spots, looking.length);
+    looking.forEach(({ craft, person }, i) => {
+      const spot = spare[i];
+      if (spot) figures.push({ ...own(person), moduleId: m.id, doing: "rest", outside: false, ...spot });
+      else hide([person], craft.id, hatchPlace(craft, 0, 1));
+    });
   }
   return { figures, crowded, hidden };
 }
