@@ -1,10 +1,11 @@
 // How the crew get about (#384 to #386): people who stay themselves, work only at what's running, move about their room,
 // and travel by open doorways when the game moves them. Always where the station says, once they've arrived.
 import { describe, expect, it } from "vitest";
-import { advance, applyCommand, connectionsOf, createCampaign, createStation, hatchKey, isSpacecraft, MODULE_TYPES, readyMadeStation, type Command, type PlacedModule, type Station } from "../sim";
+import { advance, applyCommand, connectionsOf, createCampaign, createStation, facingCell, footprintOf, hardpointsOf, hatchKey, isSpacecraft, MODULE_TYPES, readyMadeStation, stationReadings, type Command, type PlacedModule, type Station } from "../sim";
 import { between, bodyOf, bodyWide, crewScene, keptClear, type Place } from "./crewLook";
 import { createCrewMotion, settledCrew, type CrewBody, type CrewMotion } from "./crewMotion";
-import { doorwaysOf, lengthOf, wayBetween } from "./crewWays";
+import { holdNear, outsideOf, wayToAirlock } from "./crewOutside";
+import { along, doorwaysOf, lengthOf, wayBetween } from "./crewWays";
 import { bounds, CELL, hullBounds, WALL, type Point } from "./geometry";
 
 const run = (station: Station, ...commands: Command[]): Station =>
@@ -267,11 +268,11 @@ describe("crew, through the station (#386)", () => {
     const moved = sent(lab, greenhouse, busy);
     const skipped = following(busy);
     skipped.follow({ ...moved, tick: busy.tick + 5000 }, false);
-    expect(skipped.whereabouts()).toEqual({ inside: headcounts(moved), travelling: 0 });
+    expect(skipped.whereabouts()).toEqual({ inside: headcounts(moved), outside: 0, travelling: 0 });
     const undone = following(moved);
     undone.settle();
     undone.follow(busy, false);
-    expect(undone.whereabouts()).toEqual({ inside: headcounts(busy), travelling: 0 });
+    expect(undone.whereabouts()).toEqual({ inside: headcounts(busy), outside: 0, travelling: 0 });
   });
 
   it("go in and out of a spacecraft at its hatch", () => {
@@ -295,5 +296,162 @@ describe("crew, through the station (#386)", () => {
     watch(motion, 5);
     expect(JSON.stringify(busy)).toBe(before);
     expect(createStation()).toEqual(s);
+  });
+});
+
+describe("crew, on a spacewalk (#387)", () => {
+  /** The starting campaign, with two crew out to fit an antenna on the habitat. */
+  const start = createCampaign(1);
+  const c = start.campaign!;
+  const stocked: Station = { ...start, campaign: { ...c, cargo: { ...c.cargo, equipment: { ...c.cargo.equipment, antenna: 1 } } } };
+  const fitting = run(stocked, { type: "queue-install", moduleId: HABITAT, mount: { kind: "hardpoint", index: 0 }, equipment: "antenna" });
+  /** Whether a point is over a room or a spacecraft: well inside its hull. */
+  const overARoom = (s: Station, p: Point): boolean =>
+    s.modules.some((m) => {
+      const b = hullBounds(m);
+      return (MODULE_TYPES[m.type].pressurised || isSpacecraft(m.type)) && p.x > b.left + 1 && p.x < b.left + b.width - 1 && p.y > b.top + 1 && p.y < b.top + b.height - 1;
+    });
+  const suited = (motion: CrewMotion) => motion.bodies(false).filter((b) => b.outside);
+
+  it("go to the airlock the simulation says, and come out of it in suits, one after the other", () => {
+    const [job] = stationReadings(fitting).campaign!.jobs;
+    expect(MODULE_TYPES[fitting.modules.find((m) => m.id === job!.airlock)!.type].airlock).toBe(true);
+    const motion = following(stocked);
+    motion.follow(fitting, false);
+    // Nobody's outside until they've been to the airlock.
+    expect(motion.whereabouts()).toEqual({ inside: { [HABITAT]: 2 }, outside: 0, travelling: 2 });
+    const hull = hullBounds(fitting.modules.find((m) => m.id === job!.airlock)!);
+    const first = new Map<number, { at: number; far: number }>();
+    watch(motion, 60, 1, (bodies, at) => {
+      for (const b of bodies) if (b.outside && b.alpha > 0 && !first.has(b.id)) first.set(b.id, { at, far: Math.hypot(Math.max(hull.left - b.x, 0, b.x - hull.left - hull.width), Math.max(hull.top - b.y, 0, b.y - hull.top - hull.height)) });
+    });
+    expect(first.size).toBe(2);
+    for (const { far } of first.values()) expect(far).toBeLessThan(4);
+    const [a, b] = [...first.values()].map((f) => f.at) as [number, number];
+    expect(Math.abs(a - b)).toBeGreaterThan(1.9);
+    expect(motion.whereabouts()).toEqual({ inside: {}, outside: 2, travelling: 0 });
+    // Where the scene has them, at work.
+    const places = crewScene(fitting).figures.filter((f) => f.outside);
+    for (const p of places) expect(Math.min(...suited(motion).map((s) => Math.hypot(s.x - p.x, s.y - p.y)))).toBeLessThan(4);
+  });
+
+  it("go along the hull, tethered to it all the way, and never over a room", () => {
+    const motion = following(stocked);
+    motion.follow(fitting, false);
+    let last = new Map<number, CrewBody>();
+    let climbing = 0;
+    const look = (bodies: CrewBody[]) => {
+      const out = bodies.filter((x) => x.outside && x.alpha > 0.5);
+      if (out.length === 2) expect(Math.hypot(out[0]!.x - out[1]!.x, out[0]!.y - out[1]!.y)).toBeGreaterThan(bodyWide(26) * 2);
+      for (const b of bodies.filter((x) => x.outside && x.alpha > 0)) {
+        expect(overARoom(fitting, b), JSON.stringify([b.x, b.y])).toBe(false);
+        expect(b.tether).toBeDefined();
+        expect(Math.hypot(b.tether!.x - b.x, b.tether!.y - b.y)).toBeLessThan(CELL * 1.6);
+        const was = last.get(b.id);
+        if (was?.outside) {
+          const moved = Math.hypot(b.x - was.x, b.y - was.y);
+          expect(moved).toBeLessThan(2.5);
+          if (moved > 0.4) climbing++;
+        }
+      }
+      last = new Map(bodies.map((b) => [b.id, b]));
+    };
+    watch(motion, 60, 1, look);
+    expect(climbing).toBeGreaterThan(20);
+    motion.follow({ ...stocked, tick: fitting.tick + 1 }, false);
+    watch(motion, 60, 1, look);
+  });
+
+  it("go back in by the airlock when it's over, or called off halfway, and take off their suits", () => {
+    for (const after of [60, 14, 6, 2]) {
+      const motion = following(stocked);
+      const who = motion.bodies(false).map((b) => b.id).sort();
+      motion.follow(fitting, false);
+      watch(motion, after);
+      motion.follow({ ...stocked, tick: fitting.tick + 1 }, false);
+      let jump = 0;
+      let last = new Map(motion.bodies(false).map((b) => [b.id, b]));
+      watch(motion, 70, 1, (bodies) => {
+        for (const b of bodies) {
+          const was = last.get(b.id);
+          // Nobody is seen to jump: only through the airlock's wall, out of sight.
+          if (was && was.outside === b.outside && was.alpha > 0.1 && b.alpha > 0.1) jump = Math.max(jump, Math.hypot(b.x - was.x, b.y - was.y));
+        }
+        last = new Map(bodies.map((b) => [b.id, b]));
+      });
+      expect(jump, `called off after ${after} s`).toBeLessThan(3.2);
+      expect(motion.whereabouts()).toMatchObject({ inside: { [HABITAT]: 2 }, outside: 0 });
+      expect(motion.bodies(false).map((b) => b.id).sort()).toEqual(who);
+    }
+  });
+
+  it("work with both hands at the part, and don't look like that on the way", () => {
+    const motion = following(stocked);
+    motion.follow(fitting, false);
+    const hands = { climbing: new Set<string>(), working: new Set<string>() };
+    const ahead = (b: CrewBody) => b.pose.arms.map((a) => a[2][1]);
+    watch(motion, 60, 1, (bodies, at) => {
+      for (const b of bodies.filter((x) => x.outside && x.alpha === 1)) {
+        const [l, r] = ahead(b) as [number, number];
+        if (at > 50) hands.working.add(`${l < -45 && r < -45}`);
+        else if (Math.abs(l - r) > 20) hands.climbing.add("one hand ahead");
+      }
+    });
+    expect([...hands.working]).toEqual(["true"]);
+    expect(hands.climbing.size).toBe(1);
+  });
+
+  it("are out and back within a few seconds at faster speeds, and just there after a skip or an undo", () => {
+    const motion = following(stocked);
+    motion.follow(fitting, false);
+    watch(motion, 2.5, 10);
+    expect(motion.whereabouts()).toMatchObject({ outside: 2, travelling: 0 });
+    motion.follow({ ...stocked, tick: fitting.tick + 1 }, false);
+    watch(motion, 2.5, 10);
+    expect(motion.whereabouts()).toMatchObject({ outside: 0, travelling: 0 });
+    expect(following(fitting).whereabouts()).toMatchObject({ outside: 2, travelling: 0 });
+  });
+
+  it("find a way from every airlock to every hardpoint of a big station, along the outside of its hulls", () => {
+    const modules = new Map(busy.modules.map((m) => [m.id, m]));
+    const o = outsideOf(modules);
+    // But for those with a room on every side, whose crew can only come out on top.
+    const roomAt = (x: number, y: number) => {
+      const m = o.at.get(`${x},${y}`);
+      return m !== undefined && (MODULE_TYPES[m.type].pressurised || isSpacecraft(m.type));
+    };
+    const airlocks = busy.modules.filter((m) => MODULE_TYPES[m.type].airlock && footprintOf(m).some(({ x, y }) => !roomAt(x - 1, y) || !roomAt(x + 1, y) || !roomAt(x, y - 1) || !roomAt(x, y + 1)));
+    expect(airlocks.length).toBeGreaterThan(3);
+    let over = 0;
+    let points = 0;
+    for (const m of busy.modules)
+      for (const h of hardpointsOf(busy, m)) {
+        const cell = facingCell(h);
+        // Built over: nobody works there.
+        if (o.at.has(`${cell.x},${cell.y}`)) continue;
+        const at = { x: (cell.x + 0.5) * CELL, y: (cell.y + 0.5) * CELL };
+        for (const a of airlocks) {
+          const way = wayToAirlock(o, at, a.id, true)!;
+          expect(way, `${a.id} to ${m.id}`).toBeDefined();
+          for (let s = 6; s < lengthOf(way); s += 6) {
+            const p = along(way, s);
+            points++;
+            if (overARoom(busy, p)) over++;
+            const hold = holdNear(o, p);
+            expect(Math.hypot(hold.x - p.x, hold.y - p.y)).toBeLessThan(CELL);
+          }
+        }
+      }
+    expect(points).toBeGreaterThan(1000);
+    expect(over).toBe(0);
+  });
+
+  it("hook a new module up from beside its port, not from on top of a room", () => {
+    const hub = start.modules.find((m) => m.id === HABITAT)!;
+    const joined: Station = { ...start, modules: start.modules.map((m) => (m.id === hub.id ? { ...m, crew: 0, attachment: { stage: "hook-up" as const } } : m.id === HUB ? { ...m, crew: 2 } : m)), campaign: { ...c, members: c.members.map((p) => ({ ...p, moduleId: HUB })), jobs: [{ id: 900, kind: "hook-up", moduleId: hub.id, progress: 0, duration: 400 }], nextJobId: 901 } };
+    const pair = crewScene(joined).figures.filter((f) => f.outside);
+    expect(pair).toHaveLength(2);
+    for (const f of pair) expect(overARoom(joined, f)).toBe(false);
+    expect(Math.hypot(pair[0]!.x - pair[1]!.x, pair[0]!.y - pair[1]!.y)).toBeGreaterThan(20);
   });
 });
