@@ -1,6 +1,6 @@
 # Crew movement
 
-_Status: #384 to #387 built, the rest agreed and not built ([issue #383](https://github.com/rhysiboy-jpg/station/issues/383)). From the crew movement design session (2026-12-27). Vocabulary follows GLOSSARY.md._
+_Status: #384 to #390 built, the check of the whole (#391) still to do ([issue #383](https://github.com/rhysiboy-jpg/station/issues/383)). From the crew movement design session (2026-12-27). Vocabulary follows GLOSSARY.md._
 
 ## Problem Statement
 

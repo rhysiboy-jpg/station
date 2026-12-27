@@ -6,7 +6,7 @@
 // it reads the station, never changes it, and uses no numbers of the
 // simulation's. Pure: no Pixi.
 import { isSpacecraft, type ModuleId, type PlacedModule, type Station } from "../sim";
-import { bagsIn, between, crewKey, crewScene, driftAt, fromPart, inBeds, isVisitor, roomIn, tendedRacks, type CrewFigure, type CrewScene, type Place } from "./crewLook";
+import { badAir, bagsIn, between, clearOfFire, crewKey, crewScene, driftAt, fromPart, inBeds, isVisitor, roomIn, tendedRacks, type CrewFigure, type CrewScene, type Place } from "./crewLook";
 import { holdNear, outsideOf, wayOutside, wayToAirlock, type Outside } from "./crewOutside";
 import { workingKits } from "./equipmentState";
 import { asleep, blend, climbing, ease, exercising, floating, gliding, pushingOff, working, type Pose } from "./crewPose";
@@ -33,6 +33,8 @@ export interface CrewBody extends Point {
 
 /** How far someone coasts in a second at 1×, in grid px: a module in about four. */
 const GLIDE_SPEED = 22;
+/** And in a hurry: to a fire, or to shelter (#390). */
+const HURRY_SPEED = 50;
 /** And hand over hand along the hull: about three seconds a cell, as the simulation has it. */
 const CLIMB_SPEED = 16;
 /** How far apart a tether is clipped on along the hull. */
@@ -86,6 +88,8 @@ interface Trip {
   half: boolean;
   /** Along the hull. */
   climb: boolean;
+  /** In a hurry, at any speed. */
+  hurry: boolean;
   /** Their spacecraft has gone without them: the last of it, whatever the speed. */
   late?: boolean;
 }
@@ -155,6 +159,9 @@ export function createCrewMotion(): CrewMotion {
   let settling = true;
   let modules = new Map<ModuleId, PlacedModule>();
   let doorways: ReturnType<typeof doorwaysOf> = new Map();
+  /** The ways as they were before crew sheltering shut the hatches behind them, and the spacecraft those are to. */
+  let shelter: { doorways: typeof doorways; to: Set<ModuleId> } | undefined;
+  const waysTo = (id: ModuleId): typeof doorways => (shelter?.to.has(id) ? shelter.doorways : doorways);
   /** The outside of the station, once somebody is on it. */
   let hull: Outside | undefined;
   const outside = (): Outside => (hull ??= outsideOf(modules));
@@ -204,7 +211,7 @@ export function createCrewMotion(): CrewMotion {
   };
 
   /** How long a trip takes at 1×. */
-  const tripLasts = ({ way, climb }: Trip): number => BRACE + ARRIVE + lengthOf(way) / (climb ? CLIMB_SPEED : GLIDE_SPEED);
+  const tripLasts = ({ way, climb, hurry }: Trip): number => BRACE + ARRIVE + lengthOf(way) / (climb ? CLIMB_SPEED : hurry ? HURRY_SPEED : GLIDE_SPEED);
 
   /** The module someone is in at this moment: the one they're passing through, on a trip. */
   const moduleNow = (p: Person): ModuleId => {
@@ -218,7 +225,7 @@ export function createCrewMotion(): CrewMotion {
 
   const tripOf = (p: Person, from: Snapshot, way: Way, kind: Pick<Trip, "room" | "half" | "climb">): Trip => {
     const ahead = along(way, 7);
-    return { from, way, done: 0, first: distance(ahead, from) > 0.5 ? Math.atan2(ahead.y - from.y, ahead.x - from.x) : p.place.heading, ...kind };
+    return { from, way, done: 0, first: distance(ahead, from) > 0.5 ? Math.atan2(ahead.y - from.y, ahead.x - from.x) : p.place.heading, hurry: bound(p).hurry === true, ...kind };
   };
 
   /** Sends someone out by an airlock, or in: to it first, then the rest once they're there. False if there's no way. */
@@ -241,7 +248,7 @@ export function createCrewMotion(): CrewMotion {
       p.trip = tripOf(p, from, way, { room: false, half: true, climb: false });
     } else {
       // Nowhere to go from there: they'd only have to fade anyway.
-      if (!wayBetween(modules, doorways, { id, ...step }, { id: figure.moduleId, x: figure.x, y: figure.y })) return false;
+      if (!wayBetween(modules, waysTo(figure.moduleId), { id, ...step }, { id: figure.moduleId, x: figure.x, y: figure.y })) return false;
       p.figure = { ...self, moduleId: id, doing: "rest", tether: hatch };
       p.place = { ...hatch, heading, size: from.size, drift: 0 };
       p.trip = tripOf(p, from, over, { room: false, half: true, climb: true });
@@ -264,7 +271,7 @@ export function createCrewMotion(): CrewMotion {
     const module = modules.get(airlock);
     const over = out ? wayToAirlock(outside(), figure, airlock, true) : undefined;
     const start = out ? over?.line[0] : module && floorNear(module, from);
-    const way = out ? over : start && wayBetween(modules, doorways, { id: airlock, ...start }, { id: figure.moduleId, x: figure.x, y: figure.y });
+    const way = out ? over : start && wayBetween(modules, waysTo(figure.moduleId), { id: airlock, ...start }, { id: figure.moduleId, x: figure.x, y: figure.y });
     // Whoever gets to the airlock second lets the other one get clear.
     const first = Math.max(-Infinity, ...people.filter((q) => q !== p && q.airlock === airlock && q.outAt !== undefined).map((q) => q.outAt!));
     const wait = out && speed <= 1 ? Math.max(0, first + AFTER_YOU - clock) : 0;
@@ -309,7 +316,7 @@ export function createCrewMotion(): CrewMotion {
     // Turning where they are needs no trip.
     if (far < 0.5 && here === figure.moduleId && Math.abs(turned(0, p.place.heading - from.heading, 1)) < 0.4) return;
     const climb = was.outside && figure.outside;
-    const way = still || was.outside !== figure.outside || unseen ? undefined : climb ? wayOutside(outside(), from, p.place, figure.moduleId) : wayBetween(modules, doorways, { id: here, x: from.x, y: from.y }, { id: figure.moduleId, x: p.place.x, y: p.place.y });
+    const way = still || was.outside !== figure.outside || unseen ? undefined : climb ? wayOutside(outside(), from, p.place, figure.moduleId) : wayBetween(modules, waysTo(figure.moduleId), { id: here, x: from.x, y: from.y }, { id: figure.moduleId, x: p.place.x, y: p.place.y });
     if (!way) {
       p.fade = unseen ? { from: undefined, left: FADE / 2 } : { from, as: was, left: FADE };
       return;
@@ -351,7 +358,7 @@ export function createCrewMotion(): CrewMotion {
   /** What a module asks of those in it, and who they are, with the Exercise kits they could use. */
   const asks = (figures: CrewFigure[], station: Station): Map<ModuleId, string> => {
     const by = new Map<ModuleId, unknown[]>();
-    for (const f of figures) by.set(f.moduleId, [...(by.get(f.moduleId) ?? []), [f.who ?? null, f.doing, f.jobId ?? null, f.outside, f.wears, f.x, f.y, f.heading, f.size]]);
+    for (const f of figures) by.set(f.moduleId, [...(by.get(f.moduleId) ?? []), [f.who ?? null, f.doing, f.jobId ?? null, f.outside, f.wears, f.x, f.y, f.heading, f.size, f.hurry ?? false]]);
     return new Map([...by].map(([id, list]) => [id, JSON.stringify([list, workingKits(station, modules.get(id)!)])]));
   };
 
@@ -431,6 +438,8 @@ export function createCrewMotion(): CrewMotion {
     if (seen && key === before.key) return;
     if (before?.ways !== ways) {
       doorways = doorwaysOf(station);
+      const x = station.campaign?.crossing;
+      shelter = x?.sheltered.length ? { doorways: doorwaysOf({ ...station, closedHatches: station.closedHatches.filter((k) => !x.shelterHatches.includes(k)) }), to: new Set(x.sheltered.map((g) => g.to)) } : undefined;
       hull = undefined;
     }
     const onJob = new Map<number, number[]>();
@@ -452,7 +461,7 @@ export function createCrewMotion(): CrewMotion {
     const kept = new Map<Person, CrewFigure>();
     const sleepers = new Map<ModuleId, number>();
     for (const [p, f] of going) {
-      if (!p.using || p.leaving || f.moduleId !== p.figure.moduleId || !offDuty(f)) continue;
+      if (!p.using || p.leaving || f.hurry || f.moduleId !== p.figure.moduleId || !offDuty(f)) continue;
       if (p.using.kind === "exercise") {
         if (!workingKits(station, modules.get(f.moduleId)!).includes(p.using.at)) continue;
         if ([...going].some(([q, g]) => q !== p && g.moduleId === f.moduleId && !g.outside && between(p.place, g) < 0)) continue;
@@ -477,7 +486,8 @@ export function createCrewMotion(): CrewMotion {
         else if (to) {
           p.leaving = true;
           const { jobId: _, ...rest } = bound(p);
-          send(p, { ...rest, ...to.at, moduleId: to.moduleId, doing: "rest", outside: false }, still);
+          const { hurry: __, ...calmly } = rest;
+          send(p, { ...calmly, ...to.at, moduleId: to.moduleId, doing: "rest", outside: false, ...(to.hurry ? { hurry: true } : {}) }, still);
           staying.push(p);
         } else if (!still && left.length > 0 && missed(p, left, old)) staying.push(p);
         else {
@@ -571,9 +581,14 @@ export function createCrewMotion(): CrewMotion {
     p.stays = stay(p);
     const module = modules.get(p.figure.moduleId);
     if (!module || p.figure.outside || p.figure.doing === "job" || inBeds(module)) return;
+    // By the door in smoke or bad air, they stay put (#390); and in a burning room there's no sleeping, and nobody goes near the flames.
+    if (!known || badAir(known.station, module)) return;
+    const safe = clearOfFire(known.station, module);
+    const calm = p.figure.hurry !== true;
     const others = people.filter((q) => q !== p && !q.figure.outside && q.figure.moduleId === p.figure.moduleId).map((q) => q.place);
     /** The place with as much room as the others leave it: none if that's too little to float in. */
     const fits = (s: Place): Place | undefined => {
+      if (!safe(s)) return undefined;
       let drift = s.drift;
       for (const o of others) {
         if (distance(s, o) > s.size + 8) continue;
@@ -583,7 +598,7 @@ export function createCrewMotion(): CrewMotion {
       return drift < 0.6 ? undefined : { ...s, drift };
     };
     // From a turn at something, back to floating first.
-    if (!p.using && offDuty(p.figure) && takeTurn(p, module, fits)) return;
+    if (calm && !p.using && offDuty(p.figure) && takeTurn(p, module, fits)) return;
     const spots = roomIn(module, p.figure.size);
     if (spots.length === 0) return;
     let to: Place | undefined;

@@ -7,7 +7,7 @@
 // detail by zoom (#273), and what's off the screen left out (#307).
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
-import { advance, applyCommand, checkPlacement, createCampaign, createStation, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
+import { advance, applyCommand, checkPlacement, createCampaign, createStation, DOCKING_TICKS, dockingSpots, MODULE_TYPES, saveStation, withFire, withLeak, type Command, type Station } from "../src/sim";
 import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { damageLook } from "../src/view/damageLook";
 import { bounds, CELL } from "../src/view/geometry";
@@ -311,6 +311,33 @@ test("a spacewalking pair come out of the airlock and work at the part, then go 
   await page.locator('[data-speed="10"]').click();
   await expect.poll(outside, { timeout: 80_000 }).toBe("0");
   await expect.poll(async () => JSON.parse((await view(page).getAttribute("data-crew")) ?? "{}") as Record<string, number>, { timeout: 30_000 }).toEqual({ [habitat]: 2 });
+});
+
+test("Visitors come out to look round, and go back aboard when the module they're in catches fire (#388, #390)", async ({ page }) => {
+  await page.locator('[data-speed="0"]').click();
+  const start = createCampaign(1);
+  const c = start.campaign!;
+  // A sponsor's two Visitors, just docked at the hub, with most of their stay to come.
+  const contract = { ...c.board[0]!.contract, title: "Two Visitors", holds: [], orbits: 50, host: { kind: "visitors" as const, stay: 20, visitors: 2 } };
+  const taken = applyCommand({ ...start, campaign: { ...c, board: [{ offerId: 9, contract }] } }, { type: "accept-contract", offerId: 9 });
+  if (!taken.ok) throw new Error(taken.message);
+  const [run] = taken.station.campaign!.contracts;
+  const here = { ...run!, host: { ...run!.host!, arrived: true as const } };
+  const waiting: Station = { ...taken.station, campaign: { ...taken.station.campaign!, contracts: [here], arrivals: [{ id: 1, module: "crew-vehicle", visitors: 2, hostFor: run!.id }] } };
+  const spot = dockingSpots(waiting, 1)[0]!;
+  const docking = applyCommand(waiting, { type: "dock", arrivalId: 1, position: spot.position, rotation: spot.rotation });
+  if (!docking.ok) throw new Error(docking.message);
+  const docked = advance(docking.station, DOCKING_TICKS + 1);
+  const hub = docked.modules.find((m) => m.type === "docking-hub")!.id;
+  const out = crewScene(docked).figures.filter((f) => f.wears === "civilian").length;
+  expect(out).toBeGreaterThan(0);
+  await importSave(page, docked);
+  await closeBriefing(page);
+  await expect(view(page)).toHaveAttribute("data-visiting", String(out));
+  // They count aboard their own spacecraft, not where they're looking round.
+  expect(JSON.parse((await view(page).getAttribute("data-crew"))!)).not.toHaveProperty(String(hub));
+  await importSave(page, withFire(docked, hub));
+  await expect(view(page)).toHaveAttribute("data-visiting", "0");
 });
 
 test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {

@@ -47,6 +47,8 @@ export interface CrewFigure extends Place {
   tether?: Point;
   /** The airlock their spacewalk goes out from (#387). */
   airlock?: ModuleId;
+  /** They hurry there: to a fire, or to the door of a room in trouble (#390). */
+  hurry?: true;
 }
 
 export interface CrewScene {
@@ -54,7 +56,7 @@ export interface CrewScene {
   /** Modules with more people than fit, and spacecraft, which are closed hulls (#271): how many are in each, as a number. */
   crowded: { moduleId: ModuleId; people: number }[];
   /** Crew with records who aren't drawn, being aboard a spacecraft or one too many, and where they'd go out of sight. */
-  hidden: { who: number; moduleId: ModuleId; at: Place }[];
+  hidden: { who: number; moduleId: ModuleId; at: Place; hurry?: true }[];
 }
 
 /** How many skin and hair colours and hair styles there are, and ways to float. */
@@ -192,19 +194,21 @@ export function fromPart(place: Place, part: Point): number {
  * a part first and as near it as they can be, then the rest with room round
  * them. All the same size, the biggest there's room for.
  */
-export function crewPlaces(module: PlacedModule, people: { part?: Point | undefined; lean?: number }[]): Place[] {
+export function crewPlaces(module: PlacedModule, people: { part?: Point | undefined; lean?: number; brave?: boolean }[], { flames, doors }: { flames?: Rect | undefined; doors?: Point[] | undefined } = {}): Place[] {
   if (!MODULE_TYPES[module.type].pressurised || isSpacecraft(module.type) || people.length === 0) return [];
   const { left, top, width, height } = bounds(module);
   const middle = { x: left + width / 2, y: top + height / 2 };
   let most: Place[] = [];
   for (const size of SIZES) {
     const free = roomIn(module, size);
+    // Only whoever is fighting a fire goes near it, and even they keep out of the flames if they can.
+    const safe = flames ? new Set(free.filter((s) => fromFlames(s, flames) >= SINGED)) : undefined;
     const settle = (choose: (spots: Place[], person: { part?: Point | undefined; lean?: number }, taken: Place[]) => Place | undefined): Place[] => {
       const taken: Place[] = [];
-      const beds = bedsIn(module);
+      const beds = bedsIn(module).filter((b) => !flames || fromFlames(b, flames) >= SINGED);
       let spots = free;
       for (const person of people) {
-        const at = (!person.part && beds.shift()) || choose(spots, person, taken);
+        const at = (!person.part && beds.shift()) || choose(safe && !person.brave ? spots.filter((s) => safe.has(s)) : spots, person, taken);
         if (!at) break;
         taken.push(at);
         spots = spots.filter((s) => apart(s, at) || between(s, at) >= 0);
@@ -218,8 +222,10 @@ export function crewPlaces(module: PlacedModule, people: { part?: Point | undefi
         let near = ELBOW_ROOM;
         if (!part) for (const t of taken) near = Math.min(near, distance(s, t));
         const cost = part
-          ? fromPart(s, part)
-          : (ELBOW_ROOM - near) * 100 + distance(s, middle) + (1 - Math.cos(s.heading - lean)) * 8 - s.drift * 4;
+          ? fromPart(s, part) + (flames && fromFlames(s, flames) < 0 ? 60 : 0)
+          : doors?.length
+            ? Math.min(...doors.map((d) => distance(s, d)))
+            : (ELBOW_ROOM - near) * 100 + distance(s, middle) + (1 - Math.cos(s.heading - lean)) * 8 - s.drift * 4;
         if (cost < least) [best, least] = [s, cost];
       }
       return best;
@@ -231,17 +237,38 @@ export function crewPlaces(module: PlacedModule, people: { part?: Point | undefi
     if (most.length === people.length) break;
   }
   // Nobody drifts into anybody else.
-  return most.map((p) => ({ ...p, drift: Math.max(0, Math.min(p.drift, ...most.filter((q) => q !== p).map((q) => between(p, q) / 2))) }));
+  // Holding still by the door, nor out of their place at all.
+  return most.map((p) => ({ ...p, drift: doors ? 0 : Math.max(0, Math.min(p.drift, ...most.filter((q) => q !== p).map((q) => between(p, q) / 2))) }));
 }
 
-/** Places for as many of this many guests as there's room for, clear of those already in a module. */
-function guestPlaces(module: PlacedModule, taken: readonly Place[], guests: number): Place[] {
+/** How close to flames is too close, from the edge of a body. */
+const SINGED = 7;
+/** Where a fire's flames stand in a module: the corner they're drawn in. */
+export function flamesIn(station: Station, module: PlacedModule): Rect | undefined {
+  const fire = fireIn(station, module.id);
+  if (!fire) return undefined;
+  const { left, top, height } = bounds(module);
+  const small = Math.min(MODULE_TYPES[module.type].width, MODULE_TYPES[module.type].height) === 1 ? 0.7 : 1;
+  const edge = MODULE_INSET + 6;
+  const [w, h] = fire.size === "large" ? [edge + 33 * small, edge + 29 * small] : [edge + 11 * small, edge + 20 * small];
+  return { x: left, y: top + height - h, w, h };
+}
+/** How far someone in a place is from flames: below nothing if they're in them. */
+const fromFlames = (place: Place, flames: Rect): number => Math.min(...bodyOf(place).map((p) => gapTo(p, flames))) - bodyWide(place.size);
+/** Whether a place is far enough from a fire in its module. */
+export const clearOfFire = (station: Station, module: PlacedModule): ((place: Place) => boolean) => {
+  const flames = flamesIn(station, module);
+  return (place) => !flames || fromFlames(place, flames) >= SINGED;
+};
+
+/** Places for as many of this many Visitors as there's room for, clear of those already in a module. */
+function visitorPlaces(module: PlacedModule, taken: readonly Place[], visitors: number): Place[] {
   let most: Place[] = [];
   for (const size of SIZES) {
     const all = [...taken];
     let spots = roomIn(module, size);
     const mine: Place[] = [];
-    while (mine.length < guests) {
+    while (mine.length < visitors) {
       let best: Place | undefined;
       let most = -Infinity;
       for (const s of spots) {
@@ -257,7 +284,7 @@ function guestPlaces(module: PlacedModule, taken: readonly Place[], guests: numb
       spots = spots.filter((s) => apart(s, best) || between(s, best) >= 0.6);
     }
     if (mine.length > most.length) most = mine;
-    if (most.length === guests) break;
+    if (most.length === visitors) break;
   }
   return most;
 }
@@ -332,9 +359,18 @@ function hostRooms(station: Station): Map<ModuleId, ModuleId> {
   return rooms;
 }
 
+/** The doorways of a module, the open ones if it has any. */
+function doorsOf(station: Station, module: PlacedModule): Point[] {
+  const open = doorwaysOf(station).get(module.id) ?? doorwaysOf({ ...station, closedHatches: [] }).get(module.id) ?? [];
+  return open.map((d) => d.at);
+}
+
 /** Whether a module is burning, or its air is smoky or in the red: only what the player is warned of. */
 export function inTrouble(station: Station, module: PlacedModule): boolean {
-  if (fireIn(station, module.id)) return true;
+  return fireIn(station, module.id) !== undefined || badAir(station, module);
+}
+/** Whether a module's air is smoky, or in the red for anything else. */
+export function badAir(station: Station, module: PlacedModule): boolean {
   const air = stationReadings(station).lifeSupport.modules[module.id];
   return air !== undefined && (smokeLevel(air.smoke) !== "ok" || airLevel(air) === "red");
 }
@@ -356,6 +392,9 @@ export function crewKey(station: Station): string {
     // Whoever is about to go home, and where Visitors are out (#388).
     [...leavingSoon(station, SETS_OFF).crew],
     [...hostRooms(station)],
+    // Fires and bad air (#390).
+    station.modules.map((m) => [fireIn(station, m.id)?.size ?? null, badAir(station, m)]),
+    station.campaign?.crossing?.sheltered ?? null,
   ]);
   keyed = { station, key };
   return key;
@@ -383,8 +422,10 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
   const figures: CrewFigure[] = [];
   const crowded: CrewScene["crowded"] = [];
   const hidden: CrewScene["hidden"] = [];
-  const hide = (people: Person[], moduleId: ModuleId, at: Place): void => {
-    for (const { who } of people) if (who !== undefined) hidden.push({ who, moduleId, at });
+  // Crew hurry to shelter, and Visitors out of a room in trouble.
+  const sheltering = new Set(station.campaign?.crossing?.sheltered.map((g) => g.to));
+  const hide = (people: Person[], moduleId: ModuleId, at: Place, hurry = sheltering.has(moduleId)): void => {
+    for (const { who } of people) if (who !== undefined) hidden.push({ who, moduleId, at, ...(hurry ? { hurry: true as const } : {}) });
   };
   const modules = new Map(station.modules.map((m) => [m.id, m]));
   const roles = rolesRun(station);
@@ -445,13 +486,13 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
     }
   }
   const rooms = hostRooms(station);
-  const guests = new Map<ModuleId, { craft: PlacedModule; person: Person }[]>();
+  const looksRound = new Map<ModuleId, { craft: PlacedModule; person: Person }[]>();
   for (const craft of station.modules) {
     if (!isSpacecraft(craft.type)) continue;
     const people = Array.from({ length: craft.visitors ?? 0 }, (_, i): Person => ({ wears: "civilian", look: personLook(craft.id + 1000, i), who: visitorId(craft.id, i) }));
     const room = rooms.get(craft.id);
-    if (room === undefined) hide(people, craft.id, hatchPlace(craft, 0, 1));
-    else guests.set(room, [...(guests.get(room) ?? []), ...people.map((person) => ({ craft, person }))]);
+    if (room === undefined) hide(people, craft.id, hatchPlace(craft, 0, 1), connectionsOf(station).some(({ a, b }) => [a.moduleId, b.moduleId].includes(craft.id) && [a, b].some((e) => inTrouble(station, modules.get(e.moduleId)!))));
+    else looksRound.set(room, [...(looksRound.get(room) ?? []), ...people.map((person) => ({ craft, person }))]);
   }
 
   for (const m of station.modules) {
@@ -473,10 +514,11 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
       ...tending.map((p, i) => ({ ...p, doing: "rack" as const, part: racks[i * RACKS_PER_CREW]! })),
       ...[...off, ...visitors].map((p) => ({ ...p, doing: "rest" as const })),
     ];
-    const spots = crewPlaces(m, people.map((p, i) => ({ part: p.part, lean: ((m.id * 5 + i * 7) % 12) * (Math.PI / 6) })));
+    const spots = crewPlaces(m, people.map((p, i) => ({ part: p.part, lean: ((m.id * 5 + i * 7) % 12) * (Math.PI / 6), brave: p.job?.kind === "fight-fire" })), { flames: flamesIn(station, m), doors: badAir(station, m) ? doorsOf(station, m) : undefined });
+    const hurry = inTrouble(station, m) ? { hurry: true as const } : {};
     spots.forEach((spot, i) => {
       const p = people[i]!;
-      figures.push({ ...own(p), moduleId: m.id, ...(p.job ? { jobId: p.job.id } : {}), doing: p.doing, outside: false, ...spot });
+      figures.push({ ...own(p), moduleId: m.id, ...(p.job ? { jobId: p.job.id } : {}), doing: p.doing, outside: false, ...hurry, ...spot });
     });
     if (spots.length < people.length) {
       crowded.push({ moduleId: m.id, people: people.length + (setOff.get(m.id) ?? 0) });
@@ -484,8 +526,8 @@ export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly 
       hide(people.slice(spots.length), m.id, { x: left + width / 2, y: top + height / 2, heading: 0, size: SIZES[SIZES.length - 1]!, drift: 0 });
     }
     // Visitors look around where there's still room: the crew never make way for them.
-    const looking = guests.get(m.id) ?? [];
-    const spare = looking.length === 0 || spots.length < people.length ? [] : guestPlaces(m, spots, looking.length);
+    const looking = looksRound.get(m.id) ?? [];
+    const spare = looking.length === 0 || spots.length < people.length ? [] : visitorPlaces(m, spots, looking.length);
     looking.forEach(({ craft, person }, i) => {
       const spot = spare[i];
       if (spot) figures.push({ ...own(person), moduleId: m.id, doing: "rest", outside: false, ...spot });
