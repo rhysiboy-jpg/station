@@ -435,3 +435,21 @@ Continue showed this soon before #363 too, but did nothing until the graphics ha
 The Illustrated look's page script is 20 to 30% higher after, still at 60 fps. An earlier set that day, not a fair one (standby, and the charger in for a moment), leans the same way at far and near: 457, 583 and 544 before, 570, 572 and 602 after. No cause was found in the game. With the painting itself left out, in the container, the same station, look and zoom (far) took 302 and 319 ms/s before and 287 and 288 after, of which sound took about 2. The laptop also varies this much by itself: its runs for #341, at its usual speed on battery, took 523 to 579 at far. So it's noted, not explained.
 
 Slowed down, the Illustrated look ran at 42, 37 and 42 fps after, where #341's runs of the game before had 45, 38 and 43. Only on battery so far, not plugged in.
+
+## #378: sound, with music
+
+**Once it has settled, sound costs a laptop on battery about one frame a second, and worked out 0.05 seconds ahead, nothing that shows.** The same laptop on "Balanced", 27 December 2026, battery 47 to 43%, built-in speakers with Windows' audio enhancements on: `npm run bench:fps -- sound --window` at a7ed82b, the 100-module station in the Illustrated look, zoomed in at 10×. Seven parts forwards, then back, two measurements each time; the processor averaged 55% of its base speed throughout.
+
+| Heard | fps, the four | Average | Slow frames (p95 over 30 ms) |
+|---|---|---|---|
+| Nothing | 58, 57, 59, 57 | 57.8 | 0 of 4 |
+| Sound running, with nothing in it | 56, 56, 58, 57 | 56.8 | 1 of 4 |
+| The hum alone | 58, 57, 58, 57 | 57.5 | 0 of 4 |
+| The music alone | 56, 56, 57, 58 | 56.8 | 1 of 4 |
+| Both | 54, 57, 58, 56 | 56.3 | 2 of 4 |
+| Both, 0.05 s ahead | 58, 58, 60, 58 | 58.5 | 0 of 4 |
+| Both, 0.15 s ahead | 59, 55, 58, 59 | 57.8 | 0 of 4 |
+
+What's in the sound hardly matters: the cost is the browser handing it over 100 times a second. The game now asks for 0.05 seconds at a time. The differences are small beside how much one measurement varies, so this is the likeliest reading, not proof.
+
+An earlier run that evening (5f676fc) turned sound off and on in turn within one game, and measured 1.5 seconds after each change: 55, 50 and 50 fps with sound at far, middle and near against 59, 57 and 58 without. That includes sound starting up and the tense music being fetched and unpacked. So turning sound on, or a change of music, can cost a few frames for a moment; how much of each wasn't separated.

@@ -300,7 +300,7 @@ async function measureSkips(browser: Browser): Promise<void> {
   }
 }
 
-/** What's heard in each part of the sound run: the volumes it's not at their usual, and how far ahead sound is worked out, in seconds. */
+/** What's heard in each part of the sound run: the volumes it's not at their usual, and how far ahead sound is worked out, in seconds, when it's not the game's own choice. */
 const HEARD: Record<string, { muted?: boolean; music?: boolean; hum?: boolean; ahead?: number }> = {
   silent: { muted: true },
   // The browser's sound runs, with nothing in it.
@@ -308,13 +308,13 @@ const HEARD: Record<string, { muted?: boolean; music?: boolean; hum?: boolean; a
   "hum alone": { hum: true },
   "music alone": { music: true },
   both: { music: true, hum: true },
-  "both, 0.05 s ahead": { music: true, hum: true, ahead: 0.05 },
+  "both, 0.01 s ahead": { music: true, hum: true, ahead: 0.01 },
   "both, 0.15 s ahead": { music: true, hum: true, ahead: 0.15 },
 };
 
 /**
  * What sound costs (#378): the 100-module station zoomed in at 10×, with each part of the sound alone and together, and
- * with sound worked out further ahead than the browser would. Each starts from the same moment, and all are measured
+ * with sound worked out less and further ahead than the game does. Each starts from the same moment, and all are measured
  * again in reverse, as a laptop slows down when it warms up. Sound is mostly worked out outside the page, so this adds
  * up every process the browser runs too.
  */
@@ -331,8 +331,8 @@ async function measureSound(browser: Browser): Promise<void> {
       window.addEventListener("keydown", (e) => (e.key === "F5" || (e.ctrlKey && e.key.toLowerCase() === "r")) && e.preventDefault(), { capture: true });
       const Usual = window.AudioContext;
       window.AudioContext = class extends Usual {
-        constructor() {
-          super(ahead === undefined ? {} : { latencyHint: ahead });
+        constructor(options?: AudioContextOptions) {
+          super(ahead === undefined ? options : { ...options, latencyHint: ahead });
           (window as unknown as { heardBy: AudioContext }).heardBy = this;
         }
       };

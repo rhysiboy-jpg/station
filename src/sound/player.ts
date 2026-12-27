@@ -25,6 +25,11 @@ const AHEAD: readonly Once[] = ["danger", "warning", "strike", "notice", "dock"]
 const AHEAD_EVERY = 3000;
 /** A sound that was still being made is played late by this much at most, in seconds: an alarm is better late than lost. */
 const LATE = 3;
+/**
+ * How far ahead sound is worked out, in seconds. The browser's own choice is a fifth of this, a hundred times a second,
+ * which cost a laptop on battery a frame or two a second (#378). Nobody hears a click this much later.
+ */
+const AHEAD_BY = 0.05;
 /** An alarm lowers the music to this much for this long, in seconds, so it's heard. */
 const UNDER = 0.35;
 const UNDER_FOR = 2.5;
@@ -102,7 +107,7 @@ export function player(scene: () => Scene): Player {
   }
 
   function start(): void {
-    context = new AudioContext();
+    context = new AudioContext({ latencyHint: AHEAD_BY });
     // Several loud sounds together are held back, not distorted.
     const limit = context.createDynamicsCompressor();
     limit.threshold.value = -6;
