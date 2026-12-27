@@ -8,6 +8,7 @@
 // over on the big sandbox stations (#262); `npm run bench:fps -- skip`.
 // Camera mode on the 100-module station while the camera and what's round it move (#349); `npm run bench:fps -- camera`.
 // The Title screen, how soon it can be used and how it runs (#363); `npm run bench:fps -- title`.
+// Sound, part by part on the 100-module station (#378); `npm run bench:fps -- sound`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
@@ -299,6 +300,72 @@ async function measureSkips(browser: Browser): Promise<void> {
   }
 }
 
+/** What's heard in each part of the sound run: the volumes it's not at their usual, and how far ahead sound is worked out, in seconds, when it's not the game's own choice. */
+const HEARD: Record<string, { muted?: boolean; music?: boolean; hum?: boolean; ahead?: number }> = {
+  silent: { muted: true },
+  // The browser's sound runs, with nothing in it.
+  "sound, but empty": {},
+  "hum alone": { hum: true },
+  "music alone": { music: true },
+  both: { music: true, hum: true },
+  "both, 0.01 s ahead": { music: true, hum: true, ahead: 0.01 },
+  "both, 0.15 s ahead": { music: true, hum: true, ahead: 0.15 },
+};
+
+/**
+ * What sound costs (#378): the 100-module station zoomed in at 10×, with each part of the sound alone and together, and
+ * with sound worked out less and further ahead than the game does. Each starts from the same moment, and all are measured
+ * again in reverse, as a laptop slows down when it warms up. Sound is mostly worked out outside the page, so this adds
+ * up every process the browser runs too.
+ */
+async function measureSound(browser: Browser): Promise<void> {
+  const b = BENCH_STATIONS.find((s) => s.name === "sandbox 100")!;
+  const cdp = await browser.newBrowserCDPSession();
+  const processes = async () => new Map((await cdp.send("SystemInfo.getProcessInfo")).processInfo.map((p) => [p.id, p.cpuTime]));
+  for (const name of [...Object.keys(HEARD), ...Object.keys(HEARD).reverse()]) {
+    const { muted = false, music = false, hum = false, ahead } = HEARD[name]!;
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await page.addInitScript(({ kept, ahead }) => {
+      for (const [key, value] of Object.entries(kept)) localStorage.setItem(`orbitwright.${key}`, value);
+      // A refresh part way through would spoil the run.
+      window.addEventListener("keydown", (e) => (e.key === "F5" || (e.ctrlKey && e.key.toLowerCase() === "r")) && e.preventDefault(), { capture: true });
+      const Usual = window.AudioContext;
+      window.AudioContext = class extends Usual {
+        constructor(options?: AudioContextOptions) {
+          super(ahead === undefined ? options : { ...options, latencyHint: ahead });
+          (window as unknown as { heardBy: AudioContext }).heardBy = this;
+        }
+      };
+    }, { ahead, kept: { look: "illustrated", zoom: "1.5", pauseDecisions: "off", mute: muted ? "on" : "off", volumeMusic: music ? "60" : "0", volumeStation: hum ? "60" : "0" } });
+    await page.goto(URL);
+    await newGame(page, b.mode);
+    await dismiss(page);
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
+    await dismiss(page);
+    // The game's first piece waits for the station to be heard, and the alarms are made ready one at a time meanwhile.
+    await page.waitForTimeout(16_000);
+    if (music) await page.waitForSelector("body[data-music]", { state: "attached", timeout: 60_000 }).catch(() => console.log("  no music started: is the window in front, and has the computer a way to play sound?"));
+    // The station overheats a few seconds in, which changes the music: that's over before measuring starts.
+    await page.locator('[data-speed="10"]').click();
+    await page.waitForTimeout(10_000);
+    for (let i = 0; i < 2; i++) {
+      const before = await processes();
+      const from = performance.now();
+      const { times, script } = await watched(page);
+      const seconds = (performance.now() - from) / 1000;
+      const all = [...(await processes())].reduce((sum, [id, time]) => sum + time - (before.get(id) ?? time), 0);
+      const sound = await page.evaluate(() => {
+        const by = (window as unknown as { heardBy?: AudioContext }).heardBy;
+        return by ? `${by.state}, ${(by.baseLatency * 1000).toFixed(0)} ms at a time` : "none";
+      });
+      console.log(`  ${name.padEnd(19)} ${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(3)} fps  p95 ${(times[Math.floor(times.length * 0.95)] as number).toFixed(1)} ms  page script ${script.toFixed(0)} ms/s  whole browser ${((all * 1000) / seconds).toFixed(0)} ms/s  (${sound}${music ? `, ${(await page.locator("body").getAttribute("data-music")) ?? "no music"}` : ""})`);
+    }
+    await page.close();
+  }
+  await cdp.detach();
+}
+
 /** Notes when the title can first be used, when its station shows and when Earth is behind it, from when the page was asked for. */
 function watchOpening(): void {
   const seen = { press: 0, station: 0, earth: 0 };
@@ -475,6 +542,7 @@ try {
   if (only.length === 0 || only.includes("skip")) await measureSkips(browser);
   if (only.length === 0 || only.includes("looks")) await measureLooks(browser);
   if (only.length === 0 || only.includes("title")) await measureTitle(browser);
+  if (only.includes("sound")) await measureSound(browser);
   if (only.includes("camera")) await measureCamera(browser);
   // Asked for by name only: it takes several minutes, and answers one question.
   if (only.includes("near")) await measureNear(browser, only.filter((a) => a !== "near"));
