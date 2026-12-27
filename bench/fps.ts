@@ -8,7 +8,7 @@
 // over on the big sandbox stations (#262); `npm run bench:fps -- skip`.
 // Camera mode on the 100-module station while the camera and what's round it move (#349); `npm run bench:fps -- camera`.
 // The Title screen, how soon it can be used and how it runs (#363); `npm run bench:fps -- title`.
-// Sound, silent and playing in turn on the 100-module station (#378); `npm run bench:fps -- sound`.
+// Sound, part by part on the 100-module station (#378); `npm run bench:fps -- sound`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
@@ -300,44 +300,66 @@ async function measureSkips(browser: Browser): Promise<void> {
   }
 }
 
+/** What's heard in each part of the sound run: the volumes it's not at their usual, and how far ahead sound is worked out, in seconds. */
+const HEARD: Record<string, { muted?: boolean; music?: boolean; hum?: boolean; ahead?: number }> = {
+  silent: { muted: true },
+  // The browser's sound runs, with nothing in it.
+  "sound, but empty": {},
+  "hum alone": { hum: true },
+  "music alone": { music: true },
+  both: { music: true, hum: true },
+  "both, 0.05 s ahead": { music: true, hum: true, ahead: 0.05 },
+  "both, 0.15 s ahead": { music: true, hum: true, ahead: 0.15 },
+};
+
 /**
- * What sound costs (#378): the 100-module station in the Illustrated look at 10×, silent and playing in turn, at each
- * level of detail. Sound is worked out mostly outside the page, so this adds up every process the browser runs.
+ * What sound costs (#378): the 100-module station zoomed in at 10×, with each part of the sound alone and together, and
+ * with sound worked out further ahead than the browser would. Each starts from the same moment, and all are measured
+ * again in reverse, as a laptop slows down when it warms up. Sound is mostly worked out outside the page, so this adds
+ * up every process the browser runs too.
  */
 async function measureSound(browser: Browser): Promise<void> {
   const b = BENCH_STATIONS.find((s) => s.name === "sandbox 100")!;
   const cdp = await browser.newBrowserCDPSession();
-  const processes = async () => new Map(((await cdp.send("SystemInfo.getProcessInfo")).processInfo).map((p) => [p.id, p.cpuTime]));
-  for (const { level, zoom } of ZOOMS) {
+  const processes = async () => new Map((await cdp.send("SystemInfo.getProcessInfo")).processInfo.map((p) => [p.id, p.cpuTime]));
+  for (const name of [...Object.keys(HEARD), ...Object.keys(HEARD).reverse()]) {
+    const { muted = false, music = false, hum = false, ahead } = HEARD[name]!;
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-    await page.addInitScript((zoom) => {
-      localStorage.setItem("orbitwright.look", "illustrated");
-      localStorage.setItem("orbitwright.zoom", String(zoom));
-      localStorage.setItem("orbitwright.pauseDecisions", "off");
-    }, zoom);
+    await page.addInitScript(({ kept, ahead }) => {
+      for (const [key, value] of Object.entries(kept)) localStorage.setItem(`orbitwright.${key}`, value);
+      // A refresh part way through would spoil the run.
+      window.addEventListener("keydown", (e) => (e.key === "F5" || (e.ctrlKey && e.key.toLowerCase() === "r")) && e.preventDefault(), { capture: true });
+      const Usual = window.AudioContext;
+      window.AudioContext = class extends Usual {
+        constructor() {
+          super(ahead === undefined ? {} : { latencyHint: ahead });
+          (window as unknown as { heardBy: AudioContext }).heardBy = this;
+        }
+      };
+    }, { ahead, kept: { look: "illustrated", zoom: "1.5", pauseDecisions: "off", mute: muted ? "on" : "off", volumeMusic: music ? "60" : "0", volumeStation: hum ? "60" : "0" } });
     await page.goto(URL);
     await newGame(page, b.mode);
     await dismiss(page);
     await page.locator('[data-speed="0"]').click();
     await page.locator("#import-file").setInputFiles({ name: b.file, mimeType: "application/json", buffer: readFileSync(fixturePath(b.file)) });
     await dismiss(page);
-    // The game's first piece waits for the station to be heard, and is then fetched.
-    const music = await page.waitForSelector("body[data-music]", { state: "attached", timeout: 60_000 }).then(() => true, () => false);
-    if (!music) console.log("  no music started: is the window in front, and has the computer a way to play sound?");
-    for (let round = 0; round < 3; round++) {
-      for (const playing of [false, true]) {
-        if ((await page.locator("#unmute").isVisible()) === playing) await page.keyboard.press("m");
-        await page.locator('[data-speed="10"]').click();
-        // The browser's sound rests half a second after it goes silent.
-        await page.waitForTimeout(1500);
-        const before = await processes();
-        const from = performance.now();
-        const { times, script } = await watched(page);
-        const seconds = (performance.now() - from) / 1000;
-        const all = [...(await processes())].reduce((sum, [id, time]) => sum + time - (before.get(id) ?? time), 0);
-        const heard = playing ? `playing (${(await page.locator("body").getAttribute("data-music")) ?? "no music"})` : "silent";
-        console.log(`  ${level.padEnd(7)} ${heard.padEnd(26)} ${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(3)} fps  p95 ${(times[Math.floor(times.length * 0.95)] as number).toFixed(1)} ms  page script ${script.toFixed(0)} ms/s  whole browser ${((all * 1000) / seconds).toFixed(0)} ms/s`);
-      }
+    // The game's first piece waits for the station to be heard, and the alarms are made ready one at a time meanwhile.
+    await page.waitForTimeout(16_000);
+    if (music) await page.waitForSelector("body[data-music]", { state: "attached", timeout: 60_000 }).catch(() => console.log("  no music started: is the window in front, and has the computer a way to play sound?"));
+    // The station overheats a few seconds in, which changes the music: that's over before measuring starts.
+    await page.locator('[data-speed="10"]').click();
+    await page.waitForTimeout(10_000);
+    for (let i = 0; i < 2; i++) {
+      const before = await processes();
+      const from = performance.now();
+      const { times, script } = await watched(page);
+      const seconds = (performance.now() - from) / 1000;
+      const all = [...(await processes())].reduce((sum, [id, time]) => sum + time - (before.get(id) ?? time), 0);
+      const sound = await page.evaluate(() => {
+        const by = (window as unknown as { heardBy?: AudioContext }).heardBy;
+        return by ? `${by.state}, ${(by.baseLatency * 1000).toFixed(0)} ms at a time` : "none";
+      });
+      console.log(`  ${name.padEnd(19)} ${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(3)} fps  p95 ${(times[Math.floor(times.length * 0.95)] as number).toFixed(1)} ms  page script ${script.toFixed(0)} ms/s  whole browser ${((all * 1000) / seconds).toFixed(0)} ms/s  (${sound}${music ? `, ${(await page.locator("body").getAttribute("data-music")) ?? "no music"}` : ""})`);
     }
     await page.close();
   }
