@@ -114,7 +114,8 @@ describe("crew, about their room (#385)", () => {
         if (travelling > 0) return;
         for (const b of bodies) {
           const m = station.modules.find((x) => b.x > bounds(x).left && b.x < bounds(x).left + bounds(x).width && b.y > bounds(x).top && b.y < bounds(x).top + bounds(x).height)!;
-          if (m.type === "centrifuge-ring") continue;
+          // In a bed, or a sleeping bag (#389): on it, as it should be.
+          if (m.type === "centrifuge-ring" || b.tucked) continue;
           for (const r of keptClear(m)) for (const p of bodyOf(b)) expect(Math.hypot(Math.max(r.x - p.x, 0, p.x - r.x - r.w), Math.max(r.y - p.y, 0, p.y - r.y - r.h)), `${m.type}`).toBeGreaterThanOrEqual(bodyWide(b.size) - 1e-6);
           for (const other of bodies) if (other !== b) expect(between(b as unknown as Place, other as unknown as Place)).toBeGreaterThanOrEqual(-1e-6);
         }

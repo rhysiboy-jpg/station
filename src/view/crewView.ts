@@ -165,7 +165,15 @@ function limbPicture(part: Part, d: Dressed): Container {
 const shadowContext = new GraphicsContext().ellipse(0, 3, 15, 46).fill({ color: INK, alpha: 0.26 });
 
 /** Someone's pieces, jointed: set to a pose without drawing anything again. */
+/** A sleeping bag done up round someone, from the chest down. */
+function bag(g: GraphicsContext): void {
+  g.roundRect(-25, -12, 50, 74, 17).fill(hardware.bunk).stroke({ width: 3.5, color: INK });
+  for (const y of [14, 40]) g.moveTo(-25, y).lineTo(25, y).stroke({ width: 5, color: hardware.cloth });
+}
+
 interface Puppet {
+  /** The bag they're in, once they've slept in one. */
+  bag?: Container;
   key: string;
   shadow: Container;
   g: Container;
@@ -278,6 +286,8 @@ export function drawCrew(): CrewDrawing {
       p.shadow.rotation = p.g.rotation = b.heading + Math.PI / 2;
       p.shadow.alpha = p.g.alpha = b.alpha;
       bend(p, b);
+      if (b.tucked && !p.bag) p.g.addChild((p.bag = pictured("bag", bag)));
+      if (p.bag) p.bag.alpha = b.tucked ?? 0;
       if (b.tether) {
         drawTether(tethers, b.tether, b);
         tied = true;

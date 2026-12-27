@@ -7,7 +7,7 @@ import { airLevel, connectionsOf, crewMembers, fireIn, hardpointsOf, isOffline, 
 import { bounds, CELL, edgeFrame, MODULE_INSET, WALL, type Point, type Rect } from "./geometry";
 import { holdsBeside, outsideOf } from "./crewOutside";
 import { doorwaysOf } from "./crewWays";
-import { workingRacks } from "./equipmentState";
+import { workingKits, workingRacks } from "./equipmentState";
 import { airlockMarkSpot, badgeSpot, fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
 
 /** How a person looks, whatever they wear: which of the skin and hair colours, and of the hair styles, and how they float. */
@@ -143,14 +143,20 @@ function placesIn({ type, rotation, formerPorts }: PlacedModule, size: number): 
 }
 
 /** The ring's beds, which its crew rest in: there's gravity there, and nowhere to float. */
-function bedsIn(module: PlacedModule): Place[] {
+const bedsIn = (module: PlacedModule): Place[] => lyingIn(module, "bed", 22);
+/** Whether a module's crew rest in beds and don't float about. */
+export const inBeds = (module: PlacedModule): boolean => bedsIn(module).length > 0;
+/** The sleeping bags on a module's walls (#389). */
+export const bagsIn = (module: PlacedModule): Place[] => lyingIn(module, "sleeping-bag", 19);
+
+function lyingIn(module: PlacedModule, kind: "bed" | "sleeping-bag", size: number): Place[] {
   return fittingsOf(module.type, module.formerPorts)
-    .filter((f) => f.kind === "bed")
+    .filter((f) => f.kind === kind)
     .map((f) => {
       const r = rectToGrid(module, f);
       const across = r.w > r.h;
       // The pillow is at the left of a bed that lies across the screen, and at the top of one that lies down it.
-      return { x: r.x + r.w / 2, y: r.y + r.h / 2, heading: across ? Math.PI : -Math.PI / 2, size: 22, drift: 0 };
+      return { x: r.x + r.w / 2, y: r.y + r.h / 2, heading: across ? Math.PI : -Math.PI / 2, size, drift: 0 };
     });
 }
 
@@ -345,8 +351,8 @@ export function crewKey(station: Station): string {
     // Who is where, since each keeps their own look (#336).
     station.campaign?.members.map((p) => [p.id, p.moduleId, p.role ?? null]) ?? null,
     jobsOn(station).map((j) => [j.id, j.kind, j.moduleId, j.mount ?? null, j.workersFrom, j.airlock ?? null]),
-    // Racks being tended (#384).
-    station.modules.map((m) => workingRacks(station, m)),
+    // Racks being tended (#384), and Exercise kits running (#389).
+    station.modules.map((m) => [workingRacks(station, m), workingKits(station, m)]),
     // Whoever is about to go home, and where Visitors are out (#388).
     [...leavingSoon(station, SETS_OFF).crew],
     [...hostRooms(station)],

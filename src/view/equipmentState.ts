@@ -17,6 +17,14 @@ export function workingRacks(station: Station, m: PlacedModule): number[] {
   return m.slots.flatMap((id, i) => (id && primaryRole(id) === "makes-data" && running[i] === true ? [i] : [])).slice(0, working);
 }
 
+/** The slots of a module's Exercise kits that are running. */
+export function workingKits(station: Station, m: PlacedModule): number[] {
+  const kits = m.slots.flatMap((id, i) => (id && primaryRole(id) === "keeps-fit" ? [i] : []));
+  if (kits.length === 0) return kits;
+  const running = stationReadings(station).power.modules[m.id]?.running.slots ?? [];
+  return kits.filter((i) => running[i] === true);
+}
+
 /** Each mounted piece's state, by mountId, with this much of the view in night. */
 export function equipmentStates(station: Station, night: number): Record<string, EquipmentState> {
   // The panels' own readings, so each is worked out once for a station (#318).

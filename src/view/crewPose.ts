@@ -56,6 +56,18 @@ const sway = (seconds: number, rate: number, own: number): number => ease(Math.s
 export const floating = (way: number, seconds: number, own: number): Pose => ({ ...blend(REST[way % 2]!, REST[2], sway(seconds, 0.8, own)), head: Math.sin(seconds * 0.53 + own * 1.7) * 0.4 });
 export const working = (seconds: number, own: number): Pose => ({ ...blend(WORK[0], WORK[1], sway(seconds, 3.1, own)), head: Math.sin(seconds * 0.9 + own) * 0.18 });
 export const gliding = (seconds: number, own: number): Pose => blend(GLIDE[0], GLIDE[1], sway(seconds, 0.9, own));
+/** In a sleeping bag: arms loose in front, legs together. */
+const SLEEP = [
+  pose([[-17, -8], [-6, -12]], [[17, -8], [7, -9]], [[-5, 31], [-4, 49]], [[5, 31], [4, 49]]),
+  pose([[-18, -9], [-8, -15]], [[18, -9], [9, -12]], [[-5, 30], [-4, 48]], [[5, 30], [4, 48]]),
+] as const;
+export const asleep = (seconds: number, own: number): Pose => ({ ...blend(SLEEP[0], SLEEP[1], sway(seconds, 0.5, own)), head: 0.12 });
+/** Pulling against an Exercise kit: arms out and knees bent, then both drawn in and straight. */
+const EXERCISE = [
+  pose([[-17, -39], [-9, -57]], [[17, -39], [9, -57]], [[-17, 25], [-8, 38]], [[17, 25], [8, 38]]),
+  pose([[-26, -14], [-14, -31]], [[26, -14], [14, -31]], [[-7, 33], [-6, 53]], [[7, 33], [6, 53]]),
+] as const;
+export const exercising = (seconds: number, own: number): Pose => blend(EXERCISE[0], EXERCISE[1], sway(seconds, 2.4, own));
 export const pushingOff = PUSH;
 /** Hand over hand along a rail, legs trailing: one reach for every so far gone, so the hands keep still on the hull while the body passes them. */
 const CLIMB = [
