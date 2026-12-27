@@ -265,9 +265,10 @@ export const tendedRacks = (station: Station, module: PlacedModule): Point[] => 
 /** The jobs being worked, by whom: what moves crew from where they live. */
 const jobsOn = (station: Station): JobReport[] => (stationReadings(station).campaign?.jobs ?? []).filter((j) => j.state === "working");
 
-/** Everything the crew's places depend on beyond the modules' layout, cheap to work out: while it's the same, so is `crewScene`. */
-export function crewKey(station: Station): unknown[] {
-  return [
+/** Everything the crew's places depend on beyond the modules' layout, as text: while it's the same, so is `crewScene`. Asked for twice a tick, and worked out once. */
+export function crewKey(station: Station): string {
+  if (keyed?.station === station) return keyed.key;
+  const key = JSON.stringify([
     rolesRun(station),
     station.modules.map((m) => [m.crew, m.scientists ?? 0, m.visitors ?? 0]),
     // Who is where, since each keeps their own look (#336).
@@ -275,8 +276,11 @@ export function crewKey(station: Station): unknown[] {
     jobsOn(station).map((j) => [j.id, j.kind, j.moduleId, j.mount ?? null, j.workersFrom]),
     // Racks being tended (#384).
     station.modules.map((m) => workingRacks(station, m)),
-  ];
+  ]);
+  keyed = { station, key };
+  return key;
 }
+let keyed: { station: Station; key: string } | undefined;
 
 interface Person {
   wears: CrewFigure["wears"];
