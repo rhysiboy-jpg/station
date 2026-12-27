@@ -9,12 +9,14 @@
 // Camera mode on the 100-module station while the camera and what's round it move (#349); `npm run bench:fps -- camera`.
 // The Title screen, how soon it can be used and how it runs (#363); `npm run bench:fps -- title`.
 // Sound, part by part on the 100-module station (#378); `npm run bench:fps -- sound`.
+// Crew moving about (#384) on a quiet station, where nothing else moves, and on the 100-module one; `npm run bench:fps -- crew`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { newGame } from "../e2e/screens";
+import { readyMadeStation, saveStation } from "../src/sim";
 import { PARTS } from "../src/view/leaveOut";
 import { BENCH_STATIONS, fixturePath, loadFixture } from "./stations";
 
@@ -168,7 +170,12 @@ function watchCard(): void {
   const request = window.requestAnimationFrame.bind(window);
   window.requestAnimationFrame = (frame) =>
     request((t) => {
-      if (!gl || !timer) return frame(t);
+      if (!gl || !timer) {
+        const calls = seen.calls;
+        frame(t);
+        if (seen.calls > calls) seen.frames++;
+        return;
+      }
       if (gl.getParameter(timer.GPU_DISJOINT_EXT)) waiting.splice(0).forEach((q) => gl!.deleteQuery(q));
       while (waiting[0] && gl.getQueryParameter(waiting[0], gl.QUERY_RESULT_AVAILABLE)) {
         const done = waiting.shift()!;
@@ -181,8 +188,10 @@ function watchCard(): void {
       frame(t);
       gl.endQuery(timer.TIME_ELAPSED_EXT);
       // The benchmark's own callback draws nothing: not a frame.
-      if (seen.calls > before) waiting.push(query);
-      else gl.deleteQuery(query);
+      if (seen.calls > before) {
+        seen.frames++;
+        waiting.push(query);
+      } else gl.deleteQuery(query);
     });
 }
 
@@ -237,6 +246,54 @@ async function measureNear(browser: Browser, named: string[]): Promise<void> {
   }
   console.log("\nTogether:");
   for (const [name, lines] of results) for (const line of lines) console.log(`  ${name.padEnd(22)} ${line}`);
+}
+
+/**
+ * What the crew moving about costs (#384): the ready-made station, where all four are on the screen and nothing else
+ * moves, and the 100-module one. Each twice, the second time in reverse, as a laptop slows as it warms up. To compare
+ * with before, run this file on a checkout from before them.
+ */
+async function measureCrew(browser: Browser): Promise<void> {
+  const big = readFileSync(fixturePath(BENCH_STATIONS.find((s) => s.name === "sandbox 100")!.file));
+  const quiet = Buffer.from(saveStation(readyMadeStation()));
+  const pass = [
+    { name: "ready-made, 1x", buffer: quiet, zoom: 1, speed: 1 },
+    { name: "ready-made, 10x", buffer: quiet, zoom: 1, speed: 10 },
+    { name: "100 modules, 1x", buffer: big, zoom: 1.5, speed: 1 },
+    { name: "100 modules, 10x", buffer: big, zoom: 1.5, speed: 10 },
+  ];
+  for (const { name, buffer, zoom, speed } of [...pass, ...[...pass].reverse()]) {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    // vite-node's compiler names functions with a helper the page doesn't have.
+    await page.addInitScript("globalThis.__name ??= (f) => f");
+    await page.addInitScript(watchCard);
+    await page.addInitScript((zoom) => {
+      localStorage.setItem("orbitwright.look", "illustrated");
+      localStorage.setItem("orbitwright.zoom", String(zoom));
+    }, zoom);
+    await page.goto(URL);
+    await newGame(page, "Sandbox");
+    await dismiss(page);
+    await page.locator('[data-speed="0"]').click();
+    await page.locator("#import-file").setInputFiles({ name: "station.json", mimeType: "application/json", buffer });
+    await dismiss(page);
+    await page.locator(`[data-speed="${speed}"]`).click();
+    await page.waitForTimeout(1500);
+    const card = () => page.evaluate(() => {
+      const c = (window as unknown as { card: { frames: number; gpu: number[]; timed: boolean } }).card;
+      return { frames: c.frames, gpu: c.gpu.splice(0), timed: c.timed };
+    });
+    const before = await card();
+    const { times, script } = await watched(page);
+    const after = await card();
+    await page.close();
+    const gpu = after.gpu.sort((a, z) => a - z);
+    const of = (list: number[], q: number) => list[Math.floor(list.length * q)]?.toFixed(1) ?? "-";
+    const all = gpu.reduce((a, t) => a + t, 0) / SECONDS;
+    console.log(
+      `  ${name.padEnd(17)} ${((times.length * 1000) / times.reduce((a, t) => a + t, 0)).toFixed(0).padStart(3)} fps  p95 ${of(times, 0.95).padStart(5)} ms  drawn ${((after.frames - before.frames) / SECONDS).toFixed(0).padStart(2)}/s  page script ${script.toFixed(0).padStart(3)} ms/s  card ${after.timed ? `${of(gpu, 0.5)} ms a drawing, ${all.toFixed(0)} ms/s` : "not timed"}`,
+    );
+  }
 }
 
 /** Runs Skip to next once on the station loaded, whose clock is at `start`, and prints its rate. */
@@ -544,6 +601,7 @@ try {
   if (only.length === 0 || only.includes("title")) await measureTitle(browser);
   if (only.includes("sound")) await measureSound(browser);
   if (only.includes("camera")) await measureCamera(browser);
+  if (only[0] === "crew") await measureCrew(browser);
   // Asked for by name only: it takes several minutes, and answers one question.
   if (only.includes("near")) await measureNear(browser, only.filter((a) => a !== "near"));
   await browser.close();

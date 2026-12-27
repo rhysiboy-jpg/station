@@ -134,16 +134,18 @@ describe("crew figures (#270)", () => {
     }
   });
 
-  it("draw the station again when crew move or a job starts, not as time passes, and never for the schematic", () => {
+  it("draw nothing of the station again when crew move or a job starts (#384), but the number in a module too full", () => {
     const s = stocked({ "data-storage": 1 });
     const look = { look: "illustrated" as const };
     const key = (x: Station) => stationDrawKey(x, look);
     const working = run(s, { type: "queue-install", moduleId: HABITAT, mount: { kind: "slot", index: 2 }, equipment: "data-storage" });
     const moved = run(s, { type: "move-crew", from: HABITAT, to: 1 });
     expect(key({ ...s, tick: s.tick + 1 })).toBe(key(s));
-    expect(key(working)).not.toBe(key(s));
-    expect(key(moved)).not.toBe(key(s));
-    expect(stationDrawKey(moved)).toBe(stationDrawKey(s));
+    expect(key(working)).toBe(key(s));
+    expect(key(moved)).toBe(key(s));
+    const full = change(s, 1, { crew: 40 });
+    expect(key(full)).not.toBe(key(s));
+    expect(stationDrawKey(full)).toBe(stationDrawKey(s));
   });
 
   /** Whether a body, drifting as far as it may, is clear of a rectangle. */

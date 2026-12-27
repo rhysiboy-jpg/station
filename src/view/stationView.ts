@@ -32,8 +32,9 @@ import { drawCarrier, drawSpacecraft } from "./spacecraftView";
 import type { ConnectionOverlay, Overlay } from "./overlays";
 import type { Detail } from "./detail";
 import { blinkOn, equipmentLook, type EquipmentState } from "./equipmentLook";
-import { drawCrew } from "./crewView";
-import { crewKey, crewScene, type CrewFigure, type CrewScene } from "./crewLook";
+import { drawCrew, type CrewDrawing } from "./crewView";
+import { crowdedModules, type CrewScene } from "./crewLook";
+import { settledCrew, type CrewBody } from "./crewMotion";
 import { mountId } from "./equipmentState";
 import { bounds, CELL, edgeFrame, outwardRect, hullInset, MODULE_INSET, type Point } from "./geometry";
 import { moduleLook } from "./moduleLook";
@@ -150,6 +151,8 @@ export interface StationDrawing {
   showWarnings(status: ModuleStatus): void;
   /** Sets how visible labels and figures are, 0 to 1: they fade as the view zooms out, without a redraw (#273). */
   fadeLabels(alpha: number): void;
+  /** Shows the crew as they are now (#384), but for those off the screen: how many are on it. Nothing in the schematic, or far out. */
+  showCrew(bodies: readonly CrewBody[]): number;
   /** Leaves out what's wholly off the screen, which shows this much of grid space (#307): it cost as much to draw as the rest. Gives how many pieces that is. */
   showWithin(screen: { left: number; top: number; right: number; bottom: number }): number;
 }
@@ -177,8 +180,8 @@ export function stationDrawKey(station: Station, options: StationDrawOptions = {
     drawsIllustrated(options) && options.markPorts === true,
     options.travel ?? null,
     detail,
-    // The Illustrated look's crew (#270): who stands where changes as crew move and jobs start and finish.
-    detail && !far ? crewKey(station) : null,
+    // How many are in each module with no room to show them all (#270). The crew themselves are set on the drawing already made (#384).
+    detail && !far ? crowdedModules(station) : null,
     // Its spacecraft (#271): their kinds, the patch they carry, and which are about to leave.
     drawsIllustrated(options) ? station.modules.map((m) => spacecraftLook(station, m) ?? null) : null,
     // Its damage and wear (#272).
@@ -219,12 +222,15 @@ interface Scene {
   blinkers: ((on: boolean) => void)[];
   /** What dims in Eclipse (#270). */
   nights: ((n: number) => void)[];
-  /** Crew, who drift a little (#337). */
-  drifters: ((clock: number, still: boolean) => void)[];
   /** Hardware that shows its state (#269): set each frame from the readings, not drawn again. */
   live: { id: string; show(state: EquipmentState | undefined, blink: boolean): void }[];
-  /** Crew as figures (#270): under each module's label and warnings, which must stay readable. */
-  crew: CrewScene | undefined;
+  /** Crew as figures (#270, #384): inside, over every room and under each module's label and warnings, which must stay readable; and out on spacewalks. */
+  crew: { inside: CrewDrawing; outside: CrewDrawing } | undefined;
+  crowded: CrewScene["crowded"];
+  /** What goes over the crew inside: smoke, flames, badges and labels. */
+  over: Container;
+  /** What's on the screen now, in grid space. */
+  screen?: { left: number; top: number; right: number; bottom: number };
   /** Damage and wear (#272): what's drawn once, and what follows the readings and the clock. */
   look: ReturnType<typeof damageLook> | undefined;
   hazes: { id: number; g: Graphics }[];
@@ -272,8 +278,11 @@ export function drawStation(station: Station, options: StationDrawOptions = {}):
   }
   drawOver(scene);
   showWarnings(scene, options.status ?? {});
+  // A picture to look at has everyone where they belong, holding still.
+  if (options.portrait) showCrew(scene, settledCrew(station));
   return {
     layer: scene.layer,
+    showCrew: (bodies) => showCrew(scene, bodies),
     showWithin: (screen) => showWithin(scene, screen),
     showWarnings: (status) => showWarnings(scene, status),
     moving: scene.flights.length > 0 || scene.flames.length > 0 || scene.vents.length > 0,
@@ -306,9 +315,10 @@ function newScene(station: Station, options: StationDrawOptions): Scene {
     flights: [],
     blinkers: [],
     nights: [],
-    drifters: [],
     live: [],
-    crew: illustrated && !far ? crewScene(station) : undefined,
+    crew: illustrated && !far ? { inside: drawCrew(), outside: drawCrew() } : undefined,
+    crowded: illustrated && !far ? crowdedModules(station) : [],
+    over: new Container(),
     look,
     hazes: [],
     flames: [],
@@ -342,7 +352,7 @@ function jointsOf(station: Station, illustrated: boolean): { joints: Map<string,
 
 /** A module's body, its crew and what rings it. */
 function drawHull(scene: Scene, module: PlacedModule): Hull {
-  const { station, options, illustrated, detail, far, layer, spacecraft, last, joints, look, crew, rings, live, nights, blinkers } = scene;
+  const { station, options, illustrated, detail, far, layer, spacecraft, joints, look, rings, live, nights, blinkers } = scene;
   let tint: number | undefined;
   if (options.removing === module.id) tint = palette.invalid;
   else if (options.overlay) tint = options.overlay.modules[module.id]?.tint;
@@ -393,13 +403,6 @@ function drawHull(scene: Scene, module: PlacedModule): Hull {
   rings.push({ id: module.id, g: ring, box, pad: 3 + grow, shown: undefined });
   on.addChild(ring);
   craftOn.addChild(body);
-  const inside = crew?.figures.filter((f) => f.moduleId === module.id && !f.outside) ?? [];
-  if (inside.length > 0) {
-    // At a spacecraft's hatch they stand over its docking ring.
-    const people = crewOf(scene, inside);
-    if (ship) last.push(() => craftOn.addChild(people));
-    else craftOn.addChild(people);
-  }
   const pressure = options.pressure?.[module.id];
   if (pressure) on.addChild(drawPressureGauge(box, pressure.share, levelColour(pressure.level, palette.portJoined)));
   const wait = options.waits?.find((w) => w.moduleId === module.id);
@@ -467,7 +470,8 @@ function drawHardpoints(scene: Scene, hull: Hull): void {
 /** A fire (#165): flames on the module, bigger when large, and its smoke. */
 function drawBurning(scene: Scene, hull: Hull): void {
   const { station, illustrated, hazes, flames } = scene;
-  const { module, drawing, on } = hull;
+  const { module, drawing } = hull;
+  const on = overOf(scene, hull);
   const fire = station.fires.find((f) => f.moduleId === module.id);
   if (drawing && MODULE_TYPES[module.type].pressurised) {
     // Its smoke hangs over the room and everyone in it; the flames show through (#272).
@@ -486,8 +490,9 @@ function drawBurning(scene: Scene, hull: Hull): void {
 
 /** Its badge or its code, its figure, and how many are inside when there's no room for them all. */
 function drawName(scene: Scene, hull: Hull): void {
-  const { station, options, illustrated, crew, layer, labels, last } = scene;
-  const { module, status, box, on, craftOn, craft, berth, flies, wait } = hull;
+  const { station, options, illustrated, crowded, layer, labels, last } = scene;
+  const on = overOf(scene, hull);
+  const { module, status, box, craftOn, craft, berth, flies, wait } = hull;
   const joining =
     (wait && { figure: `${WAIT_LABEL[wait.kind]} ${Math.floor(wait.progress * 100)}%`, figureColour: palette.label }) ||
     (module.attachment && { figure: module.attachment.stage === "docking" ? "DOCKING" : "HOOK-UP", figureColour: palette.label });
@@ -520,7 +525,7 @@ function drawName(scene: Scene, hull: Hull): void {
       last.push(() => layer.addChild(name));
     }
   }
-  const people = crew?.crowded.find((c) => c.moduleId === module.id)?.people;
+  const people = crowded.find((c) => c.moduleId === module.id)?.people;
   if (people !== undefined && !options.portrait) last.push(() => craftOn.addChild(drawCrowd(people, craft && berth ? countSpot(berth, NAME_AT[craft.kind]) : undefined, box)));
 }
 
@@ -549,8 +554,11 @@ function drawFlyingIn(scene: Scene, hull: Hull): void {
 
 /** What lies over every module: spacecraft, what's flying in, damage, crew outside and an overlay's connections. */
 function drawOver(scene: Scene): void {
-  const { options, layer, spacecraft, flying, last, look, vents, crew, flash } = scene;
+  const { options, layer, spacecraft, flying, last, look, vents, crew, flash, over } = scene;
   layer.addChild(spacecraft);
+  // The crew inside, over every room, so that a doorway hides nobody going through it (#386).
+  if (crew) layer.addChild(crew.inside.g);
+  layer.addChild(over);
   // Whatever is flying in passes over the station.
   layer.addChild(flying);
   for (const draw of last) draw();
@@ -558,10 +566,18 @@ function drawOver(scene: Scene): void {
   for (const at of look?.scorches ?? []) layer.addChild(drawScorch(at, 9));
   for (const v of vents) layer.addChild(v.drawing.g);
   // Crew out on spacewalks, over the hull and what's mounted on it.
-  const outside = crew?.figures.filter((f) => f.outside) ?? [];
-  if (outside.length > 0) layer.addChild(crewOf(scene, outside));
+  if (crew) layer.addChild(crew.outside.g);
   for (const connection of options.overlay?.connections ?? []) layer.addChild(drawConnection(connection));
   layer.addChild(flash);
+}
+
+/** Where what's drawn over a room and its crew goes: with its spacecraft, which nobody is seen inside, or over everyone. */
+const overOf = (scene: Scene, { berth, on }: Hull): Container => (berth ? on : scene.over);
+
+/** Shows the crew as they are now, and says how many are on the screen. */
+function showCrew({ crew, screen }: Scene, bodies: readonly CrewBody[]): number {
+  if (!crew) return 0;
+  return crew.inside.show(bodies.filter((b) => !b.outside), screen) + crew.outside.show(bodies.filter((b) => b.outside), screen);
 }
 
 /** Rings each module by its warning level now, drawing only the rings that change (#273). */
@@ -582,10 +598,12 @@ function showWarnings(scene: Scene, status: ModuleStatus): void {
 }
 
 /** Leaves out what's wholly off the screen (#307), and says how many pieces that is. */
-function showWithin(scene: Scene, { left, top, right, bottom }: { left: number; top: number; right: number; bottom: number }): number {
+function showWithin(scene: Scene, screen: { left: number; top: number; right: number; bottom: number }): number {
+  const { left, top, right, bottom } = (scene.screen = screen);
   // Measured once: nothing here moves but what flies in, and what has no size yet is drawn as it happens (pulses, a strike).
-  scene.extents ??= scene.layer.children.flatMap((piece) => {
-    if (piece === scene.flying) return [];
+  const apart = [scene.flying, scene.over, scene.crew?.inside.g, scene.crew?.outside.g];
+  scene.extents ??= [...scene.layer.children, ...scene.over.children].flatMap((piece) => {
+    if (apart.includes(piece)) return [];
     piece.updateLocalTransform();
     const box = new Bounds();
     box.addBounds(piece.getLocalBounds(), piece.localTransform);
@@ -601,10 +619,9 @@ function showWithin(scene: Scene, { left, top, right, bottom }: { left: number; 
 
 /** Sets what moves every frame, on what's already drawn. */
 function animateScene(scene: Scene, { redPulse, pulse, equipment }: Animation): void {
-  const { nights, drifters, live, blinkers, flights, hazes, flames, vents, flash, redRings, pulses } = scene;
+  const { nights, live, blinkers, flights, hazes, flames, vents, flash, redRings, pulses } = scene;
   if (equipment) {
     for (const n of nights) n(equipment.night);
-    for (const drift of drifters) drift(equipment.clock, equipment.steady);
     const blink = equipment.steady || blinkOn(equipment.tick);
     for (const { id, show } of live) show(equipment.states[id], blink);
     for (const lights of blinkers) lights(blink);
@@ -1169,13 +1186,6 @@ function drawExternal(hardpoint: PlacedPort, equipment: EquipmentTypeId, length 
 
 function portKey(port: PlacedPort): string {
   return `${port.x},${port.y},${port.side}`;
-}
-
-/** These people, drifting with the rest of the scene. */
-function crewOf(scene: Scene, figures: CrewFigure[]): Container {
-  const { g, drift } = drawCrew(figures);
-  scene.drifters.push(drift);
-  return g;
 }
 
 /** How many people are in a module with no room to show them all (#270), over its top wall so that it covers nobody, or in a spacecraft (#271), centred `at` a spot on its hull: beside a head and shoulders. */
