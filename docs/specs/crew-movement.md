@@ -1,6 +1,6 @@
 # Crew movement
 
-_Status: #384 to #390 and #395 built, the check of the whole (#391) still to do ([issue #383](https://github.com/rhysiboy-jpg/station/issues/383)). From the crew movement design session (2026-12-27). Vocabulary follows GLOSSARY.md._
+_Status: #384 to #390 and #395 built and checked as a whole, with only the laptop's drawing speed (#391) still to measure ([issue #383](https://github.com/rhysiboy-jpg/station/issues/383)). From the crew movement design session (2026-12-27). Vocabulary follows GLOSSARY.md._
 
 ## Problem Statement
 
@@ -71,6 +71,7 @@ It's a picture of what the simulation already says. Nobody's movement changes a 
 - **Ways through.** Paths are found over the floor of joined **Pressurised** modules, through their doorways, past open hatches only, and kept until the layout or a hatch changes. In a tight gap a person may brush past fittings, but never through a wall.
 - **If there's no way through**, such as when a hatch closes behind someone, they fade from one place to the other.
 - **Glide.** Push off with the legs, coast head first at a steady speed, turn to face the spot and stop with the hands. At 1× a person crosses a **Module** in about four seconds.
+- **With nowhere else to float to**, in a room of one cell or a full one, people turn a little and settle another way where they are.
 - **At faster speeds** people quicken, and any trip ends within about two seconds. Movement in a room stays at its natural pace, as flames do, so nothing races.
 - **A Job starts when the simulation says**, even if its worker is still on the way.
 - **Working at a rack** needs it powered, running and tended. This comes from the simulation's own readings, not from rules restated in the drawing.

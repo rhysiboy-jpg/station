@@ -10,7 +10,7 @@ import { badAir, bagsIn, between, clearOfFire, crewKey, crewScene, driftAt, from
 import { holdNear, outsideOf, wayOutside, wayToAirlock, type Outside } from "./crewOutside";
 import { workingKits } from "./equipmentState";
 import { asleep, blend, climbing, ease, exercising, floating, gliding, HOLDS_ON, pushingOff, RESTS, talking, turned, working, workingOutside, type Pose } from "./crewPose";
-import { along, doorwaysOf, floorNear, lengthOf, wayBetween, waysKey, type Way } from "./crewWays";
+import { along, doorwaysOf, floorNear, lengthOf, openWay, wayBetween, waysKey, type Way } from "./crewWays";
 import { bounds, type Point } from "./geometry";
 import { rackCentre } from "./interior";
 
@@ -65,6 +65,9 @@ const TURNS = 1.4;
 const LOOKS_FOR = 0.5;
 /** How long someone takes to roll over to glide. */
 const ROLLS = 1.1;
+/** How long someone takes to turn and settle another way where they are, and how far round they turn, at least and at most: in a room with nowhere else to float to (#391). */
+const SHIFTS = 2.6;
+const SHIFT_ROUND = [0.4, 1.1] as const;
 /** How near a wall is to the top of someone's head to hold on to it. */
 const IN_REACH = 5;
 /** How far off somewhere else is, at least. */
@@ -99,8 +102,16 @@ interface Trip {
   climb: boolean;
   /** In a hurry, at any speed. */
   hurry: boolean;
-  /** How far round they roll as they arrive. */
+  /** How far round they roll as they set off along the hull, or settle, and as they arrive. */
   round?: number;
+  over?: { round?: number };
+  /** Turning and settling another way where they are, with no push-off (#391). */
+  shift?: boolean;
+  /** How far round their heading still has to come, kept so that it never changes sides: as they set off, and as they arrive. */
+  leave?: { round?: number };
+  reach?: { round?: number };
+  /** How many times quicker than at 1× it's going: they turn and roll over more of it, so that it never looks like a jolt. */
+  pace?: number;
   /** Their spacecraft has gone without them: the last of it, whatever the speed. */
   late?: boolean;
 }
@@ -124,6 +135,8 @@ interface Person {
   rests: number;
   /** Turned to someone on this side to talk, this far, from 0 to 1. */
   talk?: { side: 1 | -1; to: number; on: boolean; turned: number; round?: number };
+  /** Which side of them the part they're working on outside is. */
+  beside?: 1 | -1;
   /** Seconds until they might move elsewhere in their room, and how many times they have. */
   stays: number;
   moves: number;
@@ -140,6 +153,12 @@ const rolled = (a: Pose, b: Pose, t: number, by: { round?: number }): Pose => {
   const short = turned(0, b.roll - a.roll, 1);
   by.round ??= short;
   return { ...blend(a, b, t), roll: a.roll + (short + Math.round((by.round - short) / (2 * Math.PI)) * 2 * Math.PI) * t };
+};
+/** One heading into another that's still changing: whichever way round it's going, it keeps to. */
+const facing = (a: number, b: number, t: number, by: { round?: number }): number => {
+  const short = turned(0, b - a, 1);
+  by.round = short + Math.round(((by.round ?? short) - short) / (2 * Math.PI)) * 2 * Math.PI;
+  return a + by.round * t;
 };
 /** A number from 0 to 1 that's always the same for these two. */
 const chance = (a: number, b: number): number => {
@@ -236,8 +255,9 @@ export function createCrewMotion(): CrewMotion {
 
   /** Which side of a spacewalker the part is on: between them and the other of the pair. */
   const besidePart = (p: Person): 1 | -1 => {
-    const other = people.find((q) => q !== p && q.figure.outside && q.figure.jobId === p.figure.jobId);
-    return (other && sideOf(p.place, other.place)) || 1;
+    const other = people.find((q) => q !== p && bound(q).outside && bound(q).jobId === p.figure.jobId);
+    // Still that side once the other has gone in.
+    return (p.beside = (other && sideOf(p.place, bound(other))) || p.beside || 1);
   };
 
   /** Someone staying put at this moment. */
@@ -262,6 +282,10 @@ export function createCrewMotion(): CrewMotion {
     const trip = p.trip;
     if (!trip) return end;
     const { from, way } = trip;
+    if (trip.shift) {
+      const k = ease(trip.done);
+      return { ...end, x: from.x + (end.x - from.x) * k, y: from.y + (end.y - from.y) * k, heading: facing(from.heading, end.heading, k, (trip.reach ??= {})), size: from.size + (end.size - from.size) * k, pose: rolled(from.pose, end.pose, k, trip), alpha: from.alpha + (end.alpha - from.alpha) * k, ...(from.tucked ? { tucked: from.tucked * (1 - k) } : {}) };
+    }
     const total = lengthOf(way);
     const lasts = tripLasts(trip);
     const at = trip.done * lasts;
@@ -269,23 +293,28 @@ export function createCrewMotion(): CrewMotion {
     const gone = Math.max(0, Math.min(1, (at - BRACE * 0.7) / (lasts - BRACE * 0.7 - ARRIVE * 0.4)));
     const s = total * (gone < 0.9 ? gone * 1.05 : 1 - 0.055 * (1 - (gone - 0.9) / 0.1) ** 1.9);
     const [here, ahead, behind] = [along(way, s), along(way, s + 7), along(way, s - 5)];
-    const heading = distance(ahead, behind) > 0.5 ? Math.atan2(ahead.y - behind.y, ahead.x - behind.x) : trip.first;
+    const path = distance(ahead, behind) > 0.5 ? Math.atan2(ahead.y - behind.y, ahead.x - behind.x) : trip.first;
+    const pace = trip.pace ?? 1;
+    const setOff = ease(at / Math.min(BRACE * pace, lasts * 0.3));
+    const heading = setOff < 1 ? facing(from.heading, at < BRACE ? trip.first : path, setOff, (trip.leave ??= {})) : path;
     const size = from.size + (end.size - from.size) * trip.done;
     // Clipped on again every so often, a little behind them.
     const tether = trip.climb ? { tether: holdNear(outside(), along(way, Math.max(0, Math.floor((s - 8) / CLIPS) * CLIPS))) } : {};
     // Rolling over to face down as they go.
-    const over = (pose: Pose): Pose => (trip.climb ? pose : { ...pose, roll: turned(from.pose.roll, Math.PI, ease(at / ROLLS)) });
+    const over = (pose: Pose): Pose => (trip.climb ? pose : { ...pose, roll: turned(from.pose.roll, Math.PI, ease(at / Math.min(ROLLS * pace, lasts * 0.4))) });
     if (at < BRACE) {
       const k = ease(at / BRACE);
-      return { x: from.x + (here.x - from.x) * k, y: from.y + (here.y - from.y) * k, heading: turned(from.heading, trip.first, k), size, pose: over(blend(from.pose, trip.climb ? climbing(s) : pushingOff, k)), alpha: from.alpha + (1 - from.alpha) * k, ...(from.tucked ? { tucked: from.tucked * (1 - k) } : {}), ...tether };
+      return { x: from.x + (here.x - from.x) * k, y: from.y + (here.y - from.y) * k, heading, size, pose: trip.climb ? rolled(from.pose, climbing(s), setOff, trip) : over(blend(from.pose, pushingOff, k)), alpha: from.alpha + (1 - from.alpha) * k, ...(from.tucked ? { tucked: from.tucked * (1 - k) } : {}), ...tether };
     }
     const away = ease((lasts - at) / ARRIVE);
-    const coasting = trip.climb ? climbing(s) : over(blend(pushingOff, gliding(clock, p.own), ease((at - BRACE) / 0.3)));
-    return { x: end.x + (here.x - end.x) * away, y: end.y + (here.y - end.y) * away, heading: turned(end.heading, heading, away), size, pose: at < lasts - ARRIVE ? coasting : rolled(coasting, end.pose, 1 - away, trip), alpha: p.leaving && !p.after ? away : 1, ...(end.tucked ? { tucked: 1 - away } : {}), ...tether };
+    // Their body comes round over more of a quick trip than their hands take to stop them.
+    const settled = 1 - ease((lasts - at) / Math.min(ARRIVE * pace, lasts * 0.35));
+    const coasting = trip.climb ? rolled(from.pose, climbing(s), setOff, trip) : over(blend(pushingOff, gliding(clock, p.own), ease((at - BRACE) / 0.3)));
+    return { x: end.x + (here.x - end.x) * away, y: end.y + (here.y - end.y) * away, heading: settled > 0 ? facing(end.heading, heading, 1 - settled, (trip.reach ??= {})) : heading, size, pose: settled > 0 ? rolled(coasting, end.pose, settled, (trip.over ??= {})) : coasting, alpha: p.leaving && !p.after ? away : 1, ...(end.tucked ? { tucked: 1 - away } : {}), ...tether };
   };
 
   /** How long a trip takes at 1×. */
-  const tripLasts = ({ way, climb, hurry }: Trip): number => BRACE + ARRIVE + lengthOf(way) / (climb ? CLIMB_SPEED : hurry ? HURRY_SPEED : GLIDE_SPEED);
+  const tripLasts = ({ way, climb, hurry, shift }: Trip): number => shift ? SHIFTS : BRACE + ARRIVE + lengthOf(way) / (climb ? CLIMB_SPEED : hurry ? HURRY_SPEED : GLIDE_SPEED);
 
   /** The module someone is in at this moment: the one they're passing through, on a trip. */
   const moduleNow = (p: Person): ModuleId => {
@@ -301,6 +330,9 @@ export function createCrewMotion(): CrewMotion {
     const ahead = along(way, 7);
     return { from, way, done: 0, first: distance(ahead, from) > 0.5 ? Math.atan2(ahead.y - from.y, ahead.x - from.x) : p.place.heading, hurry: bound(p).hurry === true, ...kind };
   };
+
+  /** Turning and settling where they are, or right beside it. */
+  const shiftOf = (p: Person, from: Snapshot): Trip => ({ ...tripOf(p, from, openWay(p.figure.moduleId, [from, p.place]), { room: true, half: false, climb: false }), shift: true });
 
   /** Sends someone out by an airlock, or in: to it first, then the rest once they're there. False if there's no way. */
   const sendByAirlock = (p: Person, figure: CrewFigure, from: Snapshot, here: ModuleId): boolean => {
@@ -387,8 +419,11 @@ export function createCrewMotion(): CrewMotion {
     p.stays = stay(p);
     if (figure.outside && figure.airlock !== undefined) p.airlock = figure.airlock;
     const far = distance(from, p.place);
-    // Turning where they are needs no trip.
-    if (far < 0.5 && here === figure.moduleId && Math.abs(turned(0, p.place.heading - from.heading, 1)) < 0.4) return;
+    // Turning to something where they are needs no push-off.
+    if (far < 0.5 && here === figure.moduleId && was.outside === figure.outside && Math.abs(turned(0, p.place.heading - from.heading, 1)) < 0.4) {
+      if (!still && !unseen) p.trip = shiftOf(p, from);
+      return;
+    }
     const climb = was.outside && figure.outside;
     const way = still || was.outside !== figure.outside || unseen ? undefined : climb ? wayOutside(outside(), from, p.place, figure.moduleId) : wayBetween(modules, waysTo(figure.moduleId), { id: here, x: from.x, y: from.y }, { id: figure.moduleId, x: p.place.x, y: p.place.y });
     settleDown(p);
@@ -561,15 +596,16 @@ export function createCrewMotion(): CrewMotion {
         if (!to && p.leaving && before.ways === ways) staying.push(p);
         else if (to && p.leaving && p.figure.moduleId === to.moduleId && before.ways === ways) staying.push(p);
         else if (to) {
-          p.leaving = true;
           const { jobId: _, ...rest } = bound(p);
           const { hurry: __, ...calmly } = rest;
           send(p, { ...calmly, ...to.at, moduleId: to.moduleId, doing: "rest", outside: false, ...(to.hurry ? { hurry: true } : {}) }, still);
+          // Only now: until they set off they were still working.
+          p.leaving = true;
           staying.push(p);
         } else if (!still && left.length > 0 && missed(p, left, old)) staying.push(p);
         else {
-          p.leaving = true;
           p.fade = { from: now(p, still), left: FADE };
+          p.leaving = true;
           delete p.trip;
           delete p.after;
           staying.push(p);
@@ -654,6 +690,27 @@ export function createCrewMotion(): CrewMotion {
     return false;
   };
 
+  /** Has someone turn a little and settle another way, about where they are: there's nowhere else to go in a small room, or a full one (#391). */
+  const shift = (p: Person, spots: Place[], fits: (s: Place) => Place | undefined): void => {
+    const from = now(p, false);
+    let to: Place | undefined;
+    for (let i = 0; i < LOOKS_ROUND && !to; i++) {
+      const s = spots[Math.floor(chance(p.id * 131 + p.moves, i + 100) * spots.length)]!;
+      const round = Math.abs(turned(0, s.heading - p.place.heading, 1));
+      if (distance(s, p.place) < ELSEWHERE && round >= SHIFT_ROUND[0] && round <= SHIFT_ROUND[1]) to = fits(s);
+    }
+    // Nowhere to be but the bag: they sleep on.
+    if (!to && p.using?.kind === "sleep") return;
+    delete p.using;
+    if (to) {
+      p.figure = { ...p.figure, ...to };
+      p.place = placeOf(to);
+    }
+    p.stays = stay(p);
+    settleDown(p);
+    p.trip = shiftOf(p, from);
+  };
+
   /** Finds somewhere else for someone in their room, clear of everyone else's place. */
   const moveAbout = (p: Person): void => {
     p.moves++;
@@ -707,6 +764,7 @@ export function createCrewMotion(): CrewMotion {
         const s = spots[Math.floor(chance(p.id * 131 + p.moves, i) * spots.length)]!;
         if (distance(s, p.place) >= ELSEWHERE) to = fits(s);
       }
+      if (!to) return shift(p, spots, fits);
     }
     if (to) send(p, { ...p.figure, ...to }, false);
   };
@@ -734,7 +792,10 @@ export function createCrewMotion(): CrewMotion {
           } else {
             // Moving about a room keeps its own pace; a journey hurries with the clock.
             const lasts = tripLasts(p.trip);
-            p.trip.done += seconds / ((speed > 1 && !p.trip.room) || p.trip.late ? Math.min(lasts, p.trip.half ? HURRY_HALF : HURRY) : lasts);
+            const takes = (speed > 1 && !p.trip.room) || p.trip.late ? Math.min(lasts, p.trip.half ? HURRY_HALF : HURRY) : lasts;
+            p.trip.done += seconds / takes;
+            // Gradually, if the player changes the speed on the way.
+            p.trip.pace = p.trip.pace === undefined ? lasts / takes : p.trip.pace + (lasts / takes - p.trip.pace) * Math.min(1, seconds * 4);
             if (p.trip.done >= 1) {
               delete p.trip;
               if (p.after) passThrough(p, speed);
@@ -762,7 +823,7 @@ export function createCrewMotion(): CrewMotion {
     whereabouts() {
       const inside: Record<ModuleId, number> = {};
       for (const p of people) if (!p.leaving && !p.figure.outside && !isVisitor(p.figure)) inside[moduleNow(p)] = (inside[moduleNow(p)] ?? 0) + 1;
-      return { inside, outside: people.filter((p) => p.figure.outside).length, travelling: people.filter((p) => p.trip || p.fade).length };
+      return { inside, outside: people.filter((p) => p.figure.outside).length, travelling: people.filter((p) => (p.trip && !p.trip.shift) || p.fade).length };
     },
   };
 }

@@ -656,7 +656,7 @@ function orderTruss(s: Station, equipment: Partial<Record<EquipmentTypeId, numbe
 }
 
 /** What a chapter 5 player does on top: assigns roles, runs a Breakthrough programme, and keeps the Long run lit. */
-function decide5(station: Station): Station {
+export function decide5(station: Station): Station {
   let s = station;
   if (report(s).chapter < 5) return decide4(s);
   const c = s.campaign as NonNullable<Station["campaign"]>;
@@ -906,7 +906,7 @@ const ambitionsMet = (s: Station) => s.campaign?.complete?.ambitions ?? [];
  * aboard, as many as there are homes for: free slots in modules with no lab in or joined to them, where their shaking
  * disturbs no experiment.
  */
-function decideFree(station: Station): Station {
+export function decideFree(station: Station): Station {
   let s = station;
   const c = () => s.campaign as NonNullable<Station["campaign"]>;
   const at = () => `orbit ${orbitOf(s).orbit}`;
