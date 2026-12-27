@@ -10,13 +10,11 @@ import { doorwaysOf } from "./crewWays";
 import { workingKits, workingRacks } from "./equipmentState";
 import { airlockMarkSpot, badgeSpot, fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
 
-/** How a person looks, whatever they wear: which of the skin and hair colours, and of the hair styles, and how they float. */
+/** How a person looks, whatever they wear: which of the skin and hair colours, and of the hair styles. */
 export interface PersonLook {
   skin: number;
   hair: number;
   style: number;
-  pose: number;
-  flip: boolean;
 }
 
 /** Room for one figure: its middle, the way its head points (0 is right, a quarter turn is down), and how long it is. */
@@ -59,8 +57,8 @@ export interface CrewScene {
   hidden: { who: number; moduleId: ModuleId; at: Place; hurry?: true }[];
 }
 
-/** How many skin and hair colours and hair styles there are, and ways to float. */
-export const LOOKS = { skin: 5, hair: 5, style: 3, pose: 2 } as const;
+/** How many skin and hair colours and hair styles there are. */
+export const LOOKS = { skin: 5, hair: 5, style: 3 } as const;
 
 /** A person's look, from two numbers that are always theirs (#336): never the simulation's random numbers, which it would use up. */
 export function personLook(a: number, b: number): PersonLook {
@@ -70,8 +68,7 @@ export function personLook(a: number, b: number): PersonLook {
     n ^= n >>> 13;
     return (n >>> 0) % of;
   };
-  next(2);
-  return { skin: next(LOOKS.skin), hair: next(LOOKS.hair), style: next(LOOKS.style), pose: next(LOOKS.pose), flip: next(2) === 1 };
+  return { skin: next(LOOKS.skin), hair: next(LOOKS.hair), style: next(LOOKS.style) };
 }
 
 /** How long a figure is, head to toe: smaller only where a room is too full for the size before. */

@@ -472,6 +472,7 @@ The crew looked like stickers: they drifted half a pixel, and jumped from room t
 - **Sleep and exercise**: off-duty crew take turns in sleeping bags and on a working Exercise kit, for show.
 - **Trouble**: they hurry to fires and shelter, keep away from flames, and stay by the door in smoke or bad air. Nobody is shown hurt.
 - **Built** (#384 to #390): whoever is going home sets off about a sixth of an orbit before, picked by the rule that will send them, and hurries to the port if the spacecraft goes first. A room's crew always have first call on its space, so Visitors come out only where there's room left. Whoever has slept or exercised least goes next. "Bad air" is any smoke the player is warned of, or anything else about the air in the red. Crew sheltering pass through the hatches they shut behind them.
+- **Seen from every side** (#395, 2026-12-27): drawn only from the front and spun round, they still looked like cut-outs lying on a floor. Now which side is seen follows what they're doing: their back at a rack, face down gliding, side on at the Exercise kit, their chest in a sleeping bag. Off duty they float loose, curled up or cross-legged, or hold on to a wall, roll slowly, and turn to talk to whoever is beside them. Each look is drawn once from 24 sides in one small picture.
 - **Still** when paused, and with reduced motion, where changing rooms is a quick fade. Only in the Illustrated look during play.
 
 ## Decided after the prototype was built

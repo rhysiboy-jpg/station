@@ -214,7 +214,7 @@ describe("crew figures (#270)", () => {
     expect(personLook(7, 1)).not.toEqual(personLook(8, 1));
     for (let id = 0; id < 60; id++) {
       const p = personLook(7, id);
-      expect(p.skin < LOOKS.skin && p.hair < LOOKS.hair && p.style < LOOKS.style && p.pose < LOOKS.pose).toBe(true);
+      expect(p.skin < LOOKS.skin && p.hair < LOOKS.hair && p.style < LOOKS.style).toBe(true);
     }
     // The sandbox keeps no records: a look comes from the module and the place in it.
     const sandbox = change(createStation(), 1, { crew: 2 });

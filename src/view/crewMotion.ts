@@ -9,9 +9,9 @@ import { isSpacecraft, type ModuleId, type PlacedModule, type Station } from "..
 import { badAir, bagsIn, between, clearOfFire, crewKey, crewScene, driftAt, fromPart, inBeds, isVisitor, roomIn, tendedRacks, type CrewFigure, type CrewScene, type Place } from "./crewLook";
 import { holdNear, outsideOf, wayOutside, wayToAirlock, type Outside } from "./crewOutside";
 import { workingKits } from "./equipmentState";
-import { asleep, blend, climbing, ease, exercising, floating, gliding, pushingOff, working, type Pose } from "./crewPose";
+import { asleep, blend, climbing, ease, exercising, floating, gliding, HOLDS_ON, pushingOff, RESTS, talking, turned, working, workingOutside, type Pose } from "./crewPose";
 import { along, doorwaysOf, floorNear, lengthOf, wayBetween, waysKey, type Way } from "./crewWays";
-import type { Point } from "./geometry";
+import { bounds, type Point } from "./geometry";
 import { rackCentre } from "./interior";
 
 /** Someone as they're drawn at this moment. */
@@ -58,6 +58,15 @@ const STAY = { rest: [5, 9], rack: [9, 10], sleep: [25, 25], exercise: [14, 12] 
 /** How often someone off duty who might exercise or sleep next does. */
 const EXERCISES = 0.4;
 const SLEEPS = 0.45;
+/** How near two people are to talk, how often someone goes over to someone, how long they take to turn to each other, and how often they look round for someone, in seconds. */
+const TALKS = 30;
+const GOES_OVER = 0.45;
+const TURNS = 1.4;
+const LOOKS_FOR = 0.5;
+/** How long someone takes to roll over to glide. */
+const ROLLS = 1.1;
+/** How near a wall is to the top of someone's head to hold on to it. */
+const IN_REACH = 5;
 /** How far off somewhere else is, at least. */
 const ELSEWHERE = 16;
 /** How many places someone looks at before staying where they are. */
@@ -90,6 +99,8 @@ interface Trip {
   climb: boolean;
   /** In a hurry, at any speed. */
   hurry: boolean;
+  /** How far round they roll as they arrive. */
+  round?: number;
   /** Their spacecraft has gone without them: the last of it, whatever the speed. */
   late?: boolean;
 }
@@ -109,6 +120,10 @@ interface Person {
   outAt?: number;
   /** Fading out of one place, as they were there if they were seen, and into another. */
   fade?: { from: Snapshot | undefined; as?: CrewFigure; left: number };
+  /** The way they rest where they are, off duty (#395). */
+  rests: number;
+  /** Turned to someone on this side to talk, this far, from 0 to 1. */
+  talk?: { side: 1 | -1; to: number; on: boolean; turned: number; round?: number };
   /** Seconds until they might move elsewhere in their room, and how many times they have. */
   stays: number;
   moves: number;
@@ -120,6 +135,12 @@ interface Person {
   leaving?: boolean;
 }
 
+/** One pose into another that's still rolling: the same way round all the time, the short way when it began. */
+const rolled = (a: Pose, b: Pose, t: number, by: { round?: number }): Pose => {
+  const short = turned(0, b.roll - a.roll, 1);
+  by.round ??= short;
+  return { ...blend(a, b, t), roll: a.roll + (short + Math.round((by.round - short) / (2 * Math.PI)) * 2 * Math.PI) * t };
+};
 /** A number from 0 to 1 that's always the same for these two. */
 const chance = (a: number, b: number): number => {
   let n = Math.imul(a ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(b + 17, 0x85ebca6b);
@@ -128,8 +149,11 @@ const chance = (a: number, b: number): number => {
   return (n >>> 0) / 4294967296;
 };
 const distance = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
-/** Part of the way round from one heading to another, the short way. */
-const turned = (a: number, b: number, t: number): number => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t;
+/** Which side of someone in a place this is on, as they're seen: 1, -1, or 0 if it's more ahead of them or behind. */
+const sideOf = (place: Place, to: Point): 1 | -1 | 0 => {
+  const across = (Math.cos(place.heading) * (to.y - place.y) - Math.sin(place.heading) * (to.x - place.x)) / (distance(place, to) || 1);
+  return Math.abs(across) < 0.6 ? 0 : across > 0 ? 1 : -1;
+};
 const placeOf = ({ x, y, heading, size, drift }: Place): Place => ({ x, y, heading, size, drift });
 
 export interface CrewMotion {
@@ -148,6 +172,8 @@ export interface CrewMotion {
   visiting(): number;
   /** Who is having a turn at what. */
   turns(): { id: number; moduleId: ModuleId; kind: "sleep" | "exercise"; at: number }[];
+  /** Who has turned to whom to talk, each pair once. */
+  talking(): [number, number][];
 }
 
 export function createCrewMotion(): CrewMotion {
@@ -157,6 +183,8 @@ export function createCrewMotion(): CrewMotion {
   let known: { station: Station; key: string; ways: string } | undefined;
   let scene: CrewScene = { figures: [], crowded: [], hidden: [] };
   let settling = true;
+  /** Seconds until those resting next look round for company. */
+  let company = 0;
   let modules = new Map<ModuleId, PlacedModule>();
   let doorways: ReturnType<typeof doorwaysOf> = new Map();
   /** The ways as they were before crew sheltering shut the hatches behind them, and the spacecraft those are to. */
@@ -168,12 +196,56 @@ export function createCrewMotion(): CrewMotion {
   /** What each module asked of whoever was in it, so that those it asks nothing new of are left alone. */
   let asked = new Map<ModuleId, string>();
 
+  /** Someone off duty: in a bag or a bed, on a kit, talking, or floating. */
+  const resting = (p: Person, t: number): Pose => {
+    const module = modules.get(p.figure.moduleId);
+    if (p.using?.kind === "sleep" || (module && inBeds(module))) return asleep(t, p.own);
+    if (p.using) return exercising(t, p.own, (module && sideOf(p.place, rackCentre(module, p.using.at))) || 1);
+    const rest = floating(p.rests, t, p.own);
+    return p.talk ? rolled(rest, talking(t, p.own, p.talk.side), ease(p.talk.turned), p.talk) : rest;
+  };
+
+  /** How someone will rest once they're where they're going: another way than before, holding on to the wall if there's one past their head. */
+  const settleDown = (p: Person): void => {
+    delete p.talk;
+    const module = modules.get(p.figure.moduleId);
+    const { x, y, heading, size } = p.place;
+    const r = module && bounds(module);
+    const top = { x: x + Math.cos(heading) * (size / 2 + IN_REACH), y: y + Math.sin(heading) * (size / 2 + IN_REACH) };
+    const wall = r !== undefined && (top.x < r.left || top.y < r.top || top.x > r.left + r.width || top.y > r.top + r.height);
+    p.rests = wall && chance(p.id, p.moves + 60) < 0.6 ? HOLDS_ON : Math.floor(chance(p.id, p.moves + 30) * (RESTS - 1));
+  };
+
+  /** Has those resting beside each other turn to talk, and turn away once one of them goes. */
+  const lookForCompany = (): void => {
+    const idle = people.filter((p) => p.figure.doing === "rest" && !p.figure.outside && !p.figure.hurry && !p.trip && !p.fade && !p.leaving && !p.after && !p.using);
+    const beside = (p: Person): Person | undefined => {
+      let best: Person | undefined;
+      for (const q of idle) if (q !== p && q.figure.moduleId === p.figure.moduleId && distance(p.place, q.place) <= TALKS && sideOf(p.place, q.place) && sideOf(q.place, p.place) && (!best || distance(p.place, q.place) < distance(p.place, best.place))) best = q;
+      return best;
+    };
+    const mates = new Map(idle.map((p) => [p, beside(p)]));
+    for (const p of people) {
+      const mate = mates.get(p);
+      const on = mate !== undefined && mates.get(mate) === p;
+      if (on && p.talk?.to === mate.id) p.talk.on = true;
+      else if (on && !p.talk) p.talk = { side: sideOf(p.place, mate.place) || 1, to: mate.id, turned: 0, on };
+      else if (p.talk) p.talk.on = false;
+    }
+  };
+
+  /** Which side of a spacewalker the part is on: between them and the other of the pair. */
+  const besidePart = (p: Person): 1 | -1 => {
+    const other = people.find((q) => q !== p && q.figure.outside && q.figure.jobId === p.figure.jobId);
+    return (other && sideOf(p.place, other.place)) || 1;
+  };
+
   /** Someone staying put at this moment. */
   const holding = (p: Person, still: boolean): Snapshot => {
     const t = still ? 0 : clock;
     const by = driftAt(p.place, t * 10, still);
     const busy = p.figure.doing !== "rest" && !p.leaving;
-    const pose = p.using ? (p.using.kind === "sleep" ? asleep : exercising)(t, p.own) : busy ? working(t, p.own) : floating(p.figure.look.pose, t, p.own);
+    const pose = busy ? (p.figure.outside ? workingOutside(t, p.own, besidePart(p)) : working(t, p.own)) : resting(p, t);
     return { x: p.place.x + by.x, y: p.place.y + by.y, heading: p.place.heading + by.turn, size: p.place.size, pose, alpha: 1, ...(p.using?.kind === "sleep" ? { tucked: 1 } : {}), ...(p.figure.outside && p.figure.tether ? { tether: p.figure.tether } : {}) };
   };
 
@@ -201,13 +273,15 @@ export function createCrewMotion(): CrewMotion {
     const size = from.size + (end.size - from.size) * trip.done;
     // Clipped on again every so often, a little behind them.
     const tether = trip.climb ? { tether: holdNear(outside(), along(way, Math.max(0, Math.floor((s - 8) / CLIPS) * CLIPS))) } : {};
+    // Rolling over to face down as they go.
+    const over = (pose: Pose): Pose => (trip.climb ? pose : { ...pose, roll: turned(from.pose.roll, Math.PI, ease(at / ROLLS)) });
     if (at < BRACE) {
       const k = ease(at / BRACE);
-      return { x: from.x + (here.x - from.x) * k, y: from.y + (here.y - from.y) * k, heading: turned(from.heading, trip.first, k), size, pose: blend(from.pose, trip.climb ? climbing(s) : pushingOff, k), alpha: from.alpha + (1 - from.alpha) * k, ...(from.tucked ? { tucked: from.tucked * (1 - k) } : {}), ...tether };
+      return { x: from.x + (here.x - from.x) * k, y: from.y + (here.y - from.y) * k, heading: turned(from.heading, trip.first, k), size, pose: over(blend(from.pose, trip.climb ? climbing(s) : pushingOff, k)), alpha: from.alpha + (1 - from.alpha) * k, ...(from.tucked ? { tucked: from.tucked * (1 - k) } : {}), ...tether };
     }
     const away = ease((lasts - at) / ARRIVE);
-    const coasting = trip.climb ? climbing(s) : blend(pushingOff, gliding(clock, p.own), ease((at - BRACE) / 0.3));
-    return { x: end.x + (here.x - end.x) * away, y: end.y + (here.y - end.y) * away, heading: turned(end.heading, heading, away), size, pose: blend(end.pose, coasting, away), alpha: p.leaving && !p.after ? away : 1, ...(end.tucked ? { tucked: 1 - away } : {}), ...tether };
+    const coasting = trip.climb ? climbing(s) : over(blend(pushingOff, gliding(clock, p.own), ease((at - BRACE) / 0.3)));
+    return { x: end.x + (here.x - end.x) * away, y: end.y + (here.y - end.y) * away, heading: turned(end.heading, heading, away), size, pose: at < lasts - ARRIVE ? coasting : rolled(coasting, end.pose, 1 - away, trip), alpha: p.leaving && !p.after ? away : 1, ...(end.tucked ? { tucked: 1 - away } : {}), ...tether };
   };
 
   /** How long a trip takes at 1×. */
@@ -317,6 +391,7 @@ export function createCrewMotion(): CrewMotion {
     if (far < 0.5 && here === figure.moduleId && Math.abs(turned(0, p.place.heading - from.heading, 1)) < 0.4) return;
     const climb = was.outside && figure.outside;
     const way = still || was.outside !== figure.outside || unseen ? undefined : climb ? wayOutside(outside(), from, p.place, figure.moduleId) : wayBetween(modules, waysTo(figure.moduleId), { id: here, x: from.x, y: from.y }, { id: figure.moduleId, x: p.place.x, y: p.place.y });
+    settleDown(p);
     if (!way) {
       p.fade = unseen ? { from: undefined, left: FADE / 2 } : { from, as: was, left: FADE };
       return;
@@ -325,7 +400,8 @@ export function createCrewMotion(): CrewMotion {
   };
 
   const appear = (figure: CrewFigure): Person => {
-    const p: Person = { id: nextId++, figure, place: placeOf(figure), own: ((nextId * 2.399) % 6.283) + (figure.who ?? 0) * 0.7, stays: 0, moves: 0, had: { sleep: 0, exercise: 0 } };
+    const p: Person = { id: nextId++, figure, place: placeOf(figure), own: (nextId * 2.399 + (figure.who ?? 0) * 0.7) % 6.283, rests: 0, stays: 0, moves: 0, had: { sleep: 0, exercise: 0 } };
+    settleDown(p);
     // So that they don't all move at once when a game opens.
     p.stays = stay(p) * chance(p.id, 991);
     return p;
@@ -397,8 +473,9 @@ export function createCrewMotion(): CrewMotion {
       const p = parts.get(f) ?? appear(f);
       p.figure = f;
       p.place = placeOf(f);
-      for (const k of ["trip", "fade", "leaving", "after", "airlock", "using"] as const) delete p[k];
+      for (const k of ["trip", "fade", "leaving", "after", "airlock", "using", "talk"] as const) delete p[k];
       if (f.outside && f.airlock !== undefined) p.airlock = f.airlock;
+      settleDown(p);
       return p;
     });
   };
@@ -524,7 +601,7 @@ export function createCrewMotion(): CrewMotion {
       const from = f.who === undefined ? undefined : cameFrom.get(f.who);
       if (from && !f.outside && modules.has(from.moduleId)) {
         // Out of the spacecraft they were aboard, or the room they weren't shown in.
-        send(newcomer, f, still, { id: from.moduleId, at: { ...from.at, pose: floating(f.look.pose, clock, newcomer.own), alpha: 0 } });
+        send(newcomer, f, still, { id: from.moduleId, at: { ...from.at, pose: floating(newcomer.rests, clock, newcomer.own), alpha: 0 } });
         // One at a time through its port.
         if (newcomer.trip && isSpacecraft(modules.get(from.moduleId)!.type)) {
           const wait = queue.get(from.moduleId) ?? FADE / 2;
@@ -558,8 +635,10 @@ export function createCrewMotion(): CrewMotion {
       const kit = workingKits(known.station, module).find((slot) => !using(module.id, "exercise").some((q) => q.using!.at === slot));
       if (kit !== undefined) {
         const part = rackCentre(module, kit);
+        // Near the kit, and the way up the player sees it if there's little in it.
+        const far = (s: Place): number => distance(s, part) + 5 * (1 + Math.sin(s.heading));
         let to: Place | undefined;
-        for (const s of roomIn(module, p.figure.size)) if ((!to || fromPart(s, part) < fromPart(to, part)) && fits(s)) to = s;
+        for (const s of roomIn(module, p.figure.size)) if (sideOf(s, part) && (!to || far(s) < far(to)) && fits(s)) to = s;
         if (to) return go("exercise", kit, to);
       }
     }
@@ -616,11 +695,19 @@ export function createCrewMotion(): CrewMotion {
         const spot = fits(s);
         if (spot) [to, least] = [spot, far];
       }
-    } else
+    } else {
+      // Over to someone for a talk, sometimes: beside them, the same way up.
+      const mate = people.find((q) => q !== p && q.figure.moduleId === module.id && q.figure.doing === "rest" && !q.figure.outside && !q.leaving && !q.after && !q.using && !q.talk);
+      if (mate && chance(p.id, p.moves + 2300) < GOES_OVER)
+        for (const s of spots) {
+          if (distance(s, mate.place) > TALKS || Math.cos(s.heading - mate.place.heading) < 0.8 || !sideOf(s, mate.place) || !sideOf(mate.place, s)) continue;
+          if (!to || distance(s, p.place) < distance(to, p.place)) to = fits(s) ?? to;
+        }
       for (let i = 0; i < LOOKS_ROUND && !to; i++) {
         const s = spots[Math.floor(chance(p.id * 131 + p.moves, i) * spots.length)]!;
         if (distance(s, p.place) >= ELSEWHERE) to = fits(s);
       }
+    }
     if (to) send(p, { ...p.figure, ...to }, false);
   };
 
@@ -630,6 +717,10 @@ export function createCrewMotion(): CrewMotion {
     pass(seconds, speed, still) {
       if (seconds <= 0) return;
       clock += seconds;
+      if (!still && (company -= seconds) <= 0) {
+        lookForCompany();
+        company = LOOKS_FOR;
+      }
       for (const p of people) {
         if (p.fade) {
           // Waiting their turn in a spacecraft is quicker at faster speeds.
@@ -650,6 +741,7 @@ export function createCrewMotion(): CrewMotion {
             }
           }
         } else if (!still && !p.leaving) {
+          if (p.talk && (p.talk.turned = Math.max(0, Math.min(1, p.talk.turned + (p.talk.on ? seconds : -seconds) / TURNS))) === 0 && !p.talk.on) delete p.talk;
           p.stays -= seconds;
           if (p.stays <= 0) moveAbout(p);
         }
@@ -665,6 +757,7 @@ export function createCrewMotion(): CrewMotion {
       }),
     moving: (still) => (still ? people.some((p) => p.fade || p.trip) : people.length > 0),
     turns: () => people.flatMap((p) => (p.using ? [{ id: p.id, moduleId: p.figure.moduleId, ...p.using }] : [])),
+    talking: () => people.flatMap((p): [number, number][] => (p.talk?.on && p.talk.turned === 1 && p.id < p.talk.to && people.some((q) => q.id === p.talk!.to && q.talk?.on && q.talk.turned === 1) ? [[p.id, p.talk.to]] : [])),
     visiting: () => people.filter((p) => !p.leaving && isVisitor(p.figure)).length,
     whereabouts() {
       const inside: Record<ModuleId, number> = {};

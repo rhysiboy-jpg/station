@@ -6,6 +6,7 @@ import { between, bodyOf, bodyWide, crewScene, keptClear, type Place } from "./c
 import { createCrewMotion, settledCrew, type CrewBody, type CrewMotion } from "./crewMotion";
 import { change, following, headcounts, idOf, run, watch } from "./crewMotion.testkit";
 import { holdNear, outsideOf, wayToAirlock } from "./crewOutside";
+import { seen } from "./crewPose";
 import { along, doorwaysOf, lengthOf, wayBetween } from "./crewWays";
 import { bounds, CELL, hullBounds, WALL, type Point } from "./geometry";
 
@@ -51,9 +52,10 @@ describe("crew, moving (#384)", () => {
     for (const [i, b] of later.entries()) {
       expect(b.pose.arms).not.toEqual(first[i]!.pose.arms);
       expect(b.pose.legs).not.toEqual(first[i]!.pose.legs);
-      expect(b.pose.head).not.toBe(first[i]!.pose.head);
+      expect(b.pose.turn).not.toBe(first[i]!.pose.turn);
+      expect(b.pose.roll).not.toBe(first[i]!.pose.roll);
     }
-    expect(later[0]!.pose.head).not.toBeCloseTo(later[1]!.pose.head, 3);
+    expect(later[0]!.pose.turn).not.toBeCloseTo(later[1]!.pose.turn, 3);
   });
 
   it("hold still while no time passes, and with reduced motion, and in a picture", () => {
@@ -370,11 +372,11 @@ describe("crew, on a spacewalk (#387)", () => {
     const motion = following(stocked);
     motion.follow(fitting, false);
     const hands = { climbing: new Set<string>(), working: new Set<string>() };
-    const ahead = (b: CrewBody) => b.pose.arms.map((a) => a[2][1]);
+    const ahead = (b: CrewBody) => seen(b.pose).arms.map((a) => a[2]![1]);
     watch(motion, 60, 1, (bodies, at) => {
       for (const b of bodies.filter((x) => x.outside && x.alpha === 1)) {
         const [l, r] = ahead(b) as [number, number];
-        if (at > 50) hands.working.add(`${l < -45 && r < -45}`);
+        if (at > 50) hands.working.add(`${l < -38 && r < -38}`);
         else if (Math.abs(l - r) > 20) hands.climbing.add("one hand ahead");
       }
     });

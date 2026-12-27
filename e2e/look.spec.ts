@@ -238,10 +238,12 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await page.waitForTimeout(300);
 
-  // On each figure's chest, near its middle, clear of its patch and belt, or the box on a suit: they may have drifted a little (#337).
-  const clothes = (f: CrewFigure) =>
-    Promise.all([-1, 0, 1, 2].flatMap((up) => [-1.5, 0, 1.5].map((side) => pixelAt(page, 0, 0, f.x - CELL / 2 + Math.cos(f.heading) * up - Math.sin(f.heading) * side, f.y - CELL / 2 + Math.sin(f.heading) * up + Math.cos(f.heading) * side))));
-  const wearing = async (f: CrewFigure, colour: number) => (await clothes(f)).some((p) => near(p, colour, 40));
+  // Round the middle of each figure, whichever side of them is seen and wherever their arms are (#395): they may have drifted a little (#337).
+  const wearing = async (f: CrewFigure, colour: number) => {
+    const at = await screenPoint(page, 0, 0, f.x - CELL / 2, f.y - CELL / 2);
+    const { data } = PNG.sync.read(await page.screenshot({ clip: { x: Math.round(at.x) - 9, y: Math.round(at.y) - 9, width: 18, height: 18 } }));
+    return Array.from({ length: data.length / 4 }, (_, i): Rgb => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]).filter((p) => near(p, colour, 40)).length >= 2;
+  };
   const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
   const seen = { crew: 0, civilian: 0, suit: 0 };
   for (const f of figures) {
@@ -254,9 +256,10 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   // The schematic draws no figures in its modules.
   await chooseSettings(page, { Look: "Schematic" });
   await page.mouse.move(5, 450);
-  // One of the crew, in the habitat: the visitors stood where the hub's letters are.
-  const inside = figures.find((f) => !f.outside && f.wears !== "civilian")!;
-  await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
+  // All but whoever was where the habitat's letters are.
+  const clear = figures.filter((f) => !f.outside && f.wears !== "engineer");
+  expect(clear).toHaveLength(3);
+  for (const f of clear) await expect.poll(async () => wearing(f, f.wears === "civilian" ? worn.civilian : worn.crew)).toBe(false);
 });
 
 test("someone called to another room travels there, and everyone holds still while paused (#386)", async ({ page }) => {
