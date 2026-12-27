@@ -313,7 +313,7 @@ The prototype's look was a clean schematic or blueprint style: flat shapes, clea
 1. **Direction: chunky real hardware.** A 2D top-down drawing on the same grid: real hardware (hull panels, thermal blankets, truss lattice), simplified and a little chunky, with lived-in touches. Medium dark outlines, low walls that show a little of their face, clear shadows, and few, big objects. It replaced technical illustration, the direction from 2026-12-19, on 2026-12-24: see **The station look, take two** below, which wins where an item here differs. Turning on an overlay switches the station to the schematic look, so the networks read as they do now. The game stays top-down; 3D is for **Camera mode**'s pictures only ([ADR 0011](adr/0011-3d-for-camera-mode-only.md)).
 2. **Scope.** The station view and what's behind it come first. The panels keep their style, with small changes to match. Sound is designed separately, later.
 3. **Behind the station.** Earth turning slowly below, a sun whose light follows the orbit, and stars. In **Eclipse** the view and the hulls darken and the lights in the rooms come on, so night is seen, not only read on the orbit bar. The grid shows only while building. The background stays dim enough that the station and its warnings stand out.
-4. **What moves carries information.** Solar panels turn to the sun and go dark in eclipse; radiators glow brighter the more heat they dump; crew show as small figures in the module they're in (placed, not walking: crew stay counts in modules); spacecraft fly in to dock; lab racks blink while they work. Nothing moves only for decoration, with one exception since 2026-12-24: crew and tethered items drift slightly, because it shows they're in microgravity.
+4. **What moves carries information.** Solar panels turn to the sun and go dark in eclipse; radiators glow brighter the more heat they dump; crew show as small figures in the module they're in (placed at first; since 2026-12-27 they move, see [Crew movement](#crew-movement-decided-2026-12-27)); spacecraft fly in to dock; lab racks blink while they work. Nothing moves only for decoration, with one exception since 2026-12-24: crew and tethered items drift slightly, because it shows they're in microgravity.
 5. **Readability is protected.** Each network's colour, the docking ports' pink, and yellow and red for warnings stay reserved in the art: no hull or decoration uses them. Text keeps its current minimum size. A test checks the illustrated view against these colour rules, as the content tests check parts.
 6. **Drawn in code, from data.** No image files: like equipment's shape and colour from its role (#107), each module's illustration comes from its size, role and ports, so a new part is drawn right with no art. [content-rules.md](content-rules.md) gains a look rule, checked by the content tests.
 7. **Modules told apart by shape.** Each kind has its own silhouette and details: window ports and sleep-station hatches on a Habitat, a rack bay along a Lab, tanks and pipe runs on a Life support module, open lattice on a Truss segment, glazed panels lit in the grow lights' colour on a Greenhouse, a docking collar ring on a Spaceport, a curved rim on a Centrifuge ring. Labels stay, as small plates that Settings can hide. Changed (#270): figures on closed hulls looked pasted on, so a pressurised module is a cutaway, its roof off and its hull cut through round a lit deck. What's inside tells it apart: bunks and a galley in a Habitat, a glovebox bench in a Lab, tanks and pipes in a Life support module, planting beds under grow lights in a Greenhouse, a bench and fabricator in a Workshop, a waiting lounge in a Spaceport. Fittings turn with the module and never stand in a doorway. Joined modules open into each other through a short tunnel. A Truss segment and a Control centre hold no air, so they're seen from outside; they join through a bolted steel collar. So every module that holds air is a cutaway at every zoom, and every spacecraft is a closed hull (item 14). A one-cell room's hull is built out nearly to the edge of its cell, so a full crew and its fittings all fit. Superseded in part by [the station look, take two](#the-station-look-take-two-decided-2026-12-24): room colours, badges in place of painted names, and fittings for microgravity.
@@ -345,7 +345,7 @@ The Illustrated look was accurate but plain, and hard for a new player to read: 
 8. **Ports are plain hatches** while playing. The blue port marks and pink docking rings show only while building, or choosing where a spacecraft docks.
 9. **Crew** are adults with true-to-life proportions and no faces, in relaxed floating poses. (A chunkier build with simple faces was mocked up too, and looked childish.) In the **Campaign** each keeps their own skin and hair, picked at random. They wear blue-grey with a role patch that differs in shape as well as colour; visitors wear khaki. Where not everyone fits, those who do are drawn, with a number for everyone inside.
 10. **Spacewalkers** wear white, with red stripes on one of each pair, as on real spacewalks. The stripe is a brick red, clear of the warning red.
-11. **Drift.** Crew and tethered items drift slightly, and are still when paused or with reduced motion.
+11. **Drift** _(crew: replaced 2026-12-27 by [Crew movement](#crew-movement-decided-2026-12-27))_**.** Crew and tethered items drift slightly, and are still when paused or with reduced motion.
 12. **Zoomed out**, closed white roofs carry a wide band in the room's colour and the same badge.
 13. **The build menu** shows a small picture of each part, its name, and a few words on what it does.
 14. **Still drawn in code**, with no image files. It replaces the Illustrated look; Schematic, the overlays and building previews stay as they are.
@@ -457,6 +457,21 @@ The game was silent. Chosen by ear from samples ([spec](specs/sound.md)).
 - **Settings**: volumes for everything, music, the station, and alarms and buttons; silent in the background; M mutes.
 - **Built** (#374 to #376): each sound is made on a thread of its own the first time it's needed, so opening a game waits for nothing. The hum is three voices shared by every module, fans, a pump and a whir, in a mix of its own for each kind, with a hiss for a known leak and a rattle for worn equipment. A module with no air in it is silent. A strike is felt 0.7 seconds before its warning. Volumes are sliders in steps of 10%, and the usual ones play each sound as it was made.
 - **The music** (#377, #378): five pieces of YannZ's Indie Meditations, one for the title and four for play, and yd's Insistent for a crisis. Each of the five goes round twice, about three minutes, evened in loudness, and a game's first waits 10 seconds so the station is heard. Paused, music is at half. Trouble has to last 2 seconds to count, so a flicker at speed changes nothing. Insistent comes in over 8 seconds, goes on without quiet until things have been calm for half a minute, and leaves a minute of quiet. If it can't be fetched, the calm music drops to about a third instead. Sound is worked out 0.05 seconds ahead, which keeps its cost on a laptop too small to show.
+
+### Crew movement (decided 2026-12-27)
+
+The crew looked like stickers: they drifted half a pixel, and jumped from room to room. Three moving mock-ups were drawn on a real station, and the liveliest was chosen ([spec](specs/crew-movement.md)).
+
+- **How they move**: arms and legs stir, hands work, and people push off and glide head first. Nobody walks.
+- **Between modules, only when the game moves them**: a Job, the player's order, an evacuation or shelter. Off-duty crew stay in their own room, so the picture agrees with the headcount.
+- **What they do is true**: scientists work at racks that are running, and people on a Job at its part. Everyone else floats, looks around or moves about.
+- **Only the picture changes**: Jobs start and end as before. At faster speeds people hurry, and arrive within about two seconds.
+- **Spacewalkers** come out of the airlock in use, go hand over hand along the hull, tethered, and go back in.
+- **Arrivals and departures** go through the docking port. Spacecraft leave when they did.
+- **Visitors and tourists** come out into the module they're docked to. They're still counted in their own spacecraft, the one exception to the headcount.
+- **Sleep and exercise**: off-duty crew take turns in sleeping bags and on a working Exercise kit, for show.
+- **Trouble**: they hurry to fires and shelter, keep away from flames, and stay by the door in smoke or bad air. Nobody is shown hurt.
+- **Still** when paused, and with reduced motion, where changing rooms is a quick fade. Only in the Illustrated look during play.
 
 ## Decided after the prototype was built
 
@@ -1049,7 +1064,7 @@ Revisit after the prototype has been played:
 
 - Decks or 3D.
 - Full campaign detail: contract list, tech tree, manufacturing and mining, events.
-- Individual walking crew.
+- Crew as individuals to direct, with needs or travel time that matter. Seeing them move was decided on 2026-12-27.
 - Hand-routed conduits, if shared networks feel too abstract.
 - A real name.
 - Long-stay health effects beyond **Fatigue**.

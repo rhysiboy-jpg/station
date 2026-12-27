@@ -27,11 +27,12 @@ describe("the draw key at each level (#273)", () => {
     expect(key(s, "far", "schematic")).toBe(key(s, "near", "schematic"));
   });
 
-  it("far out, crew moving and racks changing inside draw nothing again; closer in they do", () => {
+  it("far out, racks changing inside draw nothing again, and closer in they do; crew moving never does (#384)", () => {
     const moved = changed({ crew: 0 });
     const racked = changed({ slots: ["data-storage", null, null, null] });
     const broken = { ...s, damaged: [`${habitat}:s0`] };
-    for (const after of [moved, racked, broken]) {
+    for (const detail of ["far", "middle", "near"] as const) expect(key(moved, detail)).toBe(key(s, detail));
+    for (const after of [racked, broken]) {
       expect(key(after, "far")).toBe(key(s, "far"));
       expect(key(after, "middle")).not.toBe(key(s, "middle"));
       expect(key(after, "near")).not.toBe(key(s, "near"));

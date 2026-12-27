@@ -248,6 +248,8 @@ for (const [width, height, textSize] of [
     // As long a name as there can be, in the corner (#360).
     await load(page, named(newCrewDocked(), "The Very Long Way Round the World"), "crew.json");
     const box = async (selector: string) => {
+      // The pop-up opens on the frame after the game loads, which a busy machine draws late.
+      await expect(page.locator(selector)).toBeVisible();
       const b = await page.locator(selector).boundingBox();
       if (!b) throw new Error(`${selector} not shown`);
       return b;

@@ -1,10 +1,13 @@
-// People, drawn (#336, #337): adults with true-to-life proportions and no
-// faces, in the relaxed bend a body takes when it floats. Each is drawn upright
-// round its middle, about 106 units head to toe, then turned and scaled to its
-// place (crewLook.ts). A look is drawn once and shared by everyone who has it.
+// People, drawn (#336, #337, #384): adults with true-to-life proportions and no
+// faces. Each is put together from pieces, jointed at the shoulder, elbow, hip
+// and knee, and bent into their pose (crewPose.ts): upright round their middle,
+// about 106 units head to toe, then turned and scaled to their place. A piece is
+// drawn once and shared by everyone who has it, so moving someone draws nothing.
 import { Container, Graphics, GraphicsContext } from "pixi.js";
 import { type Point } from "./geometry";
-import { driftAt, type CrewFigure } from "./crewLook";
+import type { CrewFigure } from "./crewLook";
+import type { CrewBody } from "./crewMotion";
+import type { Limb } from "./crewPose";
 import { hardware } from "./palette";
 import { picture } from "./pictures";
 
@@ -14,12 +17,19 @@ const TALL = 106;
 const LINE = 3.2;
 
 type Pt = readonly [number, number];
-type Limb = readonly [Pt, Pt, Pt];
-/** Two ways to float: arms and legs as shoulder, elbow, hand and hip, knee, foot. */
-const POSES: readonly { arms: readonly [Limb, Limb]; legs: readonly [Limb, Limb] }[] = [
-  { arms: [[[-11, -20], [-19, -7], [-12, 5]], [[11, -20], [20, -8], [21, 6]]], legs: [[[-5.5, 12], [-10, 31], [-5, 50]], [[5.5, 12], [12, 29], [9, 49]]] },
-  { arms: [[[-11, -20], [-20, -9], [-22, 6]], [[11, -20], [19, -7], [11, 4]]], legs: [[[-5.5, 12], [-8, 32], [-10, 51]], [[5.5, 12], [15, 27], [8, 43]]] },
-];
+
+/**
+ * A piece of a limb, from its joint at (0, 0) straight down to the next: a dark
+ * edge and a round end. Where it bends (`bends`), its own colour covers the edge
+ * of the piece below, so an elbow or a knee shows no line across it.
+ */
+function piece(g: GraphicsContext, long: number, wide: number, narrow: number, colour: number, bends: boolean): void {
+  const [r, q] = [wide / 2, narrow / 2];
+  const sides = (edge: number) => [-r - edge, 0, r + edge, 0, q + edge, long, -q - edge, long];
+  g.circle(0, 0, r + LINE).poly(sides(LINE));
+  if (!bends) g.circle(0, long, q + LINE);
+  g.fill(INK).circle(0, 0, r).poly(sides(0)).circle(0, long, q).fill(colour);
+}
 
 /** A limb tapering through its joints, with a dark edge. */
 function taper(g: GraphicsContext, points: readonly Pt[], widths: readonly number[], colour: number): void {
@@ -62,52 +72,36 @@ function patchOn(g: GraphicsContext, wears: CrewFigure["wears"], colour: number)
   g.fill(colour).stroke({ width: 2, color: INK, join: "bevel" });
 }
 
-function person(g: GraphicsContext, f: CrewFigure): void {
-  const { top, legs, patch } = WEAR[f.wears];
-  const skin = hardware.skins[f.look.skin]!;
-  const hair = hardware.hairs[f.look.hair]!;
-  const pose = POSES[f.look.pose]!;
-  for (const [i, leg] of pose.legs.entries()) {
-    const foot = leg[2];
-    taper(g, [foot, [foot[0] + (i ? 1 : -1), foot[1] + 6]], [7.5, 7], hardware.blanket);
-    taper(g, leg, [12, 9.5, 7.5], legs);
-  }
-  for (const arm of pose.arms) {
-    const [shoulder, elbow, hand] = arm;
-    taper(g, arm, [7.5, 6.4, 5.4], skin);
-    g.circle(...hand, 3.9).fill(skin);
-    taper(g, [shoulder, [shoulder[0] + (elbow[0] - shoulder[0]) * 0.75, shoulder[1] + (elbow[1] - shoulder[1]) * 0.75]], [9.8, 8.8], top);
-  }
+/** How long each piece of a limb is drawn. In a pose it's as long as the pose has it, since a limb seen from above is as short as it points away. */
+const LONG = { upper: 15, fore: 13.5, thigh: 19, shin: 19.5 } as const;
+
+/** Someone's chest, with their role's patch. */
+function chest(g: GraphicsContext, wears: CrewFigure["wears"]): void {
+  const { top, patch } = WEAR[wears];
   torso(g, top);
   g.rect(-10.6, 8.5, 21.2, 3.4).fill(INK);
-  if (patch !== undefined) patchOn(g, f.wears, patch);
+  if (patch !== undefined) patchOn(g, wears, patch);
+}
+
+/** Someone's neck, head and hair. */
+function head(g: GraphicsContext, look: CrewFigure["look"]): void {
+  const skin = hardware.skins[look.skin]!;
+  const hair = hardware.hairs[look.hair]!;
   // Hair tied up behind, for one style.
-  if (f.look.style === 2) g.ellipse(0, -46, 6, 5).fill(hair).stroke({ width: LINE, color: INK });
+  if (look.style === 2) g.ellipse(0, -46, 6, 5).fill(hair).stroke({ width: LINE, color: INK });
   taper(g, [[0, -27], [0, -32]], [6.5, 6.5], skin);
   g.ellipse(0, -35.5, 7.8, 9.2).fill(skin).stroke({ width: LINE, color: INK });
-  if (f.look.style === 1) g.moveTo(-10, -28).bezierCurveTo(-11.5, -51, 11.5, -51, 10, -28).quadraticCurveTo(7.4, -30, 7, -36).quadraticCurveTo(0, -39, -5, -40.5).quadraticCurveTo(-7, -35, -7, -29);
+  if (look.style === 1) g.moveTo(-10, -28).bezierCurveTo(-11.5, -51, 11.5, -51, 10, -28).quadraticCurveTo(7.4, -30, 7, -36).quadraticCurveTo(0, -39, -5, -40.5).quadraticCurveTo(-7, -35, -7, -29);
   else g.moveTo(-8.8, -34).bezierCurveTo(-10, -49.5, 10, -49.5, 8.8, -34).quadraticCurveTo(6.8, -39, 3, -39.6).quadraticCurveTo(-4, -39, -6.6, -39.4).quadraticCurveTo(-7.4, -37, -8.8, -34);
   g.closePath().fill(hair).stroke({ width: 2, color: INK, join: "bevel" });
 }
 
-/** A spacesuit: a pack behind, bulky limbs, a control box on the chest and a gold visor. One of each pair has red stripes. */
-function suit(g: GraphicsContext, f: CrewFigure): void {
+/** A spacesuit's pack, behind the arms and legs. */
+const pack = (g: GraphicsContext): void => void g.roundRect(-16, -33, 32, 45, 5).fill(hardware.grey).stroke({ width: LINE, color: INK });
+
+/** A spacesuit's chest, with a control box on it, and a helmet with a gold visor. */
+function suitFront(g: GraphicsContext): void {
   const white = hardware.spacesuit;
-  const pose = POSES[f.look.pose]!;
-  const wide = (limb: Limb): Limb => limb.map(([x, y]) => [x * 1.22, y] as const) as unknown as Limb;
-  g.roundRect(-16, -33, 32, 45, 5).fill(hardware.grey).stroke({ width: LINE, color: INK });
-  for (const [i, leg] of pose.legs.map(wide).entries()) {
-    const [hip, knee, foot] = leg;
-    taper(g, [foot, [foot[0] + (i ? 1.5 : -1.5), foot[1] + 5]], [12, 11], hardware.grey);
-    taper(g, leg, [16, 14, 12], white);
-    if (f.striped) stripe(g, [hip[0] * 0.4 + knee[0] * 0.6, hip[1] * 0.4 + knee[1] * 0.6], Math.atan2(knee[1] - hip[1], knee[0] - hip[0]), 14.5);
-  }
-  for (const arm of pose.arms.map(wide)) {
-    const [shoulder, elbow, hand] = arm;
-    taper(g, [hand, [hand[0], hand[1] + 3]], [9, 8.5], hardware.grey);
-    taper(g, arm, [13.5, 12, 10], white);
-    if (f.striped) stripe(g, [(shoulder[0] + elbow[0]) / 2, (shoulder[1] + elbow[1]) / 2], Math.atan2(elbow[1] - shoulder[1], elbow[0] - shoulder[0]), 12.5);
-  }
   torso(g, white, 1.22);
   g.roundRect(-9.5, -15, 19, 13, 2.5).fill(hardware.grey).stroke({ width: 2, color: INK });
   g.rect(-6.5, -11.5, 6, 2.6).rect(-6.5, -7.5, 6, 2.6).circle(4.5, -8.5, 2.8).fill(INK);
@@ -116,68 +110,183 @@ function suit(g: GraphicsContext, f: CrewFigure): void {
   g.ellipse(-3, -37.4, 3.4, 2.2).fill({ color: hardware.badge, alpha: 0.75 });
 }
 
-/** A stripe round a limb, across the way it runs. */
-function stripe(g: GraphicsContext, [x, y]: Pt, along: number, wide: number): void {
-  const [c, s] = [Math.cos(along), Math.sin(along)];
-  const at = (a: number, b: number) => [x + c * a - s * b, y + s * a + c * b];
-  g.poly([...at(-3, -wide / 2), ...at(3, -wide / 2), ...at(3, wide / 2), ...at(-3, wide / 2)]).fill(hardware.suitStripe);
-}
-
-const contexts = new Map<string, GraphicsContext>();
-const keyOf = ({ outside, striped, wears, look: { skin, hair, style, pose } }: CrewFigure): string => (outside ? `suit:${pose}:${striped === true}` : `person:${wears}:${skin}:${hair}:${style}:${pose}`);
-
-/** This figure's drawing: made once for each look and kept, since there are only so many. */
-function contextOf(f: CrewFigure): GraphicsContext {
-  const key = keyOf(f);
-  let g = contexts.get(key);
-  if (!g) {
-    g = new GraphicsContext();
-    if (f.outside) suit(g, f);
-    else person(g, f);
-    contexts.set(key, g);
+/** The pieces of a limb: the one by the body, and the one that ends in a hand or a foot. */
+type Part = keyof typeof LONG;
+function limbPiece(g: GraphicsContext, part: Part, { wears, look, outside, striped }: Dressed): void {
+  const long = LONG[part];
+  const white = hardware.spacesuit;
+  if (outside) {
+    // Bulky limbs, and red stripes on one of each pair.
+    if (part === "upper") piece(g, long, 13.5, 12, white, true);
+    else if (part === "thigh") piece(g, long, 16, 14, white, true);
+    else if (part === "fore") {
+      piece(g, long, 12, 10, white, false);
+      taper(g, [[0, long], [0, long + 3]], [9, 8.5], hardware.grey);
+    } else {
+      taper(g, [[0, long], [0, long + 5]], [12, 11], hardware.grey);
+      piece(g, long, 14, 12, white, true);
+    }
+    if (striped && part === "upper") g.rect(-6.25, long / 2 - 3, 12.5, 6).fill(hardware.suitStripe);
+    if (striped && part === "thigh") g.rect(-7.25, long * 0.6 - 3, 14.5, 6).fill(hardware.suitStripe);
+    return;
   }
-  return g;
+  const { top, legs } = WEAR[wears];
+  const skin = hardware.skins[look.skin]!;
+  if (part === "upper") {
+    piece(g, long, 7.5, 6.4, skin, true);
+    // A short sleeve.
+    taper(g, [[0, 0], [0, long * 0.75]], [9.8, 8.8], top);
+  } else if (part === "thigh") piece(g, long, 12, 9.5, legs, true);
+  else if (part === "fore") {
+    piece(g, long, 6.4, 5.4, skin, false);
+    g.circle(0, long, 3.9).fill(skin);
+  } else {
+    taper(g, [[0, long], [0, long + 6]], [7.5, 7], hardware.blanket);
+    piece(g, long, 9.5, 7.5, legs, true);
+  }
 }
 
-/** Someone, as a picture kept for each look. A figure is drawn about four times as big as it's shown. */
-const figurePicture = (f: CrewFigure): Container => picture(keyOf(f), 0.6, () => new Graphics(contextOf(f)));
+/** What someone's pieces depend on. */
+type Dressed = Pick<CrewBody, "wears" | "look" | "outside" | "striped">;
+/** A piece as a picture, kept for everyone who has one like it. */
+const pictured = (key: string, draw: (g: GraphicsContext) => void): Container =>
+  picture(`crew:${key}`, 0.6, () => {
+    const g = new GraphicsContext();
+    draw(g);
+    return new Graphics(g);
+  });
+function limbPicture(part: Part, d: Dressed): Container {
+  const clothes = d.wears === "civilian" ? "civilian" : "crew";
+  const key = d.outside ? `suit:${d.striped === true && (part === "upper" || part === "thigh")}` : part === "fore" ? d.look.skin : part === "upper" ? `${clothes}:${d.look.skin}` : clothes;
+  return pictured(`${part}:${key}`, (g) => limbPiece(g, part, d));
+}
 
 /** A soft shadow under someone, their own length. */
 const shadowContext = new GraphicsContext().ellipse(0, 3, 15, 46).fill({ color: INK, alpha: 0.26 });
 
-export interface CrewDrawing {
+/** Someone's pieces, jointed: set to a pose without drawing anything again. */
+interface Puppet {
+  key: string;
+  shadow: Container;
   g: Container;
-  /** Lets everyone drift (#337): `clock` stops while the game is paused, and `still` holds them where they are. */
-  drift(clock: number, still: boolean): void;
+  arms: { upper: Container; fore: Container }[];
+  legs: { thigh: Container; shin: Container }[];
+  /** Turned at the neck. A helmet isn't. */
+  head?: Container;
 }
 
-/** These people, each at their place. */
-export function drawCrew(figures: CrewFigure[]): CrewDrawing {
+const keyOf = ({ outside, striped, wears, look: { skin, hair, style } }: Dressed): string => (outside ? `suit:${striped === true}` : `${wears}:${skin}:${hair}:${style}`);
+
+/** Where a head turns. */
+const NECK = -28;
+
+function puppet(d: Dressed): Puppet {
+  const g = new Container();
+  const legs = [0, 1].map(() => ({ shin: limbPicture("shin", d), thigh: limbPicture("thigh", d) }));
+  const arms = [0, 1].map(() => ({ fore: limbPicture("fore", d), upper: limbPicture("upper", d) }));
+  if (d.outside) g.addChild(pictured("pack", pack));
+  for (const { shin, thigh } of legs) g.addChild(shin, thigh);
+  for (const { fore, upper } of arms) g.addChild(fore, upper);
+  let top: Container | undefined;
+  if (d.outside) g.addChild(pictured("suit", suitFront));
+  else {
+    const { skin, hair, style } = d.look;
+    top = pictured(`head:${skin}:${hair}:${style}`, (c) => head(c, d.look));
+    top.pivot.set(0, NECK);
+    top.position.set(0, NECK);
+    g.addChild(pictured(`chest:${d.wears}`, (c) => chest(c, d.wears)), top);
+  }
+  return { key: keyOf(d), shadow: new Graphics(shadowContext), g, arms, legs, ...(top ? { head: top } : {}) };
+}
+
+/** Lays a piece from one joint to the next. */
+function lay(p: Container, a: Pt, b: Pt, long: number, wide: number): void {
+  const [dx, dy] = [(b[0] - a[0]) * wide, b[1] - a[1]];
+  p.position.set(a[0] * wide, a[1]);
+  p.rotation = Math.atan2(-dx, dy);
+  p.scale.y = Math.hypot(dx, dy) / long;
+}
+/** How much further apart a suit holds its arms and legs. */
+const BULKY = 1.22;
+
+function bend({ arms, legs, head }: Puppet, { pose, outside }: CrewBody): void {
+  if (head) head.rotation = pose.head;
+  const wide = outside ? BULKY : 1;
+  const lie = (near: Container, end: Container, [a, b, c]: Limb, long: readonly [number, number]): void => {
+    lay(near, a, b, long[0], wide);
+    lay(end, b, c, long[1], wide);
+  };
+  for (const i of [0, 1] as const) {
+    lie(arms[i]!.upper, arms[i]!.fore, pose.arms[i], [LONG.upper, LONG.fore]);
+    lie(legs[i]!.thigh, legs[i]!.shin, pose.legs[i], [LONG.thigh, LONG.shin]);
+  }
+}
+
+export interface CrewDrawing {
+  g: Container;
+  /** Shows these people as they are now, but for those wholly off this part of grid space. Says how many are in it. */
+  show(bodies: readonly CrewBody[], within?: { left: number; top: number; right: number; bottom: number }): number;
+}
+
+/** A layer of people, inside or outside: whoever it's told to show. */
+export function drawCrew(): CrewDrawing {
   const g = new Container();
   g.label = "Crew";
   const tethers = new Graphics();
-  if (figures.some((f) => f.tether)) g.addChild(tethers);
-  const bodies = figures.map((f) => {
-    const scale = f.size / TALL;
-    const [shadow, body] = [new Graphics(shadowContext), figurePicture(f)];
-    shadow.scale.set(scale);
-    body.scale.set(f.look.flip ? -scale : scale, scale);
-    g.addChild(shadow, body);
-    return { f, shadow, body };
-  });
-  const drift = (clock: number, still: boolean): void => {
-    tethers.clear();
-    for (const { f, shadow, body } of bodies) {
-      const by = driftAt(f, clock, still);
-      const [x, y] = [f.x + by.x, f.y + by.y];
-      body.position.set(x, y);
-      shadow.position.set(x + 1.5, y + 2.5);
-      shadow.rotation = body.rotation = f.heading + Math.PI / 2 + by.turn;
-      if (f.tether) drawTether(tethers, f.tether, { x, y });
-    }
+  const shadows = new Container();
+  const people = new Container();
+  g.addChild(shadows, tethers, people);
+  const puppets = new Map<number, Puppet>();
+  let tied = false;
+  const drop = (id: number): void => {
+    const p = puppets.get(id);
+    if (!p) return;
+    p.shadow.destroy();
+    p.g.destroy({ children: true });
+    puppets.delete(id);
   };
-  drift(0, true);
-  return { g, drift };
+  const show: CrewDrawing["show"] = (bodies, within) => {
+    if (tied) tethers.clear();
+    tied = false;
+    const gone = new Set(puppets.keys());
+    let seen = 0;
+    for (const b of bodies) {
+      gone.delete(b.id);
+      const { x, y, size } = b;
+      const away = within !== undefined && (x < within.left - size || x > within.right + size || y < within.top - size || y > within.bottom + size);
+      let p = puppets.get(b.id);
+      if (away) {
+        if (p) p.g.visible = p.shadow.visible = false;
+        continue;
+      }
+      seen++;
+      if (p && p.key !== keyOf(b)) {
+        drop(b.id);
+        p = undefined;
+      }
+      if (!p) {
+        puppets.set(b.id, (p = puppet(b)));
+        shadows.addChild(p.shadow);
+        people.addChild(p.g);
+      }
+      p.g.visible = p.shadow.visible = true;
+      const scale = size / TALL;
+      p.shadow.scale.set(scale);
+      p.shadow.position.set(x + 1.5, y + 2.5);
+      p.g.scale.set(b.look.flip ? -scale : scale, scale);
+      p.g.position.set(x, y);
+      p.shadow.rotation = p.g.rotation = b.heading + Math.PI / 2;
+      p.shadow.alpha = p.g.alpha = b.alpha;
+      bend(p, b);
+      if (b.tether) {
+        drawTether(tethers, b.tether, b);
+        tied = true;
+      }
+    }
+    for (const id of gone) drop(id);
+    return seen;
+  };
+  return { g, show };
 }
 
 /** A slack line from a spacewalker to the hull. */

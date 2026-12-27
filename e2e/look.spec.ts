@@ -12,7 +12,7 @@ import { crewScene, type CrewFigure } from "../src/view/crewLook";
 import { damageLook } from "../src/view/damageLook";
 import { bounds, CELL } from "../src/view/geometry";
 import { hardware, network, palette, patchColours } from "../src/view/palette";
-import { chooseSettings, expect, importSave, newGame, test } from "./helpers";
+import { chooseSettings, clickCell, expect, importSave, newGame, openGroup, pressed, test } from "./helpers";
 import { hex, near, pixelAt, screenPoint, type Rgb } from "./pixels";
 
 test.use({ look: "illustrated" });
@@ -257,6 +257,37 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   // One of the crew, in the habitat: the visitors stood where the hub's letters are.
   const inside = figures.find((f) => !f.outside && f.wears !== "civilian")!;
   await expect.poll(async () => wearing(inside, hardware.crewClothes)).toBe(false);
+});
+
+test("someone called to another room travels there, and everyone holds still while paused (#386)", async ({ page }) => {
+  await page.locator('[data-speed="0"]').click();
+  const station = createCampaign(1);
+  const [hub, habitat] = (["docking-hub", "habitat"] as const).map((type) => station.modules.find((m) => m.type === type)!.id) as [number, number];
+  await importSave(page, station);
+  await closeBriefing(page);
+  const [inside, travelling] = [() => view(page).getAttribute("data-crew").then((v) => JSON.parse(v ?? "{}") as Record<string, number>), () => view(page).getAttribute("data-travelling")];
+  await expect.poll(inside).toEqual({ [habitat]: 2 });
+  await clickCell(page, 0, 0);
+  await openGroup(page.locator("#inspector"), "Crew and air");
+  await page.getByRole("button", { name: "One more crew" }).click();
+  await expect(page.locator(".crew-control")).toContainText("1 / 2");
+  // Nobody sets off until the clock runs: they're counted in the hub, and still drawn in the habitat.
+  await expect.poll(travelling).not.toBe("0");
+  expect(await inside()).toEqual({ [habitat]: 2 });
+  const running = async (speed: number) => {
+    await page.locator(`[data-speed="${speed}"]`).click();
+    await pressed(page, speed);
+  };
+  await running(1);
+  await expect.poll(inside, { timeout: 60_000 }).toEqual({ [hub]: 1, [habitat]: 1 });
+  await running(0);
+  const still = await view(page).getAttribute("data-crew");
+  const picture = () => page.locator("#view canvas").screenshot();
+  await page.waitForTimeout(300);
+  const before = await picture();
+  await page.waitForTimeout(600);
+  expect((await picture()).equals(before)).toBe(true);
+  expect(await view(page).getAttribute("data-crew")).toBe(still);
 });
 
 test("spacecraft are closed hulls that fly in to dock and off again, and the station's own carry the mission's patch (#271)", async ({ page }) => {

@@ -1,9 +1,11 @@
-// Where each person aboard is drawn in the Illustrated look (#270, #336): one
+// Where each person aboard belongs in the Illustrated look (#270, #336): one
 // figure each, floating in their module at any angle, by the part while they
-// work a job, or tethered out along the hull on a spacewalk. Placed, never
-// walking. Pure: read from the station's crew and its job queue, with no Pixi.
-import { crewMembers, hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, rolesRun, scientistsIn, stationReadings, type CrewRole, type JobReport, type ModuleId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
+// work a job or tend a rack, or tethered out along the hull on a spacewalk.
+// How they get there is crewMotion.ts. Pure: read from the station's crew and
+// its job queue, with no Pixi.
+import { crewMembers, hardpointsOf, isSpacecraft, MODULE_TYPES, portsOf, RACKS_PER_CREW, rolesRun, scientistsIn, stationReadings, type CrewRole, type JobReport, type ModuleId, type ModuleTypeId, type PlacedModule, type Station } from "../sim";
 import { bounds, CELL, edgeFrame, MODULE_INSET, WALL, type Point, type Rect } from "./geometry";
+import { workingRacks } from "./equipmentState";
 import { airlockMarkSpot, badgeSpot, fittingsOf, hullSize, rackCentre, toGrid } from "./interior";
 
 /** How a person looks, whatever they wear: which of the skin and hair colours, and of the hair styles, and how they float. */
@@ -16,7 +18,7 @@ export interface PersonLook {
 }
 
 /** Room for one figure: its middle, the way its head points (0 is right, a quarter turn is down), and how long it is. */
-interface Place extends Point {
+export interface Place extends Point {
   heading: number;
   size: number;
   /** How far they can drift without touching anything, in grid px (#337). */
@@ -24,6 +26,10 @@ interface Place extends Point {
 }
 
 export interface CrewFigure extends Place {
+  /** Their crew record's id, in the campaign: whoever they are, wherever they go. */
+  who?: number;
+  /** Whether their hands are busy, on a job or tending a rack that's running, or they're off duty (#384). */
+  doing: "job" | "rack" | "rest";
   /** The module they're in, or are working on from outside. */
   moduleId: ModuleId;
   /** Their role's patch (general before roles run), or civilian clothes for visitors and tourists. */
@@ -43,6 +49,8 @@ export interface CrewScene {
   figures: CrewFigure[];
   /** Modules with more people than fit, and spacecraft, which are closed hulls (#271): how many are in each, as a number. */
   crowded: { moduleId: ModuleId; people: number }[];
+  /** Crew with records who aren't drawn, being aboard a spacecraft or one too many, and where they'd go out of sight. */
+  hidden: { who: number; moduleId: ModuleId; at: Place }[];
 }
 
 /** How many skin and hair colours and hair styles there are, and ways to float. */
@@ -68,7 +76,7 @@ const BODY_WIDE = 0.18;
 /** How far apart people off duty like to be, when there's room. */
 const ELBOW_ROOM = 36;
 /** How far anyone drifts, at most (#337). */
-export const DRIFT = 1.2;
+export const DRIFT = 3;
 
 /** The middles of a body's three circles: head, waist and feet. */
 export const bodyOf = ({ x, y, heading, size }: Pick<Place, "x" | "y" | "heading" | "size">): Point[] =>
@@ -142,8 +150,14 @@ function bedsIn(module: PlacedModule): Place[] {
     });
 }
 
+/** Every place in a module where someone this long has room, in grid space. */
+export function roomIn(module: PlacedModule, size: number): Place[] {
+  const [ox, oy] = [module.position.x * CELL, module.position.y * CELL];
+  return placesIn(module, size).map((p) => ({ ...p, x: p.x + ox, y: p.y + oy }));
+}
+
 /** How much room is between two people. Called for every place left each time someone takes one, so it makes nothing. */
-function between(a: Place, b: Place): number {
+export function between(a: Place, b: Place): number {
   let least = Infinity;
   const [ax, ay, bx, by] = [Math.cos(a.heading) * a.size * BODY_STEP, Math.sin(a.heading) * a.size * BODY_STEP, Math.cos(b.heading) * b.size * BODY_STEP, Math.sin(b.heading) * b.size * BODY_STEP];
   for (let i = -1; i <= 1; i++)
@@ -156,6 +170,13 @@ function between(a: Place, b: Place): number {
 /** Far enough apart that they can't touch, without measuring. */
 const apart = (a: Place, b: Place): boolean => distance(a, b) > a.size;
 
+/** How poor a place is for working at a part: how far their head is from it, and how much they'd have their back to it. */
+export function fromPart(place: Place, part: Point): number {
+  const head = bodyOf(place)[0]!;
+  const facing = Math.cos(Math.atan2(part.y - place.y, part.x - place.x) - place.heading);
+  return distance(head, part) + (1 - facing) * 14;
+}
+
 /**
  * Places for this many people in a module, or for as many as fit: those working
  * a part first and as near it as they can be, then the rest with room round
@@ -163,12 +184,11 @@ const apart = (a: Place, b: Place): boolean => distance(a, b) > a.size;
  */
 export function crewPlaces(module: PlacedModule, people: { part?: Point | undefined; lean?: number }[]): Place[] {
   if (!MODULE_TYPES[module.type].pressurised || isSpacecraft(module.type) || people.length === 0) return [];
-  const [ox, oy] = [module.position.x * CELL, module.position.y * CELL];
   const { left, top, width, height } = bounds(module);
   const middle = { x: left + width / 2, y: top + height / 2 };
   let most: Place[] = [];
   for (const size of SIZES) {
-    const free = placesIn(module, size).map((p) => ({ ...p, x: p.x + ox, y: p.y + oy }));
+    const free = roomIn(module, size);
     const settle = (choose: (spots: Place[], person: { part?: Point | undefined; lean?: number }, taken: Place[]) => Place | undefined): Place[] => {
       const taken: Place[] = [];
       const beds = bedsIn(module);
@@ -188,7 +208,7 @@ export function crewPlaces(module: PlacedModule, people: { part?: Point | undefi
         let near = ELBOW_ROOM;
         if (!part) for (const t of taken) near = Math.min(near, distance(s, t));
         const cost = part
-          ? distance(bodyOf(s)[0]!, part)
+          ? fromPart(s, part)
           : (ELBOW_ROOM - near) * 100 + distance(s, middle) + (1 - Math.cos(s.heading - lean)) * 8 - s.drift * 4;
         if (cost < least) [best, least] = [s, cost];
       }
@@ -239,35 +259,53 @@ function hatchPlace(module: PlacedModule, i: number, of: number): Place {
   return { x: f.x + f.out[0] * MODULE_INSET + f.along[0] * off, y: f.y + f.out[1] * MODULE_INSET + f.along[1] * off, heading: Math.atan2(-f.out[1], -f.out[0]), size: 20, drift: 0 };
 }
 
+/** The racks someone tends in a module now, as many as are working. */
+export const tendedRacks = (station: Station, module: PlacedModule): Point[] => workingRacks(station, module).map((slot) => rackCentre(module, slot));
+
 /** The jobs being worked, by whom: what moves crew from where they live. */
 const jobsOn = (station: Station): JobReport[] => (stationReadings(station).campaign?.jobs ?? []).filter((j) => j.state === "working");
 
-/** Everything the crew's places depend on beyond the modules' layout, cheap to work out: while it's the same, so is `crewScene`. */
-export function crewKey(station: Station): unknown[] {
-  return [
+/** Everything the crew's places depend on beyond the modules' layout, as text: while it's the same, so is `crewScene`. Asked for twice a tick, and worked out once. */
+export function crewKey(station: Station): string {
+  if (keyed?.station === station) return keyed.key;
+  const key = JSON.stringify([
     rolesRun(station),
     station.modules.map((m) => [m.crew, m.scientists ?? 0, m.visitors ?? 0]),
     // Who is where, since each keeps their own look (#336).
     station.campaign?.members.map((p) => [p.id, p.moduleId, p.role ?? null]) ?? null,
     jobsOn(station).map((j) => [j.id, j.kind, j.moduleId, j.mount ?? null, j.workersFrom]),
-  ];
+    // Racks being tended (#384).
+    station.modules.map((m) => workingRacks(station, m)),
+  ]);
+  keyed = { station, key };
+  return key;
 }
+let keyed: { station: Station; key: string } | undefined;
 
 interface Person {
   wears: CrewFigure["wears"];
   look: PersonLook;
+  who?: number;
   job?: JobReport;
 }
+
+/** What stays with someone wherever they are. */
+const own = ({ wears, look, who }: Person): Pick<CrewFigure, "wears" | "look" | "who"> => ({ wears, look, ...(who === undefined ? {} : { who }) });
 
 /**
  * Everyone aboard, as figures. Who is in a module comes from its headcount,
  * which the campaign's crew records always match (`tidyCrew`), so the sandbox,
  * which has no records, shows its crew too. In the campaign each keeps the look
- * their record gives them for as long as they're aboard (#336).
+ * their record gives them for as long as they're aboard (#336). `onJob` says who
+ * was working each job before, so that one ending never swaps the others round.
  */
-export function crewScene(station: Station): CrewScene {
+export function crewScene(station: Station, onJob: ReadonlyMap<number, readonly number[]> = new Map()): CrewScene {
   const figures: CrewFigure[] = [];
   const crowded: CrewScene["crowded"] = [];
+  const hidden: CrewScene["hidden"] = [];
+  const hide = (people: Person[], moduleId: ModuleId, at: Place): void => {
+    for (const { who } of people) if (who !== undefined) hidden.push({ who, moduleId, at });
+  };
   const modules = new Map(station.modules.map((m) => [m.id, m]));
   const roles = rolesRun(station);
   const members = crewMembers(station);
@@ -284,7 +322,7 @@ export function crewScene(station: Station): CrewScene {
           const role: CrewRole | undefined = !roles ? undefined : i < m.crew - scientists ? "engineer" : "scientist";
           const at = records.findIndex((p) => p.role === role);
           const [record] = at >= 0 ? records.splice(at, 1) : [];
-          return { wears: role ?? "general", look: record ? personLook(seed, record.id) : personLook(m.id, i) };
+          return { wears: role ?? "general", look: record ? personLook(seed, record.id) : personLook(m.id, i), ...(record ? { who: record.id } : {}) };
         }),
       ];
     }),
@@ -292,13 +330,23 @@ export function crewScene(station: Station): CrewScene {
 
   // Crew on jobs leave their module for the job's.
   const workers = new Map<ModuleId, Person[]>();
+  /** Takes someone from a module for a job: whoever was on it already, or else the first who isn't on another. */
+  const busy = new Set([...onJob].flatMap(([id, who]) => (jobsOn(station).some((j) => j.id === id) ? who : [])));
+  const take = (from: ModuleId, jobId: number): Person | undefined => {
+    const people = free.get(from) ?? [];
+    const was = people.findIndex((p) => p.who !== undefined && onJob.get(jobId)?.includes(p.who));
+    // The queue takes engineers first, so whoever stands in must be as good.
+    const spare = people.findIndex((p) => p.who === undefined || !busy.has(p.who));
+    const at = was >= 0 ? was : spare >= 0 && people[spare]!.wears === people[0]!.wears ? spare : 0;
+    return people.splice(at, 1)[0];
+  };
   for (const job of jobsOn(station)) {
     const site = modules.get(job.moduleId);
     if (!site) continue;
     job.workersFrom.forEach((from, i) => {
-      const person = free.get(from)?.shift();
+      const person = take(from, job.id);
       if (!person) return;
-      if (job.spacewalk) figures.push({ moduleId: site.id, wears: person.wears, look: person.look, jobId: job.id, outside: true, striped: i % 2 === 0, ...spacewalkPlace(station, site, job, i) });
+      if (job.spacewalk) figures.push({ ...own(person), moduleId: site.id, jobId: job.id, doing: "job", outside: true, striped: i % 2 === 0, ...spacewalkPlace(station, site, job, i) });
       else workers.set(site.id, [...(workers.get(site.id) ?? []), { ...person, job }]);
     });
   }
@@ -307,29 +355,50 @@ export function crewScene(station: Station): CrewScene {
     const visitors = Array.from({ length: m.visitors ?? 0 }, (_, i): Person => ({ wears: "civilian", look: personLook(m.id + 1000, i) }));
     const working = workers.get(m.id) ?? [];
     if (isSpacecraft(m.type)) {
-      working.forEach(({ wears, look, job }, i) => figures.push({ moduleId: m.id, wears, look, ...(job ? { jobId: job.id } : {}), outside: false, ...hatchPlace(m, i, working.length) }));
+      working.forEach((p, i) => figures.push({ ...own(p), moduleId: m.id, ...(p.job ? { jobId: p.job.id } : {}), doing: "job", outside: false, ...hatchPlace(m, i, working.length) }));
+      hide(free.get(m.id) ?? [], m.id, hatchPlace(m, 0, 1));
       const aboard = (free.get(m.id) ?? []).length + visitors.length;
       if (aboard > 0) crowded.push({ moduleId: m.id, people: aboard });
       continue;
     }
-    const people = [...working, ...(free.get(m.id) ?? []), ...visitors];
-    const spots = crewPlaces(m, people.map((p, i) => ({ part: p.job ? partOf(m, p.job) : undefined, lean: ((m.id * 5 + i * 7) % 12) * (Math.PI / 6) })));
+    const racks = tendedRacks(station, m);
+    // Those tending racks, two each: scientists first, as they count for more.
+    const off = [...(free.get(m.id) ?? [])].sort((a, b) => Number(b.wears === "scientist") - Number(a.wears === "scientist"));
+    const tending = off.splice(0, Math.ceil(racks.length / RACKS_PER_CREW));
+    const people: (Person & { doing: CrewFigure["doing"]; part?: Point })[] = [
+      ...working.map((p) => ({ ...p, doing: "job" as const, part: partOf(m, p.job!) })),
+      ...tending.map((p, i) => ({ ...p, doing: "rack" as const, part: racks[i * RACKS_PER_CREW]! })),
+      ...[...off, ...visitors].map((p) => ({ ...p, doing: "rest" as const })),
+    ];
+    const spots = crewPlaces(m, people.map((p, i) => ({ part: p.part, lean: ((m.id * 5 + i * 7) % 12) * (Math.PI / 6) })));
     spots.forEach((spot, i) => {
-      const { wears, look, job } = people[i]!;
-      figures.push({ moduleId: m.id, wears, look, ...(job ? { jobId: job.id } : {}), outside: false, ...spot });
+      const p = people[i]!;
+      figures.push({ ...own(p), moduleId: m.id, ...(p.job ? { jobId: p.job.id } : {}), doing: p.doing, outside: false, ...spot });
     });
-    if (spots.length < people.length) crowded.push({ moduleId: m.id, people: people.length });
+    if (spots.length < people.length) {
+      crowded.push({ moduleId: m.id, people: people.length });
+      const { left, top, width, height } = bounds(m);
+      hide(people.slice(spots.length), m.id, { x: left + width / 2, y: top + height / 2, heading: 0, size: SIZES[SIZES.length - 1]!, drift: 0 });
+    }
   }
-  return { figures, crowded };
+  return { figures, crowded, hidden };
+}
+
+let crowds: { key: string; crowded: CrewScene["crowded"] } | undefined;
+/** The modules with more people than are shown, and how many are in each. Worked out again only when who is where changes. */
+export function crowdedModules(station: Station): CrewScene["crowded"] {
+  const key = JSON.stringify([station.modules.map((m) => [m.id, m.type, m.rotation, m.position.x, m.position.y, m.formerPorts ?? null, m.slots]), crewKey(station)]);
+  if (crowds?.key !== key) crowds = { key, crowded: crewScene(station).crowded };
+  return crowds.crowded;
 }
 
 /**
  * How far a figure has drifted at this moment (#337): `clock` is real time in
  * tenths of a second, stopped while the game is paused. Slight and slow, each
- * in their own time, and never further than there's room for them.
+ * in their own time, and never further than there's room for them, whichever end of them you look at.
  */
 export function driftAt({ drift, x, y }: Pick<CrewFigure, "drift" | "x" | "y">, clock: number, still: boolean): { x: number; y: number; turn: number } {
   if (still || drift <= 0) return { x: 0, y: 0, turn: 0 };
   const own = x * 0.37 + y * 0.61;
-  return { x: Math.sin(clock * 0.07 + own) * drift * 0.45, y: Math.cos(clock * 0.053 + own * 1.7) * drift * 0.45, turn: Math.sin(clock * 0.041 + own * 2.3) * drift * 0.025 };
+  return { x: Math.sin(clock * 0.07 + own) * drift * 0.42, y: Math.cos(clock * 0.053 + own * 1.7) * drift * 0.42, turn: Math.sin(clock * 0.041 + own * 2.3) * drift * 0.045 };
 }

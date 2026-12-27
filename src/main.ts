@@ -65,6 +65,7 @@ import { bindSettings } from "./ui/settingsScreen";
 import { bindPauseScreens } from "./ui/pauseScreens";
 import { kindWords } from "./ui/gameWords";
 import { backdropOf } from "./view/backdrop";
+import { createCrewMotion } from "./view/crewMotion";
 import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
 import type { EquipmentState } from "./view/equipmentLook";
@@ -316,6 +317,8 @@ function run(command: Command): boolean {
   if (result.ok) {
     station = result.station;
     sim.adopt(station);
+    // What's undone was never seen to happen: nobody travels back, and nothing flies off.
+    if (command.type === "undo") lastShown = null;
     const lost = result.displaced.map(
       (d) => `${EQUIPMENT_TYPES[d.equipment].name.toLowerCase()} on the ${MODULE_TYPES[moduleById(d.moduleId)?.type ?? "core-node"].name.toLowerCase()}`,
     );
@@ -562,6 +565,9 @@ interface MapView {
   paint(): void;
 }
 
+/** While only the crew move, the station is drawn this far apart at most, about 30 times a second: they're slow, and every drawing costs the whole view (#384). */
+const CREW_FRAME_MS = 30;
+
 function createMapView(app: Application, backdrop: BackdropView, origin: () => { x: number; y: number }): MapView {
   /** Something in the scene has changed since it was last drawn. */
   let sceneChanged = true;
@@ -615,6 +621,10 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     if (damageFor?.station !== station || damageFor.speed !== speed) damageFor = { station, speed, now: damageNow(station, speed) };
     return damageFor.now;
   };
+  /** The crew, wherever they've got to (#384): the same people whatever is drawn again under them. */
+  const crew = createCrewMotion();
+  /** How many of them are on the screen. */
+  let crewSeen = 0;
   /** What flames and mist move by: tenths of a second the clock has run, at any speed, so they never race or strobe. */
   let flameClock = 0;
   let flameAt = 0;
@@ -636,9 +646,25 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     // Between ticks, how much of the next has gone by, so what flies in moves smoothly; none while the clock is stopped.
     const part = document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed());
     const now = performance.now();
-    if (time.speed() > 0) flameClock += Math.min(250, now - flameAt) / 100;
+    const passed = time.speed() > 0 ? Math.min(250, now - flameAt) : 0;
+    flameClock += passed / 100;
     flameAt = now;
     const steady = reducedMotion();
+    if (drawn?.illustrated) {
+      crew.follow(station, steady);
+      crew.pass(passed / 1000, time.speed(), steady);
+      const bodies = crew.bodies(steady);
+      crewSeen = drawn.drawing.showCrew(bodies);
+      fading?.from.drawing.showCrew(bodies);
+      // For tests: who has got where, and how many are on their way.
+      const { inside, travelling } = crew.whereabouts();
+      view.dataset.crew = JSON.stringify(inside);
+      view.dataset.travelling = String(travelling);
+    } else {
+      // Nobody was watching: they're where they belong when they're next seen.
+      crew.settle();
+      crewSeen = 0;
+    }
     drawn?.drawing.animate({
       redPulse: anyRed(station) && !steady ? (now % 1400) / 1400 : undefined,
       pulse: spacecraftWaiting() ? (steady ? STEADY_RING : (now % 1200) / 1200) : undefined,
@@ -789,6 +815,7 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     // What has undocked since the last look flies off, in the Illustrated look.
     if (illustrated && lastShown) departures.watch(lastShown, station, performance.now());
     else departures.clear();
+    if (!lastShown) crew.settle();
     lastShown = station;
     showBackdrop(illustrated, width, height, o);
     // For tests and tools: where grid (0, 0) is on screen, and the zoom.
@@ -821,7 +848,7 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     animate: animateView,
     // Free docking ports and red modules pulse, looks crossfade, and spacecraft, flames and strikes move with the clock.
     moving: () =>
-      ((spacecraftWaiting() || anyRed(station)) && !reducedMotion()) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (drawn?.illustrated === true && damageShown().strike !== undefined))),
+      ((spacecraftWaiting() || anyRed(station)) && !reducedMotion()) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (crewSeen > 0 && performance.now() - flameAt >= CREW_FRAME_MS && crew.moving(reducedMotion())) || (drawn?.illustrated === true && damageShown().strike !== undefined))),
     paint: () => {
       if (sceneChanged) app.render();
       sceneChanged = false;
