@@ -9,14 +9,14 @@
 // Camera mode on the 100-module station while the camera and what's round it move (#349); `npm run bench:fps -- camera`.
 // The Title screen, how soon it can be used and how it runs (#363); `npm run bench:fps -- title`.
 // Sound, part by part on the 100-module station (#378); `npm run bench:fps -- sound`.
-// Crew moving about (#384) on a quiet station, where nothing else moves, and on the 100-module one; `npm run bench:fps -- crew`.
+// Crew moving about (#384) on a quiet station, where nothing else moves, and on the 100-module one, and a spacewalk (#387); `npm run bench:fps -- crew`.
 // Without a window Chromium draws in software: add `--window` to open one and measure
 // the computer's graphics card. Leave the window in front while it runs.
 import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { chromium, type Browser, type Page } from "@playwright/test";
 import { newGame } from "../e2e/screens";
-import { readyMadeStation, saveStation } from "../src/sim";
+import { applyCommand, createCampaign, readyMadeStation, saveStation, type Station } from "../src/sim";
 import { PARTS } from "../src/view/leaveOut";
 import { BENCH_STATIONS, fixturePath, loadFixture } from "./stations";
 
@@ -248,12 +248,25 @@ async function measureNear(browser: Browser, named: string[]): Promise<void> {
   for (const [name, lines] of results) for (const line of lines) console.log(`  ${name.padEnd(22)} ${line}`);
 }
 
+/** A new campaign with a pair out fitting an antenna, a second from done. */
+function spacewalkEnding(): Station {
+  const start = createCampaign(1);
+  const c = start.campaign!;
+  const stocked = { ...start, campaign: { ...c, cargo: { ...c.cargo, equipment: { ...c.cargo.equipment, antenna: 1 } } } };
+  const habitat = start.modules.find((m) => m.type === "habitat")!.id;
+  const queued = applyCommand(stocked, { type: "queue-install", moduleId: habitat, mount: { kind: "hardpoint", index: 1 }, equipment: "antenna" });
+  if (!queued.ok) throw new Error(queued.message);
+  const after = queued.station.campaign!;
+  return { ...queued.station, campaign: { ...after, jobs: after.jobs.map((j) => ({ ...j, progress: j.duration - 10 })) } };
+}
+
 /**
  * What the crew moving about costs (#384): the ready-made station, where all four are on the screen and nothing else
  * moves, and the 100-module one. Each twice, the second time in reverse, as a laptop slows as it warms up. To compare
- * with before, run this file on a checkout from before them.
+ * with before, run this file on a checkout from before them. The spacewalk (#387) is a pair on their way back in along
+ * the hull; `-- crew spacewalk` runs just that.
  */
-async function measureCrew(browser: Browser): Promise<void> {
+async function measureCrew(browser: Browser, named: string[]): Promise<void> {
   const big = readFileSync(fixturePath(BENCH_STATIONS.find((s) => s.name === "sandbox 100")!.file));
   const quiet = Buffer.from(saveStation(readyMadeStation()));
   const pass = [
@@ -261,7 +274,8 @@ async function measureCrew(browser: Browser): Promise<void> {
     { name: "ready-made, 10x", buffer: quiet, zoom: 1, speed: 10 },
     { name: "100 modules, 1x", buffer: big, zoom: 1.5, speed: 1 },
     { name: "100 modules, 10x", buffer: big, zoom: 1.5, speed: 10 },
-  ];
+    { name: "spacewalk, 1x", buffer: Buffer.from(saveStation(spacewalkEnding())), zoom: 1, speed: 1 },
+  ].filter(({ name }) => named.length === 0 || named.some((n) => name.includes(n)));
   for (const { name, buffer, zoom, speed } of [...pass, ...[...pass].reverse()]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     // vite-node's compiler names functions with a helper the page doesn't have.
@@ -601,7 +615,7 @@ try {
   if (only.length === 0 || only.includes("title")) await measureTitle(browser);
   if (only.includes("sound")) await measureSound(browser);
   if (only.includes("camera")) await measureCamera(browser);
-  if (only[0] === "crew") await measureCrew(browser);
+  if (only[0] === "crew") await measureCrew(browser, only.slice(1));
   // Asked for by name only: it takes several minutes, and answers one question.
   if (only.includes("near")) await measureNear(browser, only.filter((a) => a !== "near"));
   await browser.close();
