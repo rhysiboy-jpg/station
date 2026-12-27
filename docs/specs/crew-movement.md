@@ -1,6 +1,6 @@
 # Crew movement
 
-_Status: #384 to #390 and #395 built and checked as a whole, with only the laptop's drawing speed (#391) still to measure ([issue #383](https://github.com/rhysiboy-jpg/station/issues/383)). From the crew movement design session (2026-12-27). Vocabulary follows GLOSSARY.md._
+_Status: #384 to #391 and #395 built and checked as a whole ([issue #383](https://github.com/rhysiboy-jpg/station/issues/383)). From the crew movement design session (2026-12-27). Vocabulary follows GLOSSARY.md._
 
 ## Problem Statement
 

@@ -453,3 +453,17 @@ Slowed down, the Illustrated look ran at 42, 37 and 42 fps after, where #341's r
 What's in the sound hardly matters: the cost is the browser handing it over 100 times a second. The game now asks for 0.05 seconds at a time. The differences are small beside how much one measurement varies, so this is the likeliest reading, not proof.
 
 An earlier run that evening (5f676fc) turned sound off and on in turn within one game, and measured 1.5 seconds after each change: 55, 50 and 50 fps with sound at far, middle and near against 59, 57 and 58 without. That includes sound starting up and the tense music being fetched and unpacked. So turning sound on, or a change of music, can cost a few frames for a moment; how much of each wasn't separated.
+
+## #391: the crew, moving
+
+**The game runs at the same frame rate as before the crew moved. At 1× it does more work for it, because something now always moves.** The same laptop, 27 December 2026, battery 100 to 98%: `npm run bench:fps -- crew --window` before any of the crew work (634d31d, with this `fps.ts`) and after all of it (192f9a7), in the order before, after, after, before, with the browser in front throughout. Averages of four measurements each, before → after:
+
+| | fps | Drawn a second | Page script, ms a second | The card, ms a second |
+|---|---|---|---|---|
+| Ready-made station, 1× | 60 → 60 | 10 → 32 | 93 → 170 | 44 → 104 |
+| Ready-made station, 10× | 60 → 60 | 60 → 60 | 304 → 348 | 212 → 217 |
+| 100 modules, 1× | 60 → 60 | 10 → 32 | 184 → 301 | 96 → 217 |
+| 100 modules, 10× | 54 → 55 | 54 → 55 | 571 → 651 | 518 → 515 |
+| Spacewalk, 1× | 60 → 60 | 10 → 31 | 83 → 136 | 32 → 66 |
+
+A quiet station at 1× used to be drawn only as each tick ran, 10 times a second; crew are drawn up to about 30 (`CREW_FRAME_MS`). That's still about half of what 10× asks of the card. At 10×, already drawn every frame, the card does the same as before and the page's script about 14% more. What it does to battery life wasn't measured: 2% over all four runs is too little to tell.
