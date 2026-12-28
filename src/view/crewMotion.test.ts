@@ -123,8 +123,9 @@ describe("crew, about their room (#385)", () => {
         }
       });
       expect(glides).toBeGreaterThan(0);
-      // Most of them get about in a minute.
-      expect([...trail.values()].filter((t) => t.size > 3).length).toBeGreaterThan(trail.size / 2);
+      // Most of those with somewhere to go get about in a minute: a room of one cell has nowhere (#391).
+      const roomy = motion.bodies(false).filter((b) => station.modules.some((m) => MODULE_TYPES[m.type].width * MODULE_TYPES[m.type].height > 1 && b.x > bounds(m).left && b.x < bounds(m).left + bounds(m).width && b.y > bounds(m).top && b.y < bounds(m).top + bounds(m).height));
+      expect(roomy.filter((b) => trail.get(b.id)!.size > 3).length).toBeGreaterThan(roomy.length / 2);
     }
   });
 
