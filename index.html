@@ -243,36 +243,25 @@
       <section class="screen full-screen" data-screen="new game" role="dialog" aria-modal="true" aria-labelledby="new-game-title" hidden>
         <form class="screen-form" id="new-game-form">
           <header>
-            <ol class="steps"><li aria-current="step">1 Game</li><li>2 Difficulty</li><li>3 Mission</li></ol>
+            <p class="step">Step 1 of 3</p>
             <h1 id="new-game-title">New game</h1>
           </header>
-          <fieldset class="choices two">
+          <fieldset class="picture-choices">
             <legend class="unseen">Kind of game</legend>
-            <div class="card choice picture-card">
+            <label class="picture-choice choice">
               <input type="radio" name="mode" value="campaign" aria-labelledby="mode-campaign" aria-describedby="mode-campaign-words" />
               <canvas class="card-picture" id="picture-campaign" aria-hidden="true"></canvas>
-              <div class="card-body">
-                <span class="mark" aria-hidden="true">Chosen</span>
-                <h2 id="mode-campaign">Campaign</h2>
-                <div id="mode-campaign-words">
-                  <p>Grow one station, chapter by chapter, until it can support itself.</p>
-                  <p class="note">Every part is paid for, launched and installed. Mission control guides you through each chapter.</p>
-                </div>
-              </div>
-            </div>
-            <div class="card choice picture-card">
+              <span class="big" id="mode-campaign">Campaign</span>
+              <span id="mode-campaign-words" hidden>Start with a small station and build it up over six chapters. You pay for each part, launch it and have your crew fit it.</span>
+            </label>
+            <label class="picture-choice choice">
               <input type="radio" name="mode" value="sandbox" aria-labelledby="mode-sandbox" aria-describedby="mode-sandbox-words" />
               <canvas class="card-picture" id="picture-sandbox" aria-hidden="true"></canvas>
-              <div class="card-body">
-                <span class="mark" aria-hidden="true">Chosen</span>
-                <h2 id="mode-sandbox">Sandbox</h2>
-                <div id="mode-sandbox-words">
-                  <p>Build freely: parts are free and instant.</p>
-                  <p class="note">No money and no launches. Try the challenges when you want a puzzle.</p>
-                </div>
-              </div>
-            </div>
+              <span class="big" id="mode-sandbox">Sandbox</span>
+              <span id="mode-sandbox-words" hidden>Every part is free and ready at once. There are challenges to try if you want a puzzle.</span>
+            </label>
           </fieldset>
+          <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <div class="screen-foot">
             <button type="button" class="screen-button" data-back>Back</button>
             <button type="submit" class="screen-button primary">Next</button>
@@ -282,13 +271,14 @@
       <section class="screen full-screen" data-screen="difficulty" role="dialog" aria-modal="true" aria-labelledby="difficulty-title" hidden>
         <form class="screen-form" id="difficulty-form">
           <header>
-            <ol class="steps"><li>1 Game</li><li aria-current="step">2 Difficulty</li><li>3 Mission</li></ol>
-            <h1 id="difficulty-title">How hard should it be?</h1>
+            <p class="step">Step 2 of 3</p>
+            <h1 id="difficulty-title">Difficulty</h1>
           </header>
-          <div class="screen-body">
+          <div class="screen-body two-columns">
             <fieldset class="choices" id="difficulty-choices"></fieldset>
-            <fieldset class="choices two" id="orbit-choices"></fieldset>
+            <fieldset class="choices" id="orbit-choices"></fieldset>
           </div>
+          <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <div class="screen-foot">
             <button type="button" class="screen-button" data-back>Back</button>
             <button type="submit" class="screen-button primary">Next</button>
@@ -298,7 +288,7 @@
       <section class="screen full-screen" data-screen="mission" role="dialog" aria-modal="true" aria-labelledby="mission-title" hidden>
         <form class="screen-form" id="mission-form">
           <header>
-            <ol class="steps"><li>1 Game</li><li>2 Difficulty</li><li aria-current="step">3 Mission</li></ol>
+            <p class="step">Step 3 of 3</p>
             <h1 id="mission-title">Name your mission</h1>
             <p class="note" id="mission-game"></p>
           </header>
@@ -347,20 +337,26 @@
             </div>
           </header>
           <nav class="menu" aria-label="Pause menu" data-menu>
-            <button type="button" class="menu-item" data-back data-first>Resume</button>
-            <button type="button" class="menu-item" id="open-camera" title="Your station in 3D, for taking pictures. Nothing you change there affects the game.">Camera mode</button>
-            <button type="button" class="menu-item" data-open="this game"><span>This game<small id="this-game-holds"></small></span></button>
-            <button type="button" class="menu-item" data-open="settings">Settings</button>
-            <button type="button" class="menu-item" id="quit">Save and quit to title</button>
+            <button type="button" class="menu-item" data-back data-first aria-describedby="resume-what">Resume</button>
+            <button type="button" class="menu-item" id="open-camera" aria-describedby="open-camera-what">Camera mode</button>
+            <button type="button" class="menu-item" data-open="this game" aria-describedby="this-game-holds">This game</button>
+            <button type="button" class="menu-item" data-open="settings" aria-describedby="settings-what">Settings</button>
+            <button type="button" class="menu-item" id="quit" aria-describedby="quit-what">Save and quit to title</button>
+            <span id="resume-what" hidden>Go back to your station.</span>
+            <span id="open-camera-what" hidden>Take pictures of your station in 3D. The game stays paused.</span>
+            <span id="this-game-holds" hidden></span>
+            <span id="settings-what" hidden>Change the display, sound, hints and text size.</span>
+            <span id="quit-what" hidden>Your game is saved before you leave.</span>
           </nav>
+          <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <p class="menu-keys"><kbd>Esc</kbd> Resume <span id="save-state"></span></p>
         </div>
       </section>
       <section class="screen full-screen" data-screen="this game" role="dialog" aria-modal="true" aria-labelledby="this-game-title" hidden>
         <div class="screen-form">
           <h1 id="this-game-title">This game</h1>
-          <div class="screen-body settings-groups">
-            <section class="card settings-group" role="group" aria-labelledby="this-game-name">
+          <div class="screen-body two-columns">
+            <section class="settings-group" role="group" aria-labelledby="this-game-name">
               <div class="game-line" id="this-game">
                 <div class="patch" data-patch></div>
                 <div>
@@ -369,26 +365,28 @@
                 </div>
               </div>
               <div class="button-row">
-                <button type="button" class="screen-button small" id="edit-patch" data-first>Change name and patch…</button>
+                <button type="button" class="screen-button small" id="edit-patch" data-first aria-describedby="edit-patch-what">Change name and patch…</button>
                 <button type="button" class="screen-button small" id="export-station" aria-describedby="export-note">Export</button>
               </div>
               <p class="note" id="export-note"></p>
+              <span id="edit-patch-what" hidden>Rename your mission and design its patch.</span>
             </section>
-            <section class="card settings-group campaign-only" role="group" aria-labelledby="earlier-title">
+            <section class="settings-group campaign-only" role="group" aria-labelledby="earlier-title">
               <h2 id="earlier-title">Earlier points</h2>
               <p class="note" id="earlier-note"></p>
               <div class="start-from" id="earlier-points"></div>
             </section>
-            <section class="card settings-group sandbox-only" role="group" aria-labelledby="this-sandbox">
+            <section class="settings-group sandbox-only" role="group" aria-labelledby="this-sandbox">
               <h2 id="this-sandbox">Sandbox</h2>
               <div id="this-difficulty"></div>
               <div class="setting-row">
                 <h3>First-play tour</h3>
-                <button type="button" class="screen-button small" id="restart-tour">Restart the tour</button>
-                <p class="note">Five minutes of guided building, from the first solar panel to a full orbit.</p>
+                <button type="button" class="screen-button small" id="restart-tour" aria-describedby="restart-tour-what">Restart the tour</button>
+                <span id="restart-tour-what" hidden>Five minutes of guided building, from the first solar panel to a full orbit.</span>
               </div>
             </section>
           </div>
+          <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <div class="screen-foot">
             <button type="button" class="screen-button" data-back>Back</button>
           </div>
@@ -397,7 +395,8 @@
       <section class="screen full-screen" data-screen="settings" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
         <div class="screen-form">
           <h1 id="settings-title">Settings</h1>
-          <div class="screen-body settings-groups" id="settings-groups"></div>
+          <div class="screen-body two-columns" id="settings-groups"></div>
+          <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <div class="screen-foot">
             <button type="button" class="screen-button" data-back>Back</button>
           </div>

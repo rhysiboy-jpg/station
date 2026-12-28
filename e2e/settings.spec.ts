@@ -13,7 +13,7 @@ test("every setting applies at once, and is kept for every game", async ({ page 
   for (const [group, settings] of [["Display", 3], ["Play", 2], ["Accessibility", 2]] as const) {
     await expect(screen.getByRole("group", { name: group, exact: true }).getByRole("radiogroup")).toHaveCount(settings);
   }
-  await expect(screen.getByRole("radiogroup", { name: "Look" })).toHaveAccessibleDescription(/^Illustrated: Earth behind the station/);
+  await expect(setting(page, "Look", "Illustrated")).toHaveAccessibleDescription("Shows your station above Earth. The grid appears while you build.");
   await page.keyboard.press("Escape");
   await expect(title(page).getByRole("button", { name: "Settings" })).toBeFocused();
 

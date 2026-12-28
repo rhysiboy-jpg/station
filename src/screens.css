@@ -15,6 +15,9 @@
   --card: rgba(9, 20, 36, 0.9);
   --card-line: #34557f;
   --button-line: #5d7ba3;
+  /* Behind what's chosen in a list, and what's pointed at. */
+  --picked: rgba(127, 212, 255, 0.2);
+  --pointed: rgba(127, 212, 255, 0.11);
   /* The space down each side of a screen. */
   --side: clamp(1.5rem, 5vw, 4.5rem);
 }
@@ -68,7 +71,7 @@
 }
 .menu-item small { display: block; }
 .menu-item .patch { flex: none; width: 3.5rem; height: 3.5rem; }
-.menu-item.chosen { border-left-color: var(--chosen); background: linear-gradient(90deg, rgba(127, 212, 255, 0.26), rgba(127, 212, 255, 0.05)); color: #fff; }
+.menu-item.chosen { border-left-color: var(--chosen); background: var(--picked); color: #fff; }
 .menu-item.chosen small { color: #dbe8fb; }
 .menu-item:focus-visible { outline: none; }
 
@@ -83,9 +86,9 @@
 
 /* A screen of its own: the station shows only faintly behind it. Its title and its buttons stay put; what's between them scrolls. */
 .full-screen { background: linear-gradient(90deg, rgba(4, 10, 20, 0.95), rgba(4, 10, 20, 0.88)); }
-.screen-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(0.75rem, 2.5vh, 2rem); box-sizing: border-box; height: 100%; min-height: 24rem; padding: clamp(1rem, 5.5vh, 3.25rem) var(--side) clamp(1rem, 4vh, 2.75rem); }
+.screen-form { display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: clamp(0.75rem, 2.5vh, 2rem); box-sizing: border-box; height: 100%; min-height: 24rem; padding: clamp(1rem, 5.5vh, 3.25rem) var(--side) clamp(1rem, 4vh, 2.75rem); }
 :where(.screen) fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
-.screen-button { padding: 0.5rem 1.5rem; border: 1px solid var(--button-line); border-radius: 6px; background: rgba(9, 20, 36, 0.85); font: 600 1.125rem/1.4 var(--lettering); }
+.screen-button { padding: 0.5rem 1.5rem; border: 1px solid var(--button-line); background: rgba(9, 20, 36, 0.85); font: 600 1.125rem/1.4 var(--lettering); }
 .screen-button:hover:not(:disabled) { border-color: var(--accent); }
 .screen-button:disabled { opacity: 0.45; cursor: default; }
 .screen-button.primary { border-color: var(--chosen); background: var(--chosen); color: #14202f; }
@@ -98,56 +101,59 @@
 
 /* A choice: a radio button drawn as a card, a row or a small button. The chosen one has a thicker border, or a bar, as well as its colour. */
 .choice { position: relative; cursor: pointer; }
-.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; z-index: 1; }
 .choice:has(input:disabled) { opacity: 0.5; cursor: default; }
+/* So that what holds it hears the pointer: a disabled input says nothing. */
+.choice input:disabled { pointer-events: none; }
 .choice:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
-.card { border: 1px solid var(--card-line); border-radius: 10px; background: var(--card); }
+.card { border: 1px solid var(--card-line); background: var(--card); }
 .card.choice:hover { border-color: var(--accent); }
 .card.choice:has(input:checked), .pick:has(input:checked) { border-color: var(--chosen); box-shadow: inset 0 0 0 1px var(--chosen); }
 .row { display: block; padding: 0.4rem 1rem; border-left: 4px solid transparent; font-weight: 600; font-size: 1.0625rem; }
-.row:has(input:checked) { border-left-color: var(--chosen); background: linear-gradient(90deg, rgba(127, 212, 255, 0.26), rgba(127, 212, 255, 0.05)); color: #fff; }
+.row:has(input:checked) { border-left-color: var(--chosen); background: var(--picked); color: #fff; }
 .picks { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; padding-left: 1.25rem; font-size: 1rem; color: var(--quiet); }
 .picks > span { margin-right: 0.25rem; }
-.pick { padding: 0.15rem 0.7rem; border: 1px solid var(--button-line); border-radius: 6px; font-weight: 600; color: #dbe8fb; }
+.pick { padding: 0.15rem 0.7rem; border: 1px solid var(--button-line); font-weight: 600; color: #dbe8fb; }
 .pick:hover { border-color: var(--accent); }
-.pick:has(input:checked) { color: var(--chosen); }
+.pick:has(input:checked) { background: var(--chosen); color: #14202f; }
 
-/* A choice's card, in full: a tick and "Chosen", or a padlock, in its corner. */
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: clamp(0.75rem, 1.6vw, 1.75rem); align-content: start; }
+/* A choice in a list of a few: its name, large, and what must be seen before choosing it. */
+.choices { max-width: 28rem; }
 .choices[hidden] { display: none; }
-.choices > legend:not(.unseen) { margin-bottom: 0.35rem; padding: 0; font: 600 1.25rem/1.3 var(--lettering); }
-.choices .card { display: flex; flex-direction: column; overflow: hidden; }
-.choices .card-body { flex: 1; align-content: start; gap: 0.35rem; padding: clamp(0.6rem, 2vh, 1.25rem) clamp(0.9rem, 1.6vw, 1.5rem) clamp(0.75rem, 2.5vh, 1.5rem); }
-.choices .card-body h2 { padding-right: 6rem; }
-.choices p, .choices ul { margin: 0; font-size: 0.9375rem; }
-.choices p + p { margin-top: 0.5rem; }
-.choices ul { padding-left: 1rem; }
-.choices .card:has(input:disabled) { opacity: 1; }
-.choices .card:has(input:disabled) h2 { color: var(--quiet); }
-.mark { display: none; position: absolute; right: clamp(0.9rem, 1.6vw, 1.5rem); align-items: center; gap: 0.45rem; margin-top: 0.2rem; font-weight: 600; color: var(--chosen); }
-.card:has(input:checked) .mark, .mark.locked { display: flex; }
-.mark:not(.locked)::before { content: ""; width: 0.3em; height: 0.65em; margin-top: -0.2em; border: solid; border-width: 0 0.15em 0.15em 0; transform: rotate(45deg); }
-.mark.locked { color: var(--quiet); }
-.mark svg { width: 0.75rem; fill: none; stroke: currentColor; stroke-width: 1.6; }
-.mark svg rect { fill: currentColor; stroke: none; }
+.screen legend:not(.unseen), .settings-group h2 { margin: 0 0 0.15rem; padding: 0; font: 600 1.25rem/1.3 var(--lettering); }
+.big { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; padding: 0.45rem 0.9rem; border-left: 5px solid transparent; font: 600 1.375rem/1.35 var(--lettering); }
+:is(.big, .picture-choice):has(input:disabled) { opacity: 1; color: var(--quiet); }
+.big small { color: var(--chosen); }
+.big:has(input:disabled) small { color: var(--quiet); }
+.big.choice:hover, .picture-choice:hover .big { background: var(--pointed); }
+.big:has(input:checked), .picture-choice:has(input:checked) .big { border-left-color: var(--chosen); background: var(--picked); color: #fff; }
 
-/* New game (#358): three steps, the one showing underlined. */
-.steps { display: flex; flex-wrap: wrap; margin: 0 0 0.25rem; padding: 0; list-style: none; font-weight: 600; color: var(--quiet); }
-.steps li + li::before { content: "›"; display: inline-block; margin: 0 0.7em; color: var(--quiet); }
-.steps [aria-current] { color: var(--chosen); text-decoration: underline 2px; text-underline-offset: 0.3em; }
-.steps [aria-current]::before { text-decoration: none; }
+/* What the option pointed at does (#398): always in the same place and always as tall, so nothing moves. */
+.does { box-sizing: border-box; min-height: 7.1rem; padding-top: 0.6rem; border-top: 1px solid var(--button-line); }
+.does strong { display: block; min-height: 1.4em; font-weight: 600; color: var(--chosen); }
+.does p { max-width: 74ch; margin: 0.1rem 0 0; font-size: 1.0625rem; line-height: 1.45; }
+.pause-card .does { min-height: 4.4rem; margin-top: 0.9rem; }
+.pause-card .does strong { display: none; }
+/* Everything said here fits in two lines. */
+:is([data-screen="settings"], [data-screen="this game"]) .does { min-height: 5.6rem; }
+
+/* New game (#358), in three steps. */
+.step { margin: 0; color: var(--quiet); }
+.picture-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.75rem, 1.6vw, 1.75rem); align-content: start; min-height: 0; max-width: 62rem; padding: 6px; margin: -6px; }
+.picture-choice .card-picture { height: clamp(7rem, 36vh, 26rem); opacity: 0.72; }
+.picture-choice:is(:hover, :has(input:checked)) .card-picture { opacity: 1; }
 .screen-body { display: grid; align-content: start; gap: clamp(0.6rem, 2vh, 1.75rem); min-height: 0; overflow-y: auto; }
 /* What scrolls would cut off the ring round a chosen card. */
-.screen-form > .choices, .screen-body { padding: 6px; margin: -6px; }
-.screen-form > .choices { min-height: 0; max-width: 72rem; overflow-y: auto; }
-.picture-card .card-picture { flex: 0 1 auto; height: clamp(8rem, 40vh, 26rem); }
+.screen-body { padding: 6px; margin: -6px; }
+.two-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(0.3rem, 2vh, 1.4rem) clamp(2rem, 6vw, 6rem); max-width: 76rem; }
+@media (max-width: 47rem) { .two-columns { grid-template-columns: minmax(0, 1fr); } }
 
 /* Designing a mission's name and patch (#296), in a step of its own or in a dialog. */
 .patch-designer { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); gap: 1.25rem; align-items: center; }
 .patch-preview { display: grid; gap: 0.75rem; }
 .patch-choices { display: grid; gap: 0.5rem; }
 .field { display: grid; grid-template-columns: 8.5rem minmax(0, 1fr); align-items: center; gap: 0.75rem; }
-.field input, .field select { width: 100%; box-sizing: border-box; padding: 0.3rem 0.6rem; border: 1px solid var(--button-line); border-radius: 6px; font: inherit; color: inherit; background: #050d18; color-scheme: dark; }
+.field input, .field select { width: 100%; box-sizing: border-box; padding: 0.3rem 0.6rem; border: 1px solid var(--button-line); font: inherit; color: inherit; background: #050d18; color-scheme: dark; }
 .dialog .patch-designer { margin-bottom: 1.25rem; }
 .screen-form .patch-designer { grid-template-columns: minmax(9rem, min(20rem, 45vh)) minmax(0, 30rem); gap: clamp(1.5rem, 5vw, 5rem); align-content: center; }
 .screen-form .patch-choices { gap: clamp(0.5rem, 1.8vh, 1rem); }
@@ -171,14 +177,21 @@ button.pick { background: none; }
 .start-from { display: grid; gap: 0.5rem; }
 .start-from legend { margin-bottom: 0.35rem; padding: 0; color: var(--quiet); }
 
-/* Settings (#359): a card for each group, and each setting's choices beside its name. */
-.settings-groups { grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr)); gap: clamp(1rem, 2vw, 1.75rem); }
-.settings-group { display: grid; align-content: start; gap: 1.25rem; padding: 1rem 1.5rem 1.4rem; }
-.settings-group h2 { margin: 0; font: 600 1.5rem/1.3 var(--lettering); }
-.setting-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.35rem 1rem; }
-.setting-row h3 { margin: 0; font: 600 1.0625rem/1.35 var(--lettering); }
-.settings-group .picks { padding: 0; }
-.setting-row .note { flex: 1 0 100%; font-size: 0.9375rem; }
+/* Settings (#359): each setting's choices beside its name, in groups. Sound, the longest, has a column to itself. */
+.settings-group { align-self: start; }
+#this-game-name { font-size: 1.5rem; }
+.settings-group :is(.button-row, .start-from) { margin-top: 0.75rem; }
+.settings-group > .note { margin-top: 0.5rem; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: clamp(1.8rem, 4.7vh, 2.35rem); padding: 0 0.6rem; margin: 0 -0.6rem; }
+.setting-row:is(:hover, :focus-within) { background: var(--pointed); }
+.setting-row h3 { margin: 0; font: 500 1rem/1.3 var(--lettering); }
+.setting-row .picks { flex: none; flex-wrap: nowrap; gap: 0; padding: 0; }
+.setting-row .pick { padding: 0.1rem 0.7rem; border: 0; box-shadow: none; }
+.setting-row .pick:hover:not(:has(input:checked)) { color: #fff; text-decoration: underline; text-underline-offset: 0.3em; }
+@media (min-width: 47.01rem) {
+  #settings-groups { grid-template-rows: auto auto 1fr; }
+  #settings-groups > :last-child { grid-column: 2; grid-row: 1 / span 3; }
+}
 
 /* Credits (#359). */
 .credits { gap: clamp(0.75rem, 2.5vh, 1.5rem); max-width: 54rem; }
@@ -188,13 +201,13 @@ button.pick { background: none; }
 .credits a { color: var(--accent); white-space: nowrap; }
 
 /* A question over everything, or the mission's name and patch. */
-.dialog { width: min(30rem, calc(100vw - 32px)); box-sizing: border-box; max-height: calc(100vh - 32px); overflow-y: auto; padding: 1.5rem 1.75rem; border: 1px solid var(--button-line); border-radius: 12px; background: #0b182b; color: #e6efff; font: 500 1rem/1.45 var(--lettering); }
+.dialog { width: min(30rem, calc(100vw - 32px)); box-sizing: border-box; max-height: calc(100vh - 32px); overflow-y: auto; padding: 1.5rem 1.75rem; border: 1px solid var(--button-line); background: #0b182b; color: #e6efff; font: 500 1rem/1.45 var(--lettering); }
 .dialog::backdrop { background: rgba(4, 10, 20, 0.7); }
 .dialog h2 { margin: 0 0 0.5rem; font: 700 1.5rem/1.25 var(--lettering); overflow-wrap: anywhere; }
 .dialog p { margin: 0 0 1.25rem; color: #cfe0f8; }
 .dialog .button-row { justify-content: flex-end; }
 
 /* A volume (#374): the slider, and what it's at. */
-.slide { flex: 1 0 100%; display: flex; align-items: center; gap: 0.75rem; }
-.slide input { flex: 1; margin: 0; accent-color: var(--chosen); }
+.slide { display: flex; align-items: center; gap: 0.75rem; }
+.slide input { width: clamp(6rem, 13vw, 12rem); margin: 0; accent-color: var(--chosen); }
 .slide output { min-width: 3rem; text-align: right; font-weight: 600; }

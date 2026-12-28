@@ -10,7 +10,6 @@ import type { EarlierPoint, Kept } from "./savedGames";
 import { exportStation, saveWords } from "./saves";
 import { choiceRow } from "./settingsScreen";
 import { exportNote, goingBack, pointsNote, thisGameHolds } from "./startPoints";
-import { lower } from "./words";
 
 export interface PauseActions {
   current(): Station;
@@ -43,7 +42,7 @@ export function bindPauseScreens(actions: PauseActions): { pause(): void; "this 
   const exporting = el<HTMLButtonElement>("export-station");
   let points: EarlierPoint[] = [];
 
-  const effects = DIFFICULTIES_IN.sandbox.map((d) => `${DIFFICULTIES[d].name}: ${difficultyEffects("sandbox", d).map(lower).join(", ")}.`).join(" ");
+  const effects = Object.fromEntries(DIFFICULTIES_IN.sandbox.map((d) => [d, difficultyEffects("sandbox", d)]));
   const names = Object.fromEntries(DIFFICULTIES_IN.sandbox.map((d) => [d, DIFFICULTIES[d].name]));
   el("this-difficulty").innerHTML = choiceRow(DIFFICULTY, "Difficulty", effects, names);
   const difficulties = [...document.querySelectorAll<HTMLInputElement>(`input[name="${DIFFICULTY}"]`)];
@@ -56,6 +55,8 @@ export function bindPauseScreens(actions: PauseActions): { pause(): void; "this 
     el("this-game-words").textContent = gameWords(game);
     exporting.disabled = !canExport(game);
     el("export-note").textContent = exportNote(game);
+    // A button that can't be pressed can't be reached with the keyboard: what it waits for is in sight.
+    el("export-note").hidden = canExport(game);
     el("earlier-note").textContent = pointsNote(game, points);
     el("earlier-points").innerHTML = pointRow(points, "chapter", "Start of chapter") + pointRow(points, "orbit", "Back to orbit");
     // A challenge is played as it was started: nothing about the design changes until it's over.

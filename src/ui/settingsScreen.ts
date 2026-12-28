@@ -2,28 +2,33 @@
 // applies at once, so there's nothing to save. What there is to set is settings.ts's.
 import { esc } from "./html";
 import { choose, settingNow, SETTINGS, type Setting } from "./settings";
+import { lower } from "./words";
 
-/** A few choices side by side under their name, with what they do. Its radio buttons have this id for a name. */
-export function choiceRow(id: string, name: string, what: string, choices: Readonly<Record<string, string>>): string {
-  const picks = Object.entries(choices).map(([value, words]) => `<label class="pick choice"><input type="radio" name="${id}" value="${value}" />${esc(words)}</label>`);
-  return (
-    `<div class="setting-row" role="radiogroup" aria-labelledby="${id}" aria-describedby="${id}-what">` +
-    `<h3 id="${id}">${esc(name)}</h3><div class="picks">${picks.join("")}</div><p class="note" id="${id}-what">${esc(what)}</p></div>`
+/** A few choices side by side under their name, each with what it does. Its radio buttons have this id for a name. */
+export function choiceRow<T extends string>(id: string, name: string, what: Readonly<Record<T, string>>, choices: Readonly<Record<T, string>>): string {
+  const picks = (Object.keys(choices) as T[]).map(
+    (value) =>
+      `<label class="pick choice"><input type="radio" name="${id}" value="${value}" data-name="${esc(name)}: ${esc(lower(choices[value]))}" aria-describedby="${id}-${value}" />${esc(choices[value])}</label>` +
+      `<span id="${id}-${value}" hidden>${esc(what[value])}</span>`,
   );
+  return `<div class="setting-row" role="radiogroup" aria-labelledby="${id}"><h3 id="${id}">${esc(name)}</h3><div class="picks">${picks.join("")}</div></div>`;
 }
 
 const idOf = (setting: Setting): string => setting.key.replace(".", "-");
-/** A slider under its name, with what it's set to beside it. */
-function sliderRow(id: string, { name, what, choices }: Setting): string {
+/** A slider beside its name, with what it's set to. */
+function sliderRow(id: string, name: string, what: string, choices: Setting["choices"]): string {
   const steps = Object.keys(choices).map(Number);
   const [least = 0, next = 1] = steps;
   return (
     `<div class="setting-row"><h3 id="${id}">${esc(name)}</h3>` +
     `<div class="slide"><input type="range" name="${id}" min="${least}" max="${steps.at(-1)}" step="${next - least}" aria-labelledby="${id}" aria-describedby="${id}-what" /><output></output></div>` +
-    `<p class="note" id="${id}-what">${esc(what)}</p></div>`
+    `<span id="${id}-what" hidden>${esc(what)}</span></div>`
   );
 }
-const row = (setting: Setting): string => (setting.slides ? sliderRow(idOf(setting), setting) : choiceRow(idOf(setting), setting.name, setting.what, setting.choices));
+const row = (setting: Setting): string => {
+  const { name, what, choices } = setting;
+  return typeof what === "string" ? sliderRow(idOf(setting), name, what, choices) : choiceRow(idOf(setting), name, what, choices);
+};
 /** Sets a slider, and says in words what it's at. */
 function slide(input: HTMLInputElement, setting: Setting, value: string): void {
   if (input.value !== value) input.value = value;
@@ -38,7 +43,7 @@ export function bindSettings(changed: () => void): () => void {
   const all = Object.values(SETTINGS).flat();
   const by = (input: HTMLInputElement) => all.find((setting) => idOf(setting) === input.name);
   host.innerHTML = Object.entries(SETTINGS)
-    .map(([group, settings]) => `<section class="card settings-group" role="group" aria-label="${esc(group)}"><h2>${esc(group)}</h2>${settings.map(row).join("")}</section>`)
+    .map(([group, settings]) => `<section class="settings-group" role="group" aria-label="${esc(group)}"><h2>${esc(group)}</h2>${settings.map(row).join("")}</section>`)
     .join("");
   // A slider is followed as it moves.
   host.addEventListener("input", (e) => {

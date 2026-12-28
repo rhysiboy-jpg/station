@@ -11,7 +11,7 @@ test("starts from the keyboard alone, and creates nothing until Launch", async (
   await page.keyboard.press("Enter");
   await expect(first.getByRole("radio", { name: "Campaign" })).toBeFocused();
   await expect(first.getByRole("radio", { name: "Campaign" })).toBeChecked();
-  await expect(first.getByRole("list").getByText("1 Game")).toHaveAttribute("aria-current", "step");
+  await expect(first).toContainText("Step 1 of 3");
   await page.keyboard.press("Enter");
 
   // Every step starts on a ready-made choice; the arrow keys change it.
@@ -78,7 +78,7 @@ test("Back keeps what was chosen, and New game opened afresh starts over", async
 test("the Sandbox offers its own difficulties and no orbit", async ({ page }) => {
   const second = await toDifficulty(page, "Sandbox");
   await expect(second.getByRole("radio")).toHaveCount(2);
-  await expect(second.getByRole("radio", { name: "Hard" })).toHaveAccessibleDescription("Offline modules cut their networks Shorter warnings before trouble");
+  await expect(second.getByRole("radio", { name: "Hard" })).toHaveAccessibleDescription("An offline module cuts the power, heat, air and water running through it. You have less time to fix a failing module.");
   await second.getByRole("radio", { name: "Hard" }).check();
   await second.getByRole("button", { name: "Next" }).click();
   await expect(missionScreen(page).getByText("Sandbox · Hard")).toBeVisible();
@@ -92,17 +92,19 @@ test("Geostationary says what opens it, and opens with a first complete campaign
   const second = await toDifficulty(page, "Campaign");
   const geo = second.getByRole("radio", { name: "Geostationary orbit" });
   await expect(geo).toBeDisabled();
-  await expect(second.getByText("Opens once you complete a campaign.")).toBeVisible();
-  await expect(second.getByText("Launches every 2 orbits, and an eclipse every orbit.")).toBeVisible();
+  await expect(second.getByText("Finish a campaign to unlock")).toBeVisible();
+  const leo = second.getByRole("radio", { name: "Low Earth orbit" });
+  await expect(leo).toHaveAccessibleDescription(/You can launch every 2 orbits\.$/);
+  // Seen whichever difficulty is chosen.
+  await expect(second.getByText("One save only")).toBeVisible();
   await second.getByRole("radio", { name: "Hard" }).check();
-  await expect(second.getByText("Launches every 3 orbits, and an eclipse every orbit.")).toBeVisible();
-  await expect(second.getByText("One save: no going back, and no Export until the end")).toBeVisible();
+  await expect(leo).toHaveAccessibleDescription(/You can launch every 3 orbits\.$/);
 
   // A campaign completed: its best is in the store.
   await page.evaluate(() => localStorage.setItem("orbitwright.campaignBests", JSON.stringify({ standard: 244 })));
   await page.keyboard.press("Escape");
   await newGameScreen(page).getByRole("button", { name: "Next" }).click();
-  await expect(second.getByText("Opens once you complete a campaign.")).toBeHidden();
+  await expect(second.getByText("Finish a campaign to unlock")).toBeHidden();
   await geo.check();
   await second.getByRole("radio", { name: "Easy" }).check();
   await expect(geo).toBeChecked();
