@@ -54,26 +54,27 @@ for (const [width, height, size] of [[1280, 800, "larger"], [1024, 600, "normal"
     await page.setViewportSize({ width, height });
     await page.evaluate((s) => localStorage.setItem("orbitwright.textSize", s), size);
     await page.reload();
-    // Its own lettering, not what stands in for it until it comes.
-    await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())));
     const steady = async (screen: Locator) => {
       await expect(screen).toBeVisible();
       const seen = await screen.evaluate((el) => {
         const help = el.querySelector("[data-help]") as HTMLElement;
-        const places = new Set<string>();
+        // Where the strip is and whether anything's cut off, with the options that made it so.
+        const places: Record<string, string[]> = {};
         const silent: string[] = [];
         for (const option of el.querySelectorAll<HTMLElement>(".choice, .menu-item, .slide input")) {
           if (!option.checkVisibility()) continue;
           option.dispatchEvent(new PointerEvent("pointermove", { bubbles: true }));
           if (!help.querySelector("p")?.textContent) silent.push(option.textContent ?? "");
           const body = el.querySelector(".screen-body, .picture-choices") ?? el;
-          places.add(JSON.stringify([help.getBoundingClientRect(), help.scrollHeight > help.clientHeight + 1, body.scrollHeight > body.clientHeight + 1]));
+          const { top, bottom } = help.getBoundingClientRect();
+          const said = help.querySelector("p") as HTMLElement;
+          const place = JSON.stringify([top, bottom, help.scrollHeight > help.clientHeight + 1, body.scrollHeight > body.clientHeight + 1]);
+          (places[place] ??= []).push(`${help.querySelector("strong")?.textContent}: ${said.offsetWidth} × ${said.offsetHeight}`);
         }
-        return { silent, places: [...places] };
+        return { silent, places };
       });
       expect(seen.silent).toEqual([]);
-      expect(seen.places).toHaveLength(1);
-      expect(seen.places[0]).toMatch(/,false,false\]$/);
+      expect(Object.keys(seen.places), JSON.stringify(seen.places, null, 1)).toEqual([expect.stringMatching(/,false,false\]$/)]);
     };
     await steady(await openNewGame(page));
     await page.keyboard.press("Escape");

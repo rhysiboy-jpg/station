@@ -132,9 +132,11 @@
 /* What the option pointed at does (#398): always in the same place and always as tall, so nothing moves. */
 .does { box-sizing: border-box; min-height: 7.1rem; padding-top: 0.6rem; border-top: 1px solid var(--button-line); }
 .does strong { display: block; min-height: 1.4em; font-weight: 600; color: var(--chosen); }
-.does p { max-width: 74ch; margin: 0.1rem 0 0; font-size: 1.0625rem; line-height: 1.45; }
+.does p { max-width: 50rem; margin: 0.1rem 0 0; font-size: 1.0625rem; line-height: 1.45; }
 .pause-card .does { min-height: 4.4rem; margin-top: 0.9rem; }
 .pause-card .does strong { display: none; }
+/* A difficulty takes three lines, and there's room for a fourth where letters come out wider. */
+[data-screen="difficulty"] .does { min-height: 8.35rem; }
 /* Everything said here fits in two lines. */
 :is([data-screen="settings"], [data-screen="this game"]) .does { min-height: 5.6rem; }
 
