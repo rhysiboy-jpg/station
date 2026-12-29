@@ -131,8 +131,8 @@ async function everyScreen(page: Page, look: (screen: Locator) => Promise<void>)
 }
 
 test("every screen is announced by name, keeps the focus, and its words stand out from what's behind them (#363)", async ({ page }) => {
-  // Behind the title, the brightest picture there could be.
-  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.at-title #view { background: #fff } .at-title #view canvas { visibility: hidden }</style>")));
+  // Behind the title, the brightest picture there could be, and words that reach the menu's far edge, as a long name's do.
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.at-title #view { background: #fff } .at-title #view canvas { visibility: hidden } .menu-item > :last-child { flex: 1; text-align: right }</style>")));
   await page.reload();
   await everyScreen(page, async (screen) => {
     await expect(screen).toHaveAccessibleName(/./);

@@ -54,6 +54,8 @@ for (const [width, height, size] of [[1280, 800, "larger"], [1024, 600, "normal"
     await page.setViewportSize({ width, height });
     await page.evaluate((s) => localStorage.setItem("orbitwright.textSize", s), size);
     await page.reload();
+    // Its own lettering, not what stands in for it until it comes.
+    await page.evaluate(() => Promise.all([...document.fonts].map((font) => font.load())));
     const steady = async (screen: Locator) => {
       await expect(screen).toBeVisible();
       const seen = await screen.evaluate((el) => {

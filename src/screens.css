@@ -45,7 +45,8 @@
   flex-direction: column;
   align-items: flex-start;
   padding: clamp(1.75rem, 10vh, 5.5rem) var(--side) clamp(1rem, 4vh, 2.25rem);
-  background: linear-gradient(90deg, rgba(4, 10, 20, 0.94) 0, rgba(4, 10, 20, 0.8) 30%, rgba(4, 10, 20, 0) 58%);
+  /* As dark as its words need right across the menu, and clear from there on. */
+  background: linear-gradient(90deg, rgba(4, 10, 20, 0.94) 0, rgba(4, 10, 20, 0.86) calc(var(--side) + min(27rem, max(40vw, 17rem))), rgba(4, 10, 20, 0) 66%);
 }
 .title-column { flex: none; width: min(31.25rem, 40vw); min-width: 17rem; }
 .title-screen .logo { margin-bottom: clamp(1.25rem, 9vh, 5rem); line-height: 0; }
