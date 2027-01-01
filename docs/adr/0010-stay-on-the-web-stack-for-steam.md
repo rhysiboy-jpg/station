@@ -54,3 +54,24 @@ There was more to take out than "What's left" above suggests, still with exactly
 **50× is met on a plugged-in laptop (2026-12-23).** With Intel Iris Xe graphics, Skip to next on the 100-module station runs at a median of 604 ticks a second, about 60×; 11 of 12 skips reached 500 and one ran at 487 (`bench/baseline.md`). It also holds 60 fps there at 10× (#273). So both targets are met there, and the simulation stays in TypeScript: there's no need to port it.
 
 On battery, in Windows' lower power mode, the same laptop meets neither in full: Skip to next runs at about 23× on that station, and the Illustrated look drops to 42 to 46 fps up close at 10×, while the other levels stay at 57 to 60. The targets are judged plugged in. A slower skip still ends at the same moment, so it doesn't reopen the choice above.
+
+## The desktop version as built (#401, 2027-01-01)
+
+It is still the browser's build in an Electron window, and the game's code knows nothing of the window. Three things differ from the decision above:
+
+- **Electron 45, not 33.** The spike's version no longer gets security fixes. Electron supports only its latest few major versions, so the version is pinned exactly and has to be moved on before each release.
+- **Steam's calls go behind a small interface of our own**, in the window's code and never in the game's. steamworks.js is one way to fill it: if it falls behind Steam or Electron, only that changes.
+- **Cloud saves are files that Steam copies**, not calls to Steam. The game writes its saves as files and Steam is told where they are, so saving works the same with Steam, without it, or offline.
+
+**The game's address is `app://game`, and it must not change.** Chromium keeps what a page stores under its address, so a new one would lose every player's settings, bests and, until saves are files, their games. It says nothing of the game's name, so a new name doesn't touch it. `file://` was the other choice, but its pages don't get workers, modules and storage the way a website does.
+
+The page is sandboxed and can load only the game's own files: no Node, no internet, no other site. Links out open in the player's browser. Pictures and exported games go through the system's own save window.
+
+It runs at the browser's speed. Skip to next on the 100-module station gave a median of 418 ticks a second in the window and 416 in Chromium, eight runs of each in turn in the cloud container.
+
+**That says nothing of how smoothly it draws**, which the container can't show without a graphics card. On the first real PC it was tried on, it was much less smooth than in Chrome. Two things changed:
+
+- The program asks Windows for the fast graphics card. On a computer with two, Windows gives a program it doesn't know the slow one.
+- Earth glides on every frame, in the browser as well. It had moved only with the ticks, ten times a second at 1×, in steps of about 17 pixels. Every frame of it costs the whole view, so Low Earth detail, which is for slower graphics, still moves it with the ticks.
+
+`check-speed.bat`, beside the program, measures the frames on a player's own computer, four ways: as the game starts, with the graphics card left to Windows, and with each set of switches that Steam's overlay may need.
