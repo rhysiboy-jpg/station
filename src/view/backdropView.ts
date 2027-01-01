@@ -458,8 +458,9 @@ export function createBackdropView(renderer: Renderer, loaded: () => void): Back
       const density = Math.min(renderer.resolution, DENSITY[detail]);
       const w = Math.max(1, Math.round(width * density));
       const h = Math.max(1, Math.round(height * density));
-      // Redrawn only when Earth has moved by about a pixel, the light has changed, or the screen.
-      const turn = Math.round(b.orbits * 20000);
+      // Redrawn only when Earth has moved by about a tenth of a pixel, the light has changed, or the screen. By whole
+      // pixels it would go in steps that show (#401).
+      const turn = Math.round(b.orbits * 200000);
       const storms = stormsInView(b);
       const key = `${showing}:${w}x${h}:${b.earth.kind}:${turn}:${Math.round(b.night * 1000)}:${Math.round(b.dim * 1000)}:${storms.map((x) => Math.round(x[3]! * 1000)).join(",")}:${steady}:${Math.round(b.starlight * 100)}`;
       if (key === drawnKey) return false;

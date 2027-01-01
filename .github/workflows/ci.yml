@@ -35,6 +35,12 @@ jobs:
       - run: npm run build
       - run: npm run desktop:build
       - run: npm run desktop:check
+      # For testers: measures how smoothly it draws on their computer. Run here too, to show that it works.
+      - run: copy desktop\check-speed.bat dist-desktop\Orbitwright-win32-x64\check-speed.bat
+        shell: cmd
+      - run: call dist-desktop\Orbitwright-win32-x64\check-speed.bat && findstr /c:"playing, drawn" dist-desktop\Orbitwright-win32-x64\speed.txt && del dist-desktop\Orbitwright-win32-x64\speed.txt
+        shell: cmd
+        timeout-minutes: 8
       - uses: actions/upload-artifact@v4
         with:
           name: orbitwright-windows

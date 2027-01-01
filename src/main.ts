@@ -65,6 +65,7 @@ import { bindSettings } from "./ui/settingsScreen";
 import { bindPauseScreens } from "./ui/pauseScreens";
 import { kindWords } from "./ui/gameWords";
 import { backdropOf } from "./view/backdrop";
+import { createEarthClock } from "./view/earthClock";
 import { createCrewMotion } from "./view/crewMotion";
 import { damageNow, type DamageNow } from "./view/damageLook";
 import { detailAt, type Detail } from "./view/detail";
@@ -581,6 +582,7 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
   const top = new Container();
   // Spacecraft flying off after they've undocked (#271): the station no longer holds them.
   const departures = createDepartures();
+  const earthClock = createEarthClock();
   layer.addChild(gridLayer, world, departures.layer);
   let gridKey = "";
   type Drawn = { key: string; drawing: StationDrawing; illustrated: boolean; detail: Detail };
@@ -643,8 +645,7 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     }
     const night = drawn?.illustrated ? backdropOf(station.orbit, station.tick).night : 0;
     leaving = departures.animate(performance.now(), night, reducedMotion());
-    // Between ticks, how much of the next has gone by, so what flies in moves smoothly; none while the clock is stopped.
-    const part = document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed());
+    const part = sinceTick();
     const now = performance.now();
     const passed = time.speed() > 0 ? Math.min(250, now - flameAt) : 0;
     flameClock += passed / 100;
@@ -674,16 +675,25 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     });
   };
 
+  /** How much of the next tick has gone by, so what moves does so smoothly; none while the clock is stopped. */
+  const sinceTick = (): number => (document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed()));
+  /** Earth glides between ticks at High detail (#401). Low is for slower graphics, and every frame of it costs the whole view: it moves with the ticks, as it does with less motion. */
+  const earthGlides = (): boolean => look === "illustrated" && !overlay && earthDetail === "high" && !reducedMotion() && !leftOut("earth");
+  /** Draws Earth as it is at this moment; whether that changed anything. */
+  const showEarth = (width: number, height: number): boolean => {
+    const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
+    const moment = earthGlides() ? earthClock.at(station.tick, sinceTick(), time.speed(), performance.now()) : station.tick;
+    const changed = backdrop.update(backdropOf(station.orbit, moment, storms), width, height, reducedMotion(), earthDetail);
+    // For tests: the moment and the storms the backdrop shows now.
+    if (backdrop.ready()) view.dataset.earthDrawn = `${station.tick}:${storms.length}`;
+    return changed;
+  };
+
   /** Earth behind the station, and the grid over it. */
   const showBackdrop = (illustrated: boolean, width: number, height: number, o: { x: number; y: number }): void => {
     const building = tool !== null || dockPreview !== null;
     backdrop.layer.visible = illustrated;
-    if (illustrated && !leftOut("earth")) {
-      const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
-      backdrop.update(backdropOf(station.orbit, station.tick, storms), width, height, reducedMotion(), earthDetail);
-      // For tests: the moment and the storms the backdrop shows now.
-      if (backdrop.ready()) view.dataset.earthDrawn = `${station.tick}:${storms.length}`;
-    }
+    if (illustrated && !leftOut("earth")) showEarth(width, height);
     // For tests: Earth's pictures have loaded and it has been drawn.
     if (illustrated && backdrop.ready()) view.dataset.earth = "ready";
     gridLayer.visible = !illustrated || building;
@@ -852,6 +862,8 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
     moving: () =>
       ((spacecraftWaiting() || anyRed(station)) && !reducedMotion()) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (crewSeen > 0 && performance.now() - flameAt >= CREW_FRAME_MS && crew.moving(reducedMotion())) || (drawn?.illustrated === true && damageShown().strike !== undefined))),
     paint: () => {
+      // Only Earth is drawn again for this, not the station in front of it.
+      if (!sceneChanged && time.speed() > 0 && earthGlides() && backdrop.ready()) sceneChanged = showEarth(app.screen.width, app.screen.height);
       if (sceneChanged) app.render();
       sceneChanged = false;
     },

@@ -3,6 +3,7 @@
 import { app, BrowserWindow, Menu, protocol, session, shell, type WebPreferences } from "electron";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { checkSpeed } from "./speedCheck";
 import { fileFor, isGame, opensOutside, POLICY, START, typeOf } from "./game";
 
 const FOLDER = join(app.getAppPath(), "game");
@@ -12,6 +13,10 @@ protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 app.enableSandbox();
+
+const asked = (name: string): string => app.commandLine.getSwitchValue(name);
+// On a computer with two graphics cards, Windows gives a program it doesn't know the slow one. Games ask for the fast one.
+if (!app.commandLine.hasSwitch("usual-graphics")) app.commandLine.appendSwitch("force_high_performance_gpu");
 
 // No spelling checker either: Chromium fetches its dictionary from Google.
 const PAGE: WebPreferences = { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, devTools: !app.isPackaged, spellcheck: false };
@@ -45,6 +50,8 @@ function open(): void {
   // Closing the game closes it all, whatever else it has open.
   game.on("closed", () => app.quit());
   void game.loadURL(START);
+  const report = asked("check-speed");
+  if (report) void checkSpeed(game, report, asked("check-name"));
 }
 
 // Whatever page there is, it can only be the game.
