@@ -55,11 +55,11 @@ describe("the game being played, on This game (#360)", () => {
   const done = { ...hard, campaign: { chapter: 6, complete: true } };
 
   it("says on the Pause screen only what it holds for this game", () => {
-    expect(thisGameHolds(named(1), points)).toBe("Mission patch, export, go back to an earlier point");
-    expect(thisGameHolds(named(1), [])).toBe("Mission patch, export");
-    expect(thisGameHolds(sandbox, [])).toBe("Mission patch, export, difficulty, the tour");
-    expect(thisGameHolds(hard, [])).toBe("Mission patch");
-    expect(thisGameHolds(done, [])).toBe("Mission patch, export");
+    expect(thisGameHolds(named(1), points)).toBe("Change the name or patch, export the game, or go back to an earlier point.");
+    expect(thisGameHolds(named(1), [])).toBe("Change the name or patch or export the game.");
+    expect(thisGameHolds(sandbox, [])).toBe("Change the name, patch or difficulty, export the game, or restart the tour.");
+    expect(thisGameHolds(hard, [])).toBe("Change the name or patch.");
+    expect(thisGameHolds(done, [])).toBe("Change the name or patch or export the game.");
   });
 
   it("says what the Earlier points do, or why there are none, and when Export opens", () => {

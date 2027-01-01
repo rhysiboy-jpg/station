@@ -6,7 +6,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 export const title = (page: Page): Locator => page.getByRole("dialog", { name: "Orbitwright" });
 /** The three screens of a new game (#358). */
 export const newGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "New game" });
-export const difficultyScreen = (page: Page): Locator => page.getByRole("dialog", { name: "How hard should it be?" });
+export const difficultyScreen = (page: Page): Locator => page.getByRole("dialog", { name: /^Difficulty/ });
 export const missionScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Name your mission" });
 /** The Load game screen. */
 export const loadGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "Load game" });

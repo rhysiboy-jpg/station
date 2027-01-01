@@ -1,5 +1,6 @@
 // The screens over the game on the page (#356): one shows at a time, filled just before it shows, with the focus and
 // the keyboard kept inside it. Which one shows, and where Back goes, is screens.ts's.
+import { bindDescriptions } from "./descriptions";
 import { keyUsed } from "./heldKey";
 import { onlyThis } from "./only";
 import { atTitle, back, escDoes, movedChoice, NOTHING_OPEN, opened, type Screen, type Screens, showing } from "./screens";
@@ -36,6 +37,8 @@ export function bindMenus(actions: MenuActions): Menus {
   /** What had the focus in the game when a screen opened over it. */
   let inGame: Element | null = null;
 
+  const describe = bindDescriptions(layer);
+
   const section = () => sections.find((s) => s.dataset.screen === showing(screens));
   const items = (menu: Element) => [...menu.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")].filter(seen);
   /** Marks a menu's choice. The mark is its own, so it's there when the page hasn't the keyboard's focus yet. */
@@ -69,6 +72,7 @@ export function bindMenus(actions: MenuActions): Menus {
       start?.focus({ preventScroll: true });
       // Without the page's focus, no focus event says so.
       if (start?.closest("[data-menu]")) mark(start);
+      describe(start ?? null);
     }
     actions.changed();
   };

@@ -137,7 +137,7 @@ test.describe("in a campaign", () => {
     await page.locator('[data-speed="3"]').click();
     const pause = await openPause(page);
     await expect(pause).toContainText("Long Haul · Standard · Orbit 4");
-    await expect(item(page, /^This game/)).toHaveText("This gameMission patch, export, go back to an earlier point");
+    await expect(item(page, /^This game/)).toHaveAccessibleDescription("Change the name or patch, export the game, or go back to an earlier point.");
 
     const game = await openThisGame(page);
     await expect(game).toContainText("Campaign · Standard · Chapter 1 · Orbit 4");
@@ -167,7 +167,7 @@ test.describe("in a campaign", () => {
 test("This game holds the Sandbox's difficulty, locked while a challenge runs, and its tour", async ({ page }) => {
   const game = await openThisGame(page);
   const level = game.getByRole("radiogroup", { name: "Difficulty" });
-  await expect(level).toHaveAccessibleDescription(/^Standard: offline modules still pass power, heat, air and water through\. Hard: offline modules cut their networks/);
+  await expect(level.getByRole("radio", { name: "Hard" })).toHaveAccessibleDescription(/^An offline module cuts the power, heat, air and water/);
   await expect(game.getByRole("group", { name: "Earlier points" })).toBeHidden();
   await level.getByRole("radio", { name: "Hard" }).check();
   await expect(game).toContainText("Sandbox · Hard · Orbit 1");

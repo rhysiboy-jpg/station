@@ -8,8 +8,8 @@ export interface Setting<T extends string = string> {
   /** What this browser keeps it under. */
   key: string;
   name: string;
-  /** What it does, in a line or two. */
-  what: string;
+  /** What it does in the game, in a line or two: for each choice, or for the whole of a slider. */
+  what: string | Readonly<Record<T, string>>;
   choices: Record<T, string>;
   /** What it is until the player chooses. */
   usual: T;
@@ -25,7 +25,10 @@ export type Look = "illustrated" | "schematic";
 export const LOOK: Setting<Look> = {
   key: "orbitwright.look",
   name: "Look",
-  what: "Illustrated: Earth behind the station, and the grid only while building. Schematic: the plain grid, always.",
+  what: {
+    illustrated: "Shows your station above Earth. The grid appears while you build.",
+    schematic: "Shows your station as a blueprint on a plain grid. This runs faster on older computers.",
+  },
   choices: { illustrated: "Illustrated", schematic: "Schematic" },
   usual: "illustrated",
 };
@@ -33,7 +36,10 @@ export const LOOK: Setting<Look> = {
 export const EARTH_DETAIL: Setting<EarthDetail> = {
   key: "orbitwright.earthDetail",
   name: "Earth detail",
-  what: "High: Earth at your screen's full sharpness. Low: at half size, for slower graphics.",
+  what: {
+    high: "Earth is as sharp as your screen allows.",
+    low: "Earth looks softer. Try this if the game runs slowly.",
+  },
   choices: { high: "High", low: "Low" },
   usual: "high",
 };
@@ -41,14 +47,20 @@ export const EARTH_DETAIL: Setting<EarthDetail> = {
 export const NAMES: Setting<OnOff> = {
   key: "orbitwright.names",
   name: "Always show names",
-  what: "Every module's name on the station, once zoomed in far enough to read it. Off: only the one you point at or select.",
+  what: {
+    on: "Names stay on every module when you zoom in.",
+    off: "A module's name appears when you point at it or select it.",
+  },
   choices: ON_OFF,
   usual: "off",
 };
 export const HINTS: Setting<OnOff> = {
   key: "orbitwright.hints",
   name: "Hints",
-  what: "A note beside what you tried when it can't be done, saying why and what to try, and mission control's guided steps.",
+  what: {
+    on: "Mission control guides you step by step. If you can't do something, a note tells you why.",
+    off: "No step-by-step guide and no notes.",
+  },
   choices: ON_OFF,
   usual: "on",
 };
@@ -56,7 +68,10 @@ export const HINTS: Setting<OnOff> = {
 export const PAUSE_FOR_DECISIONS: Setting<OnOff> = {
   key: "orbitwright.pauseDecisions",
   name: "Pause for decisions",
-  what: "The Campaign waits when something needs your choice, such as a docking or new crew, then goes on at its earlier speed.",
+  what: {
+    on: "The campaign pauses until you decide, for example when a spacecraft is ready to dock.",
+    off: "The clock keeps running while a decision waits for you.",
+  },
   choices: ON_OFF,
   usual: "on",
 };
@@ -65,7 +80,11 @@ export const PAUSE_FOR_DECISIONS: Setting<OnOff> = {
 export const TEXT_SIZE: Setting<"normal" | "large" | "larger"> = {
   key: "orbitwright.textSize",
   name: "Text size",
-  what: "How big the words are, in the menus and in the panels round the station.",
+  what: {
+    normal: "Standard text in the menus and during play.",
+    large: "Text is 15% larger, in the menus and during play.",
+    larger: "Text is 30% larger, in the menus and during play.",
+  },
   choices: { normal: "Normal", large: "Large", larger: "Larger" },
   usual: "normal",
 };
@@ -73,7 +92,10 @@ export const TEXT_SIZE: Setting<"normal" | "large" | "larger"> = {
 export const MOTION: Setting<"device" | "reduced"> = {
   key: "orbitwright.motion",
   name: "Motion",
-  what: "Reduced: lights don't blink or flash, crew and spacecraft don't drift or glide, and Earth holds still behind the title.",
+  what: {
+    device: "Follows the motion setting on your computer.",
+    reduced: "Lights don't blink, crew and spacecraft don't glide, and Earth stays still on the title screen.",
+  },
   choices: { device: "Same as device", reduced: "Reduced" },
   usual: "device",
 };
@@ -82,22 +104,28 @@ export const MOTION: Setting<"device" | "reduced"> = {
 const LOUDNESS: Record<string, string> = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [String(i * 10), i === 0 ? "Off" : `${i * 10}%`]));
 const volume = (id: string, name: string, what: string, usual: string): Setting => ({ key: `orbitwright.volume${id}`, name, what, choices: LOUDNESS, usual, slides: true });
 export const VOLUMES = {
-  everything: volume("Everything", "Everything", "How loud the whole game is.", "80"),
-  music: volume("Music", "Music", "Music in the game and at the title.", "60"),
-  station: volume("Station", "Station", "The rooms on screen when you zoom in, docking, and debris hitting the hull.", "60"),
-  signals: volume("Signals", "Alarms and buttons", "The chimes for danger, warnings and news, and the sounds of buttons and building.", "80"),
+  everything: volume("Everything", "Everything", "Volume of the whole game.", "80"),
+  music: volume("Music", "Music", "Volume of the music, on the title screen and during play.", "60"),
+  station: volume("Station", "Station", "Volume of the station itself: its rooms when you zoom in, spacecraft docking, and debris hitting the hull.", "60"),
+  signals: volume("Signals", "Alarms and buttons", "Volume of alarms, news chimes, buttons and building.", "80"),
 };
 export const MUTE: Setting<OnOff> = {
   key: "orbitwright.mute",
   name: "Mute",
-  what: "On: no sound at all. M turns it on and off at any time.",
+  what: {
+    on: "All sound is off. You can also press M.",
+    off: "Sound is on. Press M to mute it.",
+  },
   choices: ON_OFF,
   usual: "off",
 };
 export const QUIET_AWAY: Setting<OnOff> = {
   key: "orbitwright.quietAway",
   name: "Silent in the background",
-  what: "No sound while you're in another window or tab.",
+  what: {
+    on: "Sound stops when you switch to another window or tab.",
+    off: "Sound carries on when you switch to another window or tab.",
+  },
   choices: ON_OFF,
   usual: "on",
 };
@@ -106,8 +134,8 @@ export const QUIET_AWAY: Setting<OnOff> = {
 export const SETTINGS: Record<string, readonly Setting[]> = {
   Display: [LOOK, EARTH_DETAIL, NAMES],
   Play: [HINTS, PAUSE_FOR_DECISIONS],
-  Sound: [VOLUMES.everything, VOLUMES.music, VOLUMES.station, VOLUMES.signals, MUTE, QUIET_AWAY],
   Accessibility: [TEXT_SIZE, MOTION],
+  Sound: [VOLUMES.everything, VOLUMES.music, VOLUMES.station, VOLUMES.signals, MUTE, QUIET_AWAY],
 };
 
 export function settingNow<T extends string>({ key, choices, usual }: Setting<T>): T {

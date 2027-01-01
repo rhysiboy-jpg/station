@@ -22,11 +22,10 @@ const SETTLE_MS = 120;
 const PICTURED: Record<Mode, () => Station> = { campaign: () => createCampaign(1), sandbox: readyMadeStation };
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const LOCKED = `<span class="mark locked" aria-hidden="true"><svg viewBox="0 0 12 14"><path d="M3 6V4a3 3 0 0 1 6 0v2" /><rect x="1" y="6" width="10" height="8" rx="1.5" /></svg>Locked</span>`;
-/** One of a set of choices, as a card: its name, and what it means. */
-const card = (set: string, id: string, name: string, words: string, chosen: boolean, locked = false): string =>
-  `<div class="card choice"><input type="radio" name="${set}" value="${id}" aria-labelledby="${set}-${id}" aria-describedby="${set}-${id}-words"${chosen ? " checked" : ""}${locked ? " disabled" : ""} />` +
-  `<div class="card-body">${locked ? LOCKED : '<span class="mark" aria-hidden="true">Chosen</span>'}<h2 id="${set}-${id}">${esc(name)}</h2><div id="${set}-${id}-words">${words}</div></div></div>`;
+/** One of a set of choices, in a list: its name, what a player must see before choosing it, and what it means. */
+const listed = (set: string, id: string, name: string, words: string, chosen: boolean, tag = "", locked = false): string =>
+  `<label class="big choice"><input type="radio" name="${set}" value="${id}" aria-labelledby="${set}-${id}" aria-describedby="${tag ? `${set}-${id}-tag ` : ""}${set}-${id}-words"${chosen ? " checked" : ""}${locked ? " disabled" : ""} />` +
+  `<span id="${set}-${id}">${esc(name)}</span>${tag ? `<small id="${set}-${id}-tag">${esc(tag)}</small>` : ""}</label><span id="${set}-${id}-words" hidden>${esc(words)}</span>`;
 
 export function bindNewGame(actions: NewGameActions): Record<"new game" | "difficulty" | "mission", (cameBack: boolean) => void> {
   const form = { mode: el<HTMLFormElement>("new-game-form"), difficulty: el<HTMLFormElement>("difficulty-form"), mission: el<HTMLFormElement>("mission-form") };
@@ -53,10 +52,14 @@ export function bindNewGame(actions: NewGameActions): Record<"new game" | "diffi
     host.hidden = game.mode === "sandbox";
     const open = geostationaryOpen();
     if (!open) game = { ...game, orbit: "LEO" };
-    const words = (orbit: OrbitType) => (orbit === "GEO" && !open ? "Opens once you complete a campaign." : orbitEffects(orbit, game.difficulty.campaign));
     host.innerHTML =
       `<legend>Orbit</legend>` +
-      (["LEO", "GEO"] as const).map((orbit) => card("orbit", orbit, upper(ORBITS[orbit].name), `<p>${esc(words(orbit))}</p>`, game.orbit === orbit, orbit === "GEO" && !open)).join("");
+      (["LEO", "GEO"] as const)
+        .map((orbit) => {
+          const locked = orbit === "GEO" && !open;
+          return listed("orbit", orbit, upper(ORBITS[orbit].name), orbitEffects(orbit, game.difficulty.campaign), game.orbit === orbit, locked ? "Finish a campaign to unlock" : "", locked);
+        })
+        .join("");
   };
 
   form.mode.addEventListener("change", (e) => (game = { ...game, mode: (e.target as HTMLInputElement).value as Mode }));
@@ -90,10 +93,11 @@ export function bindNewGame(actions: NewGameActions): Record<"new game" | "diffi
       drawPictures();
     },
     difficulty: () => {
+      el("difficulty-title").textContent = game.mode === "campaign" ? "Difficulty and orbit" : "Difficulty";
       el("difficulty-choices").innerHTML =
-        `<legend class="unseen">Difficulty</legend>` +
+        `<legend>Difficulty</legend>` +
         DIFFICULTIES_IN[game.mode]
-          .map((id) => card("difficulty", id, DIFFICULTIES[id].name, `<ul>${difficultyEffects(game.mode, id).map((effect) => `<li>${esc(effect)}</li>`).join("")}</ul>`, game.difficulty[game.mode] === id))
+          .map((id) => listed("difficulty", id, DIFFICULTIES[id].name, difficultyEffects(game.mode, id), game.difficulty[game.mode] === id, game.mode === "campaign" && DIFFICULTIES[id].singleSave ? "One save only" : ""))
           .join("");
       showOrbits();
       startAt(form.difficulty.querySelector<HTMLInputElement>('input[name="difficulty"]:checked'));

@@ -41,9 +41,16 @@ export const deleting = (game: SavedGame, points: EarlierPoint[]): Question => (
   no: "Keep it",
 });
 
-/** What This game holds for the game being played, as the Pause screen says it under its name: only what there is. */
-export const thisGameHolds = (game: StationSummary, points: readonly EarlierPoint[]): string =>
-  ["Mission patch", ...(canExport(game) ? ["export"] : []), ...(points.length > 0 ? ["go back to an earlier point"] : []), ...(game.campaign ? [] : ["difficulty", "the tour"])].join(", ");
+/** What This game is for in the game being played, as the Pause screen says it: only what there is. */
+export function thisGameHolds(game: StationSummary, points: readonly EarlierPoint[]): string {
+  const uses = [
+    game.campaign ? "Change the name or patch" : "Change the name, patch or difficulty",
+    ...(canExport(game) ? ["export the game"] : []),
+    ...(points.length > 0 ? ["go back to an earlier point"] : []),
+    ...(game.campaign ? [] : ["restart the tour"]),
+  ];
+  return `${uses.length > 2 ? `${uses.slice(0, -1).join(", ")}, or ${uses.at(-1)}` : uses.join(" or ")}.`;
+}
 
 /** What to know about the Earlier points of the campaign being played. */
 export const pointsNote = (game: StationSummary, points: readonly EarlierPoint[]): string =>

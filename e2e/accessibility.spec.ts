@@ -38,10 +38,11 @@ const px = (page: Page, selector: string) => page.locator(selector).first().eval
 
 test("Text size grows the menus and the panels alike, at once, and is kept for every game", async ({ page }) => {
   await openSettings(page);
-  const sizes = async () => ({ title: await px(page, "#settings-title"), words: await px(page, "#settings-groups .note") });
+  const sizes = async () => ({ title: await px(page, "#settings-title"), words: await px(page, "#settings-groups h3") });
   const normal = await sizes();
   for (const [size, grows] of [["Large", 1.15], ["Larger", 1.3]] as const) {
     await setting(page, "Text size", size).check();
+    await expect(setting(page, "Text size", size)).toHaveAccessibleDescription(`Text is ${Math.round((grows - 1) * 100)}% larger, in the menus and during play.`);
     const now = await sizes();
     expect(now.title / normal.title).toBeCloseTo(grows, 2);
     expect(now.words / normal.words).toBeCloseTo(grows, 2);
@@ -130,8 +131,8 @@ async function everyScreen(page: Page, look: (screen: Locator) => Promise<void>)
 }
 
 test("every screen is announced by name, keeps the focus, and its words stand out from what's behind them (#363)", async ({ page }) => {
-  // Behind the title, the brightest picture there could be.
-  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.at-title #view { background: #fff } .at-title #view canvas { visibility: hidden }</style>")));
+  // Behind the title, the brightest picture there could be, and words that reach the menu's far edge, as a long name's do.
+  await page.addInitScript(() => addEventListener("DOMContentLoaded", () => document.head.insertAdjacentHTML("beforeend", "<style>.at-title #view { background: #fff } .at-title #view canvas { visibility: hidden } .menu-item > :last-child { flex: 1; text-align: right }</style>")));
   await page.reload();
   await everyScreen(page, async (screen) => {
     await expect(screen).toHaveAccessibleName(/./);

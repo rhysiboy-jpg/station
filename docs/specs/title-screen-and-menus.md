@@ -1,6 +1,6 @@
 # Title screen and menus
 
-_Status: built ([issue #354](https://github.com/rhysiboy-jpg/station/issues/354)), as tickets #355 to #363; what changed while building is in [design.md](../design.md#title-screen-and-menus-decided-2026-12-25). [Its speed on a laptop](../../bench/baseline.md#363-the-title-screen) is measured._
+_Status: built ([issue #354](https://github.com/rhysiboy-jpg/station/issues/354)), as tickets #355 to #363; what changed while building is in [design.md](../design.md#title-screen-and-menus-decided-2026-12-25). [Its speed on a laptop](../../bench/baseline.md#363-the-title-screen) is measured. The descriptions were reworded and moved to one place on each screen afterwards ([#398](https://github.com/rhysiboy-jpg/station/issues/398))._
 
 _From the start screen and menus design session (2026-12-25). Vocabulary follows GLOSSARY.md._
 
@@ -30,8 +30,8 @@ The game opens on a **Title screen**: the logo and a short menu, over the player
 ### Starting a new game
 
 11. As a player, I want to choose between Campaign and Sandbox from two pictures with a plain description, so that I know what each is.
-12. As a player, I want each difficulty's effects written out, so that I don't have to find them in tooltips.
-13. As a player, I want to be told before I choose Hard that it keeps one save, so that I'm not caught out.
+12. As a player, I want each difficulty's effects told in full in one fixed place as I point at it or reach it, so that the list is easy to read and nothing jumps about. _(Until #398 they were always written out under each one.)_
+13. As a player, I want to be told before I choose Hard that it keeps one save, without pointing at anything, so that I'm not caught out.
 14. As a player, I want to see that Geostationary orbit exists and what opens it, so that I have something to aim for.
 15. As a player, I want to name my mission and design its patch, with a ready-made one filled in, so that I can care about it or skip it.
 16. As a player in a hurry, I want a sensible choice made at every step, so that I can press on to the end.
@@ -85,7 +85,8 @@ The game opens on a **Title screen**: the logo and a short menu, over the player
 - **New game** has three steps: Game, Difficulty, Mission. The Sandbox's second step offers its own difficulties and no orbit. Nothing is created until Launch.
 - **The Pause screen** pauses through the game's one pause controller. It can't open over a Decision that is waiting. This game holds the mission name and patch, export, earlier points, and in the Sandbox its difficulty and restarting the tour.
 - **Quitting to the title saves first.** If saving fails, it says so and asks before leaving.
-- **Settings** are in three groups. Display: look, Earth detail, always show names. Play: hints, pause for decisions. Accessibility: text size (Normal, Large, Larger) and motion (as the device says, or reduced). They apply at once and are kept for every game.
+- **Settings** are in three groups. Display: look, Earth detail, always show names. Play: hints, pause for decisions. Accessibility: text size (Normal, Large, Larger) and motion (as the device says, or reduced). They apply at once and are kept for every game. _(Sound came later as a fourth.)_
+- **Descriptions** (#398) show in one strip near the bottom of each screen: for what's pointed at, or else what was last reached or chosen. The strip keeps its size, so nothing moves. The words are each option's own description, which a screen reader reads with it. Only two things stay beside an option: "One save only" on Hard, and "Finish a campaign to unlock" on Geostationary orbit until then.
 - **The logo** is drawn in code: a core node with four hatches for the O, its right hatch docked to the R. Alone, the node is the game's icon. The logo's letters are fixed shapes, so it looks the same everywhere.
 - **The typeface** for the logo, menus and headings is Chakra Petch, under the SIL Open Font License, shipped with the game and not fetched from another site. The other panels keep theirs until their own design session.
 - **Colour.** What's chosen is warm yellow and also has a bar, a tick or a thicker border.
@@ -114,4 +115,4 @@ Good tests here check what the player can see and what is kept, not how the scre
 - The name Orbitwright is final. A quick web search found no game or company using it, but a proper trademark check is needed before Steam.
 - The mock-ups agreed in the session set the direction. Spacing and the card pictures are to be tidied while building. Step 3 of New game wasn't drawn: it is today's patch designer with a large preview.
 - The mock-ups: [logo](title-screen-and-menus/logo.jpg), [title](title-screen-and-menus/title.jpg), [pause](title-screen-and-menus/pause.jpg), [New game](title-screen-and-menus/new-game.jpg), [difficulty](title-screen-and-menus/difficulty.jpg) and [Load game](title-screen-and-menus/load.jpg). The saved games in them are made up.
-- As built: [the screens](title-screen-and-menus/built.jpg), and [what they replaced](title-screen-and-menus/before.jpg).
+- As built: [the screens](title-screen-and-menus/built.jpg), and [what they replaced](title-screen-and-menus/before.jpg). [With one place for descriptions](title-screen-and-menus/descriptions.jpg) (#398).

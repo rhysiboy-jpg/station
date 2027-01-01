@@ -35,7 +35,16 @@ describe("the settings (#359)", () => {
 
   it("each have a name, a place to be kept and a usual choice of their own", () => {
     const all = Object.values(SETTINGS).flat();
-    for (const field of ["key", "name", "what"] as const) expect(new Set(all.map((s) => s[field])).size).toBe(all.length);
+    for (const field of ["key", "name"] as const) expect(new Set(all.map((s) => s[field])).size).toBe(all.length);
     for (const { choices, usual, name } of all) expect(Object.keys(choices), name).toContain(usual);
+  });
+
+  it("each say what every choice does, in words of its own, in sentences of 25 words at most (#398)", () => {
+    const said = Object.values(SETTINGS).flat().flatMap(({ what, choices }) => (typeof what === "string" ? [what] : Object.keys(choices).map((choice) => what[choice] ?? "")));
+    expect(new Set(said).size).toBe(said.length);
+    for (const words of said) {
+      expect(words).toMatch(/^[A-Z].*\.$/);
+      for (const sentence of words.split(". ")) expect(sentence.split(" ").length, sentence).toBeLessThanOrEqual(25);
+    }
   });
 });
