@@ -57,6 +57,7 @@ export async function checkSpeed(window: BrowserWindow, file: string, name: stri
     const shown = screen.getDisplayMatching(window.getBounds());
     lines.push(`screen: ${shown.size.width}x${shown.size.height} at ${shown.displayFrequency} Hz, scaled ${shown.scaleFactor}`);
     lines.push(`window: ${await inPage(window, "`${innerWidth}x${innerHeight}, ${devicePixelRatio} dots a pixel, ${document.visibilityState}`")}`);
+    lines.push(`Windows' animation effects: ${await inPage(window, '`${matchMedia("(prefers-reduced-motion: reduce)").matches ? "off, so Earth stays still on the title" : "on"}`')}`);
     lines.push(...(await graphics()));
     lines.push(...(await measured(window, "title")));
     for (const words of ["New game", "Next", "Next", "Launch", "Begin", "1×"]) await press(window, words);

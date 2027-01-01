@@ -677,8 +677,8 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
 
   /** How much of the next tick has gone by, so what moves does so smoothly; none while the clock is stopped. */
   const sinceTick = (): number => (document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed()));
-  /** Earth glides between ticks at High detail (#401). Low is for slower graphics, and every frame of it costs the whole view: it moves with the ticks, as it does with less motion. */
-  const earthGlides = (): boolean => look === "illustrated" && !overlay && earthDetail === "high" && !reducedMotion() && !leftOut("earth");
+  /** Earth glides between ticks at High detail (#401). Low is for slower graphics, and every frame of it costs the whole view: it moves with the ticks. With motion reduced it glides all the same: it passes by either way, and jumps are harder on the eye. */
+  const earthGlides = (): boolean => look === "illustrated" && !overlay && earthDetail === "high" && !leftOut("earth");
   /** Draws Earth as it is at this moment; whether that changed anything. */
   const showEarth = (width: number, height: number): boolean => {
     const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
