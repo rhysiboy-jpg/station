@@ -21,3 +21,23 @@ jobs:
       # Browser smoke tests: load, build, run time, overlays, autosave.
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e
+
+  # The desktop version (#401): built and played through on Windows, and kept to download from the run's page.
+  desktop:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run desktop:build
+      - run: npm run desktop:check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: orbitwright-windows
+          path: dist-desktop/Orbitwright-win32-x64
+          retention-days: 14
+          if-no-files-found: error

@@ -28,6 +28,8 @@ npm run test:watch # re-run tests on change
 npm run typecheck  # type-check the core (no browser APIs) and the app
 npm run build      # static build into dist/
 npm run e2e        # browser smoke tests with Playwright (builds first)
+npm run desktop:build  # the Windows version, into dist-desktop/, from the last build; add `-- linux` for Linux
+npm run desktop:check  # play through the desktop version made for this computer
 npm run bench      # sim speed: ms per tick on the bench stations
 npm run bench:fps  # frames per second, paused and at 10× (builds first)
 ```
@@ -42,6 +44,7 @@ The benchmark's stations and its recorded results are in [`bench/`](bench/baseli
 - `src/ui/`: HTML panels (status, alerts, inspector, challenge); the screens over the game, from the Title screen on (`screens.ts` decides which shows and where Back goes, `menus.ts` puts it on the page, styled by `src/screens.css`); and saves: the saved games kept in the browser (`savedGames.ts`), and files exported and imported (`saves.ts`).
 - `bench/`: the performance benchmark, its stations and [results](bench/baseline.md).
 - `e2e/`: browser tests (Playwright), one file per area, run in CI after the unit tests. Each test chooses its start with `test.use` (see `e2e/helpers.ts`) and its game state by name from `e2e/scenarios.ts`; the way through the screens is in `e2e/screens.ts`, for the benchmark too.
+- `desktop/`: the desktop version ([ADR 0010](docs/adr/0010-stay-on-the-web-stack-for-steam.md)): an Electron window round the same build. `game.ts` has the rules for what it may open, `main.ts` is the window, `build.mjs` packages it, and `check.spec.ts` plays the finished program. CI makes the Windows one on every PR and keeps it for 14 days: open the run's page and download `orbitwright-windows`.
 - `src/sound/`: what's heard. `heard.ts` decides from the station before and after, the view and the settings; `make.ts` makes each sound in code, on a thread of its own; `player.ts` plays them. `music.ts` decides which piece of music plays and how loud, and `jukebox.ts` fetches and plays it. `ui/sound.ts` ties it to the page.
 - `src/main.ts`: owns the current station and what the player is doing (tool, selection, overlay), draws each frame and applies every command. The fixed-tick loop runs on a Web Worker (`ui/sim.worker.ts`, with the clock itself in `ui/simCore.ts`), which hands the station back as ticks run; `ui/simThread.ts` falls back to running it on the page. The camera (`ui/camera.ts`) and speed, pause and Skip to next (`ui/timeControls.ts`) are its own modules. Panels, banners, keyboard shortcuts and saves live in `src/ui/`, one file per campaign window. The UI asks the sim for every number and rule; `ui/simRules.test.ts` stops it restating them.
 
