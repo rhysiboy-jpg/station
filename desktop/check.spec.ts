@@ -11,7 +11,7 @@ const root = join(import.meta.dirname, "..");
 const out = join(root, "dist-desktop");
 const folder = readdirSync(out).find((name) => name.endsWith(process.platform === "win32" ? "win32-x64" : `${process.platform}-x64`));
 if (!folder) throw new Error("There's no desktop version for this computer: run `npm run build`, then `npm run desktop:build`.");
-const program = join(out, folder, process.platform === "win32" ? "Orbitwright.exe" : "Orbitwright");
+const program = join(out, folder, process.platform === "win32" ? "Earthstar.exe" : "Earthstar");
 const PORT = 9377;
 
 // A fresh place for what the game keeps, so the check never touches a player's own saves.

@@ -17,7 +17,7 @@ test.describe("a first visit", () => {
   test("first visit shows the tour; skipping it sticks across a reload", async ({ page }) => {
     const tour = page.getByRole("region", { name: "Tour" });
     await expect(tour).toBeVisible();
-    await expect(tour).toContainText("Welcome to Orbitwright");
+    await expect(tour).toContainText("Welcome to Earthstar");
     await tour.getByRole("button", { name: "Start" }).click();
     await expect(tour).toContainText("Power first");
 

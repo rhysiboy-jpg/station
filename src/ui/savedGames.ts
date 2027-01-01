@@ -22,6 +22,7 @@ export interface EarlierPoint {
 /** Orbits kept as Earlier points. */
 export const ORBITS_KEPT = 3;
 
+/** Everything kept in the browser is under the game's first name (#422). Players never see it, and a new one would lose their games and settings. */
 const LIST_KEY = "orbitwright.games";
 const GAME_KEY = "orbitwright.game.";
 const saveKey = (id: string) => `${GAME_KEY}${id}`;

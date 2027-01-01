@@ -50,7 +50,8 @@
 }
 .title-column { flex: none; width: min(31.25rem, 40vw); min-width: 17rem; }
 .title-screen .logo { margin-bottom: clamp(1.25rem, 9vh, 5rem); line-height: 0; }
-.logo svg { display: block; width: 100%; height: auto; }
+/* The word is as wide as the column, in line with the menu. Earth's edge runs on past it either side: 30 of its 746.7. */
+.logo svg { display: block; width: 108.04%; height: auto; margin-left: -4.02%; }
 .menu-keys { margin: auto 0 0; padding-top: 1rem; font-size: 0.9375rem; color: var(--quiet); }
 .screens kbd { display: inline-block; padding: 0 0.45em; border: 1px solid var(--button-line); border-radius: 4px; font: 600 0.875rem/1.5 var(--lettering); color: #cfe0f8; }
 .menu-keys kbd + kbd, .menu-keys kbd:not(:first-child) { margin-left: 0.6em; }

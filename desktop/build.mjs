@@ -13,7 +13,7 @@ const out = join(root, "dist-desktop");
 const staged = join(out, "app");
 const { version, devDependencies } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 // The game's name, for the program, its window and its folder: this is the one place the desktop version says it.
-const NAME = "Orbitwright";
+const NAME = "Earthstar";
 
 await rm(out, { recursive: true, force: true });
 await mkdir(staged, { recursive: true });

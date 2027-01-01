@@ -1,8 +1,8 @@
 {
-  "name": "orbitwright",
+  "name": "earthstar",
   "private": true,
   "version": "0.0.0",
-  "description": "Orbitwright: a browser game about designing a space station, where the layout is the puzzle.",
+  "description": "Earthstar: a browser game about designing a space station, where the layout is the puzzle.",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,4 +1,4 @@
-# Orbitwright
+# Earthstar
 
 A browser game about designing a space station, where the layout is the puzzle. See [README.md](README.md) for commands and layout, and [docs/design.md](docs/design.md) for the game.
 

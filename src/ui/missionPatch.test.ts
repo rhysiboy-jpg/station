@@ -9,7 +9,7 @@ describe("the Mission patch in the panels (#296)", () => {
     expect(named("Quiet Harbour")).toBe("quiet-harbour-orbit-12.json");
     expect(named("../..\\Kettle: & Sons?")).toBe("kettle-sons-orbit-12.json");
     expect(named("Étoile 9")).toBe("étoile-9-orbit-12.json");
-    expect(named("🚀")).toBe("orbitwright-station-orbit-12.json");
+    expect(named("🚀")).toBe("earthstar-station-orbit-12.json");
     expect(exportName({ ...readyMission(1), name: "Quiet Harbour" }, 12, "png")).toBe("quiet-harbour-orbit-12.png");
   });
 
