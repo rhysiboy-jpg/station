@@ -69,8 +69,17 @@ export function logoSvg(): string {
 /** As small as a browser tab's, its fine lines would blur: bigger panels, and a module that is only its light. */
 const plainStation = `<path d="M-50 0H50" stroke="${TRUSS}" stroke-width="8"/><rect x="-54" y="-19" width="30" height="38" fill="${PANEL}"/><rect x="24" y="-19" width="30" height="38" fill="${PANEL}"/><rect x="-18" y="-23" width="36" height="46" rx="6" fill="${HULL}"/><rect x="-8" y="-12" width="16" height="24" fill="${LIGHT}"/>`;
 
+const ground = (edge: string): string => `<path d="${edge}" fill="${EDGE}"/>`;
+const square = `<rect width="122" height="122" rx="26" fill="${ROOM}"/>`;
+const full = `${ground("M0 104Q61 82 122 104V110Q61 89 0 110Z")}<g transform="translate(61 50) scale(1.5)">${station}</g>`;
+const plain = `${ground("M4 102Q61 82 118 102V112Q61 94 4 112Z")}<g transform="translate(61 50)">${plainStation}</g>`;
+/** Up to this many pixels across, the icon is the plain one. */
+const SMALL = 40;
+const icon = (inside: string): string => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 122 122">${inside}</svg>`;
+
 /** The station over Earth's edge: the game's icon. It's drawn more plainly when it's shown small. */
 export const iconSvg = (): string =>
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 122 122"><style>.small{display:none}@media (max-width:40px){.small{display:inline}.large{display:none}}</style><rect width="122" height="122" rx="26" fill="${ROOM}"/>` +
-  `<g class="large"><path d="M0 104Q61 82 122 104V110Q61 89 0 110Z" fill="${EDGE}"/><g transform="translate(61 50) scale(1.5)">${station}</g></g>` +
-  `<g class="small"><path d="M4 102Q61 82 118 102V112Q61 94 4 112Z" fill="${EDGE}"/><g transform="translate(61 50)">${plainStation}</g></g></svg>`;
+  icon(`<style>.small{display:none}@media (max-width:${SMALL}px){.small{display:inline}.large{display:none}}</style>${square}<g class="large">${full}</g><g class="small">${plain}</g>`);
+
+/** The icon as it is at one size, for the Windows program, which holds a picture of it at each. */
+export const iconSvgAt = (size: number): string => icon(square + (size <= SMALL ? plain : full));

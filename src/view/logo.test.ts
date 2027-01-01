@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iconSvg, logoSvg } from "./logo";
+import { iconSvg, iconSvgAt, logoSvg } from "./logo";
 
 describe("the logo (#422)", () => {
   it("is fixed shapes, with no live text or typeface to wait for", () => {
@@ -21,5 +21,11 @@ describe("the logo (#422)", () => {
 
   it("has every shape it refers to", () => {
     for (const [, id] of logoSvg().matchAll(/url\(#([^)]+)\)/g)) expect(logoSvg()).toContain(`id="${id}"`);
+  });
+
+  it("has an icon drawn more plainly when it's small", () => {
+    expect(iconSvgAt(16)).toBe(iconSvgAt(32));
+    expect(iconSvgAt(256)).toBe(iconSvgAt(48));
+    expect(iconSvgAt(16)).not.toBe(iconSvgAt(256));
   });
 });
