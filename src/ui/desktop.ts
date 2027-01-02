@@ -35,6 +35,8 @@ export interface Desktop {
   log: TroubleLog;
   files: Files;
   window: GameWindow;
+  /** Gives the player these achievements on Steam (#418). Nothing happens without Steam, or for any they already have. */
+  achieved(achievements: string[]): void;
 }
 
 /** The desktop version, or undefined in a browser. */

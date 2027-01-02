@@ -50,11 +50,11 @@ describe.skipIf(process.platform !== "linux" || spawnSync("gcc", ["--version"]).
     expect(steam.appId).toBe(480);
     expect(steam.overlayReady()).toBe(false);
     steam.forget("TEST");
-    steam.unlock("TEST");
+    steam.unlock("TEST", "OTHER");
     await vi.waitFor(() => expect(said).toContain("overlay closed"), { timeout: 5000 });
     expect(steam.overlayReady()).toBe(true);
     steam.close();
-    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["init", "clear TEST", "set TEST", "shutdown"]);
-    expect(said).toEqual(["connected to Steam as game 480", "achievements received", "forget TEST: sent", "unlock TEST: sent", "achievement kept by Steam", "achievement kept by Steam", "overlay opened", "overlay closed"]);
+    expect(readFileSync(log, "utf8").trim().split("\n")).toEqual(["init", "clear TEST", "set TEST", "set OTHER", "shutdown"]);
+    expect(said).toEqual(["connected to Steam as game 480", "achievements received", "forget TEST: sent", "unlock TEST: sent", "unlock OTHER: sent", "achievement kept by Steam", "achievement kept by Steam", "overlay opened", "overlay closed"]);
   });
 });

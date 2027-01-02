@@ -19,6 +19,7 @@ export type { MilestoneProgress } from "./chapters";
 export { campaignRecord, supplyOpen } from "./chapters";
 export { eraReport, type EraReport, type EraState } from "./eras";
 export { ambitionProgress, startLateGame, type AmbitionProgress, type LateGameState } from "./ambitions";
+export { ACHIEVEMENTS, achievementsEarned, type Achievement, type PastResults } from "./achievements";
 export type { UnlockReport, UnlockStatus, Development } from "./unlocks";
 export type { ContractOutcome, ContractProgress, ContractRun, EndedContract, HostProgress } from "./contracts";
 export { hostArrival, hostedModule, offerHeld, type HostRun, type LaunchHold } from "./hosting";

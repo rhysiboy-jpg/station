@@ -1068,6 +1068,17 @@ What the runs show, for tuning:
 - **Hard, seed 1 now lasts in Free play.** Until 2026-12-24 a debris season's leaks outran its spare parts and money, and it was abandoned for air pressure about 75 orbits in. Nothing was tuned for it: Hard is still meant to be able to end like that.
 - **No capstone was built by the autopilot.** Their prices ($120M to $250M) sit above what the chapter 6 station keeps once it's paying its way, so they're a player's long plan, as intended.
 
+## Achievements (agreed 2027-01-02)
+
+There are 26 **Achievements** for Steam (#418), listed in `src/sim/achievements.ts`: one for each chapter, challenge and Ambition, and five harder feats (a campaign on Hard, one in geostationary orbit, both blocs' Breakthroughs in one campaign, Night shift in 15 parts or fewer, and a Centrifuge spun up).
+
+- **Left out:** totals, which ask for repetition; speed records, which reward rushing a game about layout; losing the station, which on Hard costs the campaign; and trying out a feature.
+- **Each is read from what a save or a personal best already keeps**, so an older saved game earns what it had already done when it's opened. A new one should be too.
+- **Earned the same without Steam or the internet:** the game keeps its own list beside the saved games, and tells Steam of all of it at each start.
+- **Any difficulty counts** unless the description says otherwise. Easy has no debris seasons, so Weathered it can't be earned there.
+- **The `id` is Steam's name for it**, so it never changes once released. Each has to be entered in Steamworks under that name, with its name, description and icon.
+- **To prove in full games before release:** both blocs' Breakthroughs in one campaign, and every Ambition but Even hand and Well rested, which the autopilot has met.
+
 ## Deferred
 
 Revisit after the prototype has been played:

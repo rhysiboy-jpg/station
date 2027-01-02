@@ -106,6 +106,7 @@ function asDesktop(): void {
         asking: (open: boolean) => asked.push(open ? "asking" : "answered"),
         quit: () => asked.push("quit"),
       },
+      achieved: (achievements: string[]) => asked.push(...achievements),
     },
   });
 }
