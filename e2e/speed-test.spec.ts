@@ -36,7 +36,7 @@ test.describe("on a first visit", () => {
       const [view, strip] = [document.getElementById("view")!, document.getElementById("speed-run-text")!];
       const look = () => {
         const { width, height } = view.querySelector("canvas")!;
-        seen.add(`${strip.textContent!.split(": ")[1]} ${view.dataset.look} ${((width * height) / 1e6).toFixed(1)}`);
+        seen.add(`${strip.textContent!.split(": ")[1]} ${view.dataset.look} ${((width * height) / 1e6).toFixed(2)}`);
         requestAnimationFrame(look);
       };
       look();
@@ -47,7 +47,8 @@ test.describe("on a first visit", () => {
     await expect(headline(page)).toBeVisible({ timeout: 60_000 });
     await expect(speedTest(page).getByRole("row")).toHaveCount(4);
     const seen = await page.evaluate(() => [...(window as unknown as { seen: Set<string> }).seen]);
-    for (const scene of ["Small station, 1× illustrated 2.1", "Large station, 1× illustrated 2.1", "Large station, 10× illustrated 2.1", "Large station, 10×, in 4K illustrated 8.3"]) expect(seen).toContain(scene);
+    // In millions, a twentieth of 1920×1080 and of 4K.
+    for (const scene of ["Small station, 1× illustrated 0.10", "Large station, 1× illustrated 0.10", "Large station, 10× illustrated 0.10", "Large station, 10×, in 4K illustrated 0.41"]) expect(seen).toContain(scene);
     expect(await outOfReach(page)).toEqual([]);
 
     const [file] = await Promise.all([page.waitForEvent("download"), speedTest(page).getByRole("button", { name: "Save as a file" }).click()]);
