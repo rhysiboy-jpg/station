@@ -7,6 +7,7 @@ import type { Desktop } from "../src/ui/desktop";
 const ask = <T>(what: string, ...rest: unknown[]): T => ipcRenderer.sendSync(what, ...rest) as T;
 
 const desktop: Desktop = {
+  computer: () => ask("computer"),
   log: {
     note: (text) => ask("log:note", text),
     open: () => ask("log:open"),

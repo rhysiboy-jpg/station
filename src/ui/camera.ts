@@ -39,6 +39,8 @@ export interface Camera {
   pan(dx: number, dy: number): void;
   /** Frames these cells: the zoom that fits them, centred. */
   fit(cells: GridCell[]): void;
+  /** Shows grid (0, 0) in the middle at this zoom, without keeping the zoom for next time. */
+  show(zoom: number): void;
   /** Back to grid (0, 0) in the middle, at the same zoom. */
   centre(): void;
 }
@@ -91,6 +93,11 @@ export function createCamera(view: HTMLElement, moved: () => void): Camera {
       camera.x = -((minX + maxX) / 2) * CELL * zoom;
       camera.y = -((minY + maxY) / 2) * CELL * zoom;
       saveZoom(zoom);
+      moved();
+    },
+    show(to) {
+      zoom = to;
+      camera.centre();
       moved();
     },
     centre() {

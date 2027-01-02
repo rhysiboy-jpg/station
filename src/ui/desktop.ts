@@ -32,6 +32,8 @@ export interface TroubleLog {
 }
 
 export interface Desktop {
+  /** What it runs on, a line each: the version, processor, memory, graphics cards and screen (#417). Nothing says whose it is. */
+  computer(): string[];
   log: TroubleLog;
   files: Files;
   window: GameWindow;

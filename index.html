@@ -401,8 +401,41 @@
           <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <div class="screen-foot">
             <button type="button" class="screen-button" data-back>Back</button>
+            <!-- It leaves the game being played, so it's only offered from the title (#417). -->
+            <button type="button" class="screen-button title-only" data-open="speed test">Speed test</button>
             <!-- What to send when something goes wrong (#408), which only the desktop version keeps. -->
             <button type="button" class="screen-button log-button" data-log hidden>Open log folder</button>
+          </div>
+        </div>
+      </section>
+      <!-- How the game runs on this computer (#417): what it will do, then what it found. -->
+      <section class="screen full-screen" data-screen="speed test" role="dialog" aria-modal="true" aria-labelledby="speed-title" hidden>
+        <div class="screen-form">
+          <h1 id="speed-title">Speed test</h1>
+          <div class="screen-body speed-body">
+            <div id="speed-before">
+              <p>See how smoothly Earthstar runs on this computer. The test plays two ready-made stations for about a minute, and leaves your saved games and settings as they are.</p>
+              <ul>
+                <li>Close other programs, and plug in if it's a laptop.</li>
+                <li>Then leave the mouse and keyboard alone until it's finished. This window has to stay in front.</li>
+              </ul>
+              <p id="speed-trouble" role="status"></p>
+            </div>
+            <div id="speed-found" hidden>
+              <h2 id="speed-headline"></h2>
+              <table><tbody id="speed-lines"></tbody></table>
+              <ul id="speed-notes"></ul>
+              <p class="note">Nothing is sent by itself. To pass the results on, copy them or save them as a file.</p>
+              <label for="speed-report">Full results</label>
+              <textarea id="speed-report" readonly rows="8" spellcheck="false"></textarea>
+            </div>
+          </div>
+          <p class="note" id="speed-told" role="status"></p>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" data-back>Back</button>
+            <button type="button" class="screen-button" id="speed-copy" hidden>Copy results</button>
+            <button type="button" class="screen-button" id="speed-save" hidden>Save as a file</button>
+            <button type="button" class="screen-button primary" id="speed-start" data-first>Start</button>
           </div>
         </div>
       </section>
@@ -434,6 +467,15 @@
           <button class="screen-button danger" value="yes"></button>
         </div>
       </form>
+    </dialog>
+    <!-- Over the speed test as it runs (#417): it keeps the mouse and keyboard from the game. -->
+    <dialog class="dialog" id="speed-run" aria-labelledby="speed-run-title">
+      <div>
+        <strong id="speed-run-title">Speed test</strong>
+        <span id="speed-run-text" role="status"></span>
+        <progress id="speed-run-bar" aria-label="Progress"></progress>
+      </div>
+      <button type="button" class="screen-button small" id="speed-stop">Stop</button>
     </dialog>
     <!-- Something went wrong (#408). Only the desktop version has a log. -->
     <dialog class="dialog" id="trouble" role="alertdialog" aria-labelledby="trouble-title" aria-describedby="trouble-text">

@@ -2,7 +2,7 @@
 // doing (tool, selection, camera, speed, overlay), draws each frame and runs
 // the fixed-tick loop. Panels, banners, keys and saves live in src/ui.
 import { createCamera } from "./ui/camera";
-import { Application, Container, type FederatedPointerEvent } from "pixi.js";
+import { Application, Container, type FederatedPointerEvent, type WebGLRenderer } from "pixi.js";
 import {
   applyCommand,
   equipmentName,
@@ -87,6 +87,7 @@ import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
 import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
 import { bindLog, note, watchForTrouble } from "./ui/trouble";
+import { bindSpeedTest } from "./ui/speedTest";
 import { bindLoadScreen } from "./ui/loadScreen";
 import { bindNewGame } from "./ui/newGameScreens";
 import { ask } from "./ui/dialogs";
@@ -148,9 +149,10 @@ const sim = simThread(station, (ran) => {
     time.endSkip(ran.stopped);
     dirty = true;
   }
-  sound.ticked(before, station, { speed: time.speed(), skipping: time.skipping(), stopped: Boolean(ran.stopped) });
+  // A speed test keeps the speed it asked for, and has no alarms.
+  if (!speedTest.running()) sound.ticked(before, station, { speed: time.speed(), skipping: time.skipping(), stopped: Boolean(ran.stopped) });
   // Something went wrong at speed (#164): drop to 1×, never unpausing.
-  time.ticked(before, station);
+  if (!speedTest.running()) time.ticked(before, station);
   // The clock waits after a stop until it's told the speed again.
   if (ran.held) sentSpeed = null;
 }, (what, error) => {
@@ -254,6 +256,8 @@ const camera = createCamera(view, () => {
   dirty = true;
 });
 let dirty = true;
+/** Draws this many dots however big the window is, for the speed test; null for the screen's own. Nothing to draw with until the graphics start. */
+let drawDots: (dots: number | null) => void = () => undefined;
 /** Time has moved the station since the panels were last rendered. */
 let moved = false;
 /** When the panels were last rendered (performance.now()). */
@@ -423,8 +427,8 @@ function openPause(): void {
   menus.open("pause");
 }
 
-/** Leaves the station being played, saved, for this one, kept as this saved game, and resets the view around it. */
-function replaceStation(next: Station, id: string): void {
+/** Leaves the station being played, saved, for this one, kept as this saved game (or nowhere, for the speed test), and resets the view around it. */
+function replaceStation(next: Station, id: string | null): void {
   saveNow();
   gameId = id;
   station = next;
@@ -1047,9 +1051,9 @@ function renderPanels(): void {
     quit: () => run({ type: "challenge", challenge: null }),
   });
   banners.update(station);
-  // Last, once a win's score and a finished campaign have been recorded.
+  // Last, once a win's score and a finished campaign have been recorded. The speed test's stations are no saved game, so they earn nothing.
   if (gameId !== null) achieve(station);
-  tour.update({ station, usedOverlay });
+  if (!speedTest.running()) tour.update({ station, usedOverlay });
   // Building is locked while a challenge runs: grey out the controls and drop any build tool.
   const locked = station.challenge?.outcome === "running";
   if (document.body.classList.contains("challenge-locked") !== locked) {
@@ -1190,6 +1194,12 @@ async function start(): Promise<void> {
   });
   await letteringOrLate;
   host.appendChild(app.canvas);
+  const ownSharpness = app.renderer.resolution;
+  drawDots = (dots) => {
+    // Not app.screen's size, which the sharpness before has rounded.
+    const { clientWidth: width, clientHeight: height } = host;
+    app.renderer.resize(width, height, dots === null ? ownSharpness : Math.sqrt(dots / (width * height)));
+  };
   // Pixi draws the scene every frame by itself. The ticker below draws it only when it has changed (#317).
   app.ticker.remove(app.render, app);
   app.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
@@ -1254,10 +1264,11 @@ async function start(): Promise<void> {
     else if (map.moving()) map.animate();
     map.paint();
   };
+  const { gl } = app.renderer as Partial<WebGLRenderer>;
   // An error let out of here would stop Pixi's ticker, and the game with it, for good.
   app.ticker.add((ticker) => {
     try {
-      frame(ticker);
+      speedTest.timed(gl, () => frame(ticker));
     } catch (error) {
       trouble.unexpected("A frame couldn't be drawn", error);
     }
@@ -1509,6 +1520,7 @@ const trouble = watchForTrouble({
     return kept === "full" || kept === "blocked" ? saveWords(kept, station).trouble : "Your game has been saved.";
   },
   stop: () => {
+    speedTest.stop();
     if (menus.atTitle()) return;
     time.endSkip(null);
     time.setSpeed(0);
@@ -1516,11 +1528,15 @@ const trouble = watchForTrouble({
   },
 });
 bindLog();
-const settings = bindSettings(() => {
+/** Draws by the player's settings. */
+function drawAsSet(): void {
   look = settingNow(LOOK);
   showNames = isOn(NAMES);
   earthDetail = settingNow(EARTH_DETAIL);
   setAccessibility();
+}
+const settings = bindSettings(() => {
+  drawAsSet();
   showScreen();
   sound.changed();
   if (!isOn(HINTS)) hideHint();
@@ -1548,6 +1564,36 @@ const pauseScreens = bindPauseScreens({
   say,
 });
 const newGame = bindNewGame({ launch, picture, open: (screen) => menus.open(screen) });
+/** The zoom to go back to after a speed test. */
+let zoomBefore = camera.zoom;
+const speedTest = bindSpeedTest({
+  begin: () => {
+    zoomBefore = camera.zoom;
+    [look, showNames, earthDetail, lessMotion] = ["illustrated", false, "high", false];
+    document.body.classList.add("speed-testing");
+    menus.close();
+  },
+  show: (next, { zoom, speed, dots }) => {
+    drawDots(dots);
+    camera.show(zoom);
+    replaceStation(next, null);
+    time.setSpeed(speed);
+  },
+  rest: () => time.setSpeed(0),
+  tick: () => station.tick,
+  reducedMotion,
+  end: () => {
+    drawAsSet();
+    drawDots(null);
+    camera.show(zoomBefore);
+    replaceStation(createStation(), null);
+    time.setSpeed(1);
+    document.body.classList.remove("speed-testing");
+  },
+  reopen: () => {
+    for (const screen of ["title", "settings", "speed test"] as const) menus.open(screen);
+  },
+});
 const loadScreen = bindLoadScreen({
   play: (id, next) => play(next, id),
   picture,
@@ -1565,6 +1611,7 @@ const menus = bindMenus({
     ...pauseScreens,
     settings,
     credits: () => undefined,
+    "speed test": speedTest.fill,
     "load game": loadScreen.fill,
   },
   // Time waits while one is open.
@@ -1582,7 +1629,7 @@ buildPanel({
 });
 
 bindKeyboard({
-  playing: () => menus.showing() === null,
+  playing: () => menus.showing() === null && !speedTest.running(),
   undo: () => run({ type: "undo" }),
   togglePause: () => time.togglePause(),
   skipToNext: () => time.skipToNext(),

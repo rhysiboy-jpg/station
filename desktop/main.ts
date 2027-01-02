@@ -4,6 +4,7 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, screen, session, shell, type WebPreferences } from "electron";
 import { appendFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
 import { checkSpeed, graphics } from "./speedCheck";
 import { connect, type Steam } from "./steam";
@@ -86,6 +87,7 @@ function lend(files: Files): void {
   offer("files:write", (key, text) => (typeof key === "string" && typeof text === "string" ? files.write(key, text) : "blocked"));
   offer("files:forget", (key) => void (typeof key === "string" && files.forget(key)));
   offer("files:settle", () => files.settle());
+  offer("computer", aboutComputer);
   offer("log:note", (text) => void (typeof text === "string" && log.note(text)));
   offer("log:open", openLog);
   offer("window:fullscreen", (on) => void game?.setFullScreen(on === true));
@@ -145,10 +147,26 @@ function rememberPlace(window: BrowserWindow, files: Files): void {
     if (first) window.setBounds(fitted({ ...window.getNormalBounds(), x: first.x, y: first.y }, [first]) ?? first);
   });
 }
+const version = (): string => `Earthstar ${app.getVersion()} (${__BUILD__}), ${process.platform} ${process.getSystemVersion()}`;
+/** What there is to draw with, once it has been asked. */
+let cards: string[] = [];
+/** What a speed test ran on (#417). */
+function aboutComputer(): string[] {
+  const shown = screen.getDisplayMatching(game!.getBounds());
+  const all = cpus();
+  return [
+    version(),
+    `Processor: ${all[0]?.model.trim() ?? "not known"}, ${all.length} threads`,
+    `Memory: ${Math.round(totalmem() / 2 ** 30)} GB`,
+    ...cards,
+    `Screen: ${Math.round(shown.size.width * shown.scaleFactor)}x${Math.round(shown.size.height * shown.scaleFactor)} at ${shown.displayFrequency} Hz, scaled ${shown.scaleFactor}`,
+  ];
+}
 /** Says at the top of each run what it runs on. The graphics card takes a moment to ask. */
 async function noteComputer(): Promise<void> {
-  log.note(`Started. Earthstar ${app.getVersion()} (${__BUILD__}), ${process.platform} ${process.getSystemVersion()}`);
-  for (const line of await graphics()) log.note(line);
+  log.note(`Started. ${version()}`);
+  cards = await graphics();
+  for (const line of cards) log.note(line);
 }
 
 /**
