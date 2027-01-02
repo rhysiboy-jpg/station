@@ -77,3 +77,13 @@ It runs at the browser's speed. Skip to next on the 100-module station gave a me
 `check-speed.bat`, beside the program, measures the frames on a player's own computer, four ways: as the game starts, with the graphics card left to Windows, and with each set of switches that Steam's overlay may need.
 
 With both, that PC (one NVIDIA RTX 4070 SUPER, a 100 Hz screen, a new station in a 1602×902 window) draws something new in all 100 frames a second, none late, all four ways. So the card wasn't the cause there, and the overlay's switches cost nothing; the overlay itself is still to be tried.
+
+## The connection to Steam (#402, 2027-01-02)
+
+`desktop/steam.ts` calls Valve's library itself, through koffi, in place of steamworks.js. steamworks.js has had no release since 2024 and can't say when the overlay opens or closes. steamworks-ffi-node is kept up, but is large for the few calls the game makes and leaves Valve's library to be fetched by hand. Ours makes about a dozen calls and is tested against a stand-in written in C. Valve's library still comes from the steamworks.js package, which is used for nothing else. If Steam ever needs a newer one, it comes from the Steamworks SDK.
+
+- Steam is used only when it started the game, which it says in the program's environment. Otherwise its library isn't even loaded. If it refuses, the game starts without it.
+- The overlay needs Chromium to draw inside the game's own program and not straight to the window. So those two settings are on only with Steam; `--no-steam-overlay` leaves them off. A graphics fault that Chromium would otherwise recover from then closes the game.
+- The overlay is drawn only when the window is, and a paused game draws nothing (#317). With Steam, the window is drawn again 60 times a second while it can be seen. The game's own drawing still stops.
+
+Tried with the real Steam on 2027-01-02, as Valve's test game (480), on Windows with an RTX 4070 SUPER and a 100 Hz screen: an achievement was taken away and unlocked again, the overlay opened and closed, and the tester found the picture, sound and keyboard fine. What the overlay needs cost nothing there: 100 frames a second with Steam, on the title and in play, with none of 600 late, the same as without. Still to try: a second computer with another make of graphics card, the overlay over a paused game for certain, and starting from the Steam library.

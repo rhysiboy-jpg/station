@@ -36,11 +36,23 @@ jobs:
       - run: npm run desktop:build
       - run: npm run desktop:check
       # For testers: measures how smoothly it draws on their computer. Run here too, to show that it works.
-      - run: copy desktop\check-speed.bat dist-desktop\Earthstar-win32-x64\check-speed.bat
+      - run: copy desktop\*.bat dist-desktop\Earthstar-win32-x64\
         shell: cmd
       - run: call dist-desktop\Earthstar-win32-x64\check-speed.bat && findstr /c:"playing, drawn" dist-desktop\Earthstar-win32-x64\speed.txt && del dist-desktop\Earthstar-win32-x64\speed.txt
         shell: cmd
         timeout-minutes: 8
+      # Steam isn't here, so Valve's library can only be seen to load and say so, and the game to start without it (#402).
+      # From a folder of its own: inside the project, the program could borrow what it's missing.
+      - run: |
+          xcopy /e /i /q dist-desktop\Earthstar-win32-x64 "%RUNNER_TEMP%\away"
+          set "REPORT=%RUNNER_TEMP%\steam.txt"
+          start "" /wait "%RUNNER_TEMP%\away\Earthstar.exe" "--check-speed=%REPORT%" --check-name=NoSteam "--steam-report=%REPORT%" "--user-data-dir=%RUNNER_TEMP%\steam"
+          type "%REPORT%"
+          findstr /c:"Steam refused" "%REPORT%" && findstr /c:"playing, drawn" "%REPORT%"
+        shell: cmd
+        env:
+          SteamAppId: 480
+        timeout-minutes: 3
       - uses: actions/upload-artifact@v4
         with:
           name: earthstar-windows

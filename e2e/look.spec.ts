@@ -227,6 +227,16 @@ function crewed(): Station {
   }, { ...start, modules, campaign });
 }
 
+/**
+ * Whether a figure is seen in this colour: round the middle of them, whichever side is seen and wherever their arms are
+ * (#395), as they may have drifted a little (#337).
+ */
+async function wearing(page: Page, f: CrewFigure, colour: number): Promise<boolean> {
+  const at = await screenPoint(page, 0, 0, f.x - CELL / 2, f.y - CELL / 2);
+  const { data } = PNG.sync.read(await page.screenshot({ clip: { x: Math.round(at.x) - 9, y: Math.round(at.y) - 9, width: 18, height: 18 } }));
+  return Array.from({ length: data.length / 4 }, (_, i): Rgb => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]).filter((p) => near(p, colour, 40)).length >= 2;
+}
+
 test("crew are figures in their modules, at their jobs and outside, and the schematic has none (#270)", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const station = crewed();
@@ -238,17 +248,11 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 15_000 });
   await page.waitForTimeout(300);
 
-  // Round the middle of each figure, whichever side of them is seen and wherever their arms are (#395): they may have drifted a little (#337).
-  const wearing = async (f: CrewFigure, colour: number) => {
-    const at = await screenPoint(page, 0, 0, f.x - CELL / 2, f.y - CELL / 2);
-    const { data } = PNG.sync.read(await page.screenshot({ clip: { x: Math.round(at.x) - 9, y: Math.round(at.y) - 9, width: 18, height: 18 } }));
-    return Array.from({ length: data.length / 4 }, (_, i): Rgb => [data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!]).filter((p) => near(p, colour, 40)).length >= 2;
-  };
   const worn = { crew: hardware.crewClothes, civilian: hardware.civilian, suit: hardware.spacesuit };
   const seen = { crew: 0, civilian: 0, suit: 0 };
   for (const f of figures) {
     const kind = f.outside ? "suit" : f.wears === "civilian" ? "civilian" : "crew";
-    expect(await wearing(f, worn[kind]), `${kind} at ${f.x},${f.y}`).toBe(true);
+    expect(await wearing(page, f, worn[kind]), `${kind} at ${f.x},${f.y}`).toBe(true);
     seen[kind]++;
   }
   expect(seen).toEqual({ crew: 2, civilian: 2, suit: 2 });
@@ -259,7 +263,7 @@ test("crew are figures in their modules, at their jobs and outside, and the sche
   // All but whoever was where the habitat's letters are.
   const clear = figures.filter((f) => !f.outside && f.wears !== "engineer");
   expect(clear).toHaveLength(3);
-  for (const f of clear) await expect.poll(async () => wearing(f, f.wears === "civilian" ? worn.civilian : worn.crew)).toBe(false);
+  for (const f of clear) await expect.poll(async () => wearing(page, f, f.wears === "civilian" ? worn.civilian : worn.crew)).toBe(false);
 });
 
 test("someone called to another room travels there, and everyone holds still while paused (#386)", async ({ page }) => {
@@ -308,8 +312,7 @@ test("a spacewalking pair come out of the airlock and work at the part, then go 
   await page.mouse.move(5, 450);
   await expect(view(page)).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
   const [one] = crewScene(queued.station).figures.filter((f) => f.outside);
-  const near4 = () => Promise.all([-3, 0, 3].flatMap((dx) => [-3, 0, 3].map((dy) => pixelAt(page, 0, 0, one!.x - CELL / 2 + dx, one!.y - CELL / 2 + dy))));
-  await expect.poll(async () => (await near4()).some((p) => near(p, hardware.spacesuit, 40))).toBe(true);
+  await expect.poll(() => wearing(page, one!, hardware.spacesuit)).toBe(true);
   // The job ends: they climb back, and go in without their suits.
   await page.locator('[data-speed="10"]').click();
   await expect.poll(outside, { timeout: 80_000 }).toBe("0");
