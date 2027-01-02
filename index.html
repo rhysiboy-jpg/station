@@ -235,6 +235,7 @@
       <section class="screen title-screen" data-screen="title" role="dialog" aria-modal="true" aria-labelledby="title-name" hidden>
         <div class="title-column" id="title-column">
           <h1 class="logo" id="title-name"></h1>
+          <p class="demo-mark" id="demo-mark" hidden>Demo</p>
           <nav class="menu" id="title-menu" aria-label="Title menu" data-menu></nav>
         </div>
         <p class="menu-keys"><kbd>↑ ↓</kbd> Choose <kbd>Enter</kbd> Select</p>
@@ -325,6 +326,27 @@
             <button type="submit" class="screen-button primary">Load</button>
           </div>
         </form>
+      </section>
+      <!-- The end of the demo (#414), which the full game never shows. -->
+      <section class="screen full-screen" data-screen="demo over" role="dialog" aria-modal="true" aria-labelledby="demo-over-title" hidden>
+        <div class="screen-form">
+          <h1 id="demo-over-title">That's the end of the demo</h1>
+          <div class="load-columns demo-columns">
+            <div class="screen-body demo-words">
+              <p id="demo-done"></p>
+              <h2>What comes next</h2>
+              <p id="demo-next"></p>
+              <h2>Your station is saved</h2>
+              <p>Open the full game on this computer and choose Continue. Everything you've built comes with you.</p>
+              <p id="demo-coming"></p>
+            </div>
+            <canvas class="card-picture" id="demo-picture" aria-hidden="true"></canvas>
+          </div>
+          <div class="screen-foot">
+            <button type="button" class="screen-button" id="demo-title" data-first>Back to title</button>
+            <a class="screen-button primary" id="demo-store" target="_blank" rel="noopener" hidden>See the full game on Steam</a>
+          </div>
+        </div>
       </section>
       <!-- During play (#360): the menu over the stopped game, and what can be done with the game being played. -->
       <section class="screen pause-screen" data-screen="pause" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>

@@ -1,7 +1,8 @@
 // The Load game screen on the page (#357): the saved games, the latest played first, and the chosen one's picture,
 // where to start it from, and what can be done with it. What it says is startPoints.ts's.
-import { canExport, type LoadResult, type Station } from "../sim";
+import { canExport, summaryOf, type LoadResult, type Station } from "../sim";
 import { patchSvg } from "../view/patchArt";
+import { notInDemo } from "./demo";
 import { ask } from "./dialogs";
 import { gameWords, playedWords } from "./gameWords";
 import { hostWords } from "./hostWords";
@@ -94,17 +95,23 @@ export function bindLoadScreen(actions: LoadScreenActions): {
     }, SETTLE_MS);
   };
 
+  /** The demo can't go on with every game's latest save, but may with its Earlier points. */
+  const allowLoad = (): void => {
+    const now = game();
+    button.load.disabled = !now || firstPoint(now, earlierPoints(now.id)) === null || (!point() && notInDemo(now) !== null);
+  };
+
   const showChosen = (): void => {
     const now = game();
     if (!now) return;
     const points = earlierPoints(now.id);
     el("load-name").textContent = now.mission.name;
     const note = el("load-note");
-    note.textContent = gameNote(now, points);
+    note.textContent = [notInDemo(now), gameNote(now, points)].filter(Boolean).join(" ");
     note.hidden = note.textContent === "";
     from.innerHTML = startFrom(now, points);
     const nowhere = firstPoint(now, points) === null;
-    button.load.disabled = nowhere;
+    allowLoad();
     // Its name is in its save, so one that can't be read keeps the name it has.
     button.rename.disabled = now.unreadable ?? false;
     button.export.disabled = nowhere || !canExport(now);
@@ -125,15 +132,20 @@ export function bindLoadScreen(actions: LoadScreenActions): {
     chosen = checkedIn(list) ?? chosen;
     showChosen();
   });
-  from.addEventListener("change", settle);
+  from.addEventListener("change", () => {
+    allowLoad();
+    settle();
+  });
 
   const load = async (): Promise<void> => {
     const now = game();
     const at = point();
     if (!now || button.load.disabled) return;
+    const result = station();
+    const why = result.ok && notInDemo(summaryOf(result.station));
+    if (why) return actions.say(why, true);
     const question = at && goingBack(now, at);
     if (question && !(await ask(question))) return;
-    const result = station();
     if (result.ok) return actions.play(now.id, result.station);
     actions.say(`${now.mission.name} couldn't be opened: ${result.message}`, true);
     fill();
@@ -179,6 +191,8 @@ export function bindLoadScreen(actions: LoadScreenActions): {
     if (!picked) return;
     const result = await importStation(picked);
     if (!result.ok) return actions.say(`Couldn't import ${picked.name}: ${result.message}`, true);
+    const refused = notInDemo(summaryOf(result.station));
+    if (refused) return actions.say(`Couldn't import ${picked.name}: ${refused}`, true);
     const id = newGameId();
     // The browser tests bring one in with a game being played, where no button does: it's played at once.
     if (form.closest("[hidden]")) actions.play(id, result.station);

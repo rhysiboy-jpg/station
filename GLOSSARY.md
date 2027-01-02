@@ -162,6 +162,10 @@ A free-building mode with no economy pressure. The prototype is a sandbox.
 **Campaign**:
 The long mode that grows one **Station** in a chosen starting **Orbit** type, through **Chapters** ending in self-sufficiency. It shares the **Sandbox**'s simulation and adds money, **Launches**, **Contracts** and **Installing**.
 
+**Demo**:
+The free version: the **Campaign**'s first two **Chapters**. Its **Saved games** carry on in the full game.
+_Avoid_: Trial, lite version
+
 **Mission patch**:
 The emblem the player's game flies under: a shape, a symbol and two or three colours, with the mission's name. Chosen when a game starts, from a ready-made one, and changed from the **Pause screen**. It's for looks only, and changes no rule. Not to be confused with patching a **Leak**, which is crew work.
 _Avoid_: Logo, badge, "patch" alone

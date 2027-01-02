@@ -17,7 +17,7 @@ let last = performance.now();
 
 self.onmessage = (e: MessageEvent<ToSim>) => {
   const m = e.data;
-  if (m.type === "adopt") core.adopt(m.station, m.generation);
+  if (m.type === "adopt") core.adopt(m.station, m.generation, m.unplayed);
   else core.setSpeed(m.speed, m.skipping);
 };
 

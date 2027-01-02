@@ -7,7 +7,7 @@ import { knowReadings, type KnownReadings, type Station } from "../sim";
 import { FRAME_BUDGET_MS } from "./frameBudget";
 import { simCore, type Ran, type SimCore } from "./simCore";
 
-export type ToSim = { type: "adopt"; station: Station; generation: number } | { type: "speed"; speed: number; skipping: boolean };
+export type ToSim = { type: "adopt"; station: Station; generation: number; unplayed: boolean } | { type: "speed"; speed: number; skipping: boolean };
 /**
  * A run of ticks, with the station's warnings and its power as the worker works
  * them out, so the page doesn't have to for every station it draws. Sending the
@@ -18,8 +18,8 @@ export type FromSim = { type: "ran" } & Ran & KnownReadings;
 export interface SimThread {
   /** Where the clock runs now: it moves to the page if its worker fails. */
   readonly where: "worker" | "page";
-  /** Carry on from this station: a command was applied to it, or it was loaded. Stations from before it are ignored. */
-  adopt(station: Station): void;
+  /** Carry on from this station: a command was applied to it, or it was loaded. Stations from before it are ignored. `unplayed`: it's only being measured (simCore.ts). */
+  adopt(station: Station, unplayed?: boolean): void;
   /** Speed in multiples of 1× (0 is paused), and whether a skip is under way. Also releases a hold after a stop. */
   setSpeed(speed: number, skipping: boolean): void;
   /** Each frame: on the page, runs the ticks owed; on a worker, nothing. */
@@ -56,6 +56,7 @@ export function simThread(
   let generation = 0;
   // The station the page shows and the speed it asked for: what the page's clock carries on from if the worker fails.
   let shown = start;
+  let measured = false;
   let speed = 0;
   let skipping = false;
   let worker = makeWorker();
@@ -69,7 +70,7 @@ export function simThread(
     worker.terminate();
     worker = undefined;
     core = simCore(shown);
-    core.adopt(shown, generation);
+    core.adopt(shown, generation, measured);
     core.setSpeed(speed, skipping);
     trouble("worker", error);
   }
@@ -87,19 +88,20 @@ export function simThread(
       toPage(e.error ?? e.message ?? "The simulation's thread didn't load.");
     };
     worker.onmessageerror = (e) => toPage(e);
-    send({ type: "adopt", station: start, generation });
+    send({ type: "adopt", station: start, generation, unplayed: false });
   }
 
   return {
     get where() {
       return worker ? "worker" : "page";
     },
-    adopt(station) {
+    adopt(station, unplayed = false) {
       shown = station;
+      measured = unplayed;
       generation += 1;
       stopped = false;
-      core?.adopt(station, generation);
-      send({ type: "adopt", station, generation });
+      core?.adopt(station, generation, unplayed);
+      send({ type: "adopt", station, generation, unplayed });
     },
     setSpeed(next, skip) {
       speed = next;

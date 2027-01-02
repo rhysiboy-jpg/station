@@ -1,7 +1,8 @@
 // A new game on the page (#358): its three screens, each with a choice already made. What was chosen stays while the
 // player goes back and forth between them, and nothing is created until Launch. What they offer is newGame.ts's.
-import { createCampaign, DIFFICULTIES, ORBITS, readyMadeStation, type Difficulty, type OrbitType, type Station } from "../sim";
+import { createCampaign, DEMO_CHAPTERS, DIFFICULTIES, ORBITS, readyMadeStation, type Difficulty, type OrbitType, type Station } from "../sim";
 import { geostationaryOpen } from "./campaignComplete";
+import { DEMO } from "./demo";
 import { esc } from "./html";
 import { patchDesigner, surprise } from "./missionPatch";
 import { DIFFICULTIES_IN, difficultyEffects, gameChosen, orbitEffects, READY_MADE, started, type Mode } from "./newGame";
@@ -21,6 +22,9 @@ const SETTLE_MS = 120;
 /** What each kind of game's picture is of: a campaign as it starts, and what can be built. */
 const PICTURED: Record<Mode, () => Station> = { campaign: () => createCampaign(1), sandbox: readyMadeStation };
 
+/** What a choice the demo leaves out says beside its name (#414). */
+const IN_FULL = "In the full game";
+
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 /** One of a set of choices, in a list: its name, what a player must see before choosing it, and what it means. */
 const listed = (set: string, id: string, name: string, words: string, chosen: boolean, tag = "", locked = false): string =>
@@ -32,6 +36,12 @@ export function bindNewGame(actions: NewGameActions): Record<"new game" | "diffi
   const designer = patchDesigner(el("mission-designer"));
   let game = READY_MADE;
   let settling = 0;
+
+  if (DEMO) {
+    (form.mode.querySelector('input[value="sandbox"]') as HTMLInputElement).disabled = true;
+    el("mode-sandbox").insertAdjacentHTML("beforeend", ` <small>${IN_FULL}</small>`);
+    el("mode-campaign-words").textContent += ` The demo has the first ${DEMO_CHAPTERS}, and your station can go on in the full game.`;
+  }
 
   /** The focus starts on what's chosen, so the arrow keys change it and Enter goes on. */
   const startAt = (input: HTMLInputElement | null): void => {
@@ -50,14 +60,14 @@ export function bindNewGame(actions: NewGameActions): Record<"new game" | "diffi
   const showOrbits = (): void => {
     const host = el("orbit-choices");
     host.hidden = game.mode === "sandbox";
-    const open = geostationaryOpen();
+    const open = !DEMO && geostationaryOpen();
     if (!open) game = { ...game, orbit: "LEO" };
     host.innerHTML =
       `<legend>Orbit</legend>` +
       (["LEO", "GEO"] as const)
         .map((orbit) => {
           const locked = orbit === "GEO" && !open;
-          return listed("orbit", orbit, upper(ORBITS[orbit].name), orbitEffects(orbit, game.difficulty.campaign), game.orbit === orbit, locked ? "Finish a campaign to unlock" : "", locked);
+          return listed("orbit", orbit, upper(ORBITS[orbit].name), orbitEffects(orbit, game.difficulty.campaign), game.orbit === orbit, locked ? (DEMO ? IN_FULL : "Finish a campaign to unlock") : "", locked);
         })
         .join("");
   };

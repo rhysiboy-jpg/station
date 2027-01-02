@@ -1,6 +1,8 @@
 node_modules/
 dist/
+dist-demo/
 dist-desktop/
+dist-desktop-demo/
 *.log
 test-results/
 playwright-report/
