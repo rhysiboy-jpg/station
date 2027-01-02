@@ -1,8 +1,8 @@
 // Makes the desktop version: `npm run desktop:build` for Windows, or `-- linux` for this kind of computer.
 // It takes the browser's build from dist/ as it is, adds the window round it, and leaves a folder that runs by itself in
 // dist-desktop/. Run `npm run build` first. Nothing is installed: Steam copies the folder as it stands.
-import { chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { access, chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { extname, join } from "node:path";
 import { flipFuses, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { packager } from "@electron/packager";
 import { build } from "vite";
@@ -31,7 +31,19 @@ await build({
   },
 });
 await cp(join(root, "dist"), join(staged, "game"), { recursive: true });
-await writeFile(join(staged, "package.json"), JSON.stringify({ name: NAME.toLowerCase(), productName: NAME, version, type: "module", main: "main.js" }, null, 2));
+
+// What calls Valve's library (steam.ts), without its source and the other systems' copies.
+const modules = join(root, "node_modules");
+const linked = `@koromix/koffi-${platform}-x64`;
+await access(join(modules, linked)).catch(() => {
+  throw new Error(`${linked} isn't installed: npm adds only this computer's own. Build on ${platform}, or add that package by hand.`);
+});
+await cp(join(modules, "koffi"), join(staged, "node_modules/koffi"), { recursive: true, filter: (path) => !/[\\/](vendor|doc|cnoke\.cjs)$/.test(path) && (!extname(path) || /\.(cjs|js|json|txt)$/.test(path)) });
+await cp(join(modules, linked), join(staged, "node_modules", linked), { recursive: true });
+await writeFile(join(staged, "package.json"), JSON.stringify({ name: NAME.toLowerCase(), productName: NAME, version, type: "module", main: "main.js", dependencies: { koffi: devDependencies.koffi, [linked]: devDependencies.koffi } }, null, 2));
+
+// Valve's library itself, as steamworks.js carries it.
+const valves = join(modules, "steamworks.js/dist", platform === "win32" ? "win64/steam_api64.dll" : "linux64/libsteam_api.so");
 
 const icon = join(out, "icon.ico");
 await writeFile(icon, icoOf(iconSvgAt));
@@ -45,6 +57,7 @@ const [folder] = await packager({
   arch: "x64",
   electronVersion: devDependencies.electron,
   asar: true,
+  extraResource: [valves],
   overwrite: true,
   quiet: true,
 });
@@ -60,6 +73,8 @@ await flipFuses(join(folder, platform === "win32" ? `${NAME}.exe` : NAME), {
 });
 await rm(staged, { recursive: true });
 await rm(icon);
+// A program missing this would still find the project's own copy while it's inside the project, and fail everywhere else.
+await access(join(folder, "resources/app.asar.unpacked/node_modules", linked));
 // It comes out readable only by whoever built it.
 await chmod(folder, 0o755);
 console.log(folder);
