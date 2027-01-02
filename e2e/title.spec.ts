@@ -18,7 +18,7 @@ test("a first visit offers a new game, over a station to look forward to, with n
   await expect(page.locator("#view")).toHaveAttribute("data-portrait", /./);
   for (const panel of ["#panel", ".right-column", ".bottom-bar", "#tour"]) await expect(page.locator(panel)).toBeHidden();
   // The logo is a heading and is read as the game's name; its node is the page's icon.
-  await expect(page.getByRole("heading", { level: 1, name: "Orbitwright" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Earthstar" })).toBeVisible();
   await expect(page.locator("#icon")).toHaveAttribute("href", /^data:image\/svg\+xml,%3Csvg/);
 });
 

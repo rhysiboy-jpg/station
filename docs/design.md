@@ -1,4 +1,4 @@
-# Orbitwright: game design
+# Earthstar: game design
 
 _Settled in a design grilling session on 2026-11-26. Terms in **bold** are defined in [GLOSSARY.md](../GLOSSARY.md)._
 
@@ -17,7 +17,7 @@ Each **Chapter** of the campaign has at least one goal that only a layout change
 
 ## Inspirations
 
-**Planetbase** (Madruga Works, 2015) is an inspiration, not a model: Orbitwright is its own game, and copies none of its content, names, art, buildings or rules. What it inspired is a feeling. In a base where every module is joined to the next, layout decides whether the colony breathes, and a self-sufficient base is the long goal. Orbitwright takes that feeling into orbit and goes its own way: an economy of sponsors, contracts and public interest; engineering detail (heat, power shedding, pressure, wear, data); orbital mechanics (eclipse, launch windows, attitude); and authored chapters in place of a single sandbox goal.
+**Planetbase** (Madruga Works, 2015) is an inspiration, not a model: Earthstar is its own game, and copies none of its content, names, art, buildings or rules. What it inspired is a feeling. In a base where every module is joined to the next, layout decides whether the colony breathes, and a self-sufficient base is the long goal. Orbitwright takes that feeling into orbit and goes its own way: an economy of sponsors, contracts and public interest; engineering detail (heat, power shedding, pressure, wear, data); orbital mechanics (eclipse, launch windows, attitude); and authored chapters in place of a single sandbox goal.
 
 What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, read on 2026-12-18), and what it means for us:
 
@@ -29,9 +29,9 @@ What its players say (Gamewise, 100 of its 10,526 Steam reviews, 79% positive, r
 - **Complaint: disasters compound into total loss.** Ours: a seeded threat budget paces strikes, the crossing is announced in advance, and Easy turns off all damage but the first leak and fire, which teach.
 - **Asked for: more management detail.** Players want building usage, per-colonist needs, and why things happen. Ours: the inspector's readouts and the Ledger. More per-crew detail would help as **Fatigue** and crew records grow.
 
-**Surviving Mars** (Haemimont Games, 2018) is also an inspiration, not a model, for the look: Orbitwright copies none of its art, buildings or style. What it inspired is a strong, consistent art direction that makes a world memorable, and day and night you can see. Its 1960s space-age style suits its Mars; ours suits grounded, near-future engineering (see **Look**). Its players (Gamewise, 100 of its 29,428 Steam reviews, read on 2026-12-19) call its visuals appealing, atmospheric and calming, and its interface heavy on micromanagement; 94 of the 100 were about its paid relaunch, so the sample says little else.
+**Surviving Mars** (Haemimont Games, 2018) is also an inspiration, not a model, for the look: Earthstar copies none of its art, buildings or style. What it inspired is a strong, consistent art direction that makes a world memorable, and day and night you can see. Its 1960s space-age style suits its Mars; ours suits grounded, near-future engineering (see **Look**). Its players (Gamewise, 100 of its 29,428 Steam reviews, read on 2026-12-19) call its visuals appealing, atmospheric and calming, and its interface heavy on micromanagement; 94 of the 100 were about its paid relaunch, so the sample says little else.
 
-**Space Haven** (Bugbyte, 2020) is an inspiration, not a model, for rooms full of life: Orbitwright copies none of its art, objects or rules. Its ships are cutaways seen at an angle, packed with objects, and each room's colour and light say what it is. What its players say (Gamewise, 100 of its 11,708 Steam reviews, 60% positive, read on 2026-12-24), and what it means for us:
+**Space Haven** (Bugbyte, 2020) is an inspiration, not a model, for rooms full of life: Earthstar copies none of its art, objects or rules. Its ships are cutaways seen at an angle, packed with objects, and each room's colour and light say what it is. What its players say (Gamewise, 100 of its 11,708 Steam reviews, 60% positive, read on 2026-12-24), and what it means for us:
 
 - **Praised: charm.** "Ships and stations feel like miniatures." Ours: a station should be a pleasure to look into, not only to read.
 - **Praised: building where layout matters,** and air, smoke and temperature that spread through it. Ours: the same puzzle, with modules in place of tiles.
@@ -408,9 +408,9 @@ The game should look like a game from its first screen ([spec](specs/title-scree
   - Each choice has its own words, saying what changes for the player against the usual game, in plain sentences of 25 words at most. They are true to the rules: a difficulty's and an orbit's are still worked out from the simulation's numbers. Screen readers read the same words with the option.
   - What a player mustn't miss stays beside its option: Hard says "One save only", and Geostationary orbit says "Finish a campaign to unlock".
   - The menus are plain lists with square corners, without cards, gradients or bullet points.
-- **The logo**: the O is a core node seen from above, a warm light inside, docked by its hatch to the R. Alone it is the game's icon.
+- **The logo** (#422): EARTHSTAR stands on Earth's glowing edge. A small station is the crossbar of its last A: a lit module, a solar panel on each side, and a glint of light above and below. The same station over Earth's edge is the game's icon, drawn more plainly when it's as small as a browser tab's.
 - **Lettering**: Chakra Petch for the logo, menus and headings. What's chosen is warm yellow, and always marked by more than colour.
-- **The name** Orbitwright is final, subject to a trademark check before Steam.
+- **The name** is Earthstar, chosen on 2027-01-01 (#422). The game was called Orbitwright until then, a name already used by another browser game. The user looked for both trademarks and games with the new one and found no clear problem; an old NES game, Destination Earthstar, is the nearest. What the game keeps in the browser and the label inside its saved files still say `orbitwright`, which players never see: changing them would lose their games and settings. Specs and decision records from before keep the old name.
 - **Sound** had its own design session: see [Sound and music](#sound-and-music-decided-2026-12-26).
 - **The whole flow was checked** (#363) by keyboard alone, from a first visit to deleting the last game. What that changed:
   - A key held down answers once. Holding Enter at the title went right through a new game and past its briefing, and holding Esc opened and closed the Pause screen over and over.

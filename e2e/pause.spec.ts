@@ -183,7 +183,7 @@ test("This game holds the Sandbox's difficulty, locked while a challenge runs, a
 
   await game.getByRole("button", { name: "Restart the tour" }).click();
   await expect(game).toBeHidden();
-  await expect(page.getByRole("region", { name: "Tour" })).toContainText("Welcome to Orbitwright");
+  await expect(page.getByRole("region", { name: "Tour" })).toContainText("Welcome to Earthstar");
 });
 
 test("quitting saves first, and asks if it can't", async ({ page }) => {

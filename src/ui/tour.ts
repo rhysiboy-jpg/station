@@ -27,7 +27,7 @@ const has = (s: Station, equipment: string) =>
 
 const STEPS: Step[] = [
   {
-    title: "Welcome to Orbitwright",
+    title: "Welcome to Earthstar",
     text: "You're the engineer of a space station. Everything you add connects to its neighbours, and where things go matters as much as what you build. This tour takes about five minutes; skip it any time.",
   },
   {

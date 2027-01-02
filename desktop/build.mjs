@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { flipFuses, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { packager } from "@electron/packager";
 import { build } from "vite";
+import { iconSvgAt } from "../src/view/logo.ts";
+import { icoOf } from "./icon.mjs";
 
 const platform = process.argv[2] ?? "win32";
 const root = join(import.meta.dirname, "..");
@@ -13,7 +15,7 @@ const out = join(root, "dist-desktop");
 const staged = join(out, "app");
 const { version, devDependencies } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 // The game's name, for the program, its window and its folder: this is the one place the desktop version says it.
-const NAME = "Orbitwright";
+const NAME = "Earthstar";
 
 await rm(out, { recursive: true, force: true });
 await mkdir(staged, { recursive: true });
@@ -31,10 +33,14 @@ await build({
 await cp(join(root, "dist"), join(staged, "game"), { recursive: true });
 await writeFile(join(staged, "package.json"), JSON.stringify({ name: NAME.toLowerCase(), productName: NAME, version, type: "module", main: "main.js" }, null, 2));
 
+const icon = join(out, "icon.ico");
+await writeFile(icon, icoOf(iconSvgAt));
+
 const [folder] = await packager({
   dir: staged,
   out,
   name: NAME,
+  icon,
   platform,
   arch: "x64",
   electronVersion: devDependencies.electron,
@@ -53,6 +59,7 @@ await flipFuses(join(folder, platform === "win32" ? `${NAME}.exe` : NAME), {
   [FuseV1Options.GrantFileProtocolExtraPrivileges]: false,
 });
 await rm(staged, { recursive: true });
+await rm(icon);
 // It comes out readable only by whoever built it.
 await chmod(folder, 0o755);
 console.log(folder);

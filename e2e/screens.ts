@@ -3,7 +3,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
 /** The Title screen, by the game's own name. */
-export const title = (page: Page): Locator => page.getByRole("dialog", { name: "Orbitwright" });
+export const title = (page: Page): Locator => page.getByRole("dialog", { name: "Earthstar" });
 /** The three screens of a new game (#358). */
 export const newGameScreen = (page: Page): Locator => page.getByRole("dialog", { name: "New game" });
 export const difficultyScreen = (page: Page): Locator => page.getByRole("dialog", { name: /^Difficulty/ });

@@ -115,5 +115,5 @@ export function exportName(mission: MissionPatch, orbit: number, kind: "json" | 
     .toLowerCase()
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, "-")
     .replace(/^-+|-+$/g, "");
-  return `${name || "orbitwright-station"}-orbit-${orbit}.${kind}`;
+  return `${name || "earthstar-station"}-orbit-${orbit}.${kind}`;
 }

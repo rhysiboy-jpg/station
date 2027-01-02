@@ -96,6 +96,7 @@ import { ABANDON_CAUSES, bedsOf, crewOf, type Air, type Fire, type Attachment, t
  * 6: solar panels are three cells long (#352). In older files, one with no room for that stays a cell long.
  */
 export const SAVE_VERSION = 6;
+/** The game's first name (#422), which players never see. It stays, so files from before the new name open, and new ones open in older copies. */
 const GAME = "orbitwright";
 
 type SavedStation = Omit<Station, "history">;
