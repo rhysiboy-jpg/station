@@ -4,6 +4,7 @@
 import type { EarthDetail } from "../view/earthPictures";
 import { remember, remembered } from "./browserStore";
 import { desktop } from "./desktop";
+import { hostWords } from "./hostWords";
 
 export interface Setting<T extends string = string> {
   /** What this browser keeps it under. */
@@ -135,8 +136,8 @@ export const QUIET_AWAY: Setting<OnOff> = {
   key: "orbitwright.quietAway",
   name: "Silent in the background",
   what: {
-    on: "Sound stops when you switch to another window or tab.",
-    off: "Sound carries on when you switch to another window or tab.",
+    on: hostWords().awayQuiet,
+    off: hostWords().awayLoud,
   },
   choices: ON_OFF,
   usual: "on",

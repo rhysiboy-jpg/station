@@ -4,6 +4,7 @@ import { canExport, type LoadResult, type Station } from "../sim";
 import { patchSvg } from "../view/patchArt";
 import { ask } from "./dialogs";
 import { gameWords, playedWords } from "./gameWords";
+import { hostWords } from "./hostWords";
 import { esc } from "./html";
 import { changeMission } from "./missionPatch";
 import { deleteGame, earlierPoints, keepGame, newGameId, openGame, renameGame, savedGames, type EarlierPoint, type Kept, type SavedGame } from "./savedGames";
@@ -21,10 +22,7 @@ export interface LoadScreenActions {
 }
 
 /** What a game that couldn't be kept says. */
-const NOT_KEPT: Partial<Record<Kept, string>> = {
-  full: "this browser has no room left. Delete a game you don't need first.",
-  blocked: "this browser won't keep saved games.",
-};
+const NOT_KEPT: Partial<Record<Kept, string>> = { full: hostWords().noRoomFor, blocked: hostWords().wontKeep };
 /** How long a game stays chosen before it's read and drawn: going down the list with a key held doesn't draw them all. */
 const SETTLE_MS = 120;
 

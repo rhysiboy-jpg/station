@@ -2,6 +2,7 @@
 // and its line in the list kept apart. So the list is read without loading a station, and when there's no room left
 // it's Earlier points that give way. No game is ever removed but by the player.
 import { type LoadResult, type MissionPatch, type Station, type StationSummary, TICKS_PER_ORBIT, createStation, keepsOneSave, loadStation, orbitOf, readSummary, saveStation, summaryOf, withMission } from "../sim";
+import { hostWords } from "./hostWords";
 import { forgetStored, readList, readStored, store, storedKeys, type Stored, writeStored } from "./browserStore";
 
 /** One saved game, as the list shows it. */
@@ -72,14 +73,17 @@ export function earlierPoints(id: string): EarlierPoint[] {
     .sort((a, b) => a.kind.localeCompare(b.kind) || a.number - b.number);
 }
 
+/** A save from a newer version is refused with how to get that version, which depends on where the game is running. */
+export const sayingHowToUpdate = (read: LoadResult): LoadResult => (!read.ok && read.newer ? { ...read, message: `${read.message} ${hostWords().update}` } : read);
+
 /**
  * Opens a game as it was left, or at an Earlier point, under the name and patch it has now (#296). The list then says
  * whether its latest save can be read; nothing else changes until the game is kept again.
  */
 export function openGame(id: string, point?: EarlierPoint): LoadResult {
   const save = readStored(point ? pointKey(id, point) : saveKey(id));
-  if (save === null) return { ok: false, message: "It isn't kept in this browser any more." };
-  const read = loadStation(save);
+  if (save === null) return { ok: false, message: hostWords().gone };
+  const read = sayingHowToUpdate(loadStation(save));
   const game = savedGames().find((g) => g.id === id);
   if (!game) return read;
   if (point) return read.ok ? { ok: true, station: { ...read.station, mission: game.mission } } : read;
@@ -264,7 +268,7 @@ export function bringInFormerGames(now = Date.now()): { message: string } {
       written.forEach(forgetGame);
       forgetStored(LIST_KEY);
       for (const { key, text } of [...kept, ...(listBefore === null ? [] : [{ key: LIST_KEY, text: listBefore }])]) writeStored(key, text);
-      return { message: "This browser has no room for saved games, so your last game isn't listed. It's still kept: make room, then reload the page." };
+      return { message: hostWords().lastGameNotListed };
     }
   }
   // An autosave that can't be read is set aside, and forgotten only once it's kept there.

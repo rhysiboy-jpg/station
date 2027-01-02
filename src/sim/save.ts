@@ -107,10 +107,14 @@ export function saveStation(station: Station): string {
   return JSON.stringify({ game: GAME, version: SAVE_VERSION, station: saved }, null, 1);
 }
 
-export type LoadResult = { ok: true; station: Station } | { ok: false; message: string };
+/** `newer`: it was saved by a newer version of the game, so this one has to be updated first. */
+export type LoadResult = { ok: true; station: Station } | { ok: false; message: string; newer?: true };
 
 /** What a save is refused with when reading it goes wrong in a way no check foresaw. */
 export const UNREADABLE = "Part of the save is broken, and the game can't read it.";
+
+/** A file this version is too old to read. */
+class NewerError extends SaveError {}
 
 export function loadStation(text: string): LoadResult {
   let file: unknown;
@@ -124,7 +128,7 @@ export function loadStation(text: string): LoadResult {
     return { ok: true, station: openingIfMissed(tidyCrew(readFile(file))) };
   } catch (error) {
     // Refused either way: an autosave that threw here would stop the game starting, on every reload.
-    return { ok: false, message: error instanceof SaveError ? error.message : UNREADABLE };
+    return { ok: false, message: error instanceof SaveError ? error.message : UNREADABLE, ...(error instanceof NewerError ? { newer: true } : {}) };
   }
 }
 
@@ -149,7 +153,7 @@ function readFile(file: unknown): Station {
   if (top.game !== GAME) fail("That isn't a station file from this game.");
   const version = top.version;
   if (typeof version !== "number" || !Number.isInteger(version) || version < 1) fail("That isn't a station file: it has no version.");
-  if (version > SAVE_VERSION) fail("That file comes from a newer version of the game. Reload the page to update, then try again.");
+  if (version > SAVE_VERSION) throw new NewerError("That file comes from a newer version of the game.");
   const s = object(top.station, "station");
 
   const modules = array(s.modules, "modules").map((m, i) => readModule(m, i, version < 5));

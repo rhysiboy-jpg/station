@@ -7,6 +7,7 @@ import { cameraPlan, type CameraPlan } from "../view/cameraPlan";
 import { earthTurned, firstScene, litFor, PLACES, REAL_STARS, starlight, VIVID_STARS, wentTo, type CameraScene, type Mood, type PlaceId } from "../view/cameraScene";
 import type { CameraView } from "../view/cameraView";
 import type { EarthDetail } from "../view/earthPictures";
+import { hostWords } from "./hostWords";
 import { exportName } from "./missionPatch";
 import { onlyThis } from "./only";
 import { download } from "./saves";
@@ -262,7 +263,7 @@ export function bindCameraMode(actions: CameraModeActions): CameraMode {
     } catch (error) {
       console.error(error);
       // Not "try again": some browsers never ask twice for code that didn't come until the page reloads (Chrome 153, for one).
-      return giveUp("Camera mode couldn't be downloaded. Check your connection, then reload the page.");
+      return giveUp(hostWords().noCamera);
     }
     if (open !== mine) return;
     try {

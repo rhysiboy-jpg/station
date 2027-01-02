@@ -2,8 +2,8 @@
 // It starts the packaged program itself, so it checks what ships. CI runs it on Windows.
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { chownSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { chownSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { closeBriefing } from "../e2e/helpers";
 import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, quitToTitle, resume, title } from "../e2e/screens";
 
@@ -22,13 +22,20 @@ mkdirSync(kept);
 const asRoot = process.getuid?.() === 0;
 if (asRoot) chownSync(kept, 65534, 65534);
 
+// Linux opens a web address with a program of this name: here one that only notes it.
+const openedWeb = join(kept, "opened-web.txt");
+const programs = join(kept, "programs");
+mkdirSync(programs);
+writeFileSync(join(programs, "xdg-open"), `#!/bin/sh\necho "$1" >> "${openedWeb}"\n`, { mode: 0o755 });
+
 const running = new Set<ChildProcess>();
 /** The last of what the program itself wrote, to explain a failure. */
 let said = "";
 function start(port: number): ChildProcess {
   const child = spawn(program, [`--remote-debugging-port=${port}`, `--user-data-dir=${kept}`, "--enable-unsafe-swiftshader"], {
     stdio: ["ignore", "ignore", "pipe"],
-    ...(asRoot ? { uid: 65534, gid: 65534, env: { ...process.env, HOME: kept } } : {}),
+    env: { ...process.env, PATH: `${programs}${delimiter}${process.env.PATH}`, ...(asRoot ? { HOME: kept } : {}) },
+    ...(asRoot ? { uid: 65534, gid: 65534 } : {}),
   });
   running.add(child);
   child.stderr?.on("data", (text: Buffer) => (said = (said + text.toString()).slice(-4000)));
@@ -183,6 +190,15 @@ test("the finished desktop version plays", async () => {
     const [licence] = await Promise.all([page.context().waitForEvent("page"), creditsScreen(page).getByRole("link", { name: "SIL Open Font License" }).click()]);
     await expect(licence.locator("body")).toContainText("SIL OPEN FONT LICENSE");
     await licence.close();
+    // On Windows it would open a real browser on whoever runs this (#407).
+    if (process.platform === "linux") {
+      const at = page.url();
+      await creditsScreen(page).getByRole("link", { name: "yannz.itch.io" }).click();
+      await expect.poll(() => (existsSync(openedWeb) ? readFileSync(openedWeb, "utf8").trim() : "")).toBe("https://yannz.itch.io/");
+      expect(page.context().pages()).toHaveLength(1);
+      expect(page.url()).toBe(at);
+      await expect(creditsScreen(page)).toBeVisible();
+    }
     await creditsScreen(page).getByRole("button", { name: "Back" }).click();
   });
 
