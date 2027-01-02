@@ -162,35 +162,36 @@ test("the mouse chooses what it's over, so only one choice is ever marked", asyn
   await expect(title(page).locator(".chosen")).toHaveCount(1);
 });
 
-for (const [width, height, desktop] of [
-  [1280, 800, false],
-  [1024, 600, false],
-  [1280, 800, true],
-  [1024, 600, true],
+for (const [width, height, size, desktop] of [
+  [1280, 800, "normal", false],
+  [1024, 600, "normal", false],
+  [1280, 800, "normal", true],
+  [1024, 600, "normal", true],
+  [1280, 800, "larger", true],
 ] as const) {
-  test.describe(desktop ? "in the desktop version" : "in a browser", () => {
-  test.use({ desktop });
-  test(`at ${width}×${height} the logo and every choice fit, beside the station`, async ({ page }) => {
-    await page.setViewportSize({ width, height });
-    await withGames(page, named(running, "The Extraordinarily Long Mission"), abandoned);
-    const boxes = await title(page).evaluate((screen) => ({
-      scrolls: screen.scrollHeight > screen.clientHeight || screen.scrollWidth > screen.clientWidth,
-      parts: [...screen.querySelectorAll(".logo svg, .menu-item, .menu-keys")].map((el) => {
-        const { left, top, right, bottom } = el.getBoundingClientRect();
-        return { left, top, right, bottom, cut: el.scrollWidth > el.clientWidth + 1 };
-      }),
-    }));
-    expect(boxes.scrolls).toBe(false);
-    expect(boxes.parts).toHaveLength(desktop ? 8 : 7);
-    boxes.parts.forEach((box, i) => {
-      expect(box.left).toBeGreaterThanOrEqual(0);
-      expect(box.right).toBeLessThanOrEqual(width * 0.6);
-      expect(box.bottom).toBeLessThanOrEqual(height);
-      expect(box.cut).toBe(false);
-      // One below the other.
-      if (i > 0) expect(box.top).toBeGreaterThanOrEqual(boxes.parts[i - 1]!.bottom);
+  test.describe(`in ${desktop ? "the desktop version" : "a browser"}, with ${size} text`, () => {
+    test.use({ desktop, textSize: size });
+    test(`at ${width}×${height} the logo and every choice fit, beside the station`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await withGames(page, named(running, "The Extraordinarily Long Mission"), abandoned);
+      const boxes = await title(page).evaluate((screen) => ({
+        scrolls: screen.scrollHeight > screen.clientHeight || screen.scrollWidth > screen.clientWidth,
+        parts: [...screen.querySelectorAll(".logo svg, .menu-item, .menu-keys")].map((el) => {
+          const { left, top, right, bottom } = el.getBoundingClientRect();
+          return { left, top, right, bottom, cut: el.scrollWidth > el.clientWidth + 1 };
+        }),
+      }));
+      expect(boxes.scrolls).toBe(false);
+      expect(boxes.parts).toHaveLength(desktop ? 8 : 7);
+      boxes.parts.forEach((box, i) => {
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(width * 0.6);
+        expect(box.bottom).toBeLessThanOrEqual(height);
+        expect(box.cut).toBe(false);
+        // One below the other.
+        if (i > 0) expect(box.top).toBeGreaterThanOrEqual(boxes.parts[i - 1]!.bottom);
+      });
     });
-  });
   });
 }
 

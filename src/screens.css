@@ -86,9 +86,11 @@
 .pause-card h1 { font-size: 1.875rem; }
 :is(.pause-card header, .game-line) .patch { flex: none; width: 4.5rem; height: 4.5rem; }
 .pause-card .menu-keys { margin-top: 0; }
-/* The desktop version's has one more choice (#406): on a low screen they stand a little closer, so it all still fits. */
+/* The desktop version's menus have one more choice (#406): on a low screen things stand a little closer, so it all still fits. */
 .pause-card:has([data-quit]:not([hidden])) { padding-block: clamp(0.9rem, 2.6vh, 1.5rem); }
-.pause-card:has([data-quit]:not([hidden])) .menu-item { padding-block: clamp(0.35rem, 1vh, 0.6rem); }
+.screen:has([data-quit]:not([hidden])) .menu-item { padding-block: clamp(0.35rem, 1vh, 0.6rem); }
+.title-screen:has([data-quit]) { padding-top: clamp(1.25rem, 7vh, 5.5rem); }
+.title-screen:has([data-quit]) .logo { margin-bottom: clamp(1rem, 5.5vh, 5rem); }
 
 /* A screen of its own: the station shows only faintly behind it. Its title and its buttons stay put; what's between them scrolls. */
 .full-screen { background: linear-gradient(90deg, rgba(4, 10, 20, 0.95), rgba(4, 10, 20, 0.88)); }
