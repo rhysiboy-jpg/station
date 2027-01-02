@@ -3,6 +3,8 @@
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chownSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { closeBriefing } from "../e2e/helpers";
 import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, quitToTitle, resume, title } from "../e2e/screens";
@@ -28,11 +30,23 @@ const programs = join(kept, "programs");
 mkdirSync(programs);
 writeFileSync(join(programs, "xdg-open"), `#!/bin/sh\necho "$1" >> "${openedWeb}"\n`, { mode: 0o755 });
 
+// Everything the program asks the internet for would come here: nothing, or it isn't playable offline, nor private.
+const fetched: string[] = [];
+const internet = createServer((request, answer) => {
+  fetched.push(request.url ?? "");
+  answer.writeHead(502).end();
+}).on("connect", (request, socket) => {
+  fetched.push(request.url ?? "");
+  socket.end("HTTP/1.1 502 Not here\r\n\r\n");
+});
+test.beforeAll(() => new Promise<void>((up) => void internet.listen(PORT + 9, "127.0.0.1", up)));
+test.afterAll(() => void internet.close());
+
 const running = new Set<ChildProcess>();
 /** The last of what the program itself wrote, to explain a failure. */
 let said = "";
 function start(port: number): ChildProcess {
-  const child = spawn(program, [`--remote-debugging-port=${port}`, `--user-data-dir=${kept}`, "--enable-unsafe-swiftshader"], {
+  const child = spawn(program, [`--remote-debugging-port=${port}`, `--user-data-dir=${kept}`, "--enable-unsafe-swiftshader", `--proxy-server=127.0.0.1:${PORT + 9}`], {
     stdio: ["ignore", "ignore", "pipe"],
     env: { ...process.env, PATH: `${programs}${delimiter}${process.env.PATH}`, ...(asRoot ? { HOME: kept } : {}) },
     ...(asRoot ? { uid: 65534, gid: 65534 } : {}),
@@ -284,4 +298,24 @@ test("the finished desktop version plays", async () => {
   });
 
   expect(faults).toEqual([]);
+
+  await test.step("crashed, it notes what happened on what computer, and nobody's name (#408)", async () => {
+    const log = join(kept, "logs", "log.txt");
+    ({ child, browser, page } = await play());
+    await expect.poll(() => readFileSync(log, "utf8"), { timeout: 20_000 }).toMatch(/The game is drawn by: ANGLE/);
+    const cdp = await page.context().newCDPSession(page);
+    void cdp.send("Page.crash").catch(() => undefined);
+    await expect.poll(() => readFileSync(log, "utf8")).toContain("The game stopped: ");
+    // It waits with a message of its own, which only a person can press.
+    expect(await ended(child, 1500)).toBe(false);
+    if (process.env.CHECK_PICTURE) spawnSync("import", ["-window", "root", process.env.CHECK_PICTURE]);
+    const words = readFileSync(log, "utf8");
+    expect(words).toMatch(/Started\. Earthstar \S+ \([0-9a-f]{7}\), /);
+    expect(words).not.toContain(homedir());
+    expect(words.length).toBeLessThan(20_000);
+    child.kill();
+    expect(await ended(child, 20_000)).toBe(true);
+  });
+
+  await test.step("and through all of it, it asked the internet for nothing", () => expect(fetched).toEqual([]));
 });

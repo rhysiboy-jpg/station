@@ -1,6 +1,7 @@
 // Makes the desktop version: `npm run desktop:build` for Windows, or `-- linux` for this kind of computer.
 // It takes the browser's build from dist/ as it is, adds the window round it, and leaves a folder that runs by itself in
 // dist-desktop/. Run `npm run build` first. Nothing is installed: Steam copies the folder as it stands.
+import { execFileSync } from "node:child_process";
 import { access, chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { flipFuses, FuseV1Options, FuseVersion } from "@electron/fuses";
@@ -23,6 +24,8 @@ await build({
   configFile: false,
   root,
   logLevel: "warn",
+  // Which build it is, for the log a player sends (#408).
+  define: { __BUILD__: JSON.stringify((process.env.GITHUB_SHA ?? execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" })).slice(0, 7)) },
   build: {
     ssr: join(root, "desktop/main.ts"),
     outDir: staged,

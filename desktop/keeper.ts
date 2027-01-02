@@ -34,8 +34,8 @@ function clear(file: string): void {
 }
 const pause = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** Keeps files in this folder, which it makes. */
-export function keeper(folder: string): Files {
+/** Keeps files in this folder, which it makes. `note` is told what goes wrong. */
+export function keeper(folder: string, note: (text: string) => void = () => {}): Files {
   for (const place of PLACES) {
     try {
       const at = join(folder, place.folder);
@@ -81,7 +81,10 @@ export function keeper(folder: string): Files {
       tries++;
       await new Promise((done) => setTimeout(done, 100));
     }
-    for (const to of waiting.keys()) stuck.add(to);
+    for (const to of waiting.keys()) {
+      stuck.add(to);
+      note(`Couldn't put a file in place: ${to}`);
+    }
     working = false;
   }
 
@@ -121,6 +124,7 @@ export function keeper(folder: string): Files {
         writeFileSync(from, text);
       } catch (error) {
         clear(from);
+        note(`Couldn't write a file: ${(error as Error).message}`.replace(/\.\d+\.new/, ""));
         return why(error);
       }
       drop(to);

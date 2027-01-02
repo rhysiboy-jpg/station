@@ -88,6 +88,7 @@ function asDesktop(): void {
     asked,
     heard,
     desktop: {
+      log: { note: () => undefined, open: () => asked.push("log") },
       files: {
         all: () => ({ ...localStorage }),
         write: (key: string, text: string) => {

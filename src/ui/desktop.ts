@@ -24,7 +24,15 @@ export interface GameWindow {
   quit(): void;
 }
 
+/** What went wrong, in a file the player can send (#408). */
+export interface TroubleLog {
+  note(text: string): void;
+  /** Shows its folder. */
+  open(): void;
+}
+
 export interface Desktop {
+  log: TroubleLog;
   files: Files;
   window: GameWindow;
 }

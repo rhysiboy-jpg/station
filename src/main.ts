@@ -85,6 +85,7 @@ import { keepSaving, saveWords } from "./ui/saves";
 import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
 import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
+import { bindLog, note, watchForTrouble } from "./ui/trouble";
 import { bindLoadScreen } from "./ui/loadScreen";
 import { bindNewGame } from "./ui/newGameScreens";
 import { ask } from "./ui/dialogs";
@@ -151,7 +152,7 @@ const sim = simThread(station, (ran) => {
   // The clock waits after a stop until it's told the speed again.
   if (ran.held) sentSpeed = null;
 }, (what, error) => {
-  console.error(error);
+  note(`The simulation (${what})`, error);
   document.body.dataset.clock = sim.where;
   if (what === "worker") {
     sayTrouble("The game's background thread stopped working, so the game carries on without it. A big station may run slower.");
@@ -905,7 +906,7 @@ function showPortrait(app: Application, portrait: PortraitView, ms: number): voi
     if (portrait.ready()) view.dataset.portraitEarth = "ready";
   } catch (error) {
     // The picture is only that: without it the menu still works.
-    console.error(error);
+    note("The title's picture", error);
     pictured = createStation();
   }
   dirty = false;
@@ -930,7 +931,7 @@ function drawStills(portrait: PortraitView): void {
       if (!portrait.still(canvas, of, earthDetail)) return;
     } catch (error) {
       // The card still says all there is to know.
-      console.error(error);
+      note("A saved game's picture", error);
     }
     stills.delete(canvas);
     // The backdrop was the picture's for a moment.
@@ -1216,7 +1217,7 @@ async function start(): Promise<void> {
 
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
-  app.ticker.add((ticker) => {
+  const frame = (ticker: { deltaMS: number }): void => {
     if (stills.size > 0) drawStills(portrait);
     sound.frame(station, looking());
     portrait.layer.visible = menus.atTitle();
@@ -1248,11 +1249,20 @@ async function start(): Promise<void> {
     else if (moved) map.render();
     else if (map.moving()) map.animate();
     map.paint();
+  };
+  // An error let out of here would stop Pixi's ticker, and the game with it, for good.
+  app.ticker.add((ticker) => {
+    try {
+      frame(ticker);
+    } catch (error) {
+      trouble.unexpected("A frame couldn't be drawn", error);
+    }
   });
-  // The browser gave the graphics card's memory back: what was on screen has gone.
-  app.canvas.addEventListener("webglcontextrestored", () => {
+  // The graphics card's memory came back: what was on screen has gone.
+  trouble.watchGraphics(app.canvas, () => {
     portrait.clear();
     dirty = true;
+    if (!menus.atTitle()) sayTrouble("Your graphics card stopped for a moment. Your game was saved, and is paused.");
   });
   app.renderer.on("resize", () => {
     dirty = true;
@@ -1487,6 +1497,20 @@ const saveNow = keepSaving(
   () => gameId,
   sayTrouble,
 );
+const trouble = watchForTrouble({
+  save: () => {
+    if (gameId === null) return "";
+    const kept = saveNow();
+    return kept === "full" || kept === "blocked" ? saveWords(kept, station).trouble : "Your game has been saved.";
+  },
+  stop: () => {
+    if (menus.atTitle()) return;
+    time.endSkip(null);
+    time.setSpeed(0);
+    dirty = true;
+  },
+});
+bindLog();
 const settings = bindSettings(() => {
   look = settingNow(LOOK);
   showNames = isOn(NAMES);
@@ -1596,7 +1620,4 @@ bindButtons();
   if (message) sayTrouble(message);
 }
 (document.getElementById("icon") as HTMLLinkElement).href = `data:image/svg+xml,${encodeURIComponent(iconSvg())}`;
-start().catch((error: unknown) => {
-  console.error(error);
-  say("Could not start the renderer.", true);
-});
+start().catch(trouble.noGraphics);

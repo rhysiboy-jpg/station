@@ -19,6 +19,9 @@ const BROWSER = {
   /** Follows why a file was refused. */
   update: "Reload the page to update, then try again.",
   noCamera: "Camera mode couldn't be downloaded. Check your connection, then reload the page.",
+  noGraphics:
+    "Your saved games are safe. The game needs WebGL, which this browser isn't letting it use. Turn on graphics acceleration in the browser's settings and start the browser again. If that doesn't help, update the driver for your graphics card, or try another browser.",
+  graphicsStopped: "Your graphics card stopped drawing the game. Start the game again to carry on. If it keeps happening, close other tabs, or update the driver for your graphics card.",
 };
 
 const DESKTOP: typeof BROWSER = {
@@ -35,6 +38,9 @@ const DESKTOP: typeof BROWSER = {
   blocked: (orExport) => `The game can't write its save files. Your antivirus may be stopping it: allow Earthstar in its settings${orExport ? ", or export your station to keep it" : ", or this game is lost when you quit"}.`,
   update: "Update the game, then try again.",
   noCamera: "Camera mode couldn't be opened. Quit the game and start it again. If that doesn't help, reinstall it.",
+  noGraphics:
+    "Your saved games are safe. Restart your computer, then try again. If that doesn't help, update the driver for your graphics card: NVIDIA, AMD and Intel each have an app that does it. The game needs a graphics card that can run WebGL 2, as nearly all made since 2012 can.",
+  graphicsStopped: "Your graphics card stopped drawing the game. Start the game again to carry on. If it keeps happening, update the driver for your graphics card, and close other programs that use a lot of graphics.",
 };
 
 export const HOSTS = { browser: BROWSER, desktop: DESKTOP };

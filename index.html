@@ -402,6 +402,8 @@
           <div class="does" data-help aria-hidden="true"><strong></strong><p></p></div>
           <div class="screen-foot">
             <button type="button" class="screen-button" data-back>Back</button>
+            <!-- What to send when something goes wrong (#408), which only the desktop version keeps. -->
+            <button type="button" class="screen-button log-button" data-log hidden>Open log folder</button>
           </div>
         </div>
       </section>
@@ -430,6 +432,18 @@
         <div class="button-row">
           <button class="screen-button" value="no" autofocus></button>
           <button class="screen-button danger" value="yes"></button>
+        </div>
+      </form>
+    </dialog>
+    <!-- Something went wrong (#408). Only the desktop version has a log. -->
+    <dialog class="dialog" id="trouble" role="alertdialog" aria-labelledby="trouble-title" aria-describedby="trouble-text">
+      <form method="dialog">
+        <h2 id="trouble-title"></h2>
+        <p id="trouble-text"></p>
+        <div class="button-row">
+          <button type="button" class="screen-button" data-log hidden>Open log folder</button>
+          <button class="screen-button" value="close">Close</button>
+          <button class="screen-button primary" value="again" autofocus>Start again</button>
         </div>
       </form>
     </dialog>
