@@ -20,6 +20,14 @@ describe("which screen shows (#356)", () => {
     expect(opened(["new game"], "title")).toEqual(["title"]);
   });
 
+  it("has nothing under the demo's end: only the title comes after it (#414)", () => {
+    const over = opened(["pause"], "demo over");
+    expect(over).toEqual(["demo over"]);
+    expect(back(over)).toBe(over);
+    expect(escDoes(over, NOTHING_OPEN)).toBe("nothing");
+    expect(atTitle(over)).toBe(false);
+  });
+
   it("Esc goes back from a screen, does nothing at the title, and in play puts away what's open before it stops the game (#360)", () => {
     const at = (screens: Screens, play = {}) => escDoes(screens, { ...NOTHING_OPEN, ...play });
     expect(at(["title", "new game"])).toBe("back");
@@ -52,6 +60,12 @@ describe("what the Title screen offers (#356)", () => {
   it("puts Continue first, with the latest game", () => {
     const [latest, older] = [game("latest"), game("older")];
     expect(titleOffer([latest, older])).toEqual({ choices: ["continue", "new game", "load game", "settings", "credits"], continues: latest, pictures: latest });
+  });
+
+  it("doesn't go on with a game the demo won't play, which Load still has (#414)", () => {
+    const [past, early] = [game("past"), game("early")];
+    expect(titleOffer([past, early], false, (g) => g !== past).continues).toBe(early);
+    expect(titleOffer([past], false, () => false)).toMatchObject({ choices: ["new game", "load game", "settings", "credits"], continues: null, pictures: past });
   });
 
   it("skips abandoned games and any that can't be read, which Load still has", () => {

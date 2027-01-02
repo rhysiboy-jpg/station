@@ -11,6 +11,7 @@
 // save always give the same station.
 import { TICKS_PER_SECOND_AT_1X, type Station } from "../sim";
 import { alarmBetween, speedAfter } from "./alarms";
+import { demoOver } from "./demo";
 import { runTicks } from "./frameBudget";
 import { skipStop } from "./skip";
 
@@ -37,8 +38,8 @@ export interface Ran {
 export interface SimCore {
   station(): Station;
   generation(): number;
-  /** Carry on from this station (the page applied a command, or loaded one), dropping any ticks run past it. */
-  adopt(station: Station, generation: number): void;
+  /** Carry on from this station (the page applied a command, or loaded one), dropping any ticks run past it. `unplayed`: it's only being measured, so it runs even where the demo is over. */
+  adopt(station: Station, generation: number, unplayed?: boolean): void;
   /** Speed in multiples of 1× (0 is paused), and whether a skip is under way. Releases a hold. */
   setSpeed(speed: number, skipping: boolean): void;
   /** Runs the ticks owed after `elapsedMs`, until `budgetMs` of `now` is spent. Null if none ran. */
@@ -56,20 +57,24 @@ export function clockStop(before: Station, after: Station, speed: number, skippi
   return speedAfter(alarmBetween(before, after), speed) !== speed ? ALARM : null;
 }
 
-export function simCore(start: Station): SimCore {
+/** `over`: whether there's nothing more of a station to play, so its clock stops and never starts again (the demo, #414). */
+export function simCore(start: Station, over: (station: Station) => boolean = demoOver): SimCore {
   let station = start;
   let generation = 0;
   let speed = 0;
   let skipping = false;
   let held = false;
   let owed = 0;
+  let measured = false;
+  const ended = (s: Station): boolean => !measured && over(s);
 
-  const stopAt = (before: Station, after: Station): string | null => clockStop(before, after, speed, skipping);
+  const stopAt = (before: Station, after: Station): string | null => clockStop(before, after, speed, skipping) ?? (ended(after) ? ALARM : null);
 
   return {
     station: () => station,
     generation: () => generation,
-    adopt(next, gen) {
+    adopt(next, gen, unplayed = false) {
+      measured = unplayed;
       station = next;
       generation = gen;
       owed = 0;
@@ -81,7 +86,7 @@ export function simCore(start: Station): SimCore {
       held = false;
     },
     run(elapsedMs, budgetMs, now) {
-      if (held || speed <= 0) {
+      if (held || speed <= 0 || ended(station)) {
         owed = 0;
         return null;
       }

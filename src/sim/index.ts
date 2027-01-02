@@ -35,6 +35,7 @@ export type { DataReport, ModuleData, DataNetwork } from "./data";
 export { saveStation, loadStation, SAVE_VERSION } from "./save";
 export type { LoadResult } from "./save";
 export { readSummary, summaryOf, type StationSummary } from "./summary";
+export { chaptersAfterDemo, DEMO_CHAPTERS, outsideDemo, type DemoAsks } from "./demo";
 export { challengeOf, challengeById, holdKinds, holdLabel, holdReading, holdValueText, tightenHold } from "./challenge";
 export type { ChallengeProgress, ChallengeScore, HoldProgress, GoalProgress } from "./challenge";
 export { failureOf, offlineAfterTicks, offlineWhy } from "./failure";
