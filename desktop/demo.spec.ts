@@ -64,6 +64,8 @@ test("the full game carries on from where the demo ended", async () => {
     await expect(briefing).toBeVisible();
     await expect(page.locator("#mission")).toContainText("Handed On");
     await closeBriefing(page);
+    // Chapter 3's first question, asked as it is in a game that never stopped. Time waits for the answer.
+    await page.getByRole("dialog", { name: "Which side faces forward?" }).locator('[data-attitude="east"]').click();
     const tick = async () => Number(await page.locator("#view").getAttribute("data-tick"));
     const from = await tick();
     await expect.poll(tick).toBeGreaterThan(from);
