@@ -11,6 +11,7 @@
 // save always give the same station.
 import { TICKS_PER_SECOND_AT_1X, type Station } from "../sim";
 import { alarmBetween, speedAfter } from "./alarms";
+import { demoOver } from "./demo";
 import { runTicks } from "./frameBudget";
 import { skipStop } from "./skip";
 
@@ -56,7 +57,8 @@ export function clockStop(before: Station, after: Station, speed: number, skippi
   return speedAfter(alarmBetween(before, after), speed) !== speed ? ALARM : null;
 }
 
-export function simCore(start: Station): SimCore {
+/** `over`: whether there's nothing more of a station to play, so its clock stops and never starts again (the demo, #414). */
+export function simCore(start: Station, over: (station: Station) => boolean = demoOver): SimCore {
   let station = start;
   let generation = 0;
   let speed = 0;
@@ -64,7 +66,7 @@ export function simCore(start: Station): SimCore {
   let held = false;
   let owed = 0;
 
-  const stopAt = (before: Station, after: Station): string | null => clockStop(before, after, speed, skipping);
+  const stopAt = (before: Station, after: Station): string | null => clockStop(before, after, speed, skipping) ?? (over(after) ? ALARM : null);
 
   return {
     station: () => station,
@@ -81,7 +83,7 @@ export function simCore(start: Station): SimCore {
       held = false;
     },
     run(elapsedMs, budgetMs, now) {
-      if (held || speed <= 0) {
+      if (held || speed <= 0 || over(station)) {
         owed = 0;
         return null;
       }

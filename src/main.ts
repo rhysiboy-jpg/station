@@ -35,6 +35,7 @@ import {
   withMission,
   type MissionPatch,
   TICKS_PER_SECOND_AT_1X,
+  summaryOf,
 } from "./sim";
 import { createBanners } from "./ui/banners";
 import { buildPanel, drawPartPictures } from "./ui/buildPanel";
@@ -79,6 +80,8 @@ import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
 import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
+import { DEMO, demoOver, notInDemo } from "./ui/demo";
+import { fillDemoOver } from "./ui/demoOver";
 import { desktop } from "./ui/desktop";
 import { bindWindow, showScreen } from "./ui/gameWindow";
 import { keepSaving, saveWords } from "./ui/saves";
@@ -355,13 +358,14 @@ function launch(next: Station): void {
   say(next.campaign ? "A new campaign: your crew of 2 are aboard and the station is running." : "");
 }
 
-/** Opens a saved game, as it was left or at an Earlier point. Returns why, if it can't be read. */
+/** Opens a saved game, as it was left or at an Earlier point. Returns why, if it can't be read or isn't in the demo. */
 function playSaved(id: string, point?: EarlierPoint): string | null {
   // The one being played is kept as it is now first, in case it's the same one.
   saveNow();
   const opened = openGame(id, point);
-  if (opened.ok) play(opened.station, id);
-  return opened.ok ? null : opened.message;
+  const why = opened.ok ? notInDemo(summaryOf(opened.station)) : opened.message;
+  if (opened.ok && why === null) play(opened.station, id);
+  return why;
 }
 
 /** Plays a saved game chosen on a screen, or says why it can't. */
@@ -1158,6 +1162,7 @@ function bindButtons(): void {
   }
   document.getElementById("skip-next")?.addEventListener("click", () => time.skipToNext());
 
+  document.getElementById("demo-title")?.addEventListener("click", () => void quitToTitle());
   const menuButton = document.getElementById("open-pause");
   menuButton?.addEventListener("click", openPause);
   // Pressed with the mouse it doesn't take the focus, or Space would press it again after Resume instead of pausing time.
@@ -1227,6 +1232,11 @@ async function start(): Promise<void> {
       // No time passes at the title, for the game just left either.
       syncSpeed();
       return showPortrait(app, portrait, ticker.deltaMS);
+    }
+    // The demo's end (#414): the chapter after it has begun, and waits for the full game, so nothing of it shows.
+    if (demoOver(station)) {
+      if (menus.showing() !== "demo over") menus.open("demo over");
+      return syncSpeed();
     }
     portrait.clear();
     // A game just opened is drawn, and the briefing it opens on, before its clock starts.
@@ -1562,6 +1572,10 @@ const menus = bindMenus({
     settings,
     credits: () => undefined,
     "load game": loadScreen.fill,
+    "demo over": () => {
+      saveNow();
+      fillDemoOver(station, picture);
+    },
   },
   // Time waits while one is open.
   changed: () => {
@@ -1612,6 +1626,8 @@ bindKeyboard({
 });
 
 const tour = createTour();
+
+if (DEMO) document.title += " Demo";
 
 time.setSpeed(1);
 // Before the graphics start, which takes a moment: a choice made as soon as the title shows counts (#363).

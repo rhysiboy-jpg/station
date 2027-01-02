@@ -1,6 +1,7 @@
 // Makes the desktop version: `npm run desktop:build` for Windows, or `-- linux` for this kind of computer.
 // It takes the browser's build from dist/ as it is, adds the window round it, and leaves a folder that runs by itself in
-// dist-desktop/. Run `npm run build` first. Nothing is installed: Steam copies the folder as it stands.
+// dist-desktop/. Run `npm run build` first. With `demo` as well, it makes the free demo (#414) in dist-desktop-demo/, from
+// `npm run build:demo`. Nothing is installed: Steam copies the folder as it stands.
 import { execFileSync } from "node:child_process";
 import { access, chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
@@ -11,13 +12,17 @@ import { allLicensed, covered, fileCovered } from "../licences/ships.ts";
 import { iconSvgAt } from "../src/view/logo.ts";
 import { icoOf } from "./icon.mjs";
 
-const platform = process.argv[2] ?? "win32";
+const demo = process.argv.includes("demo", 2);
+const platform = process.argv.slice(2).find((word) => word !== "demo") ?? "win32";
 const root = join(import.meta.dirname, "..");
-const out = join(root, "dist-desktop");
+const out = join(root, demo ? "dist-desktop-demo" : "dist-desktop");
 const staged = join(out, "app");
 const { version, devDependencies } = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 // The game's name, for the program, its window and its folder: this is the one place the desktop version says it.
 const NAME = "Earthstar";
+// The demo's program and folder say what it is, so the two are told apart. Inside it's called what the full game is, so
+// they keep their files in one place: the full game opens with the demo's saved games there, and only one runs at a time.
+const PROGRAM = demo ? `${NAME} Demo` : NAME;
 
 await rm(out, { recursive: true, force: true });
 await mkdir(staged, { recursive: true });
@@ -27,7 +32,7 @@ await build({
   root,
   logLevel: "warn",
   // Which build it is, for the log a player sends (#408).
-  define: { __BUILD__: JSON.stringify((process.env.GITHUB_SHA ?? execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" })).slice(0, 7)) },
+  define: { __BUILD__: JSON.stringify((process.env.GITHUB_SHA ?? execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" })).slice(0, 7) + (demo ? ", demo" : "")) },
   build: {
     ssr: join(root, "desktop/main.ts"),
     outDir: staged,
@@ -43,7 +48,7 @@ await build({
   logLevel: "warn",
   build: { ssr: join(root, "desktop/preload.ts"), outDir: staged, emptyOutDir: false, target: "node22", rollupOptions: { external: ["electron"], output: { format: "cjs", entryFileNames: "preload.cjs" } } },
 });
-await cp(join(root, "dist"), join(staged, "game"), { recursive: true });
+await cp(join(root, demo ? "dist-demo" : "dist"), join(staged, "game"), { recursive: true });
 
 // What calls Valve's library (steam.ts), without its source and the other systems' copies.
 const modules = join(root, "node_modules");
@@ -64,7 +69,7 @@ await writeFile(icon, icoOf(iconSvgAt));
 const [folder] = await packager({
   dir: staged,
   out,
-  name: NAME,
+  name: PROGRAM,
   icon,
   platform,
   arch: "x64",
@@ -82,7 +87,7 @@ if (!/Electron contributors/.test(await readFile(join(folder, "LICENSE"), "utf8"
 if ((await stat(join(folder, "LICENSES.chromium.html"))).size < 1_000_000) throw new Error("Chromium's licences aren't in the finished build.");
 
 // Turns off Electron's own ways in, which a game has no use for: running the program as plain Node, or with Node's options.
-await flipFuses(join(folder, platform === "win32" ? `${NAME}.exe` : NAME), {
+await flipFuses(join(folder, platform === "win32" ? `${PROGRAM}.exe` : PROGRAM), {
   version: FuseVersion.V1,
   [FuseV1Options.RunAsNode]: false,
   [FuseV1Options.EnableNodeOptionsEnvironmentVariable]: false,

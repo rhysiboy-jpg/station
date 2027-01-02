@@ -1,19 +1,16 @@
 // Plays the finished desktop version as a player would (#401): `npm run desktop:check`, after `desktop:build`.
 // It starts the packaged program itself, so it checks what ships. CI runs it on Windows.
-import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { chownSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
+import { ended, finished, pageOf, shut } from "./finished";
 import { closeBriefing } from "../e2e/helpers";
 import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, quitToTitle, resume, title } from "../e2e/screens";
 
-const root = join(import.meta.dirname, "..");
-const out = join(root, "dist-desktop");
-const folder = readdirSync(out).find((name) => name.endsWith(process.platform === "win32" ? "win32-x64" : `${process.platform}-x64`));
-if (!folder) throw new Error("There's no desktop version for this computer: run `npm run build`, then `npm run desktop:build`.");
-const program = join(out, folder, process.platform === "win32" ? "Earthstar.exe" : "Earthstar");
+const { out, program } = finished("dist-desktop", "Earthstar");
 const PORT = 9377;
 
 // A fresh place for what the game keeps, so the check never touches a player's own saves.
@@ -58,40 +55,17 @@ function start(port: number): ChildProcess {
   return child;
 }
 
-/** Closes the program as a player does: on Windows this is the message the window's X sends. */
-function shut(child: ChildProcess): void {
-  if (process.platform === "win32") spawnSync("taskkill", ["/PID", String(child.pid)]);
-  else child.kill("SIGTERM");
-}
-
-const ended = (child: ChildProcess, ms: number): Promise<boolean> =>
-  new Promise((done) => {
-    if (child.exitCode !== null) return done(true);
-    const late = setTimeout(() => done(false), ms);
-    child.once("exit", () => {
-      clearTimeout(late);
-      done(true);
-    });
-  });
-
 /** What went wrong on the page, which the player would never see. */
 const faults: string[] = [];
 async function play(): Promise<{ child: ChildProcess; browser: Browser; page: Page }> {
   const child = start(PORT);
-  let browser: Browser | undefined;
-  await expect(async () => {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
-  }).toPass({ timeout: 30_000 });
-  const context = browser!.contexts()[0]!;
-  await expect.poll(() => context.pages().length, { timeout: 30_000 }).toBe(1);
-  const page = context.pages()[0]!;
-  page.setDefaultTimeout(30_000);
+  const { browser, page } = await pageOf(PORT);
   page.on("pageerror", (e) => faults.push(e.message));
   page.on("console", (m) => {
     if (m.type() === "error") faults.push(m.text());
   });
   await expect(title(page)).toBeVisible({ timeout: 60_000 });
-  return { child, browser: browser!, page };
+  return { child, browser, page };
 }
 
 /** Presses something that gives the player a file, and returns where the file went once it's all there. */

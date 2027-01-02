@@ -279,6 +279,15 @@ Seeds 4 and 5 still lose: seed 4 ends chapter 4 at −$3.7M and is abandoned in 
 
 An orbit takes 2 minutes at 1x, 40 seconds at 3x and 12 seconds at 10x, so 115 orbits is about 75 minutes at 3x for the two chapters, inside the target. The autopilot is quicker than a player who reads and plans, so real play runs longer.
 
+### Demo
+
+A free demo (#414, 2027-01-02) plays the **Campaign**'s first two **Chapters** in low Earth orbit, exactly as in the full game, at any difficulty.
+
+- **It ends on the tick chapter 2 does.** The station has stepped into chapter 3 by then, and is saved there with its opening untouched, so the full game carries on as if it had never stopped. Time never runs on a game past that point, wherever it came from: played, imported, or kept by the full game.
+- **The end is said once.** It shows the station, says what comes next and leads to the full game. After that the title doesn't offer the finished game; Load game says where it carries on.
+- **What's left out says so where it would be**: the **Sandbox** and geostationary orbit read "In the full game".
+- **It shares the full game's folder on the computer**, so there's nothing to move across: bought later, the full game opens with the demo's stations. So the demo lists the full game's stations too, and plays those that are still in its chapters.
+
 ### First campaign build
 
 Full spec: [docs/specs/campaign-first-build.md](specs/campaign-first-build.md).
