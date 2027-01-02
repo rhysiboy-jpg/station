@@ -1,11 +1,13 @@
-// The desktop version (ADR 0010): the same build the browser gets, in a window of its own. The game's code knows
-// nothing of it. The page is sandboxed: it has no way to reach Node, the computer's files or the internet.
-import { app, BrowserWindow, Menu, protocol, session, shell, type WebPreferences } from "electron";
+// The desktop version (ADR 0010): the same build the browser gets, in a window of its own. The page
+// is sandboxed: it has no way to reach Node, the computer's files or the internet, but for the few things preload.ts
+// hands it.
+import { app, BrowserWindow, ipcMain, Menu, protocol, session, shell, type WebPreferences } from "electron";
 import { appendFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { checkSpeed } from "./speedCheck";
 import { connect, type Steam } from "./steam";
+import { keeper } from "./keeper";
 import { fileFor, isGame, opensOutside, POLICY, START, typeOf } from "./game";
 
 const FOLDER = join(app.getAppPath(), "game");
@@ -62,6 +64,22 @@ function tryAchievement(name: string): void {
   }, 12_000);
 }
 
+/** What the page may ask for (preload.ts). Only the game's own window is answered. */
+function lend(): void {
+  const files = keeper(app.getPath("userData"));
+  const offer = (what: string, give: (...asked: unknown[]) => unknown): void =>
+    void ipcMain.on(what, (event, ...rest: unknown[]) => {
+      event.returnValue = event.sender === game?.webContents && isGame(event.senderFrame?.url ?? "") ? give(...rest) : null;
+    });
+  offer("files:all", () => files.all());
+  offer("files:write", (key, text) => (typeof key === "string" && typeof text === "string" ? files.write(key, text) : "blocked"));
+  offer("files:forget", (key) => void (typeof key === "string" && files.forget(key)));
+  offer("files:settle", () => files.settle());
+  app.on("will-quit", () => files.settle());
+  // Windows shutting down or signing out doesn't wait for the rest.
+  app.on("browser-window-created", (_event, window) => window.on("session-end", () => files.settle()));
+}
+
 async function answer(request: Request): Promise<Response> {
   const file = request.method === "GET" ? fileFor(request.url, FOLDER) : null;
   if (!file) return new Response(null, { status: 404 });
@@ -83,7 +101,7 @@ function open(): void {
     useContentSize: true,
     backgroundColor: "#05080f",
     show: false,
-    webPreferences: PAGE,
+    webPreferences: { ...PAGE, preload: join(app.getAppPath(), "preload.cjs") },
   });
   game.once("ready-to-show", () => game?.show());
   // Closing the game closes it all, whatever else it has open.
@@ -132,6 +150,7 @@ else {
     session.defaultSession.setPermissionRequestHandler((_page, _permission, allow) => allow(false));
     session.defaultSession.setPermissionCheckHandler(() => false);
     protocol.handle("app", answer);
+    lend();
     open();
   });
 }

@@ -2,7 +2,7 @@
 // It starts the packaged program itself, so it checks what ships. CI runs it on Windows.
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { chownSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
+import { chownSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { closeBriefing } from "../e2e/helpers";
 import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, quitToTitle, resume, title } from "../e2e/screens";
@@ -205,6 +205,45 @@ test("the finished desktop version plays", async () => {
     await expect(title(page).getByRole("button", { name: /^Continue/ })).toContainText("Desk Check");
     await carryOn(page);
     expect(await tick(page)).toBeGreaterThanOrEqual(left);
+  });
+
+  const saves = join(kept, "saves");
+  /** The saved games' files: each game's latest, without its Earlier points. */
+  const games = () => readdirSync(saves).filter((name) => /^game\.[^.]+\.json$/.test(name));
+  await test.step("saved games and settings are files, and nothing is in the browser's own storage (#404)", async () => {
+    expect(games()).toHaveLength(2);
+    expect(readFileSync(join(kept, "settings", "look.txt"), "utf8")).toBe("illustrated");
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  });
+
+  await test.step("killed while it saves, it carries on from its last save", async () => {
+    await page.locator('[data-speed="3"]').click();
+    const from = await tick(page);
+    const files = () => games().map((name) => statSync(join(saves, name)).mtimeMs);
+    const before = files();
+    await expect.poll(() => files().join()).not.toBe(before.join());
+    child.kill("SIGKILL");
+    expect(await ended(child, 20_000)).toBe(true);
+    await browser.close().catch(() => undefined);
+    ({ child, browser, page } = await play());
+    await carryOn(page);
+    expect(await tick(page)).toBeGreaterThanOrEqual(from);
+    shut(child);
+    expect(await ended(child, 20_000)).toBe(true);
+    await browser.close().catch(() => undefined);
+  });
+
+  await test.step("a damaged saved game is said to be one, and isn't thrown away", async () => {
+    for (const name of games()) writeFileSync(join(saves, name), "\0\0\0");
+    ({ child, browser, page } = await play());
+    const load = await openLoadGame(page);
+    await expect(load.locator(".saved-game")).toHaveCount(2);
+    // The list finds out as it draws the chosen game, and offers its Earlier points instead.
+    await expect(load.getByRole("radio", { name: /^Latest/ })).toBeDisabled();
+    await load.getByRole("button", { name: "Load", exact: true }).click();
+    await expect(load).toBeHidden();
+    await page.locator('[data-speed="3"]').click();
+    await expect.poll(() => readdirSync(saves).filter((name) => name.endsWith(".unreadable.json"))).toHaveLength(1);
     shut(child);
     expect(await ended(child, 20_000)).toBe(true);
   });

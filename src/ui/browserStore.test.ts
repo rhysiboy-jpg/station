@@ -86,3 +86,46 @@ describe("this browser's storage", () => {
     expect(readList("record")).toEqual([]);
   });
 });
+
+describe("the desktop version's files (#404)", () => {
+  /** Files holding these, in place of storage; `takes` is what becomes of a write. */
+  function files(kept: Record<string, string> = {}, takes: "kept" | "full" = "kept") {
+    const settle = vi.fn(() => true);
+    vi.stubGlobal("desktop", { files: { all: () => ({ ...kept }), write: (k: string, v: string) => (takes === "kept" && (kept[k] = v), takes), forget: (k: string) => void delete kept[k], settle } });
+    return { kept, settle };
+  }
+
+  it("are used in place of a browser's storage", () => {
+    const old = storage();
+    const { kept } = files({ "orbitwright.a": "1" });
+    expect(readStored("orbitwright.a")).toBe("1");
+    expect(store("orbitwright.b", "2")).toBe("kept");
+    expect(storedKeys()).toEqual(["orbitwright.a", "orbitwright.b"]);
+    forgetStored("orbitwright.a");
+    expect(readStored("orbitwright.a")).toBeNull();
+    expect(kept).toEqual({ "orbitwright.b": "2" });
+    expect(old).toEqual({});
+  });
+
+  it("keep what was there when a new one doesn't fit", () => {
+    storage();
+    files({ "orbitwright.a": "1" }, "full");
+    expect(store("orbitwright.a", "2")).toBe("full");
+    expect(readStored("orbitwright.a")).toBe("1");
+  });
+
+  it("take in what the first desktop versions kept in storage, once", () => {
+    const old = storage({ "orbitwright.game.x": "old", "orbitwright.zoom": "2", other: "theirs" });
+    const { kept } = files({ "orbitwright.zoom": "3" });
+    expect(readStored("orbitwright.game.x")).toBe("old");
+    expect(kept).toEqual({ "orbitwright.zoom": "3", "orbitwright.game.x": "old" });
+    expect(old).toEqual({ other: "theirs" });
+  });
+
+  it("leave storage alone until everything is safe in files", () => {
+    const old = storage({ "orbitwright.zoom": "2" });
+    files().settle.mockReturnValue(false);
+    expect(readStored("orbitwright.zoom")).toBe("2");
+    expect(old).toEqual({ "orbitwright.zoom": "2" });
+  });
+});

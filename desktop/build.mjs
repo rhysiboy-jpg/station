@@ -30,6 +30,13 @@ await build({
     rollupOptions: { external: ["electron"], output: { format: "es", entryFileNames: "main.js" } },
   },
 });
+// What runs before the page is a file of its own, in the older form a sandboxed window takes.
+await build({
+  configFile: false,
+  root,
+  logLevel: "warn",
+  build: { ssr: join(root, "desktop/preload.ts"), outDir: staged, emptyOutDir: false, target: "node22", rollupOptions: { external: ["electron"], output: { format: "cjs", entryFileNames: "preload.cjs" } } },
+});
 await cp(join(root, "dist"), join(staged, "game"), { recursive: true });
 
 // What calls Valve's library (steam.ts), without its source and the other systems' copies.

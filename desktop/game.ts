@@ -2,7 +2,7 @@
 // be tested anywhere.
 import { join, normalize, sep } from "node:path";
 
-/** Where the game lives inside the program. Never change it once players have saves: what Chromium keeps (settings, bests, saves) belongs to this address. */
+/** Where the game lives inside the program. Never change it: what the first desktop versions kept in Chromium's storage belongs to this address, and is moved to files from there (#404). */
 export const ORIGIN = "app://game";
 export const START = `${ORIGIN}/index.html`;
 
