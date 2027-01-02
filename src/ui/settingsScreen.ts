@@ -1,7 +1,7 @@
 // The Settings screen on the page (#359): each group of settings, and each setting's choices side by side. A choice
 // applies at once, so there's nothing to save. What there is to set is settings.ts's.
 import { esc } from "./html";
-import { choose, settingNow, SETTINGS, type Setting } from "./settings";
+import { choose, settingNow, SETTINGS, SETTINGS_COLUMNS, type Setting } from "./settings";
 import { lower } from "./words";
 
 /** A few choices side by side under their name, each with what it does. Its radio buttons have this id for a name. */
@@ -42,9 +42,8 @@ export function bindSettings(changed: () => void): () => void {
   const host = document.getElementById("settings-groups") as HTMLElement;
   const all = Object.values(SETTINGS).flat();
   const by = (input: HTMLInputElement) => all.find((setting) => idOf(setting) === input.name);
-  host.innerHTML = Object.entries(SETTINGS)
-    .map(([group, settings]) => `<section class="settings-group" role="group" aria-label="${esc(group)}"><h2>${esc(group)}</h2>${settings.map(row).join("")}</section>`)
-    .join("");
+  const groupHtml = (group: keyof typeof SETTINGS) => `<section class="settings-group" role="group" aria-label="${esc(group)}"><h2>${esc(group)}</h2>${SETTINGS[group].map(row).join("")}</section>`;
+  host.innerHTML = SETTINGS_COLUMNS.map((groups) => `<div class="settings-column">${groups.map(groupHtml).join("")}</div>`).join("");
   // A slider is followed as it moves.
   host.addEventListener("input", (e) => {
     const input = e.target as HTMLInputElement;

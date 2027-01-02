@@ -135,7 +135,6 @@ export function statusLines(station: Station): Record<string, StatusLine> {
   const filling = data.capacity > 0 && data.stored >= data.capacity * 0.95;
   lines["data-stored"] = { text: data.capacity > 0 ? `${data.stored.toFixed(1)} / ${data.capacity} GB` : "no storage", className: filling ? "warn" : data.capacity === 0 ? "muted" : "" };
   lines["data-sent"] = { text: `${data.downlinked.toFixed(1)} GB${data.lost > 0.05 ? ` · ${data.lost.toFixed(1)} lost` : ""}`, className: data.lost > 0.05 ? "warn" : "" };
-  lines["data-contact"] = { text: data.contact ? "yes" : "no", className: data.contact ? "good" : "bad" };
 
   // The campaign's supplies.
   const c = r.campaign;

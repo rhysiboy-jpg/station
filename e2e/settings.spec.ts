@@ -62,6 +62,10 @@ test("the credits name every maker, with the licence", async ({ page }) => {
   // The typeface's licence ships with the game.
   const licence = await credits.getByRole("link", { name: "SIL Open Font License" }).evaluate((a: HTMLAnchorElement) => a.href);
   expect(await (await page.request.get(licence)).text()).toContain("SIL OPEN FONT LICENSE Version 1.1");
+  // And so does every other (#409).
+  const all = await credits.getByRole("link", { name: "All licences" }).evaluate((a: HTMLAnchorElement) => a.href);
+  const words = await (await page.request.get(all)).text();
+  for (const made of ["PixiJS", "Three.js", "Indie Meditations", "Creative Commons Attribution 4.0 International Public License"]) expect(words).toContain(made);
   await expect(credits.getByRole("button", { name: "Back" })).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(title(page).getByRole("button", { name: "Credits" })).toBeFocused();

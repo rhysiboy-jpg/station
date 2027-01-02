@@ -1,7 +1,7 @@
 // Data: lab racks make it while powered and tended by crew, data storage holds
 // it, and antennas send it to Earth. Every module carries data, with no limit
 // at connections (like water: real data lines carry far more than a few racks make).
-// Ground contact is constant in the prototype; contact windows come later.
+// The station is always in touch with the ground.
 import { EQUIPMENT_TYPES, RACKS_PER_CREW, type EquipmentType } from "./content";
 import { crewTending } from "./jobs";
 import { networksOf } from "./networks";
@@ -53,8 +53,6 @@ export interface DataReport {
   downlinked: number;
   /** GB lost so far for want of storage or antennas. */
   lost: number;
-  /** In touch with the ground. Always true in the prototype. */
-  contact: boolean;
   networks: DataNetwork[];
   modules: Record<ModuleId, ModuleData>;
 }
@@ -125,7 +123,6 @@ export function dataFlows(station: Station, power: PowerReport): DataReport {
     capacity: sum("capacity"),
     downlinked: station.downlinked,
     lost: station.dataLost,
-    contact: true,
     networks,
     modules,
   };

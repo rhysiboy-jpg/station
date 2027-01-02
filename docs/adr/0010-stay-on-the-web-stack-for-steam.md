@@ -86,4 +86,19 @@ With both, that PC (one NVIDIA RTX 4070 SUPER, a 100 Hz screen, a new station in
 - The overlay needs Chromium to draw inside the game's own program and not straight to the window. So those two settings are on only with Steam; `--no-steam-overlay` leaves them off. A graphics fault that Chromium would otherwise recover from then closes the game.
 - The overlay is drawn only when the window is, and a paused game draws nothing (#317). With Steam, the window is drawn again 60 times a second while it can be seen. The game's own drawing still stops.
 
-Tried with the real Steam on 2027-01-02, as Valve's test game (480), on Windows with an RTX 4070 SUPER and a 100 Hz screen: an achievement was taken away and unlocked again, the overlay opened and closed, and the tester found the picture, sound and keyboard fine. What the overlay needs cost nothing there: 100 frames a second with Steam, on the title and in play, with none of 600 late, the same as without. Still to try: a second computer with another make of graphics card, the overlay over a paused game for certain, and starting from the Steam library.
+Tried with the real Steam on 2027-01-02, as Valve's test game (480), on Windows with an RTX 4070 SUPER and a 100 Hz screen: an achievement was taken away and unlocked again, the overlay opened and closed, and the tester found the picture, sound and keyboard fine. What the overlay needs cost nothing there: 100 frames a second with Steam, on the title and in play, with none of 600 late, the same as without. On a laptop with Intel Iris Xe graphics (59 Hz) the same worked, and play ran at 59 frames a second with 4 of 356 late; its title stopped once for about 3 seconds, the first time the game was ever started there, and whether Steam's settings had a part in that isn't known. Still to try: the overlay over a paused game for certain, and starting from the Steam library.
+
+## Saved games as files (#404, 2027-01-02)
+
+The desktop version keeps everything in files, as Steam copies files between computers and Chromium's storage is neither meant for that nor safe from being cleared. They're in `%APPDATA%\Earthstar`, one file for each thing kept: `saves` holds what the player has done (saved games with their Earlier points, bests, unlocks), and `settings` what suits that computer. So Steam Cloud can take the first and leave the second.
+
+- `src/ui/browserStore.ts` is the only code that knows the difference. Saved games, Earlier points and setting aside a save that can't be read all work above it, the same in both versions.
+- The page reads every file once, at the start. A save is written beside the old one and the page is answered at once; it's then made safe on the disk and renamed into place, in between frames. Whenever the power goes, one whole version is there. At worst the last moment's save is lost, not the game.
+- What earlier desktop versions kept in Chromium's storage is moved to files at the first start.
+
+## Window, trouble and licences (#406–#409, 2027-01-02)
+
+- **Closing asks the page first.** The window's close is held back while the page saves, and it closes in the end whatever happens: after three seconds without an answer, or when its button is pressed again while the player is being asked something.
+- **Nothing is fetched from the internet.** Chromium fetched a spelling dictionary from Google as soon as the window had the focus, even with spell checking off. Giving the checker no languages stops it. The desktop check now sends everything the program asks for to a stand-in and fails if there's anything.
+- **The log is written by the program, not Electron's crash reporter**, which is made to upload. Folder names are stripped of the player's name before anything is written.
+- **Licences are one list** that every build is checked against, so a new library can't ship unnoticed.

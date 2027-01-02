@@ -42,7 +42,8 @@ const press = (window: BrowserWindow, words: string): Promise<unknown> =>
 
 const wait = (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms));
 
-async function graphics(): Promise<string[]> {
+/** What there is to draw with, in words. */
+export async function graphics(): Promise<string[]> {
   const info = (await Promise.race([app.getGPUInfo("complete"), wait(10_000)])) as { gpuDevice?: { active?: boolean; deviceString?: string; vendorId?: number; deviceId?: number }[]; auxAttributes?: { glRenderer?: string } } | undefined;
   const cards = (info?.gpuDevice ?? []).map((g) => `${g.deviceString || `maker ${g.vendorId?.toString(16)}, model ${g.deviceId?.toString(16)}`}${g.active ? " (in use)" : ""}`);
   const status = app.getGPUFeatureStatus();

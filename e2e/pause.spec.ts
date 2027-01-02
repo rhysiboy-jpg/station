@@ -220,8 +220,8 @@ test("quitting saves first, and asks if it can't", async ({ page }) => {
   await expect(title(page)).toBeVisible();
 });
 
-test.describe("with a long campaign", () => {
-  test.use({ start: "title" });
+for (const desktop of [false, true]) test.describe(`with a long campaign, in ${desktop ? "the desktop version" : "a browser"}`, () => {
+  test.use({ start: "title", desktop });
   for (const [width, height] of [
     [1280, 800],
     [1024, 600],

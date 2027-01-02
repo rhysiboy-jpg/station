@@ -40,7 +40,7 @@ export function escDoes(screens: Screens, play: InPlay): EscDoes {
   return play.asked ? "answer first" : "pause";
 }
 
-export type TitleChoice = "continue" | "new game" | "load game" | "settings" | "credits";
+export type TitleChoice = "continue" | "new game" | "load game" | "settings" | "credits" | "quit";
 
 /** What the Title screen offers, the first already chosen, and the game Continue goes on with. */
 export interface TitleOffer {
@@ -50,12 +50,12 @@ export interface TitleOffer {
   pictures: SavedGame | null;
 }
 
-/** With these saved games, the latest played first: only what leads somewhere is offered. */
-export function titleOffer(games: readonly SavedGame[]): TitleOffer {
+/** With these saved games, the latest played first: only what leads somewhere is offered. Only the desktop version can quit. */
+export function titleOffer(games: readonly SavedGame[], canQuit = false): TitleOffer {
   const readable = games.filter((game) => !game.unreadable);
   const continues = readable.find((game) => !game.abandoned) ?? null;
   return {
-    choices: [...(continues ? (["continue"] as const) : []), "new game", ...(games.length > 0 ? (["load game"] as const) : []), "settings", "credits"],
+    choices: [...(continues ? (["continue"] as const) : []), "new game", ...(games.length > 0 ? (["load game"] as const) : []), "settings", "credits", ...(canQuit ? (["quit"] as const) : [])],
     continues,
     pictures: continues ?? readable[0] ?? null,
   };

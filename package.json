@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "desktop:build": "node desktop/build.mjs",
     "desktop:check": "playwright test -c desktop/playwright.config.ts --trace off",
+    "licences": "node licences/make.ts",
     "test": "vitest run --pool=threads --no-isolate",
     "test:watch": "vitest",
     "test:slow": "SLOW=1 vitest run slow.test",

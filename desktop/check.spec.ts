@@ -2,8 +2,10 @@
 // It starts the packaged program itself, so it checks what ships. CI runs it on Windows.
 import { chromium, expect, test, type Browser, type Page } from "@playwright/test";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { chownSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { chownSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { homedir } from "node:os";
+import { delimiter, join } from "node:path";
 import { closeBriefing } from "../e2e/helpers";
 import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, quitToTitle, resume, title } from "../e2e/screens";
 
@@ -22,13 +24,32 @@ mkdirSync(kept);
 const asRoot = process.getuid?.() === 0;
 if (asRoot) chownSync(kept, 65534, 65534);
 
+// Linux opens a web address with a program of this name: here one that only notes it.
+const openedWeb = join(kept, "opened-web.txt");
+const programs = join(kept, "programs");
+mkdirSync(programs);
+writeFileSync(join(programs, "xdg-open"), `#!/bin/sh\necho "$1" >> "${openedWeb}"\n`, { mode: 0o755 });
+
+// Everything the program asks the internet for would come here: nothing, or it isn't playable offline, nor private.
+const fetched: string[] = [];
+const internet = createServer((request, answer) => {
+  fetched.push(request.url ?? "");
+  answer.writeHead(502).end();
+}).on("connect", (request, socket) => {
+  fetched.push(request.url ?? "");
+  socket.end("HTTP/1.1 502 Not here\r\n\r\n");
+});
+test.beforeAll(() => new Promise<void>((up) => void internet.listen(PORT + 9, "127.0.0.1", up)));
+test.afterAll(() => void internet.close());
+
 const running = new Set<ChildProcess>();
 /** The last of what the program itself wrote, to explain a failure. */
 let said = "";
 function start(port: number): ChildProcess {
-  const child = spawn(program, [`--remote-debugging-port=${port}`, `--user-data-dir=${kept}`, "--enable-unsafe-swiftshader"], {
+  const child = spawn(program, [`--remote-debugging-port=${port}`, `--user-data-dir=${kept}`, "--enable-unsafe-swiftshader", `--proxy-server=127.0.0.1:${PORT + 9}`], {
     stdio: ["ignore", "ignore", "pipe"],
-    ...(asRoot ? { uid: 65534, gid: 65534, env: { ...process.env, HOME: kept } } : {}),
+    env: { ...process.env, PATH: `${programs}${delimiter}${process.env.PATH}`, ...(asRoot ? { HOME: kept } : {}) },
+    ...(asRoot ? { uid: 65534, gid: 65534 } : {}),
   });
   running.add(child);
   child.stderr?.on("data", (text: Buffer) => (said = (said + text.toString()).slice(-4000)));
@@ -183,6 +204,18 @@ test("the finished desktop version plays", async () => {
     const [licence] = await Promise.all([page.context().waitForEvent("page"), creditsScreen(page).getByRole("link", { name: "SIL Open Font License" }).click()]);
     await expect(licence.locator("body")).toContainText("SIL OPEN FONT LICENSE");
     await licence.close();
+    const [all] = await Promise.all([page.context().waitForEvent("page"), creditsScreen(page).getByRole("link", { name: "All licences" }).click()]);
+    for (const words of ["Electron contributors", "Creative Commons Attribution 4.0 International Public License"]) await expect(all.locator("body")).toContainText(words);
+    await all.close();
+    // On Windows it would open a real browser on whoever runs this (#407).
+    if (process.platform === "linux") {
+      const at = page.url();
+      await creditsScreen(page).getByRole("link", { name: "yannz.itch.io" }).click();
+      await expect.poll(() => (existsSync(openedWeb) ? readFileSync(openedWeb, "utf8").trim() : "")).toBe("https://yannz.itch.io/");
+      expect(page.context().pages()).toHaveLength(1);
+      expect(page.url()).toBe(at);
+      await expect(creditsScreen(page)).toBeVisible();
+    }
     await creditsScreen(page).getByRole("button", { name: "Back" }).click();
   });
 
@@ -205,9 +238,87 @@ test("the finished desktop version plays", async () => {
     await expect(title(page).getByRole("button", { name: /^Continue/ })).toContainText("Desk Check");
     await carryOn(page);
     expect(await tick(page)).toBeGreaterThanOrEqual(left);
+  });
+
+  const saves = join(kept, "saves");
+  /** The saved games' files: each game's latest, without its Earlier points. */
+  const games = () => readdirSync(saves).filter((name) => /^game\.[^.]+\.json$/.test(name));
+  await test.step("saved games and settings are files, and nothing is in the browser's own storage (#404)", async () => {
+    expect(games()).toHaveLength(2);
+    expect(readFileSync(join(kept, "settings", "look.txt"), "utf8")).toBe("illustrated");
+    expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
+  });
+
+  await test.step("it fills the screen with Alt+Enter, opens that way next time, and Quit to desktop closes it saved (#406)", async () => {
+    const width = () => page.evaluate(() => innerWidth);
+    const inWindow = await width();
+    const whole = await page.evaluate(() => screen.width);
+    expect(inWindow).toBeLessThan(whole);
+    await page.keyboard.press("Alt+Enter");
+    await expect.poll(width).toBe(whole);
+    const left = await tick(page);
+    await (await openPause(page)).getByRole("button", { name: "Save and quit to desktop" }).click();
+    expect(await ended(child, 20_000)).toBe(true);
+    await browser.close().catch(() => undefined);
+    ({ child, browser, page } = await play());
+    await expect.poll(width).toBe(whole);
+    await carryOn(page);
+    expect(await tick(page)).toBeGreaterThanOrEqual(left);
+    await page.keyboard.press("Alt+Enter");
+    await expect.poll(width).toBe(inWindow);
+  });
+
+  await test.step("killed while it saves, it carries on from its last save", async () => {
+    await page.locator('[data-speed="3"]').click();
+    const from = await tick(page);
+    const files = () => games().map((name) => statSync(join(saves, name)).mtimeMs);
+    const before = files();
+    await expect.poll(() => files().join()).not.toBe(before.join());
+    child.kill("SIGKILL");
+    expect(await ended(child, 20_000)).toBe(true);
+    await browser.close().catch(() => undefined);
+    ({ child, browser, page } = await play());
+    await carryOn(page);
+    expect(await tick(page)).toBeGreaterThanOrEqual(from);
+    shut(child);
+    expect(await ended(child, 20_000)).toBe(true);
+    await browser.close().catch(() => undefined);
+  });
+
+  await test.step("a damaged saved game is said to be one, and isn't thrown away", async () => {
+    for (const name of games()) writeFileSync(join(saves, name), "\0\0\0");
+    ({ child, browser, page } = await play());
+    const load = await openLoadGame(page);
+    await expect(load.locator(".saved-game")).toHaveCount(2);
+    // The list finds out as it draws the chosen game, and offers its Earlier points instead.
+    await expect(load.getByRole("radio", { name: /^Latest/ })).toBeDisabled();
+    await load.getByRole("button", { name: "Load", exact: true }).click();
+    await expect(load).toBeHidden();
+    await page.locator('[data-speed="3"]').click();
+    await expect.poll(() => readdirSync(saves).filter((name) => name.endsWith(".unreadable.json"))).toHaveLength(1);
     shut(child);
     expect(await ended(child, 20_000)).toBe(true);
   });
 
   expect(faults).toEqual([]);
+
+  await test.step("crashed, it notes what happened on what computer, and nobody's name (#408)", async () => {
+    const log = join(kept, "logs", "log.txt");
+    ({ child, browser, page } = await play());
+    await expect.poll(() => readFileSync(log, "utf8"), { timeout: 20_000 }).toMatch(/The game is drawn by: ANGLE/);
+    const cdp = await page.context().newCDPSession(page);
+    void cdp.send("Page.crash").catch(() => undefined);
+    await expect.poll(() => readFileSync(log, "utf8")).toContain("The game stopped: ");
+    // It waits with a message of its own, which only a person can press.
+    expect(await ended(child, 1500)).toBe(false);
+    if (process.env.CHECK_PICTURE) spawnSync("import", ["-window", "root", process.env.CHECK_PICTURE]);
+    const words = readFileSync(log, "utf8");
+    expect(words).toMatch(/Started\. Earthstar \S+ \([0-9a-f]{7}\), /);
+    expect(words).not.toContain(homedir());
+    expect(words.length).toBeLessThan(20_000);
+    child.kill();
+    expect(await ended(child, 20_000)).toBe(true);
+  });
+
+  await test.step("and through all of it, it asked the internet for nothing", () => expect(fetched).toEqual([]));
 });

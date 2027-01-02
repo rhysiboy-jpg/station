@@ -121,8 +121,4 @@ describe("antennas", () => {
 
     expect(dataOf(advance(stocked, 10)).downlinked).toBe(0);
   });
-
-  it("always have ground contact in the prototype", () => {
-    expect(dataOf(createStation()).contact).toBe(true);
-  });
 });

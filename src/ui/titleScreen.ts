@@ -3,6 +3,7 @@ import type { Station } from "../sim";
 import type { Area } from "../view/portrait";
 import { logoSvg } from "../view/logo";
 import { patchSvg } from "../view/patchArt";
+import { desktop } from "./desktop";
 import { esc } from "./html";
 import { openGame, savedGames, type SavedGame } from "./savedGames";
 import { titleOffer, type TitleChoice, type TitleOffer } from "./screens";
@@ -14,7 +15,7 @@ let last: { line: string; station: Station } | null = null;
 export function readTitle(): { offer: TitleOffer; station: Station | null } {
   const broken = new Set<string>();
   for (;;) {
-    const offer = titleOffer(savedGames().map((game) => (broken.has(game.id) ? { ...game, unreadable: true } : game)));
+    const offer = titleOffer(savedGames().map((game) => (broken.has(game.id) ? { ...game, unreadable: true } : game)), desktop() !== undefined);
     if (!offer.pictures) return { offer, station: null };
     const line = JSON.stringify(offer.pictures);
     if (last?.line === line) return { offer, station: last.station };
@@ -30,12 +31,12 @@ export function readTitle(): { offer: TitleOffer; station: Station | null } {
 const continueItem = (game: SavedGame): string =>
   `<button type="button" class="menu-item" data-play="${esc(game.id)}"><span class="patch" aria-hidden="true">${patchSvg(game.mission)}</span>` +
   `<span>Continue<small>${esc(game.mission.name)} · ${game.campaign ? "Campaign" : "Sandbox"} · Orbit ${game.orbit}</small></span></button>`;
-const ITEMS: Record<Exclude<TitleChoice, "continue">, string> = { "new game": "New game", "load game": "Load game", settings: "Settings", credits: "Credits" };
+const ITEMS: Record<Exclude<TitleChoice, "continue">, string> = { "new game": "New game", "load game": "Load game", settings: "Settings", credits: "Credits", quit: "Quit to desktop" };
 
 /** Fills the screen with what it offers. */
 export function fillTitle({ choices, continues }: TitleOffer): void {
   (document.getElementById("title-name") as HTMLElement).innerHTML ||= logoSvg();
-  (document.getElementById("title-menu") as HTMLElement).innerHTML = choices.map((choice) => (choice === "continue" ? continueItem(continues!) : `<button type="button" class="menu-item" data-open="${choice}">${ITEMS[choice]}</button>`)).join("");
+  (document.getElementById("title-menu") as HTMLElement).innerHTML = choices.map((choice) => (choice === "continue" ? continueItem(continues!) : `<button type="button" class="menu-item" ${choice === "quit" ? "data-quit" : `data-open="${choice}"`}>${ITEMS[choice]}</button>`)).join("");
 }
 
 let room: Area = { left: 0, top: 0, right: 1, bottom: 1 };

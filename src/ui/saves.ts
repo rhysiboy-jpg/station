@@ -2,7 +2,8 @@
 // is savedGames.ts's.
 import { canExport, loadStation, orbitOf, saveStation, type LoadResult, type Station } from "../sim";
 import { exportName } from "./missionPatch";
-import { keepGame, type Kept } from "./savedGames";
+import { hostWords } from "./hostWords";
+import { keepGame, sayingHowToUpdate, type Kept } from "./savedGames";
 
 /** Downloads the station as a file. */
 export function exportStation(station: Station): void {
@@ -29,7 +30,7 @@ export async function importStation(file: File): Promise<LoadResult> {
   } catch {
     return { ok: false, message: "That file couldn't be read." };
   }
-  return loadStation(text);
+  return sayingHowToUpdate(loadStation(text));
 }
 
 /** How saving the game being played went: a line for the Pause screen, and what to say out loud when it isn't going well. */
@@ -41,18 +42,12 @@ export function saveWords(kept: Kept, station: Station): { line: string; trouble
     case "no earlier points":
       return {
         line: "Saved just now, but there's no room for all its Earlier points.",
-        trouble: "This browser is running out of room for saved games, so this one keeps fewer Earlier points. Deleting a game you don't need makes room.",
+        trouble: hostWords().fewerPoints,
       };
     case "full":
-      return {
-        line: "Not being saved: this browser has no room left.",
-        trouble: `This browser has no room left, so your game isn't being saved. Delete a game you don't need${orExport ? ", or export this one to keep it" : ""}.`,
-      };
+      return { line: hostWords().fullLine, trouble: hostWords().full(orExport) };
     case "blocked":
-      return {
-        line: "Not being saved: this browser won't keep anything.",
-        trouble: `This browser won't let the game save${orExport ? ". Export your station to keep it" : ", so it's lost when you close the page"}.`,
-      };
+      return { line: hostWords().blockedLine, trouble: hostWords().blocked(orExport) };
   }
 }
 

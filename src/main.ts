@@ -79,10 +79,13 @@ import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
 import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
+import { desktop } from "./ui/desktop";
+import { bindWindow, showScreen } from "./ui/gameWindow";
 import { keepSaving, saveWords } from "./ui/saves";
 import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
 import { fillTitle, readTitle, roomForStation } from "./ui/titleScreen";
+import { bindLog, note, watchForTrouble } from "./ui/trouble";
 import { bindLoadScreen } from "./ui/loadScreen";
 import { bindNewGame } from "./ui/newGameScreens";
 import { ask } from "./ui/dialogs";
@@ -115,6 +118,7 @@ import { palette } from "./view/palette";
 import { esc } from "./ui/html";
 import { orbitsLong } from "./ui/words";
 import fontLicence from "./assets/fonts/OFL.txt?url";
+import allLicences from "./assets/licences.txt?url";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** What the device asks for (#361). */
@@ -149,7 +153,7 @@ const sim = simThread(station, (ran) => {
   // The clock waits after a stop until it's told the speed again.
   if (ran.held) sentSpeed = null;
 }, (what, error) => {
-  console.error(error);
+  note(`The simulation (${what})`, error);
   document.body.dataset.clock = sim.where;
   if (what === "worker") {
     sayTrouble("The game's background thread stopped working, so the game carries on without it. A big station may run slower.");
@@ -384,15 +388,27 @@ function goBack(point: EarlierPoint): void {
   say(`Back to orbit ${orbitOf(station).orbit}, and paused. Good luck.`);
 }
 
-/** Leaves the game being played for the Title screen, saved; asks first if it can't be. */
-async function quitToTitle(): Promise<void> {
+/** Saves the game being played before it's left. If it can't be, the player says whether to leave all the same. */
+async function savedToLeave(): Promise<boolean> {
   const kept = saveNow();
-  if (kept === "full" || kept === "blocked") {
-    const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
-    if (!(await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Don't quit" }))) return;
-  }
+  if (kept !== "full" && kept !== "blocked") return true;
+  desktop()?.window.asking(true);
+  const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
+  const leave = await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Don't quit" });
+  desktop()?.window.asking(false);
+  return leave;
+}
+
+/** Leaves the game being played for the Title screen. */
+async function quitToTitle(): Promise<void> {
+  if (!(await savedToLeave())) return;
   gameId = null;
   menus.open("title");
+}
+
+/** Closes the desktop version: from a menu, or with the window's own button (#406). */
+async function quitToDesktop(): Promise<void> {
+  if (await savedToLeave()) desktop()?.window.quit();
 }
 
 /** Whether something waits for the player's answer: a Decision they haven't put off, or the pop-up of one. Nothing does once the station is abandoned. */
@@ -891,7 +907,7 @@ function showPortrait(app: Application, portrait: PortraitView, ms: number): voi
     if (portrait.ready()) view.dataset.portraitEarth = "ready";
   } catch (error) {
     // The picture is only that: without it the menu still works.
-    console.error(error);
+    note("The title's picture", error);
     pictured = createStation();
   }
   dirty = false;
@@ -916,7 +932,7 @@ function drawStills(portrait: PortraitView): void {
       if (!portrait.still(canvas, of, earthDetail)) return;
     } catch (error) {
       // The card still says all there is to know.
-      console.error(error);
+      note("A saved game's picture", error);
     }
     stills.delete(canvas);
     // The backdrop was the picture's for a moment.
@@ -1202,7 +1218,7 @@ async function start(): Promise<void> {
 
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
-  app.ticker.add((ticker) => {
+  const frame = (ticker: { deltaMS: number }): void => {
     if (stills.size > 0) drawStills(portrait);
     sound.frame(station, looking());
     portrait.layer.visible = menus.atTitle();
@@ -1234,11 +1250,20 @@ async function start(): Promise<void> {
     else if (moved) map.render();
     else if (map.moving()) map.animate();
     map.paint();
+  };
+  // An error let out of here would stop Pixi's ticker, and the game with it, for good.
+  app.ticker.add((ticker) => {
+    try {
+      frame(ticker);
+    } catch (error) {
+      trouble.unexpected("A frame couldn't be drawn", error);
+    }
   });
-  // The browser gave the graphics card's memory back: what was on screen has gone.
-  app.canvas.addEventListener("webglcontextrestored", () => {
+  // The graphics card's memory came back: what was on screen has gone.
+  trouble.watchGraphics(app.canvas, () => {
     portrait.clear();
     dirty = true;
+    if (!menus.atTitle()) sayTrouble("Your graphics card stopped for a moment. Your game was saved, and is paused.");
   });
   app.renderer.on("resize", () => {
     dirty = true;
@@ -1473,16 +1498,33 @@ const saveNow = keepSaving(
   () => gameId,
   sayTrouble,
 );
+const trouble = watchForTrouble({
+  save: () => {
+    if (gameId === null) return "";
+    const kept = saveNow();
+    return kept === "full" || kept === "blocked" ? saveWords(kept, station).trouble : "Your game has been saved.";
+  },
+  stop: () => {
+    if (menus.atTitle()) return;
+    time.endSkip(null);
+    time.setSpeed(0);
+    dirty = true;
+  },
+});
+bindLog();
 const settings = bindSettings(() => {
   look = settingNow(LOOK);
   showNames = isOn(NAMES);
   earthDetail = settingNow(EARTH_DETAIL);
   setAccessibility();
+  showScreen();
   sound.changed();
   if (!isOn(HINTS)) hideHint();
   dirty = true;
 });
 (document.getElementById("font-licence") as HTMLAnchorElement).href = fontLicence;
+(document.getElementById("all-licences") as HTMLAnchorElement).href = allLicences;
+bindWindow({ quit: () => void quitToDesktop(), settingsShown: settings });
 const pauseScreens = bindPauseScreens({
   current: () => station,
   save: saveNow,
@@ -1580,7 +1622,4 @@ bindButtons();
   if (message) sayTrouble(message);
 }
 (document.getElementById("icon") as HTMLLinkElement).href = `data:image/svg+xml,${encodeURIComponent(iconSvg())}`;
-start().catch((error: unknown) => {
-  console.error(error);
-  say("Could not start the renderer.", true);
-});
+start().catch(trouble.noGraphics);

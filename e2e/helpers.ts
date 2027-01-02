@@ -41,14 +41,17 @@ export type Start = "sandbox" | "title";
  * `test.use({ start: "title" })` for a campaign test, and
  * `test.use({ firstVisit: true })` to keep the tour, `test.use({ look: "illustrated" })`
  * for the Illustrated look (#267), and `test.use({ textSize: "larger" })` for larger text (#361).
+ * `test.use({ desktop: true })` gives the page what the desktop version does (#404, #406), and `window.asked` notes what
+ * the game asked of its window.
  * Tests use the Schematic look otherwise, so they see the plain grid. Page errors fail the test.
  */
-export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illustrated" | "schematic"; textSize: "normal" | "large" | "larger" }>({
+export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illustrated" | "schematic"; textSize: "normal" | "large" | "larger"; desktop: boolean }>({
   start: ["sandbox", { option: true }],
   firstVisit: [false, { option: true }],
   look: ["schematic", { option: true }],
   textSize: ["normal", { option: true }],
-  page: async ({ page, start, firstVisit, look, textSize }, use) => {
+  desktop: [false, { option: true }],
+  page: async ({ page, start, firstVisit, look, textSize, desktop }, use) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     // Start each test from a clean station; the tour is skipped except on a first visit.
@@ -64,6 +67,7 @@ export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illu
       },
       { tourDone: !firstVisit, look, textSize },
     );
+    if (desktop) await page.addInitScript(asDesktop);
     await page.goto("/");
     await expect(page.locator("#view canvas")).toBeVisible();
     // The game opens at the title; most tests play the sandbox.
@@ -75,6 +79,36 @@ export const test = base.extend<{ start: Start; firstVisit: boolean; look: "illu
 });
 
 export { expect };
+
+/** Stands in for the desktop version's preload script. Runs in the page; its files are the browser's storage, so a test can set them as ever. */
+function asDesktop(): void {
+  const asked: string[] = [];
+  const heard: Record<string, (on: boolean) => void> = {};
+  Object.assign(window, {
+    asked,
+    heard,
+    desktop: {
+      log: { note: () => undefined, open: () => asked.push("log") },
+      files: {
+        all: () => ({ ...localStorage }),
+        write: (key: string, text: string) => {
+          if (sessionStorage.getItem("no-room") && key.startsWith("orbitwright.game")) return "full";
+          localStorage.setItem(key, text);
+          return "kept";
+        },
+        forget: (key: string) => localStorage.removeItem(key),
+        settle: () => false,
+      },
+      window: {
+        fullscreen: (on: boolean) => asked.push(on ? "fullscreen" : "window"),
+        onFullscreen: (changed: (on: boolean) => void) => (heard.fullscreen = changed),
+        onClose: (closing: () => void) => (heard.close = closing),
+        asking: (open: boolean) => asked.push(open ? "asking" : "answered"),
+        quit: () => asked.push("quit"),
+      },
+    },
+  });
+}
 
 /** Clicks the centre of grid cell (x, y), or an offset in pixels from it, at the current camera and zoom. */
 export async function clickCell(page: Page, x: number, y: number, dx = 0, dy = 0): Promise<void> {

@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HOSTS } from "./hostWords";
 
 const srcDir = join(import.meta.dirname, "..");
 
@@ -43,4 +44,19 @@ describe("player text uses the glossary's words (#227)", () => {
       expect(found).toEqual([]);
     });
   }
+});
+
+describe("the desktop version doesn't talk like a browser (#407)", () => {
+  const BROWSER_WORDS = /\b(browsers?|tabs?|(web ?)?page|websites?|reload(ed|ing)?|download(ed|ing)?)\b/i;
+  it("in the words of its own", () => {
+    for (const words of Object.values(HOSTS.desktop)) for (const said of typeof words === "string" ? [words] : [words(true), words(false)]) expect(said).not.toMatch(BROWSER_WORDS);
+  });
+  it("and what both say is said without them", () => {
+    // Sentences, not the code's own names: a capital or a lower-case word after a quote or a tag, then a space.
+    const sentences = (text: string) => [...text.matchAll(/["'`>]([A-Za-z][^"`<>]* [^"`<>]*)/g)].map((m) => m[1]!);
+    const html = readFileSync(join(srcDir, "..", "index.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    const files: [string, string][] = [["index.html", html], ...sources().filter((file) => !file.endsWith("hostWords.ts")).map((file): [string, string] => [file.slice(srcDir.length + 1), code(file).join("\n")])];
+    const found = files.flatMap(([name, text]) => text.split("\n").flatMap((line) => sentences(line).filter((said) => BROWSER_WORDS.test(said)).map((said) => `${name}: ${said}`)));
+    expect(found).toEqual([]);
+  });
 });
