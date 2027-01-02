@@ -37,6 +37,7 @@ import {
   TICKS_PER_SECOND_AT_1X,
   summaryOf,
 } from "./sim";
+import { keepAchievements } from "./ui/achievements";
 import { createBanners } from "./ui/banners";
 import { buildPanel, drawPartPictures } from "./ui/buildPanel";
 import { renderChallenge } from "./ui/challengePanel";
@@ -1055,6 +1056,8 @@ function renderPanels(): void {
     quit: () => run({ type: "challenge", challenge: null }),
   });
   banners.update(station);
+  // Last, once a win's score and a finished campaign have been recorded. The speed test's stations are no saved game, so they earn nothing.
+  if (gameId !== null) achieve(station);
   if (!speedTest.running()) tour.update({ station, usedOverlay });
   // Building is locked while a challenge runs: grey out the controls and drop any build tool.
   const locked = station.challenge?.outcome === "running";
@@ -1480,6 +1483,7 @@ document.getElementById("cargo")?.addEventListener("click", (e) => {
   }
 });
 
+const achieve = keepAchievements();
 const banners = createBanners({
   pause: (by) => time.popupOpened(by),
   resume: (by) => time.popupClosed(by),

@@ -25,5 +25,6 @@ const desktop: Desktop = {
     asking: (open) => ask("window:asking", open),
     quit: () => ask("window:quit"),
   },
+  achieved: (achievements) => ask("steam:achieved", achievements),
 };
 contextBridge.exposeInMainWorld("desktop", desktop);

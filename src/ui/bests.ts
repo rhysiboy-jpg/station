@@ -12,6 +12,9 @@ export function bestFor(id: ChallengeId): number | undefined {
   return typeof best === "number" ? best : undefined;
 }
 
+/** Every personal best, by challenge: each is a challenge won. */
+export const bestScores = (): Partial<Record<ChallengeId, number>> => Object.fromEntries(Object.entries(read()).filter(([, best]) => typeof best === "number"));
+
 /** Records a score. Returns true if it beats the previous best (or is the first). */
 export function recordScore(id: ChallengeId, score: ChallengeScore): boolean {
   const bests = read();

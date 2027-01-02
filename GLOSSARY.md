@@ -444,7 +444,11 @@ _Avoid_: Endless mode, post-game
 
 **Ambition**:
 A long-term goal in **Free play**, such as 12 crew aboard at once, met in any order with no deadline. Meeting one raises **Public interest** and is kept in the run's record.
-_Avoid_: Achievement, goal (fine in UI text), quest
+_Avoid_: Achievement (that's Steam's mark for meeting one, among others), goal (fine in UI text), quest
+
+**Achievement**:
+A mark on the player's Steam profile for something worth being proud of: a **Chapter** finished, a **Challenge** won, an **Ambition** met and a few harder feats. It changes nothing in the game.
+_Avoid_: Trophy, badge
 
 **Era**:
 A stretch of 50 **Orbits** in **Free play** with one change to the world, such as cheaper launches or a debris season, announced 10 orbits ahead. Eras come one at a time and never stack.

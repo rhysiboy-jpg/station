@@ -8,8 +8,8 @@ export interface Steam {
   appId: number;
   /** Whether the overlay can open now. It takes a few seconds after the start. */
   overlayReady(): boolean;
-  /** Unlocks an achievement, as soon as Steam has said which the player has. */
-  unlock(achievement: string): void;
+  /** Unlocks achievements, as soon as Steam has said which the player has. */
+  unlock(...achievements: string[]): void;
   /** Takes an achievement away again, for testing. */
   forget(achievement: string): void;
   close(): void;
@@ -65,8 +65,13 @@ export function connect(library: string, env: NodeJS.ProcessEnv, say: (words: st
     // Steam takes changes to achievements only once it has sent the player's own.
     let received = false;
     const waiting: (() => void)[] = [];
-    const change = (name: string, how: typeof set, words: string): void => {
-      const now = (): void => say(how(stats, name) && store(stats) ? `${words} ${name}: sent` : `${words} ${name}: refused`);
+    const change = (names: string[], how: typeof set, words: string): void => {
+      const now = (): void => {
+        const taken = names.filter((name) => how(stats, name));
+        // Stored once for them all.
+        const sent = taken.length > 0 && (store(stats) as boolean);
+        for (const name of names) say(`${words} ${name}: ${sent && taken.includes(name) ? "sent" : "refused"}`);
+      };
       if (received) now();
       else waiting.push(now);
     };
@@ -95,8 +100,8 @@ export function connect(library: string, env: NodeJS.ProcessEnv, say: (words: st
     return {
       appId,
       overlayReady: () => overlayEnabled(utils) as boolean,
-      unlock: (name) => change(name, set, "unlock"),
-      forget: (name) => change(name, clear, "forget"),
+      unlock: (...names) => change(names, set, "unlock"),
+      forget: (name) => change([name], clear, "forget"),
       close() {
         clearInterval(timer);
         shutDown();

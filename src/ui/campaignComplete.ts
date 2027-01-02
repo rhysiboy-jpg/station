@@ -40,6 +40,12 @@ export function campaignBestFor(difficulty: CampaignRecord["difficulty"], orbit:
   return typeof best === "number" ? best : undefined;
 }
 
+/** The kinds of campaign completed, one for each best. */
+export const campaignsCompleted = (): Pick<CampaignRecord, "difficulty" | "orbit">[] =>
+  (Object.keys(ORBITS) as OrbitType[]).flatMap((orbit) =>
+    (Object.keys(DIFFICULTIES) as CampaignRecord["difficulty"][]).flatMap((difficulty) => (campaignBestFor(difficulty, orbit) === undefined ? [] : [{ difficulty, orbit }])),
+  );
+
 /** Whether geostationary is open for a new game (#245): any campaign has been completed. */
 export const geostationaryOpen = (): boolean => Object.values(bests()).some((best) => typeof best === "number");
 

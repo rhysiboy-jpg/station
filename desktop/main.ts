@@ -96,6 +96,7 @@ function lend(files: Files): void {
     asking = open === true;
   });
   offer("window:quit", leave);
+  offer("steam:achieved", (names) => void (Array.isArray(names) && steam?.unlock(...names.filter((name) => typeof name === "string"))));
   app.on("will-quit", () => files.settle());
   // Windows shutting down or signing out doesn't wait for the rest.
   app.on("browser-window-created", (_event, window) => window.on("session-end", () => files.settle()));

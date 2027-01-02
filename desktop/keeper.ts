@@ -9,7 +9,7 @@ import type { Files } from "../src/ui/desktop";
 /** Keys are the game's own, and become file names: letters, numbers and hyphens, with dots between. */
 const KEY = /^orbitwright\.((?:[A-Za-z0-9-]+\.)*[A-Za-z0-9-]+)$/;
 /** What the player has done goes with the saved games, which Steam can copy to their other computers; the rest suits this one. */
-const DONE = /^(game|games|campaign|autosave|bests|campaignBests|tour|briefings|guide)(\.|$)/;
+const DONE = /^(game|games|campaign|autosave|bests|campaignBests|achievements|tour|briefings|guide)(\.|$)/;
 const SAVES = { folder: "saves", ending: ".json" };
 const SETTINGS = { folder: "settings", ending: ".txt" };
 const PLACES = [SAVES, SETTINGS];

@@ -1,6 +1,7 @@
 // What only the desktop version offers (#406), with a stand-in for its window. desktop/check.spec.ts tries the real one.
 import type { Page } from "@playwright/test";
-import { chooseSettings, expect, newGame, openPause, openSettings, pauseScreen, setting, settingsScreen, test, title } from "./helpers";
+import { createCampaign } from "../src/sim";
+import { carryOn, chooseSettings, expect, newGame, openPause, openSettings, pauseScreen, setting, settingsScreen, test, title, withGames } from "./helpers";
 
 test.use({ start: "title" });
 type Asked = { asked: string[]; heard: { close(): void; fullscreen(on: boolean): void } };
@@ -51,6 +52,18 @@ test.describe("in the desktop version", () => {
     await pauseScreen(page).getByRole("button", { name: "Save and quit to desktop" }).click();
     await expect.poll(() => asked(page)).toEqual(["quit", "quit"]);
     expect(await page.evaluate(() => localStorage.getItem("orbitwright.games"))).toContain("Kept");
+  });
+
+  test("a saved game gives the achievements it had already earned (#418)", async ({ page }) => {
+    const start = createCampaign(1);
+    await withGames(page, { ...start, campaign: { ...start.campaign!, chapter: 3 } });
+    expect(await asked(page)).toEqual([]);
+    await carryOn(page);
+    await expect.poll(() => asked(page)).toEqual(["PAYING_ITS_WAY", "PEER_REVIEWED"]);
+    // Steam is told again at the next start, in case it wasn't there.
+    await page.reload();
+    await expect(title(page)).toBeVisible();
+    expect(await asked(page)).toEqual(["PAYING_ITS_WAY", "PEER_REVIEWED"]);
   });
 
   test("a game that can't be saved is asked about, whether it's quit or the window is closed", async ({ page }) => {

@@ -11,7 +11,7 @@ const inSaves = () => readdirSync(join(folder, "saves")).sort();
 
 describe("where things are kept", () => {
   it("puts what the player has done apart from what suits this computer", () => {
-    for (const key of ["game.a1", "game.a1.orbit.3", "games", "bests", "campaignBests", "tour"]) expect(placeOf(`orbitwright.${key}`)).toBe(join("saves", `${key}.json`));
+    for (const key of ["game.a1", "game.a1.orbit.3", "games", "bests", "campaignBests", "achievements", "tour"]) expect(placeOf(`orbitwright.${key}`)).toBe(join("saves", `${key}.json`));
     for (const key of ["earthDetail", "volumeMusic", "zoom", "gamesomething"]) expect(placeOf(`orbitwright.${key}`)).toBe(join("settings", `${key}.txt`));
   });
   it("takes no key that could lead anywhere else", () => {
