@@ -43,7 +43,12 @@ jobs:
         timeout-minutes: 8
       # Steam isn't here, so Valve's library can only be seen to load and say so, and the game to start without it (#402).
       # From a folder of its own: inside the project, the program could borrow what it's missing.
-      - run: xcopy /e /i /q dist-desktop\Earthstar-win32-x64 %RUNNER_TEMP%\away && %RUNNER_TEMP%\away\Earthstar.exe --check-speed=%RUNNER_TEMP%\steam.txt --check-name=NoSteam --steam-report=%RUNNER_TEMP%\steam.txt --user-data-dir=%RUNNER_TEMP%\steam && type %RUNNER_TEMP%\steam.txt && findstr /c:"Steam refused: " %RUNNER_TEMP%\steam.txt && findstr /c:"playing, drawn" %RUNNER_TEMP%\steam.txt
+      - run: |
+          xcopy /e /i /q dist-desktop\Earthstar-win32-x64 "%RUNNER_TEMP%\away"
+          set "REPORT=%RUNNER_TEMP%\steam.txt"
+          start "" /wait "%RUNNER_TEMP%\away\Earthstar.exe" "--check-speed=%REPORT%" --check-name=NoSteam "--steam-report=%REPORT%" "--user-data-dir=%RUNNER_TEMP%\steam"
+          type "%REPORT%"
+          findstr /c:"Steam refused" "%REPORT%" && findstr /c:"playing, drawn" "%REPORT%"
         shell: cmd
         env:
           SteamAppId: 480
