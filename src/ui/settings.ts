@@ -3,6 +3,7 @@
 // (settingsScreen.ts).
 import type { EarthDetail } from "../view/earthPictures";
 import { remember, remembered } from "./browserStore";
+import { desktop } from "./desktop";
 
 export interface Setting<T extends string = string> {
   /** What this browser keeps it under. */
@@ -20,6 +21,17 @@ export interface Setting<T extends string = string> {
 export type OnOff = "on" | "off";
 const ON_OFF: Record<OnOff, string> = { on: "On", off: "Off" };
 
+/** Whether the desktop version fills the screen (#406). desktop/window.ts reads it too, to open the same way. */
+export const SCREEN: Setting<"window" | "fullscreen"> = {
+  key: "orbitwright.screen",
+  name: "Screen",
+  what: {
+    window: "The game is in a window you can move and resize. Alt+Enter switches to fullscreen.",
+    fullscreen: "The game fills the screen. Alt+Enter switches to a window.",
+  },
+  choices: { window: "Window", fullscreen: "Fullscreen" },
+  usual: "window",
+};
 /** How the game is drawn (#267). */
 export type Look = "illustrated" | "schematic";
 export const LOOK: Setting<Look> = {
@@ -130,13 +142,15 @@ export const QUIET_AWAY: Setting<OnOff> = {
   usual: "on",
 };
 
-/** The groups on the Settings screen. */
-export const SETTINGS: Record<string, readonly Setting[]> = {
-  Display: [LOOK, EARTH_DETAIL, NAMES],
+/** The groups on the Settings screen. A browser has its own way to fill the screen, so only the desktop version asks. */
+export const SETTINGS: Readonly<Record<"Display" | "Play" | "Accessibility" | "Sound", readonly Setting[]>> = {
+  Display: [...(desktop() ? [SCREEN] : []), LOOK, EARTH_DETAIL, NAMES],
   Play: [HINTS, PAUSE_FOR_DECISIONS],
   Accessibility: [TEXT_SIZE, MOTION],
   Sound: [VOLUMES.everything, VOLUMES.music, VOLUMES.station, VOLUMES.signals, MUTE, QUIET_AWAY],
 };
+/** How the groups stand side by side: as even as they can be, so they all show at once on a small screen. */
+export const SETTINGS_COLUMNS: readonly (readonly (keyof typeof SETTINGS)[])[] = desktop() ? [["Display", "Play"], ["Accessibility", "Sound"]] : [["Display", "Play", "Accessibility"], ["Sound"]];
 
 export function settingNow<T extends string>({ key, choices, usual }: Setting<T>): T {
   const value = remembered(key);

@@ -216,6 +216,25 @@ test("the finished desktop version plays", async () => {
     expect(await page.evaluate(() => Object.keys(localStorage))).toEqual([]);
   });
 
+  await test.step("it fills the screen with Alt+Enter, opens that way next time, and Quit to desktop closes it saved (#406)", async () => {
+    const width = () => page.evaluate(() => innerWidth);
+    const inWindow = await width();
+    const whole = await page.evaluate(() => screen.width);
+    expect(inWindow).toBeLessThan(whole);
+    await page.keyboard.press("Alt+Enter");
+    await expect.poll(width).toBe(whole);
+    const left = await tick(page);
+    await (await openPause(page)).getByRole("button", { name: "Save and quit to desktop" }).click();
+    expect(await ended(child, 20_000)).toBe(true);
+    await browser.close().catch(() => undefined);
+    ({ child, browser, page } = await play());
+    await expect.poll(width).toBe(whole);
+    await carryOn(page);
+    expect(await tick(page)).toBeGreaterThanOrEqual(left);
+    await page.keyboard.press("Alt+Enter");
+    await expect.poll(width).toBe(inWindow);
+  });
+
   await test.step("killed while it saves, it carries on from its last save", async () => {
     await page.locator('[data-speed="3"]').click();
     const from = await tick(page);

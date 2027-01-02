@@ -13,5 +13,12 @@ const desktop: Desktop = {
     forget: (key) => ask("files:forget", key),
     settle: () => ask("files:settle"),
   },
+  window: {
+    fullscreen: (on) => ask("window:fullscreen", on),
+    onFullscreen: (changed) => void ipcRenderer.on("window:fullscreen", (_event, on: boolean) => changed(on)),
+    onClose: (closing) => void ipcRenderer.on("window:close", () => closing()),
+    asking: (open) => ask("window:asking", open),
+    quit: () => ask("window:quit"),
+  },
 };
 contextBridge.exposeInMainWorld("desktop", desktop);

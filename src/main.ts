@@ -79,6 +79,8 @@ import { bindKeyboard } from "./ui/keyboard";
 import { simThread } from "./ui/simThread";
 import { createTour } from "./ui/tour";
 import { bringInFormerGames, earlierPoints, newGameId, openGame, type EarlierPoint } from "./ui/savedGames";
+import { desktop } from "./ui/desktop";
+import { bindWindow, showScreen } from "./ui/gameWindow";
 import { keepSaving, saveWords } from "./ui/saves";
 import { bindMenus } from "./ui/menus";
 import { escDoes } from "./ui/screens";
@@ -384,15 +386,27 @@ function goBack(point: EarlierPoint): void {
   say(`Back to orbit ${orbitOf(station).orbit}, and paused. Good luck.`);
 }
 
-/** Leaves the game being played for the Title screen, saved; asks first if it can't be. */
-async function quitToTitle(): Promise<void> {
+/** Saves the game being played before it's left. If it can't be, the player says whether to leave all the same. */
+async function savedToLeave(): Promise<boolean> {
   const kept = saveNow();
-  if (kept === "full" || kept === "blocked") {
-    const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
-    if (!(await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Don't quit" }))) return;
-  }
+  if (kept !== "full" && kept !== "blocked") return true;
+  desktop()?.window.asking(true);
+  const text = `${saveWords(kept, station).trouble} What you've done since it was last saved is lost if you go now.`;
+  const leave = await ask({ title: "Quit without saving?", text, yes: "Quit without saving", no: "Don't quit" });
+  desktop()?.window.asking(false);
+  return leave;
+}
+
+/** Leaves the game being played for the Title screen. */
+async function quitToTitle(): Promise<void> {
+  if (!(await savedToLeave())) return;
   gameId = null;
   menus.open("title");
+}
+
+/** Closes the desktop version: from a menu, or with the window's own button (#406). */
+async function quitToDesktop(): Promise<void> {
+  if (await savedToLeave()) desktop()?.window.quit();
 }
 
 /** Whether something waits for the player's answer: a Decision they haven't put off, or the pop-up of one. Nothing does once the station is abandoned. */
@@ -1478,11 +1492,13 @@ const settings = bindSettings(() => {
   showNames = isOn(NAMES);
   earthDetail = settingNow(EARTH_DETAIL);
   setAccessibility();
+  showScreen();
   sound.changed();
   if (!isOn(HINTS)) hideHint();
   dirty = true;
 });
 (document.getElementById("font-licence") as HTMLAnchorElement).href = fontLicence;
+bindWindow({ quit: () => void quitToDesktop(), settingsShown: settings });
 const pauseScreens = bindPauseScreens({
   current: () => station,
   save: saveNow,

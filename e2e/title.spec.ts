@@ -162,10 +162,14 @@ test("the mouse chooses what it's over, so only one choice is ever marked", asyn
   await expect(title(page).locator(".chosen")).toHaveCount(1);
 });
 
-for (const [width, height] of [
-  [1280, 800],
-  [1024, 600],
+for (const [width, height, desktop] of [
+  [1280, 800, false],
+  [1024, 600, false],
+  [1280, 800, true],
+  [1024, 600, true],
 ] as const) {
+  test.describe(desktop ? "in the desktop version" : "in a browser", () => {
+  test.use({ desktop });
   test(`at ${width}×${height} the logo and every choice fit, beside the station`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await withGames(page, named(running, "The Extraordinarily Long Mission"), abandoned);
@@ -177,7 +181,7 @@ for (const [width, height] of [
       }),
     }));
     expect(boxes.scrolls).toBe(false);
-    expect(boxes.parts).toHaveLength(7);
+    expect(boxes.parts).toHaveLength(desktop ? 8 : 7);
     boxes.parts.forEach((box, i) => {
       expect(box.left).toBeGreaterThanOrEqual(0);
       expect(box.right).toBeLessThanOrEqual(width * 0.6);
@@ -186,6 +190,7 @@ for (const [width, height] of [
       // One below the other.
       if (i > 0) expect(box.top).toBeGreaterThanOrEqual(boxes.parts[i - 1]!.bottom);
     });
+  });
   });
 }
 

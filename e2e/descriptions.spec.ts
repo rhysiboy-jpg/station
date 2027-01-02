@@ -49,6 +49,8 @@ test("a locked orbit says what it's like, and that a campaign unlocks it", async
   await expect(strip(second)).toContainText("You get one save");
 });
 
+for (const desktop of [false, true]) test.describe(desktop ? "in the desktop version" : "in a browser", () => {
+  test.use({ desktop });
 for (const [width, height, size] of [[1280, 800, "larger"], [1024, 600, "normal"]] as const) {
   test(`every option has a description, and nothing moves or is cut off as they change, at ${width}×${height} with ${size} text`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -89,3 +91,4 @@ for (const [width, height, size] of [[1280, 800, "larger"], [1024, 600, "normal"
     await steady(await openThisGame(page));
   });
 }
+});

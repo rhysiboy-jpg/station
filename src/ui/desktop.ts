@@ -12,8 +12,21 @@ export interface Files {
   settle(): boolean;
 }
 
+/** The game's window (#406). */
+export interface GameWindow {
+  fullscreen(on: boolean): void;
+  /** Says when it has gone to fullscreen or back by some other way. */
+  onFullscreen(changed: (on: boolean) => void): void;
+  /** Says when the player closes it: `quit` then does, once the game is saved. `asking` says when there's a question for them first, and when they've chosen to stay. */
+  onClose(closing: () => void): void;
+  asking(open: boolean): void;
+  /** Closes the game altogether. */
+  quit(): void;
+}
+
 export interface Desktop {
   files: Files;
+  window: GameWindow;
 }
 
 /** The desktop version, or undefined in a browser. */
