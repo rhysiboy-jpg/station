@@ -39,7 +39,7 @@ const SETTLE_MS = 2000;
 /** The first scene has Earth to load and the graphics to get ready, which isn't what's being measured. */
 const FIRST_SETTLE_MS = 6000;
 const MEASURE_MS = 5000;
-/** For the browser tests, which can't wait a minute: a share of the usual times. */
+/** For the browser tests, which can't wait a minute, and draw without a graphics card: a share of the usual times, and of the usual dots. */
 const HURRY = Number(new URLSearchParams(location.search).get("speed-test")) || 1;
 
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -124,7 +124,7 @@ export function bindSpeedTest(host: SpeedTestHost): SpeedTest {
     const processor = processorTime();
     // The same part of the station, whatever size the window is.
     const size = Math.min(innerWidth / 1440, innerHeight / 900);
-    host.show(station, { zoom: scene.zoom * size, speed: scene.speed, dots: DOTS[scene.sharpness] });
+    host.show(station, { zoom: scene.zoom * size, speed: scene.speed, dots: DOTS[scene.sharpness] * HURRY });
     if (!(await undisturbed(settle * HURRY))) return null;
     check();
     const frames: number[] = [];
