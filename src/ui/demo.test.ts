@@ -50,6 +50,15 @@ describe("the demo's end (#414)", () => {
     expect(core.run(1000, Infinity, () => 0)).toBeNull();
   });
 
+  it("lets the speed test measure its own stations (#417), and only those", () => {
+    const core = simCore(createStation(), over);
+    core.adopt(createStation(), 1, true);
+    core.setSpeed(10, false);
+    expect(core.run(1000, Infinity, () => 0)?.ran).toBeGreaterThan(0);
+    core.adopt(core.station(), 2);
+    expect(core.run(1000, Infinity, () => 0)).toBeNull();
+  });
+
   it("leaves a game that goes on in the full game as if it had been played there", () => {
     const core = simCore(lastTick(), over);
     core.setSpeed(1, false);

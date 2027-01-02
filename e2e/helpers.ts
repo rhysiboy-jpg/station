@@ -88,6 +88,7 @@ function asDesktop(): void {
     asked,
     heard,
     desktop: {
+      computer: () => ["Earthstar 0.0.0 (abcdef0), win32 10.0", "Processor: A test processor, 8 threads"],
       log: { note: () => undefined, open: () => asked.push("log") },
       files: {
         all: () => ({ ...localStorage }),

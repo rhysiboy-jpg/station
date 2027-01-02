@@ -228,3 +228,21 @@ button.pick { background: none; }
 .slide { display: flex; align-items: center; gap: 0.75rem; }
 .slide input { width: clamp(6rem, 13vw, 12rem); margin: 0; accent-color: var(--chosen); }
 .slide output { min-width: 3rem; text-align: right; font-weight: 600; }
+
+/* The speed test (#417). */
+body:not(.at-title) .title-only { display: none; }
+.speed-body { max-width: 54rem; }
+.speed-body :is(p, ul) { margin: 0 0 0.75rem; }
+.speed-body h2 { margin: 0 0 0.75rem; font: 600 1.5rem/1.3 var(--lettering); }
+.speed-body table { margin-bottom: 0.9rem; border-collapse: collapse; }
+.speed-body :is(th, td) { padding: 0.3rem 2rem 0.3rem 0; border-bottom: 1px solid var(--card-line); font-weight: 500; text-align: left; }
+.speed-body td:last-child { padding-right: 0; font-weight: 600; }
+.speed-body textarea { display: block; box-sizing: border-box; width: 100%; margin-top: 0.35rem; padding: 0.6rem; border: 1px solid var(--button-line); background: #050d18; color: inherit; font: 0.875rem/1.45 ui-monospace, Consolas, monospace; white-space: pre; }
+#speed-told { min-height: 1.4em; }
+/* Small, and out of the way of what's being measured. */
+#speed-run[open] { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin: 0.75rem auto auto; padding: 0.75rem 1rem; }
+#speed-run::backdrop { background: none; }
+#speed-run :is(span, progress) { display: block; width: 100%; }
+#speed-run progress { height: 0.4rem; margin-top: 0.4rem; accent-color: var(--chosen); }
+#speed-run > div { flex: 1; min-width: 0; }
+.speed-testing .tour { display: none; }

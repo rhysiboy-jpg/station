@@ -3,7 +3,7 @@
 import type { SavedGame } from "./savedGames";
 
 /** A new game is chosen in three steps (#358): "new game", "difficulty" and "mission". During play there's "pause" (#360), and the demo ends at "demo over" (#414). */
-export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game" | "settings" | "credits" | "pause" | "this game" | "demo over";
+export type Screen = "title" | "new game" | "difficulty" | "mission" | "load game" | "settings" | "speed test" | "credits" | "pause" | "this game" | "demo over";
 
 /** The screens open, each over the one before; the last one shows. None: the game is being played. */
 export type Screens = readonly Screen[];

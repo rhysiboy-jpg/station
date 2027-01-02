@@ -8,7 +8,7 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { ended, finished, pageOf, shut } from "./finished";
 import { closeBriefing } from "../e2e/helpers";
-import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, quitToTitle, resume, title } from "../e2e/screens";
+import { carryOn, chooseSettings, creditsScreen, newGame, openLoadGame, openPause, openSettings, quitToTitle, resume, title } from "../e2e/screens";
 
 const { out, program } = finished("dist-desktop", "Earthstar");
 const PORT = 9377;
@@ -155,6 +155,21 @@ test("the finished desktop version plays", async () => {
     await expect(page.locator("#message")).toContainText("Imported");
     await expect(load.locator(".saved-game")).toHaveCount(2);
     await load.getByRole("button", { name: "Back" }).click();
+    await expect(title(page)).toBeVisible();
+  });
+
+  await test.step("the speed test says what it ran on, and nobody's name (#417)", async () => {
+    await page.goto("app://game/index.html?speed-test=0.05");
+    await (await openSettings(page)).getByRole("button", { name: "Speed test" }).click();
+    const speed = page.getByRole("dialog", { name: "Speed test" });
+    await speed.getByRole("button", { name: "Start" }).click();
+    await expect(speed.getByRole("button", { name: "Save as a file" })).toBeVisible({ timeout: 90_000 });
+    const words = readFileSync(await fileFrom(browser, () => speed.getByRole("button", { name: "Save as a file" }).click()), "utf8");
+    for (const line of [/^Earthstar \S+ \([0-9a-f]{7}\), /m, /^Processor: .+ threads/m, /^Memory: \d+ GB/m, /^graphics cards: /m, /^Screen: \d+x\d+ at /m, /^Drawn by: ANGLE/m, /^Large station, 10×: \d+ frames a second/m]) expect(words).toMatch(line);
+    expect(words).not.toContain(homedir());
+    await speed.getByRole("button", { name: "Copy results" }).click();
+    await expect(speed).toContainText("Copied.");
+    await page.goto("app://game/index.html");
     await expect(title(page)).toBeVisible();
   });
 

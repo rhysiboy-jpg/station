@@ -1,7 +1,7 @@
 // The free demo (#414), in a build of its own: where it ends, and that there's no way past.
 import type { Page } from "@playwright/test";
 import { CHAPTERS, createCampaign, createStation, DEMO_CHAPTERS, loadStation, type Station } from "../src/sim";
-import { closeBriefing, expect, importSave, loadGameScreen, named, newGameScreen, openLoadGame, openNewGame, openPause, outOfReach, test, title, toDifficulty, withGames } from "./helpers";
+import { closeBriefing, expect, importSave, loadGameScreen, named, newGameScreen, openLoadGame, openNewGame, openPause, openSettings, outOfReach, test, title, toDifficulty, withGames } from "./helpers";
 
 test.use({ start: "title", baseURL: "http://localhost:4174/" });
 
@@ -81,4 +81,14 @@ test("it says it's the demo, and what's only in the full game", async ({ page })
   await newGameScreen(page).getByRole("button", { name: "Back" }).click();
   await expect((await toDifficulty(page, "Campaign")).getByRole("radio", { name: /^Geostationary/ })).toBeDisabled();
   await expect(page.locator("#orbit-choices")).toContainText("In the full game");
+});
+
+test("the speed test (#417) runs in the demo, on stations of its own", async ({ page }) => {
+  await page.goto("/?speed-test=0.05");
+  await (await openSettings(page)).getByRole("button", { name: "Speed test" }).click();
+  await page.keyboard.press("Enter");
+  const tick = async () => Number(await page.locator("#view").getAttribute("data-tick"));
+  await expect.poll(tick).toBeGreaterThan(0);
+  await expect(page.getByRole("heading", { name: /^Earthstar (runs|is) / })).toBeVisible({ timeout: 60_000 });
+  await expect(end(page)).toBeHidden();
 });

@@ -115,6 +115,10 @@ async function everyScreen(page: Page, look: (screen: Locator) => Promise<void>)
   }
 
   await look(await openSettings(page));
+  await settingsScreen(page).getByRole("button", { name: "Speed test" }).click();
+  const speed = page.getByRole("dialog", { name: "Speed test" });
+  await look(speed);
+  await leave(speed);
   await leave(settingsScreen(page));
   await title(page).getByRole("button", { name: "Credits" }).click();
   await look(creditsScreen(page));

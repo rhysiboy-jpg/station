@@ -38,8 +38,8 @@ export interface Ran {
 export interface SimCore {
   station(): Station;
   generation(): number;
-  /** Carry on from this station (the page applied a command, or loaded one), dropping any ticks run past it. */
-  adopt(station: Station, generation: number): void;
+  /** Carry on from this station (the page applied a command, or loaded one), dropping any ticks run past it. `unplayed`: it's only being measured, so it runs even where the demo is over. */
+  adopt(station: Station, generation: number, unplayed?: boolean): void;
   /** Speed in multiples of 1× (0 is paused), and whether a skip is under way. Releases a hold. */
   setSpeed(speed: number, skipping: boolean): void;
   /** Runs the ticks owed after `elapsedMs`, until `budgetMs` of `now` is spent. Null if none ran. */
@@ -65,13 +65,16 @@ export function simCore(start: Station, over: (station: Station) => boolean = de
   let skipping = false;
   let held = false;
   let owed = 0;
+  let measured = false;
+  const ended = (s: Station): boolean => !measured && over(s);
 
-  const stopAt = (before: Station, after: Station): string | null => clockStop(before, after, speed, skipping) ?? (over(after) ? ALARM : null);
+  const stopAt = (before: Station, after: Station): string | null => clockStop(before, after, speed, skipping) ?? (ended(after) ? ALARM : null);
 
   return {
     station: () => station,
     generation: () => generation,
-    adopt(next, gen) {
+    adopt(next, gen, unplayed = false) {
+      measured = unplayed;
       station = next;
       generation = gen;
       owed = 0;
@@ -83,7 +86,7 @@ export function simCore(start: Station, over: (station: Station) => boolean = de
       held = false;
     },
     run(elapsedMs, budgetMs, now) {
-      if (held || speed <= 0 || over(station)) {
+      if (held || speed <= 0 || ended(station)) {
         owed = 0;
         return null;
       }
