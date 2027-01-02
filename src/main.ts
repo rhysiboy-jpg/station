@@ -118,6 +118,7 @@ import { palette } from "./view/palette";
 import { esc } from "./ui/html";
 import { orbitsLong } from "./ui/words";
 import fontLicence from "./assets/fonts/OFL.txt?url";
+import allLicences from "./assets/licences.txt?url";
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 /** What the device asks for (#361). */
@@ -1522,6 +1523,7 @@ const settings = bindSettings(() => {
   dirty = true;
 });
 (document.getElementById("font-licence") as HTMLAnchorElement).href = fontLicence;
+(document.getElementById("all-licences") as HTMLAnchorElement).href = allLicences;
 bindWindow({ quit: () => void quitToDesktop(), settingsShown: settings });
 const pauseScreens = bindPauseScreens({
   current: () => station,

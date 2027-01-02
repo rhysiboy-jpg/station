@@ -95,3 +95,10 @@ The desktop version keeps everything in files, as Steam copies files between com
 - `src/ui/browserStore.ts` is the only code that knows the difference. Saved games, Earlier points and setting aside a save that can't be read all work above it, the same in both versions.
 - The page reads every file once, at the start. A save is written beside the old one and the page is answered at once; it's then made safe on the disk and renamed into place, in between frames. Whenever the power goes, one whole version is there. At worst the last moment's save is lost, not the game.
 - What earlier desktop versions kept in Chromium's storage is moved to files at the first start.
+
+## Window, trouble and licences (#406–#409, 2027-01-02)
+
+- **Closing asks the page first.** The window's close is held back while the page saves, and it closes in the end whatever happens: after three seconds without an answer, or when its button is pressed again while the player is being asked something.
+- **Nothing is fetched from the internet.** Chromium fetched a spelling dictionary from Google as soon as the window had the focus, even with spell checking off. Giving the checker no languages stops it. The desktop check now sends everything the program asks for to a stand-in and fails if there's anything.
+- **The log is written by the program, not Electron's crash reporter**, which is made to upload. Folder names are stripped of the player's name before anything is written.
+- **Licences are one list** that every build is checked against, so a new library can't ship unnoticed.

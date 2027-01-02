@@ -204,6 +204,9 @@ test("the finished desktop version plays", async () => {
     const [licence] = await Promise.all([page.context().waitForEvent("page"), creditsScreen(page).getByRole("link", { name: "SIL Open Font License" }).click()]);
     await expect(licence.locator("body")).toContainText("SIL OPEN FONT LICENSE");
     await licence.close();
+    const [all] = await Promise.all([page.context().waitForEvent("page"), creditsScreen(page).getByRole("link", { name: "All licences" }).click()]);
+    for (const words of ["Electron contributors", "Creative Commons Attribution 4.0 International Public License"]) await expect(all.locator("body")).toContainText(words);
+    await all.close();
     // On Windows it would open a real browser on whoever runs this (#407).
     if (process.platform === "linux") {
       const at = page.url();

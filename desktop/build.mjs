@@ -2,11 +2,12 @@
 // It takes the browser's build from dist/ as it is, adds the window round it, and leaves a folder that runs by itself in
 // dist-desktop/. Run `npm run build` first. Nothing is installed: Steam copies the folder as it stands.
 import { execFileSync } from "node:child_process";
-import { access, chmod, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, chmod, cp, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join } from "node:path";
 import { flipFuses, FuseV1Options, FuseVersion } from "@electron/fuses";
 import { packager } from "@electron/packager";
 import { build } from "vite";
+import { allLicensed, covered, fileCovered } from "../licences/ships.ts";
 import { iconSvgAt } from "../src/view/logo.ts";
 import { icoOf } from "./icon.mjs";
 
@@ -22,6 +23,7 @@ await rm(out, { recursive: true, force: true });
 await mkdir(staged, { recursive: true });
 await build({
   configFile: false,
+  plugins: [allLicensed()],
   root,
   logLevel: "warn",
   // Which build it is, for the log a player sends (#408).
@@ -36,6 +38,7 @@ await build({
 // What runs before the page is a file of its own, in the older form a sandboxed window takes.
 await build({
   configFile: false,
+  plugins: [allLicensed()],
   root,
   logLevel: "warn",
   build: { ssr: join(root, "desktop/preload.ts"), outDir: staged, emptyOutDir: false, target: "node22", rollupOptions: { external: ["electron"], output: { format: "cjs", entryFileNames: "preload.cjs" } } },
@@ -71,6 +74,12 @@ const [folder] = await packager({
   overwrite: true,
   quiet: true,
 });
+
+// What ships beside the game's own code is on the list of licences too, and Electron's and Chromium's own are still there (#409).
+for (const name of [...Object.keys(JSON.parse(await readFile(join(staged, "package.json"), "utf8")).dependencies)]) if (!covered(name)) throw new Error(`No licence on the list for ${name}: see licences/list.ts.`);
+for (const name of await readdir(join(folder, "resources"))) if (!/^app\.asar(\.unpacked)?$/.test(name) && !fileCovered(`resources/${name}`)) throw new Error(`No licence on the list for ${name}: see licences/list.ts.`);
+if (!/Electron contributors/.test(await readFile(join(folder, "LICENSE"), "utf8"))) throw new Error("Electron's licence isn't in the finished build.");
+if ((await stat(join(folder, "LICENSES.chromium.html"))).size < 1_000_000) throw new Error("Chromium's licences aren't in the finished build.");
 
 // Turns off Electron's own ways in, which a game has no use for: running the program as plain Node, or with Node's options.
 await flipFuses(join(folder, platform === "win32" ? `${NAME}.exe` : NAME), {

@@ -29,6 +29,7 @@ npm run typecheck  # type-check the core (no browser APIs) and the app
 npm run build      # static build into dist/
 npm run e2e        # browser smoke tests with Playwright (builds first)
 npm run desktop:build  # the Windows version, into dist-desktop/, from the last build; add `-- linux` for Linux
+npm run licences       # write the licences the game shows, after adding or updating something it ships
 npm run desktop:check  # play through the desktop version made for this computer
 npm run bench      # sim speed: ms per tick on the bench stations
 npm run bench:fps  # frames per second, paused and at 10× (builds first)
@@ -57,3 +58,5 @@ Earth behind the station in the Illustrated look is NASA's Blue Marble and Black
 The music is from [Indie Meditations](https://yannz41.itch.io/indie-meditations-free-music-pack) by YannZ ([yannz.itch.io](https://yannz.itch.io), [Spotify](https://open.spotify.com/intl-it/artist/76CUcHd0t0XViSm9YBbHBw)), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), faded and evened in loudness, and in a crisis [Insistent](https://opengameart.org/content/insistent-background-loop) by yd (CC0). The pieces are listed in [src/assets/music](src/assets/music/README.md).
 
 The logo and the menus are lettered in [Chakra Petch](src/assets/fonts/README.md), under the [SIL Open Font License](src/assets/fonts/OFL.txt).
+
+Everything the game ships that other people made is listed in [licences/list.ts](licences/list.ts), and Credits opens it with every licence in full. A build stops if something in it isn't on the list.
