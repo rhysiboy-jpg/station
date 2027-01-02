@@ -173,6 +173,8 @@ const sim = simThread(station, (ran) => {
   sayTrouble("The simulation hit an error, so the game is paused. Export your station from This game, in the menu, to keep a copy.");
 });
 document.body.dataset.clock = sim.where;
+/** When the frame being drawn began, which comes evenly; what's done before Earth is drawn in it doesn't. */
+let frameAt = 0;
 /** When the last ticks arrived. */
 let tickedAt = 0;
 /** The station the view last showed, to see what has undocked since (#271); null for a game just opened. */
@@ -702,14 +704,16 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
   };
 
   /** How much of the next tick has gone by, so what moves does so smoothly; none while the clock is stopped. */
-  const sinceTick = (): number => (document.hidden || time.speed() === 0 ? 0 : Math.min(1, ((performance.now() - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed()));
+  const sinceTick = (now = performance.now()): number => (document.hidden || time.speed() === 0 ? 0 : Math.min(1, (Math.max(0, now - tickedAt) / 1000) * TICKS_PER_SECOND_AT_1X * time.speed()));
   /** Earth glides between ticks at High detail (#401). Low is for slower graphics, and every frame of it costs the whole view: it moves with the ticks. With motion reduced it glides all the same: it passes by either way, and jumps are harder on the eye. */
   const earthGlides = (): boolean => look === "illustrated" && !overlay && earthDetail === "high" && !leftOut("earth");
   /** Draws Earth as it is at this moment; whether that changed anything. */
   const showEarth = (width: number, height: number): boolean => {
     const storms = launchStorms(station).map((s) => ({ latitude: s.site.latitude, longitude: s.site.longitude, strength: s.strength }));
-    const moment = earthGlides() ? earthClock.at(station.tick, sinceTick(), time.speed(), performance.now()) : station.tick;
+    const moment = earthGlides() ? earthClock.at(station.tick, sinceTick(frameAt), time.speed(), frameAt) : station.tick;
     const changed = backdrop.update(backdropOf(station.orbit, moment, storms), width, height, reducedMotion(), earthDetail);
+    // For tests: the moment Earth was last drawn at, in ticks.
+    if (changed) view.dataset.earthMoment = moment.toFixed(3);
     // For tests: the moment and the storms the backdrop shows now.
     if (backdrop.ready()) view.dataset.earthDrawn = `${station.tick}:${storms.length}`;
     return changed;
@@ -889,7 +893,8 @@ function createMapView(app: Application, backdrop: BackdropView, origin: () => {
       ((spacecraftWaiting() || anyRed(station)) && !reducedMotion()) || fading !== null || leaving || (time.speed() > 0 && (drawn?.drawing.moving === true || (crewSeen > 0 && performance.now() - flameAt >= CREW_FRAME_MS && crew.moving(reducedMotion())) || (drawn?.illustrated === true && damageShown().strike !== undefined))),
     paint: () => {
       // Only Earth is drawn again for this, not the station in front of it.
-      if (!sceneChanged && time.speed() > 0 && earthGlides() && backdrop.ready()) sceneChanged = showEarth(app.screen.width, app.screen.height);
+      // And every frame, whatever else has moved: left out of those where the crew did, it stuttered behind them (#417).
+      if (time.speed() > 0 && earthGlides() && backdrop.ready() && showEarth(app.screen.width, app.screen.height)) sceneChanged = true;
       if (sceneChanged) app.render();
       sceneChanged = false;
     },
@@ -1237,7 +1242,8 @@ async function start(): Promise<void> {
 
   // Fixed-tick loop (ADR 0002): speed only changes how many ticks run per real second. The clock
   // runs them on its own thread (#263) and hands the station back; on the page, within the frame's budget.
-  const frame = (ticker: { deltaMS: number }): void => {
+  const frame = (ticker: { deltaMS: number; lastTime: number; elapsedMS: number }): void => {
+    frameAt = ticker.lastTime + ticker.elapsedMS;
     if (stills.size > 0) drawStills(portrait);
     sound.frame(station, looking());
     portrait.layer.visible = menus.atTitle();
