@@ -1,9 +1,10 @@
 // The view is drawn only when something on screen changes (#317): paused and
 // left alone, the game asks the graphics card for nothing.
+import { readFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { PNG } from "pngjs";
 import { createCampaign, createStation, saveStation, type Station } from "../src/sim";
-import { carryOn, chooseSettings, expect, importSave, load, newGame, openPause, resume, test } from "./helpers";
+import { carryOn, chooseSettings, expect, importSave, load, newGame, openPause, pressed, resume, test } from "./helpers";
 
 /** Counts what's asked of the graphics card, from before the page opens. */
 test.beforeEach(async ({ context }) => {
@@ -167,5 +168,32 @@ test.describe("Earth's pictures", () => {
     low();
     await newGame(page, "Sandbox");
     await expect(page.locator("#view")).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
+  });
+});
+
+test.describe("Earth behind a busy station", () => {
+  test.use({ look: "illustrated" });
+  test("moves on every frame, those where the crew move too", async ({ page }) => {
+    await importSave(page, readFileSync("bench/fixtures/sandbox100.json", "utf8"));
+    const view = page.locator("#view");
+    await expect(view).toHaveAttribute("data-earth", "ready", { timeout: 20_000 });
+    await page.locator('[data-speed="1"]').click();
+    await pressed(page, 1);
+    // Small, so a machine with no graphics card draws enough frames.
+    await page.setViewportSize({ width: 360, height: 240 });
+    await expect(view).toHaveAttribute("data-earth-moment", /./);
+    const stood = await view.evaluate(async (el) => {
+      const frames = 60;
+      let still = 0;
+      let before = "";
+      for (let i = 0; i < frames; i++) {
+        await new Promise((r) => requestAnimationFrame(r));
+        if (el.dataset.earthMoment === before) still += 1;
+        before = el.dataset.earthMoment!;
+      }
+      return still / frames;
+    });
+    // It stood still in half of them when it was left out of the frames the crew moved in (#417).
+    expect(stood).toBeLessThan(0.15);
   });
 });

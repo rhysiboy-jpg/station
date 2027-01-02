@@ -72,7 +72,7 @@ It runs at the browser's speed. Skip to next on the 100-module station gave a me
 **That says nothing of how smoothly it draws**, which the container can't show without a graphics card. On the first real PC it was tried on, it was much less smooth than in Chrome. Two things changed:
 
 - The program asks Windows for the fast graphics card. On a computer with two, Windows gives a program it doesn't know the slow one.
-- Earth glides on every frame, in the browser as well. It had moved only with the ticks, ten times a second at 1×, in steps of about 17 pixels. Every frame of it costs the whole view, so Low Earth detail, which is for slower graphics, still moves it with the ticks.
+- Earth glides on every frame, in the browser as well. It had moved only with the ticks, ten times a second at 1×, in steps of about 17 pixels. Every frame of it costs the whole view, so Low Earth detail, which is for slower graphics, still moves it with the ticks. At first it was left out of the frames where the crew moved, about half of them on a busy station, and it stuttered at a full 60 frames a second (#417).
 
 `check-speed.bat`, beside the program, measures the frames on a player's own computer, four ways: as the game starts, with the graphics card left to Windows, and with each set of switches that Steam's overlay may need.
 
